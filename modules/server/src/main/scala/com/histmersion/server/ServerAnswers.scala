@@ -340,6 +340,18 @@ object ServerAnswers:
         WireProblem.Case("Inconsistent"),
         ServerAnswers.text(s"inconsistent: ${fields.map(_.shown).mkString(", ")}")
       )
+    case Place.Problem.TooLong(field, length, max) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("TooLong"),
+        ServerAnswers.text(s"${field.shown} is ${length.shown} characters, at most ${max.shown}")
+      )
+    case Place.Problem.BadLang(raw) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("BadLang"),
+        ServerAnswers.text(s"${raw.shown}: not a language tag (e.g. en, grc, la, pl, sr-latn)")
+      )
 
   private def cataloguePeriod(problem: HistoricalPeriod.Problem): WireProblem = problem match
     case HistoricalPeriod.Problem.Missing(id) =>

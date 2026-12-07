@@ -33,3 +33,19 @@ final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorize
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.footprints(input._1, input._2)).flatten
       case PlacesOperations.Links =>
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.links(input)).flatten
+      case PlacesOperations.AddPlace =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.addPlace(input)).flatten
+      case PlacesOperations.NameAdd =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.nameAdd(input._1, input._2)).flatten
+      case PlacesOperations.NameRemove =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.nameRemove(input._1, input._2)).flatten
+      case PlacesOperations.Override =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.setOverride(input._1, input._2)).flatten
+      case PlacesOperations.Merge =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.merge(input._1, input._2)).flatten
+      case PlacesOperations.Remove =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.remove(input._1, input._2)).flatten
+      case PlacesOperations.Rename =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.rename(input._1, input._2)).flatten
+      case PlacesOperations.SiteTypesRefine =>
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.siteTypesRefine()).flatten

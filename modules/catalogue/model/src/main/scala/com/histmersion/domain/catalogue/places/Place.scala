@@ -678,6 +678,8 @@ object Place:
     case Referred(id: Id, label: Label, refs: Vector[Problem.Reference])
     case NoOverride(id: Id, label: Label)
     case Inconsistent(fields: Vector[Malformed])
+    case TooLong(field: Malformed, length: Malformed, max: Malformed)
+    case BadLang(raw: Malformed)
 
     def outcome: Outcome = this match
       case Missing(_)                 => Outcome.NotFound
@@ -697,6 +699,8 @@ object Place:
       case NameByHand(_, _, _)        => Outcome.Usage
       case PointOnly(_, _)            => Outcome.Usage
       case Inconsistent(_)            => Outcome.Usage
+      case TooLong(_, _, _)           => Outcome.Usage
+      case BadLang(_)                 => Outcome.Usage
 
   object Problem:
     enum Clash derives CanEqual:

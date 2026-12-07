@@ -4,11 +4,13 @@ import com.histmersion.api.catalogue.places.{Place as WirePlace, PlacesOperation
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.nonempty.NonEmptyVector
+import java.util.Locale
 import io.github.iltotore.iron.constraint.any.Pure
 
 final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Limits):
@@ -99,6 +101,112 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
   ): Either[Problems, Vector[WirePlace.Override]] =
     places.overrides(place.map(value => Place.Id.lift.carried(value))).map(_.map(wireOverride))
 
+  def addPlace(body: WirePlace.AddBody)(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.Summary] =
+    for
+      label <- text(name = "label", raw = body.label.shown)
+      kind <- kindOf(body.kind)
+      id <- idOf(body.id, label)
+      point <- pointOf(body.lon, body.lat)
+      source <- text(name = "source", raw = body.source.shown)
+      period <- periodOf(body.periodStart, body.periodEnd)
+      lang <- langOf(body.lang)
+      names <- body.names
+        .getOrElse(Vector.empty)
+        .foldLeft[Either[Problems, Vector[Place.Name.Value]]](Right(Vector.empty)) { (soFar, n) =>
+          soFar.flatMap(ns => nameText(n).map(v => ns :+ v))
+        }
+      added <- places.add(
+        Place.Add(
+          id = id,
+          label = Place.Label.lifted(label),
+          kind = kind,
+          point = point,
+          source = Place.Source.lifted(source),
+          names = names,
+          lang = lang,
+          period = period
+        )
+      )(using creator(granted.principal))(using granted)
+    yield wireSummary(added)
+
+  def nameAdd(id: WirePlace.Id, body: WirePlace.NameBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.NameChanged] =
+    for
+      name <- nameText(body.name)
+      lang <- langOf(body.lang)
+      changed <- places.addName(Place.Id.lift.carried(id), name, lang)(using granted)
+    yield wireNameChanged(changed)
+
+  def nameRemove(id: WirePlace.Id, body: WirePlace.NameBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.NameChanged] =
+    for
+      name <- nameText(body.name)
+      lang <- langOf(body.lang)
+      changed <- places.removeName(Place.Id.lift.carried(id), name, lang)(using granted)
+    yield wireNameChanged(changed)
+
+  def setOverride(id: WirePlace.Id, body: WirePlace.OverrideBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.OverrideChanged] =
+    for
+      kind <- optional(body.kind, kindOf)
+      period <-
+        if body.periodStart.isDefined || body.periodEnd.isDefined then
+          periodOf(body.periodStart, body.periodEnd).map(_.map(p => (p.start, p.end)))
+        else Right(None)
+      point <- (body.pointLat, body.pointLon) match
+        case (Some(lat), Some(lon)) => pointOf(lon, lat).map(Some(_))
+        case (None, None)           => Right(None)
+        case _                      =>
+          Left(
+            NonEmptyVector.one(
+              Place.Problem.Inconsistent(
+                Vector(Place.Malformed.lifted("pointLat"), Place.Malformed.lifted("pointLon"))
+              )
+            )
+          )
+      reason <- reasonOf(body.reason)
+      reset = body.reset.exists(_.shown == "true")
+      edit <- editOf(kind, period, point, reason, reset)
+      changed <- places.setOverride(Place.Id.lift.carried(id), edit)(using creator(granted.principal))(using granted)
+    yield wireOverrideChanged(changed)
+
+  def merge(id: WirePlace.Id, body: WirePlace.MergeBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.Gone] =
+    for
+      _ <- reasonOf(body.reason)
+      into <- idOf(Some(body.into), "")
+      gone <- places.merge(Place.Id.lift.carried(id), into)(using granted)
+    yield wireGone(gone)
+
+  def remove(id: WirePlace.Id, body: WirePlace.RemoveBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.Gone] =
+    for
+      reason <- reasonOf(body.reason)
+      gone <- places.remove(Place.Id.lift.carried(id), reason)(using granted)
+    yield wireGone(gone)
+
+  def rename(id: WirePlace.Id, body: WirePlace.RenameBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.Renamed] =
+    for
+      to <- idOf(Some(body.to), "")
+      renamed <- places.rename(Place.Id.lift.carried(id), to)(using granted)
+    yield wireRenamed(renamed)
+
+  def siteTypesRefine(): Either[Problems, WirePlace.SiteTypesRefineResult] =
+    Right(
+      WirePlace.SiteTypesRefineResult(
+        pending = WirePlace.Count(0),
+        job = None,
+        applied = WirePlace.Applied(literal = false)
+      )
+    )
+
 object PlacesControllers:
   final case class Limits(
       search: Limits.Search,
@@ -138,6 +246,146 @@ object PlacesControllers:
   private def geoLimit(limits: Limits, asked: Option[PlacesOperations.Limit]): Int =
     val cap = limits.geoMax.shown.toInt.max(1)
     asked.map(_.shown.toInt).filter(_ > 0).getOrElse(cap).min(cap).max(1)
+
+  private def IdShape = "^[a-z0-9][a-z0-9_.-]*$".r
+  private def LangShape = "^[a-z]{2,3}(-[a-z0-9]{2,8})*$".r
+  private def MaxName = 200
+  private def MaxReason = 500
+
+  private def creator(principal: Principal): Creator = principal match
+    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
+    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
+    case Principal.Local     => Creator.Manual(Creator.Part.Unrecorded)
+
+  private def editOf(
+      kind: Option[Place.Kind],
+      period: Option[(Option[Year], Option[Year])],
+      point: Option[Place.Point],
+      reason: Option[Place.Override.Reason],
+      reset: Boolean
+  ): Either[Problems, Place.OverrideEdit] =
+    if reset then
+      if kind.isDefined || period.isDefined || point.isDefined then
+        Left(
+          NonEmptyVector.one(
+            Place.Problem.Inconsistent(
+              Vector(
+                Place.Malformed.lifted("reset"),
+                Place.Malformed.lifted("kind"),
+                Place.Malformed.lifted("period"),
+                Place.Malformed.lifted("point")
+              )
+            )
+          )
+        )
+      else Right(Place.OverrideEdit.Reset)
+    else if kind.isEmpty && period.isEmpty && point.isEmpty then
+      Left(
+        NonEmptyVector.one(
+          Place.Problem.Inconsistent(
+            Vector(
+              Place.Malformed.lifted("kind"),
+              Place.Malformed.lifted("period"),
+              Place.Malformed.lifted("point"),
+              Place.Malformed.lifted("reset")
+            )
+          )
+        )
+      )
+    else Right(Place.OverrideEdit.Put(kind = kind, period = period, reason = reason, point = point))
+
+  private def optional[W, A](asked: Option[W], parse: W => Either[Problems, A]): Either[Problems, Option[A]] =
+    asked.fold[Either[Problems, Option[A]]](Right(None))(w => parse(w).map(Some(_)))
+
+  private def text(name: String, raw: String): Either[Problems, String] =
+    val value = raw.trim.replaceAll("\\s+", " ")
+    if value.isEmpty then Left(NonEmptyVector.one(Place.Problem.MissingField(Place.Malformed.lifted(name))))
+    else Right(value)
+
+  private def nameText(raw: WirePlace.Name): Either[Problems, Place.Name.Value] =
+    for
+      value <- text(name = "name", raw = raw.shown)
+      checked <-
+        if value.length > MaxName then
+          Left(
+            NonEmptyVector.one(
+              Place.Problem.TooLong(
+                field = Place.Malformed.lifted("name"),
+                length = Place.Malformed.lifted(value.length.toString),
+                max = Place.Malformed.lifted(MaxName.toString)
+              )
+            )
+          )
+        else Right(value)
+    yield Place.Name.Value.lifted(checked)
+
+  private def kindOf(raw: WirePlace.Kind): Either[Problems, Place.Kind] =
+    val kind = raw.shown.trim.toLowerCase(Locale.ROOT)
+    if Place.Kind.known.contains(kind) then Right(Place.Kind.lifted(kind))
+    else
+      Left(
+        NonEmptyVector.one(
+          Place.Problem.UnknownKind(
+            Place.Malformed.lifted(raw.shown),
+            Place.Kind.known.map(k => Place.Malformed.lifted(k))
+          )
+        )
+      )
+
+  private def slug(label: String): String =
+    PlaceService.placeKey(label).replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "").take(64)
+
+  private def idOf(asked: Option[WirePlace.Id], label: String): Either[Problems, Place.Id] =
+    val raw = asked.map(_.shown.trim).filter(_.nonEmpty).getOrElse(s"local_${slug(label)}")
+    if raw == "local_" then Left(NonEmptyVector.one(Place.Problem.MissingField(Place.Malformed.lifted("id"))))
+    else if !IdShape.matches(raw) then Left(NonEmptyVector.one(Place.Problem.MalformedId(Place.Malformed.lifted(raw))))
+    else Right(Place.Id.lifted(raw))
+
+  private def pointOf(lon: WirePlace.Lon, lat: WirePlace.Lat): Either[Problems, Place.Point] =
+    val lo = lon.shown.toDouble
+    val la = lat.shown.toDouble
+    if lo >= -180 && lo <= 180 && la >= -90 && la <= 90 && !lo.isNaN && !la.isNaN then
+      Right(Place.Point(lat = Place.Lat.lifted(la), lon = Place.Lon.lifted(lo)))
+    else
+      Left(
+        NonEmptyVector.one(
+          Place.Problem.PointOutOfRange(Place.Lat.lifted(la), Place.Lon.lifted(lo))
+        )
+      )
+
+  private def periodOf(start: Option[WireYear], end: Option[WireYear]): Either[Problems, Option[Place.Period]] =
+    for
+      lo <- year(name = "periodStart", value = start)
+      hi <- year(name = "periodEnd", value = end)
+      period <- (lo, hi) match
+        case (None, None)                                    => Right(None)
+        case (Some(a), Some(b)) if Ordering[Year].lteq(a, b) =>
+          Right(Some(Place.Period(start = Some(a), end = Some(b))))
+        case (Some(a), Some(b)) => Left(NonEmptyVector.one(Place.Problem.InvertedPeriod(start = a, end = b)))
+        case (Some(a), None)    => Right(Some(Place.Period(start = Some(a), end = Some(a))))
+        case (None, Some(b))    => Right(Some(Place.Period(start = Some(b), end = Some(b))))
+    yield period
+
+  private def langOf(asked: Option[WirePlace.Lang]): Either[Problems, Place.Name.Lang] =
+    asked.map(l => l.shown.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty) match
+      case None                            => Right(Place.Name.Lang.lifted(""))
+      case Some(l) if LangShape.matches(l) => Right(Place.Name.Lang.lifted(l))
+      case Some(l)                         => Left(NonEmptyVector.one(Place.Problem.BadLang(Place.Malformed.lifted(l))))
+
+  private def reasonOf(asked: Option[WirePlace.Reason]): Either[Problems, Option[Place.Override.Reason]] =
+    val raw = asked.map(r => r.shown.trim.replaceAll("\\s+", " ")).filter(_.nonEmpty)
+    raw match
+      case Some(r) if r.length > MaxReason =>
+        Left(
+          NonEmptyVector.one(
+            Place.Problem.TooLong(
+              field = Place.Malformed.lifted("reason"),
+              length = Place.Malformed.lifted(r.length.toString),
+              max = Place.Malformed.lifted(MaxReason.toString)
+            )
+          )
+        )
+      case other => Right(other.map(r => Place.Override.Reason.lifted(r)))
 
   private def year(name: String, value: Option[WireYear]): Either[Problems, Option[Year]] =
     value match
@@ -290,6 +538,65 @@ object PlacesControllers:
       lon = view.lon.map(WirePlace.Lon.lift.carried(_)),
       sourceLat = view.sourceLat.map(WirePlace.Lat.lift.carried(_)),
       sourceLon = view.sourceLon.map(WirePlace.Lon.lift.carried(_))
+    )
+
+  def wireNameChanged(changed: Place.NameChanged): WirePlace.NameChanged =
+    WirePlace.NameChanged(
+      placeId = WirePlace.Id.lift.carried(changed.placeId),
+      label = WirePlace.Label.lift.carried(changed.label),
+      name = WirePlace.Name.lift.carried(changed.name),
+      lang = WirePlace.Lang.lift.carried(changed.lang),
+      added = if changed.added == Place.NameChanged.Added.Added then WirePlace.Added(literal = true)
+      else WirePlace.Added(literal = false),
+      changed = if changed.changed == Place.NameChanged.Changed.Changed then WirePlace.Changed(literal = true)
+      else WirePlace.Changed(literal = false),
+      wasImported =
+        if changed.wasImported == Place.NameChanged.WasImported.Imported then WirePlace.WasImported(literal = true)
+        else WirePlace.WasImported(literal = false)
+    )
+
+  def wireOverrideChanged(changed: Place.OverrideChanged): WirePlace.OverrideChanged =
+    WirePlace.OverrideChanged(
+      placeId = WirePlace.Id.lift.carried(changed.placeId),
+      label = WirePlace.Label.lift.carried(changed.label),
+      reset = if changed.reset == Place.OverrideChanged.Reset.Reset then WirePlace.Reset(literal = true)
+      else WirePlace.Reset(literal = false),
+      kindBefore = WirePlace.Kind.lift.carried(changed.kindBefore),
+      kindAfter = WirePlace.Kind.lift.carried(changed.kindAfter),
+      periodBefore = WirePlace.openPeriodText(
+        start = changed.periodBefore.flatMap(_.start).map(WireYear.lift.carried(_)),
+        end = changed.periodBefore.flatMap(_.end).map(WireYear.lift.carried(_))
+      ),
+      periodAfter = WirePlace.openPeriodText(
+        start = changed.periodAfter.flatMap(_.start).map(WireYear.lift.carried(_)),
+        end = changed.periodAfter.flatMap(_.end).map(WireYear.lift.carried(_))
+      ),
+      findingsBefore = WirePlace.Count.lift.carried(changed.findingsBefore),
+      findingsAfter = WirePlace.Count.lift.carried(changed.findingsAfter),
+      unlocated = WirePlace.Count.lift.carried(changed.unlocated),
+      latBefore = changed.latBefore.map(WirePlace.Lat.lift.carried(_)),
+      lonBefore = changed.lonBefore.map(WirePlace.Lon.lift.carried(_)),
+      latAfter = changed.latAfter.map(WirePlace.Lat.lift.carried(_)),
+      lonAfter = changed.lonAfter.map(WirePlace.Lon.lift.carried(_))
+    )
+
+  def wireGone(gone: Place.Gone): WirePlace.Gone =
+    WirePlace.Gone(
+      placeId = WirePlace.Id.lift.carried(gone.placeId),
+      label = WirePlace.Label.lift.carried(gone.label),
+      into = gone.into.map(WirePlace.Id.lift.carried(_)),
+      intoLabel = gone.intoLabel.map(WirePlace.Label.lift.carried(_)),
+      findingsBefore = WirePlace.Count.lift.carried(gone.findingsBefore),
+      findingsAfter = WirePlace.Count.lift.carried(gone.findingsAfter),
+      unlocated = WirePlace.Count.lift.carried(gone.unlocated)
+    )
+
+  def wireRenamed(renamed: Place.Renamed): WirePlace.Renamed =
+    WirePlace.Renamed(
+      entity = WirePlace.Entity.lift.carried(renamed.entity),
+      from = WirePlace.Id.lift.carried(renamed.from),
+      to = WirePlace.Id.lift.carried(renamed.to),
+      rewritten = renamed.rewritten.map(WirePlace.Rewritten.lift.carried(_))
     )
 
   def wireCounts(counts: Place.Entry.Counts): WirePlace.Counts =

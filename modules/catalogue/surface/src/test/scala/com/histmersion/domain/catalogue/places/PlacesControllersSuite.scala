@@ -5,6 +5,7 @@ import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.{Principal, User}
+import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.{Authorizer, Grant}
@@ -198,3 +199,262 @@ final class PlacesControllersSuite extends FunSuite:
     val refused = PlacesHandlers(controllers, Authorizer(nobody))
       .answer(PlacesOperations.Search, (None, None, None), person)
     assert(refused.isLeft, refused.toString)
+
+  private def writer = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] =
+      Set(Grant.CatalogueRead.name, Grant.CatalogueWrite.name)
+
+  private def writeHandlers: PlacesHandlers = PlacesHandlers(controllers, Authorizer(writer))
+
+  private def problemOf[A](answer: Either[Problems, A]): Place.Problem =
+    answer.left.toOption
+      .flatMap(_.toVector.headOption)
+      .collect { case problem: Place.Problem => problem }
+      .getOrElse(fail("expected a place refusal"))
+
+  private def refusedCase[A](answer: Either[Problems, A]): String =
+    problemOf(answer) match
+      case Place.Problem.Missing(_)                 => "Missing"
+      case Place.Problem.UnknownPick(_, _)          => "UnknownPick"
+      case Place.Problem.NotAYear(_, _)             => "NotAYear"
+      case Place.Problem.MissingField(_)            => "MissingField"
+      case Place.Problem.UnknownKind(_, _)          => "UnknownKind"
+      case Place.Problem.MalformedId(_)             => "MalformedId"
+      case Place.Problem.PointOutOfRange(_, _)      => "PointOutOfRange"
+      case Place.Problem.InvertedPeriod(_, _)       => "InvertedPeriod"
+      case Place.Problem.Claimed(_, _)              => "Claimed"
+      case Place.Problem.AlreadyExists(_)           => "AlreadyExists"
+      case Place.Problem.Aliased(_, _)              => "Aliased"
+      case Place.Problem.MissingName(_, _, _, _, _) => "MissingName"
+      case Place.Problem.NameByHand(_, _, _)        => "NameByHand"
+      case Place.Problem.PointOnly(_, _)            => "PointOnly"
+      case Place.Problem.Referred(_, _, _)          => "Referred"
+      case Place.Problem.NoOverride(_, _)           => "NoOverride"
+      case Place.Problem.Inconsistent(_)            => "Inconsistent"
+      case Place.Problem.TooLong(_, _, _)           => "TooLong"
+      case Place.Problem.BadLang(_)                 => "BadLang"
+
+  private def addBody(
+      label: WirePlace.Label = WirePlace.Label("Zznew"),
+      kind: WirePlace.Kind = WirePlace.Kind("site"),
+      lon: WirePlace.Lon = WirePlace.Lon(35.5),
+      lat: WirePlace.Lat = WirePlace.Lat(39.2),
+      source: WirePlace.Source = WirePlace.Source("hand"),
+      id: Option[WirePlace.Id] = None,
+      names: Option[Vector[WirePlace.Name]] = None,
+      lang: Option[WirePlace.Lang] = None,
+      periodStart: Option[WireYear],
+      periodEnd: Option[WireYear]
+  ): WirePlace.AddBody = WirePlace.AddBody(
+    label = label,
+    kind = kind,
+    lon = lon,
+    lat = lat,
+    source = source,
+    id = id,
+    names = names,
+    lang = lang,
+    periodStart = periodStart,
+    periodEnd = periodEnd
+  )
+
+  private def overrideBody(
+      kind: Option[WirePlace.Kind] = None,
+      periodStart: Option[WireYear],
+      periodEnd: Option[WireYear],
+      pointLat: Option[WirePlace.Lat] = None,
+      pointLon: Option[WirePlace.Lon] = None,
+      reason: Option[WirePlace.Reason] = None,
+      reset: Option[WirePlace.Reset] = None
+  ): WirePlace.OverrideBody = WirePlace.OverrideBody(
+    kind = kind,
+    periodStart = periodStart,
+    periodEnd = periodEnd,
+    pointLat = pointLat,
+    pointLon = pointLon,
+    reason = reason,
+    reset = reset
+  )
+
+  test("a reader without catalogue.write is refused; a writer adds a point place under a derived id"):
+    val refused = handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person)
+    assert(refused.isLeft, refused.toString)
+    val answered = writeHandlers.answer(
+      PlacesOperations.AddPlace,
+      addBody(periodStart = Some(WireYear(-1500L)), periodEnd = Some(WireYear(-1400L))),
+      person
+    )
+    assert(answered.isRight, answered.toString)
+    val summary = answered.toOption.get
+    assertEquals(summary.id.shown, "local_zznew")
+    assertEquals(summary.kind.shown, "site")
+    assertEquals(summary.periodStart.map(_.shown), Some("-1500"))
+    assertEquals(summary.periodEnd.map(_.shown), Some("-1400"))
+
+  test("add honours an explicit id and validates its body before touching the service"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val explicit =
+      controllers.addPlace(addBody(id = Some(WirePlace.Id("zz_new")), periodStart = None, periodEnd = None))
+    assertEquals(explicit.map(_.id.shown), Right("zz_new"))
+    assertEquals(
+      refusedCase(controllers.addPlace(addBody(label = WirePlace.Label("   "), periodStart = None, periodEnd = None))),
+      "MissingField"
+    )
+    assertEquals(
+      refusedCase(controllers.addPlace(addBody(kind = WirePlace.Kind("castle"), periodStart = None, periodEnd = None))),
+      "UnknownKind"
+    )
+    assertEquals(
+      refusedCase(
+        controllers.addPlace(addBody(id = Some(WirePlace.Id("ZZ Bad")), periodStart = None, periodEnd = None))
+      ),
+      "MalformedId"
+    )
+    assertEquals(
+      refusedCase(controllers.addPlace(addBody(lat = WirePlace.Lat(91.0), periodStart = None, periodEnd = None))),
+      "PointOutOfRange"
+    )
+    assertEquals(
+      refusedCase(
+        controllers.addPlace(addBody(periodStart = Some(WireYear(-1400L)), periodEnd = Some(WireYear(-1500L))))
+      ),
+      "InvertedPeriod"
+    )
+    assertEquals(
+      refusedCase(
+        controllers.addPlace(
+          addBody(
+            names = Some(
+              Vector(
+                WirePlace.Name(
+                  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+                )
+              )
+            ),
+            periodStart = None,
+            periodEnd = None
+          )
+        )
+      ),
+      "TooLong"
+    )
+    assertEquals(
+      refusedCase(
+        controllers.addPlace(addBody(lang = Some(WirePlace.Lang("english")), periodStart = None, periodEnd = None))
+      ),
+      "BadLang"
+    )
+
+  test("name add and remove answer NameChanged through the write grant"):
+    val h = writeHandlers
+    val body = WirePlace.NameBody(name = WirePlace.Name("Zzhill"), lang = Some(WirePlace.Lang("en")))
+    val added = h.answer(PlacesOperations.NameAdd, (WirePlace.Id("zz_hill"), body), person)
+    assert(added.isRight, added.toString)
+    assertEquals(added.toOption.get.name.shown, "Zzhill")
+    assertEquals(added.toOption.get.added.shown, "true")
+    val removed = h.answer(PlacesOperations.NameRemove, (WirePlace.Id("zz_hill"), body), person)
+    assert(removed.isRight, removed.toString)
+    assertEquals(removed.toOption.get.added.shown, "false")
+
+  test("override refuses half a point, reset mixed with fields, and an empty edit; accepts a kind and a reset"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val hill = WirePlace.Id("zz_hill")
+    assertEquals(
+      refusedCase(
+        controllers
+          .setOverride(hill, overrideBody(pointLat = Some(WirePlace.Lat(39.5)), periodStart = None, periodEnd = None))
+      ),
+      "Inconsistent"
+    )
+    assertEquals(
+      refusedCase(
+        controllers.setOverride(
+          hill,
+          overrideBody(
+            kind = Some(WirePlace.Kind("feature")),
+            reset = Some(WirePlace.Reset(literal = true)),
+            periodStart = None,
+            periodEnd = None
+          )
+        )
+      ),
+      "Inconsistent"
+    )
+    assertEquals(
+      refusedCase(controllers.setOverride(hill, overrideBody(periodStart = None, periodEnd = None))),
+      "Inconsistent"
+    )
+    val h = writeHandlers
+    val put = h.answer(
+      PlacesOperations.Override,
+      (hill, overrideBody(kind = Some(WirePlace.Kind("feature")), periodStart = None, periodEnd = None)),
+      person
+    )
+    assert(put.isRight, put.toString)
+    assertEquals(put.toOption.get.kindAfter.shown, "feature")
+    assertEquals(put.toOption.get.reset.shown, "false")
+    val reset =
+      h.answer(
+        PlacesOperations.Override,
+        (hill, overrideBody(reset = Some(WirePlace.Reset(literal = true)), periodStart = None, periodEnd = None)),
+        person
+      )
+    assert(reset.isRight, reset.toString)
+    assertEquals(reset.toOption.get.reset.shown, "true")
+    assertEquals(reset.toOption.get.kindAfter.shown, "site")
+
+  test("merge, remove and rename answer through the write grant"):
+    val h = writeHandlers
+    val added = h.answer(
+      PlacesOperations.AddPlace,
+      addBody(id = Some(WirePlace.Id("zz_new")), periodStart = None, periodEnd = None),
+      person
+    )
+    assert(added.isRight, added.toString)
+    val merged = h.answer(
+      PlacesOperations.Merge,
+      (
+        WirePlace.Id("zz_new"),
+        WirePlace.MergeBody(into = WirePlace.Id("zz_land"), reason = Some(WirePlace.Reason("same place")))
+      ),
+      person
+    )
+    assert(merged.isRight, merged.toString)
+    assertEquals(merged.toOption.get.into.map(_.shown), Some("zz_land"))
+    val again = h.answer(
+      PlacesOperations.AddPlace,
+      addBody(id = Some(WirePlace.Id("zz_tmp")), periodStart = None, periodEnd = None),
+      person
+    )
+    assert(again.isRight, again.toString)
+    val removed = h.answer(
+      PlacesOperations.Remove,
+      (WirePlace.Id("zz_tmp"), WirePlace.RemoveBody(reason = Some(WirePlace.Reason("duplicate")))),
+      person
+    )
+    assert(removed.isRight, removed.toString)
+    val third = h.answer(
+      PlacesOperations.AddPlace,
+      addBody(id = Some(WirePlace.Id("zz_old")), periodStart = None, periodEnd = None),
+      person
+    )
+    assert(third.isRight, third.toString)
+    val renamed = h.answer(
+      PlacesOperations.Rename,
+      (WirePlace.Id("zz_old"), WirePlace.RenameBody(to = WirePlace.Id("zz_fresh"))),
+      person
+    )
+    assert(renamed.isRight, renamed.toString)
+    assertEquals(renamed.toOption.get.from.shown, "zz_old")
+    assertEquals(renamed.toOption.get.to.shown, "zz_fresh")
+    assertEquals(renamed.toOption.get.rewritten, Vector.empty)
+
+  test("site-types refine answers the not-yet-applied stub, and only for a writer"):
+    val refused = handlers.answer(PlacesOperations.SiteTypesRefine, (), person)
+    assert(refused.isLeft, refused.toString)
+    val answered = writeHandlers.answer(PlacesOperations.SiteTypesRefine, (), person)
+    assert(answered.isRight, answered.toString)
+    val result = answered.toOption.get
+    assertEquals(result.pending.shown, "0")
+    assertEquals(result.job, None)
+    assertEquals(result.applied.shown, "false")

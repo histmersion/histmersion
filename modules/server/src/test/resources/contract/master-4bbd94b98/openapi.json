@@ -215,6 +215,51 @@
             }
           }
         }
+      },
+      "post": {
+        "operationId": "postApiPlaces",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Add"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/places/geo": {
@@ -1576,6 +1621,395 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/names": {
+      "post": {
+        "operationId": "postApiPlacesIdNames",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/names/remove": {
+      "post": {
+        "operationId": "postApiPlacesIdNamesRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/override": {
+      "post": {
+        "operationId": "postApiPlacesIdOverride",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverrideChanged"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/merge": {
+      "post": {
+        "operationId": "postApiPlacesIdMerge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/remove": {
+      "post": {
+        "operationId": "postApiPlacesIdRemove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Gone"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/places/{id}/rename": {
+      "post": {
+        "operationId": "postApiPlacesIdRename",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelRenamed"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/site-types/refine": {
+      "post": {
+        "operationId": "postApiSite-typesRefine",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request4"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
                 }
               }
             }
@@ -3639,6 +4073,537 @@
           },
           "restartable": {
             "type": "boolean"
+          }
+        }
+      },
+      "Add": {
+        "title": "Add",
+        "type": "object",
+        "required": [
+          "label",
+          "kind",
+          "lon",
+          "lat",
+          "source"
+        ],
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "one of region, polity, site, feature, people",
+            "type": "string"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "source": {
+            "description": "where the coordinates come from (a gazetteer id, a map, a publication)",
+            "type": "string"
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "names": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lang": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/By"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Gone": {
+        "title": "Gone",
+        "type": "object",
+        "required": [
+          "placeId",
+          "label",
+          "findingsBefore",
+          "findingsAfter",
+          "unlocated"
+        ],
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "into": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "intoLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "findingsBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findingsAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlocated": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "JobInfo": {
+        "title": "JobInfo",
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "citekey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "progress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "problems": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          },
+          "sha256": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "acquireItem": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LabelRename": {
+        "title": "LabelRename",
+        "type": "object",
+        "required": [
+          "to"
+        ],
+        "properties": {
+          "to": {
+            "type": "string"
+          }
+        }
+      },
+      "LabelRenamed": {
+        "title": "LabelRenamed",
+        "type": "object",
+        "required": [
+          "entity",
+          "from",
+          "to"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "enum": [
+              "source",
+              "finding",
+              "article",
+              "article-version",
+              "asset",
+              "asset-link",
+              "attestation",
+              "event",
+              "goal",
+              "queue-item",
+              "place",
+              "period"
+            ]
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "rewritten": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MergeIn": {
+        "title": "MergeIn",
+        "type": "object",
+        "required": [
+          "into"
+        ],
+        "properties": {
+          "into": {
+            "description": "the id of the place it is the same as",
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NameAdd": {
+        "title": "NameAdd",
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lang": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NameChanged": {
+        "title": "NameChanged",
+        "type": "object",
+        "required": [
+          "placeId",
+          "label",
+          "name",
+          "lang",
+          "added",
+          "changed"
+        ],
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "added": {
+            "type": "boolean"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "wasImported": {
+            "type": "boolean"
+          }
+        }
+      },
+      "NameRemove": {
+        "title": "NameRemove",
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "lang": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "OverrideChanged": {
+        "title": "OverrideChanged",
+        "type": "object",
+        "required": [
+          "placeId",
+          "label",
+          "reset",
+          "kindBefore",
+          "kindAfter",
+          "periodBefore",
+          "periodAfter",
+          "findingsBefore",
+          "findingsAfter",
+          "unlocated"
+        ],
+        "properties": {
+          "placeId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "kindBefore": {
+            "type": "string"
+          },
+          "kindAfter": {
+            "type": "string"
+          },
+          "periodBefore": {
+            "type": "string"
+          },
+          "periodAfter": {
+            "type": "string"
+          },
+          "findingsBefore": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findingsAfter": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unlocated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "latBefore": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lonBefore": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "latAfter": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lonAfter": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "OverrideSet": {
+        "title": "OverrideSet",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "one of region, polity, site, feature, people",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "reason": {
+            "description": "why: the evidence the decision rests on (required with a point: where the point comes from)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "pointLat": {
+            "description": "latitude of the place's corrected point (with pointLon); only for a place known by a point",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "pointLon": {
+            "description": "longitude of the place's corrected point (with pointLat)",
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/By"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RemoveIn": {
+        "title": "RemoveIn",
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Request4": {
+        "title": "Request",
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "refresh": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/By"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "via": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

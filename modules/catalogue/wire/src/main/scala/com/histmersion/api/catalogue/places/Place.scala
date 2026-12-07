@@ -11,6 +11,7 @@ import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
+import scala.math.{abs, asin, cos, min, pow, sin, sqrt, toRadians}
 
 object Place:
   type Id = Id.T
@@ -126,6 +127,133 @@ object Place:
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]
+
+  type Added = Added.T
+  object Added extends Newtype[Boolean, Pure]:
+    private[places] def lifted(raw: Boolean): Added = carry(raw)
+    private[places] def rawOf(value: Added.T): Boolean = unwrap(value)
+
+  type Changed = Changed.T
+  object Changed extends Newtype[Boolean, Pure]:
+    private[places] def lifted(raw: Boolean): Changed = carry(raw)
+    private[places] def rawOf(value: Changed.T): Boolean = unwrap(value)
+
+  type WasImported = WasImported.T
+  object WasImported extends Newtype[Boolean, Pure]:
+    private[places] def lifted(raw: Boolean): WasImported = carry(raw)
+    private[places] def rawOf(value: WasImported.T): Boolean = unwrap(value)
+
+  type Reset = Reset.T
+  object Reset extends Newtype[Boolean, Pure]:
+    private[places] def lifted(raw: Boolean): Reset = carry(raw)
+    private[places] def rawOf(value: Reset.T): Boolean = unwrap(value)
+
+  type Applied = Applied.T
+  object Applied extends Newtype[Boolean, Pure]:
+    private[places] def lifted(raw: Boolean): Applied = carry(raw)
+    private[places] def rawOf(value: Applied.T): Boolean = unwrap(value)
+
+  type PeriodText = PeriodText.T
+  object PeriodText extends Newtype[String, Pure]:
+    private[places] def lifted(raw: String): PeriodText = carry(raw)
+    private[places] def rawOf(value: PeriodText.T): String = unwrap(value)
+
+  type Entity = Entity.T
+  object Entity extends Newtype[String, Pure]
+
+  type Rewritten = Rewritten.T
+  object Rewritten extends Newtype[String, Pure]
+
+  final case class AddBody(
+      label: Label,
+      kind: Kind,
+      lon: Lon,
+      lat: Lat,
+      source: Source,
+      id: Option[Id],
+      names: Option[Vector[Name]],
+      lang: Option[Lang],
+      periodStart: Option[Year],
+      periodEnd: Option[Year]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class NameBody(name: Name, lang: Option[Lang]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class OverrideBody(
+      kind: Option[Kind],
+      periodStart: Option[Year],
+      periodEnd: Option[Year],
+      pointLat: Option[Lat],
+      pointLon: Option[Lon],
+      reason: Option[Reason],
+      reset: Option[Reset]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class MergeBody(into: Id, reason: Option[Reason]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class RemoveBody(reason: Option[Reason]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class RenameBody(to: Id) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class NameChanged(
+      placeId: Id,
+      label: Label,
+      name: Name,
+      lang: Lang,
+      added: Added,
+      changed: Changed,
+      wasImported: WasImported
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class OverrideChanged(
+      placeId: Id,
+      label: Label,
+      reset: Reset,
+      kindBefore: Kind,
+      kindAfter: Kind,
+      periodBefore: PeriodText,
+      periodAfter: PeriodText,
+      findingsBefore: Count,
+      findingsAfter: Count,
+      unlocated: Count,
+      latBefore: Option[Lat],
+      lonBefore: Option[Lon],
+      latAfter: Option[Lat],
+      lonAfter: Option[Lon]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Gone(
+      placeId: Id,
+      label: Label,
+      into: Option[Id],
+      intoLabel: Option[Label],
+      findingsBefore: Count,
+      findingsAfter: Count,
+      unlocated: Count
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Renamed(
+      entity: Entity,
+      from: Id,
+      to: Id,
+      rewritten: Vector[Rewritten]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class SiteTypesRefineResult(
+      pending: Count,
+      job: Option[JobId],
+      applied: Applied
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  type JobId = JobId.T
+  object JobId extends Newtype[String, Pure]
 
   type Contested = Contested.T
   object Contested extends Newtype[Boolean, Pure]:
@@ -352,6 +480,98 @@ object Place:
     (start, end) match
       case (Some(a), Some(b)) => if a == b then yearText(a) else s"${yearText(a)}–${yearText(b)}"
       case _                  => ""
+
+  def openPeriodText(start: Option[Year], end: Option[Year]): PeriodText =
+    PeriodText.lifted(
+      (start, end) match
+        case (Some(_), Some(_)) => periodText(start = start, end = end)
+        case (Some(a), None)    => s"from ${yearText(a)}"
+        case (None, Some(b))    => s"until ${yearText(b)}"
+        case (None, None)       => "undated"
+    )
+
+  private def pointText(lat: Lat, lon: Lon): String =
+    val la = lat.shown.toDouble
+    val lo = lon.shown.toDouble
+    f"${abs(la)}%.4f ${if la < 0 then "S" else "N"} ${abs(lo)}%.4f ${if lo < 0 then "W" else "E"}"
+
+  private def distanceKm(lon1: Lon, lat1: Lat, lon2: Lon, lat2: Lat): Double =
+    val r = 6371.0
+    val dLat = toRadians(lat2.shown.toDouble - lat1.shown.toDouble)
+    val dLon = toRadians(lon2.shown.toDouble - lon1.shown.toDouble)
+    val a = pow(sin(dLat / 2), 2) +
+      cos(toRadians(lat1.shown.toDouble)) * cos(toRadians(lat2.shown.toDouble)) *
+      pow(sin(dLon / 2), 2)
+    2 * r * asin(min(1.0, sqrt(a)))
+
+  def markdownAdded(summary: Summary): Markdown =
+    Markdown.lines(
+      Vector(
+        s"added **${summary.label.shown}** `${summary.id.shown}` _(${kindOf(summary.kind, start = summary.periodStart, end = summary.periodEnd)})_" +
+          summary.source.fold("")(src => s" — source: ${src.shown}") +
+          "\n\nIt is this collection's own place (carried in a bundle, never touched by a re-seed). " +
+          "Run `histmersion places rebuild` to match findings to it."
+      )
+    )
+
+  def markdownNameChanged(r: NameChanged): Markdown =
+    val lang = if r.lang.shown.isEmpty then "" else s" (${r.lang.shown})"
+    val what =
+      if !Added.rawOf(r.added) then s"removed the name **${r.name.shown}**$lang from"
+      else if !Changed.rawOf(r.changed) then s"**${r.name.shown}**$lang was already a name added by hand to"
+      else if WasImported.rawOf(r.wasImported) then
+        s"kept **${r.name.shown}**$lang (a name the seed gives) as one added by hand, on"
+      else s"added the name **${r.name.shown}**$lang to"
+    Markdown.lines(
+      Vector(s"$what **${r.label.shown}** `${r.placeId.shown}` — names added by hand survive every re-seed")
+    )
+
+  def markdownOverrideChanged(r: OverrideChanged): Markdown =
+    val kind =
+      if r.kindBefore == r.kindAfter then s"kind ${r.kindAfter.shown}"
+      else s"kind ${r.kindBefore.shown} → ${r.kindAfter.shown}"
+    val period =
+      if PeriodText.rawOf(r.periodBefore) == PeriodText.rawOf(r.periodAfter) then s"period ${r.periodAfter.shown}"
+      else s"period ${r.periodBefore.shown} → ${r.periodAfter.shown}"
+    val point = (r.latBefore, r.lonBefore, r.latAfter, r.lonAfter) match
+      case (Some(a), Some(b), Some(c), Some(d)) if a != c || b != d =>
+        s", point ${pointText(a, b)} → ${pointText(c, d)} (" +
+          f"${distanceKm(lon1 = b, lat1 = a, lon2 = d, lat2 = c)}%.0f km)"
+      case (_, _, Some(c), Some(d)) => s", point ${pointText(c, d)}"
+      case _                        => ""
+    val head =
+      if Reset.rawOf(r.reset) then
+        s"reset **${r.label.shown}** `${r.placeId.shown}` to what its source says: $kind, $period$point"
+      else s"set **${r.label.shown}** `${r.placeId.shown}`: $kind, $period$point — kept by every re-seed and re-import"
+    val lost =
+      if r.unlocated.shown.toInt == 0 then ""
+      else s"; **${r.unlocated.shown}** of them now have no place at all"
+    Markdown.lines(
+      Vector(
+        s"$head\n\nfindings matched again: ${r.findingsBefore.shown} → ${r.findingsAfter.shown}$lost"
+      )
+    )
+
+  def markdownGone(r: Gone): Markdown =
+    val head = r.into match
+      case Some(into) =>
+        s"merged **${r.label.shown}** `${r.placeId.shown}` into **${r.intoLabel.fold(into.shown)(_.shown)}** `$into` — `${r.placeId.shown}` now resolves to it"
+      case None => s"removed **${r.label.shown}** `${r.placeId.shown}`"
+    val lost =
+      if r.unlocated.shown.toInt == 0 then ""
+      else s"; **${r.unlocated.shown}** of them now have no place at all"
+    Markdown.lines(
+      Vector(
+        s"$head; no re-seed brings it back\n\nfindings matched again: ${r.findingsBefore.shown} → ${r.findingsAfter.shown}$lost"
+      )
+    )
+
+  def markdownRenamed(r: Renamed): Markdown =
+    val rewritten =
+      if r.rewritten.isEmpty then "" else s"\n\nrewritten in: ${r.rewritten.map(_.shown).mkString(", ")}"
+    Markdown.lines(
+      Vector(s"renamed `${r.from.shown}` to `${r.to.shown}` — the old id stays an alias$rewritten")
+    )
 
   private def asOfNote(asOf: Option[Year]): String =
     asOf.fold("")(y => s" · as of ${yearText(y)}")

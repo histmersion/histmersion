@@ -73,11 +73,19 @@ object OpenApiContractSuite:
       "/api/places/{id}/children",
       "/api/places/{id}/footprints",
       "/api/places/{id}/links",
-      "/api/places/{id}/tree"
+      "/api/places/{id}/tree",
+      "/api/places/{id}/names",
+      "/api/places/{id}/names/remove",
+      "/api/places/{id}/override",
+      "/api/places/{id}/merge",
+      "/api/places/{id}/remove",
+      "/api/places/{id}/rename",
+      "/api/site-types/refine"
     )
 
   def intended: Vector[String] =
-    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ periods ++ places
+    errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ periods ++ places ++
+      placeWrites
 
   def places: Vector[String] = Vector(
     "/api/places.get.parameters[0]: only next has description = label or name substring, case-insensitive; under 3 chars matches the folded key",
@@ -123,6 +131,37 @@ object OpenApiContractSuite:
     "schema Period: only master has required = [\"start\",\"end\"]",
     "schema Record.properties.periods.items: master states {\"type\":\"string\"}, next refers to RecordPeriod",
     "schema TreeRow.required: only next lists contested"
+  )
+
+  def placeWrites: Vector[String] = Vector(
+    """/api/site-types/refine.post.responses: only master has 202 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/JobInfo"}}}}""",
+    """/api/site-types/refine.post.responses: only master has 400 = {"description":"Invalid value for: body","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
+    """/api/site-types/refine.post.responses: only next has 200 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SiteTypesRefineResult"}}}}""",
+    """/api/site-types/refine.post: only master has requestBody = {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Request4"}}},"required":true}""",
+    "schema Add (next: AddBody).properties.kind: only master has description = one of region, polity, site, feature, people",
+    """schema Add (next: AddBody).properties.names.type: master array, next ["array","null"]""",
+    "schema Add (next: AddBody).properties.source: only master has description = where the coordinates come from (a gazetteer id, a map, a publication)",
+    """schema Add (next: AddBody).properties: only master has createdBy = {"anyOf":[{"$ref":"#/components/schemas/By"},{"type":"null"}]}""",
+    """schema Add (next: AddBody).properties: only master has via = {"type":["string","null"]}""",
+    "schema Add (next: AddBody).title: master Add, next AddBody",
+    "schema LabelRename (next: RenameBody).title: master LabelRename, next RenameBody",
+    """schema LabelRenamed (next: Renamed).properties.entity: only master has enum = ["source","finding","article","article-version","asset","asset-link","attestation","event","goal","queue-item","place","period"]""",
+    "schema LabelRenamed (next: Renamed).required: only next lists rewritten",
+    "schema LabelRenamed (next: Renamed).title: master LabelRenamed, next Renamed",
+    "schema MergeIn (next: MergeBody).properties.into: only master has description = the id of the place it is the same as",
+    "schema MergeIn (next: MergeBody).title: master MergeIn, next MergeBody",
+    "schema NameAdd (next: NameBody).title: master NameAdd, next NameBody",
+    "schema NameChanged.required: only next lists wasImported",
+    "schema NameRemove (next: NameBody).title: master NameRemove, next NameBody",
+    "schema OverrideSet (next: OverrideBody).properties.kind: only master has description = one of region, polity, site, feature, people",
+    "schema OverrideSet (next: OverrideBody).properties.pointLat: only master has description = latitude of the place's corrected point (with pointLon); only for a place known by a point",
+    "schema OverrideSet (next: OverrideBody).properties.pointLon: only master has description = longitude of the place's corrected point (with pointLat)",
+    "schema OverrideSet (next: OverrideBody).properties.reason: only master has description = why: the evidence the decision rests on (required with a point: where the point comes from)",
+    """schema OverrideSet (next: OverrideBody).properties.reset.type: master boolean, next ["boolean","null"]""",
+    """schema OverrideSet (next: OverrideBody).properties: only master has createdBy = {"anyOf":[{"$ref":"#/components/schemas/By"},{"type":"null"}]}""",
+    """schema OverrideSet (next: OverrideBody).properties: only master has via = {"type":["string","null"]}""",
+    "schema OverrideSet (next: OverrideBody).title: master OverrideSet, next OverrideBody",
+    "schema RemoveIn (next: RemoveBody).title: master RemoveIn, next RemoveBody"
   )
 
   def periods: Vector[String] = Vector(

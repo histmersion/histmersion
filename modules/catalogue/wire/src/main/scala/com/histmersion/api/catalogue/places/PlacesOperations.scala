@@ -3,7 +3,18 @@ package com.histmersion.api.catalogue.places
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rendered, Requires, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
+import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.api.kernel.time.Year
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
@@ -44,17 +55,48 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
       extends PlacesOperations[(Place.Id, Option[Year]), Vector[Place.Footprint]]
       with Requires[Permission.CatalogueRead]
   case object Links extends PlacesOperations[Place.Id, Vector[Place.Link]] with Requires[Permission.CatalogueRead]
+  case object AddPlace extends PlacesOperations[Place.AddBody, Place.Summary] with Requires[Permission.CatalogueWrite]
+  case object NameAdd
+      extends PlacesOperations[(Place.Id, Place.NameBody), Place.NameChanged]
+      with Requires[Permission.CatalogueWrite]
+  case object NameRemove
+      extends PlacesOperations[(Place.Id, Place.NameBody), Place.NameChanged]
+      with Requires[Permission.CatalogueWrite]
+  case object Override
+      extends PlacesOperations[(Place.Id, Place.OverrideBody), Place.OverrideChanged]
+      with Requires[Permission.CatalogueWrite]
+  case object Merge
+      extends PlacesOperations[(Place.Id, Place.MergeBody), Place.Gone]
+      with Requires[Permission.CatalogueWrite]
+  case object Remove
+      extends PlacesOperations[(Place.Id, Place.RemoveBody), Place.Gone]
+      with Requires[Permission.CatalogueWrite]
+  case object Rename
+      extends PlacesOperations[(Place.Id, Place.RenameBody), Place.Renamed]
+      with Requires[Permission.CatalogueWrite]
+  case object SiteTypesRefine
+      extends PlacesOperations[Unit, Place.SiteTypesRefineResult]
+      with Requires[Permission.CatalogueWrite]
 
   override def words[I, O](declared: PlacesOperations[I, O]): Vector[Command.Word] = declared match
-    case Search     => Vector(Command.Word("places"), Command.Word("search"))
-    case Geo        => Vector(Command.Word("places"), Command.Word("geo"))
-    case Names      => Vector(Command.Word("places"), Command.Word("names"))
-    case Overrides  => Vector(Command.Word("places"), Command.Word("overrides"))
-    case Show       => Vector(Command.Word("places"), Command.Word("show"))
-    case Children   => Vector(Command.Word("places"), Command.Word("children"))
-    case Tree       => Vector(Command.Word("places"), Command.Word("tree"))
-    case Footprints => Vector(Command.Word("places"), Command.Word("footprints"))
-    case Links      => Vector(Command.Word("places"), Command.Word("links"))
+    case Search          => Vector(Command.Word("places"), Command.Word("search"))
+    case Geo             => Vector(Command.Word("places"), Command.Word("geo"))
+    case Names           => Vector(Command.Word("places"), Command.Word("names"))
+    case Overrides       => Vector(Command.Word("places"), Command.Word("overrides"))
+    case Show            => Vector(Command.Word("places"), Command.Word("show"))
+    case Children        => Vector(Command.Word("places"), Command.Word("children"))
+    case Tree            => Vector(Command.Word("places"), Command.Word("tree"))
+    case Footprints      => Vector(Command.Word("places"), Command.Word("footprints"))
+    case Links           => Vector(Command.Word("places"), Command.Word("links"))
+    case AddPlace        => Vector(Command.Word("places"), Command.Word("add"))
+    case NameAdd         => Vector(Command.Word("places"), Command.Word("name"), Command.Word("add"))
+    case NameRemove      => Vector(Command.Word("places"), Command.Word("name"), Command.Word("rm"))
+    case Override        => Vector(Command.Word("places"), Command.Word("set"))
+    case Merge           => Vector(Command.Word("places"), Command.Word("merge"))
+    case Remove          => Vector(Command.Word("places"), Command.Word("rm"))
+    case Rename          => Vector(Command.Word("places"), Command.Word("rename"))
+    case SiteTypesRefine =>
+      Vector(Command.Word("places"), Command.Word("site-types"))
 
   override def guidance[I, O](declared: PlacesOperations[I, O]): Option[Operation.Guidance] = declared match
     case Names =>
@@ -64,7 +106,8 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
             "removes none until the place writes come (S3); find the place id with `places` first."
         )
       )
-    case Search | Geo | Overrides | Show | Children | Tree | Footprints | Links => None
+    case Search | Geo | Overrides | Show | Children | Tree | Footprints | Links                 => None
+    case AddPlace | NameAdd | NameRemove | Override | Merge | Remove | Rename | SiteTypesRefine => None
 
   def operations: Vector[Catalogue.Declared[PlacesOperations, ?, ?]] =
     val search: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Search)
@@ -76,18 +119,59 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
     val tree: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Tree)
     val footprints: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Footprints)
     val links: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Links)
-    Vector(search, geo, names, overrides, show, children, tree, footprints, links)
+    val addPlace: Catalogue.Declared[PlacesOperations, ?, ?] = declare(AddPlace)
+    val nameAdd: Catalogue.Declared[PlacesOperations, ?, ?] = declare(NameAdd)
+    val nameRemove: Catalogue.Declared[PlacesOperations, ?, ?] = declare(NameRemove)
+    val overrideOp: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Override)
+    val merge: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Merge)
+    val remove: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Remove)
+    val rename: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Rename)
+    val siteTypesRefine: Catalogue.Declared[PlacesOperations, ?, ?] = declare(SiteTypesRefine)
+    Vector(
+      search,
+      geo,
+      names,
+      overrides,
+      show,
+      children,
+      tree,
+      footprints,
+      links,
+      addPlace,
+      nameAdd,
+      nameRemove,
+      overrideOp,
+      merge,
+      remove,
+      rename,
+      siteTypesRefine
+    )
 
   def markdown[I, O](declared: PlacesOperations[I, O], asked: I, answer: O): Markdown = declared match
-    case Search     => Place.markdownHits(answer, asked._2)
-    case Geo        => Markdown.lines(Vector(answer.shown))
-    case Names      => Place.markdownNames(answer)
-    case Overrides  => Place.markdownOverrides(answer)
-    case Show       => Place.markdownDetail(answer)
-    case Children   => Place.markdownSummaries(answer, asked._2)
-    case Tree       => Place.markdownTree(answer)
-    case Footprints => Place.markdownFootprints(answer)
-    case Links      => Place.markdownLinks(answer)
+    case Search          => Place.markdownHits(answer, asked._2)
+    case Geo             => Markdown.lines(Vector(answer.shown))
+    case Names           => Place.markdownNames(answer)
+    case Overrides       => Place.markdownOverrides(answer)
+    case Show            => Place.markdownDetail(answer)
+    case Children        => Place.markdownSummaries(answer, asked._2)
+    case Tree            => Place.markdownTree(answer)
+    case Footprints      => Place.markdownFootprints(answer)
+    case Links           => Place.markdownLinks(answer)
+    case AddPlace        => Place.markdownAdded(answer)
+    case NameAdd         => Place.markdownNameChanged(answer)
+    case NameRemove      => Place.markdownNameChanged(answer)
+    case Override        => Place.markdownOverrideChanged(answer)
+    case Merge           => Place.markdownGone(answer)
+    case Remove          => Place.markdownGone(answer)
+    case Rename          => Place.markdownRenamed(answer)
+    case SiteTypesRefine =>
+      Markdown.lines(
+        Vector(
+          if Place.Applied.rawOf(answer.applied) then
+            s"refined ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
+          else s"${answer.pending.shown} site type(s) pending refinement"
+        )
+      )
 
   private def hitsCodec: JsonValueCodec[Vector[Place.Hit]] = summon[KindlingsJsonValueCodec[Vector[Place.Hit]]]
   private def hitsShape: KindlingsSchema[Vector[Place.Hit]] = summon[KindlingsSchema[Vector[Place.Hit]]]
@@ -219,6 +303,107 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           .in("api" / "places" / path[Place.Id]("id") / "links")
           .out(Operation.json[Vector[Place.Link]](using linksCodec, linksShape))
       )
+    case AddPlace =>
+      Operation(
+        id = Operation.Id("add_place"),
+        summary = Operation.Summary(
+          "add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places")
+          .in(Operation.json[Place.AddBody])
+          .out(Operation.json[Place.Summary])
+      )
+    case NameAdd =>
+      Operation(
+        id = Operation.Id("place_name_add"),
+        summary = Operation.Summary(
+          "give a place a further name added by hand (kept by every re-seed); an imported name becomes hand-added, not removed"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "names")
+          .in(Operation.json[Place.NameBody])
+          .out(Operation.json[Place.NameChanged])
+      )
+    case NameRemove =>
+      Operation(
+        id = Operation.Id("place_name_remove"),
+        summary = Operation.Summary(
+          "remove a name added by hand (a name the seed or an import gives is refused)"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "names" / "remove")
+          .in(Operation.json[Place.NameBody])
+          .out(Operation.json[Place.NameChanged])
+      )
+    case Override =>
+      Operation(
+        id = Operation.Id("place_override"),
+        summary = Operation.Summary(
+          "set what a place IS over what its source says — kind, period and/or point; kept by every re-seed, its findings matched again"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "override")
+          .in(Operation.json[Place.OverrideBody])
+          .out(Operation.json[Place.OverrideChanged])
+      )
+    case Merge =>
+      Operation(
+        id = Operation.Id("place_merge"),
+        summary = Operation.Summary(
+          "merge a place into the one it is the same as — findings, links, children and references move; its id resolves there, and no re-seed brings it back"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "merge")
+          .in(Operation.json[Place.MergeBody])
+          .out(Operation.json[Place.Gone])
+      )
+    case Remove =>
+      Operation(
+        id = Operation.Id("place_remove"),
+        summary = Operation.Summary(
+          "remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "remove")
+          .in(Operation.json[Place.RemoveBody])
+          .out(Operation.json[Place.Gone])
+      )
+    case Rename =>
+      Operation(
+        id = Operation.Id("place_rename"),
+        summary = Operation.Summary(
+          "give a place a new id; the old one stays an alias and every reference is rewritten"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "places" / path[Place.Id]("id") / "rename")
+          .in(Operation.json[Place.RenameBody])
+          .out(Operation.json[Place.Renamed])
+      )
+    case SiteTypesRefine =>
+      Operation(
+        id = Operation.Id("site_types_refine"),
+        summary = Operation.Summary(
+          "refine the type (settlement, fortification, burial…) of the Wikidata sites on the map from their items"
+        ),
+        surfaces = writable,
+        endpoint = Operation.answering.post
+          .in("api" / "site-types" / "refine")
+          .out(Operation.json[Place.SiteTypesRefineResult])
+      )
+
+  private def writable: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale("the gazetteer is read with catalogue.read; the hand-curated writes need catalogue.write")
+    )
 
   type Query = Query.T
   object Query extends Newtype[String, Pure]
