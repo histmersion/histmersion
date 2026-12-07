@@ -111,8 +111,8 @@ object LandingPlugin:
     def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
       work.doi match
         case None => Downloads.noIdentifier(Plugin.Failure.Field("doi"))
-        case Some(_) if configuration.enabled == Settings.Flag(false) => missing
-        case Some(doi)                                                =>
+        case Some(_) if configuration.enabled == Settings.Flag(literal = false) => missing
+        case Some(doi)                                                          =>
           val special = RepositoryLanding
             .zenodoId(RepositoryLanding.Locator.of(doi.plain))
             .map(id => Http.Url.of(s"${configuration.zenodo.plain}/api/records/${id.plain}"))
