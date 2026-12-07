@@ -16,7 +16,7 @@ final class HttpBasemapFetch(http: Http^, grants: Grants) extends Basemap.Fetch,
       http.send(Request.get(url)).flatMap { response =>
         response.status.family match
           case Status.Family.Success => Right(response.body.toBytes.toVector)
-          case _ =>
+          case _                     =>
             Left(
               NonEmptyVector.one(
                 Basemap.Problem.FetchFailed(

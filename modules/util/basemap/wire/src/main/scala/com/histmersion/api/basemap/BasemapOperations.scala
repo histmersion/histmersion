@@ -1,0 +1,176 @@
+package com.histmersion.api.basemap
+
+import com.histmersion.api.jobs.JobInfo
+import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Operation,
+  Permission,
+  Rationale,
+  Rendered,
+  Requires,
+  Surface,
+  Surfaces
+}
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import java.util.Locale
+import sttp.model.{HeaderNames, StatusCode}
+import sttp.tapir.CodecFormat
+import sttp.tapir.{byteArrayBody, header, path, query, statusCode, stringToPath, Codec}
+
+sealed trait BasemapOperations[I, O]
+
+object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapOperations]:
+  case object Status extends BasemapOperations[Unit, Basemap.Status] with Requires[Permission.InstanceRead]
+  case object Fetch
+      extends BasemapOperations[(Basemap.LayerWire, Basemap.DryRun), JobInfo]
+      with Requires[Permission.SettingsWrite]
+  case object Remove
+      extends BasemapOperations[Basemap.LayerWire, Basemap.Removed]
+      with Requires[Permission.SettingsWrite]
+  case object Tile
+      extends BasemapOperations[
+        (Basemap.LayerWire, Basemap.Zoom, Basemap.Tile.Column, Basemap.Tile.Row),
+        (
+            Array[Byte],
+            Basemap.Tile.ContentType,
+            Option[Basemap.Tile.ContentEncoding],
+            Basemap.Tile.CacheControl,
+            StatusCode
+        )
+      ]
+      with Requires[Permission.InstanceRead]
+
+  override def words[I, O](declared: BasemapOperations[I, O]): Vector[Command.Word] = declared match
+    case Status => Vector(Command.Word("basemap"), Command.Word("status"))
+    case Fetch  => Vector(Command.Word("basemap"), Command.Word("fetch"))
+    case Remove => Vector(Command.Word("basemap"), Command.Word("rm"))
+    case Tile   => Vector(Command.Word("basemap"), Command.Word("tile"))
+
+  override def guidance[I, O](declared: BasemapOperations[I, O]): Option[Operation.Guidance] = None
+
+  private def restAndCli: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale("the basemap's status, fetch and remove are served over REST and the CLI; the tile is REST only")
+    )
+
+  private def restOnly: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest),
+      Rationale("a tile is binary: only REST serves it")
+    )
+
+  def operations: Vector[Catalogue.Declared[BasemapOperations, ?, ?]] =
+    val status: Catalogue.Declared[BasemapOperations, ?, ?] = declare(Status)
+    val fetch: Catalogue.Declared[BasemapOperations, ?, ?] = declare(Fetch)
+    val remove: Catalogue.Declared[BasemapOperations, ?, ?] = declare(Remove)
+    val tile: Catalogue.Declared[BasemapOperations, ?, ?] = declare(Tile)
+    Vector(status, fetch, remove, tile)
+
+  override def markdown[I, O](declared: BasemapOperations[I, O], asked: I, answer: O): Markdown = declared match
+    case Status =>
+      Markdown.lines(
+        answer.layers.map(info =>
+          s"${info.layer.shown} — ${info.present.toString.toLowerCase(Locale.ROOT)}, " +
+            s"${info.tiles.fold("no tiles")(t => s"${t.shown} tiles")}" +
+            info.version.fold("")(v => s", version ${v.shown}")
+        ) :+ s"available: ${answer.available.toString.toLowerCase(Locale.ROOT)}; run `${answer.fetchCommand.shown}` to download"
+      )
+    case Fetch =>
+      Markdown.lines(
+        Vector(
+          s"job `${answer.id.shown}` (${answer.kind.shown}) ${answer.status.shown}" +
+            answer.progress.fold("")(p => s" — ${p.shown}")
+        )
+      )
+    case Remove =>
+      Markdown.lines(
+        Vector(
+          s"removed ${answer.removed.map(_.shown).mkString(", ")} (${answer.bytes.shown} bytes)"
+        )
+      )
+    case Tile =>
+      Markdown.lines(
+        Vector(
+          s"tile ${asked._1.shown}/${asked._2.shown}/${asked._3.shown}/${asked._4.shown}: " +
+            s"${answer._1.length} bytes, ${answer._2.shown}, status ${answer._5.code.toString}"
+        )
+      )
+
+  private given dryRunCodec: Codec[String, Basemap.DryRun, CodecFormat.TextPlain] =
+    Operation.word(Basemap.DryRun.values.toSeq)
+
+  private def statusCodec: KindlingsJsonValueCodec[Basemap.Status] = summon[KindlingsJsonValueCodec[Basemap.Status]]
+  private def statusShape: KindlingsSchema[Basemap.Status] = summon[KindlingsSchema[Basemap.Status]]
+  private def removedCodec: KindlingsJsonValueCodec[Basemap.Removed] =
+    summon[KindlingsJsonValueCodec[Basemap.Removed]]
+  private def removedShape: KindlingsSchema[Basemap.Removed] = summon[KindlingsSchema[Basemap.Removed]]
+  private def jobCodec: KindlingsJsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
+  private def jobShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]
+
+  def operation[I, O](declared: BasemapOperations[I, O]): Operation[I, O] = declared match
+    case Status =>
+      Operation(
+        id = Operation.Id("basemap"),
+        summary = Operation.Summary("what of the background map is downloaded, where, and at which zooms"),
+        surfaces = restAndCli,
+        endpoint = Operation.answering.get
+          .in("api" / "basemap")
+          .out(Operation.json[Basemap.Status](using statusCodec, statusShape))
+      )
+    case Fetch =>
+      Operation(
+        id = Operation.Id("basemap_fetch"),
+        summary = Operation.Summary("download the background map's layers (job kind basemap-fetch, stoppable)"),
+        surfaces = restAndCli,
+        endpoint = Operation.answering.post
+          .in("api" / "basemap" / "fetch")
+          .in(
+            query[Basemap.LayerWire]("layer")
+              .default(Basemap.LayerWire("all"))
+              .description("vector, terrain, labels, bathymetry or all")
+          )
+          .in(
+            query[Basemap.DryRun]("dryRun")
+              .default(Basemap.DryRun.Apply)
+              .description("report what the download would take, without writing")
+          )
+          .out(Operation.json[JobInfo](using jobCodec, jobShape))
+      )
+    case Remove =>
+      Operation(
+        id = Operation.Id("basemap_remove"),
+        summary = Operation.Summary("delete downloaded basemap layers from the cache"),
+        surfaces = restAndCli,
+        endpoint = Operation.answering.delete
+          .in("api" / "basemap")
+          .in(
+            query[Basemap.LayerWire]("layer")
+              .default(Basemap.LayerWire("all"))
+              .description("vector, terrain, labels, bathymetry or all")
+          )
+          .out(Operation.json[Basemap.Removed](using removedCodec, removedShape))
+      )
+    case Tile =>
+      Operation(
+        id = Operation.Id("basemap_tile"),
+        summary = Operation.Summary("one stored tile of a basemap layer"),
+        surfaces = restOnly,
+        endpoint = Operation.answering.get
+          .in(
+            "api" / "basemap" / path[Basemap.LayerWire]("layer") / path[Basemap.Zoom]("z") / path[Basemap.Tile.Column](
+              "x"
+            ) / path[Basemap.Tile.Row]("y")
+          )
+          .out(byteArrayBody)
+          .out(header[Basemap.Tile.ContentType](HeaderNames.ContentType))
+          .out(header[Option[Basemap.Tile.ContentEncoding]](HeaderNames.ContentEncoding))
+          .out(header[Basemap.Tile.CacheControl](HeaderNames.CacheControl))
+          .out(statusCode)
+      )

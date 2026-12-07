@@ -78,8 +78,8 @@ abstract class BasemapServiceContract extends FunSuite:
       )
       assertEquals(
         missing.map {
-          case Basemap.TileAnswer.Empty(mime)           => PmTiles.TileType.Mime.rawOf(mime)
-          case Basemap.TileAnswer.Found(bytes, _, _)    => s"unexpected ${bytes.size}"
+          case Basemap.TileAnswer.Empty(mime)        => PmTiles.TileType.Mime.rawOf(mime)
+          case Basemap.TileAnswer.Found(bytes, _, _) => s"unexpected ${bytes.size}"
         },
         Right("application/vnd.mapbox-vector-tile")
       )
