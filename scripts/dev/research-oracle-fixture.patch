@@ -1,0 +1,316 @@
+--- a/modules/server/src/test/scala/com/histmersion/server/ResearchOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/ResearchOracleSuite.scala
+@@ -42,6 +42,33 @@
+   private val tmp = Files.createTempDirectory("histmersion-research-oracle")
+   private lazy val base = AppConfig.load()
+   private lazy val scratch = ScratchDatabases("histmersion_s11o", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
++
++  private val captureServers = new java.util.concurrent.ConcurrentHashMap[Int, String]()
++  private val captureLabel = ThreadLocal.withInitial(() => "")
++
++  private def captured[A](name: String)(body: => A): A =
++    val previous = captureLabel.get()
++    captureLabel.set(name)
++    try body
++    finally captureLabel.set(previous)
++
++  private def checkpoint(database: String, method: String, path: String, label: String, body: String = ""): Unit =
++    sys.env.get("HISTMERSION_RESEARCH_CAPTURE").foreach { script =>
++      val process = new ProcessBuilder(
++        "python3", script, scratch.urlOf(s"histmersion_s11o_${database}_test").value,
++        database, method, path, label, body
++      ).inheritIO().start()
++      assertEquals(process.waitFor(), 0, s"research checkpoint $database $label")
++    }
++
++  private def checkpointNames(file: String, records: Map[String, String]): Unit =
++    sys.env.get("HISTMERSION_ORACLE_FIXTURE_DIR").foreach { directory =>
++      val _ = Files.writeString(
++        Path.of(directory).resolve(s"names-$file.tsv"),
++        records.toVector.sorted.map((uid, name) => s"$uid\t$name").mkString("", "\n", "\n"),
++        UTF_8
++      )
++    }
+ 
+   override def afterSuite(): Unit =
+     if testDb.isDefined then scratch.dropAll()
+@@ -71,15 +98,21 @@
+       val b = Composition
+         .server(cfgFor(name), ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0), OfflineConverter())
+         .start()
++      val _ = captureServers.put(b.port, name)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        val _ = captureServers.remove(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def enc(s: String) = URLEncoder.encode(s, UTF_8)
+ 
+-  private def raw(req: HttpRequest.Builder): HttpResponse[Array[Byte]] =
+-    http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray())
++  private def raw(req: HttpRequest.Builder, body: String = ""): HttpResponse[Array[Byte]] =
++    val request = req.build()
++    val database = Option(captureServers.get(request.uri().getPort)).getOrElse(fail("unknown capture server"))
++    checkpoint(database, request.method(), request.uri().getRawPath + Option(request.uri().getRawQuery).fold("")("?" + _), captureLabel.get(), body)
++    http.send(request, HttpResponse.BodyHandlers.ofByteArray())
+ 
+   private def get(url: String): String =
+     val r = raw(HttpRequest.newBuilder(URI.create(url)))
+@@ -94,7 +127,8 @@
+       HttpRequest
+         .newBuilder(URI.create(url))
+         .header("content-type", contentType)
+-        .method(method, HttpRequest.BodyPublishers.ofString(body))
++        .method(method, HttpRequest.BodyPublishers.ofString(body)),
++      body
+     )
+     s"${r.statusCode} ${String(r.body, UTF_8)}"
+ 
+@@ -109,6 +143,14 @@
+     s""""$name"\\s*:\\s*"([^"]*)"""".r.findFirstMatchIn(json).map(_.group(1)).getOrElse(fail(s"no $name in $json"))
+ 
+   private def tool(url: String, name: String, args: Json): String =
++    val requestPayload = Json
++      .obj(
++        "jsonrpc" -> 2.asJson,
++        "id" -> 1.asJson,
++        "method" -> "tools/call".asJson,
++        "params" -> Json.obj("name" -> name.asJson, "arguments" -> args)
++      )
++      .noSpaces
+     val r = raw(
+       HttpRequest
+         .newBuilder(URI.create(s"$url/mcp"))
+@@ -116,16 +158,10 @@
+         .header("accept", "application/json, text/event-stream")
+         .POST(
+           HttpRequest.BodyPublishers.ofString(
+-            Json
+-              .obj(
+-                "jsonrpc" -> 2.asJson,
+-                "id" -> 1.asJson,
+-                "method" -> "tools/call".asJson,
+-                "params" -> Json.obj("name" -> name.asJson, "arguments" -> args)
+-              )
+-              .noSpaces
++            requestPayload
+           )
+-        )
++        ),
++      requestPayload
+     )
+     val text = String(r.body, UTF_8)
+     val payload = text.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(text)
+@@ -274,9 +310,11 @@
+ 
+   private def articles(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = captured(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put walls (a concept with a filter, extra queries, a reason)",
+@@ -623,6 +661,7 @@
+           .noSpaces
+       )
+     )
++    checkpoint("art", "ROWS", "", "rows before the renames")
+     log ++= s"== rows before the renames\n${rows(ds, names(ds))}"
+     val _ = step("rename walls", post(s"$url/api/articles/zr_walls/rename", """{"to":"zr_city_walls"}"""))
+     val _ = step("rename refused: taken", post(s"$url/api/articles/zr_city_walls/rename", """{"to":"zr_harbour"}"""))
+@@ -640,6 +679,7 @@
+     val _ = step("delete the citing article", send("DELETE", s"$url/api/articles/zr_lost", ""))
+     val _ = step("delete it again", send("DELETE", s"$url/api/articles/zr_lost", ""))
+     val _ = step("delete eps", post(s"$url/api/sources/zreps1999_lost/delete", """{"apply":true}"""))
++    checkpoint("art", "ROWS", "", "rows after the renames and deletes")
+     log ++= s"== rows after the renames and deletes\n${rows(ds, names(ds))}"
+     List(
+       "article/zr_city_walls",
+@@ -665,9 +705,11 @@
+ 
+   private def craftChecks(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = captured(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put filler",
+@@ -731,9 +773,11 @@
+ 
+   private def craftExchange(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = captured(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put walls",
+@@ -771,7 +815,10 @@
+ 
+   private def editExchange(lib: String, home: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = captured(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step(
+       "lib: walls, the first paragraph",
+       send(
+@@ -826,7 +873,10 @@
+ 
+   private def editLinks(lib: String, home: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = captured(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step(
+       "lib: rename delta (cited by walls' reasons)",
+       post(s"$lib/api/sources/zrdelta2010_survey/rename", """{"newCitekey":"zrdelta2011_survey"}""")
+@@ -1154,24 +1204,28 @@
+     val ds = scratch("art")
+     val text = withServer("art")(url => articles(url, ds))
+     val n = names(ds)
++    checkpoint("art", "ROWS", "", "the rows")
++    checkpointNames("articles", n)
+     compare("articles.txt", answers(text, n) + s"# the rows\n${rows(ds, n)}")
+ 
+   test("the article lint rules, their report and their fixes, as recorded"):
+     val ds = scratch("lint")
+     val text = withServer("lint") { url =>
+       val crafted = craftChecks(url)
+-      val each = ArticleRules.map(r => s"== lint $r\n${get(s"$url/api/lint?rule=${enc(r)}")}\n").mkString
+-      val all = s"== lint\n${get(s"$url/api/lint")}\n"
++      val each = ArticleRules.map(r => s"== lint $r\n${captured(s"lint $r")(get(s"$url/api/lint?rule=${enc(r)}"))}\n").mkString
++      val all = s"== lint\n${captured("lint")(get(s"$url/api/lint"))}\n"
+       val fixes = ArticleRules
+         .map(r =>
+-          s"== lint fix $r\n${post(s"$url/api/lint/fix?rule=${enc(r)}")}\n== lint $r after\n${get(s"$url/api/lint?rule=${enc(r)}")}\n"
++          s"== lint fix $r\n${post(s"$url/api/lint/fix?rule=${enc(r)}")}\n== lint $r after\n${captured(s"lint $r after")(get(s"$url/api/lint?rule=${enc(r)}"))}\n"
+         )
+         .mkString
+       val fixAll =
+-        s"== lint fix (every safe rule)\n${post(s"$url/api/lint/fix")}\n== lint after\n${get(s"$url/api/lint")}\n"
++        s"== lint fix (every safe rule)\n${post(s"$url/api/lint/fix")}\n== lint after\n${captured("lint after")(get(s"$url/api/lint"))}\n"
+       crafted + each + all + fixes + fixAll
+     }
+     val n = names(ds)
++    checkpoint("lint", "ROWS", "", "the rows")
++    checkpointNames("lint", n)
+     compare("lint.txt", answers(text, n) + s"# the rows\n${rows(ds, n)}")
+ 
+   test("articles through the exchange: bundles, imports and a merge with a conflicting paragraph, as recorded"):
+@@ -1204,7 +1258,12 @@
+             .fold(xjson(l, n))(m => s"${m.group(1)} ${xjson(m.group(2), n)}")
+         }
+         .mkString("", "\n", "\n")
++    checkpoint("xhome", "ROWS", "", "final rows")
++    checkpoint("xlib", "ROWS", "", "final rows")
++    checkpoint("xcopy", "ROWS", "", "final rows")
++    checkpoint("xinc", "ROWS", "", "final rows")
+     def researchRows(ds: DataSource) = rows(ds, n, xjson)
++    checkpointNames("exchange", n)
+     compare(
+       "exchange.txt",
+       s"# lib, crafted\n${lines(crafted)}# home and inc imported lib\n${xjson(homeFirst, n)}\n${xjson(incFirst, n)}\n" +
+@@ -1241,6 +1300,9 @@
+             .fold(xjson(l, n))(m => s"${m.group(1)} ${xjson(m.group(2), n)}")
+         }
+         .mkString("", "\n", "\n")
++    checkpoint("lhome", "ROWS", "", "final rows")
++    checkpoint("llib", "ROWS", "", "final rows")
++    checkpointNames("links", n)
+     compare(
+       "links.txt",
+       s"# lib, crafted\n${lines(crafted)}# home imported lib\n${xjson(homeFirst, n)}\n" +
+--- a/modules/server/src/test/scala/com/histmersion/server/ArticleReviewHttpSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/ArticleReviewHttpSuite.scala
+@@ -36,9 +36,23 @@
+   override def munitIgnore: Boolean = testDb.isEmpty
+   override val munitTimeout = scala.concurrent.duration.Duration(120, "s")
+ 
++  private val captureReady = new java.util.concurrent.atomic.AtomicBoolean(false)
+   private val http = HttpClient.newHttpClient()
+   private def send(req: HttpRequest): (Int, String) =
+     val r = http.send(req, HttpResponse.BodyHandlers.ofString())
++    if captureReady.get() then
++      sys.env.get("HISTMERSION_ORACLE_FIXTURE_DIR").foreach { directory =>
++        val record = hearth.kindlings.jsoniterjson.Json.obj(
++          "method" -> hearth.kindlings.jsoniterjson.Json.fromString(req.method()),
++          "path" -> hearth.kindlings.jsoniterjson.Json.fromString(req.uri().getRawPath + Option(req.uri().getRawQuery).fold("")("?" + _)),
++          "status" -> hearth.kindlings.jsoniterjson.Json.fromString(r.statusCode().toString),
++          "body" -> hearth.kindlings.jsoniterjson.Json.fromString(r.body())
++        ).noSpaces
++        val _ = java.nio.file.Files.writeString(
++          java.nio.file.Path.of(directory).resolve("review-answers.jsonl"), record + "\n",
++          java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND
++        )
++      }
+     (r.statusCode, r.body)
+   private def json(url: String) = HttpRequest.newBuilder(URI.create(url)).header("content-type", "application/json")
+   private def get(url: String) = send(HttpRequest.newBuilder(URI.create(url)).build())
+@@ -130,7 +144,17 @@
+ 
+   test("review state on the list, the history over REST, the page and MCP; an article with none is not reviewed"):
+     val base = AppConfig.load()
+-    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
++    val scratch = ScratchDatabases("histmersion_r0review", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
++    val _ = scratch("review")
++    val tmp = java.nio.file.Files.createTempDirectory("histmersion-r0-review")
++    val cfg = base.modify(_.db).setTo(base.db.modify(_.url).setTo(scratch.urlOf("histmersion_r0review_review_test")))
++      .modify(_.backups).setTo(base.backups.modify(_.dir).setTo(BackupsConfig.Dir(tmp.resolve("backups").toString)))
++      .modify(_.bundles).setTo(base.bundles.modify(_.dir).setTo(BundlesConfig.Dir(tmp.resolve("bundles").toString)))
++      .modify(_.converter).setTo(base.converter.modify(_.spoolDir).setTo(ConverterConfig.SpoolDir(tmp.resolve("spool").toString)))
++      .modify(_.acquire).setTo(base.acquire.modify(_.spoolDir).setTo(AcquireConfig.SpoolDir(tmp.resolve("acquire").toString)))
++      .modify(_.runtime).setTo(base.runtime.modify(_.dataDir).setTo(RuntimeConfig.DataDir(tmp.resolve("data").toString)))
++      .modify(_.basemap).setTo(base.basemap.modify(_.dir).setTo(BasemapConfig.Dir(tmp.resolve("basemap").toString)))
++      .modify(_.init).setTo(base.init.modify(_.auto).setTo(InitConfig.Auto(false)))
+     supervised {
+       val b = Composition.server(cfg, ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0)).start()
+       val url = s"http://127.0.0.1:${b.port}"
+@@ -142,6 +166,14 @@
+           assertEquals(st, 200, body)
+         }
+         fixtures(cfg)
++        sys.env.get("HISTMERSION_RESEARCH_CAPTURE").foreach { script =>
++          val process = new ProcessBuilder(
++            "python3", script, cfg.db.url.value, "review", "ROWS", "", "populated review"
++          ).inheritIO().start()
++          assertEquals(process.waitFor(), 0, "populated review checkpoint")
++        }
++
++        captureReady.set(true)
+ 
+         // ── the list: a badge per row, from the cheap query ───────────────────────────────────
+         val (ls, lb) = get(s"$url/api/articles?title=Zz%20zzrev&limit=50")
+@@ -200,6 +232,8 @@
+           mb
+         )
+       finally
++        captureReady.set(false)
+         clean(url, cfg)
+         b.stop()
++        scratch.dropAll()
+     }
