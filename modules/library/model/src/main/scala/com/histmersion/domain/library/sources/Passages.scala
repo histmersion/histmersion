@@ -6,6 +6,7 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.regex.{Pattern, PatternSyntaxException}
 import scala.annotation.tailrec
 import scala.collection.Searching.{Found, InsertionPoint}
@@ -93,7 +94,7 @@ object Passages:
           val until = clock.millis() + limits.time.span.max(1L)
           scanned(pattern, folded, text, limits.maxMatches.number.max(1), clock, until)
             .toRight(NonEmptyVector.one[KernelProblem](Problem.Slow(query, limits.time)))
-            .map { (hits, counting) =>
+            .map { (hits: Vector[Hit], counting: Counting) =>
               val ranges = merged(hits, text, limits.contextOf(asked.context))
               val headings = Headings(body, text)
               Passages(
@@ -142,12 +143,11 @@ object Passages:
       clock: Clock,
       until: Long
   ): Option[(Vector[Hit], Counting)] =
-    var reads = 0
+    val reads = AtomicInteger(0)
     final class Bounded(underlying: CharSequence) extends CharSequence:
       override def length(): Int = underlying.length
       override def charAt(index: Int): Char =
-        reads += 1
-        if (reads & 1023) == 0 && clock.millis() > until then throw TimedOut()
+        if (reads.incrementAndGet() & 1023) == 0 && clock.millis() > until then throw TimedOut()
         underlying.charAt(index)
       override def subSequence(start: Int, end: Int): CharSequence =
         Bounded(underlying.subSequence(start, end))
@@ -271,7 +271,7 @@ object Passages:
         .flatMap(_.heading)
         .orElse(written.takeWhile(_._1 <= offset).lastOption.map(_._2))
 
-  final private[sources] class Folded(private[sources] val text: String, back: Array[Int]):
+  final private[sources] class Folded(private[sources] val text: String, back: Vector[Int]):
     private[sources] def start(index: Int): Int = back(index)
 
     private[sources] def end(index: Int, source: String): Int =
@@ -283,35 +283,19 @@ object Passages:
 
   private[sources] object Folded:
     private[sources] def of(source: String): Folded =
-      var size = 0
+      val characters = StringBuilder()
+      val back = Vector.newBuilder[Int]
       var index = 0
       while index < source.length do
-        size += foldedLength(source.charAt(index))
+        val piece = folding(source.charAt(index))
+        characters.append(piece)
+        var within = 0
+        while within < piece.length do
+          back += index
+          within += 1
         index += 1
-      val characters = new Array[Char](size)
-      val back = new Array[Int](size + 1)
-      var at = 0
-      index = 0
-      while index < source.length do
-        val character = source.charAt(index)
-        if character < '\u0080' then
-          characters(at) = character
-          back(at) = index
-          at += 1
-        else
-          val piece = folding(character)
-          var within = 0
-          while within < piece.length do
-            characters(at) = piece.charAt(within)
-            back(at) = index
-            at += 1
-            within += 1
-        index += 1
-      back(size) = source.length
-      new Folded(String(characters), back)
-
-  private def foldedLength(character: Char): Int =
-    if character < '\u0080' then 1 else folding(character).length
+      back += source.length
+      new Folded(characters.toString, back.result())
 
   private def folding(character: Char): String =
     if character < '\u0080' then character.toString

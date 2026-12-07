@@ -31,7 +31,7 @@ object LibraryMarkdown:
     case LibraryOperations.ImportSource       => Markdown.lines(imported(answer))
 
   private def deleted(done: Source.Deletion): String =
-    val applied = done.applied == Source.Deletion.Applied(true)
+    val applied = done.applied == Source.Deletion.Applied(literal = true)
     val citekey = done.citekey.shown
     val refused = done.blockers.nonEmpty
     val head =
@@ -252,12 +252,12 @@ object LibraryMarkdown:
 
   private def passages(found: Passages): String =
     val what =
-      if found.regex == Passages.Regex(true) then s"/${found.query.shown}/" else s"\"${found.query.shown}\""
+      if found.regex == Passages.Regex(literal = true) then s"/${found.query.shown}/" else s"\"${found.query.shown}\""
     if found.passages.isEmpty then
       s"_No match for $what in `${found.citekey.shown}` (${found.bodyChars.shown} chars searched)._"
     else
       val counted =
-        if found.capped == Passages.Capped(true) then s"${found.matches.shown}+ matches (counting stopped)"
+        if found.capped == Passages.Capped(literal = true) then s"${found.matches.shown}+ matches (counting stopped)"
         else counting(count = found.matches.shown, one = "match", many = "matches")
       val head = s"## Passages: $what in `${found.citekey.shown}`\n\n" +
         s"_$counted in ${counting(count = found.total.shown, one = "passage", many = "passages")} · showing " +

@@ -142,10 +142,10 @@ final case class Shelf(
     keyed
       .groupBy((_, key) => key)
       .toVector
-      .map((key, rows) => key -> rows.map((citekey, _) => citekey).distinct.sorted)
-      .filter((_, shared) => shared.sizeIs > 1)
-      .sortBy((key, _) => Text.order(key))
-      .flatMap((key, shared) =>
+      .map((key: Text, rows: Vector[(Citekey, Text)]) => key -> rows.map((citekey, _) => citekey).distinct.sorted)
+      .filter((_: Text, shared: Vector[Citekey]) => shared.sizeIs > 1)
+      .sortBy((key: Text, _: Vector[Citekey]) => Text.order(key))
+      .flatMap((key: Text, shared: Vector[Citekey]) =>
         shared.map(citekey => Item(citekey, Detail.Duplicate(field, key, shared.filterNot(_ == citekey))))
       )
 

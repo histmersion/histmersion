@@ -47,7 +47,7 @@ final class MarksControllers(
     yield marks.map(wire)
 
   def markRead(set: WireReadMark.Set)(using granted: Granted.PersonalWrite): Either[Problems, WireReadMark] =
-    val change = if set.read == WireReadMark.Read(true) then ReadMark.Change.Read else ReadMark.Change.Unread
+    val change = if set.read == WireReadMark.Read(literal = true) then ReadMark.Change.Read else ReadMark.Change.Unread
     marked(set.kind, set.id, set.title, change)
 
   def markOpened(opened: WireReadOpened)(using granted: Granted.PersonalWrite): Either[Problems, WireReadMark] =
@@ -263,7 +263,7 @@ object MarksControllers:
       kind = kind(shown.kind),
       id = WireTarget.Key.lift.carried(shown.key),
       title = listed.shown.title.fold(WireTarget.Title.lift.carried(shown.key))(WireTarget.Title.lift.carried(_)),
-      read = if mark.read.isDefined then WireReadMark.Read(true) else WireReadMark.Read(false),
+      read = if mark.read.isDefined then WireReadMark.Read(literal = true) else WireReadMark.Read(literal = false),
       readAt = mark.read.map(WireReadMark.At.lift.carried(_)),
       openedAt = mark.opened.map(WireReadMark.At.lift.carried(_))
     )

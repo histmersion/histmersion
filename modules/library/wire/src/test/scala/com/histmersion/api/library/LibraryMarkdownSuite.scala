@@ -17,13 +17,13 @@ final class LibraryMarkdownSuite extends FunSuite:
     case _ => fail(s"a neighbor row has five fields: ${row.mkString(", ")}")
 
   private def neighbors(rows: Vector[Neighbor]): String =
-    LibraryOperations.markdown(LibraryOperations.Neighbors, rows).shown
+    LibraryMarkdown.of(LibraryOperations.Neighbors, rows).shown
 
   private def source(json: String): String =
-    LibraryOperations.markdown(LibraryOperations.ShowSource, readFromString[Source.Shown](json)).shown
+    LibraryMarkdown.of(LibraryOperations.ShowSource,readFromString[Source.Shown](json)).shown
 
   private def passages(json: String): String =
-    LibraryOperations.markdown(LibraryOperations.ShowPassages, readFromString[Passages](json)).shown
+    LibraryMarkdown.of(LibraryOperations.ShowPassages,readFromString[Passages](json)).shown
 
   test("neighbors list outgoing, incoming, articles and names not in the corpus, as master's tool did"):
     val rows = Vector(
@@ -51,7 +51,7 @@ final class LibraryMarkdownSuite extends FunSuite:
         """"links":[{"source":"zqbeta2001_cove","target":"zqalpha1990_tell","kind":"refutes"}]}"""
     )
     assertEquals(
-      LibraryOperations.markdown(LibraryOperations.ShowGraph, graph).shown,
+      LibraryMarkdown.of(LibraryOperations.ShowGraph,graph).shown,
       "### Source graph · zqbeta2001_cove (depth 2, 3 nodes, 1 link)\n\n**Nodes**\n" +
         "- [[zqbeta2001_cove]] (2001) _[contested]_ **root** — The Harbour at Zqcove\n" +
         "- [[zqalpha1990_tell]] (1990) _[current]_ d=1 — The Walls of Zqtell\n" +
@@ -67,7 +67,7 @@ final class LibraryMarkdownSuite extends FunSuite:
         """"total":2}"""
     )
     assertEquals(
-      LibraryOperations.markdown(LibraryOperations.ShowContradictions, found).shown,
+      LibraryMarkdown.of(LibraryOperations.ShowContradictions,found).shown,
       "### 2 contradiction(s)\n\n- **zqbeta2001_cove** (2001 · contested) — refutes → **zqalpha1990_tell** " +
         "(The Walls of Zqtell · 1990 · current)\n- **zqomega_x** (n.d. · debunked) — status: debunked\n\n" +
         "_Edge kinds: references, challenges, refutes, updates, superseded_by. An empty result is not evidence of " +

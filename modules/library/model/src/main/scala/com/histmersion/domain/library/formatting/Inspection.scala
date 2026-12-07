@@ -1,10 +1,11 @@
 package com.histmersion.domain.library.formatting
 
 import com.histmersion.domain.library.formatting.Format.*
-import java.util.{Arrays, Locale}
+import java.util.Locale
 import java.lang.StringBuilder as JavaStringBuilder
 import java.util.regex.Pattern
 import scala.annotation.tailrec
+import scala.collection.Searching.{Found, InsertionPoint}
 import scala.collection.mutable.{ArrayBuffer, BitSet, Map as MutableMap, Set as MutableSet}
 import scala.util.matching.Regex
 
@@ -148,10 +149,11 @@ private[formatting] object Inspection:
     val text = input.value
     if text.trim.isEmpty then Vector.empty
     else
-      val starts = (Vector(0) ++ text.indices.filter(text.charAt(_) == '\n').map(_ + 1)).toArray
+      val starts = Vector(0) ++ text.indices.filter(text.charAt(_) == '\n').map(_ + 1)
       def lineAt(offset: Int): Int =
-        val index = Arrays.binarySearch(starts, offset)
-        if index < 0 then -index - 2 else index
+        starts.search(offset) match
+          case Found(index)          => index
+          case InsertionPoint(point) => point - 1
       def line(index: Int): String =
         text.substring(starts(index), if index + 1 < starts.length then starts(index + 1) - 1 else text.length)
       def edit(start: Int, end: Int, replacement: String): Edit =

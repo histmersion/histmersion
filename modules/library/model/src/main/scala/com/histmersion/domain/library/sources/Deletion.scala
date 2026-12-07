@@ -27,8 +27,10 @@ final case class Deletion(
       report.blockers
         .groupBy(_.kind)
         .toVector
-        .sortBy((kind, _) => kind.ordinal)
-        .map((kind, found) => Deletion.Problem.Referenced(source.citekey, kind, Deletion.Rows.of(found.size)))
+        .sortBy((kind: Deletion.Kind, _: Vector[Deletion.Blocker]) => kind.ordinal)
+        .map((kind: Deletion.Kind, found: Vector[Deletion.Blocker]) =>
+          Deletion.Problem.Referenced(source.citekey, kind, Deletion.Rows.of(found.size))
+        )
     )
 
 object Deletion:

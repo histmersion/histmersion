@@ -26,7 +26,8 @@ import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, stringToPath, Codec, Co
 sealed trait LibraryOperations[I, O]
 
 object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryOperations]:
-  def markdown[I, O](declared: LibraryOperations[I, O], answer: O): Markdown = LibraryMarkdown.of(declared, answer)
+  def markdown[I, O](declared: LibraryOperations[I, O], asked: I, answer: O): Markdown =
+    LibraryMarkdown.of(declared, answer)
 
   case object ShowView
       extends LibraryOperations[
@@ -270,7 +271,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in("api" / "sources" / path[Citekey]("citekey") / "view")
           .in(
             query[View.FullText]("fullText")
-              .default(View.FullText(false))
+              .default(View.FullText(literal = false))
               .description("true adds the stored scan, or with offset or chars a slice of the body")
           )
           .in(query[Option[View.Section]]("section"))
@@ -291,7 +292,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           .in("api" / "sources" / path[Citekey]("citekey"))
           .in(
             query[Source.WithBody]("body")
-              .default(Source.WithBody(true))
+              .default(Source.WithBody(literal = true))
               .description("false leaves the stored scan (ocrMarkdown) out")
           )
           .out(Operation.json[Source.Shown])
@@ -307,7 +308,7 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             query[Passages.Query]("q")
               .description("the text to find (literal, case- and accent-insensitive), or a regex with regex=true")
           )
-          .in(query[Passages.Regex]("regex").default(Passages.Regex(false)))
+          .in(query[Passages.Regex]("regex").default(Passages.Regex(literal = false)))
           .in(query[Option[Passages.Count]]("limit").description("passages shown (default and cap from config)"))
           .in(query[Option[Passages.Units]]("context").description("characters of context around a match"))
           .out(Operation.json[Passages])

@@ -24,7 +24,7 @@ object PersonalMarkdown:
 
   private def readLine(found: ReadMark): String =
     val state =
-      if found.read == ReadMark.Read(true) then s"read ${found.readAt.fold("")(at => minute(at.shown))}"
+      if found.read == ReadMark.Read(literal = true) then s"read ${found.readAt.fold("")(at => minute(at.shown))}"
       else "not read yet"
     val opened = found.openedAt.fold("")(at => s" · opened ${minute(at.shown)}")
     s"**${found.title.shown}** — ${kind(found.kind)} `${found.id.shown}` · $state$opened"

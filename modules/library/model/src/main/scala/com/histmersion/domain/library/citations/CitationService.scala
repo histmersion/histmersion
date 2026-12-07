@@ -67,7 +67,7 @@ object CitationService:
       current(site, citekey).flatMap(root =>
         transactor
           .read(walk(step = Cited.Graph.Depth.of(0), reach = reach, Set(root), Vector.empty, Set.empty))
-          .map((nodes, links) => drawn(root, reach, nodes, links))
+          .map((nodes: Vector[Cited.Graph.Node], links: Set[Cited.Graph.Link]) => drawn(root, reach, nodes, links))
       )
 
     def contradictions(asked: Contradiction.Asked): Either[Problems, Vector[Contradiction]] =

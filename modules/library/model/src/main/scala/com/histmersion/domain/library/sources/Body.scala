@@ -15,7 +15,7 @@ final case class Body(chunks: Vector[Body.Chunk]):
       .flatMap(chunk => chunk.heading.map(heading => heading -> chunk))
       .groupBy(_._1)
       .toVector
-      .map((heading, headed) =>
+      .map((heading: Body.Heading, headed: Vector[(Body.Heading, Body.Chunk)]) =>
         Body.Entry(
           heading = heading,
           first = headed.map(_._2.ord).min,

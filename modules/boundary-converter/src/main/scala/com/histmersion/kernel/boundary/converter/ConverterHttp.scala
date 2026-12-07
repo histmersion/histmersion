@@ -88,13 +88,7 @@ final class ConverterHttp(http: Http, settings: Conversion.Settings, ids: IdSour
         name = "max_image_px",
         value = settings.maxImage.text
       ) + s"--$marker--\r\n"
-    Content.of(
-      IArray.unsafeFromArray(
-        Array.from(Content.utf8(head).toBytes) ++ Array.from(upload.content.toBytes) ++ Array.from(
-          Content.utf8(tail).toBytes
-        )
-      )
-    )
+    Content.joined(Vector(Content.utf8(head), upload.content, Content.utf8(tail)))
 
 object ConverterHttp:
   private type Boundary = Boundary.T

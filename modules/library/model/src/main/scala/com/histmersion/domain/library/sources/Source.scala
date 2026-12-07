@@ -128,7 +128,7 @@ object Source:
     def chosen(links: Vector[Link]): Map[Citekey, Citekey] =
       links
         .groupBy(_.name)
-        .flatMap { (name, found) =>
+        .flatMap { (name: Citekey, found: Vector[Link]) =>
           found.map(_.rank.ordinal).minOption.flatMap { best =>
             found.filter(_.rank.ordinal == best).map(_.citekey).distinct match
               case Vector(one) => Some(name -> one)

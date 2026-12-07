@@ -13,8 +13,6 @@ final case class StoredEntry(group: StoredEntry.Group, `case`: StoredEntry.Case,
     derives KindlingsJsonValueCodec
 
 object StoredEntry:
-  private given KindlingsJsonValueCodec[Vector[StoredEntry]] = KindlingsJsonValueCodec.derived
-
   private type Document = Document.T
   private object Document extends Newtype[String, Pure]:
     def json(data: Document): Json = readFromString[Json](unwrap(data))
@@ -37,16 +35,18 @@ object StoredEntry:
       )
 
   def written(errors: Vector[Job.Error]): Option[String] = Option.when(errors.nonEmpty) {
-    writeToString(
-      errors.map(error =>
-        StoredEntry(
-          Group.lift.carried(error.group),
-          Case.lift.carried(error.code),
-          Document.json(Document.lift.carried(error.data)),
-          Text.lift.carried(error.text)
+    errors
+      .map(error =>
+        writeToString(
+          StoredEntry(
+            Group.lift.carried(error.group),
+            Case.lift.carried(error.code),
+            Document.json(Document.lift.carried(error.data)),
+            Text.lift.carried(error.text)
+          )
         )
       )
-    )
+      .mkString("[", ",", "]")
   }
 
   type Group = Group.T

@@ -73,8 +73,10 @@ object Undeclared:
 
   private def placements(schema: Schema[?]): Vector[(Vector[Name], Name)] =
     val first = children(Vector.empty, schema)
-    val second = first.flatMap((path, inner) => children(path, inner))
-    (first ++ second).flatMap((path, inner) => fields(unwrapped(inner)).map((field, _) => path -> field))
+    val second = first.flatMap((path: Vector[Name], inner: Schema[?]) => children(path, inner))
+    (first ++ second).flatMap((path: Vector[Name], inner: Schema[?]) =>
+      fields(unwrapped(inner)).map((field: Name, _: Schema[?]) => path -> field)
+    )
 
   private def children(path: Vector[Name], schema: Schema[?]): Vector[(Vector[Name], Schema[?])] =
     fields(unwrapped(schema)).map((name, inner) => (path :+ name, inner))
