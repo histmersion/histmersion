@@ -29,7 +29,8 @@ final class AcquisitionControllers(
 
   def list(all: Option[WireWorklist.All])(using Granted.LibraryRead): Either[Problems, WireWorklist.Listed] =
     for
-      items <- worklist.list(if all.contains(WireWorklist.All(true)) then Worklist.Scope.All else Worklist.Scope.Open)
+      items <- worklist.list(if all.contains(WireWorklist.All(literal = true)) then Worklist.Scope.All
+      else Worklist.Scope.Open)
       checks <- attempts.of(items.map(_.id))
     yield WireWorklist.Listed(
       WireWorklist.Name("acquire"),
@@ -335,7 +336,8 @@ object AcquisitionControllers:
     c.authors.map(WireCandidate.Author.lift.carried(_)),
     c.venue.map(WireCandidate.Venue.lift.carried(_)),
     c.abstractText.map(WireCandidate.Abstract.lift.carried(_)),
-    if c.isOa == Candidate.OpenAccess.Open then WireCandidate.OpenAccess(true) else WireCandidate.OpenAccess(false),
+    if c.isOa == Candidate.OpenAccess.Open then WireCandidate.OpenAccess(literal = true)
+    else WireCandidate.OpenAccess(literal = false),
     c.arxivId.map(WireCandidate.Arxiv.lift.carried(_)),
     c.foundBy.map(WireCandidate.FoundBy.lift.carried(_)),
     WireCandidate.State.lift.carried(c.state.wire),
