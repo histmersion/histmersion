@@ -389,13 +389,26 @@ abstract class PlaceServiceContract extends FunSuite:
         Place.OverrideEdit.Put(
           kind = None,
           period = None,
-          reason = None,
+          reason = Some(reason),
           point = Some(Place.Point(lat = Place.Lat.lifted(39.0), lon = Place.Lon.lifted(35.0)))
         )
       )
       assertEquals(
         pointOnly.left.toOption.map(_.toVector),
         Some(Vector(Place.Problem.PointOnly(id = landId, label = Place.Label.lifted("Zzland"))))
+      )
+      val noReason = places.setOverride(
+        hillId,
+        Place.OverrideEdit.Put(
+          kind = None,
+          period = None,
+          reason = None,
+          point = Some(Place.Point(lat = Place.Lat.lifted(39.25), lon = Place.Lon.lifted(35.55)))
+        )
+      )
+      assertEquals(
+        noReason.left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.MissingField(Place.Malformed.lifted("reason"))))
       )
       val set = places.setOverride(
         hillId,
@@ -448,7 +461,7 @@ abstract class PlaceServiceContract extends FunSuite:
         Place.OverrideEdit.Put(
           kind = None,
           period = None,
-          reason = None,
+          reason = Some(reason),
           point = Some(Place.Point(lat = Place.Lat.lifted(39.25), lon = Place.Lon.lifted(35.55)))
         )
       )

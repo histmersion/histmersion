@@ -102,12 +102,31 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
     case Names =>
       Some(
         Operation.Guidance(
-          "Names ADDED BY HAND to gazetteer places — next lists them (of `place`, or of every place) and adds or " +
-            "removes none until the place writes come (S3); find the place id with `places` first."
+          "Names ADDED BY HAND to gazetteer places — list them (of `place`, or of every place), or add one " +
+            "(`place_name_add`) or remove one (`place_name_remove`); find the place id with `places` first."
         )
       )
-    case Search | Geo | Overrides | Show | Children | Tree | Footprints | Links                 => None
-    case AddPlace | NameAdd | NameRemove | Override | Merge | Remove | Rename | SiteTypesRefine => None
+    case AddPlace =>
+      Some(
+        Operation.Guidance(
+          "Add a POINT place to the gazetteer that it does not have — only after `places` found nothing under " +
+            "any of its names (otherwise give the existing place a name with `place_name_add`). The write's JSON " +
+            "body carries `label`, `kind`, `lon`, `lat` and `source` (all required; `source` says where the " +
+            "coordinates come from: never estimate a point) plus `id`, `names`, `lang`, `periodStart`, `periodEnd`; " +
+            "the creator is the authenticated principal, not a call argument."
+        )
+      )
+    case Override =>
+      Some(
+        Operation.Guidance(
+          "Curate a gazetteer place by hand, over what its source says — the `id` argument is the place, the " +
+            "write's JSON body carries `kind` and/or `periodStart`/`periodEnd` (signed years, BCE negative; one " +
+            "side alone leaves the other open) and/or `pointLat`/`pointLon` with a `reason` naming where the point " +
+            "comes from, or `reset: true` to drop the override. `place_overrides` lists them."
+        )
+      )
+    case Search | Geo | Overrides | Show | Children | Tree | Footprints | Links => None
+    case NameAdd | NameRemove | Merge | Remove | Rename | SiteTypesRefine       => None
 
   def operations: Vector[Catalogue.Declared[PlacesOperations, ?, ?]] =
     val search: Catalogue.Declared[PlacesOperations, ?, ?] = declare(Search)
@@ -309,7 +328,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from"
         ),
-        surfaces = writable,
+        surfaces = writableAsMaster,
         endpoint = Operation.answering.post
           .in("api" / "places")
           .in(Operation.json[Place.AddBody])
@@ -321,7 +340,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "give a place a further name added by hand (kept by every re-seed); an imported name becomes hand-added, not removed"
         ),
-        surfaces = writable,
+        surfaces = writableAsMaster,
         endpoint = Operation.answering.post
           .in("api" / "places" / path[Place.Id]("id") / "names")
           .in(Operation.json[Place.NameBody])
@@ -333,7 +352,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "remove a name added by hand (a name the seed or an import gives is refused)"
         ),
-        surfaces = writable,
+        surfaces = writableAsMaster,
         endpoint = Operation.answering.post
           .in("api" / "places" / path[Place.Id]("id") / "names" / "remove")
           .in(Operation.json[Place.NameBody])
@@ -345,7 +364,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary = Operation.Summary(
           "set what a place IS over what its source says — kind, period and/or point; kept by every re-seed, its findings matched again"
         ),
-        surfaces = writable,
+        surfaces = writableAsMaster,
         endpoint = Operation.answering.post
           .in("api" / "places" / path[Place.Id]("id") / "override")
           .in(Operation.json[Place.OverrideBody])
@@ -403,6 +422,15 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale("the gazetteer is read with catalogue.read; the hand-curated writes need catalogue.write")
+    )
+
+  private def writableAsMaster: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli, Surface.Mcp),
+      Rationale(
+        "the gazetteer is read with catalogue.read; the hand-curated writes need catalogue.write — " +
+          "master exposed add_place, the name writes and the override over MCP too"
+      )
     )
 
   type Query = Query.T

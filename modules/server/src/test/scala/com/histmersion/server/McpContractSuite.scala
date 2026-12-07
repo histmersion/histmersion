@@ -50,7 +50,10 @@ final class McpContractSuite extends FunSuite:
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
-    assertEquals(common, Vector("bookmarks", "notes", "periods", "place_names", "places"))
+    assertEquals(
+      common,
+      Vector("add_place", "bookmarks", "notes", "periods", "place_names", "place_override", "places")
+    )
     common.filterNot(name => name == "periods" || name == "places").foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
@@ -133,12 +136,49 @@ object McpContractSuite:
     "place_links: only next offers it" -> "the external links of one place (GET /api/places/{id}/links), an operation of its own",
     "place_names: argument placeId only on master" -> "the REST query parameter place is the place's id (master's placeId)",
     "place_names: argument place only on next" -> "the REST query parameter place is the place's id (master's placeId)",
-    "place_names: argument name only on master" ->
-      "read-only until the place writes (S3): next lists the names added by hand; master's tool also added a name (name, lang)",
-    "place_names: argument lang only on master" -> "adding a name with its lang is a write, served in S3",
-    "place_names: argument remove only on master" -> "removing a hand-added name is a write, served in S3",
-    "place_override: only master offers it" -> "master's one override tool listed and wrote; the writes come in S3",
+    "place_names: argument name only on master" -> "adding a name is the tool place_name_add, on REST, MCP and the CLI",
+    "place_names: argument lang only on master" -> "place_name_add takes the lang in its JSON body",
+    "place_names: argument remove only on master" -> "removing a hand-added name is the tool place_name_remove",
+    "place_name_add: only next offers it" ->
+      "master's place_names tool with name added a name; next serves the write as its own operation on REST, MCP and the CLI",
+    "place_name_remove: only next offers it" ->
+      "master's place_names tool with remove deleted a name; next serves the write as its own operation on REST, MCP and the CLI",
+    "place_override: argument body only on next" -> "the write's fields are one JSON body argument, body",
+    "place_override: argument id only on next" -> "the place's id is the path capture argument id (master's placeId)",
+    "place_override: body required only on next" -> "the body is required",
+    "place_override: id required only on next" -> "the id is required",
+    "place_override: argument createdBy only on master" -> "the creator is the authenticated principal (G69), not a tool argument",
+    "place_override: argument kind only on master" -> "kind is in the write's body",
+    "place_override: argument mergeInto only on master" ->
+      "master's tool also merged; next serves place_merge on REST and the CLI only",
+    "place_override: argument periodEnd only on master" -> "periodEnd is in the write's body",
+    "place_override: argument periodStart only on master" -> "periodStart is in the write's body",
+    "place_override: argument placeId only on master" -> "master's placeId is next's id",
+    "place_override: argument pointLat only on master" -> "pointLat is in the write's body",
+    "place_override: argument pointLon only on master" -> "pointLon is in the write's body",
+    "place_override: argument reason only on master" -> "reason is in the write's body (required with a point)",
+    "place_override: argument remove only on master" ->
+      "master's tool also removed a place; next serves place_remove on REST and the CLI only",
+    "place_override: argument reset only on master" -> "reset is in the write's body",
     "place_overrides: only next offers it" ->
-      "the overrides listed read-only (GET /api/places/overrides); master's place_override also set, reset, merged and removed a place",
-    "add_place: only master offers it" -> "adding a place is a write, served in S3"
+      "the overrides listed read-only (GET /api/places/overrides); master's place_override also listed them",
+    "add_place: argument body only on next" -> "the write's fields are one JSON body argument, body",
+    "add_place: body required only on next" -> "the body is required",
+    "add_place: argument createdBy only on master" -> "the creator is the authenticated principal (G69), not a tool argument",
+    "add_place: argument id only on master" -> "the id is in the write's body (derived from the label when absent)",
+    "add_place: argument kind only on master" -> "kind is in the write's body",
+    "add_place: argument label only on master" -> "label is in the write's body",
+    "add_place: argument lang only on master" -> "lang is in the write's body",
+    "add_place: argument lat only on master" -> "lat is in the write's body",
+    "add_place: argument lon only on master" -> "lon is in the write's body",
+    "add_place: argument names only on master" -> "names are in the write's body",
+    "add_place: argument periodEnd only on master" -> "periodEnd is in the write's body",
+    "add_place: argument periodStart only on master" -> "periodStart is in the write's body",
+    "add_place: argument source only on master" -> "source is in the write's body",
+    "add_place: argument via only on master" -> "the creator is the authenticated principal (G69), not a tool argument",
+    "add_place: kind required only on master" -> "master required the flat argument; next requires it inside the body",
+    "add_place: label required only on master" -> "master required the flat argument; next requires it inside the body",
+    "add_place: lat required only on master" -> "master required the flat argument; next requires it inside the body",
+    "add_place: lon required only on master" -> "master required the flat argument; next requires it inside the body",
+    "add_place: source required only on master" -> "master required the flat argument; next requires it inside the body"
   )

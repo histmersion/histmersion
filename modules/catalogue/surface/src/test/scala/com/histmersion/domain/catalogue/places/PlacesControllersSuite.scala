@@ -276,6 +276,91 @@ final class PlacesControllersSuite extends FunSuite:
     reset = reset
   )
 
+  test("a reader without catalogue.write is refused by every one of the eight write operations"):
+    val nameBody = WirePlace.NameBody(name = WirePlace.Name("Zzhill"), lang = Some(WirePlace.Lang("en")))
+    val calls: Vector[Either[Problems, ?]] = Vector(
+      handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person),
+      handlers.answer(PlacesOperations.NameAdd, (WirePlace.Id("zz_hill"), nameBody), person),
+      handlers.answer(PlacesOperations.NameRemove, (WirePlace.Id("zz_hill"), nameBody), person),
+      handlers.answer(
+        PlacesOperations.Override,
+        (WirePlace.Id("zz_hill"), overrideBody(periodStart = None, periodEnd = None)),
+        person
+      ),
+      handlers.answer(
+        PlacesOperations.Merge,
+        (
+          WirePlace.Id("zz_hill"),
+          WirePlace.MergeBody(into = WirePlace.Id("zz_land"), reason = Some(WirePlace.Reason("same place")))
+        ),
+        person
+      ),
+      handlers.answer(
+        PlacesOperations.Remove,
+        (WirePlace.Id("zz_hill"), WirePlace.RemoveBody(reason = Some(WirePlace.Reason("duplicate")))),
+        person
+      ),
+      handlers.answer(
+        PlacesOperations.Rename,
+        (WirePlace.Id("zz_hill"), WirePlace.RenameBody(to = WirePlace.Id("zz_fresh"))),
+        person
+      ),
+      handlers.answer(PlacesOperations.SiteTypesRefine, (), person)
+    )
+    assertEquals(calls.size, 8)
+    calls.foreach(call => assert(call.isLeft, call.toString))
+
+  test("a point override without a reason is refused as MissingField(reason), as master's input was"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val hill = WirePlace.Id("zz_hill")
+    assertEquals(
+      refusedCase(
+        controllers.setOverride(
+          hill,
+          overrideBody(
+            pointLat = Some(WirePlace.Lat(39.25)),
+            pointLon = Some(WirePlace.Lon(35.55)),
+            periodStart = None,
+            periodEnd = None
+          )
+        )
+      ),
+      "MissingField"
+    )
+    val withReason = writeHandlers.answer(
+      PlacesOperations.Override,
+      (
+        hill,
+        overrideBody(
+          pointLat = Some(WirePlace.Lat(39.25)),
+          pointLon = Some(WirePlace.Lon(35.55)),
+          reason = Some(WirePlace.Reason("the harbour survey")),
+          periodStart = None,
+          periodEnd = None
+        )
+      ),
+      person
+    )
+    assert(withReason.isRight, withReason.toString)
+    assertEquals(withReason.toOption.get.latAfter.map(_.shown), Some("39.25"))
+
+  test("a one-sided override period changes only that bound, as master's hasLo/hasHi SQL does"):
+    val h = writeHandlers
+    val startOnly = h.answer(
+      PlacesOperations.Override,
+      (WirePlace.Id("zz_hill"), overrideBody(periodStart = Some(WireYear(-1500L)), periodEnd = None)),
+      person
+    )
+    assert(startOnly.isRight, startOnly.toString)
+    assertEquals(startOnly.toOption.get.periodAfter.shown, "from 1500 BCE")
+    val thenEnd = h.answer(
+      PlacesOperations.Override,
+      (WirePlace.Id("zz_hill"), overrideBody(periodStart = None, periodEnd = Some(WireYear(-1200L)))),
+      person
+    )
+    assert(thenEnd.isRight, thenEnd.toString)
+    assertEquals(thenEnd.toOption.get.periodAfter.shown, "1500 BCE–1200 BCE")
+
   test("a reader without catalogue.write is refused; a writer adds a point place under a derived id"):
     val refused = handlers.answer(PlacesOperations.AddPlace, addBody(periodStart = None, periodEnd = None), person)
     assert(refused.isLeft, refused.toString)

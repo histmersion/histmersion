@@ -532,6 +532,12 @@ object Place:
 
     case object Reset extends OverrideEdit
 
+    def refusal(edit: OverrideEdit): Option[Problem] = edit match
+      case Put(_, _, reason, point) if point.isDefined && reason.isEmpty =>
+        Some(Problem.MissingField(Malformed.lifted("reason")))
+      case Put(_, _, _, _) => None
+      case Reset           => None
+
   final case class OverrideChanged(
       placeId: Id,
       label: Label,

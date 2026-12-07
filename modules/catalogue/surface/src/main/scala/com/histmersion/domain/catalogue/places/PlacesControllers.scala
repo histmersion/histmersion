@@ -154,7 +154,14 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       kind <- optional(body.kind, kindOf)
       period <-
         if body.periodStart.isDefined || body.periodEnd.isDefined then
-          periodOf(body.periodStart, body.periodEnd).map(_.map(p => (p.start, p.end)))
+          for
+            lo <- year(name = "periodStart", value = body.periodStart)
+            hi <- year(name = "periodEnd", value = body.periodEnd)
+            _ <- (lo, hi) match
+              case (Some(a), Some(b)) if Ordering[Year].gt(a, b) =>
+                Left(NonEmptyVector.one(Place.Problem.InvertedPeriod(start = a, end = b)))
+              case _ => Right(())
+          yield Some((lo, hi))
         else Right(None)
       point <- (body.pointLat, body.pointLon) match
         case (Some(lat), Some(lon)) => pointOf(lon, lat).map(Some(_))
@@ -198,7 +205,8 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       renamed <- places.rename(Place.Id.lift.carried(id), to)(using granted)
     yield wireRenamed(renamed)
 
-  def siteTypesRefine(): Either[Problems, WirePlace.SiteTypesRefineResult] =
+  def siteTypesRefine()(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.SiteTypesRefineResult] =
+    val _ = granted
     Right(
       WirePlace.SiteTypesRefineResult(
         pending = WirePlace.Count(0),
@@ -292,6 +300,8 @@ object PlacesControllers:
           )
         )
       )
+    else if point.isDefined && reason.isEmpty then
+      Left(NonEmptyVector.one(Place.Problem.MissingField(Place.Malformed.lifted("reason"))))
     else Right(Place.OverrideEdit.Put(kind = kind, period = period, reason = reason, point = point))
 
   private def optional[W, A](asked: Option[W], parse: W => Either[Problems, A]): Either[Problems, Option[A]] =

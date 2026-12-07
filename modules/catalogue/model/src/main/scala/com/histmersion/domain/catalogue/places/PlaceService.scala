@@ -38,6 +38,15 @@ trait PlaceService:
       Creator
   )(using
       Granted.CatalogueWrite
+  ): Either[Problems, Place.OverrideChanged] =
+    Place.OverrideEdit.refusal(edit) match
+      case Some(problem) => Left(NonEmptyVector.one(problem))
+      case None          => setOverrideStored(id, edit)
+
+  def setOverrideStored(id: Place.Id, edit: Place.OverrideEdit)(using
+      Creator
+  )(using
+      Granted.CatalogueWrite
   ): Either[Problems, Place.OverrideChanged]
   def merge(from: Place.Id, into: Place.Id)(using
       Granted.CatalogueWrite
@@ -209,7 +218,7 @@ object PlaceService:
     ): Either[Problems, Place.NameChanged] =
       transactor.write(repository.removeName(resolved(id), name, lang))
 
-    def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+    def setOverrideStored(id: Place.Id, edit: Place.OverrideEdit)(using
         creator: Creator
     )(using
         grant: Granted.CatalogueWrite
@@ -725,7 +734,7 @@ object PlaceService:
               )
             )
 
-    def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+    def setOverrideStored(id: Place.Id, edit: Place.OverrideEdit)(using
         creator: Creator
     )(using
         grant: Granted.CatalogueWrite

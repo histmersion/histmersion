@@ -78,7 +78,11 @@ final class McpSuite extends FunSuite:
         "place_children",
         "place_tree",
         "place_footprints",
-        "place_links"
+        "place_links",
+        "add_place",
+        "place_name_add",
+        "place_name_remove",
+        "place_override"
       )
     )
 
