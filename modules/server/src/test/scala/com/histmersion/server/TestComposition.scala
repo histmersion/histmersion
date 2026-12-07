@@ -41,7 +41,7 @@ import com.histmersion.domain.research.articles.{ArticleService, ResearchState}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
-import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, StorageBasemapStore}
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
 import com.histmersion.util.http.{Http, HttpProblem, Url}
 import com.histmersion.util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
@@ -437,7 +437,13 @@ object TestComposition:
   def basemap: BasemapService =
     BasemapService(
       StorageBasemapStore.inMemory,
-      HttpBasemapFetch(offline, Grants.none, Response.Largest(1024L)),
+      HttpBasemapFetch(
+        offline,
+        Grants.none,
+        Response.Largest(1024L),
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        PmTiles.ByteCount(1024L)
+      ),
       basemapSite
     )
 

@@ -4,7 +4,6 @@ import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -12,16 +11,49 @@ object Basemap:
   type LayerWire = LayerWire.T
   object LayerWire extends Newtype[String, Pure]
 
-  enum DryRun derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
-    @named("true") case DryRun
-    @named("false") case Apply
+  type DryRun = DryRun.T
+  object DryRun extends Newtype[Boolean, Pure]:
+    val DryRun: T = carry(raw = true)
+    val Apply: T = carry(raw = false)
 
-  final case class FetchPlan(layers: Vector[LayerWire], dryRun: DryRun) derives CanEqual, KindlingsJsonValueCodec
+  type KeepAll = KeepAll.T
+  object KeepAll extends Newtype[Boolean, Pure]:
+    val KeepAll: T = carry(raw = true)
+    val Trim: T = carry(raw = false)
+
+  type Cache = Cache.T
+  object Cache extends Newtype[Boolean, Pure]:
+    val Clear: T = carry(raw = true)
+    val Keep: T = carry(raw = false)
+
+  final case class RemoveQuery(layer: LayerWire, focus: Option[FocusName], cache: Cache) derives CanEqual
+
+  type FocusName = FocusName.T
+  object FocusName extends Newtype[String, Pure]
+
+  final case class FetchQuery(
+      layer: LayerWire,
+      maxZoom: Option[Zoom],
+      terrainMaxZoom: Option[Zoom],
+      bbox: Option[Status.Bbox],
+      dryRun: DryRun,
+      keepAll: KeepAll,
+      focus: Option[FocusName]
+  ) derives CanEqual,
+        KindlingsJsonValueCodec
+
+  final case class FetchPlan(layers: Vector[LayerWire], dryRun: DryRun, query: Option[FetchQuery])
+      derives CanEqual,
+        KindlingsJsonValueCodec
 
   type Zoom = Zoom.T
   object Zoom extends Newtype[Int, Pure]
 
   object Tile:
+    type Layers = Layers.T
+    object Layers extends Newtype[String, Pure]
+    type Keys = Keys.T
+    object Keys extends Newtype[String, Pure]
     type Column = Column.T
     object Column extends Newtype[Long, Pure]
 
@@ -49,14 +81,34 @@ object Basemap:
       tileType: Option[LayerInfo.TileType],
       attribution: LayerInfo.Attribution,
       version: Option[LayerInfo.Version],
-      error: Option[LayerInfo.Error]
+      error: Option[LayerInfo.Error],
+      focus: Vector[Focus],
+      source: Option[LayerInfo.Source],
+      fetchedAt: Option[LayerInfo.FetchedAt],
+      kept: Option[LayerInfo.Kept],
+      dropped: Vector[LayerInfo.Dropped]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+
+  final case class Focus(
+      name: FocusName,
+      file: LayerInfo.File,
+      bytes: LayerInfo.Bytes,
+      bbox: LayerInfo.Bbox,
+      minZoom: Zoom,
+      maxZoom: Zoom,
+      tiles: LayerInfo.Tiles,
+      fetchedAt: Option[LayerInfo.FetchedAt]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema,
         CanEqual
 
   object LayerInfo:
-    enum Present derives CanEqual:
-      case Present, Absent
+    type Present = Present.T
+    object Present extends Newtype[Boolean, Pure]:
+      val Present: T = carry(raw = true)
+      val Absent: T = carry(raw = false)
 
     type File = File.T
     object File extends Newtype[String, Pure]
@@ -79,6 +131,15 @@ object Basemap:
     type Version = Version.T
     object Version extends Newtype[String, Pure]
 
+    type Source = Source.T
+    object Source extends Newtype[String, Pure]
+    type FetchedAt = FetchedAt.T
+    object FetchedAt extends Newtype[String, Pure]
+    type Kept = Kept.T
+    object Kept extends Newtype[String, Pure]
+    type Dropped = Dropped.T
+    object Dropped extends Newtype[String, Pure]
+
     type Error = Error.T
     object Error extends Newtype[String, Pure]
 
@@ -95,8 +156,10 @@ object Basemap:
         CanEqual
 
   object Status:
-    enum Available derives CanEqual:
-      case Available, Unavailable
+    type Available = Available.T
+    object Available extends Newtype[Boolean, Pure]:
+      val Available: T = carry(raw = true)
+      val Unavailable: T = carry(raw = false)
 
     type Dir = Dir.T
     object Dir extends Newtype[String, Pure]

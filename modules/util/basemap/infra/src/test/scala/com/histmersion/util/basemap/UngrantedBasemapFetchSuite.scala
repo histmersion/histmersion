@@ -1,5 +1,6 @@
 package com.histmersion.util.basemap
 
+import java.time.{Clock, Instant, ZoneOffset}
 import com.histmersion.util.http.Response
 
 import com.histmersion.util.http.Url
@@ -10,7 +11,13 @@ final class UngrantedBasemapFetchSuite extends FunSuite:
   test("a fetch whose host is not granted is refused before any request"):
     val store = StorageBasemapStore.inMemory
     val fetch =
-      HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), Grants.none, Response.Largest(1024L))
+      HttpBasemapFetch(
+        BasemapServiceContract.recordedFetch(granted = true),
+        Grants.none,
+        Response.Largest(1024L),
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        PmTiles.ByteCount(1024L)
+      )
     val service = BasemapService(store, fetch, BasemapServiceContract.site)
     val refused = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
     assertEquals(
@@ -29,7 +36,9 @@ final class UngrantedBasemapFetchSuite extends FunSuite:
     val fetch = HttpBasemapFetch(
       BasemapServiceContract.recordedFetch(granted = false),
       BasemapServiceContract.grants,
-      Response.Largest(1024L)
+      Response.Largest(1024L),
+      Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+      PmTiles.ByteCount(1024L)
     )
     val service = BasemapService(store, fetch, BasemapServiceContract.site)
     val failed = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)

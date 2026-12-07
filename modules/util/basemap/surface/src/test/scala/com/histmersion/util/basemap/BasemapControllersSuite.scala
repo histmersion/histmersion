@@ -30,6 +30,17 @@ final class BasemapControllersSuite extends FunSuite:
     case Right(found)  => found
     case Left(problem) => fail(problem.toString)
 
+  private def query(layer: WireBasemap.LayerWire, dryRun: WireBasemap.DryRun): WireBasemap.FetchQuery =
+    WireBasemap.FetchQuery(
+      layer = layer,
+      maxZoom = None,
+      terrainMaxZoom = None,
+      bbox = None,
+      dryRun = dryRun,
+      keepAll = WireBasemap.KeepAll.Trim,
+      focus = None
+    )
+
   private val clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
 
   private val everyone = new Authorizer.Policy:
@@ -91,9 +102,9 @@ final class BasemapControllersSuite extends FunSuite:
     fetchCommand = Basemap.Status.FetchCommand.lifted("histmersion basemap fetch"),
     mapMaxZoom = Basemap.Status.MapMaxZoom.lifted(16),
     tileCacheSeconds = BasemapService.TileCacheSeconds.lifted(86400),
-    sources = Vector(
+    sources = Basemap.Layer.values.toVector.map(layer =>
       BasemapService.LayerSource(
-        layer = Basemap.Layer.Vector,
+        layer = layer,
         url = Url("https://pmtiles.test/vector.pmtiles"),
         attribution = Basemap.Text.lifted("test attribution")
       )
@@ -113,6 +124,42 @@ final class BasemapControllersSuite extends FunSuite:
       val size = files.get().get(layer).fold(0L)(_.length.toLong)
       val _ = files.updateAndGet(current => current.removed(layer))
       Right(BasemapStore.Bytes.lifted(size))
+    def statKey(key: Key): Either[Problems, Option[BasemapStore.Stat]] =
+      Right(
+        Basemap.Layer.values
+          .find(layer => keyOf(layer) == key)
+          .flatMap(layer =>
+            files
+              .get()
+              .get(layer)
+              .map(bytes =>
+                BasemapStore.Stat(BasemapStore.Bytes.lifted(bytes.length.toLong), BasemapStore.Modified(0L))
+              )
+          )
+      )
+    def touch(key: Key, at: BasemapStore.Touched): Either[Problems, Unit] =
+      val _ = (key, at)
+      Right(())
+    def deleteTree(key: Key): Either[Problems, BasemapStore.Bytes] =
+      Basemap.Layer.values
+        .find(layer => keyOf(layer) == key)
+        .fold[Either[Problems, BasemapStore.Bytes]](Right(BasemapStore.Bytes(0L)))(delete)
+    def at(key: Key): BasemapStore^ =
+      val _ = key
+      this
+    def children(prefix: Key): Either[Problems, Vector[Key]] =
+      val _ = prefix
+      Right(Vector.empty)
+    def copyTo(layer: Basemap.Layer, writer: BasemapStore.Writer^, block: PmTiles.ByteCount): Either[Problems, Unit] =
+      val _ = block
+      read(layer).flatMap(_.fold[Either[Problems, Unit]](Right(()))(writer.append))
+    def writeStreaming(layer: Basemap.Layer, producer: BasemapStore.Producer^): Either[Problems, Unit] =
+      val content = AtomicReference(Vector.empty[Byte])
+      val writer = new BasemapStore.Writer:
+        def append(bytes: Vector[Byte]): Either[Problems, Unit] =
+          val _ = content.updateAndGet(_ ++ bytes)
+          Right(())
+      producer.produce(writer).flatMap(_ => write(layer, content.get()))
     def open(layer: Basemap.Layer): Either[Problems, Option[PmTiles.File]] =
       read(layer).flatMap {
         case None        => Right(None)
@@ -166,6 +213,15 @@ final class BasemapControllersSuite extends FunSuite:
       }
 
   final class FakeFetch(jobs: JobService) extends Basemap.Fetch:
+    def tile(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^,
+        zoom: Basemap.Zoom,
+        x: Basemap.Tile.Column,
+        y: Basemap.Tile.Row
+    ): Either[Problems, Option[Basemap.TileAnswer]] =
+      val _ = (source, store, zoom, x, y)
+      Right(None)
     private val calls: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
     private val cancelRef: AtomicReference[Option[Id[Job]]] = AtomicReference(None)
     def cancelWith(job: Id[Job]): Unit = { val _ = cancelRef.set(Some(job)) }
@@ -230,7 +286,7 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val unknown = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")), WireBasemap.DryRun.Apply),
+      query(WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(
@@ -241,7 +297,7 @@ final class BasemapControllersSuite extends FunSuite:
     )
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(fetched.isRight, fetched)
@@ -266,13 +322,13 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(fetched.isRight, fetched)
     val busy = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(
@@ -284,7 +340,7 @@ final class BasemapControllersSuite extends FunSuite:
     rig.runner.drain()
     val again = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(again.isRight, again)
@@ -293,7 +349,7 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wires.lifted("all")), WireBasemap.DryRun.Apply),
+      query(WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wires.lifted("all")), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     val jobId = Id.of[Job](UUID.fromString(obtained(fetched).id.shown))
@@ -307,7 +363,7 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(fetched.isRight, fetched)
@@ -318,7 +374,9 @@ final class BasemapControllersSuite extends FunSuite:
         layerWire(Basemap.Layer.Vector),
         WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
-        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+        None,
+        None
       ),
       Principal.Local
     )
@@ -336,7 +394,9 @@ final class BasemapControllersSuite extends FunSuite:
           layerWire(Basemap.Layer.Vector),
           WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(1)),
           WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
-          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+          None,
+          None
         ),
         Principal.Local
       )
@@ -349,7 +409,9 @@ final class BasemapControllersSuite extends FunSuite:
           layerWire(Basemap.Layer.Vector),
           WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
           WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
-          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(1L))
+          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(1L)),
+          None,
+          None
         ),
         Principal.Local
       )
@@ -362,7 +424,9 @@ final class BasemapControllersSuite extends FunSuite:
         WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")),
         WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
-        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+        None,
+        None
       ),
       Principal.Local
     )
@@ -378,7 +442,9 @@ final class BasemapControllersSuite extends FunSuite:
         layerWire(Basemap.Layer.Terrain),
         WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
-        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+        None,
+        None
       ),
       Principal.Local
     )
@@ -393,12 +459,16 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
-      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(fetched.isRight, fetched)
     rig.runner.drain()
-    val removed = rig.handlers.answer(BasemapOperations.Remove, layerWire(Basemap.Layer.Vector), Principal.Local)
+    val removed = rig.handlers.answer(
+      BasemapOperations.Remove,
+      WireBasemap.RemoveQuery(layerWire(Basemap.Layer.Vector), None, WireBasemap.Cache.Keep),
+      Principal.Local
+    )
     assert(removed.isRight, removed)
     val found = obtained(removed)
     assertEquals(found.removed.map(_.shown), Vector("Basemap/vector.pmtiles"))

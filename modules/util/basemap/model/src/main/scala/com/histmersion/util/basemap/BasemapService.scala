@@ -3,20 +3,30 @@ package com.histmersion.util.basemap
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.http.Url
+import com.histmersion.util.storage.Key
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 import java.security.MessageDigest
+import java.util.Locale
 import hearth.kindlings.optics.syntax.*
 
 trait BasemapService extends SharedCapability:
+  def plan(query: Basemap.FetchQuery): Either[Problems, Vector[BasemapService.LayerSource]]
+  def fetchSource(
+      source: BasemapService.LayerSource,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch]
   def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status]
   def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed]
   def tile(
       layer: Basemap.Layer.Wire,
       zoom: Basemap.Zoom,
       x: Basemap.Tile.Column,
-      y: Basemap.Tile.Row
+      y: Basemap.Tile.Row,
+      layers: Option[Basemap.Tile.Layers] = None,
+      keys: Option[Basemap.Tile.Keys] = None
   ): Either[Problems, Basemap.TileAnswer]
   def fetchLayer(
       layer: Basemap.Layer,
@@ -31,8 +41,33 @@ object BasemapService:
       attribution: Basemap.Text,
       listing: Option[Listing] = None,
       maximum: Option[PmTiles.Zoom] = None,
-      bbox: Basemap.Status.Bbox = Basemap.Status.Bbox("world")
+      bbox: Basemap.Status.Bbox = Basemap.Status.Bbox("world"),
+      minimum: Option[PmTiles.Zoom] = None,
+      destination: Option[Key] = None,
+      keepAll: Basemap.KeepAll = Basemap.KeepAll.Trim,
+      demand: Option[Demand] = None,
+      drop: Option[Basemap.VectorDrop] = None
   )
+  final case class Demand(
+      enabled: Demand.Enabled,
+      maximum: PmTiles.Zoom,
+      cacheBytes: Demand.Bytes,
+      retrySeconds: Demand.Seconds,
+      requestsPerSecond: Demand.Rate
+  )
+  object Demand:
+    enum Enabled derives CanEqual:
+      case Enabled, Disabled
+    type Bytes = Bytes.T
+    object Bytes extends Newtype[Long, Pure]:
+      private[basemap] def rawOf(bytes: Bytes): Long = unwrap(bytes)
+    type Seconds = Seconds.T
+    object Seconds extends Newtype[Long, Pure]:
+      private[basemap] def rawOf(seconds: Seconds): Long = unwrap(seconds)
+    type Rate = Rate.T
+    object Rate extends Newtype[Double, Pure]:
+      private[basemap] def rawOf(rate: Rate): Double = unwrap(rate)
+
   final case class Listing(url: Url, build: Basemap.Text)
 
   final case class Site(
@@ -41,7 +76,9 @@ object BasemapService:
       fetchCommand: Basemap.Status.FetchCommand,
       mapMaxZoom: Basemap.Status.MapMaxZoom,
       tileCacheSeconds: TileCacheSeconds,
-      sources: Vector[LayerSource]
+      sources: Vector[LayerSource],
+      focusRegions: Vector[(Basemap.Focus.Name, Basemap.Status.Bbox)] = Vector.empty,
+      terrainDetailZoom: PmTiles.Zoom = PmTiles.Zoom(12)
   ):
     def sourceOf(layer: Basemap.Layer): Option[LayerSource] = sources.find(_.layer == layer)
 
@@ -65,11 +102,111 @@ object BasemapService:
       s"${PmTiles.Header.E7.rawOf(header.maxLon)},${PmTiles.Header.E7.rawOf(header.maxLat)}"
 
   class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site) extends BasemapService:
+    def plan(query: Basemap.FetchQuery): Either[Problems, Vector[LayerSource]] =
+      val askedBox = query.bbox.filter(box => Basemap.Status.Bbox.rawOf(box).trim.nonEmpty)
+      for
+        layers <- Basemap.Layer.parseMany(query.layer)
+        box <- PmTilesExtract.validate(askedBox.getOrElse(site.bbox))
+        name <- query.focus
+          .filter(name => Basemap.Focus.Name.rawOf(name).trim.nonEmpty)
+          .fold[Either[Problems, Option[Basemap.Focus.Name]]](Right(None))(name =>
+            Basemap.Focus.Name.validated(name).map(Some(_))
+          )
+        focused <- name match
+          case Some(value) =>
+            askedBox
+              .orElse(site.focusRegions.find(_._1 == value).map(_._2))
+              .toRight(
+                one(
+                  Basemap.Problem.UnreadablePath(
+                    at = Basemap.Text.lifted("focus"),
+                    damage = Basemap.Text.lifted("unknown focus region: give its bbox")
+                  )
+                )
+              )
+              .map(bounds => Some(value -> bounds))
+          case None =>
+            val terrain = site.sourceOf(Basemap.Layer.Terrain).flatMap(_.maximum).map(PmTiles.Zoom.rawOf).getOrElse(0)
+            val deeper = query.terrainMaxZoom.orElse(query.maxZoom).exists(zoom => PmTiles.Zoom.rawOf(zoom) > terrain)
+            Right(
+              Option.when(layers == Vector(Basemap.Layer.Terrain) && askedBox.isDefined && deeper)(
+                Basemap.Focus.nameOf(box) -> box
+              )
+            )
+        _ <- site
+          .sourceOf(Basemap.Layer.Vector)
+          .flatMap(_.drop)
+          .fold[Either[Problems, Unit]](Right(()))(VectorTiles.validateDrop)
+        selected = if focused.isDefined then Vector(Basemap.Layer.Terrain) else layers
+        sources <- selected.foldLeft[Either[Problems, Vector[LayerSource]]](Right(Vector.empty)) { (done, layer) =>
+          done.flatMap { held =>
+            site.sourceOf(layer).toRight(one(Basemap.Problem.MissingSource(layer.wire))).flatMap { source =>
+              val zoom = if layer == Basemap.Layer.Terrain then
+                query.terrainMaxZoom
+                  .orElse(query.maxZoom.filter(_ => layers == Vector(Basemap.Layer.Terrain)))
+                  .orElse(Option.when(focused.isDefined)(site.terrainDetailZoom))
+                  .orElse(source.maximum)
+              else if layer == Basemap.Layer.Vector then query.maxZoom.orElse(source.maximum)
+              else source.maximum
+              val base = source.maximum.map(PmTiles.Zoom.rawOf).getOrElse(0)
+              if zoom.exists(z => PmTiles.Zoom.rawOf(z) < 0 || PmTiles.Zoom.rawOf(z) > 14) then
+                Left(
+                  one(
+                    Basemap.Problem.UnreadablePath(
+                      at = Basemap.Text.lifted("maxZoom"),
+                      damage = Basemap.Text.lifted("expected a zoom between 0 and 14")
+                    )
+                  )
+                )
+              else if focused.isDefined && zoom.forall(z => PmTiles.Zoom.rawOf(z) <= base) then
+                Left(
+                  one(
+                    Basemap.Problem.UnreadablePath(
+                      at = Basemap.Text.lifted("focus"),
+                      damage = Basemap.Text.lifted("focus must be deeper than the terrain extract")
+                    )
+                  )
+                )
+              else
+                val chosen = source
+                  .modify(_.bbox)
+                  .setTo(focused.fold(box)(_._2))
+                  .modify(_.maximum)
+                  .setTo(zoom)
+                  .modify(_.keepAll)
+                  .setTo(query.keepAll)
+                Right(held :+ focused.fold(chosen) { (region, _) =>
+                  chosen
+                    .modify(_.minimum)
+                    .setTo(Some(PmTiles.Zoom.lifted(base + 1)))
+                    .modify(_.destination)
+                    .setTo(Some(Basemap.Focus.key(region)))
+                })
+            }
+          }
+        }
+      yield sources
+
+    def fetchSource(
+        source: LayerSource,
+        dryRun: Basemap.DryRun,
+        cancellation: Basemap.Cancellation^
+    ): Either[Problems, Basemap.LayerFetch] =
+      source.destination match
+        case None      => fetch.transfer(source, store, dryRun, cancellation)
+        case Some(key) => fetch.transfer(source, store.at(key), dryRun, cancellation)
+
     def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status] =
+      val focuses = focusInfo.toOption.getOrElse(Vector.empty)
+      val focusVersion = focuses
+        .map(info => Basemap.Focus.Name.rawOf(info.name) + Basemap.Text.rawOf(info.version))
+        .mkString("|")
+        .hashCode
+        .toHexString
       val layers = Basemap.Layer.values.toVector.map { layer =>
         val file = s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}"
         store.metadata(layer) match
-          case Left(problems) =>
+          case Left(_) =>
             Basemap.LayerInfo(
               layer = layer.wire,
               present = Basemap.LayerInfo.Present.Absent,
@@ -82,7 +219,7 @@ object BasemapService:
               tileType = None,
               attribution = attributionOf(layer),
               version = None,
-              error = Some(Basemap.Text.lifted(problems.head.toString))
+              error = Some(Basemap.Text.lifted("the layer could not be read"))
             )
           case Right(None) =>
             Basemap.LayerInfo(
@@ -114,8 +251,35 @@ object BasemapService:
               tileType =
                 header.map(h => Basemap.LayerInfo.TileType.lifted(PmTiles.TileType.Mime.rawOf(h.tileType.mime))),
               attribution = attributionOf(layer),
-              version = Some(Basemap.LayerInfo.Version.lift.carried(metadata.version)),
-              error = metadata.error
+              version = Some(
+                Basemap.LayerInfo.Version.lifted(
+                  Basemap.Text.rawOf(metadata.version) + (if layer == Basemap.Layer.Terrain && focuses.nonEmpty then
+                                                            "-" + focusVersion
+                                                          else "")
+                )
+              ),
+              error = metadata.error.map(_ => Basemap.Text.lifted("the archive could not be indexed")),
+              focus = if layer == Basemap.Layer.Terrain then focuses else Vector.empty,
+              source = metadata.provenance.flatMap(_.build),
+              fetchedAt = metadata.provenance.flatMap(_.fetchedAt),
+              kept = Option
+                .when(layer == Basemap.Layer.Vector)(Basemap.Text.lifted(metadata.provenance.flatMap(_.vector) match
+                  case Some(policy) if policy.keepAll == Basemap.KeepAll.KeepAll => "everything (unfiltered)"
+                  case Some(policy) if policy.drop.exists(drop => Basemap.VectorDrop.rawOf(drop).trim.isEmpty) =>
+                    "everything (nothing dropped)"
+                  case Some(policy) if policy.drop.isDefined =>
+                    "all but: " + policy.drop.map(Basemap.VectorDrop.rawOf).mkString
+                  case _ => "earth, water and land cover only (fetched before the drop list)")),
+              dropped = if layer != Basemap.Layer.Vector then Vector.empty
+              else
+                metadata.provenance.flatMap(_.vector) match
+                  case Some(policy) if policy.keepAll == Basemap.KeepAll.KeepAll => Vector.empty
+                  case Some(policy) if policy.drop.isDefined                     =>
+                    policy.drop.toVector.flatMap(drop => VectorTiles.dropped(drop).toOption.toVector.flatten)
+                  case _ =>
+                    Vector("boundaries", "buildings", "landuse", "places", "pois", "roads", "transit").map(
+                      Basemap.Text.lifted
+                    )
             )
       }
       val available =
@@ -135,51 +299,197 @@ object BasemapService:
         )
       )
 
+    private def focusInfo: Either[Problems, Vector[Basemap.Focus]] =
+      store.children(Key("terrain-focus")).map { keys =>
+        keys.flatMap { key =>
+          val name = Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name)).stripSuffix(".pmtiles")
+          for
+            valid <- Basemap.Focus.Name.validated(Basemap.Focus.Name.lifted(name)).toOption
+            metadata <- store.at(key).metadata(Basemap.Layer.Terrain).toOption.flatten
+            header <- metadata.header
+          yield Basemap.Focus(
+            valid,
+            Basemap.LayerInfo.File.lifted("Basemap/terrain-focus/" + name + ".pmtiles"),
+            Basemap.LayerInfo.Bytes.lift.carried(metadata.bytes),
+            Basemap.LayerInfo.Bbox.lifted(bboxText(header)),
+            header.minZoom,
+            header.maxZoom,
+            Basemap.LayerInfo.Tiles.lifted(PmTiles.Header.AddressedTiles.rawOf(header.addressedTiles)),
+            metadata.provenance.flatMap(_.fetchedAt),
+            metadata.version
+          )
+        }
+      }
+
     private def attributionOf(layer: Basemap.Layer): Basemap.LayerInfo.Attribution =
       Basemap.LayerInfo.Attribution.lifted(
         site.sourceOf(layer).fold("")(source => Basemap.Text.rawOf(source.attribution))
       )
 
     def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed] =
-      Basemap.Layer.parseMany(query.layer).flatMap { layers =>
-        layers
-          .foldLeft[Either[Problems, Vector[(String, Long)]]](Right(Vector.empty)) { (acc, layer) =>
-            acc.flatMap { removed =>
-              store.delete(layer).map { bytes =>
-                removed :+ (s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}" -> BasemapStore.Bytes
-                  .rawOf(bytes))
+      val which = Basemap.Layer.Wires.rawOf(query.layer).trim.toLowerCase(Locale.ROOT)
+      val all = which.isEmpty || which == "all"
+      val layers = if which == "none" then Right(Vector.empty) else Basemap.Layer.parseMany(query.layer)
+      for
+        selected <- layers
+        focuses <- store.children(Key("terrain-focus"))
+        roots <- store.list
+        allFocusKeys = focuses.flatMap { key =>
+          val name =
+            Basemap.Focus.Name.lifted(Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name)).stripSuffix(".pmtiles"))
+          Vector(key, Basemap.Focus.work(name))
+        } ++ roots.filter { key =>
+          val name = Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name))
+          name.startsWith(".terrain-focus-") && name.endsWith(".part")
+        }
+        focusKeys <- query.focus.filter(name => Basemap.Focus.Name.rawOf(name).trim.nonEmpty) match
+          case Some(name) if Basemap.Focus.Name.rawOf(name).trim == "all" => Right(allFocusKeys.distinct)
+          case Some(name)                                                 =>
+            Basemap.Focus.Name.validated(name).flatMap { valid =>
+              val key = Basemap.Focus.key(valid)
+              val work = Basemap.Focus.work(valid)
+              store.children(work).flatMap { parts =>
+                if focuses.contains(key) || parts.nonEmpty then Right(Vector(key, work))
+                else
+                  Left(
+                    one(
+                      Basemap.Problem.UnreadablePath(
+                        at = Basemap.Text.lifted("focus"),
+                        damage = Basemap.Text.lifted("unknown stored focus region")
+                      )
+                    )
+                  )
+              }
+            }
+          case None => Right(if all then allFocusKeys.distinct else Vector.empty)
+        work = selected.flatMap(layer =>
+          Vector(
+            store.keyOf(layer),
+            Key.lift
+              .parsed(Basemap.Text.lifted("." + Basemap.Layer.Wire.rawOf(layer.wire) + ".part"))
+              .getOrElse(Key.Root)
+          )
+        )
+        caches =
+          if query.cache == Basemap.Cache.Clear || all then
+            Vector(Key("terrain-cache"), Key("vector-cache"), Key("sea-cache"))
+          else Vector.empty
+        removed <- (work ++ focusKeys ++ caches)
+          .foldLeft[Either[Problems, Vector[(Key, BasemapStore.Bytes)]]](Right(Vector.empty)) { (done, key) =>
+            done.flatMap { held =>
+              store.statKey(key).flatMap { info =>
+                store.children(key).flatMap { children =>
+                  if info.isEmpty && children.isEmpty then Right(held)
+                  else store.deleteTree(key).map(bytes => held :+ (key -> bytes))
+                }
               }
             }
           }
-          .map { removed =>
-            Basemap.Removed(
-              removed = removed.map(entry => Basemap.Removed.Value.lifted(entry._1)).toVector,
-              bytes = Basemap.Removed.Bytes.lifted(removed.map(_._2).sum)
-            )
-          }
-      }
+      yield Basemap.Removed(
+        removed = removed.map((key, _) =>
+          Basemap.Removed.Value
+            .lifted(BasemapStore.Where.rawOf(store.where) + "/" + Basemap.Text.rawOf(Basemap.Text.lift.carried(key)))
+        ),
+        bytes = Basemap.Removed.Bytes.lifted(removed.map((_, bytes) => BasemapStore.Bytes.rawOf(bytes)).sum)
+      )
 
     def tile(
         wire: Basemap.Layer.Wire,
         zoom: Basemap.Zoom,
         x: Basemap.Tile.Column,
-        y: Basemap.Tile.Row
+        y: Basemap.Tile.Row,
+        layers: Option[Basemap.Tile.Layers] = None,
+        keys: Option[Basemap.Tile.Keys] = None
     ): Either[Problems, Basemap.TileAnswer] =
-      Basemap.Layer.parse(wire) match
-        case None        => Left(Basemap.unknownLayer(wire))
-        case Some(layer) =>
-          store.tile(layer, zoom, x, y).flatMap {
-            case Some(answer) => Right(answer)
-            case None         =>
-              Left(
-                one(
-                  Basemap.Problem.Undownloaded(
-                    layer.title,
-                    Basemap.Text.lifted(Basemap.Status.FetchCommand.rawOf(site.fetchCommand))
+      val selected = layers.filter(spec => Basemap.Tile.Layers.rawOf(spec).trim.nonEmpty)
+      val valid = selected.fold[Either[Problems, Unit]](Right(()))(spec => VectorTiles.validate(spec, zoom))
+      valid
+        .flatMap { _ =>
+          Basemap.Layer.parse(wire) match
+            case None        => Left(Basemap.unknownLayer(wire))
+            case Some(layer) =>
+              store.tile(layer, zoom, x, y).flatMap {
+                case Some(answer: Basemap.TileAnswer.Found) => Right(answer)
+                case Some(empty: Basemap.TileAnswer.Empty)  =>
+                  store.metadata(layer).flatMap { metadata =>
+                    val deeper = metadata
+                      .flatMap(_.header)
+                      .exists(header => PmTiles.Zoom.rawOf(zoom) > PmTiles.Zoom.rawOf(header.maxZoom))
+                    val outside =
+                      metadata
+                        .flatMap(_.header)
+                        .exists(header =>
+                          PmTilesExtract.coverage(header, zoom, x, y) == PmTilesExtract.Coverage.Outside
+                        )
+                    def demand: Either[Problems, Basemap.TileAnswer] =
+                      site.sourceOf(layer) match
+                        case Some(source) if source.demand.isDefined =>
+                          fetch
+                            .tile(
+                              metadata.flatMap(_.provenance).flatMap(_.vector).fold(source) { policy =>
+                                val pinned =
+                                  source.modify(_.keepAll).setTo(policy.keepAll).modify(_.drop).setTo(policy.drop)
+                                policy.url
+                                  .fold(pinned)(url => pinned.modify(_.url).setTo(url).modify(_.listing).setTo(None))
+                              },
+                              store,
+                              zoom,
+                              x,
+                              y
+                            )
+                            .map(_.getOrElse(empty))
+                            .left
+                            .map(_ => one(Basemap.Problem.Offline(layer.wire)))
+                        case _ => Right(empty)
+                    if layer == Basemap.Layer.Terrain && deeper then
+                      focusTile(zoom, x, y).flatMap {
+                        case Some(answer) => Right(answer)
+                        case None         => demand
+                      }
+                    else if (layer == Basemap.Layer.Vector || layer == Basemap.Layer.Bathymetry) && (deeper || outside)
+                    then demand
+                    else Right(empty)
+                  }
+                case None =>
+                  Left(
+                    one(
+                      Basemap.Problem.Undownloaded(
+                        layer.title,
+                        Basemap.Text.lifted(Basemap.Status.FetchCommand.rawOf(site.fetchCommand))
+                      )
+                    )
                   )
-                )
-              )
+              }
+
+        }
+        .flatMap { answer =>
+          (answer, selected) match
+            case (Basemap.TileAnswer.Found(bytes, mime, _), Some(spec)) if mime == PmTiles.TileType.Mvt.mime =>
+              VectorTiles.subset(bytes, spec, keys, zoom).map { filtered =>
+                if filtered.isEmpty then Basemap.TileAnswer.Empty(mime)
+                else Basemap.TileAnswer.Found(filtered, mime, Basemap.TileAnswer.GzipEncoded.lifted(raw = true))
+              }
+            case _ => Right(answer)
+        }
+
+    private def focusTile(
+        zoom: Basemap.Zoom,
+        x: Basemap.Tile.Column,
+        y: Basemap.Tile.Row
+    ): Either[Problems, Option[Basemap.TileAnswer]] =
+      store.children(Key("terrain-focus")).flatMap { keys =>
+        keys
+          .sortBy(key => Basemap.Text.rawOf(Basemap.Text.lift.carried(key)))
+          .foldLeft[Either[Problems, Option[Basemap.TileAnswer]]](Right(None)) { (done, key) =>
+            done.flatMap {
+              case found @ Some(_) => Right(found)
+              case None            =>
+                store.at(key).tile(Basemap.Layer.Terrain, zoom, x, y) match
+                  case Right(Some(found: Basemap.TileAnswer.Found)) => Right(Some(found))
+                  case _                                            => Right(None)
+            }
           }
+      }
 
     def fetchLayer(
         layer: Basemap.Layer,

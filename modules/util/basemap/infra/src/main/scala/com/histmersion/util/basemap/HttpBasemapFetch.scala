@@ -5,18 +5,245 @@ import com.histmersion.util.http.{Address, Header, Http, Request, Response, Stat
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.Grants
 import scala.annotation.tailrec
+import scala.math.ceil
 import scala.caps.SharedCapability
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import scala.util.Try
 import java.security.MessageDigest
-import java.util.concurrent.atomic.AtomicInteger
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicLong
+import com.histmersion.util.storage.{Content, Files, Key}
+import com.histmersion.util.runtime.RateGate
+import java.time.{Clock, Duration}
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 
-final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Largest)
-    extends Basemap.Fetch,
+final class HttpBasemapFetch(
+    http: Http^,
+    grants: Grants,
+    largest: Response.Largest,
+    clock: Clock,
+    block: PmTiles.ByteCount
+) extends Basemap.Fetch,
       SharedCapability:
+  final private case class Cached(bytes: Long, order: Long)
+  final private case class Remote(
+      source: BasemapService.LayerSource,
+      requested: Url,
+      first: RangeAnswer,
+      index: PmTiles.Index
+  )
+  final private class DemandState(val gate: RateGate):
+    val lock = ReentrantLock()
+    val entries = AtomicReference[Option[Map[Key, Cached]]](None)
+    val order = AtomicLong(0L)
+    val remote = AtomicReference[Option[Remote]](None)
+    val offlineUntil = AtomicLong(0L)
+
+  private val demands = ConcurrentHashMap[Basemap.Layer, DemandState]()
+
+  private def cacheRoot(layer: Basemap.Layer): Key = layer match
+    case Basemap.Layer.Terrain    => Key("terrain-cache")
+    case Basemap.Layer.Vector     => Key("vector-cache")
+    case Basemap.Layer.Bathymetry => Key("sea-cache")
+    case Basemap.Layer.Labels     => Key("labels-cache")
+
+  def tile(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      zoom: Basemap.Zoom,
+      x: Basemap.Tile.Column,
+      y: Basemap.Tile.Row
+  ): Either[Problems, Option[Basemap.TileAnswer]] =
+    source.demand match
+      case None => Right(None)
+      case Some(policy)
+          if policy.enabled == BasemapService.Demand.Enabled.Disabled || PmTiles.Zoom
+            .rawOf(zoom) > PmTiles.Zoom.rawOf(policy.maximum) =>
+        Right(None)
+      case Some(policy) =>
+        val gap = ceil(1000.0 / BasemapService.Demand.Rate.rawOf(policy.requestsPerSecond).max(0.001)).toLong
+        val state = demands.computeIfAbsent(source.layer, _ => new DemandState(RateGate(clock, Duration.ofMillis(gap))))
+        state.lock.lock()
+        try demandTile(source, store, policy, state, zoom, x, y)
+        finally state.lock.unlock()
+
+  private def demandTile(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      policy: BasemapService.Demand,
+      state: DemandState,
+      zoom: Basemap.Zoom,
+      x: Basemap.Tile.Column,
+      y: Basemap.Tile.Row
+  ): Either[Problems, Option[Basemap.TileAnswer]] =
+    val root = cacheRoot(source.layer)
+    val coordinate =
+      s"${PmTiles.Zoom.rawOf(zoom).toString}/${PmTiles.TileColumn.rawOf(x).toString}/${PmTiles.TileRow.rawOf(y).toString}"
+    val extension = source.layer match
+      case Basemap.Layer.Vector     => "mvt"
+      case Basemap.Layer.Bathymetry => "png"
+      case Basemap.Layer.Terrain    => "webp"
+      case Basemap.Layer.Labels     => "mvt"
+    val relative = Basemap.Text.lifted("tiles/" + coordinate)
+    val tileKey =
+      root / Key.lift.parsed(Basemap.Text.lifted(Basemap.Text.rawOf(relative) + "." + extension)).getOrElse(Key.Root)
+    val noneKey =
+      root / Key.lift.parsed(Basemap.Text.lifted(Basemap.Text.rawOf(relative) + ".none")).getOrElse(Key.Root)
+    def answer(bytes: Option[Vector[Byte]]): Option[Basemap.TileAnswer] =
+      val mime = source.layer match
+        case Basemap.Layer.Vector     => PmTiles.TileType.Mvt.mime
+        case Basemap.Layer.Bathymetry => PmTiles.TileType.Png.mime
+        case Basemap.Layer.Terrain    => PmTiles.TileType.Webp.mime
+        case Basemap.Layer.Labels     => PmTiles.TileType.Mvt.mime
+      Some(
+        bytes.fold[Basemap.TileAnswer](Basemap.TileAnswer.Empty(mime))(value =>
+          Basemap.TileAnswer.Found(value, mime, Basemap.TileAnswer.GzipEncoded.lifted(PmTiles.isGzip(value)))
+        )
+      )
+    loadCache(store, root, state).flatMap { _ =>
+      val existing = state.entries.get().getOrElse(Map.empty)
+      val cached =
+        if existing.contains(tileKey) then Some(tileKey) else Option.when(existing.contains(noneKey))(noneKey)
+      cached match
+        case Some(key) =>
+          store.at(key).read(source.layer).flatMap {
+            case Some(bytes) =>
+              val tick = state.order.incrementAndGet()
+              val _ =
+                state.entries.updateAndGet(_.map(_.updated(key, Cached(bytes = bytes.length.toLong, order = tick))))
+              store
+                .touch(key, BasemapStore.Touched.lifted(clock.instant()))
+                .map(_ => answer(Option.when(key != noneKey)(bytes)))
+            case None =>
+              val _ = state.entries.updateAndGet(_.map(_.removed(key)))
+              demandTile(source, store, policy, state, zoom, x, y)
+          }
+        case None if clock.millis() < state.offlineUntil.get() =>
+          failed(source, source.url, "the provider is in its offline retry pause")
+        case None =>
+          remoteTile(source, state, zoom, x, y) match
+            case Left(problems) =>
+              state.offlineUntil.set(clock.millis() + BasemapService.Demand.Seconds.rawOf(policy.retrySeconds) * 1000L)
+              Left(problems)
+            case Right(found) =>
+              val filtered = (found, source.drop.filter(_ => source.keepAll == Basemap.KeepAll.Trim)) match
+                case (Some(bytes), Some(drop)) =>
+                  VectorTiles
+                    .drop(
+                      bytes,
+                      if PmTiles.isGzip(bytes) then PmTiles.Compression.Gzip else PmTiles.Compression.None,
+                      drop
+                    )
+                    .map(value => Option.when(value.nonEmpty)(value))
+                case _ => Right(found)
+              filtered.flatMap { bytes =>
+                val key = if bytes.isEmpty then noneKey else tileKey
+                store.at(key).write(source.layer, bytes.getOrElse(Vector.empty)).flatMap { _ =>
+                  val tick = state.order.incrementAndGet()
+                  val _ = state.entries.updateAndGet(
+                    _.map(_.updated(key, Cached(bytes = bytes.fold(0L)(_.length.toLong), order = tick)))
+                  )
+                  evictCache(store, state, BasemapService.Demand.Bytes.rawOf(policy.cacheBytes)).map(_ => answer(bytes))
+                }
+              }
+    }
+
+  private def loadCache(store: BasemapStore^, root: Key, state: DemandState): Either[Problems, Unit] =
+    if state.entries.get().isDefined then Right(())
+    else
+      def walk(key: Key): Either[Problems, Vector[(Key, BasemapStore.Stat)]] =
+        store.statKey(key).flatMap {
+          case Some(stat) => Right(Vector(key -> stat))
+          case None       =>
+            store
+              .children(key)
+              .flatMap(
+                _.foldLeft[Either[Problems, Vector[(Key, BasemapStore.Stat)]]](Right(Vector.empty))((done, child) =>
+                  done.flatMap(held => walk(child).map(held ++ _))
+                )
+              )
+        }
+      walk(root / Key("tiles")).map { entries =>
+        val ordered = entries.sortBy((_, stat) => BasemapStore.Modified.rawOf(stat.modified))
+        val cached = ordered.zipWithIndex.map { case ((key, stat), index) =>
+          key -> Cached(bytes = BasemapStore.Bytes.rawOf(stat.bytes), order = index.toLong)
+        }.toMap
+        state.entries.set(Some(cached))
+        state.order.set(cached.size.toLong)
+      }
+
+  private def evictCache(store: BasemapStore^, state: DemandState, budget: Long): Either[Problems, Unit] =
+    var result: Either[Problems, Unit] = Right(())
+    var entries = state.entries.get().getOrElse(Map.empty)
+    var total = entries.valuesIterator.map(_.bytes.max(1L)).sum
+    while total > budget && entries.nonEmpty && result.isRight do
+      val (key, entry) = entries.minBy(_._2.order)
+      result = store.deleteTree(key).map { _ =>
+        entries = entries.removed(key)
+        total -= entry.bytes.max(1L)
+        state.entries.set(Some(entries))
+      }
+    result
+
+  private def remoteTile(
+      source: BasemapService.LayerSource,
+      state: DemandState,
+      zoom: Basemap.Zoom,
+      x: Basemap.Tile.Column,
+      y: Basemap.Tile.Row
+  ): Either[Problems, Option[Vector[Byte]]] =
+    def readRemote(remote: Remote): Either[Problems, Option[Vector[Byte]]] =
+      val reader = remoteReader(remote.source, remote.first, Some(state))
+      remote.index.tile(zoom, x, y, reader).left.map(NonEmptyVector.one(_))
+    def opened: Either[Problems, Remote] =
+      resolved(source).flatMap { chosen =>
+        ranged(
+          chosen,
+          start = 0L,
+          length = 127L,
+          expected = None,
+          cancellation = Basemap.Cancellation.never,
+          pacing = Some(state)
+        ).flatMap { first =>
+          PmTiles.Index.open(remoteReader(chosen, first, Some(state))).left.map(NonEmptyVector.one(_)).map { index =>
+            val remote = Remote(chosen, source.url, first, index)
+            state.remote.set(Some(remote))
+            remote
+          }
+        }
+      }
+    state.remote.get().filter(_.requested == source.url).fold(opened)(Right(_)).flatMap(readRemote) match
+      case Left(problems) if changedArchive(problems) =>
+        state.remote.set(None)
+        opened.flatMap(readRemote)
+      case other => other
+
+  private def changedArchive(problems: Problems): Boolean = problems.head match
+    case PmTiles.Problem.Read(damage) => PmTiles.Damage.rawOf(damage).contains("archive version")
+    case _                            => false
+
+  private def remoteReader(
+      source: BasemapService.LayerSource,
+      first: RangeAnswer,
+      pacing: Option[DemandState]
+  ): PmTiles.Reader^{this} = new PmTiles.Reader:
+    def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
+      if PmTiles.ByteOffset.rawOf(offset) == 0L && PmTiles.ByteCount.rawOf(count) == 127L then Right(first.bytes)
+      else
+        ranged(
+          source,
+          PmTiles.ByteOffset.rawOf(offset),
+          PmTiles.ByteCount.rawOf(count),
+          Some(first),
+          Basemap.Cancellation.never,
+          pacing
+        ).map(_.bytes).left.map(problems => PmTiles.Problem.Read(PmTiles.Damage.lifted(problems.head.toString)))
+
   def transfer(
       source: BasemapService.LayerSource,
       store: BasemapStore^,
@@ -44,7 +271,8 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
             if PmTiles.ByteCount.rawOf(index.header.metadataLength) == 0L then Right(Vector.empty[Byte])
             else reader.read(index.header.metadataOffset, index.header.metadataLength)
         yield (index, entries, metadata)
-        planned.left.map(NonEmptyVector.one(_)).flatMap { (index, entries, metadata) =>
+        planned.left.map(NonEmptyVector.one(_)).flatMap { (index, entries, originalMetadata) =>
+          val metadata = annotated(chosen, index.header, originalMetadata)
           PmTilesExtract
             .plan(
               index,
@@ -52,7 +280,8 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
               metadata,
               chosen.bbox,
               chosen.maximum.getOrElse(index.header.maxZoom),
-              PmTiles.ByteCount.lift.carried(largest)
+              PmTiles.ByteCount.lift.carried(largest),
+              chosen.minimum
             )
             .flatMap { plan =>
               dryRun match
@@ -66,39 +295,240 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
                     )
                   )
                 case Basemap.DryRun.Apply =>
-                  val digest = MessageDigest.getInstance("SHA-256")
-                  plan.prefix.foreach(byte => digest.update(byte))
-                  val cursor = AtomicInteger(0)
-                  val parts = new BasemapStore.Parts:
-                    def next(): Either[Problems, Option[Vector[Byte]]] =
-                      val position = cursor.getAndIncrement()
-                      if position >= plan.chunks.size then Right(None)
-                      else
-                        val chunk = plan.chunks(position)
-                        ranged(
-                          chosen,
-                          start =
-                            PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
-                          length = PmTiles.ByteCount.rawOf(chunk.count),
-                          expected = Some(first),
-                          cancellation = cancellation
-                        ).map { answer =>
-                          answer.bytes.foreach(byte => digest.update(byte))
-                          Some(answer.bytes)
-                        }
-                  store.writeParts(chosen.layer, plan.prefix, parts).map { _ =>
-                    Basemap.LayerFetch(
-                      chosen.layer,
-                      Basemap.LayerFetch.Bytes.lift.carried(plan.bytes),
-                      Some(Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)),
-                      Basemap.LayerFetch.Written.lifted(raw = true)
-                    )
-                  }
+                  chosen.drop
+                    .filter(_ => chosen.keepAll == Basemap.KeepAll.Trim && chosen.layer == Basemap.Layer.Vector) match
+                    case Some(drop) if Basemap.VectorDrop.rawOf(drop).trim.nonEmpty =>
+                      thinned(chosen, store, index, first, plan, metadata, drop, cancellation)
+                    case _ => staged(chosen, store, index, first, plan, cancellation)
             }
         }
       }
     }
 
+  private def annotated(
+      source: BasemapService.LayerSource,
+      header: PmTiles.Header,
+      metadata: Vector[Byte]
+  ): Vector[Byte] =
+    if source.drop.isEmpty then metadata
+    else
+      val original = PmTiles
+        .decompress(metadata, header.internalCompression)
+        .toOption
+        .flatMap(bytes => Try(readFromString[Json](Content.ofVector(bytes).text)).toOption)
+        .flatMap(_.asObject)
+        .toVector
+        .flatMap(_.fields)
+        .filterNot(_._1 == "histmersion")
+      val url = Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url))
+      val mine = Json.obj(
+        "layer" -> Json.fromString(Basemap.Layer.Wire.rawOf(source.layer.wire)),
+        "source" -> Json.fromString(url),
+        "build" -> Json.fromString(url.split('/').lastOption.getOrElse(url)),
+        "bbox" -> Json.fromString(Basemap.Status.Bbox.rawOf(source.bbox)),
+        "maxZoom" -> Json.fromInt(PmTiles.Zoom.rawOf(source.maximum.getOrElse(header.maxZoom))),
+        "keepAll" -> Json.fromBoolean(source.keepAll == Basemap.KeepAll.KeepAll),
+        "drop" -> source.drop.fold[Json](Json.Null)(drop => Json.fromString(Basemap.VectorDrop.rawOf(drop))),
+        "fetchedAt" -> Json.fromString(clock.instant().toString)
+      )
+      PmTiles.compress(
+        writeToString(Json.obj((original :+ ("histmersion" -> mine))*)).getBytes(StandardCharsets.UTF_8).toVector,
+        header.internalCompression
+      )
+
+  private def workKey(source: BasemapService.LayerSource): Key = source.destination match
+    case Some(key) =>
+      Basemap.Focus.work(
+        Basemap.Focus.Name.lifted(Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name)).stripSuffix(".pmtiles"))
+      )
+    case None =>
+      Key.lift
+        .parsed(Basemap.Text.lifted("." + Basemap.Layer.Wire.rawOf(source.layer.wire) + ".part"))
+        .getOrElse(Key.Root)
+
+  private def workIdentity(source: BasemapService.LayerSource, first: RangeAnswer): Basemap.Text =
+    val identity = Json.obj(
+      "url" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url))),
+      "etag" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(first.etag))),
+      "total" -> Json.fromLong(first.total),
+      "bbox" -> Json.fromString(Basemap.Status.Bbox.rawOf(source.bbox)),
+      "minimum" -> source.minimum.fold[Json](Json.Null)(zoom => Json.fromInt(PmTiles.Zoom.rawOf(zoom))),
+      "maximum" -> source.maximum.fold[Json](Json.Null)(zoom => Json.fromInt(PmTiles.Zoom.rawOf(zoom))),
+      "keepAll" -> Json.fromBoolean(source.keepAll == Basemap.KeepAll.KeepAll),
+      "drop" -> source.drop.fold[Json](Json.Null)(drop => Json.fromString(Basemap.VectorDrop.rawOf(drop)))
+    )
+    BasemapService.sha256(writeToString(identity).getBytes(StandardCharsets.UTF_8).toVector)
+
+  final private case class Thinned(chunk: PmTilesExtract.Chunk, key: Key, length: PmTiles.ByteCount)
+
+  private def thinned(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      index: PmTiles.Index,
+      first: RangeAnswer,
+      plan: PmTilesExtract.Plan,
+      metadata: Vector[Byte],
+      drop: Basemap.VectorDrop,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    val work = workKey(source)
+    val identity = workIdentity(source, first)
+    val root = work / Key.lift.parsed(identity).getOrElse(Key.Root)
+    val contents = plan.entries
+      .map(entry =>
+        PmTilesExtract.Chunk(entry.offset, PmTiles.ByteCount.lifted(PmTiles.Entry.Length.rawOf(entry.length).toLong))
+      )
+      .distinct
+      .sortBy(chunk => PmTiles.ByteOffset.rawOf(chunk.offset))
+    val processed = contents.foldLeft[Either[Problems, Vector[Thinned]]](Right(Vector.empty)) { (done, chunk) =>
+      done.flatMap { held =>
+        val name =
+          Key.lift.parsed(Basemap.Text.lifted(PmTiles.ByteOffset.rawOf(chunk.offset).toString)).getOrElse(Key.Root)
+        val rawKey = root / Key("raw") / name
+        val cutKey = root / Key("cut") / name
+        val producer = new BasemapStore.Producer:
+          def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
+            source,
+            start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
+            length = PmTiles.ByteCount.rawOf(chunk.count),
+            expected = first,
+            cancellation = cancellation,
+            writer = writer,
+            digest = None
+          )
+        if cancellation.state == Basemap.Cancellation.State.Cancelled then
+          Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+        else
+          store.statKey(cutKey).flatMap {
+            case Some(stat) => Right(held :+ Thinned(chunk, cutKey, PmTiles.ByteCount.lift.carried(stat.bytes)))
+            case None       =>
+              store.statKey(rawKey).flatMap { existing =>
+                val downloaded =
+                  if existing
+                      .exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
+                  then Right(())
+                  else store.at(rawKey).writeStreaming(source.layer, producer)
+                downloaded.flatMap(_ => store.at(rawKey).read(source.layer)).flatMap {
+                  case None        => failed(source, source.url, "a completed tile part is missing")
+                  case Some(bytes) =>
+                    VectorTiles.drop(bytes, index.header.tileCompression, drop).flatMap { filtered =>
+                      store
+                        .at(cutKey)
+                        .write(source.layer, filtered)
+                        .map(_ => held :+ Thinned(chunk, cutKey, PmTiles.ByteCount.lifted(filtered.length.toLong)))
+                    }
+                }
+              }
+          }
+      }
+    }
+    processed.flatMap { parts =>
+      var position = 0L
+      val offsets = parts.map { part =>
+        val at = position
+        position += PmTiles.ByteCount.rawOf(part.length)
+        part.chunk -> (PmTiles.ByteOffset.lifted(at), part.length)
+      }.toMap
+      val entries = plan.entries.flatMap { entry =>
+        val (offset, length) = offsets(
+          PmTilesExtract.Chunk(entry.offset, PmTiles.ByteCount.lifted(PmTiles.Entry.Length.rawOf(entry.length).toLong))
+        )
+        Option.when(PmTiles.ByteCount.rawOf(length) > 0L)(
+          entry
+            .modify(_.offset)
+            .setTo(offset)
+            .modify(_.length)
+            .setTo(PmTiles.Entry.Length.lifted(PmTiles.ByteCount.rawOf(length).toInt))
+        )
+      }
+      PmTilesExtract.repack(index.header, entries, metadata, source, PmTiles.ByteCount.lift.carried(largest)).flatMap {
+        packed =>
+          publish(
+            source,
+            store,
+            packed,
+            parts.filter(part => PmTiles.ByteCount.rawOf(part.length) > 0L).map(_.key),
+            work,
+            cancellation
+          )
+      }
+    }
+
+  private def staged(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      index: PmTiles.Index,
+      first: RangeAnswer,
+      plan: PmTilesExtract.Plan,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    val work = workKey(source)
+    val identity = workIdentity(source, first)
+    val root = work / Key.lift.parsed(identity).getOrElse(Key.Root)
+    val parts = plan.chunks.map { chunk =>
+      val name = Basemap.Text.lifted(
+        PmTiles.ByteOffset.rawOf(chunk.offset).toString + "-" + PmTiles.ByteCount.rawOf(chunk.count).toString
+      )
+      (chunk, root / Key.lift.parsed(name).getOrElse(Key.Root))
+    }
+    val downloaded = parts.foldLeft[Either[Problems, Unit]](Right(())) { case (done, (chunk, key)) =>
+      done.flatMap { _ =>
+        if cancellation.state == Basemap.Cancellation.State.Cancelled then
+          Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+        else
+          store.statKey(key).flatMap { existing =>
+            if existing.exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
+            then Right(())
+            else
+              val producer = new BasemapStore.Producer:
+                def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
+                  source,
+                  start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
+                  length = PmTiles.ByteCount.rawOf(chunk.count),
+                  expected = first,
+                  cancellation = cancellation,
+                  writer = writer,
+                  digest = None
+                )
+              store.at(key).writeStreaming(source.layer, producer)
+          }
+      }
+    }
+    downloaded.flatMap(_ => publish(source, store, plan, parts.map(_._2), work, cancellation))
+
+  private def publish(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      plan: PmTilesExtract.Plan,
+      parts: Vector[Key],
+      work: Key,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    val digest = MessageDigest.getInstance("SHA-256")
+    val producer = new BasemapStore.Producer:
+      def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] =
+        val hashing = new BasemapStore.Writer:
+          def append(bytes: Vector[Byte]): Either[Problems, Unit] =
+            if cancellation.state == Basemap.Cancellation.State.Cancelled then
+              Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+            else
+              bytes.foreach(byte => digest.update(byte))
+              writer.append(bytes)
+        hashing.append(plan.prefix).flatMap { _ =>
+          parts.foldLeft[Either[Problems, Unit]](Right(())) { (done, key) =>
+            done.flatMap(_ => store.at(key).copyTo(source.layer, hashing, block))
+          }
+        }
+    store.writeStreaming(source.layer, producer).flatMap { _ =>
+      store.deleteTree(work).map { _ =>
+        Basemap.LayerFetch(
+          source.layer,
+          Basemap.LayerFetch.Bytes.lift.carried(plan.bytes),
+          Some(Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)),
+          Basemap.LayerFetch.Written.lifted(raw = true)
+        )
+      }
+    }
   final private case class RangeAnswer(bytes: Vector[Byte], total: Long, etag: Header.Value)
 
   private def ranged(
@@ -106,7 +536,8 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
       start: Long,
       length: Long,
       expected: Option[RangeAnswer],
-      cancellation: Basemap.Cancellation^
+      cancellation: Basemap.Cancellation^,
+      pacing: Option[DemandState] = None
   ): Either[Problems, RangeAnswer] =
     val end = start + length - 1L
     val headers = Vector(
@@ -118,6 +549,7 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
     if cancellation.state == Basemap.Cancellation.State.Cancelled then
       Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
     else
+      pacing.foreach(_.gate.enter())
       followed(source, source.url, 0, headers).flatMap { response =>
         val contentRange =
           response
@@ -134,6 +566,66 @@ final class HttpBasemapFetch(http: Http^, grants: Grants, largest: Response.Larg
             Right(RangeAnswer(response.body.toBytes.toVector, size, tag))
           case _ => failed(source, source.url, "the range answer has the wrong length, range or archive version")
       }
+
+  private def streamRange(
+      source: BasemapService.LayerSource,
+      start: Long,
+      length: Long,
+      expected: RangeAnswer,
+      cancellation: Basemap.Cancellation^,
+      writer: BasemapStore.Writer^,
+      digest: Option[MessageDigest]
+  ): Either[Problems, Unit] =
+    val end = start + length - 1L
+    val headers = Vector(
+      Header(
+        Header.Name("Range"),
+        Header.Value.lift.carried(Basemap.Text.lifted(s"bytes=${start.toString}-${end.toString}"))
+      ),
+      Header(Header.Name("If-Match"), expected.etag)
+    )
+    def follow(url: Url, hops: Int): Either[Problems, Unit] =
+      if cancellation.state == Basemap.Cancellation.State.Cancelled then
+        Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+      else
+        admitted(source, url).flatMap { at =>
+          val consumer = new Response.Consumer:
+            def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit] =
+              head.redirect(url) match
+                case Some(_) if hops >= 5 => failed(source, url, "the redirect chain is too long")
+                case Some(next)           => follow(next, hops + 1)
+                case None                 =>
+                  val range = head
+                    .header(Header.Name("Content-Range"))
+                    .map(value => Basemap.Text.rawOf(Basemap.Text.lift.carried(value)))
+                  if head.status != Status(206) || !head.header(Header.Name("ETag")).contains(expected.etag) ||
+                    !range.contains(s"bytes ${start.toString}-${end.toString}/${expected.total.toString}")
+                  then failed(source, url, "the range answer has the wrong length, range or archive version")
+                  else
+                    val count = AtomicLong(0L)
+                    var done = false
+                    var result: Either[Problems, Unit] = Right(())
+                    while !done && result.isRight do
+                      if cancellation.state == Basemap.Cancellation.State.Cancelled then
+                        result = Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+                      else
+                        chunks.next() match
+                          case Left(problems)       => result = Left(problems)
+                          case Right(None)          => done = true
+                          case Right(Some(content)) =>
+                            val size = count.addAndGet(content.size)
+                            if size > length then result = failed(source, url, "the range body exceeds its length")
+                            else
+                              val bytes = content.toBytes.toVector
+                              digest.foreach(value => bytes.foreach(byte => value.update(byte)))
+                              result = writer.append(bytes)
+                    result.flatMap { _ =>
+                      if count.get() == length then Right(())
+                      else failed(source, url, "the range body ended before its length")
+                    }
+          http.stream(Request.get(url).modify(_.headers).setTo(headers), at, largest, consumer)
+        }
+    follow(source.url, 0)
 
   private def resolved(source: BasemapService.LayerSource): Either[Problems, BasemapService.LayerSource] =
     source.listing match

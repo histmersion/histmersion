@@ -23,23 +23,27 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import java.util.Locale
 import sttp.model.{HeaderNames, StatusCode}
-import sttp.tapir.CodecFormat
-import sttp.tapir.{byteBufferBody, header, path, query, Codec}
+import sttp.tapir.{byteBufferBody, header, path, query}
 import java.nio.ByteBuffer
 
 sealed trait BasemapOperations[I, O]
 
 object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapOperations]:
   case object Status extends BasemapOperations[Unit, Basemap.Status] with Requires[Permission.InstanceRead]
-  case object Fetch
-      extends BasemapOperations[(Basemap.LayerWire, Basemap.DryRun), JobInfo]
-      with Requires[Permission.SettingsWrite]
+  case object Fetch extends BasemapOperations[Basemap.FetchQuery, JobInfo] with Requires[Permission.SettingsWrite]
   case object Remove
-      extends BasemapOperations[Basemap.LayerWire, Basemap.Removed]
+      extends BasemapOperations[Basemap.RemoveQuery, Basemap.Removed]
       with Requires[Permission.SettingsWrite]
   case object Tile
       extends BasemapOperations[
-        (Basemap.LayerWire, Basemap.Zoom, Basemap.Tile.Column, Basemap.Tile.Row),
+        (
+            Basemap.LayerWire,
+            Basemap.Zoom,
+            Basemap.Tile.Column,
+            Basemap.Tile.Row,
+            Option[Basemap.Tile.Layers],
+            Option[Basemap.Tile.Keys]
+        ),
         (
             ByteBuffer,
             Basemap.Tile.ContentType,
@@ -107,9 +111,6 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         )
       )
 
-  private given dryRunCodec: Codec[String, Basemap.DryRun, CodecFormat.TextPlain] =
-    Operation.word(Basemap.DryRun.values.toSeq)
-
   private def statusCodec: KindlingsJsonValueCodec[Basemap.Status] = summon[KindlingsJsonValueCodec[Basemap.Status]]
   private def statusShape: KindlingsSchema[Basemap.Status] = summon[KindlingsSchema[Basemap.Status]]
   private def removedCodec: KindlingsJsonValueCodec[Basemap.Removed] =
@@ -137,16 +138,20 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         exchange = Exchange.post(
           Input
             .pair(
-              Input.query(
-                query[Basemap.LayerWire]("layer")
-                  .default(Basemap.LayerWire("all"))
-                  .description("vector, terrain, labels, bathymetry or all")
+              Input.sextuple(
+                Input.query(query[Basemap.LayerWire]("layer").default(Basemap.LayerWire("all"))),
+                Input.query(query[Option[Basemap.Zoom]]("maxZoom")),
+                Input.query(query[Option[Basemap.Zoom]]("terrainMaxZoom")),
+                Input.query(query[Option[Basemap.Status.Bbox]]("bbox")),
+                Input.query(query[Basemap.DryRun]("dryRun").default(Basemap.DryRun.Apply)),
+                Input.query(query[Basemap.KeepAll]("keepAll").default(Basemap.KeepAll.Trim))
               ),
-              Input.query(
-                query[Basemap.DryRun]("dryRun")
-                  .default(Basemap.DryRun.Apply)
-                  .description("report what the download would take, without writing")
-              )
+              Input.query(query[Option[Basemap.FocusName]]("focus"))
+            )
+            .map { case ((layer, maxZoom, terrainMaxZoom, bbox, dryRun, keepAll), focus) =>
+              Basemap.FetchQuery(layer, maxZoom, terrainMaxZoom, bbox, dryRun, keepAll, focus)
+            }(asked =>
+              ((asked.layer, asked.maxZoom, asked.terrainMaxZoom, asked.bbox, asked.dryRun, asked.keepAll), asked.focus)
             )
             .at("api", "basemap", "fetch"),
           Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
@@ -159,10 +164,13 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         surfaces = restAndCli,
         exchange = Exchange.delete(
           Input
-            .query(
-              query[Basemap.LayerWire]("layer")
-                .default(Basemap.LayerWire("all"))
-                .description("vector, terrain, labels, bathymetry or all")
+            .triple(
+              Input.query(query[Basemap.LayerWire]("layer").default(Basemap.LayerWire("all"))),
+              Input.query(query[Option[Basemap.FocusName]]("focus")),
+              Input.query(query[Basemap.Cache]("cache").default(Basemap.Cache.Keep))
+            )
+            .map { case (layer, focus, cache) => Basemap.RemoveQuery(layer, focus, cache) }(asked =>
+              (asked.layer, asked.focus, asked.cache)
             )
             .at("api", "basemap"),
           Output.body(Operation.json[Basemap.Removed](using removedCodec, removedShape))
@@ -174,11 +182,13 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         summary = Operation.Summary("one stored tile of a basemap layer"),
         surfaces = restOnly,
         exchange = Exchange.get(
-          Input.quadruple(
+          Input.sextuple(
             Input.capture(path[Basemap.LayerWire]("layer")).at("api", "basemap"),
             Input.capture(path[Basemap.Zoom]("z")),
             Input.capture(path[Basemap.Tile.Column]("x")),
-            Input.capture(path[Basemap.Tile.Row]("y"))
+            Input.capture(path[Basemap.Tile.Row]("y")),
+            Input.query(query[Option[Basemap.Tile.Layers]]("layers")),
+            Input.query(query[Option[Basemap.Tile.Keys]]("keys"))
           ),
           Output.quintuple(
             Output.binary(byteBufferBody),

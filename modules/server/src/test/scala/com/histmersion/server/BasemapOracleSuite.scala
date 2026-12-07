@@ -1,7 +1,8 @@
 package com.histmersion.server
 
+import java.time.{Clock, Instant, ZoneOffset}
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, StorageBasemapStore}
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
 import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -103,7 +104,17 @@ final class BasemapOracleSuite extends FunSuite:
           val _ = files.delete(key)
         )
       val store = StorageBasemapStore(files)
-      val basemap = BasemapService(store, HttpBasemapFetch(recordedHttp, grants, Response.Largest(1024L)), site)
+      val basemap = BasemapService(
+        store,
+        HttpBasemapFetch(
+          recordedHttp,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
       val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
       val endpoints = composition.endpoints.toList
       val binding = summon[Scope].lending(
@@ -116,7 +127,7 @@ final class BasemapOracleSuite extends FunSuite:
 
         val before = get("basemap")
         assertEquals(before.code.code, 200)
-        assert(before.body.fold(identity, identity).contains("\"available\":\"Unavailable\""), before.body)
+        assert(before.body.fold(identity, identity).contains("\"available\":false"), before.body)
 
         val fetched = basicRequest
           .post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector"))
@@ -129,8 +140,8 @@ final class BasemapOracleSuite extends FunSuite:
         val after = get("basemap")
         assertEquals(after.code.code, 200)
         val status = after.body.fold(identity, identity)
-        assert(status.contains("\"available\":\"Available\""), status)
-        assert(status.contains("\"present\":\"Present\""), status)
+        assert(status.contains("\"available\":true"), status)
+        assert(status.contains("\"present\":true"), status)
         assert(status.contains("\"tiles\":2"), status)
         assert(status.contains("\"version\":\""), status)
         assert(status.contains("\"dir\":\"Basemap\""), status)

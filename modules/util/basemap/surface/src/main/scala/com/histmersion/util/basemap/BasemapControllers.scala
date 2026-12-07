@@ -31,9 +31,24 @@ final class BasemapControllers(
     basemap.status(running = runner.running).map(wireStatus)
 
   def fetch(input: (WireBasemap.LayerWire, WireBasemap.DryRun))(using
+      Granted.SettingsWrite
+  ): Either[Problems, JobInfo] =
+    fetch(
+      WireBasemap.FetchQuery(
+        layer = input._1,
+        maxZoom = None,
+        terrainMaxZoom = None,
+        bbox = None,
+        dryRun = input._2,
+        keepAll = WireBasemap.KeepAll.Trim,
+        focus = None
+      )
+    )
+
+  def fetch(input: WireBasemap.FetchQuery)(using
       granted: Granted.SettingsWrite
   ): Either[Problems, JobInfo] =
-    Basemap.Layer.parseMany(Basemap.Layer.Wires.lifted(input._1.shown)) match
+    basemap.plan(queryOf(input)) match
       case Left(problems) => Left(problems)
       case Right(layers)  =>
         if runner.inFlight.isDefined then
@@ -42,8 +57,9 @@ final class BasemapControllers(
           )
         else
           val plan = WireBasemap.FetchPlan(
-            layers = layers.map(layer => WireBasemap.LayerWire.lift.carried(layer.wire)),
-            dryRun = input._2
+            layers = layers.map(source => WireBasemap.LayerWire.lift.carried(source.layer.wire)),
+            dryRun = input.dryRun,
+            query = Some(input)
           )
           val detail = JobDetail(
             about = None,
@@ -68,30 +84,48 @@ final class BasemapControllers(
             runner.enqueue(job.id)
             info(job)
 
-  def remove(layer: WireBasemap.LayerWire)(using
+  def remove(layer: WireBasemap.LayerWire)(using Granted.SettingsWrite): Either[Problems, WireBasemap.Removed] =
+    remove(WireBasemap.RemoveQuery(layer, None, WireBasemap.Cache.Keep))
+
+  def remove(query: WireBasemap.RemoveQuery)(using
       granted: Granted.SettingsWrite
   ): Either[Problems, WireBasemap.Removed] =
     val _ = granted
-    basemap.remove(Basemap.RemoveQuery(layer = Basemap.Layer.Wires.lifted(layer.shown))).map { removed =>
-      WireBasemap.Removed(
-        removed = removed.removed.map(value => WireBasemap.Removed.Value.lift.carried(value)),
-        bytes = WireBasemap.Removed.Bytes.lift.carried(removed.bytes)
-      )
-    }
+    if runner.inFlight.isDefined then
+      Left(NonEmptyVector.one(Basemap.Problem.Busy(Basemap.Text.lifted("a basemap fetch is already running"))))
+    else
+      basemap
+        .remove(
+          Basemap.RemoveQuery(
+            layer = Basemap.Layer.Wires.lifted(query.layer.shown),
+            focus = query.focus.map(value => Basemap.Focus.Name.lift.carried(value)),
+            cache = if query.cache == WireBasemap.Cache.Clear then Basemap.Cache.Clear else Basemap.Cache.Keep
+          )
+        )
+        .map { removed =>
+          WireBasemap.Removed(
+            removed = removed.removed.map(value => WireBasemap.Removed.Value.lift.carried(value)),
+            bytes = WireBasemap.Removed.Bytes.lift.carried(removed.bytes)
+          )
+        }
 
   def tile(
       layer: WireBasemap.LayerWire,
       zoom: WireBasemap.Zoom,
       x: WireBasemap.Tile.Column,
-      y: WireBasemap.Tile.Row
+      y: WireBasemap.Tile.Row,
+      layers: Option[WireBasemap.Tile.Layers] = None,
+      keys: Option[WireBasemap.Tile.Keys] = None
   ): Either[Problems, BasemapControllers.TileAnswer] =
-    basemap
-      .tile(
-        layer = Basemap.Layer.Wire.lifted(layer.shown),
-        zoom = Basemap.Zoom.lift.carried(zoom),
-        x = Basemap.Tile.Column.lift.carried(x),
-        y = Basemap.Tile.Row.lift.carried(y)
-      )
+    val result = basemap.tile(
+      layer = Basemap.Layer.Wire.lifted(layer.shown),
+      zoom = Basemap.Zoom.lift.carried(zoom),
+      x = Basemap.Tile.Column.lift.carried(x),
+      y = Basemap.Tile.Row.lift.carried(y),
+      layers = layers.map(value => Basemap.Tile.Layers.lift.carried(value)),
+      keys = keys.map(value => Basemap.Tile.Keys.lift.carried(value))
+    )
+    result
       .map(answer =>
         val cacheControl = WireBasemap.Tile.CacheControl.lift.carried(
           Note.lifted(s"public, max-age=${BasemapService.TileCacheSeconds.rawOf(site.tileCacheSeconds).toString}")
@@ -115,6 +149,24 @@ final class BasemapControllers(
               StatusCode.NoContent
             )
       )
+      .left
+      .flatMap { problems =>
+        problems.head match
+          case Basemap.Problem.Offline(_) =>
+            val mime = if layer.shown == "vector" then "application/vnd.mapbox-vector-tile"
+            else if layer.shown == "bathymetry" then "image/png"
+            else "image/webp"
+            Right(
+              (
+                ByteBuffer.allocate(0),
+                WireBasemap.Tile.ContentType.lift.carried(Note.lifted(mime)),
+                None,
+                WireBasemap.Tile.CacheControl("no-store"),
+                StatusCode.NoContent
+              )
+            )
+          case _ => Left(problems)
+      }
 
   private def wireStatus(status: Basemap.Status): WireBasemap.Status =
     WireBasemap.Status(
@@ -144,10 +196,37 @@ final class BasemapControllers(
       tileType = info.tileType.map(tileType => WireBasemap.LayerInfo.TileType.lift.carried(tileType)),
       attribution = WireBasemap.LayerInfo.Attribution.lift.carried(info.attribution),
       version = info.version.map(version => WireBasemap.LayerInfo.Version.lift.carried(version)),
-      error = info.error.map(error => WireBasemap.LayerInfo.Error.lift.carried(error))
+      error = info.error.map(error => WireBasemap.LayerInfo.Error.lift.carried(error)),
+      focus = info.focus.map(value =>
+        WireBasemap.Focus(
+          WireBasemap.FocusName.lift.carried(value.name),
+          WireBasemap.LayerInfo.File.lift.carried(value.file),
+          WireBasemap.LayerInfo.Bytes.lift.carried(value.bytes),
+          WireBasemap.LayerInfo.Bbox.lift.carried(value.bbox),
+          WireBasemap.Zoom.lift.carried(value.minZoom),
+          WireBasemap.Zoom.lift.carried(value.maxZoom),
+          WireBasemap.LayerInfo.Tiles.lift.carried(value.tiles),
+          value.fetchedAt.map(date => WireBasemap.LayerInfo.FetchedAt.lift.carried(date))
+        )
+      ),
+      source = info.source.map(value => WireBasemap.LayerInfo.Source.lift.carried(value)),
+      fetchedAt = info.fetchedAt.map(value => WireBasemap.LayerInfo.FetchedAt.lift.carried(value)),
+      kept = info.kept.map(value => WireBasemap.LayerInfo.Kept.lift.carried(value)),
+      dropped = info.dropped.map(value => WireBasemap.LayerInfo.Dropped.lift.carried(value))
     )
 
 object BasemapControllers:
+  private[basemap] def queryOf(input: WireBasemap.FetchQuery): Basemap.FetchQuery =
+    Basemap.FetchQuery(
+      layer = Basemap.Layer.Wires.lifted(input.layer.shown),
+      dryRun = if input.dryRun == WireBasemap.DryRun.DryRun then Basemap.DryRun.DryRun else Basemap.DryRun.Apply,
+      bbox = input.bbox.map(box => Basemap.Status.Bbox.lift.carried(box)),
+      maxZoom = input.maxZoom.map(zoom => Basemap.Zoom.lift.carried(zoom)),
+      terrainMaxZoom = input.terrainMaxZoom.map(zoom => Basemap.Zoom.lift.carried(zoom)),
+      keepAll = if input.keepAll == WireBasemap.KeepAll.KeepAll then Basemap.KeepAll.KeepAll else Basemap.KeepAll.Trim,
+      focus = input.focus.map(name => Basemap.Focus.Name.lift.carried(name))
+    )
+
   type TileAnswer =
     (
         ByteBuffer,

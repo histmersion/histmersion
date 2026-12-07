@@ -1,5 +1,6 @@
 package com.histmersion.util.basemap
 
+import java.time.{Clock, Instant, ZoneOffset}
 import com.histmersion.util.http.Response
 
 import com.histmersion.kernel.Newtype
@@ -17,7 +18,9 @@ final class MountedBasemapServiceSuite extends BasemapServiceContract:
     val fetch = HttpBasemapFetch(
       BasemapServiceContract.recordedFetch(granted = true),
       BasemapServiceContract.grants,
-      Response.Largest(1024L)
+      Response.Largest(1024L),
+      Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+      PmTiles.ByteCount(1024L)
     )
     use(BasemapService(store, fetch, site), store)
 

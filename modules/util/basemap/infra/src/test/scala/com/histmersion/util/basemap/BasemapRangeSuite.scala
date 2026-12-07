@@ -1,7 +1,8 @@
 package com.histmersion.util.basemap
 
+import java.time.{Clock, Instant, ZoneOffset}
 import com.histmersion.util.http.{Address, Header, Http, HttpProblem, Request, Response, Status, Url}
-import com.histmersion.util.storage.Content
+import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -24,7 +25,18 @@ final class BasemapRangeSuite extends FunSuite:
       )
     }
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     val answer = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
     assert(answer.left.toOption.exists(_.head match
       case _: Basemap.Problem.FetchRefused => true
@@ -36,7 +48,18 @@ final class BasemapRangeSuite extends FunSuite:
     val http =
       Http.scripted(_ => Right(Response(Status(200), Vector.empty, Content.ofVector(Vector.fill(1025)(1.toByte)))))
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     assert(
       service
         .fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
@@ -58,7 +81,18 @@ final class BasemapRangeSuite extends FunSuite:
       resolve = _ => Right(Vector(Address.of(Vector[Byte](127, 0, 0, 1))))
     )
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
     assertEquals(calls.get(), Vector.empty[Url])
 
@@ -78,7 +112,18 @@ final class BasemapRangeSuite extends FunSuite:
     }
     val store = StorageBasemapStore.inMemory
     assertEquals(store.write(Basemap.Layer.Vector, archive), Right(()))
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
     assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
 
@@ -89,7 +134,18 @@ final class BasemapRangeSuite extends FunSuite:
       Right(BasemapServiceContract.rangeResponse(request, archive))
     }
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.DryRun).isRight)
     assertEquals(requested.get().size, 3)
     assertEquals(store.read(Basemap.Layer.Vector), Right(None))
@@ -99,7 +155,13 @@ final class BasemapRangeSuite extends FunSuite:
     val store = StorageBasemapStore.inMemory
     val service = BasemapService(
       store,
-      HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), grants, Response.Largest(1024L)),
+      HttpBasemapFetch(
+        BasemapServiceContract.recordedFetch(granted = true),
+        grants,
+        Response.Largest(1024L),
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        PmTiles.ByteCount(1024L)
+      ),
       limited
     )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
@@ -125,7 +187,13 @@ final class BasemapRangeSuite extends FunSuite:
     val store = StorageBasemapStore.inMemory
     val service = BasemapService(
       store,
-      HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), grants, Response.Largest(1024L)),
+      HttpBasemapFetch(
+        BasemapServiceContract.recordedFetch(granted = true),
+        grants,
+        Response.Largest(1024L),
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        PmTiles.ByteCount(1024L)
+      ),
       limited
     )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
@@ -161,7 +229,18 @@ final class BasemapRangeSuite extends FunSuite:
         )
       )
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), configured)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        configured
+      )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
     assertEquals(urls.get().distinct, Vector(listing, Url("https://pmtiles.test/20260102.pmtiles")))
 
@@ -175,7 +254,78 @@ final class BasemapRangeSuite extends FunSuite:
       Right(BasemapServiceContract.rangeResponse(request, archive))
     }
     val store = StorageBasemapStore.inMemory
-    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val service =
+      BasemapService(
+        store,
+        HttpBasemapFetch(
+          http,
+          grants,
+          Response.Largest(1024L),
+          Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+          PmTiles.ByteCount(1024L)
+        ),
+        site
+      )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply, cancellation).isLeft)
     assertEquals(count.get(), 3)
     assertEquals(store.read(Basemap.Layer.Vector), Right(None))
+
+  test("a cancelled range fetch resumes completed chunks without replacing the old archive"):
+    val original = PmTiles.parseHeader(archive).fold(problem => fail(problem.toString), identity)
+    val entries = Vector(
+      PmTiles
+        .Entry(PmTiles.Entry.TileId(0L), PmTiles.ByteOffset(0L), PmTiles.Entry.Length(128), PmTiles.Entry.RunLength(1)),
+      PmTiles.Entry(
+        PmTiles.Entry.TileId(2L),
+        PmTiles.ByteOffset(128L),
+        PmTiles.Entry.Length(128),
+        PmTiles.Entry.RunLength(1)
+      )
+    )
+    val root = PmTiles.gzip(PmTiles.encodeDirectory(entries))
+    val header = original
+      .modify(_.rootLength)
+      .setTo(PmTiles.ByteCount.lifted(root.length.toLong))
+      .modify(_.dataOffset)
+      .setTo(PmTiles.ByteOffset.lifted(127L + root.length.toLong))
+      .modify(_.dataLength)
+      .setTo(PmTiles.ByteCount(256L))
+    val remote: Vector[Byte] =
+      PmTiles.encodeHeader(header) ++ root ++ Vector.fill[Byte](128)(1) ++ Vector.fill[Byte](128)(2)
+    val offset = PmTiles.ByteOffset.rawOf(header.dataOffset)
+    val reads = AtomicReference(Vector.empty[Long])
+    val cancelled = AtomicReference(Basemap.Cancellation.State.Active)
+    val http = Http.scripted { request =>
+      val start = request.headers
+        .find(_.name == Header.Name("Range"))
+        .flatMap(value =>
+          Basemap.Text
+            .rawOf(Basemap.Text.lift.carried(value.value))
+            .stripPrefix("bytes=")
+            .takeWhile(_ != '-')
+            .toLongOption
+        )
+        .getOrElse(-1L)
+      if start >= offset then
+        val _ = reads.updateAndGet(_ :+ start)
+        if reads.get().size == 2 then cancelled.set(Basemap.Cancellation.State.Cancelled)
+      Right(BasemapServiceContract.rangeResponse(request, remote))
+    }
+    val store = StorageBasemapStore.inMemory
+    assertEquals(store.write(Basemap.Layer.Vector, archive), Right(()))
+    val provider = HttpBasemapFetch(
+      http,
+      grants,
+      Response.Largest(128L),
+      Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+      PmTiles.ByteCount(17L)
+    )
+    val source = site.sources.head
+    val cancellation = new Basemap.Cancellation:
+      def state: Basemap.Cancellation.State = cancelled.get()
+    assert(provider.transfer(source, store, Basemap.DryRun.Apply, cancellation).isLeft)
+    assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
+    assert(store.children(Key(".vector.part")).toOption.exists(_.nonEmpty))
+    assert(provider.transfer(source, store, Basemap.DryRun.Apply, Basemap.Cancellation.never).isRight)
+    assertEquals(reads.get().count(_ == offset), 1)
+    assertEquals(store.children(Key(".vector.part")), Right(Vector.empty))

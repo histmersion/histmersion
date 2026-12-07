@@ -26,10 +26,46 @@ object BasemapConfig:
       maxZoom: Layer.MaxZoom,
       attribution: Layer.Attribution,
       buildsUrl: Url,
-      build: Layer.Build
+      build: Layer.Build,
+      drop: VectorDrop = VectorDrop(""),
+      onDemand: Option[OnDemand] = None
   ) derives ConfigReader
 
-  final case class Layer(url: Url, maxZoom: Layer.MaxZoom, attribution: Layer.Attribution) derives ConfigReader
+  final case class Layer(
+      url: Url,
+      maxZoom: Layer.MaxZoom,
+      attribution: Layer.Attribution,
+      focusRegions: Vector[FocusRegion] = Vector.empty,
+      onDemand: Option[OnDemand] = None
+  ) derives ConfigReader
+
+  final case class OnDemand(
+      enabled: OnDemand.Enabled,
+      maxZoom: Layer.MaxZoom,
+      cacheGb: OnDemand.Gigabytes,
+      concurrency: OnDemand.Concurrency,
+      requestsPerSecond: OnDemand.Rate,
+      retryAfterSeconds: OnDemand.Seconds
+  ) derives ConfigReader
+  object OnDemand:
+    type Enabled = Enabled.T
+    object Enabled extends Newtype[Boolean, Pure]:
+      extension (value: Enabled) def enabled: Boolean = unwrap(value)
+    type Gigabytes = Gigabytes.T
+    object Gigabytes extends Newtype[Double, Pure]:
+      extension (value: Gigabytes) def bytes: ByteLimit = ByteLimit.of((unwrap(value) * 1e9).toLong)
+    type Concurrency = Concurrency.T
+    object Concurrency extends Newtype[Int, Pure]
+    type Rate = Rate.T
+    object Rate extends Newtype[Double, Pure]
+    type Seconds = Seconds.T
+    object Seconds extends Newtype[Long, Pure]
+
+  type VectorDrop = VectorDrop.T
+  object VectorDrop extends Newtype[String, Pure]
+
+  type FocusRegion = FocusRegion.T
+  object FocusRegion extends Newtype[String, Pure]
 
   object Layer:
     type Build = Build.T

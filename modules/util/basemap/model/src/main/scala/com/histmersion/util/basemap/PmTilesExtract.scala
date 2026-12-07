@@ -8,7 +8,12 @@ import scala.math.{cos, floor, log, tan, toRadians, Pi}
 
 private[basemap] object PmTilesExtract:
   final case class Chunk(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount)
-  final case class Plan(prefix: Vector[Byte], chunks: Vector[Chunk], bytes: PmTiles.ByteCount)
+  final case class Plan(
+      prefix: Vector[Byte],
+      chunks: Vector[Chunk],
+      bytes: PmTiles.ByteCount,
+      entries: Vector[PmTiles.Entry]
+  )
   final private case class Region(
       west: PmTiles.Header.E7,
       south: PmTiles.Header.E7,
@@ -30,7 +35,8 @@ private[basemap] object PmTilesExtract:
       metadata: Vector[Byte],
       bbox: Basemap.Status.Bbox,
       maximum: PmTiles.Zoom,
-      largest: PmTiles.ByteCount
+      largest: PmTiles.ByteCount,
+      minimum: Option[PmTiles.Zoom] = None
   ): Either[Problems, Plan] =
     region(bbox).map { asked =>
       val bounds = makeRegion(
@@ -48,7 +54,9 @@ private[basemap] object PmTilesExtract:
           val kept = Vector.newBuilder[PmTiles.Entry]
           var id = first
           while id < until do
-            if inside(id, bounds) then
+            if id >= PmTiles.Entry.TileId
+                .rawOf(PmTiles.zoomBase(minimum.getOrElse(index.header.minZoom))) && inside(id, bounds)
+            then
               kept += entry
                 .modify(_.tileId)
                 .setTo(PmTiles.Entry.TileId.lifted(id))
@@ -121,6 +129,8 @@ private[basemap] object PmTilesExtract:
           root = PmTiles.compress(PmTiles.encodeDirectory(pointers), index.header.internalCompression)
         (root, pages.flatten)
       val header = index.header
+        .modify(_.minZoom)
+        .setTo(minimum.getOrElse(index.header.minZoom))
         .modify(_.rootOffset)
         .setTo(PmTiles.ByteOffset.lifted(127L))
         .modify(_.rootLength)
@@ -155,8 +165,60 @@ private[basemap] object PmTilesExtract:
         .modify(_.maxLat)
         .setTo(PmTiles.Header.E7.lifted(PmTiles.Header.E7.rawOf(bounds.north)))
       val prefix = PmTiles.encodeHeader(header) ++ root ++ metadata ++ leaves
-      Plan(prefix, chunks.toVector, PmTiles.ByteCount.lifted(prefix.length.toLong + base))
+      Plan(prefix, chunks.toVector, PmTiles.ByteCount.lifted(prefix.length.toLong + base), selected)
     }
+
+  def repack(
+      header: PmTiles.Header,
+      entries: Vector[PmTiles.Entry],
+      metadata: Vector[Byte],
+      source: BasemapService.LayerSource,
+      largest: PmTiles.ByteCount
+  ): Either[Problems, Plan] =
+    val root = PmTiles.compress(PmTiles.encodeDirectory(entries), header.internalCompression)
+    val length = entries
+      .map(entry => PmTiles.ByteOffset.rawOf(entry.offset) + PmTiles.Entry.Length.rawOf(entry.length).toLong)
+      .maxOption
+      .getOrElse(0L)
+    val temporary = header
+      .modify(_.rootOffset)
+      .setTo(PmTiles.ByteOffset.lifted(127L))
+      .modify(_.rootLength)
+      .setTo(PmTiles.ByteCount.lifted(root.length.toLong))
+      .modify(_.dataLength)
+      .setTo(PmTiles.ByteCount.lifted(length))
+    val reader = new PmTiles.Reader:
+      def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
+        if PmTiles.ByteOffset.rawOf(offset) == 0L && PmTiles.ByteCount.rawOf(count) == 127L then
+          Right(PmTiles.encodeHeader(temporary))
+        else if PmTiles.ByteOffset.rawOf(offset) == 127L && PmTiles.ByteCount.rawOf(count) == root.length.toLong then
+          Right(root)
+        else Left(PmTiles.Problem.Read(PmTiles.Damage.lifted("unexpected archive layout read")))
+    PmTiles.Index
+      .open(reader)
+      .left
+      .map(NonEmptyVector.one(_))
+      .flatMap(index =>
+        plan(index, entries, metadata, source.bbox, source.maximum.getOrElse(header.maxZoom), largest, source.minimum)
+      )
+
+  enum Coverage derives CanEqual:
+    case Inside, Outside
+
+  def coverage(header: PmTiles.Header, zoom: PmTiles.Zoom, x: PmTiles.TileColumn, y: PmTiles.TileRow): Coverage =
+    if inside(
+        PmTiles.Entry.TileId.rawOf(PmTiles.tileId(zoom, x, y)),
+        makeRegion(
+          west = PmTiles.Header.E7.rawOf(header.minLon),
+          south = PmTiles.Header.E7.rawOf(header.minLat),
+          east = PmTiles.Header.E7.rawOf(header.maxLon),
+          north = PmTiles.Header.E7.rawOf(header.maxLat)
+        )
+      )
+    then Coverage.Inside
+    else Coverage.Outside
+
+  def validate(bbox: Basemap.Status.Bbox): Either[Problems, Basemap.Status.Bbox] = region(bbox).map(_ => bbox)
 
   private def region(bbox: Basemap.Status.Bbox): Either[Problems, Region] =
     val raw = Basemap.Status.Bbox.rawOf(bbox).trim

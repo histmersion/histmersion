@@ -63,7 +63,7 @@ import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch}
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.{Http, Request, Url}
@@ -293,6 +293,17 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             tools = Vector.empty,
                             extensions = Vector.empty
                           )
+                          def basemapDemand(conf: Option[BasemapConfig.OnDemand]): Option[BasemapService.Demand] =
+                            conf.map(value =>
+                              BasemapService.Demand(
+                                if value.enabled.enabled then BasemapService.Demand.Enabled.Enabled
+                                else BasemapService.Demand.Enabled.Disabled,
+                                Basemap.Zoom.lift.carried(value.maxZoom),
+                                BasemapService.Demand.Bytes.lift.carried(value.cacheGb.bytes),
+                                BasemapService.Demand.Seconds.lift.carried(value.retryAfterSeconds),
+                                BasemapService.Demand.Rate.lift.carried(value.requestsPerSecond)
+                              )
+                            )
                           val basemapSite = BasemapService.Site(
                             dir = Basemap.Status.Dir.lift.carried(ServerText.lifted(basemapDir)),
                             bbox = Basemap.Status.Bbox.lift.carried(basemapConf.bbox),
@@ -301,6 +312,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
                             tileCacheSeconds =
                               BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
+                            focusRegions = basemapConf.terrain.focusRegions.flatMap(spec =>
+                              Basemap.Focus.region(Basemap.Text.lift.carried(spec)).toOption
+                            ),
                             sources = Vector(
                               BasemapService.LayerSource(
                                 Basemap.Layer.Vector,
@@ -312,23 +326,28 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                     Basemap.Text.lift.carried(basemapConf.vector.build)
                                   )
                                 ),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.vector.maxZoom))
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.vector.maxZoom)),
+                                demand = basemapDemand(basemapConf.vector.onDemand),
+                                drop = Some(Basemap.VectorDrop.lift.carried(basemapConf.vector.drop))
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Terrain,
                                 basemapConf.terrain.url,
                                 Basemap.Text.lift.carried(basemapConf.terrain.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.terrain.maxZoom))
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.terrain.maxZoom)),
+                                demand = basemapDemand(basemapConf.terrain.onDemand)
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Labels,
                                 basemapConf.labels.url,
-                                Basemap.Text.lift.carried(basemapConf.labels.attribution)
+                                Basemap.Text.lift.carried(basemapConf.labels.attribution),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.labels.maxZoom))
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Bathymetry,
                                 basemapConf.bathymetry.url,
-                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution)
+                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.maxZoom))
                               )
                             )
                           )
@@ -480,7 +499,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                               HttpBasemapFetch(
                                 summon[Http^],
                                 basemapGrants,
-                                Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes)
+                                Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                clock,
+                                PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes)
                               ),
                               basemapSite
                             ),

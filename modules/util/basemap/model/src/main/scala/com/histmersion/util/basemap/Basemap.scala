@@ -3,6 +3,7 @@ package com.histmersion.util.basemap
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.http.Url
+import com.histmersion.util.storage.Key
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
@@ -58,6 +59,16 @@ object Basemap:
   val Zoom: PmTiles.Zoom.type = PmTiles.Zoom
 
   object Tile:
+    type Layers = Layers.T
+    object Layers extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Layers = carry(raw)
+      private[basemap] def rawOf(layers: Layers): String = unwrap(layers)
+
+    type Keys = Keys.T
+    object Keys extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Keys = carry(raw)
+      private[basemap] def rawOf(keys: Keys): String = unwrap(keys)
+
     type Column = PmTiles.TileColumn
     val Column: PmTiles.TileColumn.type = PmTiles.TileColumn
     type Row = PmTiles.TileRow
@@ -66,8 +77,99 @@ object Basemap:
   enum DryRun derives CanEqual:
     case DryRun, Apply
 
-  final case class FetchQuery(layer: Layer.Wires, dryRun: DryRun)
-  final case class RemoveQuery(layer: Layer.Wires)
+  type VectorDrop = VectorDrop.T
+  object VectorDrop extends Newtype[String, Pure]:
+    private[basemap] def lifted(raw: String): VectorDrop = carry(raw)
+    private[basemap] def rawOf(drop: VectorDrop): String = unwrap(drop)
+
+  enum KeepAll derives CanEqual:
+    case KeepAll, Trim
+
+  enum Cache derives CanEqual:
+    case Clear, Keep
+
+  final case class FetchQuery(
+      layer: Layer.Wires,
+      dryRun: DryRun,
+      bbox: Option[Status.Bbox] = None,
+      maxZoom: Option[Zoom] = None,
+      terrainMaxZoom: Option[Zoom] = None,
+      keepAll: KeepAll = KeepAll.Trim,
+      focus: Option[Focus.Name] = None
+  )
+  final case class RemoveQuery(layer: Layer.Wires, focus: Option[Focus.Name] = None, cache: Cache = Cache.Keep)
+
+  final case class Focus(
+      name: Focus.Name,
+      file: LayerInfo.File,
+      bytes: LayerInfo.Bytes,
+      bbox: LayerInfo.Bbox,
+      minZoom: Zoom,
+      maxZoom: Zoom,
+      tiles: LayerInfo.Tiles,
+      fetchedAt: Option[Text],
+      version: Text
+  )
+
+  object Focus:
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Name = carry(raw)
+      private[basemap] def rawOf(name: Name): String = unwrap(name)
+
+      def validated(name: Name): Either[Problems, Name] =
+        val text = unwrap(name).trim.toLowerCase(Locale.ROOT)
+        if text.matches("[a-z0-9][a-z0-9-]{0,40}") then Right(carry(text))
+        else
+          Left(
+            one(
+              Problem.UnreadablePath(
+                at = Text.lifted("focus"),
+                damage = Text.lifted("expected a name of at most 41 lowercase letters, digits or hyphens")
+              )
+            )
+          )
+
+    def region(spec: Text): Either[Problems, (Name, Status.Bbox)] =
+      Text.rawOf(spec).trim.split("\\s+", 2).toVector match
+        case Vector(name, bounds) =>
+          for
+            validName <- Name.validated(Name.lifted(name))
+            box <- PmTilesExtract.validate(Status.Bbox.lifted(bounds.replace(" ", "")))
+          yield validName -> box
+        case _ =>
+          Left(
+            one(
+              Problem.UnreadablePath(
+                at = Text.lifted("focusRegions"),
+                damage = Text.lifted("expected name west,south,east,north")
+              )
+            )
+          )
+
+    def nameOf(box: Status.Bbox): Name =
+      val raw = Status.Bbox.rawOf(box).trim
+      val coordinates = if raw.equalsIgnoreCase("world") then Vector(-180.0, -85.05, 180.0, 85.05)
+      else raw.split(',').toVector.flatMap(_.trim.toDoubleOption)
+      Name.lifted(
+        "bbox-" + coordinates
+          .map(value =>
+            BigDecimal(value)
+              .setScale(2, BigDecimal.RoundingMode.HALF_UP)
+              .bigDecimal
+              .stripTrailingZeros
+              .toPlainString
+              .replace("-", "m")
+              .replace(".", "p")
+          )
+          .mkString("-")
+      )
+
+    def work(name: Name): Key =
+      Key.lift.parsed(Text.lifted(".terrain-focus-" + Name.rawOf(name) + ".part")).getOrElse(Key.Root)
+
+    def key(name: Name): Key =
+      Key.lift.parsed(Text.lifted(s"terrain-focus/${Name.rawOf(name)}.pmtiles")).getOrElse(Key.Root)
 
   final case class Status(
       available: Status.Available,
@@ -120,7 +222,12 @@ object Basemap:
       tileType: Option[LayerInfo.TileType],
       attribution: LayerInfo.Attribution,
       version: Option[LayerInfo.Version],
-      error: Option[Text]
+      error: Option[Text],
+      focus: Vector[Focus] = Vector.empty,
+      source: Option[Text] = None,
+      fetchedAt: Option[Text] = None,
+      kept: Option[Text] = None,
+      dropped: Vector[Text] = Vector.empty
   )
 
   object LayerInfo:
@@ -217,6 +324,13 @@ object Basemap:
       def state: Cancellation.State = State.Active
 
   trait Fetch extends SharedCapability:
+    def tile(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^,
+        zoom: Zoom,
+        x: Tile.Column,
+        y: Tile.Row
+    ): Either[Problems, Option[TileAnswer]]
     def transfer(
         source: BasemapService.LayerSource,
         store: BasemapStore^,
@@ -228,6 +342,7 @@ object Basemap:
     case UnknownLayer(unknown: Layer.Wire, available: Vector[Layer.Wire])
     case Undownloaded(layer: Layer.Title, command: Text)
     case Cancelled(layer: Layer.Wire)
+    case Offline(layer: Layer.Wire)
     case Busy(target: Text)
     case MissingSource(layer: Layer.Wire)
     case FetchRefused(url: Url, at: Text)
@@ -239,6 +354,7 @@ object Basemap:
       case Undownloaded(_, _)   => Outcome.NotFound
       case MissingSource(_)     => Outcome.Usage
       case Cancelled(_)         => Outcome.Conflict
+      case Offline(_)           => Outcome.Unreachable
       case Busy(_)              => Outcome.Conflict
       case FetchRefused(_, _)   => Outcome.Refused
       case FetchFailed(_, _, _) => Outcome.Unreachable

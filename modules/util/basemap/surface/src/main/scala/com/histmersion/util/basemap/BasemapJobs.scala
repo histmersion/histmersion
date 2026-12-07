@@ -52,7 +52,7 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService):
       .flatMap(raw => Try(readFromString[JobDetail](raw.shown)(using detailCodec)).toOption)
       .flatMap(_.basemap)
       .flatMap(raw => Try(readFromString[WireBasemap.FetchPlan](raw.shown)(using planCodec)).toOption)
-      .getOrElse(WireBasemap.FetchPlan(layers = Vector.empty, dryRun = WireBasemap.DryRun.Apply))
+      .getOrElse(WireBasemap.FetchPlan(layers = Vector.empty, dryRun = WireBasemap.DryRun.Apply, query = None))
     val dryRun =
       if plan.dryRun == WireBasemap.DryRun.DryRun then Basemap.DryRun.DryRun else Basemap.DryRun.Apply
 
@@ -83,7 +83,16 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService):
                           .exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled))
                       then Basemap.Cancellation.State.Cancelled
                       else Basemap.Cancellation.State.Active
-                  basemap.fetchLayer(layer, dryRun, cancellation) match
+                  val fetched = plan.query match
+                    case None        => basemap.fetchLayer(layer, dryRun, cancellation)
+                    case Some(query) =>
+                      basemap.plan(BasemapControllers.queryOf(query)).flatMap { sources =>
+                        sources
+                          .find(_.layer == layer)
+                          .toRight(Basemap.unknownLayer(layerWire))
+                          .flatMap(source => basemap.fetchSource(source, dryRun, cancellation))
+                      }
+                  fetched match
                     case Left(problems) =>
                       loop(remaining.tail, done, failed :+ (name -> problems.head))
                     case Right(result) =>
