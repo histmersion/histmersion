@@ -1,9 +1,8 @@
 package com.histmersion.upstreams.core
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
 import com.histmersion.plugin.api.Json
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 final class CoreApi(base: CoreApi.Base, credential: Credential, http: Http):
   def lookup(doi: SourceFetcher.Work.Doi, budget: UpstreamBudget): Either[Plugin.Failure, CoreApi.Locations] =
@@ -49,7 +48,7 @@ object CoreApi:
 
   final case class Locations(urls: Vector[SourceFetcher.File.Url], outputs: Vector[Output])
 
-  private def encoded(text: String): String = URLEncoder.encode(text, StandardCharsets.UTF_8)
+  private def encoded(text: String): String = Text.form(text)
 
   def read(body: Http.Answer.Body): Either[Plugin.Failure, Locations] =
     val document =
@@ -82,5 +81,6 @@ object CoreApi:
   private def coreOutput = "(?i)/v3/outputs/(\\d+)/?$".r
 
   private def pdf(body: Http.Answer.Body): Boolean =
-    body.plain.length > 1024 && String(body.plain.iterator.take(1024).toArray, StandardCharsets.ISO_8859_1)
+    body.plain.length > 1024 && Text
+      .latin1(body.plain, limit = 1024)
       .contains("%PDF")

@@ -1,0 +1,4 @@
+https://Example.org/books/index.html
+../paper.pdf
+https://Example.org/paper.pdf
+https://name:secret@example.org/paper.pdf

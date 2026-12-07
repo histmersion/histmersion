@@ -1,7 +1,7 @@
 package com.histmersion.upstreams.landing
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import java.nio.charset.StandardCharsets
 import munit.FunSuite
 import scala.io.Source
 
@@ -19,7 +19,7 @@ final class RepositoryLandingSuite extends FunSuite:
   )
   private val landing = RepositoryLanding(rules, Limit(400000))
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
   private def fixture(name: String): Http.Answer.Body =
     val source = Source.fromResource(s"landing/$name")
     try body(source.mkString)

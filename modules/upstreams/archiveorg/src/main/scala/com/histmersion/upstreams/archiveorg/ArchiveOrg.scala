@@ -1,8 +1,7 @@
 package com.histmersion.upstreams.archiveorg
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin}
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 final class ArchiveOrg(base: ArchiveOrg.Base, smallest: ArchiveOrg.Size, http: Http):
   def item(identifier: Item.Identifier): Either[Plugin.Failure, Item] =
@@ -28,4 +27,4 @@ object ArchiveOrg:
   final case class Download(url: Http.Url, body: Http.Answer.Body)
 
   private def pathSegment(name: String): String =
-    URLEncoder.encode(name, StandardCharsets.UTF_8).replace("+", "%20")
+    Text.form(name).replace("+", "%20")

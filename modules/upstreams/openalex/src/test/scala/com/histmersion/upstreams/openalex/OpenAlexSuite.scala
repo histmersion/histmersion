@@ -1,12 +1,12 @@
 package com.histmersion.upstreams.openalex
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin}
-import java.nio.charset.StandardCharsets
 import munit.FunSuite
 
 final class OpenAlexSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
 
   test("the best location first, then the open-access URL, then every location's PDF, each once, with its licence"):
     val answer =

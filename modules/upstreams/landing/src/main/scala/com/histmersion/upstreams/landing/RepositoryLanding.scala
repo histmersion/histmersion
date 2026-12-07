@@ -1,9 +1,9 @@
 package com.histmersion.upstreams.landing
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 import com.histmersion.plugin.api.Json
-import java.net.{URI, URISyntaxException}
-import java.nio.charset.StandardCharsets
+import com.histmersion.plugin.api.Uri
 import java.util.Locale
 
 final class RepositoryLanding(rules: RepositoryLanding.Rules, maxHead: RepositoryLanding.Limit):
@@ -16,7 +16,7 @@ final class RepositoryLanding(rules: RepositoryLanding.Rules, maxHead: Repositor
     candidate.open == Openness.Open && host(candidate.url).exists(rules.publisher)
 
   def pdfs(candidate: Candidate, body: Http.Answer.Body): Vector[SourceFetcher.Copy] =
-    val page = String(body.plain.iterator.take(maxHead.plain.max(0)).toArray, StandardCharsets.UTF_8)
+    val page = Text.utf8(body.plain, maxHead.plain)
     val tags = attributes(page = page, tag = "meta")
     val generators = tags
       .flatMap(tag =>
@@ -124,7 +124,7 @@ object RepositoryLanding:
   def host(url: Http.Url): Option[Host] =
     uri(url.plain)
       .filter(allowedScheme)
-      .flatMap(address => Option(address.getHost))
+      .flatMap(address => address.host)
       .map(_.toLowerCase(Locale.ROOT).stripPrefix("www."))
       .map(Host.of)
 
@@ -285,18 +285,17 @@ object RepositoryLanding:
     for
       base <- uri(page.plain)
       reference <- uri(link.trim).filter(_ => link.trim.nonEmpty)
-      resolved = base.resolve(reference).normalize()
-      if allowedScheme(resolved) && Option(resolved.getHost).isDefined && Option(resolved.getRawUserInfo).isEmpty
-    yield Http.Url.of(resolved.toASCIIString)
+      resolved = base.resolve(reference)
+      if allowedScheme(resolved) && resolved.host.isDefined && resolved.userInfo.isEmpty
+    yield Http.Url.of(resolved.ascii)
 
-  private def uri(text: String): Option[URI] =
-    try Some(URI(text.trim))
-    catch case _: URISyntaxException => None
+  private def uri(text: String): Option[Uri] =
+    Uri.parse(text)
 
-  private def allowedScheme(address: URI): Boolean =
-    Option(address.getScheme).exists(scheme =>
+  private def allowedScheme(address: Uri): Boolean =
+    address.scheme.exists(scheme =>
       scheme.equalsIgnoreCase("https") || scheme.equalsIgnoreCase("http")
-    ) && Option(address.getRawUserInfo).isEmpty
+    ) && address.userInfo.isEmpty
 
   private def matches(host: Host, entry: Host): Boolean =
     val pattern = entry.plain.trim.toLowerCase(Locale.ROOT).stripPrefix(".")

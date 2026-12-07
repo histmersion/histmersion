@@ -1,7 +1,6 @@
 package com.histmersion.plugin.api
 
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
+import com.histmersion.plugin.api.Value as ApiValue
 import scala.caps.SharedCapability
 
 /** The one service a plugin jar provides, listed in `META-INF/services/com.histmersion.plugin.api.Plugin`. The class
@@ -22,10 +21,7 @@ object Plugin:
     * when it reads it, and answers `Invalid` naming the field. `of` wraps what a plugin computed at run time (a literal
     * can be written as `Name("literal")` too); `plain` hands the value back to the plugin's own code.
     */
-  trait Value[A] extends Newtype[A, Pure]:
-    final def of(raw: A): T = carry(raw)
-
-    extension (value: T) final def plain: A = unwrap(value)
+  type Value[A] = ApiValue[A]
 
   /** A plugin's name and generation. The id names its settings block (`histmersion.plugins.<id>`) and stands for it in
     * logs and reports, `[a-z0-9][a-z0-9-]*`; the host refuses a plugin built against another SPI generation than its
@@ -43,7 +39,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(9)
+    def current: Spi = Spi(10)
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does

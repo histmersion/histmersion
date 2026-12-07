@@ -1,11 +1,10 @@
 package com.histmersion.plugins.fetchers
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.landing.{InvenioRecord, RepositoryLanding}
 import com.histmersion.upstreams.openalex.OpenAlex
 import com.histmersion.upstreams.unpaywall.Unpaywall
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import scala.annotation.tailrec
 
 final class LandingPlugin extends Plugin:
@@ -309,10 +308,11 @@ object LandingPlugin:
       context.memo(url)(http.get(url, Vector.empty)).toOption.flatMap(answer => RepositoryLanding.handle(answer.body))
 
     private def path(doi: SourceFetcher.Work.Doi): String =
-      URLEncoder.encode(doi.plain.trim, StandardCharsets.UTF_8).replace("%2F", "/").replace("+", "%20")
+      Text.form(doi.plain.trim).replace("%2F", "/").replace("+", "%20")
 
     private def pdf(body: Http.Answer.Body): Boolean =
-      body.plain.length > 1024 && String(body.plain.iterator.take(1024).toArray, StandardCharsets.ISO_8859_1)
+      body.plain.length > 1024 && Text
+        .latin1(body.plain, limit = 1024)
         .contains("%PDF")
 
     private def completed(resolved: Resolved): SourceFetcher.Fetched =

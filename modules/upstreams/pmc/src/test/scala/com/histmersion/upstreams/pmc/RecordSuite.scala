@@ -1,12 +1,12 @@
 package com.histmersion.upstreams.pmc
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin}
-import java.nio.charset.StandardCharsets
 import munit.FunSuite
 
 final class RecordSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
 
   test("the latest version of a PMCID's metadata in a bucket listing"):
     val listing = "<ListBucketResult><Contents><Key>metadata/PMC6091220.1.json</Key></Contents>" +
