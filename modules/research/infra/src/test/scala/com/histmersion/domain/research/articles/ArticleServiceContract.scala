@@ -1,0 +1,86 @@
+package com.histmersion.domain.research.articles
+
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.kernel.time.{Period, Year}
+import munit.FunSuite
+
+abstract class ArticleServiceContract extends FunSuite:
+  protected def withService[A](fixture: ResearchFixture)(use: ArticleService => A): A
+
+  test("load retains every field, comma-bearing arrays, provenance and inclusive period bounds"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(service.load(Slug("walls")), Right(Some(ResearchFixture.article)))
+      assertEquals(service.load(Slug("absent")), Right(None))
+      assertEquals(ResearchFixture.article.period, Period.from(Year(-1200), Year(-1100)).toOption)
+    }
+
+  test("canonical follows aliases while load and refs name only stored slugs"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(service.canonical(Slug("former-walls")), Right(Slug("walls")))
+      assertEquals(service.canonical(Slug("absent")), Right(Slug("absent")))
+      assertEquals(service.load(Slug("former-walls")), Right(None))
+      assertEquals(service.slugs, Right(Vector(Slug("index"), Slug("walls"))))
+      assertEquals(
+        service.refs(Set(Slug("walls"), Slug("index"), Slug("absent"), Slug("former-walls"))),
+        Right(ResearchFixture.kept.articles.map(a => Article.Ref(a.slug, a.title, a.summary)))
+      )
+      assertEquals(service.refs(Set.empty), Right(Vector.empty))
+    }
+
+  test("source backlinks have a title order and article backlinks omit self links"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(
+        service.backlinks(Article.Target("alpha1990_walls"), Article.Link.Kind.Source),
+        Right(
+          Vector(
+            Article.Backlink(Slug("index"), Article.Title("An index")),
+            Article.Backlink(Slug("walls"), Article.Title("The walls"))
+          )
+        )
+      )
+      assertEquals(
+        service.backlinks(Article.Target("walls"), Article.Link.Kind.Article),
+        Right(Vector(Article.Backlink(Slug("index"), Article.Title("An index"))))
+      )
+      assertEquals(service.backlinks(Article.Target("unknown"), Article.Link.Kind.Source), Right(Vector.empty))
+    }
+
+  test("known resolves current names and stable UIDs in a batch"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(
+        service.known(Set(Slug("former-walls"), Slug("absent")), Set.empty),
+        Right(
+          Article.Known(
+            Vector(Article.Identity(ResearchFixture.article.slug, ResearchFixture.uid, ResearchFixture.article.title)),
+            Map(Slug("former-walls") -> Slug("walls"))
+          )
+        )
+      )
+      assertEquals(
+        service.known(Set.empty, Set(ResearchFixture.uid)),
+        Right(
+          Article.Known(
+            Vector(Article.Identity(ResearchFixture.article.slug, ResearchFixture.uid, ResearchFixture.article.title)),
+            Map.empty
+          )
+        )
+      )
+      assertEquals(service.known(Set.empty, Set.empty), Right(Article.Known(Vector.empty, Map.empty)))
+    }
+
+  test("unread excludes keys and UIDs before paging with an exact total and inclusive period"):
+    withService(ResearchFixture.kept) { service =>
+      val empty = Article.Read(Set.empty, Set.empty)
+      val page = Paging(Paging.Size(1), Paging.Offset(1))
+      val wall =
+        Article.Entry(Slug("walls"), ResearchFixture.uid, Article.Title("The walls"), ResearchFixture.article.period)
+      assertEquals(service.unread(empty, page), Right(Paging.Paged(Vector(wall), Paging.Total(2))))
+      assertEquals(
+        service.unread(Article.Read(Set(Slug("walls")), Set.empty), page),
+        Right(Paging.Paged(Vector.empty, Paging.Total(1)))
+      )
+      assertEquals(
+        service.unread(Article.Read(Set(Slug("index")), Set(ResearchFixture.uid)), Paging.first(Paging.Size(10))),
+        Right(Paging.Paged(Vector.empty, Paging.Total(0)))
+      )
+    }

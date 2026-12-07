@@ -1,0 +1,71 @@
+package com.histmersion.domain.research.articles
+
+import com.histmersion.domain.kernel.database.Transactor
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.kernel.Words
+import com.histmersion.util.identity.Record
+import java.util.concurrent.atomic.AtomicReference
+
+trait ArticleService:
+  def load(slug: Slug): Either[Problems, Option[Article]]
+  def canonical(slug: Slug): Either[Problems, Slug]
+  def slugs: Either[Problems, Vector[Slug]]
+  def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]]
+  def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]]
+  def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
+  def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
+
+object ArticleService:
+  def apply(transactor: Transactor, repository: Article.Repository): ArticleService =
+    Implementation(transactor = transactor, repository = repository)
+
+  final private class Implementation(transactor: Transactor, repository: Article.Repository) extends ArticleService:
+    def load(slug: Slug): Either[Problems, Option[Article]] = transactor.read(repository.load(slug))
+    def canonical(slug: Slug): Either[Problems, Slug] = transactor.read(repository.canonical(slug))
+    def slugs: Either[Problems, Vector[Slug]] = transactor.read(repository.slugs)
+    def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = transactor.read(repository.refs(slugs))
+    def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
+      transactor.read(repository.backlinks(target, kind))
+    def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] =
+      transactor.read(repository.known(slugs, uids))
+    def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
+      transactor.read(repository.unread(read, page))
+
+  final class InMemory(state: AtomicReference[ResearchState]) extends ArticleService:
+    def load(slug: Slug): Either[Problems, Option[Article]] = Right(state.get().articles.get(slug))
+    def canonical(slug: Slug): Either[Problems, Slug] = Right(state.get().canonical(slug))
+    def slugs: Either[Problems, Vector[Slug]] = Right(state.get().articles.keys.toVector.sorted)
+    def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] =
+      val kept = state.get()
+      Right(
+        slugs.toVector.sorted.flatMap(slug => kept.articles.get(slug).map(a => Article.Ref(slug, a.title, a.summary)))
+      )
+    def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
+      val kept = state.get()
+      val found = kept.links
+        .filter(link => link.target == target && link.kind == kind)
+        .flatMap(link =>
+          kept.articles
+            .get(link.from)
+            .filterNot(a => kind == Article.Link.Kind.Article && Article.Target.lift.carried(a.slug) == target)
+        )
+        .toVector
+      val ordered = kind match
+        case Article.Link.Kind.Article => found.sortBy(_.slug)
+        case Article.Link.Kind.Source  => found.sortBy(a => (a.title, a.slug))
+      Right(ordered.map(a => Article.Backlink(a.slug, a.title)))
+    def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = Right(
+      state.get().known(slugs, uids)
+    )
+    def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
+      val found = state
+        .get()
+        .articles
+        .values
+        .filterNot(a => read.slugs.contains(a.slug) || read.uids.contains(a.uid))
+        .toVector
+        .sortBy(a => (Words.text(a.title), a.slug))
+        .map(a => Article.Entry(a.slug, a.uid, a.title, a.period))
+      Right(page.of(found))

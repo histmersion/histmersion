@@ -1,0 +1,79 @@
+package com.histmersion.domain.research.articles
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.research.stored.ReadingRow
+import com.histmersion.domain.research.stored.ArticleRow
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.Sql.rows
+import com.histmersion.util.identity.Record
+
+final class PostgresArticleRepository extends Article.Repository:
+  def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]] =
+    sql"${ArticleRow.selected} WHERE slug = $slug".query[ArticleRow].rows.flatMap(decoded).map(_.headOption)
+
+  def canonical(slug: Slug)(using ReadTx): Either[Problems, Slug] =
+    sql"""SELECT slug FROM article_aliases WHERE alias = $slug
+           AND NOT EXISTS (SELECT 1 FROM articles WHERE slug = $slug)"""
+      .query[Slug]
+      .rows
+      .map(_.headOption.getOrElse(slug))
+
+  def slugs(using ReadTx): Either[Problems, Vector[Slug]] =
+    sql"""SELECT slug FROM articles ORDER BY slug COLLATE "C"""".query[Slug].rows
+
+  def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Article.Ref]] =
+    if slugs.isEmpty then Right(Vector.empty)
+    else
+      val wanted = slugs.toVector
+      sql"SELECT slug, title, summary FROM articles WHERE slug = ANY($wanted::text[]) ORDER BY slug COLLATE \"C\""
+        .query[(Slug, Article.Title, Option[Article.Summary])]
+        .rows
+        .map(_.map(Article.Ref.apply))
+
+  def backlinks(target: Article.Target, kind: Article.Link.Kind)(using
+      ReadTx
+  ): Either[Problems, Vector[Article.Backlink]] =
+    val found = kind match
+      case Article.Link.Kind.Article =>
+        sql"""SELECT a.slug, a.title FROM article_links l JOIN articles a ON a.slug = l.src_slug
+               WHERE l.target_kind = 'article' AND l.target = $target AND a.slug <> $target
+               ORDER BY a.slug COLLATE "C""""
+      case Article.Link.Kind.Source =>
+        sql"""SELECT a.slug, a.title FROM article_links l JOIN articles a ON a.slug = l.src_slug
+               WHERE l.target_kind = 'source' AND l.target = $target ORDER BY a.title, a.slug"""
+    found.query[(Slug, Article.Title)].rows.map(_.map(Article.Backlink.apply))
+
+  def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Article.Known] =
+    if slugs.isEmpty && uids.isEmpty then Right(Article.Known(Vector.empty, Map.empty))
+    else
+      val names = slugs.toVector
+      val identified = uids.foldLeft(sql"FALSE")((found, uid) => sql"($found OR uid = $uid)")
+      for
+        aliases <- sql"SELECT alias, slug FROM article_aliases WHERE alias = ANY($names::text[])"
+          .query[(Slug, Slug)]
+          .rows
+        found <- sql"""SELECT slug, uid, title FROM articles WHERE slug = ANY($names::text[]) OR $identified
+                       OR slug IN (SELECT slug FROM article_aliases WHERE alias = ANY($names::text[])) ORDER BY slug"""
+          .query[(Slug, Id[Record], Article.Title)]
+          .rows
+          .map(_.map(Article.Identity.apply))
+      yield Article.Known(found, aliases.toMap)
+
+  def unread(read: Article.Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Article.Entry]] =
+    val names = read.slugs.toVector
+    val identified = read.uids.foldLeft(sql"FALSE")((found, uid) => sql"($found OR uid = $uid)")
+    val kept = sql"NOT (slug = ANY($names::text[]) OR $identified)"
+    for
+      totals <- sql"SELECT count(*)::int FROM articles WHERE $kept".query[Paging.Total].rows
+      found <- sql"""SELECT slug, uid, title, period::text FROM articles WHERE $kept
+                      ORDER BY lower(title), slug LIMIT ${page.size} OFFSET ${page.from}""".query[ReadingRow].rows
+      entries <- ReadingRow.decoded(found)
+    yield Paging.Paged(entries, totals.headOption.getOrElse(Paging.Total(0)))
+
+  private def decoded(rows: Vector[ArticleRow]): Either[Problems, Vector[Article]] =
+    ArticleRow.decoded(rows.map(_.article))
