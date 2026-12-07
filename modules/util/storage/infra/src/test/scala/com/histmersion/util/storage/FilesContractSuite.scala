@@ -2,6 +2,7 @@ package com.histmersion.util.storage
 
 import com.histmersion.domain.kernel.problem.Problems
 import munit.FunSuite
+import com.histmersion.util.nonempty.NonEmptyVector
 
 abstract class FilesContractSuite(twin: String) extends FunSuite:
   def files(): Files
@@ -87,3 +88,31 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
     }
     assertEquals(seen, Right(Right("s")))
     assertEquals(store.list(Key.Root), Right(Vector.empty))
+
+  test(s"$twin: a range reads only its bytes and refuses a range past the end"):
+    val store = files()
+    val key = Key("ranged.txt")
+    assertEquals(store.write(key, Content.utf8("abcdef")), Right(()))
+    assertEquals(store.readRange(key, Files.Offset(2L), Files.Count(3L)).map(_.text), Right("cde"))
+    assertEquals(
+      problemOf(store.readRange(key, Files.Offset(5L), Files.Count(2L))),
+      Some(StorageProblem.InvalidRange(store.location, key))
+    )
+
+  test(s"$twin: replacing a file invalidates its stamp even at the same size"):
+    val store = files()
+    val key = Key("stamp.txt")
+    assertEquals(store.write(key, Content.utf8("one")), Right(()))
+    val before = store.stat(key)
+    assertEquals(store.write(key, Content.utf8("two")), Right(()))
+    assertNotEquals(store.stat(key), before)
+
+  test(s"$twin: a failed chunk producer leaves the previous file intact"):
+    val store = files()
+    val key = Key("atomic.txt")
+    assertEquals(store.write(key, Content.utf8("previous")), Right(()))
+    val chunks = new Files.Chunks:
+      def next(): Either[Problems, Option[Content]] =
+        Left(NonEmptyVector.one(StorageProblem.InvalidRange(store.location, key)))
+    assertEquals(problemOf(store.writeChunks(key, chunks)), Some(StorageProblem.InvalidRange(store.location, key)))
+    assertEquals(store.read(key).map(_.text), Right("previous"))

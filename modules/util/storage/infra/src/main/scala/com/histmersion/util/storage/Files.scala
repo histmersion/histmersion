@@ -3,10 +3,16 @@ package com.histmersion.util.storage
 import com.histmersion.domain.kernel.capability.Io
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
+import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
+import io.github.iltotore.iron.constraint.any.Pure
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import scala.jdk.CollectionConverters.*
+import scala.caps.SharedCapability
 
 sealed trait Files extends Io:
   def location: Location
@@ -14,6 +20,9 @@ sealed trait Files extends Io:
   def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A]
   def read(key: Key): Either[Problems, Content]
   def readable(key: Key): Either[Problems, Unit]
+  def stat(key: Key): Either[Problems, Option[Files.Stat]]
+  def readRange(key: Key, offset: Files.Offset, count: Files.Count): Either[Problems, Content]
+  def writeChunks(key: Key, chunks: Files.Chunks^): Either[Problems, Unit]
   def write(key: Key, content: Content): Either[Problems, Unit]
   def append(key: Key, content: Content): Either[Problems, Unit]
   def executable(key: Key): Boolean
@@ -26,6 +35,26 @@ sealed trait Files extends Io:
   def temporary[A](work: Files^ ?=> A): Either[Problems, A]
 
 object Files:
+  trait Chunks extends SharedCapability:
+    def next(): Either[Problems, Option[Content]]
+
+  final case class Stat(size: Count, version: Version) derives CanEqual
+
+  type Offset = Offset.T
+  object Offset extends Newtype[Long, Pure]:
+    private[storage] def rawOf(offset: Offset): Long = unwrap(offset)
+
+  type Count = Count.T
+  object Count extends Newtype[Long, Pure]:
+    private[storage] def rawOf(count: Count): Long = unwrap(count)
+    private[storage] def of(raw: Long): Count = carry(raw)
+
+  type Version = Version.T
+  object Version extends Newtype[String, Pure]:
+    private[storage] def of(text: String): Version = carry(text)
+
+  final private case class Entry(content: Content, revision: Long)
+
   def mount(location: Location, root: Root): Either[Problems, Files] =
     try Right(Mounted(location, Disk.createDirectories(Path.of(root.text)).toRealPath()))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
@@ -83,6 +112,70 @@ object Files:
           val _ = input.read()
           Right(())
         finally input.close()
+
+    def stat(key: Key): Either[Problems, Option[Stat]] = guarded(key):
+      val path = at(key)
+      if !Disk.exists(path) then Right(None)
+      else
+        val attributes = Disk.readAttributes(path, classOf[BasicFileAttributes])
+        if !attributes.isRegularFile then refused(StorageProblem.NotAFile(location, key))
+        else
+          Right(
+            Some(
+              Stat(
+                Count.of(attributes.size()),
+                Version.of(
+                  s"${attributes.size().toString}:${attributes.lastModifiedTime().toString}:${Option(attributes.fileKey()).fold("")(_.toString)}"
+                )
+              )
+            )
+          )
+
+    def readRange(key: Key, offset: Offset, count: Count): Either[Problems, Content] = guarded(key):
+      val start = Offset.rawOf(offset)
+      val length = Count.rawOf(count)
+      val path = at(key)
+      if !Disk.exists(path) then refused(StorageProblem.Missing(location, key))
+      else if Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else if start < 0L || length < 0L || length > Int.MaxValue.toLong then
+        refused(StorageProblem.InvalidRange(location, key))
+      else
+        val channel = FileChannel.open(path)
+        try
+          if start > channel.size() || length > channel.size() - start then
+            refused(StorageProblem.InvalidRange(location, key))
+          else
+            val buffer = ByteBuffer.allocate(length.toInt)
+            val _ = channel.position(start)
+            var ended = false
+            while buffer.hasRemaining && !ended do ended = channel.read(buffer) < 0
+            if ended then refused(StorageProblem.InvalidRange(location, key))
+            else Right(Content.of(IArray.unsafeFromArray(buffer.array())))
+        finally channel.close()
+
+    def writeChunks(key: Key, chunks: Chunks^): Either[Problems, Unit] = guarded(key):
+      val path = at(key)
+      if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val parent = Disk.createDirectories(path.getParent)
+        val staged = Disk.createTempFile(parent, ".write-", ".tmp")
+        try
+          val output = Disk.newOutputStream(staged)
+          val result = try
+            var result: Either[Problems, Unit] = Right(())
+            var finished = false
+            while !finished && result.isRight do
+              chunks.next() match
+                case Left(problems)       => result = Left(problems)
+                case Right(None)          => finished = true
+                case Right(Some(content)) => output.write(Array.from(content.toBytes))
+            result
+          finally output.close()
+          result.map { _ =>
+            val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+          }
+        finally
+          val _ = Disk.deleteIfExists(staged)
 
     def write(key: Key, content: Content): Either[Problems, Unit] = guarded(key):
       val path = at(key)
@@ -154,7 +247,7 @@ object Files:
 
   final private class Remembered(
       val location: Location,
-      entries: AtomicReference[Map[Key, Content]],
+      entries: AtomicReference[Map[Key, Entry]],
       counter: AtomicLong,
       base: Key
   ) extends Files:
@@ -171,24 +264,63 @@ object Files:
 
     def read(key: Key): Either[Problems, Content] =
       entries.get.get(at(key)) match
-        case Some(content)            => Right(content)
+        case Some(entry)              => Right(entry.content)
         case None if isDirectory(key) => refused(StorageProblem.NotAFile(location, key))
         case None                     => refused(StorageProblem.Missing(location, key))
 
     def readable(key: Key): Either[Problems, Unit] = read(key).map(_ => ())
 
+    def stat(key: Key): Either[Problems, Option[Stat]] =
+      if isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
+      else
+        Right(
+          entries.get
+            .get(at(key))
+            .map(entry =>
+              Stat(
+                Count.of(entry.content.size),
+                Version.of(entry.revision.toString)
+              )
+            )
+        )
+
+    def readRange(key: Key, offset: Offset, count: Count): Either[Problems, Content] =
+      read(key).flatMap { content =>
+        val start = Offset.rawOf(offset)
+        val length = Count.rawOf(count)
+        if start < 0L || length < 0L || start > content.size || length > content.size - start then
+          refused(StorageProblem.InvalidRange(location, key))
+        else Right(Content.of(content.toBytes.slice(start.toInt, (start + length).toInt)))
+      }
+
+    def writeChunks(key: Key, chunks: Chunks^): Either[Problems, Unit] =
+      var content = Vector.empty[Byte]
+      var result: Either[Problems, Unit] = Right(())
+      var finished = false
+      while !finished && result.isRight do
+        chunks.next() match
+          case Left(problems)    => result = Left(problems)
+          case Right(None)       => finished = true
+          case Right(Some(next)) => content = content ++ next.toBytes.toVector
+      result.flatMap(_ => write(key, Content.ofVector(content)))
+
     def write(key: Key, content: Content): Either[Problems, Unit] =
       if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
       else
-        val _ = entries.updateAndGet(_.updated(at(key), content))
+        val entry = Entry(content, counter.incrementAndGet())
+        val _ = entries.updateAndGet(_.updated(at(key), entry))
         Right(())
 
     def append(key: Key, content: Content): Either[Problems, Unit] =
       if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
       else
+        val revision = counter.incrementAndGet()
         val _ = entries.updateAndGet { current =>
-          val prior = current.get(at(key)).toVector.flatMap(bytes => Array.from(bytes.toBytes))
-          current.updated(at(key), Content.of(IArray.unsafeFromArray((prior ++ Array.from(content.toBytes)).toArray)))
+          val prior = current.get(at(key)).toVector.flatMap(entry => Array.from(entry.content.toBytes))
+          current.updated(
+            at(key),
+            Entry(Content.of(IArray.unsafeFromArray((prior ++ Array.from(content.toBytes)).toArray)), revision)
+          )
         }
         Right(())
 
