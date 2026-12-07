@@ -25,6 +25,7 @@ object SeparationChecking {
     "wire-kernel" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
     "wire-kernel-js" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
     "personal-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
+    "library-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
     "util-identity-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
     "util-jobs-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)"
   )
