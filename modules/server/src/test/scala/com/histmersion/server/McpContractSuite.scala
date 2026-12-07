@@ -42,19 +42,35 @@ final class McpContractSuite extends FunSuite:
     finally stream.close()
 
   test(
-    "tools/list differs from master's for the instance, settings, personal, periods, places, gazetteer and jobs tools only where named"
+    "tools/list differs from master's for the instance, settings, personal, library, periods, places, gazetteer and jobs tools only where named"
   ):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
-  test("a tool master offered opens with master's description, up to its first dash"):
+  test("a tool master offered opens with master's description, up to its first dash, unless named as reworded"):
     val before = descriptions(master)
     val after = descriptions(listed)
     val common = before.keys.filter(after.contains).toVector.sorted
     assertEquals(
       common,
-      Vector("add_place", "bookmarks", "notes", "periods", "place_names", "place_override", "places")
+      Vector(
+        "add_place",
+        "bookmarks",
+        "contradictions",
+        "export_source",
+        "get_source",
+        "graph",
+        "neighbors",
+        "notes",
+        "passages",
+        "patch_source",
+        "periods",
+        "place_names",
+        "place_override",
+        "places",
+        "put_source"
+      )
     )
-    common.filterNot(name => name == "periods" || name == "places").foreach { name =>
+    common.filterNot(name => reworded.contains(name) || name == "periods" || name == "places").foreach { name =>
       val opening = before(name).takeWhile(_ != '—')
       assert(after(name).startsWith(opening), s"$name: ${after(name)}")
     }
@@ -119,6 +135,27 @@ object McpContractSuite:
     "notes: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "notes: argument item only on master" -> "the REST query parameter id is the item's key (master's item); beware: master's id was one note's, now the tool note",
+    "passages: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "passages: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: q required only on next" -> "the REST query parameter's name, q, is the argument's",
+    "passages: query required only on master" -> "the REST query parameter's name, q, is the argument's",
+    "neighbors: argument kinds only on master" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "neighbors: argument kind only on next" -> "the REST query parameter's name, kind (repeated), is the argument's",
+    "put_source: argument source only on master" -> body,
+    "put_source: source required only on master" -> body,
+    "put_source: argument body only on next" -> body,
+    "put_source: body required only on next" -> body,
+    "put_source: argument strict only on master" -> strict,
+    "put_source: argument createdBy only on master" -> attribution,
+    "patch_source: argument patch only on master" -> body,
+    "patch_source: patch required only on master" -> body,
+    "patch_source: argument body only on next" -> body,
+    "patch_source: body required only on next" -> body,
+    "patch_source: argument strict only on master" -> strict,
+    "patch_source: argument createdBy only on master" -> attribution,
+    "rename_source: only next offers it" ->
+      ("master's tool took citekey, newCitekey and createdBy; the snapshot holds the tools ported in M1-M3 only, and " +
+        "next's takes citekey and the JSON body {newCitekey}, as put_source and patch_source do (migration.md §6)"),
     "periods: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "periods: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "periods: argument id only on master" -> "one period by id is the tool period",
@@ -185,4 +222,16 @@ object McpContractSuite:
       "the gazetteer's sources (GET /api/places/sources); the gazetteer's writes are REST/CLI only (S4)",
     "job: only next offers it" ->
       "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)"
+  )
+
+  private def body: String =
+    "the registry carries an operation's JSON body as the argument body (M1's MCP projection); master named it " +
+      "source or patch: an agent's call changes (migration.md §6)"
+
+  private def strict: String = "the strict formatting gate arrives with the formatting rules (M4 W4)"
+
+  private def attribution: String = "an agent's attribution arrives with automation's runs (M9)"
+
+  def reworded: Map[String, String] = Map(
+    "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
   )
