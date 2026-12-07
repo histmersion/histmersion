@@ -1,0 +1,4 @@
+route	GET /api /basemap -> status code - possible codes (Map()) {body as application/json (UTF-8)}/{body as application/json (UTF-8)}
+route	POST /api /basemap /fetch ?layer ?maxZoom ?terrainMaxZoom ?bbox ?dryRun ?keepAll ?focus -> status code - possible codes (Map()) {body as application/json (UTF-8)}/{body as application/json (UTF-8)}
+route	DELETE /api /basemap ?layer ?focus ?cache -> status code - possible codes (Map()) {body as application/json (UTF-8)}/{body as application/json (UTF-8)}
+route	GET /api /basemap /[layer] /[z] /[x] /[y] ?layers ?keys -> status code - possible codes (Map()) {body as application/json (UTF-8)}/status code - possible codes (Map()) {header Content-Type} {header Content-Encoding} {header Cache-Control} {body as application/octet-stream}

@@ -96,6 +96,13 @@ implementations are M3's; the referrer registry is the only M4 piece, and it deg
 | **S10** attestations, leads, passages | `AttestationService` (add/rm/patch; search by citekey, `targetType`/`targetId`; the refusals — missing source, unknown target), `AttestationSourceReferrer`; `LeadService`; `evidence.passages`' `PassageSource` port (the catalogue owns it; the library implements it over `source_chunks`) | `evidence.txt`'s attestation lines (incl. `/api/attestations/999` 404 and the tool lines); `passages.txt` (the `/api/sources/{citekey}/passages` lines and `tool passages` Markdown, against the library's real chunks); `written.txt`'s `attestation place/event/renamed place/refused/missing source/patch`; `AttestationServiceContract`, `LeadServiceContract`, `EventLinkServiceContract` on both twins |
 | **S11** map tiles, undated cells | `catalogue-model`'s pure tile part (`TileCoord`, `TileGrid`, `GridCell`, `TileCell`, `TileFeatures`, `VectorTileWriter` — the MVT encoder, pure, unit- and law-tested, ported first and pinned by the oracle's sha256 lines); `TileRepo`, `UndatedSiteRepo` over `site_undated_build`/`site_undated_cells`/`map_changes`; `MapTileService` + `TileCache` (etag from content); the `sites` and `events` layers with every filter (`undated`, `from/to`, `place`, `siteType`, `kind`, `text`, `tier`, `provider`, `license`) and the 404/400 lines; `/api/tiles/{layer}/{z}/{x}/{y}`; the `MapLayer` port (media implements it in M7); `PlaceSql`/`SiteTypesSql` the tiles embed | `map.txt`'s tiles section — every line's status, length, **sha256** and etag identical; `map.txt`'s findings/aggregate lines with the full services; **tile equivalence on the live copy** (§4); **map budgets at live density** (§4) |
 
+S5b continuation checkpoint (2026-12-07): streamed/resumable ranges, focus, vector
+trimming/subsets, persistent demanded tiles and request/boolean parity are implemented in
+the `m6-s5b` working tree. S5b remains open. E-CONST rejects the fixed MVT/VP8L/GeoTIFF
+values in the lane's reproducer; the owner decision and all remaining work are explicit
+in `acceptance.md` §4 and the named lane handoff. No enforcement rule or dependency edge
+was changed, and the remaining work still belongs to this slice.
+
 ### Order and the points where the slices meet
 
 ```

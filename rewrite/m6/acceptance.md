@@ -13,7 +13,7 @@ missing and why. "CI" is the `next` workflow.
 | **S2** places: model, store, reads | met | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
-| **S5 / S5b** the basemap | **not met** (owner, 2026-12-07); endpoint foundation present, S5b in progress | The original S5 suites demonstrate the endpoint foundation, not parity with today’s app. The working tree adds bounded/pinned range extraction, configured bbox/zoom selection, atomic publication, indexed reads, and `BasemapRangeSuite`. `BasemapMasterFixtureSuite` checks an unchanged master label tile in a 1,101-byte crafted archive. Full behavior and cache-tree equivalence remain required below. |
+| **S5 / S5b** the basemap | **not met** (owner, 2026-12-07); endpoint foundation present, S5b in progress | The original S5 suites demonstrate the endpoint foundation, not parity with today’s app. The continuation adds streamed resumable extraction, focus, vector trimming/subsets, persistent demanded tiles and restored request/boolean parity. `BasemapMasterFixtureSuite` checks an unchanged master label tile in a 1,101-byte crafted archive. Full behavior and cache-tree equivalence remain required below. |
 | **S6/S7** the plugins | not started; the site-types refine is deferred here | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
 | **S8**–**S11** events, attestations, tiles | not started | — |
 
@@ -38,35 +38,55 @@ missing and why. "CI" is the `next` workflow.
 
 ## 4. S5b checkpoint and missing evidence
 
-The owner rejected whole-file buffering as completion of S5. Current work keeps download
-responses bounded by `histmersion.basemap.max-request-mb`, checks every redirect against
-the host grants, and pins each connection to its checked public address through util.http.
-Range responses must agree on their ETag and total size. Extract data is written in chunks
-to a staged file and atomically published; status uses a file stamp and tiles read ranges.
-Status always returns `Basemap` as its directory label. The vector build listing resolves
-`{build}`. Dry runs plan directories and do not fetch tile data.
+S5b is **not met**. The uncommitted continuation on `m6-s5b` adds:
 
-Not yet implemented or proved: focus, vector drop/keep-all, tile layers/keys, on-demand
-cache behavior, Natural Earth label builds, ETOPO1/GEBCO generation, terrain resampling,
-resumption, provider pacing/retries, disk-space budgets, query-level bbox/zoom options,
-and full master cache-tree equivalence. These remain completion conditions of S5b.
+- A pinned HTTP streaming consumer with configured head and chunk bounds, atomic storage
+  producers, streamed range parts and bounded storage reads during final assembly. Each
+  redirect is checked again. Cancellation preserves the previous archive. Completed parts
+  are reused only for the same URL, ETag, total size and extraction policy.
+- Named and automatic terrain focus plans, separate permanent archives and work directories,
+  focus-first deeper reads, focus status/version information and focus/cache removal.
+- Vector drop/keep-all, kind and geometry subsets, zoom gates and property-key trimming.
+  The extract records its vector policy; on-demand reads reuse its build URL and policy.
+- Persistent bounded vector/terrain tile caches, negative entries, LRU eviction and an offline
+  retry pause. An injected-clock runtime gate paces demand requests. Calls are currently
+  serialized per layer; the configured concurrency is not yet implemented.
+- Fetch bbox/zoom/focus/keepAll, remove focus/cache and tile layers/keys on the wire. Boolean
+  flags and available/present answers now match master's booleans. Status paths and error
+  text reveal no absolute cache paths. Source/date/filter metadata is indexed with the file.
 
 Master at `097d9e7d49180b4add395f3e21a9276f6ea7ffd6` has no dedicated basemap endpoint-answer
-file under `modules/server/src/test/resources/oracle/`. It does have basemap lines in
-`registries/routes.txt`, `registries/data.txt`, `data-tree.txt`, `data/storage.txt`,
-`job-kinds.txt`, and the acquisition licence oracle. They must not be described as absent.
-The existing OpenAPI contract compares the endpoint shapes; the full generic basemap
-oracle lines and cache trees are not yet replayed. `BasemapOracleSuite` uses its own small
-recorded PMTiles response over real local HTTP and is not a master-answer replay.
-The new master-derived label tile’s provenance and unchanged tile hash are recorded beside
-`master-label-tile.pmtiles`; it is fixture evidence, not proof of label generation.
+file, but has basemap lines in `registries/routes.txt`, `registries/data.txt`, `data-tree.txt`,
+`data/storage.txt`, `job-kinds.txt` and `acquisition/licence.txt`. `BasemapMasterRoutesSuite`
+replays the four request descriptions from the unchanged route lines in
+`oracle/basemap/master-routes.txt`. Response shapes are compared by `OpenApiContractSuite`.
+The other generic oracle lines and a complete master cache tree are **not replayed yet**.
+`BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
+The master-derived label tile keeps SHA-256
+`4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
+keep-all extraction. This is not proof of Natural Earth generation.
 
-E-SERVICE refuses removing Implementation (`BasemapService's companion has no private
-Implementation`); the existing wrapper remains. No enforcement source or deferral changed.
+A minimal compile reproducer established an **E-CONST blocker** for fixed format values:
+MVT label extent `4096`, VP8L color-cache multiplier `506832829` (`0x1e35a7bd`), and GeoTIFF
+field tags `33550`, `33922`, `34735`, `42113`. Each fails with
+`[E-CONST] <value> is a constant in code: a port, limit or size belongs in reference.conf`.
+The reproducer was removed from compiled sources and retained in the named lane handoff.
+The owner must decide their permitted representation before these items continue. No
+suppression, alternative spelling, dependency, enforcement edit or new deferral was added.
+E-SERVICE still requires the existing Implementation wrapper, which remains.
 
-Checkpoint verification: server compile; basemap model (9), infra (26), config (3),
-and controller (6) tests; server BasemapOracleSuite (1) and OpenApiContractSuite (2);
-SettingsContractSuite (6); uncached architecture ConceptSuite (5); HTTP pinning/bounding
-suites; storage suites; and the format-check script passed. Passing these tests does not
-change the incomplete S5b state above. The crafted server replay keeps its original
-upstream fixture and separately compares the expected locally recompressed extract.
+Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
+creation; PNG/WebP terrain decoding/resampling and ancestor fallback; demand status,
+concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
+remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
+metadata and cache-tree equivalence. The E-CONST result blocks the probed label/WebP/GeoTIFF
+items; it does not prove that every remaining item is blocked. None is transferred to a
+later milestone or accepted as a behavioral difference.
+
+Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
+HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock
+rate-gate test); SettingsContractSuite (6); server BasemapOracleSuite (1), master routes (1)
+and OpenApiContractSuite (2); server compile; uncached architecture ConceptSuite (5); the
+format-check script. All passed at the checkpoint. Some unchanged suites used sbt's result
+cache; changed suites and the architecture suite were executed. The handoff records exact
+commands and the intentionally failing E-CONST reproduction.
