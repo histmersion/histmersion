@@ -30,7 +30,8 @@ final class PmcKitSuite extends FunSuite:
   private val pdfCopy = Url("https://pmc-oa-opendata.s3.amazonaws.com/PMC6936844.1/PMC6936844.1.pdf")
   private val xmlCopy = Url("https://pmc-oa-opendata.s3.amazonaws.com/PMC6936844.1/PMC6936844.1.xml")
   private val rendered = Url("https://europepmc.org/articles/PMC6936844?pdf=render")
-  private val dataset = Vector(search, listing, metadata).map(PluginHarness.Request(Method.Get, _))
+  private val dataset: Vector[PluginHarness.Request] =
+    Vector(search, listing, metadata).map(PluginHarness.Request(Method.Get, _))
 
   private val pdf = "%PDF-1.4\n" + "p" * 2048
   private val jats = "<?xml version=\"1.0\"?>\n<article><front/></article>"

@@ -7,7 +7,7 @@ import com.histmersion.util.http.Http as Outbound
 import com.histmersion.util.process.Processes as Launcher
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Graph
-import com.histmersion.util.plugins.guard.{Guarded, PluginCall}
+import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginCall}
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -175,10 +175,11 @@ final class PluginHostSuite extends FunSuite:
     assertEquals(second.fetchers.map(_.id), Vector(Registry.Id("zq-fetcher")))
     assertEquals(
       second.fetchers.headOption.map(fetcher =>
-        guarded.fetch(
+        guarded.completed(
           fetcher,
           SourceFetcher.Work(None, None, None, None, None, None, None, Vector.empty, None),
-          FetchContext(silent)
+          FetchContext(silent),
+          HostDownload(Outbound.scripted(_ => Left(NonEmptyVector.one(Graph.Problem.Closed))), CopyLimit(1024L))
         )
       ),
       Some(Right(SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)))

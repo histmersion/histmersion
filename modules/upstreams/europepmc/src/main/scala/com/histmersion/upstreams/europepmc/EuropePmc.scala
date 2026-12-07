@@ -1,9 +1,10 @@
 package com.histmersion.upstreams.europepmc
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 
-final class EuropePmc(base: EuropePmc.Base, http: Http):
+final class EuropePmc(base: EuropePmc.Base, http: Http^):
   def hit(doi: SourceFetcher.Work.Doi): Either[Plugin.Failure, Option[Hit]] =
     val query = Text.form(s"DOI:\"${doi.plain}\"")
     http

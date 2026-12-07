@@ -1,5 +1,6 @@
 package com.histmersion.upstreams.core
 
+import scala.language.experimental.separationChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
 import java.util.concurrent.atomic.AtomicReference
@@ -43,8 +44,11 @@ final class CoreApiSuite extends FunSuite:
     assertEquals(budget.observations.get().size, 1)
 
   final private class Budget(allowed: Either[Plugin.Failure, Unit]) extends UpstreamBudget:
-    private[CoreApiSuite] val reservations = AtomicReference(Vector.empty[UpstreamBudget.Purpose])
-    private[CoreApiSuite] val observations = AtomicReference(Vector.empty[Either[Plugin.Failure, Http.Answer]])
+    private[CoreApiSuite] val reservations: AtomicReference[Vector[UpstreamBudget.Purpose]] = AtomicReference(
+      Vector.empty
+    )
+    private[CoreApiSuite] val observations: AtomicReference[Vector[Either[Plugin.Failure, Http.Answer]]] =
+      AtomicReference(Vector.empty)
     def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] =
       val _ = reservations.updateAndGet(_ :+ purpose)
       allowed

@@ -1,5 +1,6 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
 import scala.caps.SharedCapability
 
 /** The command-line tools a plugin's manifest grants (`tools` in `META-INF/histmersion/grants/<id>.conf`). The host

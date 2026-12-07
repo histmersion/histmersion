@@ -1,5 +1,6 @@
 package com.histmersion.upstreams.jats
 
+import scala.language.experimental.separationChecking
 import munit.FunSuite
 
 final class JatsSuite extends FunSuite:

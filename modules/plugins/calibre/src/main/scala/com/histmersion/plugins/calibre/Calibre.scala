@@ -1,5 +1,6 @@
 package com.histmersion.plugins.calibre
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Files, Plugin as Spi, Processes, Registry, Settings, SourceCollection, SourceFetcher}
 import com.histmersion.plugin.api.Json
@@ -162,7 +163,7 @@ object Calibre:
          |FROM books b WHERE $condition ORDER BY b.id DESC LIMIT ${limit.plain}""".stripMargin.replace('\n', ' ')
     )
 
-  final class Collection(library: Library, writable: Boolean, limits: Limits, files: Files, processes: Processes)
+  final class Collection(library: Library, writable: Boolean, limits: Limits, files: Files^, processes: Processes^)
       extends SourceCollection:
     def options: SourceCollection.Options = SourceCollection.Options(
       SourceCollection.Title("Calibre"),
@@ -313,11 +314,12 @@ object Calibre:
       )
 
     private def writeReady: Either[Spi.Failure, Unit] =
-      for
-        _ <- Either.cond(writable, (), Spi.Failure.Refused(Spi.Failure.Reason("write-back")))
-        _ <- reach
-        _ <- machine(SourceCollection.Query(None, Some(SourceCollection.Limit(1))), None)
-      yield ()
+      Either
+        .cond(writable, (), Spi.Failure.Refused(Spi.Failure.Reason("write-back")))
+        .flatMap(_ => reach)
+        .flatMap(_ =>
+          machine(SourceCollection.Query(None, Some(SourceCollection.Limit(1))), None).map((_: Vector[Book]) => ())
+        )
 
     private def staged[A](
         file: SourceFetcher.File

@@ -1,5 +1,6 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.europepmc.{EuropePmc, Hit}
@@ -10,7 +11,7 @@ import java.util.Locale
 final class PmcPlugin extends Plugin:
   def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("pmc"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     for
       search <- PmcPlugin.required(settings, PmcPlugin.europePmcKey)
       dataset <- PmcPlugin.required(settings, PmcPlugin.datasetKey)
@@ -29,7 +30,7 @@ object PmcPlugin:
   private def required(settings: Settings, key: Settings.Key): Either[Plugin.Failure, Settings.Text] =
     settings.text(key).flatMap(_.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field.of(key.plain))))
 
-  final class Articles(search: EuropePmc, dataset: PmcDataset):
+  final class Articles(search: EuropePmc^, dataset: PmcDataset^):
     def hit(work: SourceFetcher.Work): Either[Plugin.Failure, Option[Hit]] =
       work.doi.fold(Right(None))(search.hit)
 
@@ -40,7 +41,7 @@ object PmcPlugin:
         .orElse(work.pmcid.map(known => Record.Pmcid.of(known.plain.trim.toUpperCase(Locale.ROOT))))
         .fold(Right(None))(dataset.record)
 
-    def copy(record: Record, copy: Record.Copy, kind: Kind, log: Log): SourceFetcher.Fetched =
+    def copy(record: Record, copy: Record.Copy, kind: Kind, log: Log^): SourceFetcher.Fetched =
       dataset.download(copy) match
         case Left(failure)                                               => Downloads.failed(failure)
         case Right(download) if kind.shape(download.body) == Shape.Other =>
@@ -84,10 +85,10 @@ object PmcPlugin:
   private def notHeld: SourceFetcher.Fetched =
     SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound)
 
-  final class Pdfs(articles: Articles) extends SourceFetcher:
+  final class Pdfs(articles: Articles^) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       identified(work) {
         val looked = for
           hit <- articles.hit(work)
@@ -115,10 +116,10 @@ object PmcPlugin:
           )
         )
 
-  final class FullTexts(articles: Articles) extends SourceFetcher:
+  final class FullTexts(articles: Articles^) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       identified(work) {
         articles.hit(work).flatMap(articles.record(work, _)) match
           case Left(failure) => Downloads.failed(failure)

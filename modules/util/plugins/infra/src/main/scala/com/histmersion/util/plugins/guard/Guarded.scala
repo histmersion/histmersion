@@ -3,6 +3,7 @@ package com.histmersion.util.plugins.guard
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceCollection, SourceFetcher}
+import com.histmersion.util.plugins.PluginGeneration.*
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
 import java.nio.charset.StandardCharsets
 import java.time.{Clock, Duration}
@@ -27,25 +28,20 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
             case Left(refusals) => next(found, problems ++ refusals.toVector)
     next(Vector.empty, Vector.empty)
 
-  def register(found: Guarded.Found, settings: Settings, context: Plugin.Context): Either[Problems, Unit] =
+  def register(found: Guarded.Found, settings: Settings, context: Plugin.Context^): Either[Problems, Unit] =
     call(found.info.id).guarded(ProviderCalled.Operation.register)(found.plugin.register(settings, context))
 
   def resolve(
       vault: Staged.Contribution[SecretVault],
       reference: SecretVault.Reference
   ): Either[Problems, SecretVault.Revealed] =
-    call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(vault.value.resolve(reference))
+    vault.lend([C^] =>
+      (value: SecretVault^{C}) => call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(value.resolve(reference))
+    )
 
   def access(fetcher: Staged.Contribution[SourceFetcher]): Either[Problems, SourceFetcher.Access] =
-    call(fetcher.plugin).guarded(ProviderCalled.Operation.describe)(Right(fetcher.value.access))
-
-  def fetch(
-      fetcher: Staged.Contribution[SourceFetcher],
-      work: SourceFetcher.Work,
-      context: SourceFetcher.Context
-  ): Either[Problems, SourceFetcher.Fetched] =
-    call(fetcher.plugin).guarded(ProviderCalled.Operation.fetch)(
-      Right(Guarded.checked(fetcher.value.fetch(work, context), context))
+    fetcher.lend([C^] =>
+      (value: SourceFetcher^{C}) => call(fetcher.plugin).guarded(ProviderCalled.Operation.describe)(Right(value.access))
     )
 
   def collection(contribution: Staged.Contribution[SourceCollection]): CollectionCall =
@@ -57,22 +53,27 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
   def completed(
       fetcher: Staged.Contribution[SourceFetcher],
       work: SourceFetcher.Work,
-      context: SourceFetcher.Context,
+      context: SourceFetcher.Context^,
       download: HostDownload^
   ): Either[Problems, SourceFetcher.Fetched] =
-    fetch(fetcher, work, context).flatMap {
-      case SourceFetcher.Fetched.AfterCopies(copies, fallback) =>
-        download.fetch(copies, context.log) match
-          case found @ SourceFetcher.Fetched.Found(_) => Right(found)
-          case _                                      =>
-            call(fetcher.plugin)
-              .guarded(ProviderCalled.Operation.fetch)(Right(Guarded.checked(fallback.fetch(context), context)))
-              .map {
-                case SourceFetcher.Fetched.AfterCopies(_, _) => Guarded.nestedFallback
-                case answer                                  => download.settled(answer, context.log)
-              }
-      case answer => Right(download.settled(answer, context.log))
-    }
+    fetcher.lend([C^] =>
+      (value: SourceFetcher^{C}) =>
+        call(fetcher.plugin)
+          .guarded(ProviderCalled.Operation.fetch)(Right(Guarded.checked(value.fetch(work, context), context)))
+          .flatMap {
+            case SourceFetcher.Fetched.AfterCopies(copies, fallback) =>
+              download.fetch(copies, context.log) match
+                case found @ SourceFetcher.Fetched.Found(_) => Right(found)
+                case _                                      =>
+                  call(fetcher.plugin)
+                    .guarded(ProviderCalled.Operation.fetch)(Right(Guarded.checked(fallback.fetch(context), context)))
+                    .map {
+                      case SourceFetcher.Fetched.AfterCopies(_, _) => Guarded.nestedFallback
+                      case answer                                  => download.settled(answer, context.log)
+                    }
+            case answer => Right(download.settled(answer, context.log))
+          }
+    )
 
   private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
 
@@ -83,7 +84,10 @@ object Guarded:
 
   private def unidentified: Plugin.Info.Id = Plugin.Info.Id("unidentified")
 
-  private def checked(fetched: SourceFetcher.Fetched, context: SourceFetcher.Context): SourceFetcher.Fetched =
+  private def checked(
+      fetched: SourceFetcher.Fetched^,
+      context: SourceFetcher.Context^
+  ): SourceFetcher.Fetched^{fetched} =
     fetched match
       case SourceFetcher.Fetched.Found(file)
           if file.extension.plain.equalsIgnoreCase("pdf") && !pdf(file.bytes.plain) =>

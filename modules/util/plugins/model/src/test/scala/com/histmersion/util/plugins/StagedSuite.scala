@@ -17,6 +17,6 @@ final class StagedSuite extends FunSuite:
       Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id")))
     )
     assertEquals(
-      staged.staged,
-      Vector(Staged.Contribution(Plugin.Info.Id("zq-second"), Registry.Id("zq-new"), "second"))
+      staged.staged.map(contribution => (contribution.plugin, contribution.id)),
+      Vector(Plugin.Info.Id("zq-second") -> Registry.Id("zq-new"))
     )
