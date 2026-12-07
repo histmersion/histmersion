@@ -1,9 +1,7 @@
 package com.histmersion.plugins.calibre
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromArray, JsonReaderException}
 import com.histmersion.plugin.api.{Files, Plugin as Spi, Processes, Registry, Settings, SourceCollection, SourceFetcher}
-import hearth.kindlings.jsoniterjson.{Json, JsonObject}
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import com.histmersion.plugin.api.Json
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
@@ -80,9 +78,7 @@ object Calibre:
     val bytes = output.plain.iterator.toArray
     if String(bytes, StandardCharsets.UTF_8).trim.isEmpty then Right(Vector.empty)
     else
-      val document =
-        try Some(readFromArray[Json](bytes))
-        catch case _: JsonReaderException => None
+      val document = Json.parse(output.plain).toOption
       document.flatMap(_.asArray).toRight(garbled).flatMap { rows =>
         rows.foldLeft[Either[Spi.Failure, Vector[Book]]](Right(Vector.empty)) { (result, row) =>
           for
@@ -95,7 +91,7 @@ object Calibre:
   private def decoded(row: Json, encoding: Encoding): Either[Spi.Failure, Book] =
     for
       fields <- row.asObject.toRight(garbled)
-      rawId <- fields("id").flatMap(_.asNumber).flatMap(_.toInt).toRight(garbled)
+      rawId <- fields("id").flatMap(_.asInt).toRight(garbled)
       id <- number(SourceCollection.Id.of(rawId.toString))
     yield
       def text(name: String): Option[String] = fields(name).flatMap(_.asString).map(_.trim).filter(_.nonEmpty)
@@ -139,7 +135,7 @@ object Calibre:
         cover
       )
 
-  private def strings(fields: JsonObject, name: String, encoding: Encoding, separator: String): Vector[String] =
+  private def strings(fields: Json.Fields, name: String, encoding: Encoding, separator: String): Vector[String] =
     encoding match
       case Encoding.Machine => fields(name).flatMap(_.asArray).toVector.flatten.flatMap(_.asString)
       case Encoding.Sqlite  => fields(name).flatMap(_.asString).toVector.flatMap(_.split(separator)).filter(_.nonEmpty)
