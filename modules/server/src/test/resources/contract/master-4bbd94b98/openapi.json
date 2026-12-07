@@ -5,6 +5,539 @@
     "version": "contract"
   },
   "paths": {
+    "/api/config/reload": {
+      "post": {
+        "operationId": "postApiConfigReload",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadReport"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/server/restart": {
+      "post": {
+        "operationId": "postApiServerRestart",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restart"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes": {
+      "get": {
+        "operationId": "getApiNotes",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "description": "the item's key",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "words its name, its label or its text holds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Note"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiNotes",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/New1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{id}": {
+      "get": {
+        "operationId": "getApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchApiNotesId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit1"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Note"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookmarks": {
+      "get": {
+        "operationId": "getApiBookmarks",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "words its name, its label or its text holds",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bookmark"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiBookmarks",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/New"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bookmarks/{id}": {
+      "delete": {
+        "operationId": "deleteApiBookmarksId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchApiBookmarksId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bookmark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/version": {
       "get": {
         "operationId": "getApiVersion",
@@ -42,6 +575,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/settings": {
+      "get": {
+        "operationId": "getApiSettings",
+        "parameters": [
+          {
+            "name": "prefix",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page1"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postApiSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Written"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -113,16 +731,560 @@
         }
       }
     },
-    "/api/config/reload": {
-      "post": {
-        "operationId": "postApiConfigReload",
+    "/api/reading": {
+      "get": {
+        "operationId": "getApiReading",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "show",
+            "in": "query",
+            "description": "read (default), opened or all",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReloadReport"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReadMark"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putApiReading",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Set"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadMark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reading/opened": {
+      "post": {
+        "operationId": "postApiReadingOpened",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadOpened"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadMark"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reading/unread": {
+      "get": {
+        "operationId": "getApiReadingUnread",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "only these: source, article, event, place, picture, goal, view, point, period",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "how many (default 200, at most 1000)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "description": "the first row of the page",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter limit, Invalid value for: query parameter offset",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{citekey}/passages": {
+      "get": {
+        "operationId": "getApiSourcesCitekeyPassages",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "description": "the text to find (literal, case- and accent-insensitive), or a regex with regex=true",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "passages shown (default and cap from config)",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "context",
+            "in": "query",
+            "description": "characters of context around a match",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PassageResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter q, Invalid value for: query parameter regex, Invalid value for: query parameter limit, Invalid value for: query parameter context",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/citekeys": {
+      "get": {
+        "operationId": "getApiCitekeys",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/source-aliases": {
+      "get": {
+        "operationId": "getApiSource-aliases",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alias"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/neighbors/{citekey}": {
+      "get": {
+        "operationId": "getApiNeighborsCitekey",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NeighborRow"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/graph/{citekey}": {
+      "get": {
+        "operationId": "getApiGraphCitekey",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "depth",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter depth",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/contradictions": {
+      "get": {
+        "operationId": "getApiContradictions",
+        "parameters": [
+          {
+            "name": "citekey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContradictionsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter since",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1057,597 +2219,6 @@
         }
       }
     },
-    "/api/settings": {
-      "get": {
-        "operationId": "getApiSettings",
-        "parameters": [
-          {
-            "name": "prefix",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Page1"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiSettings",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Write"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Written"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/server/restart": {
-      "post": {
-        "operationId": "postApiServerRestart",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Restart"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bookmarks": {
-      "get": {
-        "operationId": "getApiBookmarks",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "description": "only these: source, article, event, place, picture, goal, view, point, period",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "description": "words its name, its label or its text holds",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "how many (default 200, at most 1000)",
-            "required": false,
-            "schema": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Bookmark"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: query parameter limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiBookmarks",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/New"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/bookmarks/{id}": {
-      "delete": {
-        "operationId": "deleteApiBookmarksId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "patchApiBookmarksId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Edit"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bookmark"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notes": {
-      "get": {
-        "operationId": "getApiNotes",
-        "parameters": [
-          {
-            "name": "kind",
-            "in": "query",
-            "description": "only these: source, article, event, place, picture, goal, view, point, period",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "id",
-            "in": "query",
-            "description": "the item's key",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "q",
-            "in": "query",
-            "description": "words its name, its label or its text holds",
-            "required": false,
-            "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "how many (default 200, at most 1000)",
-            "required": false,
-            "schema": {
-              "type": [
-                "integer",
-                "null"
-              ],
-              "format": "int32"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Note"
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: query parameter limit",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "operationId": "postApiNotes",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/New1"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/notes/{id}": {
-      "get": {
-        "operationId": "getApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deleteApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "operationId": "patchApiNotesId",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Edit1"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Note"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid value for: body",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/places/{id}/names": {
       "post": {
         "operationId": "postApiPlacesIdNames",
@@ -2040,6 +2611,720 @@
   },
   "components": {
     "schemas": {
+      "Alias": {
+        "title": "Alias",
+        "type": "object",
+        "required": [
+          "alias",
+          "citekey"
+        ],
+        "properties": {
+          "alias": {
+            "type": "string"
+          },
+          "citekey": {
+            "type": "string"
+          }
+        }
+      },
+      "Agent": {
+        "title": "Agent",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "definition": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ContradictionRow": {
+        "title": "ContradictionRow",
+        "type": "object",
+        "required": [
+          "citekey",
+          "title",
+          "status"
+        ],
+        "properties": {
+          "citekey": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "direction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          },
+          "otherCitekey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "otherTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "otherYear": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "otherStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          }
+        }
+      },
+      "ContradictionsResult": {
+        "title": "ContradictionsResult",
+        "type": "object",
+        "required": [
+          "rows",
+          "total"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContradictionRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Creation": {
+        "title": "Creation",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "surface": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workflow": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "job": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Graph": {
+        "title": "Graph",
+        "type": "object",
+        "required": [
+          "root",
+          "depth",
+          "nodes",
+          "links"
+        ],
+        "properties": {
+          "root": {
+            "type": "string"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GraphLink"
+            }
+          }
+        }
+      },
+      "GraphLink": {
+        "title": "GraphLink",
+        "type": "object",
+        "required": [
+          "source",
+          "target",
+          "kind"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          }
+        }
+      },
+      "GraphNode": {
+        "title": "GraphNode",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "MatchSpan": {
+        "title": "MatchSpan",
+        "type": "object",
+        "required": [
+          "start",
+          "end"
+        ],
+        "properties": {
+          "start": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "end": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "NeighborRow": {
+        "title": "NeighborRow",
+        "type": "object",
+        "required": [
+          "direction",
+          "kind",
+          "citekey"
+        ],
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "references",
+              "challenges",
+              "refutes",
+              "updates",
+              "superseded_by",
+              "supersedes",
+              "confirms",
+              "cites",
+              "foundational_for",
+              "compilation_of",
+              "review_of",
+              "verifies"
+            ]
+          },
+          "citekey": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "foundational",
+              "current",
+              "contested",
+              "superseded",
+              "debunked",
+              "retracted",
+              "unassessed"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "unresolved"
+            ]
+          },
+          "creator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Creation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "PassageHit": {
+        "title": "PassageHit",
+        "type": "object",
+        "required": [
+          "offset",
+          "text",
+          "matches"
+        ],
+        "properties": {
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heading": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "matches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchSpan"
+            }
+          }
+        }
+      },
+      "PassageResult": {
+        "title": "PassageResult",
+        "type": "object",
+        "required": [
+          "citekey",
+          "query",
+          "regex",
+          "matches",
+          "capped",
+          "total",
+          "passages",
+          "bodyChars"
+        ],
+        "properties": {
+          "citekey": {
+            "type": "string"
+          },
+          "query": {
+            "type": "string"
+          },
+          "regex": {
+            "type": "boolean"
+          },
+          "matches": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "capped": {
+            "type": "boolean"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PassageHit"
+            }
+          },
+          "bodyChars": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Restart": {
+        "title": "Restart",
+        "type": "object",
+        "required": [
+          "accepted",
+          "notice"
+        ],
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "notice": {
+            "type": "string"
+          }
+        }
+      },
+      "Note": {
+        "title": "Note",
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "text",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "New1": {
+        "title": "New",
+        "type": "object",
+        "required": [
+          "target",
+          "text"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "text": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Edit1": {
+        "title": "Edit",
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "ifUpdatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Bookmark": {
+        "title": "Bookmark",
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "title"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "title": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        }
+      },
+      "New": {
+        "title": "New",
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Edit": {
+        "title": "Edit",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Target": {
+        "title": "Target",
+        "type": "object",
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lon": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "zoom": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "from": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "to": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "view": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "About": {
         "title": "About",
         "type": "object",
@@ -2132,68 +3417,6 @@
           }
         }
       },
-      "Agent": {
-        "title": "Agent",
-        "type": "object",
-        "required": [
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string"
-          },
-          "definition": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "provider": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "model": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Bookmark": {
-        "title": "Bookmark",
-        "type": "object",
-        "required": [
-          "id",
-          "target",
-          "title"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "title": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          }
-        }
-      },
       "BuildStamp": {
         "title": "BuildStamp",
         "type": "object",
@@ -2233,24 +3456,6 @@
           }
         }
       },
-      "Change": {
-        "title": "Change",
-        "type": "object",
-        "required": [
-          "key"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "value": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
       "ConfigFileInfo": {
         "title": "ConfigFileInfo",
         "type": "object",
@@ -2272,99 +3477,33 @@
           }
         }
       },
-      "Counts2": {
-        "title": "Counts",
+      "JobCounts": {
+        "title": "JobCounts",
         "type": "object",
-        "required": [
-          "sources",
-          "findings",
-          "articles",
-          "events"
-        ],
         "properties": {
-          "sources": {
+          "queued": {
             "type": "integer",
             "format": "int32"
           },
-          "findings": {
+          "running": {
             "type": "integer",
             "format": "int32"
           },
-          "articles": {
+          "done": {
             "type": "integer",
             "format": "int32"
           },
-          "events": {
+          "failed": {
             "type": "integer",
             "format": "int32"
-          }
-        }
-      },
-      "Creation": {
-        "title": "Creation",
-        "type": "object",
-        "required": [
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string"
           },
-          "surface": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "paused": {
+            "type": "integer",
+            "format": "int32"
           },
-          "plugin": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "workflow": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "agent": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Agent"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "job": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Credential": {
-        "title": "Credential",
-        "type": "object",
-        "required": [
-          "rule",
-          "form"
-        ],
-        "properties": {
-          "rule": {
-            "type": "string"
-          },
-          "form": {
-            "type": "string"
-          },
-          "shown": {
-            "type": [
-              "string",
-              "null"
-            ]
+          "cancelled": {
+            "type": "integer",
+            "format": "int32"
           }
         }
       },
@@ -2396,105 +3535,253 @@
           }
         }
       },
-      "Description": {
-        "title": "Description",
+      "EventsUiConfig": {
+        "title": "EventsUiConfig",
         "type": "object",
         "required": [
-          "text"
+          "localFadeSeconds",
+          "regionalFadeSeconds",
+          "mapLimit",
+          "outlineToleranceDeg"
         ],
         "properties": {
-          "text": {
-            "type": "string"
+          "localFadeSeconds": {
+            "type": "number",
+            "format": "double"
           },
-          "lang": {
-            "type": "string"
+          "regionalFadeSeconds": {
+            "type": "number",
+            "format": "double"
           },
-          "source": {
-            "type": "string"
+          "mapLimit": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "outlineToleranceDeg": {
+            "type": "number",
+            "format": "double"
           }
         }
       },
-      "Designation": {
-        "title": "Designation",
+      "MapStartConfig": {
+        "title": "MapStartConfig",
         "type": "object",
-        "required": [
-          "id"
-        ],
         "properties": {
-          "id": {
+          "mode": {
             "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lon": {
+            "type": "number",
+            "format": "double"
+          },
+          "zoom": {
+            "type": "number",
+            "format": "double"
           },
           "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "start": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "end": {
-            "type": [
-              "string",
-              "null"
-            ]
+            "type": "string"
           }
         }
       },
-      "Detail1": {
-        "title": "Detail",
+      "MapTilesUiConfig": {
+        "title": "MapTilesUiConfig",
+        "type": "object",
+        "properties": {
+          "maxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playbackBucketSeconds": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "TimeConfig": {
+        "title": "TimeConfig",
         "type": "object",
         "required": [
-          "period"
+          "min",
+          "max",
+          "defaultFrom",
+          "defaultTo"
         ],
         "properties": {
-          "period": {
-            "$ref": "#/components/schemas/HistoricalPeriod"
+          "min": {
+            "type": "integer",
+            "format": "int64"
           },
-          "parent": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/HistoricalPeriod"
-              },
-              {
-                "type": "null"
-              }
-            ]
+          "max": {
+            "type": "integer",
+            "format": "int64"
           },
-          "children": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/HistoricalPeriod"
-            }
+          "defaultFrom": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "defaultTo": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
-      "Edit": {
-        "title": "Edit",
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Edit1": {
-        "title": "Edit",
+      "UiConfig": {
+        "title": "UiConfig",
         "type": "object",
         "required": [
-          "text"
+          "tiles",
+          "tilesMaxZoom",
+          "markerRadius",
+          "viewportDebounceMs",
+          "pageSize",
+          "facetSuggestions",
+          "treeDepth",
+          "treeSamples",
+          "maxBuckets",
+          "debounce",
+          "time",
+          "narrowMaxWidthPx",
+          "narrowMaxHeightPx",
+          "tabletMaxWidthPx",
+          "events"
         ],
         "properties": {
-          "text": {
+          "tiles": {
             "type": "string"
           },
-          "ifUpdatedAt": {
+          "tilesMaxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "markerRadius": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "viewportDebounceMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "facetSuggestions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "treeDepth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "treeSamples": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxBuckets": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "debounce": {
+            "$ref": "#/components/schemas/DebounceConfig"
+          },
+          "time": {
+            "$ref": "#/components/schemas/TimeConfig"
+          },
+          "narrowMaxWidthPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "narrowMaxHeightPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tabletMaxWidthPx": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "$ref": "#/components/schemas/EventsUiConfig"
+          },
+          "mapTiles": {
+            "$ref": "#/components/schemas/MapTilesUiConfig"
+          },
+          "countersPollSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "jobPollMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "keyRequired": {
+            "type": "boolean"
+          },
+          "agentsEnabled": {
+            "type": "boolean"
+          },
+          "tilesTone": {
+            "type": "string"
+          },
+          "plugins": {
+            "$ref": "#/components/schemas/PluginsReport"
+          },
+          "docsUrl": {
+            "type": "string"
+          },
+          "baseMapSource": {
+            "type": "string"
+          },
+          "mapLanguage": {
+            "type": "string"
+          },
+          "mapStart": {
+            "$ref": "#/components/schemas/MapStartConfig"
+          },
+          "setupDue": {
+            "type": "boolean"
+          },
+          "buildId": {
+            "type": "string"
+          }
+        }
+      },
+      "Change": {
+        "title": "Change",
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Credential": {
+        "title": "Credential",
+        "type": "object",
+        "required": [
+          "rule",
+          "form"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string"
+          },
+          "form": {
+            "type": "string"
+          },
+          "shown": {
             "type": [
               "string",
               "null"
@@ -2521,34 +3808,6 @@
               "string",
               "null"
             ]
-          }
-        }
-      },
-      "EventsUiConfig": {
-        "title": "EventsUiConfig",
-        "type": "object",
-        "required": [
-          "localFadeSeconds",
-          "regionalFadeSeconds",
-          "mapLimit",
-          "outlineToleranceDeg"
-        ],
-        "properties": {
-          "localFadeSeconds": {
-            "type": "number",
-            "format": "double"
-          },
-          "regionalFadeSeconds": {
-            "type": "number",
-            "format": "double"
-          },
-          "mapLimit": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "outlineToleranceDeg": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -2630,6 +3889,612 @@
           }
         }
       },
+      "Health": {
+        "title": "Health",
+        "type": "object",
+        "required": [
+          "status",
+          "db"
+        ],
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "db": {
+            "type": "string"
+          },
+          "schemaVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "converter": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Info": {
+        "title": "Info",
+        "type": "object",
+        "required": [
+          "name",
+          "version"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "Page1": {
+        "title": "Page",
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exists": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Section"
+            }
+          },
+          "problems": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restartable": {
+            "type": "boolean"
+          },
+          "setupDue": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Problem": {
+        "title": "Problem",
+        "type": "object",
+        "required": [
+          "group",
+          "case",
+          "data",
+          "text"
+        ],
+        "properties": {
+          "group": {
+            "type": "string"
+          },
+          "case": {
+            "type": "string"
+          },
+          "data": {},
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "ReloadReport": {
+        "title": "ReloadReport",
+        "type": "object",
+        "required": [
+          "published",
+          "generation"
+        ],
+        "properties": {
+          "published": {
+            "type": "boolean"
+          },
+          "generation": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "applied": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "restartOnly": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rebuilt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "plugins": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draining": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RestartNote": {
+        "title": "RestartNote",
+        "type": "object",
+        "required": [
+          "key",
+          "why"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      },
+      "Section": {
+        "title": "Section",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "doc": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Field"
+            }
+          }
+        }
+      },
+      "Write": {
+        "title": "Write",
+        "type": "object",
+        "required": [
+          "changes"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            }
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "literalConsent": {
+            "type": "boolean"
+          },
+          "reload": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Written": {
+        "title": "Written",
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unchanged": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "backup": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "restart": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RestartNote"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReloadReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "restartable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ReadMark": {
+        "title": "ReadMark",
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Set": {
+        "title": "Set",
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "read"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "read": {
+            "type": "boolean"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReadOpened": {
+        "title": "ReadOpened",
+        "type": "object",
+        "required": [
+          "kind",
+          "id"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "UnreadPage": {
+        "title": "UnreadPage",
+        "type": "object",
+        "required": [
+          "rows",
+          "total"
+        ],
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UnreadRow"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "offset": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "UnreadRow": {
+        "title": "UnreadRow",
+        "type": "object",
+        "required": [
+          "kind",
+          "id",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "source",
+              "article",
+              "event",
+              "place",
+              "picture",
+              "goal",
+              "view",
+              "point",
+              "period"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "authors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "year": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "periodStart": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "periodEnd": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "Counts2": {
+        "title": "Counts",
+        "type": "object",
+        "required": [
+          "sources",
+          "findings",
+          "articles",
+          "events"
+        ],
+        "properties": {
+          "sources": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "findings": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "articles": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "events": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Description": {
+        "title": "Description",
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "lang": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        }
+      },
+      "Designation": {
+        "title": "Designation",
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Detail1": {
+        "title": "Detail",
+        "type": "object",
+        "required": [
+          "period"
+        ],
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/HistoricalPeriod"
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HistoricalPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalPeriod"
+            }
+          }
+        }
+      },
       "Footprint": {
         "title": "Footprint",
         "type": "object",
@@ -2676,40 +4541,6 @@
               "string",
               "null"
             ]
-          }
-        }
-      },
-      "Health": {
-        "title": "Health",
-        "type": "object",
-        "required": [
-          "status",
-          "db"
-        ],
-        "properties": {
-          "status": {
-            "type": "string"
-          },
-          "db": {
-            "type": "string"
-          },
-          "schemaVersion": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "converter": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         }
       },
@@ -2883,52 +4714,6 @@
           }
         }
       },
-      "Info": {
-        "title": "Info",
-        "type": "object",
-        "required": [
-          "name",
-          "version"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "version": {
-            "type": "string"
-          }
-        }
-      },
-      "JobCounts": {
-        "title": "JobCounts",
-        "type": "object",
-        "properties": {
-          "queued": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "running": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "done": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "failed": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "paused": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "cancelled": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "Link": {
         "title": "Link",
         "type": "object",
@@ -2973,44 +4758,6 @@
           },
           "lang": {
             "type": "string"
-          }
-        }
-      },
-      "MapStartConfig": {
-        "title": "MapStartConfig",
-        "type": "object",
-        "properties": {
-          "mode": {
-            "type": "string"
-          },
-          "lat": {
-            "type": "number",
-            "format": "double"
-          },
-          "lon": {
-            "type": "number",
-            "format": "double"
-          },
-          "zoom": {
-            "type": "number",
-            "format": "double"
-          },
-          "label": {
-            "type": "string"
-          }
-        }
-      },
-      "MapTilesUiConfig": {
-        "title": "MapTilesUiConfig",
-        "type": "object",
-        "properties": {
-          "maxZoom": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "playbackBucketSeconds": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -3067,82 +4814,6 @@
               "null"
             ],
             "format": "int32"
-          }
-        }
-      },
-      "New": {
-        "title": "New",
-        "type": "object",
-        "required": [
-          "target"
-        ],
-        "properties": {
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "New1": {
-        "title": "New",
-        "type": "object",
-        "required": [
-          "target",
-          "text"
-        ],
-        "properties": {
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "text": {
-            "type": "string"
-          },
-          "title": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Note": {
-        "title": "Note",
-        "type": "object",
-        "required": [
-          "id",
-          "target",
-          "text",
-          "title"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          },
-          "text": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
           }
         }
       },
@@ -3239,42 +4910,6 @@
               "null"
             ],
             "format": "double"
-          }
-        }
-      },
-      "Page1": {
-        "title": "Page",
-        "type": "object",
-        "properties": {
-          "file": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "exists": {
-            "type": "boolean"
-          },
-          "version": {
-            "type": "string"
-          },
-          "sections": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Section"
-            }
-          },
-          "problems": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "restartable": {
-            "type": "boolean"
-          },
-          "setupDue": {
-            "type": "boolean"
           }
         }
       },
@@ -3428,28 +5063,6 @@
           }
         }
       },
-      "Problem": {
-        "title": "Problem",
-        "type": "object",
-        "required": [
-          "group",
-          "case",
-          "data",
-          "text"
-        ],
-        "properties": {
-          "group": {
-            "type": "string"
-          },
-          "case": {
-            "type": "string"
-          },
-          "data": {},
-          "text": {
-            "type": "string"
-          }
-        }
-      },
       "Record": {
         "title": "Record",
         "type": "object",
@@ -3493,124 +5106,6 @@
           },
           "id": {
             "type": "string"
-          }
-        }
-      },
-      "ReloadReport": {
-        "title": "ReloadReport",
-        "type": "object",
-        "required": [
-          "published",
-          "generation"
-        ],
-        "properties": {
-          "published": {
-            "type": "boolean"
-          },
-          "generation": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "applied": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "restartOnly": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "rebuilt": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "plugins": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "draining": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "errors": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "file": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "Restart": {
-        "title": "Restart",
-        "type": "object",
-        "required": [
-          "accepted",
-          "notice"
-        ],
-        "properties": {
-          "accepted": {
-            "type": "boolean"
-          },
-          "notice": {
-            "type": "string"
-          }
-        }
-      },
-      "RestartNote": {
-        "title": "RestartNote",
-        "type": "object",
-        "required": [
-          "key",
-          "why"
-        ],
-        "properties": {
-          "key": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
-          }
-        }
-      },
-      "Section": {
-        "title": "Section",
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "doc": {
-            "type": "string"
-          },
-          "fields": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Field"
-            }
           }
         }
       },
@@ -3705,104 +5200,6 @@
           }
         }
       },
-      "Target": {
-        "title": "Target",
-        "type": "object",
-        "required": [
-          "kind"
-        ],
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "source",
-              "article",
-              "event",
-              "place",
-              "picture",
-              "goal",
-              "view",
-              "point",
-              "period"
-            ]
-          },
-          "id": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "lat": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "lon": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "zoom": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double"
-          },
-          "from": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          },
-          "to": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "format": "int64"
-          },
-          "view": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        }
-      },
-      "TimeConfig": {
-        "title": "TimeConfig",
-        "type": "object",
-        "required": [
-          "min",
-          "max",
-          "defaultFrom",
-          "defaultTo"
-        ],
-        "properties": {
-          "min": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "max": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "defaultFrom": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "defaultTo": {
-            "type": "integer",
-            "format": "int64"
-          }
-        }
-      },
       "TreeRow": {
         "title": "TreeRow",
         "type": "object",
@@ -3865,214 +5262,6 @@
               "string",
               "null"
             ]
-          }
-        }
-      },
-      "UiConfig": {
-        "title": "UiConfig",
-        "type": "object",
-        "required": [
-          "tiles",
-          "tilesMaxZoom",
-          "markerRadius",
-          "viewportDebounceMs",
-          "pageSize",
-          "facetSuggestions",
-          "treeDepth",
-          "treeSamples",
-          "maxBuckets",
-          "debounce",
-          "time",
-          "narrowMaxWidthPx",
-          "narrowMaxHeightPx",
-          "tabletMaxWidthPx",
-          "events"
-        ],
-        "properties": {
-          "tiles": {
-            "type": "string"
-          },
-          "tilesMaxZoom": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "markerRadius": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "viewportDebounceMs": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "facetSuggestions": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "treeDepth": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "treeSamples": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "maxBuckets": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "debounce": {
-            "$ref": "#/components/schemas/DebounceConfig"
-          },
-          "time": {
-            "$ref": "#/components/schemas/TimeConfig"
-          },
-          "narrowMaxWidthPx": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "narrowMaxHeightPx": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "tabletMaxWidthPx": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "events": {
-            "$ref": "#/components/schemas/EventsUiConfig"
-          },
-          "mapTiles": {
-            "$ref": "#/components/schemas/MapTilesUiConfig"
-          },
-          "countersPollSeconds": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "jobPollMs": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "keyRequired": {
-            "type": "boolean"
-          },
-          "agentsEnabled": {
-            "type": "boolean"
-          },
-          "tilesTone": {
-            "type": "string"
-          },
-          "plugins": {
-            "$ref": "#/components/schemas/PluginsReport"
-          },
-          "docsUrl": {
-            "type": "string"
-          },
-          "baseMapSource": {
-            "type": "string"
-          },
-          "mapLanguage": {
-            "type": "string"
-          },
-          "mapStart": {
-            "$ref": "#/components/schemas/MapStartConfig"
-          },
-          "setupDue": {
-            "type": "boolean"
-          },
-          "buildId": {
-            "type": "string"
-          }
-        }
-      },
-      "Write": {
-        "title": "Write",
-        "type": "object",
-        "required": [
-          "changes"
-        ],
-        "properties": {
-          "changes": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Change"
-            }
-          },
-          "version": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "literalConsent": {
-            "type": "boolean"
-          },
-          "reload": {
-            "type": "boolean"
-          }
-        }
-      },
-      "Written": {
-        "title": "Written",
-        "type": "object",
-        "required": [
-          "file"
-        ],
-        "properties": {
-          "file": {
-            "type": "string"
-          },
-          "changed": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "unchanged": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "backup": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "version": {
-            "type": "string"
-          },
-          "created": {
-            "type": "boolean"
-          },
-          "restart": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/RestartNote"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "reload": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReloadReport"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "restartable": {
-            "type": "boolean"
           }
         }
       },

@@ -12,6 +12,7 @@ final class RolesConfigSuite extends FunSuite:
       Roles.Permission("instance.read"),
       Roles.Permission("settings.read"),
       Roles.Permission("settings.write"),
+      Roles.Permission("library.read"),
       Roles.Permission("catalogue.read")
     )
 
