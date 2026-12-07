@@ -14,7 +14,12 @@ import com.histmersion.util.identity.Record
 
 final class PostgresArticleRepository extends Article.Repository:
   def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]] =
-    sql"${ArticleRow.selected} WHERE slug = $slug".query[ArticleRow].rows.flatMap(decoded).map(_.headOption)
+    sql"${ArticleRow.selected} WHERE slug = $slug"
+      .query[ArticleRow.Tuple]
+      .rows
+      .map(_.map(ArticleRow.fromTuple))
+      .flatMap(decoded)
+      .map(_.headOption)
 
   def canonical(slug: Slug)(using ReadTx): Either[Problems, Slug] =
     sql"""SELECT slug FROM article_aliases WHERE alias = $slug
@@ -71,7 +76,10 @@ final class PostgresArticleRepository extends Article.Repository:
     for
       totals <- sql"SELECT count(*)::int FROM articles WHERE $kept".query[Paging.Total].rows
       found <- sql"""SELECT slug, uid, title, period::text FROM articles WHERE $kept
-                      ORDER BY lower(title), slug LIMIT ${page.size} OFFSET ${page.from}""".query[ReadingRow].rows
+                      ORDER BY lower(title), slug LIMIT ${page.size} OFFSET ${page.from}"""
+        .query[ReadingRow.Tuple]
+        .rows
+        .map(_.map(ReadingRow.fromTuple))
       entries <- ReadingRow.decoded(found)
     yield Paging.Paged(entries, totals.headOption.getOrElse(Paging.Total(0)))
 

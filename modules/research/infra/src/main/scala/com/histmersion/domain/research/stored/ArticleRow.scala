@@ -1,13 +1,11 @@
 package com.histmersion.domain.research.stored
 
-import com.augustnagro.magnum.{sql, DbCodec, Frag}
+import com.augustnagro.magnum.{sql, Frag}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.time.Period
 import com.histmersion.domain.kernel.problem.{Problem, Problems}
 import com.histmersion.domain.research.articles.{Article, Slug}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.identity.{Origin, Record}
@@ -30,7 +28,7 @@ final private[research] case class ArticleRow(
     origin: Id[Origin],
     created: Option[Article.Time],
     updated: Article.Time
-) derives DbCodec:
+):
   def article: Either[ArticleRow.Malformed, Article] =
     for
       classified <- ArticleRow.kind(kind).toRight(ArticleRow.Malformed.Kind)
@@ -61,6 +59,32 @@ final private[research] case class ArticleRow(
     )
 
 private[research] object ArticleRow:
+  type Tuple = (
+      (Slug, Id[Record], Article.Title, String),
+      (Article.Body, Option[Article.Summary], Vector[Article.Tag], Vector[Article.Region]),
+      (Option[String], Option[String], String, String),
+      (Id[Origin], Option[Article.Time], Article.Time)
+  )
+
+  def fromTuple(tuple: Tuple): ArticleRow =
+    ArticleRow(
+      slug = tuple._1._1,
+      uid = tuple._1._2,
+      title = tuple._1._3,
+      kind = tuple._1._4,
+      body = tuple._2._1,
+      summary = tuple._2._2,
+      tags = tuple._2._3,
+      regions = tuple._2._4,
+      period = tuple._3._1,
+      filter = tuple._3._2,
+      reasons = tuple._3._3,
+      creator = tuple._3._4,
+      origin = tuple._4._1,
+      created = tuple._4._2,
+      updated = tuple._4._3
+    )
+
   enum Malformed derives CanEqual:
     case Kind, Period, Filter, Reasons, Creator
 
