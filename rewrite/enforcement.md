@@ -102,8 +102,11 @@ sources and rejects it with E-SUPPRESS in every other category, including API te
 Admission depends on generated placement and the source configuration, not the written package name. It does not
 admit other suppression annotations, unsafe capture operations or `unsafeNulls`. Prove both the admitted category
 and the forbidden categories with canaries before using the annotation in the SPI. Those category canaries are
-implemented, including API main refusals of `nowarn` and `unsafeNulls`; no product API companion is annotated yet.
-Plugin canaries must also
+implemented, including API main refusals of `nowarn` and `unsafeNulls`. The API-owned JSON facility uses the
+approved annotation in main sources; its file-local capture-checking import enables that annotation while the
+whole-part SPI migration remains pending. It does not enable the first-party plugin policy. The generation design
+is blocked by the formatter's unsupported capture-set-member syntax; see `design/plugins.md` §1. No check is
+bypassed to validate that draft. Plugin canaries must also
 exercise unsafe global calls, written casts, reflection, suppressions and grant escape, together with a positive
 ordinary external API consumer. Keep the existing guard, manifest grants and PluginScan checks. The trust-category
 change is the owner's explicit exception to the no-loosening policy and stays separate from its consumers.

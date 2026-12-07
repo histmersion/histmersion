@@ -7,8 +7,9 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
 
 ## 1. The SPI surface (G87, G99, #134)
 
-- `plugin-api` depends on `newtype` and the Scala library only: no kernel problems, no JSON library, no upstreams. Its
-  newtypes are its own (`Pure`); the host converts them (chimney-iron, same names).
+- `plugin-api` depends on `newtype`, Iron, the Scala library, Kindlings' JSON AST and jsoniter core: no kernel
+  problems or upstream services. Its newtypes are its own (`Pure`); the host converts them (chimney-iron, same names).
+  The owner-approved JSON libraries stay behind the API's own value wrappers.
 - **Its own small error type** (E38): `PluginFailure` = `Unreachable | RateLimited(retryAfter) | Refused(reason) |
   NotFound | Invalid(field) | Broken(kind)`, with the fetcher's typed `Miss`/`Refused` answers of ADR 0018. The host's
   guard translates a `PluginFailure` into the area's problem.
@@ -29,9 +30,10 @@ The plugin template must use the same policy. The safety spike on `origin/spike-
 This replaces the publication argument for leaving the SPI unchecked in `capabilities.md` §6.
 
 Registration deliberately retains authority: a fetcher, vault or collection may keep its plugin's HTTP, files or
-processes for the generation. The next SPI generation must expose this in its types, including
-`Registry.add(id, contribution: A^)`, the registry's own authority, contribution storage and every adapter that
-carries it through the host and testkit. Retained helper parameters must carry their captures too. The current
+processes for the generation. The next capture-checked SPI must expose this in its types, including a named
+generation capture set on `Registry.add`, the registry's own authority, contribution storage and every adapter that
+carries it through the host and testkit. Unrestricted `A^` is insufficient for a retaining implementation: the
+contribution's captures must fit its generation. Retained helper parameters must carry their captures too. The current
 `SourceFetcher.Fetched.AfterCopies` fallback can retain authority and needs the same review; the arXiv spike did
 not exercise that callback. Captures must not be erased into a pure contribution, registry, fallback or result.
 
@@ -50,35 +52,72 @@ bytecode cast ban. Runtime grant checks still decide which hosts, roots, tools a
 Source checking does not prove that an arbitrary external jar was built with these flags, nor does it prove plugin
 termination, generation shutdown or release; the SPI still has no close operation.
 
-**Implementation status (2026-12-07):** SPI generation 8 remains in use, and `plugin-api` and first-party plugin
-parts still have `captureChecked = false`. The non-inline protected `Newtype.unwrap` prerequisite is implemented. Its five inherited JVM forwarders are
-recorded deliberately in `plugin-testkit/api/public-api.txt`; source visibility remains protected.
-E-SUPPRESS now admits `assumeSafe` only when generated placement identifies both the `plugin-api` area and part,
+**Implementation status (2026-12-07):** the JSON facility moves the SPI to generation 9. `plugin-api` and
+first-party plugin parts still have `captureChecked = false`; the generation-retention migration and safe policy
+remain pending. The non-inline protected `Newtype.unwrap` prerequisite is implemented. Its five inherited JVM
+forwarders are recorded deliberately in `plugin-testkit/api/public-api.txt`; source visibility remains protected.
+E-SUPPRESS admits `assumeSafe` only when generated placement identifies both the `plugin-api` area and part,
 with `configuration=main`, and the source is not under `src/test`. Generated test configurations cannot acquire
 trust by using the API package or a main-looking source path. Positive and negative canaries cover API main,
-API tests, plugin main and plugin tests; API main still rejects `nowarn` and `unsafeNulls`. No product API object
-uses `assumeSafe` yet. The trust-category change is an independent enforcement slice.
+API tests, plugin main and plugin tests; API main still rejects `nowarn` and `unsafeNulls`. The JSON wrapper and
+its companion are the first product API entries using that trust category.
 
-The full migration is blocked on two paths not exercised by the arXiv spike:
+The JSON library-call blocker is addressed by the reviewed facility below. The remaining migration prerequisites
+are separate:
 
-- **Retention in the host:** an experimental generation 9 API with `Registry.add(..., contribution: A^)` and
-  capturing `Fetched.AfterCopies` compiles, but its `Staged` implementation cannot retain an arbitrary scoped
-  contribution in the generation's atomic vector. The checker reports `capability contribution cannot flow into
-  capture set {}`; giving the stored record a capturing type or a `{this}` bound does not establish that its
-  capabilities live as long as the registry. Resolve the generation lifetime in the SPI and carry it through
-  `PluginSet`, the guard and testkit. Do not erase captures or add a storage escape annotation.
-- **Safe dependencies:** Calibre's `readFromArray` and Kindlings `jsonValueCodec`, and fetchers' unchecked upstream
-  companion entry points, are refused from safe code. Calibre also defines plugin-local `Plugin.Value` companions
-  whose inherited Iron `RuntimeConstraint.derived` is untrusted. Switching existing API literals to `.of` handles
-  literal construction but does not solve those library entry points. D20 requires upstream compatibility work;
-  the API trust category does not authorize local library bridges or trusting plugins/upstream parts.
+- **Generation retention:** the token-based experiment compiles its SPI, but host storage and singleton lifetime
+  bounds still fail capture checking. The capture-set-member proposal below is blocked earlier by E-FORMAT:
+  the pinned scalafmt 3.11.5 rejects both `type Captures^` and `type Captures = {C}`. Its host implementation is
+  unvalidated. The coordinator must take formatter support to the owner in the M4 issue before this design can
+  proceed. No formatter bypass, direct internal `CapSet` encoding or storage trust annotation is introduced.
+- **Safe dependency closure:** upstream JSON readers now use the API, but the upstream parts themselves are
+  still unchecked. Safe plugins cannot call unchecked companion entry points merely because those methods now
+  delegate JSON parsing. The coordinator must settle checking the plugin-used upstream parts or moving their
+  required entry points into the API. Plugin-local `Plugin.Value` companions also still synthesize an unchecked
+  Iron `RuntimeConstraint.derived`; trusting plugins or upstream parts remains forbidden.
+- **Test policy:** first-party plugin tests call munit, the host testkit and host-side resource/process helpers.
+  The main/test applicability of safe mode needs an explicit coordinator decision; the current build has not
+  enabled a partial policy or claimed those unchecked test entry points are safe.
 
 The plugin template generator exists on `master` at `modules/cli/.../PluginTemplate.scala`; it has not been
 re-implemented on this `next` chain. The retained bundle template-check script is not a generator. The replacement
 must adopt the same flags and checks when implemented; no Scala is copied from `master`.
 
-Safe/separation flags, their LoadCheck policy, the new SPI generation, host migration and full plugin safety
+Safe/separation flags, their LoadCheck policy, the capture-checked SPI generation, host migration and full plugin safety
 canaries remain pending. The build does not claim that first-party plugins are in safe mode.
+
+### JSON facility (SPI generation 9)
+
+`Json.parse` accepts immutable bytes or text and returns `Either[Plugin.Failure, Json]`; malformed JSON is
+`Broken(Garbled)`. The API wraps Kindlings' JSON AST and uses its codec with jsoniter core. Callers navigate
+objects and arrays and read strings, booleans, integral `Int`/`Long` values and exact decimals through API-owned
+wrappers. Missing fields, wrong leaf types, fractional integers and numeric overflow return `None`. Constructors
+and text/byte rendering use the same AST and codec. No upstream AST or codec type appears in a public signature.
+
+The wrapper classes and companion are reviewed `@assumeSafe` entries in API main sources. They parse, inspect,
+construct and render caller-supplied values in memory, obtain no host capability, perform no external I/O, and
+retain no callback or grant. Byte parsing copies the immutable input into jsoniter's array argument; byte rendering
+returns an immutable copy. The API allow-list gains only the already approved AST and core libraries, without
+derivation. Calibre and the OpenAlex, CORE, Unpaywall, Europe PMC, PMC, archive.org and landing readers use this
+facility. Their surrounding request, parsing and fallback behavior stays the same.
+
+### Proposed generation lifetime design (after SPI generation 9)
+
+This proposal is not implemented. `Plugin.Context` would name an abstract capture set `Captures`, and lend HTTP,
+files and processes bounded by that set. `Registry[A, C^]` would accept only `A^{C}`. A registration could retain its
+generation's grants but could not add a contribution closing over an unrelated or shorter-lived grant.
+
+`Staged[A, C^]` would use the same set throughout registration and storage. Contribution records would keep the
+capture set through a boxed generic value and a capture-set member; access through `PluginSet`, guarded calls and
+the testkit must preserve that member rather than extracting a pure implementation. The saved experiment has not
+proved that this packing or storage type-checks: E-FORMAT stops the build before the host is validated.
+
+Successful registrations would keep records per generation. Failed registration or credential resolution would
+discard its records. A targeted rebuild would carry records with their original capture set, never relabel them
+as new grants. When no active set or in-flight call retains a generation, its contributions and grants could be
+released together. This is reference ownership, not a claim that capture checking closes a class loader or
+interrupts a running call. Fetch fallbacks would also carry captures through the SPI and guard; completed calls
+would settle the fallback before returning data to the acquisition chain. Runtime grant checks stay in force.
 
 ### Collection prerequisite (M4, SPI generation 7)
 
