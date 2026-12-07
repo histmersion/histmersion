@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
@@ -68,6 +69,8 @@ import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.Http
+import com.histmersion.util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
+import com.histmersion.util.basemap.handlers.BasemapHandlers
 import com.histmersion.util.jobs.{JobsControllers, JobService, JobsHandlers}
 import java.time.Clock
 import com.histmersion.config.personal.PersonalConfig
@@ -126,6 +129,8 @@ final class Composition(
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
     val gazetteerSettings: CatalogueJobs.Settings,
+    val basemap: BasemapService,
+    val basemapSite: BasemapService.Site,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
@@ -238,7 +243,8 @@ final class Composition(
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
-      registry.commands[AcquisitionOperations](AcquisitionOperations)
+      registry.commands[AcquisitionOperations](AcquisitionOperations) ++
+      registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
@@ -248,7 +254,7 @@ final class Composition(
       JobsOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       ArticleOperations.requirements ++
-      AcquisitionOperations.requirements
+      AcquisitionOperations.requirements ++ BasemapOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
@@ -297,6 +303,10 @@ final class Composition(
     answers = answers,
     build = webBuild
   )
+  lazy val basemapRunner: BasemapJobs^{basemap} = new BasemapJobs(basemap, jobs)
+  lazy val basemapControllers: BasemapControllers^{basemap} =
+    new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
+  lazy val basemapHandlers: BasemapHandlers^{basemapControllers} = new BasemapHandlers(basemapControllers, authorizer)
 
   lazy val acquisitionControllers: AcquisitionControllers =
     AcquisitionControllers(
@@ -327,7 +337,8 @@ final class Composition(
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
-      registry.documented[AcquisitionOperations](AcquisitionOperations)
+      registry.documented[AcquisitionOperations](AcquisitionOperations) ++
+      registry.documented[BasemapOperations](BasemapOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -343,7 +354,8 @@ final class Composition(
         Composition.BodyLimit.bounded(limit, endpoint)
       } ++
       registry.rest[ArticleOperations](ArticleOperations, articleHandlers) ++
-      registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers)
+      registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
+      registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++

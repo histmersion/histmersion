@@ -37,7 +37,7 @@ object BasemapService:
     private[basemap] def lifted(raw: Int): TileCacheSeconds = carry(raw)
     private[basemap] def rawOf(value: TileCacheSeconds): Int = unwrap(value)
 
-  def apply(store: BasemapStore, fetch: Basemap.Fetch, site: Site): BasemapService =
+  def apply(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site): BasemapService =
     Implementation(store = store, fetch = fetch, site = site)
 
   def sha256(bytes: Vector[Byte]): Basemap.Text =
@@ -51,7 +51,7 @@ object BasemapService:
     s"${PmTiles.Header.E7.rawOf(header.minLon)},${PmTiles.Header.E7.rawOf(header.minLat)}," +
       s"${PmTiles.Header.E7.rawOf(header.maxLon)},${PmTiles.Header.E7.rawOf(header.maxLat)}"
 
-  class InMemory(store: BasemapStore, fetch: Basemap.Fetch, site: Site) extends BasemapService:
+  class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site) extends BasemapService:
     def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status] =
       val layers = Basemap.Layer.values.toVector.map { layer =>
         val file = s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}"
@@ -211,5 +211,5 @@ object BasemapService:
                 }
           }
 
-  final private class Implementation(store: BasemapStore, fetch: Basemap.Fetch, site: Site)
+  final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site)
       extends InMemory(store = store, fetch = fetch, site = site)

@@ -4,6 +4,7 @@ import com.histmersion.domain.library.stored.StoredIngest
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
+import com.histmersion.config.basemap.BasemapConfig
 import com.histmersion.config.catalogue.{PeriodsConfig, PlacesConfig}
 import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
@@ -61,6 +62,8 @@ import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.{Database, Instance}
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch}
+import com.histmersion.util.plugins.Grants
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.{Http, Request, Url}
 import com.histmersion.util.identity.{
@@ -163,6 +166,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
         .map(_.toString)
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
       periodsConf <- PeriodsConfig.settings(layers.resolved).left.map(_.toString)
+      basemapConf <- BasemapConfig.settings(layers.resolved).left.map(_.toString)
       placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
       maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
@@ -275,257 +279,318 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
                       ServerExit.Failed
                     case Right(gazetteerFiles) => {
-                      val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
-                      val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
-                      val jobs =
-                        JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
-                      val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
-                      val ingestQueue =
-                        Ingest.Queue(
-                          sources,
-                          originals,
-                          jobs,
-                          AcquisitionItems(opened.transactor),
-                          ingest.limits.uploadBytes,
-                          details = StoredIngest
-                        )
-                      val worker = Worker(ingestQueue, sources, originals, jobs, converter)
-                      val supervisor: ConverterSupervisor = runtime match
-                        case None        => ConverterSupervisor.none
-                        case Some(local) =>
-                          ConverterSupervisor
-                            .create(
-                              local,
-                              processes,
-                              new ConverterSupervisor.Probe:
-                                def health: Either[Problems, Unit] = converter.health
-                              ,
-                              new ConverterSupervisor.Reporter:
-                                def record(event: ConverterSupervisor.Event): Unit = event match
-                                  case ConverterSupervisor.Event.Missing =>
-                                    Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
-                                  case ConverterSupervisor.Event.Health(Right(_)) => ()
-                                  case other => Logger.root.info(s"converter: ${other.toString}"),
-                              Duration.ofMillis(
-                                math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                      BasemapMounts.of(environment, System.getProperty("user.home"), basemapConf) match
+                        case Left(problems) =>
+                          Logger.root.error(s"the basemap's cache dir cannot be mounted: ${problems.toString}")
+                          ServerExit.Failed
+                        case Right(basemapStore) => {
+                          val basemapDir =
+                            BasemapMounts.dirOf(environment, System.getProperty("user.home"), basemapConf)
+                          val basemapGrants = Grants(
+                            hosts = basemapConf.fetchHosts.map(host => Url.Host.lift.carried(host)),
+                            roots = Vector.empty,
+                            tools = Vector.empty,
+                            extensions = Vector.empty
+                          )
+                          val basemapSite = BasemapService.Site(
+                            dir = Basemap.Status.Dir.lift.carried(ServerText.lifted(basemapDir)),
+                            bbox = Basemap.Status.Bbox.lift.carried(basemapConf.bbox),
+                            fetchCommand =
+                              Basemap.Status.FetchCommand.lift.carried(ServerText.lifted("histmersion basemap fetch")),
+                            mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
+                            tileCacheSeconds =
+                              BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
+                            sources = Vector(
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Vector,
+                                basemapConf.vector.url,
+                                Basemap.Text.lift.carried(basemapConf.vector.attribution)
+                              ),
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Terrain,
+                                basemapConf.terrain.url,
+                                Basemap.Text.lift.carried(basemapConf.terrain.attribution)
+                              ),
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Labels,
+                                basemapConf.labels.url,
+                                Basemap.Text.lift.carried(basemapConf.labels.attribution)
+                              ),
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Bathymetry,
+                                basemapConf.bathymetry.url,
+                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution)
                               )
                             )
-                            .fold(
-                              problems =>
-                                throw IllegalStateException(
-                                  s"converter supervision unavailable: ${problems.toString}"
-                                ),
-                              identity
+                          )
+                          val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                          val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
+                          val jobs =
+                            JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                          val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
+                          val ingestQueue =
+                            Ingest.Queue(
+                              sources,
+                              originals,
+                              jobs,
+                              AcquisitionItems(opened.transactor),
+                              ingest.limits.uploadBytes,
+                              details = StoredIngest
                             )
-                      val settings = LayeredSettings(layers, catalogue, stored)
-                      val underService =
-                        environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
-                          environment.contains("INVOCATION_ID")
-                      val stop =
-                        ServerStop(
-                          if underService then Page.Restart.Restartable else Page.Restart.Manual,
-                          restartCode
-                        )
-                      val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
-                      val composition = Composition(
-                        settings = settings,
-                        access = access,
-                        roles = roles,
-                        info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                        build = About.Build(
-                          version = Info.Version("next"),
-                          gitCommit = None,
-                          commitDate = None,
-                          dirty = About.Build.Dirty(literal = false),
-                          licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                          sourceUrl = Some(source)
-                        ),
-                        schema = schema,
-                        jobs = jobs,
-                        ui = ui,
-                        webBuild = build,
-                        sessions = SessionKey.random(SecureRandom()),
-                        articles = articles,
-                        bookmarks = BookmarkService(
-                          transactor = opened.transactor,
-                          repository = PostgresBookmarkRepository(),
-                          site = BookmarkService.Site(
+                          val worker = Worker(ingestQueue, sources, originals, jobs, converter)
+                          val supervisor: ConverterSupervisor = runtime match
+                            case None        => ConverterSupervisor.none
+                            case Some(local) =>
+                              ConverterSupervisor
+                                .create(
+                                  local,
+                                  processes,
+                                  new ConverterSupervisor.Probe:
+                                    def health: Either[Problems, Unit] = converter.health
+                                  ,
+                                  new ConverterSupervisor.Reporter:
+                                    def record(event: ConverterSupervisor.Event): Unit = event match
+                                      case ConverterSupervisor.Event.Missing =>
+                                        Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
+                                      case ConverterSupervisor.Event.Health(Right(_)) => ()
+                                      case other => Logger.root.info(s"converter: ${other.toString}"),
+                                  Duration.ofMillis(
+                                    math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                                  )
+                                )
+                                .fold(
+                                  problems =>
+                                    throw IllegalStateException(
+                                      s"converter supervision unavailable: ${problems.toString}"
+                                    ),
+                                  identity
+                                )
+                          val settings = LayeredSettings(layers, catalogue, stored)
+                          val underService =
+                            environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
+                              environment.contains("INVOCATION_ID")
+                          val stop =
+                            ServerStop(
+                              if underService then Page.Restart.Restartable else Page.Restart.Manual,
+                              restartCode
+                            )
+                          val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
+                          val composition = Composition(
+                            settings = settings,
+                            access = access,
+                            roles = roles,
+                            info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                            build = About.Build(
+                              version = Info.Version("next"),
+                              gitCommit = None,
+                              commitDate = None,
+                              dirty = About.Build.Dirty(literal = false),
+                              licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                              sourceUrl = Some(source)
+                            ),
+                            schema = schema,
+                            jobs = jobs,
+                            ui = ui,
+                            webBuild = build,
+                            sessions = SessionKey.random(SecureRandom()),
+                            articles = articles,
+                            bookmarks = BookmarkService(
+                              transactor = opened.transactor,
+                              repository = PostgresBookmarkRepository(),
+                              site = BookmarkService.Site(
+                                clock = clock,
+                                ids = Ids(clock, SecureRandom()),
+                                origin = origin.id,
+                                referables = owners.referables
+                              )
+                            ),
+                            notes = NoteService(
+                              transactor = opened.transactor,
+                              repository = PostgresNoteRepository(),
+                              site = NoteService.Site(
+                                clock = clock,
+                                ids = Ids(clock, SecureRandom()),
+                                origin = origin.id,
+                                referables = owners.referables
+                              )
+                            ),
+                            reading = ReadingService(
+                              transactor = opened.transactor,
+                              repository = PostgresReadMarkRepository(),
+                              site = ReadingService.Site(
+                                clock = clock,
+                                ids = Ids(clock, SecureRandom()),
+                                origin = origin.id,
+                                referables = owners.referables,
+                                readables = owners.readables
+                              )
+                            ),
+                            periods =
+                              PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
+                            periodsSources = PeriodsSources(
+                              seedDocument = () =>
+                                Files
+                                  .mount(Location.DataDirectory, dataRoot)
+                                  .flatMap(_.read(periodsConf.seedFile))
+                                  .flatMap(content => document(content.text)),
+                              download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
+                              collections =
+                                periodsConf.periodoCollections.map(id => PeriodsOperations.Collection.lift.carried(id))
+                            ),
+                            periodsBounds =
+                              PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
+                            places = PlaceService(
+                              opened.transactor,
+                              PostgresPlaceRepository(),
+                              PlaceService.Site(modernFrom = placesConf.modernFrom),
+                              referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
+                            ),
+                            gazetteer = GazetteerService(
+                              opened.transactor,
+                              PostgresGazetteerRepository(),
+                              GazetteerService.Site(
+                                placeholderMin = Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
+                                openStartWindowYears =
+                                  Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
+                                pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+                                batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
+                              )
+                            ),
+                            gazetteerFiles = gazetteerFiles,
+                            gazetteerLimits = GazetteerControllers.Limits(
+                              importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
+                              toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                            ),
+                            gazetteerSettings = CatalogueJobs.Settings(
+                              batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
+                              toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
+                              pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
+                            ),
+                            basemap =
+                              BasemapService(basemapStore, HttpBasemapFetch(summon[Http^], basemapGrants), basemapSite),
+                            basemapSite = basemapSite,
                             clock = clock,
-                            ids = Ids(clock, SecureRandom()),
-                            origin = origin.id,
-                            referables = owners.referables
-                          )
-                        ),
-                        notes = NoteService(
-                          transactor = opened.transactor,
-                          repository = PostgresNoteRepository(),
-                          site = NoteService.Site(
-                            clock = clock,
-                            ids = Ids(clock, SecureRandom()),
-                            origin = origin.id,
-                            referables = owners.referables
-                          )
-                        ),
-                        reading = ReadingService(
-                          transactor = opened.transactor,
-                          repository = PostgresReadMarkRepository(),
-                          site = ReadingService.Site(
-                            clock = clock,
-                            ids = Ids(clock, SecureRandom()),
-                            origin = origin.id,
-                            referables = owners.referables,
-                            readables = owners.readables
-                          )
-                        ),
-                        periods =
-                          PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
-                        periodsSources = PeriodsSources(
-                          seedDocument = () =>
-                            Files
-                              .mount(Location.DataDirectory, dataRoot)
-                              .flatMap(_.read(periodsConf.seedFile))
-                              .flatMap(content => document(content.text)),
-                          download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
-                          collections =
-                            periodsConf.periodoCollections.map(id => PeriodsOperations.Collection.lift.carried(id))
-                        ),
-                        periodsBounds =
-                          PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
-                        places = PlaceService(
-                          opened.transactor,
-                          PostgresPlaceRepository(),
-                          PlaceService.Site(modernFrom = placesConf.modernFrom),
-                          referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
-                        ),
-                        gazetteer = GazetteerService(
-                          opened.transactor,
-                          PostgresGazetteerRepository(),
-                          GazetteerService.Site(
-                            placeholderMin = Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
-                            openStartWindowYears =
-                              Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
-                            pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
-                            batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
-                          )
-                        ),
-                        gazetteerFiles = gazetteerFiles,
-                        gazetteerLimits = GazetteerControllers.Limits(
-                          importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
-                          toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
-                        ),
-                        gazetteerSettings = CatalogueJobs.Settings(
-                          batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
-                          toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
-                          pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
-                        ),
-                        clock = clock,
-                        placesLimits = PlacesControllers.Limits(
-                          search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
-                          children = PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
-                          tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
-                          treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
-                          geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
-                          maxPage = maxPage
-                        ),
-                        listLimit = listLimit,
-                        noteLength = noteLength,
-                        mcpLimits = mcpLimits,
-                        sources = sources,
-                        originals = originals,
-                        ingestQueue = worker,
-                        uploadLimit = ingest.limits.uploadBytes,
-                        findings = FindingService(
-                          transactor = opened.transactor,
-                          repository = PostgresFindingRepository(),
-                          sources = sources
-                        ),
-                        citations = CitationService(
-                          transactor = opened.transactor,
-                          repository = PostgresEdgeRepository(),
-                          site = CitationService.Site(
+                            placesLimits = PlacesControllers.Limits(
+                              search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
+                              children = PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
+                              tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
+                              treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
+                              geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
+                              maxPage = maxPage
+                            ),
+                            listLimit = listLimit,
+                            noteLength = noteLength,
+                            mcpLimits = mcpLimits,
                             sources = sources,
-                            articles = Articles.none,
-                            depth = library.graph.depth,
-                            deepest = library.graph.maxDepth
+                            originals = originals,
+                            ingestQueue = worker,
+                            uploadLimit = ingest.limits.uploadBytes,
+                            findings = FindingService(
+                              transactor = opened.transactor,
+                              repository = PostgresFindingRepository(),
+                              sources = sources
+                            ),
+                            citations = CitationService(
+                              transactor = opened.transactor,
+                              repository = PostgresEdgeRepository(),
+                              site = CitationService.Site(
+                                sources = sources,
+                                articles = Articles.none,
+                                depth = library.graph.depth,
+                                deepest = library.graph.maxDepth
+                              )
+                            ),
+                            sourceNotes = NoteYaml(),
+                            doiResolver = shown.doiResolver,
+                            reloading = Reloading(graph, settings, reload.drain),
+                            restarter = stop,
+                            plugins = plugins,
+                            upstreamQuotas = quotas,
+                            upstreamBudgets = budgets,
+                            worklist = worklist,
+                            candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
+                            attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
+                            acquisitionClock = clock,
+                            verdictSettings = verdicts,
+                            acquisitionGeneration = Live.fixed(None),
+                            candidateLimits = candidateLimits,
+                            converterSupervisor = supervisor,
+                            ocrParallelism = ocr.converter.parallelism
                           )
-                        ),
-                        sourceNotes = NoteYaml(),
-                        doiResolver = shown.doiResolver,
-                        reloading = Reloading(graph, settings, reload.drain),
-                        restarter = stop,
-                        plugins = plugins,
-                        upstreamQuotas = quotas,
-                        upstreamBudgets = budgets,
-                        worklist = worklist,
-                        candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
-                        attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
-                        acquisitionClock = clock,
-                        verdictSettings = verdicts,
-                        acquisitionGeneration = Live.fixed(None),
-                        candidateLimits = candidateLimits,
-                        converterSupervisor = supervisor,
-                        ocrParallelism = ocr.converter.parallelism
-                      )
-                      Scope.supervisedWith(composition) {
-                        val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-                        val port = layers.resolved.getInt("histmersion.server.port")
-                        Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-                        composition.startOcr()
-                        Scope.every(database.lockCheck.every)(
-                          held
-                            .check()
-                            .left
-                            .foreach(problems =>
-                              Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                          Scope.supervisedWith(composition) {
+                            val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+                            val port = layers.resolved.getInt("histmersion.server.port")
+                            Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+                            composition.startOcr()
+                            Scope.every(database.lockCheck.every)(
+                              held
+                                .check()
+                                .left
+                                .foreach(problems =>
+                                  Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                                )
                             )
-                        )
-                        Scope.every(java.time.Duration.ofSeconds(1))(
-                          composition.authorizer
-                            .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
-                            .left
-                            .foreach(problems => Logger.root.error(s"a background job failed: ${problems.toString}"))
-                        )
-                        reload.watching match
-                          case Reload.Watching.Off          => ()
-                          case Reload.Watching.On(debounce) =>
-                            Files.mount(Location.UserConfig, root) match
-                              case Left(problems) =>
-                                Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
-                              case Right(watched) =>
-                                Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
-                                  val reloaded = composition.reloading.reload()
-                                  reloaded.result match
-                                    case Reload.Result.Refused(problems) =>
-                                      Logger.root.error(s"the changed settings were not applied: ${problems.toString}")
-                                    case Reload.Result.Unchanged =>
-                                      Logger.root.info(
-                                        s"the settings file changed; nothing applies in place, " +
-                                          s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
-                                      )
-                                    case Reload.Result.Published(rebuilt, _, _) =>
-                                      Logger.root.info(
-                                        s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                          s"rebuilt ${rebuilt.mkString(", ")}"
-                                      )
-                                }
-                        val options = composition.options
-                        val endpoints =
-                          composition.served.toList ++ composition.pages.endpoints ++
-                            WebPage(index, loader, build, composition.authentication).endpoints
-                        val binding = summon[Scope].lendingWith(composition)(
-                          NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
-                            .host(hosts.headOption.getOrElse("127.0.0.1"))
-                            .port(port)
-                            .addEndpoints(endpoints)
-                            .start()
-                        )
-                        val asked = stop.awaited()
-                        Logger.root.info(
-                          s"restarting: exit ${asked.code.toString}, for the service to start the server again"
-                        )
-                        binding.stop()
-                        asked
-                      }
+                            Scope.every(java.time.Duration.ofSeconds(1))(
+                              composition.authorizer
+                                .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+                                .left
+                                .foreach(problems =>
+                                  Logger.root.error(s"a background job failed: ${problems.toString}")
+                                )
+                            )
+                            Scope.every(java.time.Duration.ofSeconds(1))(
+                              composition.authorizer
+                                .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
+                                .left
+                                .foreach(problems => Logger.root.error(s"a basemap job failed: ${problems.toString}"))
+                            )
+                            reload.watching match
+                              case Reload.Watching.Off          => ()
+                              case Reload.Watching.On(debounce) =>
+                                Files.mount(Location.UserConfig, root) match
+                                  case Left(problems) =>
+                                    Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
+                                  case Right(watched) =>
+                                    Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                                      val reloaded = composition.reloading.reload()
+                                      reloaded.result match
+                                        case Reload.Result.Refused(problems) =>
+                                          Logger.root.error(
+                                            s"the changed settings were not applied: ${problems.toString}"
+                                          )
+                                        case Reload.Result.Unchanged =>
+                                          Logger.root.info(
+                                            s"the settings file changed; nothing applies in place, " +
+                                              s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                                          )
+                                        case Reload.Result.Published(rebuilt, _, _) =>
+                                          Logger.root.info(
+                                            s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                              s"rebuilt ${rebuilt.mkString(", ")}"
+                                          )
+                                    }
+                            val options = composition.options
+                            val endpoints =
+                              composition.served.toList ++ composition.pages.endpoints ++
+                                WebPage(index, loader, build, composition.authentication).endpoints
+                            val binding = summon[Scope].lendingWith(composition)(
+                              NettySyncServer(
+                                options,
+                                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                              )
+                                .host(hosts.headOption.getOrElse("127.0.0.1"))
+                                .port(port)
+                                .addEndpoints(endpoints)
+                                .start()
+                            )
+                            val asked = stop.awaited()
+                            Logger.root.info(
+                              s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                            )
+                            binding.stop()
+                            asked
+                          }
+                        }
                     }
             }
       }
