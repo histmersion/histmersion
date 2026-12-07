@@ -13,6 +13,7 @@ enum PartKind(val id: String) {
   case Verified extends PartKind("verified")
   case Kernel extends PartKind("kernel")
   case Boundary extends PartKind("boundary")
+  case Format extends PartKind("format")
   case Runtime extends PartKind("runtime")
   case Client extends PartKind("client")
   case PluginApi extends PartKind("plugin-api")
@@ -454,6 +455,14 @@ object Architecture {
           "boundary-faults",
           Boundary,
           Seq("com.histmersion.kernel.boundary.faults"),
+          Seq("newtype", "domain-kernel"),
+          Seq.empty,
+          Seq(L.scala, L.iron, L.optics)
+        ),
+        single(
+          "boundary-raster",
+          Format,
+          Seq("com.histmersion.kernel.boundary.raster"),
           Seq("newtype", "domain-kernel"),
           Seq.empty,
           Seq(L.scala, L.iron, L.optics)

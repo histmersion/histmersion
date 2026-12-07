@@ -213,6 +213,17 @@ final class RulesSuite extends munit.FunSuite:
     refuses(Rule.Const, infra, file(header + "object A:\n  def home(): String = \"https://example.org\"\n"))
     admits(infra, Map("src/test/scala/A.scala" -> (header + "object A:\n  def port(): Int = 8080\n")))
 
+  test("E-CONST: only the format kind admits binary format constants, with other rules active"):
+    val format = Placement("boundary-raster", "format", List("com.histmersion.kernel.boundary.raster"))
+    val boundaryHeader = "package com.histmersion.kernel.boundary.raster\n\n"
+    val source = file(boundaryHeader + "final class A:\n  def number(): Int = 8080\n")
+    admits(format, source)
+    refuses(Rule.Const, format.copy(part = "boundary"), source)
+    refuses(Rule.Const, format.copy(part = "infra"), source)
+    for literal <- List("4096", "0x1e35a7bd", "33550", "33922", "34735", "42113") do
+      admits(format, file(boundaryHeader + s"final class A:\n  def number(): Int = $literal\n"))
+    refuses(Rule.Mutable, format, file(boundaryHeader + "final class A:\n  var number: Int = 1\n"))
+
   test("E-STYLE: a colour literal in the page's code"):
     val page = Placement("web", "client", List("com.histmersion.web"))
     val pageHeader = "package com.histmersion.web.shell\n\n"

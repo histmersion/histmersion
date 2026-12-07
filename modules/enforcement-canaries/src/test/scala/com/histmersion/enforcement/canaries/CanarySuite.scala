@@ -67,6 +67,7 @@ final class CanarySuite extends FunSuite:
     Set(
       "LibraryExpansion",
       "MacroExpansion",
+      "FormatConstant",
       "NewtypeFromLiteral",
       "TransactionInUtilDatabase",
       "GrantMintedByOperations",

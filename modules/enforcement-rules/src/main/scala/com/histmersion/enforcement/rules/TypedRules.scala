@@ -234,7 +234,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
         error(Rule.Const, s"$number is a constant in code: a port, limit or size belongs in reference.conf", position)
 
   private def constantsBanned: Boolean =
-    !testSources && !placement.isPart("config", "verified")
+    !testSources && !placement.isPart("config", "verified", "format")
 
   private def call(apply: Apply)(using Context): Unit =
     ArgumentRules.check(apply)

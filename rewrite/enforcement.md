@@ -146,6 +146,13 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 
 ### 5.1 Structure and layers
 
+`Architecture.scala` declares the part kinds: `model`, `infra`, `wire`, `surface`, `config`, `verified`, `kernel`,
+`boundary`, `format`, `runtime`, `client`, `plugin-api`, `upstream`, `plugin`, `plugin-testkit`, `plugin-fixture`,
+`plugin-resolver`, `compiler-plugin`, `tool` and `third-party`. The `format` kind is a boundary for binary file
+formats only (owner decision 2026-12-07): its first part, `boundary-raster`, is reserved for WebP, GeoTIFF and MVT
+codecs. It depends only on `newtype` and `domain-kernel`, with the model-level Scala, Iron and optics libraries;
+capture checking, separation checking and every rule other than E-CONST remain enabled.
+
 | rule | source | mechanism | class | current check |
 |---|---|---|---|---|
 | A domain sees only lower areas; clients never see model/infra/surface; plugins never see the app | AGENTS.md module boundaries, rule 10 table, G12, G24, G25, G87 | M-GRAPH: edges generated, hand edges a load error (E-GRAPH) | compile | Direction, Layer, module-deps, G87 |
@@ -250,7 +257,7 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 |---|---|---|---|---|
 | No globals: environment, properties, clock, default locale, working directory | rule 12, G15 | M-RULES E-GLOBAL (`System.getenv`, `sys.env`, `sys.props`, `System.getProperty`, `user.home`/`user.dir`, `currentTimeMillis`, `.now()`, `Clock.system*`, `toLowerCase`/`toUpperCase`/`format` without a `Locale`) outside the entry points | compile | Global |
 | No side effects in object initialisers | AGENTS.md | M-RULES E-INIT (a `val` in a top-level object whose right side is not a literal, a pure constructor call or a function) + `-Wsafe-init` | compile | — |
-| No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (a written integer literal > 1024 or URL literal outside the config parts, the verified parts — whose bounds are proved constants — and tests; every macro or inline expansion is excluded by §1, regardless of its producer: canaries `admitted/LibraryExpansion` and `admitted/MacroExpansion`) | compile | the reference.conf grep test |
+| No constants in code: ports, URLs, limits | AGENTS.md | M-RULES E-CONST (a written integer literal > 1024 or URL literal outside the config parts, the verified parts — whose bounds are proved constants — the binary file-format parts of kind `format`, and tests; the kind is declared in `Architecture.scala`, never inferred from a path or annotation: `compile/E-CONST` still refuses 8080 in an ordinary part and `admitted/FormatConstant` admits the same literal in `boundary-raster`; every macro or inline expansion is excluded by §1, regardless of its producer: canaries `admitted/LibraryExpansion` and `admitted/MacroExpansion`) | compile | the reference.conf grep test |
 | Threads only in `util.runtime`; resources lent in brackets; mutable state confined | G80–G82 | M-RULES E-THREAD (also: `ox.` named outside `util.runtime`), E-CLOSEABLE (a public method returning `AutoCloseable` outside `util.runtime`), E-MUTABLE (`var` outside a method body, `@volatile`, `synchronized`) + M-CAPTURE (§5.8) | compile | — |
 | No I/O in domain code | AGENTS.md "core: no side effects", owner 2026-12-04 | M-GRAPH (model parts do not see infra) + M-RULES E-IO (a parameter, field or `using` clause of an `Io` capability type in a model or surface part) + E-PURE (a function-typed parameter of a model part's public method written with the impure `=>` instead of `->` or `->{…}`) + M-CAPTURE | compile | — |
 | Files only through `util.storage`; processes only through `util.process`; HTTP only through `util.http` | G23, G39, rule 10 | M-RULES E-FS, E-PROC, E-NET by reference to the JDK types, per area/part (the tool projects, which run the canaries and the architecture tests, may read files and start processes) | compile | FileSystem, Process |

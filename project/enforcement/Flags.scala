@@ -31,7 +31,7 @@ object SeparationChecking {
 
   def enabled(part: Part): Boolean = part.kind match {
     case PartKind.Kernel | PartKind.Model | PartKind.Infra | PartKind.Wire | PartKind.Surface | PartKind.Config |
-        PartKind.Verified | PartKind.Boundary | PartKind.Runtime | PartKind.Client =>
+        PartKind.Verified | PartKind.Boundary | PartKind.Format | PartKind.Runtime | PartKind.Client =>
       !deferred.contains(part.id)
     case _ => false
   }
