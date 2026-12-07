@@ -627,8 +627,8 @@ object Architecture {
         PluginApi,
         Seq("com.histmersion.plugin.api"),
         Seq("newtype"),
-        Seq(L.iron),
-        pluginAllowed,
+        Seq(L.iron) ++ upstreamJson,
+        pluginAllowed ++ upstreamJson,
         captureChecked = false
       )
     ) ++ upstreamServices.map { service =>
