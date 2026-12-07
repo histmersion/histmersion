@@ -1,10 +1,12 @@
 package com.histmersion.domain.catalogue.places
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.util.database.Sql.rows
 
 final class PostgresPlaceRepository extends PlaceService.Repository:
   def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
@@ -45,6 +47,46 @@ final class PostgresPlaceRepository extends PlaceService.Repository:
 
   def aliasOf(id: Place.Id)(using ReadTx): Option[Place.Id] =
     PlaceQueries.aliasOf(id)
+
+  def labelOf(id: Place.Id)(using ReadTx): Option[Place.Label] =
+    sql"SELECT label FROM places WHERE id = $id".query[Place.Label].rows.toOption.flatMap(_.headOption)
+
+  def linkedFindings(id: Place.Id)(using ReadTx): Either[Problems, Vector[String]] =
+    PlaceWriteQueries.linkedFindings(id)
+
+  def summaryOf(id: Place.Id)(using ReadTx): Either[Problems, Option[Place.Summary]] =
+    PlaceWriteQueries.summaryOf(id)
+
+  def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary] =
+    PlaceWriteQueries.addPlace(in)
+
+  def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+      WriteTx
+  ): Either[Problems, Place.NameChanged] =
+    PlaceWriteQueries.addName(id = id, name = name, lang = lang)
+
+  def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+      WriteTx
+  ): Either[Problems, Place.NameChanged] =
+    PlaceWriteQueries.removeName(id = id, name = name, lang = lang)
+
+  def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+      WriteTx
+  )(using Creator): Either[Problems, Place.OverrideChanged] =
+    PlaceWriteQueries.setOverride(id, edit)
+
+  def merge(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Place.Gone] =
+    PlaceWriteQueries.merge(from = from, into = into)
+
+  def remove(
+      id: Place.Id,
+      reason: Option[Place.Override.Reason],
+      referred: Vector[(Referrer.Label, Place.Problem.Reference)]
+  )(using WriteTx): Either[Problems, Place.Gone] =
+    PlaceWriteQueries.remove(id, reason, referred)
+
+  def rename(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Unit] =
+    PlaceWriteQueries.rename(from = from, to = to)
 
 object PostgresPlaceRepository:
   private[places] def startCol = sql"CASE WHEN p.start_unknown THEN NULL ELSE lower(p.period) END"

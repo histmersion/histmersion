@@ -240,6 +240,106 @@ object ServerAnswers:
         WireProblem.Case("NotAYear"),
         ServerAnswers.text(s"the ${bound.shown} bound is no historical year: ${reason.shown}")
       )
+    case Place.Problem.MissingField(field) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("MissingField"),
+        ServerAnswers.text(s"missing field: ${field.shown}")
+      )
+    case Place.Problem.UnknownKind(raw, known) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("UnknownKind"),
+        ServerAnswers.text(s"${raw.shown}: unknown kind (one of: ${known.map(_.shown).mkString(", ")})")
+      )
+    case Place.Problem.MalformedId(raw) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("MalformedId"),
+        ServerAnswers.text(
+          s"${raw.shown}: not a place id (lowercase letters, digits, '_', '.', '-', starting with a letter or digit)"
+        )
+      )
+    case Place.Problem.PointOutOfRange(lat, lon) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("PointOutOfRange"),
+        ServerAnswers.text(
+          s"the point (${lat.shown}, ${lon.shown}) is out of range: lat in [-90, 90], lon in [-180, 180]"
+        )
+      )
+    case Place.Problem.InvertedPeriod(start, end) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("InvertedPeriod"),
+        ServerAnswers.text(s"the period starts at ${start.shown} but ends at ${end.shown}")
+      )
+    case Place.Problem.Claimed(id, clash) =>
+      val why = clash match
+        case Place.Problem.Clash.Taken           => "a place already has it"
+        case Place.Problem.Clash.Removed         => "a place was removed under it"
+        case Place.Problem.Clash.OldKeyOf(owner) => s"it is an old id of `${owner.shown}`"
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("Claimed"),
+        ServerAnswers.text(s"the id `${id.shown}` is claimed: $why")
+      )
+    case Place.Problem.AlreadyExists(id) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("AlreadyExists"),
+        ServerAnswers.text(s"a place already has the id `${id.shown}`")
+      )
+    case Place.Problem.Aliased(id, aliasOf) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("Aliased"),
+        ServerAnswers.text(s"`${id.shown}` is an old id of `${aliasOf.shown}`")
+      )
+    case Place.Problem.MissingName(id, label, name, lang, langs) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("MissingName"),
+        ServerAnswers.text(
+          s"`${label.shown}` (`${id.shown}`) has no name `${name.shown}` (${lang.shown})" +
+            (if langs.isEmpty then "" else s"; it has it in: ${langs.map(_.shown).mkString(", ")}")
+        )
+      )
+    case Place.Problem.NameByHand(name, id, label) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("NameByHand"),
+        ServerAnswers.text(
+          s"`${name.shown}` on `${label.shown}` (`${id.shown}`) came from an import, not from a hand: no hand removes it"
+        )
+      )
+    case Place.Problem.PointOnly(id, label) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("PointOnly"),
+        ServerAnswers.text(s"`${label.shown}` (`${id.shown}`) has a shape, and a point override replaces only a point")
+      )
+    case Place.Problem.Referred(id, label, refs) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("Referred"),
+        ServerAnswers.text(
+          s"`${label.shown}` (`${id.shown}`) is still referred to by " +
+            refs.map(r => s"${r.what.shown} (${r.count.shown})").mkString(", ")
+        )
+      )
+    case Place.Problem.NoOverride(id, label) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("NoOverride"),
+        ServerAnswers.text(s"`${label.shown}` (`${id.shown}`) has no override set by hand")
+      )
+    case Place.Problem.Inconsistent(fields) =>
+      entry(
+        WireProblem.Group("place"),
+        WireProblem.Case("Inconsistent"),
+        ServerAnswers.text(s"inconsistent: ${fields.map(_.shown).mkString(", ")}")
+      )
 
   private def cataloguePeriod(problem: HistoricalPeriod.Problem): WireProblem = problem match
     case HistoricalPeriod.Problem.Missing(id) =>

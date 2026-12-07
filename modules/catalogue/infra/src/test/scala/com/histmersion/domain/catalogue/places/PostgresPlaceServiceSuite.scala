@@ -30,6 +30,13 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
         val _ =
           sql"INSERT INTO place_relations (child_id, parent_id, kind, period) VALUES ($hillId, $landId, 'part_of', '(,)')".update.written
         val _ = sql"INSERT INTO place_aliases (alias, place_id) VALUES ($oldHillId, $hillId)".update.written
+        val _ = sql"INSERT INTO place_aliases (alias, place_id) VALUES ($takenId, $landId)".update.written
+        val _ =
+          sql"INSERT INTO place_removals (id, label, reason) VALUES ($goneId, 'Zzgone', 'a test removal')".update.written
+        val dupGeom = """{"type":"Point","coordinates":[37.21,38.11]}"""
+        val _ =
+          sql"""INSERT INTO places (id, label, kind, geom, period, dataset, creator)
+                VALUES ($dupId, 'Zzduplicate', 'site', ST_SetSRID(ST_GeomFromGeoJSON($dupGeom), 4326), '[-1500,-1299)'::int8range, 'local', '{"kind": "unattributed", "surface": "rest"}')""".update.written
         val _ = sql"""INSERT INTO place_footprints (id, place_id, role, geom, period, certainty)
                     VALUES (101, $hillId, 'extent', ST_SetSRID(ST_GeomFromGeoJSON($hillGeom), 4326), '[-1650,-1179)'::int8range, 'approximate')""".update.written
         val _ =
@@ -55,7 +62,7 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
     )
     val _ = seeded.getOrElse(fail("seeding failed"))
 
-  protected def withService[A](use: PlaceService => A): A =
+  protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
     TestDatabase.scratch("catalogue_places") { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -64,7 +71,8 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
           PlaceService(
             transactor = database.transactor,
             repository = PostgresPlaceRepository(),
-            site = PlaceService.Site(modernFrom = Year(1500L))
+            site = PlaceService.Site(modernFrom = Year(1500L)),
+            referrers = referrers
           )
         )
       }

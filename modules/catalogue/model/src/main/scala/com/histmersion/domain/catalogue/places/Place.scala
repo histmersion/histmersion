@@ -38,6 +38,8 @@ object Place:
     private[places] def lifted(raw: String): Kind = carry(raw)
     private[places] def rawOf(value: Kind.T): String = unwrap(value)
 
+    private[places] def known: Vector[String] = Vector("region", "polity", "site", "feature", "people")
+
   type Geometry = Geometry.T
   object Geometry extends Newtype[String, Pure]:
     private[places] def lifted(raw: String): Geometry = carry(raw)
@@ -487,6 +489,106 @@ object Place:
 
   final case class Geo(kind: Option[Kind], time: Geo.Time, limit: Option[Geo.Limit])
 
+  final case class Point(lat: Lat, lon: Lon)
+
+  final case class Add(
+      id: Id,
+      label: Label,
+      kind: Kind,
+      point: Point,
+      source: Source,
+      names: Vector[Name.Value],
+      lang: Name.Lang,
+      period: Option[Period]
+  )
+
+  final case class NameChanged(
+      placeId: Id,
+      label: Label,
+      name: Name.Value,
+      lang: Name.Lang,
+      added: NameChanged.Added,
+      changed: NameChanged.Changed,
+      wasImported: NameChanged.WasImported
+  )
+
+  object NameChanged:
+    enum Added derives CanEqual:
+      case Added, Kept
+
+    enum Changed derives CanEqual:
+      case Changed, Unchanged
+
+    enum WasImported derives CanEqual:
+      case Imported, Local
+
+  sealed trait OverrideEdit derives CanEqual
+
+  object OverrideEdit:
+    final case class Put(
+        kind: Option[Kind],
+        period: Option[(Option[Year], Option[Year])],
+        reason: Option[Override.Reason],
+        point: Option[Point]
+    ) extends OverrideEdit
+
+    case object Reset extends OverrideEdit
+
+  final case class OverrideChanged(
+      placeId: Id,
+      label: Label,
+      reset: OverrideChanged.Reset,
+      kindBefore: Kind,
+      kindAfter: Kind,
+      periodBefore: Option[Period],
+      periodAfter: Option[Period],
+      findingsBefore: OverrideChanged.Count,
+      findingsAfter: OverrideChanged.Count,
+      unlocated: OverrideChanged.Count,
+      latBefore: Option[Lat],
+      lonBefore: Option[Lon],
+      latAfter: Option[Lat],
+      lonAfter: Option[Lon]
+  )
+
+  object OverrideChanged:
+    enum Reset derives CanEqual:
+      case Reset, Set
+
+    type Count = Count.T
+    object Count extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Count = carry(raw)
+      private[places] def rawOf(value: Count.T): Int = unwrap(value)
+
+  final case class Gone(
+      placeId: Id,
+      label: Label,
+      into: Option[Id],
+      intoLabel: Option[Label],
+      findingsBefore: Gone.Count,
+      findingsAfter: Gone.Count,
+      unlocated: Gone.Count
+  )
+
+  object Gone:
+    type Count = Count.T
+    object Count extends Newtype[Int, Pure]:
+      private[places] def lifted(raw: Int): Count = carry(raw)
+      private[places] def rawOf(value: Count.T): Int = unwrap(value)
+
+  final case class Renamed(entity: Renamed.Entity, from: Id, to: Id, rewritten: Vector[Renamed.Rewritten])
+
+  object Renamed:
+    type Entity = Entity.T
+    object Entity extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Entity = carry(raw)
+      private[places] def rawOf(value: Entity.T): String = unwrap(value)
+
+    type Rewritten = Rewritten.T
+    object Rewritten extends Newtype[String, Pure]:
+      private[places] def lifted(raw: String): Rewritten = carry(raw)
+      private[places] def rawOf(value: Rewritten.T): String = unwrap(value)
+
   object Geo:
     type Limit = Limit.T
     object Limit extends Newtype[Int, Pure]:
@@ -564,11 +666,57 @@ object Place:
     case Missing(id: Id)
     case UnknownPick(raw: Malformed, known: Vector[Malformed])
     case NotAYear(bound: Malformed, reason: Malformed)
+    case MissingField(field: Malformed)
+    case UnknownKind(raw: Malformed, known: Vector[Malformed])
+    case MalformedId(raw: Malformed)
+    case PointOutOfRange(lat: Lat, lon: Lon)
+    case InvertedPeriod(start: Year, end: Year)
+    case Claimed(id: Id, clash: Problem.Clash)
+    case AlreadyExists(id: Id)
+    case Aliased(id: Id, aliasOf: Id)
+    case MissingName(id: Id, label: Label, name: Name.Value, lang: Name.Lang, langs: Vector[Name.Lang])
+    case NameByHand(name: Name.Value, id: Id, label: Label)
+    case PointOnly(id: Id, label: Label)
+    case Referred(id: Id, label: Label, refs: Vector[Problem.Reference])
+    case NoOverride(id: Id, label: Label)
+    case Inconsistent(fields: Vector[Malformed])
 
     def outcome: Outcome = this match
-      case Missing(_)        => Outcome.NotFound
-      case UnknownPick(_, _) => Outcome.Usage
-      case NotAYear(_, _)    => Outcome.Usage
+      case Missing(_)                 => Outcome.NotFound
+      case MissingName(_, _, _, _, _) => Outcome.NotFound
+      case NoOverride(_, _)           => Outcome.NotFound
+      case Claimed(_, _)              => Outcome.Conflict
+      case AlreadyExists(_)           => Outcome.Conflict
+      case Aliased(_, _)              => Outcome.Conflict
+      case Referred(_, _, _)          => Outcome.Conflict
+      case UnknownPick(_, _)          => Outcome.Usage
+      case NotAYear(_, _)             => Outcome.Usage
+      case MissingField(_)            => Outcome.Usage
+      case UnknownKind(_, _)          => Outcome.Usage
+      case MalformedId(_)             => Outcome.Usage
+      case PointOutOfRange(_, _)      => Outcome.Usage
+      case InvertedPeriod(_, _)       => Outcome.Usage
+      case NameByHand(_, _, _)        => Outcome.Usage
+      case PointOnly(_, _)            => Outcome.Usage
+      case Inconsistent(_)            => Outcome.Usage
+
+  object Problem:
+    enum Clash derives CanEqual:
+      case Taken, Removed
+      case OldKeyOf(owner: Malformed)
+
+    final case class Reference(what: Reference.What, count: Reference.Count)
+
+    object Reference:
+      type What = What.T
+      object What extends Newtype[String, Pure]:
+        private[places] def lifted(raw: String): What = carry(raw)
+        private[places] def rawOf(value: What.T): String = unwrap(value)
+
+      type Count = Count.T
+      object Count extends Newtype[Int, Pure]:
+        private[places] def lifted(raw: Int): Count = carry(raw)
+        private[places] def rawOf(value: Count.T): Int = unwrap(value)
 
   enum Provenance derives CanEqual:
     case Curated, Imported

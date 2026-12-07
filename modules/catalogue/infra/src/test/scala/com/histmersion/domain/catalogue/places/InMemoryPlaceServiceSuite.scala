@@ -1,5 +1,6 @@
 package com.histmersion.domain.catalogue.places
 
+import com.histmersion.domain.kernel.time.Year
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
@@ -15,14 +16,24 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
       importSource = None
     )
 
-  protected def withService[A](use: PlaceService => A): A =
+  protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
     val landGeom = """{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""
     val hillGeom = """{"type":"Point","coordinates":[34.6,40]}"""
     val land = place(id = landId, label = "Zzland", kind = "region", geom = landGeom, period = landPeriod)
     val hill = place(id = hillId, label = "Zzhill", kind = "site", geom = hillGeom, period = hillPeriod)
     val state = AtomicReference(
       CatalogueState(
-        places = Map(landId -> land, hillId -> hill),
+        places = Map(
+          landId -> land,
+          hillId -> hill,
+          dupId -> place(
+            id = dupId,
+            label = "Zzduplicate",
+            kind = "site",
+            geom = """{"type":"Point","coordinates":[37.21,38.11]}""",
+            period = Place.Period(start = Some(Year(-1500L)), end = Some(Year(-1300L)))
+          )
+        ),
         names = Vector(
           Place.Name(
             placeId = landId,
@@ -113,9 +124,12 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
             sourceGeom = None
           )
         ),
-        aliases = Map(Place.Alias.Alias.lifted("zz_old_hill") -> hillId),
-        removals = Set.empty,
-        findingCounts = Map(hillId -> 1),
+        aliases = Map(
+          Place.Alias.Alias.lifted("zz_old_hill") -> hillId,
+          Place.Alias.Alias.lifted("zz_taken") -> landId
+        ),
+        removals = Set(goneId),
+        placements = Map("zzf1" -> hillId),
         types = Vector(
           Place.Type(
             placeId = hillId,
@@ -144,4 +158,4 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         )
       )
     )
-    use(PlaceService.InMemory(state))
+    use(PlaceService.InMemory(state, referrers))

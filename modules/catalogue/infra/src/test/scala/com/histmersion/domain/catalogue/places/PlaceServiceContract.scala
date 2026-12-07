@@ -1,5 +1,6 @@
 package com.histmersion.domain.catalogue.places
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
@@ -7,12 +8,19 @@ import com.histmersion.domain.kernel.time.Year
 import munit.FunSuite
 
 abstract class PlaceServiceContract extends FunSuite:
-  protected def withService[A](use: PlaceService => A): A
+  protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A
 
   protected val landId: Place.Id = Place.Id.lifted("zz_land")
   protected val hillId: Place.Id = Place.Id.lifted("zz_hill")
   protected val oldHillId: Place.Id = Place.Id.lifted("zz_old_hill")
   protected val noneId: Place.Id = Place.Id.lifted("zz_none")
+  protected val dupId: Place.Id = Place.Id.lifted("zz_dup")
+  protected val goneId: Place.Id = Place.Id.lifted("zz_gone")
+  protected val takenId: Place.Id = Place.Id.lifted("zz_taken")
+  protected val campId: Place.Id = Place.Id.lifted("zz_camp")
+
+  private val web: Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
+  private val reason: Place.Override.Reason = Place.Override.Reason.lifted("a test reason")
 
   protected val landPeriod: Place.Period = Place.Period(start = Some(Year(-2000L)), end = Some(Year(-1000L)))
   protected val hillPeriod: Place.Period = Place.Period(start = Some(Year(-1650L)), end = Some(Year(-1180L)))
@@ -34,7 +42,7 @@ abstract class PlaceServiceContract extends FunSuite:
   test("search lists the gazetteer by findings, then label; q narrows by name and label; asOf filters by period"):
     withService { places =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      assertEquals(ids(places.search(search())), Right(Vector(hillId, landId)))
+      assertEquals(ids(places.search(search())), Right(Vector(hillId, landId, dupId)))
       assertEquals(ids(places.search(search(text = Some("Zzhill")))), Right(Vector(hillId)))
       assertEquals(
         places
@@ -43,7 +51,7 @@ abstract class PlaceServiceContract extends FunSuite:
         Right(Some("Zzhill"))
       )
       assertEquals(ids(places.search(search(text = Some("zz")))), Right(Vector.empty))
-      assertEquals(ids(places.search(search(asOf = Some(Year(-1300L))))), Right(Vector(hillId, landId)))
+      assertEquals(ids(places.search(search(asOf = Some(Year(-1300L))))), Right(Vector(hillId, landId, dupId)))
       assertEquals(ids(places.search(search(asOf = Some(Year(-900L))))), Right(Vector.empty))
       assertEquals(ids(places.search(search(limit = Some(1)))), Right(Vector(hillId)))
       assertEquals(
@@ -183,7 +191,7 @@ abstract class PlaceServiceContract extends FunSuite:
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       def features(geo: Either[Problems, PlaceService.GeoJson]): Either[Problems, Int] =
         geo.map(text => PlaceService.GeoJson.rawOf(text).split("\"type\":\"Feature\",\"properties\"").length - 1)
-      assertEquals(features(places.geo(Place.Geo(kind = None, time = Place.Geo.Time.Always, limit = None))), Right(2))
+      assertEquals(features(places.geo(Place.Geo(kind = None, time = Place.Geo.Time.Always, limit = None))), Right(3))
       assertEquals(
         features(
           places.geo(Place.Geo(kind = None, time = Place.Geo.Time.Always, limit = Some(Place.Geo.Limit.lifted(1))))
@@ -217,3 +225,422 @@ abstract class PlaceServiceContract extends FunSuite:
         "geo at the window's earliest edge carries the site"
       )
     }
+
+  test("add creates a local place with its names, period and extent; claimed ids are refused"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val added = places.add(
+        Place.Add(
+          id = campId,
+          label = Place.Label.lifted("Zzcamp"),
+          kind = Place.Kind.lifted("site"),
+          point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
+          source = Place.Source.lifted("a survey map"),
+          names = Vector(Place.Name.Value.lifted("Zzlager")),
+          lang = Place.Name.Lang.lifted("de"),
+          period = Some(Place.Period(start = Some(Year(-1350L)), end = Some(Year(-1250L))))
+        )
+      )
+      assertEquals(
+        added.map(a => (a.id, a.label, Place.Kind.rawOf(a.kind), Place.Summary.Names.rawOf(a.names))),
+        Right((campId, Place.Label.lifted("Zzcamp"), "site", "Zzcamp, Zzlager"))
+      )
+      assertEquals(added.map(a => (a.periodStart, a.periodEnd)), Right((Some(Year(-1350L)), Some(Year(-1250L)))))
+      assertEquals(places.get(campId, None).map(_.place.id), Right(campId))
+      assertEquals(
+        places.footprints(campId, None).map(_.map(f => Place.Footprint.Role.rawOf(f.role))),
+        Right(Vector("extent"))
+      )
+      val taken = places.add(
+        Place.Add(
+          id = hillId,
+          label = Place.Label.lifted("Zzcamp"),
+          kind = Place.Kind.lifted("site"),
+          point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
+          source = Place.Source.lifted("a survey map"),
+          names = Vector.empty,
+          lang = Place.Name.Lang.lifted(""),
+          period = None
+        )
+      )
+      assertEquals(
+        taken.left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Claimed(hillId, Place.Problem.Clash.Taken)))
+      )
+      val removed = places.add(
+        Place.Add(
+          id = goneId,
+          label = Place.Label.lifted("Zzgone"),
+          kind = Place.Kind.lifted("site"),
+          point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
+          source = Place.Source.lifted("a survey map"),
+          names = Vector.empty,
+          lang = Place.Name.Lang.lifted(""),
+          period = None
+        )
+      )
+      assertEquals(
+        removed.left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Claimed(goneId, Place.Problem.Clash.Removed)))
+      )
+      val oldKey = places.add(
+        Place.Add(
+          id = oldHillId,
+          label = Place.Label.lifted("Zzold"),
+          kind = Place.Kind.lifted("site"),
+          point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
+          source = Place.Source.lifted("a survey map"),
+          names = Vector.empty,
+          lang = Place.Name.Lang.lifted(""),
+          period = None
+        )
+      )
+      assertEquals(
+        oldKey.left.toOption.map(_.toVector),
+        Some(
+          Vector(
+            Place.Problem.Claimed(
+              oldHillId,
+              Place.Problem.Clash.OldKeyOf(owner = Place.Malformed.lifted("zz_hill"))
+            )
+          )
+        )
+      )
+    }
+
+  test("name add upserts a manual name, remove deletes only hand-added names"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val en = Place.Name.Lang.lifted("en")
+      val added = places.addName(hillId, Place.Name.Value.lifted("Zzhill Camp"), en)
+      assertEquals(
+        added.map(a => (a.added, a.changed, a.wasImported)),
+        Right(
+          (Place.NameChanged.Added.Added, Place.NameChanged.Changed.Changed, Place.NameChanged.WasImported.Local)
+        )
+      )
+      val again = places.addName(hillId, Place.Name.Value.lifted("Zzhill Camp"), en)
+      assertEquals(
+        again.map(a => (a.added, a.changed, a.wasImported)),
+        Right(
+          (
+            Place.NameChanged.Added.Added,
+            Place.NameChanged.Changed.Unchanged,
+            Place.NameChanged.WasImported.Local
+          )
+        )
+      )
+      val imported = places.addName(hillId, Place.Name.Value.lifted("Zzhill"), en)
+      assertEquals(
+        imported.map(a => (a.changed, a.wasImported)),
+        Right((Place.NameChanged.Changed.Changed, Place.NameChanged.WasImported.Imported))
+      )
+      val removed = places.removeName(hillId, Place.Name.Value.lifted("Zzhill Höyük"), Place.Name.Lang.lifted("tr"))
+      assertEquals(
+        removed.map(a => (a.added, a.changed, a.wasImported)),
+        Right(
+          (Place.NameChanged.Added.Kept, Place.NameChanged.Changed.Changed, Place.NameChanged.WasImported.Local)
+        )
+      )
+      assertEquals(
+        places.manualNames(Some(hillId)).map(_.map(n => Place.Name.Value.rawOf(n.name))),
+        Right(Vector("Zzhill", "Zzhill Camp"))
+      )
+      val byHand = places.removeName(landId, Place.Name.Value.lifted("Zzland"), en)
+      assertEquals(
+        byHand.left.toOption.map(_.toVector),
+        Some(
+          Vector(
+            Place.Problem.NameByHand(
+              name = Place.Name.Value.lifted("Zzland"),
+              id = landId,
+              label = Place.Label.lifted("Zzland")
+            )
+          )
+        )
+      )
+      val missingName = places.removeName(hillId, Place.Name.Value.lifted("Nope"), en)
+      assertEquals(
+        missingName.left.toOption.map(_.toVector.head),
+        Some(
+          Place.Problem.MissingName(
+            id = hillId,
+            label = Place.Label.lifted("Zzhill"),
+            name = Place.Name.Value.lifted("Nope"),
+            lang = en,
+            langs = Vector.empty
+          )
+        )
+      )
+      val missing = places.removeName(noneId, Place.Name.Value.lifted("Nope"), en)
+      assertEquals(missing.left.toOption.map(_.toVector), Some(Vector(Place.Problem.Missing(noneId))))
+    }
+
+  test("overrides set and merge per bound, a point replaces only a point, reset restores the source"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val pointOnly = places.setOverride(
+        landId,
+        Place.OverrideEdit.Put(
+          kind = None,
+          period = None,
+          reason = None,
+          point = Some(Place.Point(lat = Place.Lat.lifted(39.0), lon = Place.Lon.lifted(35.0)))
+        )
+      )
+      assertEquals(
+        pointOnly.left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.PointOnly(id = landId, label = Place.Label.lifted("Zzland"))))
+      )
+      val set = places.setOverride(
+        hillId,
+        Place.OverrideEdit.Put(
+          kind = Some(Place.Kind.lifted("polity")),
+          period = Some((Some(Year(-1500L)), Some(Year(-1100L)))),
+          reason = Some(reason),
+          point = None
+        )
+      )
+      assertEquals(
+        set.map(o =>
+          (o.reset, Place.Kind.rawOf(o.kindBefore), Place.Kind.rawOf(o.kindAfter), o.periodBefore, o.periodAfter)
+        ),
+        Right(
+          (
+            Place.OverrideChanged.Reset.Set,
+            "site",
+            "polity",
+            Some(hillPeriod),
+            Some(Place.Period(start = Some(Year(-1500L)), end = Some(Year(-1100L))))
+          )
+        )
+      )
+      assertEquals(
+        set.map(o =>
+          (
+            Place.OverrideChanged.Count.rawOf(o.findingsBefore),
+            Place.OverrideChanged.Count.rawOf(o.findingsAfter),
+            Place.OverrideChanged.Count.rawOf(o.unlocated)
+          )
+        ),
+        Right((1, 1, 0))
+      )
+      val merged = places.setOverride(
+        hillId,
+        Place.OverrideEdit.Put(
+          kind = None,
+          period = Some((Some(Year(-1400L)), None)),
+          reason = None,
+          point = None
+        )
+      )
+      assertEquals(
+        merged.map(o => (Place.Kind.rawOf(o.kindBefore), o.periodAfter)),
+        Right(("polity", Some(Place.Period(start = Some(Year(-1400L)), end = Some(Year(-1100L))))))
+      )
+      val moved = places.setOverride(
+        hillId,
+        Place.OverrideEdit.Put(
+          kind = None,
+          period = None,
+          reason = None,
+          point = Some(Place.Point(lat = Place.Lat.lifted(39.25), lon = Place.Lon.lifted(35.55)))
+        )
+      )
+      assertEquals(
+        moved.map(o => (o.latAfter.map(Place.Lat.rawOf), o.lonAfter.map(Place.Lon.rawOf))),
+        Right((Some(39.25), Some(35.55)))
+      )
+      assertEquals(places.get(hillId, None).map(_.place.id), Right(hillId))
+      val reset = places.setOverride(hillId, Place.OverrideEdit.Reset)
+      assertEquals(
+        reset.map(o =>
+          (
+            o.reset,
+            Place.Kind.rawOf(o.kindAfter),
+            o.periodAfter,
+            o.latAfter.map(Place.Lat.rawOf),
+            o.lonAfter.map(Place.Lon.rawOf)
+          )
+        ),
+        Right((Place.OverrideChanged.Reset.Reset, "site", None, Some(40.0), Some(34.6)))
+      )
+      val noOverride = places.setOverride(hillId, Place.OverrideEdit.Reset)
+      assertEquals(
+        noOverride.left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.NoOverride(id = hillId, label = Place.Label.lifted("Zzhill"))))
+      )
+      val missing = places.setOverride(noneId, Place.OverrideEdit.Reset)
+      assertEquals(missing.left.toOption.map(_.toVector), Some(Vector(Place.Problem.Missing(noneId))))
+    }
+
+  test("merge moves the duplicate's rows and leaves an alias; self and unknown merges are refused"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val gone = places.merge(from = dupId, into = hillId)
+      assertEquals(
+        gone.map(g => (g.placeId, g.label, g.into, g.intoLabel)),
+        Right((dupId, Place.Label.lifted("Zzduplicate"), Some(hillId), Some(Place.Label.lifted("Zzhill"))))
+      )
+      assertEquals(
+        gone.map(g =>
+          (
+            Place.Gone.Count.rawOf(g.findingsBefore),
+            Place.Gone.Count.rawOf(g.findingsAfter),
+            Place.Gone.Count.rawOf(g.unlocated)
+          )
+        ),
+        Right((1, 1, 0))
+      )
+      assertEquals(places.get(dupId, None).map(_.place.id), Right(hillId))
+      assertEquals(
+        places.merge(from = hillId, into = hillId).left.toOption.map(_.toVector.head),
+        Some(
+          Place.Problem.Inconsistent(
+            Vector(Place.Malformed.lifted("from"), Place.Malformed.lifted("into"))
+          )
+        )
+      )
+      assertEquals(
+        places.merge(from = noneId, into = hillId).left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Missing(noneId)))
+      )
+      assertEquals(
+        places.merge(from = hillId, into = noneId).left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Missing(noneId)))
+      )
+    }
+
+  test("remove refuses referred places, records the removal and blocks the id; a referrer's count is reported"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val referred = places.remove(hillId, Some(reason))
+      assertEquals(
+        referred.left.toOption.map(_.toVector),
+        Some(
+          Vector(
+            Place.Problem.Referred(
+              hillId,
+              Place.Label.lifted("Zzhill"),
+              Vector(
+                Place.Problem.Reference(
+                  Place.Problem.Reference.What.lifted("manual-names"),
+                  Place.Problem.Reference.Count.lifted(1)
+                ),
+                Place.Problem.Reference(
+                  Place.Problem.Reference.What.lifted("only-place-findings"),
+                  Place.Problem.Reference.Count.lifted(1)
+                )
+              )
+            )
+          )
+        )
+      )
+      val gone = places.remove(dupId, Some(reason))
+      assertEquals(
+        gone.map(g =>
+          (g.placeId, g.into, Place.Gone.Count.rawOf(g.findingsBefore), Place.Gone.Count.rawOf(g.unlocated))
+        ),
+        Right((dupId, None, 0, 0))
+      )
+      assertEquals(
+        places.get(dupId, None).left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Missing(dupId)))
+      )
+      assertEquals(
+        places.remove(noneId, None).left.toOption.map(_.toVector),
+        Some(Vector(Place.Problem.Missing(noneId)))
+      )
+    }
+    val events = new Referrer:
+      def label: Referrer.Label = Referrer.Label.lifted("events")
+      def references(id: Place.Id)(using com.histmersion.domain.kernel.database.ReadTx): Either[Problems, Int] =
+        Right(if id == dupId then 2 else 0)
+      def renamed(from: Place.Id, to: Place.Id)(using
+          com.histmersion.domain.kernel.database.WriteTx
+      ): Either[Problems, Int] =
+        Right(0)
+      def merged(from: Place.Id, into: Place.Id)(using
+          com.histmersion.domain.kernel.database.WriteTx
+      ): Either[Problems, Int] =
+        Right(0)
+    withService(
+      { places =>
+        given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+        val refused = places.remove(dupId, None)
+        assertEquals(
+          refused.left.toOption.map(_.toVector),
+          Some(
+            Vector(
+              Place.Problem.Referred(
+                dupId,
+                Place.Label.lifted("Zzduplicate"),
+                Vector(
+                  Place.Problem.Reference(
+                    Place.Problem.Reference.What.lifted("events"),
+                    Place.Problem.Reference.Count.lifted(2)
+                  )
+                )
+              )
+            )
+          )
+        )
+      },
+      referrers = Referrers(Vector(events))
+    )
+
+  test("rename moves every row to the new id and keeps the old one as an alias; claimed targets are refused"):
+    withService(
+      { places =>
+        given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+        given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+        val newId = Place.Id.lifted("zz_hilltop")
+        val renamed = places.rename(from = hillId, to = newId)
+        assertEquals(
+          renamed.map(r => (Place.Id.rawOf(r.from), Place.Id.rawOf(r.to), r.rewritten)),
+          Right(("zz_hill", "zz_hilltop", Vector(Place.Renamed.Rewritten.lifted("bookmarks"))))
+        )
+        assertEquals(places.get(hillId, None).map(_.place.id), Right(newId))
+        assertEquals(places.get(oldHillId, None).map(_.place.id), Right(newId))
+        assertEquals(places.get(newId, None).map(_.place.id), Right(newId))
+        assertEquals(
+          places.children(landId, None).map(_.map(_.id)),
+          Right(Vector(newId))
+        )
+        assertEquals(
+          places.counts(newId).map(c => Place.Hit.Findings.rawOf(c.findings)),
+          Right(1)
+        )
+        assertEquals(
+          places.rename(from = newId, to = landId).left.toOption.map(_.toVector),
+          Some(Vector(Place.Problem.AlreadyExists(landId)))
+        )
+        assertEquals(
+          places.rename(from = newId, to = takenId).left.toOption.map(_.toVector),
+          Some(Vector(Place.Problem.Aliased(id = takenId, aliasOf = landId)))
+        )
+        assertEquals(
+          places.rename(from = noneId, to = campId).left.toOption.map(_.toVector),
+          Some(Vector(Place.Problem.Missing(noneId)))
+        )
+      },
+      referrers = Referrers(Vector(new Referrer:
+        def label: Referrer.Label = Referrer.Label.lifted("bookmarks")
+        def references(id: Place.Id)(using com.histmersion.domain.kernel.database.ReadTx): Either[Problems, Int] =
+          Right(0)
+        def renamed(from: Place.Id, to: Place.Id)(using
+            com.histmersion.domain.kernel.database.WriteTx
+        ): Either[Problems, Int] =
+          Right(if from == hillId then 3 else 0)
+        def merged(from: Place.Id, into: Place.Id)(using
+            com.histmersion.domain.kernel.database.WriteTx
+        ): Either[Problems, Int] =
+          Right(0)))
+    )

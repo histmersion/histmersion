@@ -76,7 +76,7 @@ final class PlacesControllersSuite extends FunSuite:
         overrides = Vector.empty,
         aliases = Map(Place.Alias.Alias.lifted("zz_old_hill") -> hillId),
         removals = Set.empty,
-        findingCounts = Map(hillId -> 1),
+        placements = Map("zzf1" -> hillId),
         types = Vector.empty,
         descriptions = Vector.empty,
         counts = Map.empty

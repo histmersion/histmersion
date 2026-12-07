@@ -13,7 +13,7 @@ import com.histmersion.domain.catalogue.places.stored.*
 private[places] object PlaceQueries:
   import PostgresPlaceRepository.*
 
-  private def summary(row: SummaryRow): Place.Summary =
+  private[places] def summary(row: SummaryRow): Place.Summary =
     Place.Summary(
       id = row.id,
       label = row.label,

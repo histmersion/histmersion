@@ -1,11 +1,13 @@
 package com.histmersion.domain.catalogue.places
 
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
@@ -25,6 +27,25 @@ trait PlaceService:
   def manualNames(id: Option[Place.Id])(using Granted.CatalogueRead): Either[Problems, Vector[ManualName]]
   def overrides(id: Option[Place.Id])(using Granted.CatalogueRead): Either[Problems, Vector[OverrideView]]
   def geo(asked: Place.Geo)(using Granted.CatalogueRead): Either[Problems, PlaceService.GeoJson]
+  def add(in: Place.Add)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Place.Summary]
+  def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Place.NameChanged]
+  def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Place.NameChanged]
+  def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+      Creator
+  )(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Place.OverrideChanged]
+  def merge(from: Place.Id, into: Place.Id)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Place.Gone]
+  def remove(id: Place.Id, reason: Option[Place.Override.Reason])(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Place.Gone]
+  def rename(from: Place.Id, to: Place.Id)(using Granted.CatalogueWrite): Either[Problems, Place.Renamed]
 
 object PlaceService:
   final case class Site(modernFrom: Year)
@@ -50,6 +71,14 @@ object PlaceService:
       case c            => out.append(c)
     }
     out.append('"').toString
+
+  private[places] def periodOption(period: Place.Period): Option[Place.Period] =
+    if period.start.isEmpty && period.end.isEmpty then None else Some(period)
+
+  private[places] def pointGeometry(point: Place.Point): Place.Geometry =
+    Place.Geometry.lifted(
+      s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(point.lon)},${Place.Lat.rawOf(point.lat)}]}"""
+    )
 
   type DepthLimit = DepthLimit.T
   object DepthLimit extends Newtype[Int, Pure]:
@@ -79,11 +108,45 @@ object PlaceService:
     def overrides(id: Option[Place.Id])(using ReadTx): Either[Problems, Vector[OverrideView]]
     def geo(asked: Place.Geo, modernFrom: Year)(using ReadTx): Either[Problems, GeoJson]
     def aliasOf(id: Place.Id)(using ReadTx): Option[Place.Id]
+    def labelOf(id: Place.Id)(using ReadTx): Option[Place.Label]
+    def linkedFindings(id: Place.Id)(using ReadTx): Either[Problems, Vector[String]]
+    def summaryOf(id: Place.Id)(using ReadTx): Either[Problems, Option[Place.Summary]]
+    def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary]
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        WriteTx
+    ): Either[Problems, Place.NameChanged]
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        WriteTx
+    ): Either[Problems, Place.NameChanged]
+    def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+        WriteTx
+    )(using
+        Creator
+    ): Either[Problems, Place.OverrideChanged]
+    def merge(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Place.Gone]
+    def remove(
+        id: Place.Id,
+        reason: Option[Place.Override.Reason],
+        referred: Vector[(Referrer.Label, Place.Problem.Reference)]
+    )(using
+        WriteTx
+    ): Either[Problems, Place.Gone]
+    def rename(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Unit]
 
-  def apply(transactor: Transactor, repository: Repository, site: Site): PlaceService =
-    Implementation(transactor = transactor, repository = repository, site = site)
+  def apply(
+      transactor: Transactor,
+      repository: Repository,
+      site: Site,
+      referrers: Referrers = Referrers.none
+  ): PlaceService =
+    Implementation(transactor = transactor, repository = repository, site = site, referrers = referrers)
 
-  final private class Implementation(transactor: Transactor, repository: Repository, site: Site) extends PlaceService:
+  final private class Implementation(
+      transactor: Transactor,
+      repository: Repository,
+      site: Site,
+      referrers: Referrers
+  ) extends PlaceService:
     private def resolved(id: Place.Id)(using ReadTx): Place.Id = repository.aliasOf(id).getOrElse(id)
 
     def search(asked: Place.Search)(using grant: Granted.CatalogueRead): Either[Problems, Vector[Place.Hit]] =
@@ -131,8 +194,75 @@ object PlaceService:
     def geo(asked: Place.Geo)(using grant: Granted.CatalogueRead): Either[Problems, GeoJson] =
       transactor.read(repository.geo(asked, site.modernFrom))
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceService:
+    def add(in: Place.Add)(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, Place.Summary] =
+      transactor.write(repository.addPlace(in))
+
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.NameChanged] =
+      transactor.write(repository.addName(resolved(id), name, lang))
+
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.NameChanged] =
+      transactor.write(repository.removeName(resolved(id), name, lang))
+
+    def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.OverrideChanged] =
+      transactor.write(repository.setOverride(resolved(id), edit))
+
+    def merge(from: Place.Id, into: Place.Id)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.Gone] =
+      transactor.write {
+        for
+          _ <- referrers.merged(resolved(from), resolved(into))
+          gone <- repository.merge(resolved(from), resolved(into))
+        yield gone
+      }
+
+    def remove(id: Place.Id, reason: Option[Place.Override.Reason])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.Gone] =
+      transactor.write {
+        for
+          external <- referrers.references(resolved(id))
+          gone <- repository.remove(resolved(id), reason, external)
+        yield gone
+      }
+
+    def rename(from: Place.Id, to: Place.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Place.Renamed] =
+      transactor.write {
+        for
+          rewritten <- referrers.renamed(resolved(from), to)
+          _ <- repository.rename(resolved(from), to)
+        yield Place.Renamed(
+          entity = Place.Renamed.Entity.lifted("place"),
+          from = from,
+          to = to,
+          rewritten = rewritten.map(w => Place.Renamed.Rewritten.lifted(Referrer.Label.rawOf(w)))
+        )
+      }
+
+  final class InMemory(state: AtomicReference[CatalogueState], referrers: Referrers = Referrers.none)
+      extends PlaceService:
     private def current: CatalogueState = state.get()
+
+    private def findingsOf(id: Place.Id): Int = current.placements.count((_, placed) => placed == id)
+
+    private def linkedFindings(id: Place.Id): Vector[String] =
+      current.placements.filter((_, placed) => placed == id).keys.toVector
+
+    private def geometryOf(place: Place): Option[Place.Geometry] =
+      current.overrides.find(_.placeId == place.id).flatMap(_.point).orElse(place.geometry)
+
+    private def isPoint(geometry: Place.Geometry): Boolean =
+      Place.Geometry.rawOf(geometry).contains("\"type\":\"Point\"")
 
     private def idOf(place: Place): String = Place.Id.rawOf(place.id)
     private def labelOf(place: Place): String = Place.Label.rawOf(place.label)
@@ -201,7 +331,7 @@ object PlaceService:
           Place.Hit(
             summary = summary,
             matchedName = matched.map(m => Place.Hit.MatchedName.lifted(m)),
-            findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(p.id, 0))
+            findings = Place.Hit.Findings.lifted(findingsOf(p.id))
           )
         }
         .sortBy(h =>
@@ -227,17 +357,18 @@ object PlaceService:
           Right(
             Place.Entry(
               place = summaryOf(place, asOf),
-              geometry = place.geometry,
+              geometry = geometryOf(place),
               parents = parentsOf(resolved, asOf).flatMap(current.places.get).map(p => summaryOf(p, asOf)),
               children = childrenOf(resolved, asOf).flatMap(current.places.get).map(p => summaryOf(p, asOf)),
-              findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(resolved, 0)),
+              findings = Place.Hit.Findings.lifted(findingsOf(resolved)),
               asOf = asOf,
               contested = contestedOf(over),
               footprints = footprintsOf(resolved, asOf),
               links = current.links.filter(_.placeId == resolved),
               types = current.types.filter(t => t.placeId == resolved && asOf.forall(t.period.contains)),
               counts = None,
-              hasBoundary = if place.geometry.isDefined then Place.HasBoundary.Bounded else Place.HasBoundary.Unbounded,
+              hasBoundary =
+                if geometryOf(place).isDefined then Place.HasBoundary.Bounded else Place.HasBoundary.Unbounded,
               descriptions = current.descriptions.filter(d => d.placeId == resolved),
               timeBasis =
                 if place.period.start.isDefined then Place.Entry.TimeBasis.Dated else Place.Entry.TimeBasis.Grouping,
@@ -279,7 +410,7 @@ object PlaceService:
                 label = place.label,
                 kind = place.kind,
                 depth = Place.TreeRow.Depth.lifted(at),
-                findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(place.id, 0)),
+                findings = Place.Hit.Findings.lifted(findingsOf(place.id)),
                 contested = contestedOf(current.overrides.find(_.placeId == place.id))
               )
               if at >= max then Vector(row)
@@ -341,7 +472,7 @@ object PlaceService:
         current.counts.getOrElse(
           resolved,
           Place.Entry.Counts(
-            findings = Place.Hit.Findings.lifted(current.findingCounts.getOrElse(resolved, 0)),
+            findings = Place.Hit.Findings.lifted(findingsOf(resolved)),
             events = Place.Entry.Counts.Events.lifted(0),
             articles = Place.Entry.Counts.Articles.lifted(0),
             sources = Place.Entry.Counts.Sources.lifted(0)
@@ -368,7 +499,7 @@ object PlaceService:
         case Place.Geo.Time.At(_)                    => None
         case window @ Place.Geo.Time.Within(_, _, _) => Some(window)
       val candidates = current.places.values.toVector
-        .filter(p => p.geometry.isDefined)
+        .filter(p => geometryOf(p).isDefined)
         .filter(p => asked.kind.forall(k => k == p.kind))
         .filter(p =>
           asked.time match
@@ -403,11 +534,478 @@ object PlaceService:
           case None => ""
         val props =
           s"""{"id":${jsonString(idOf(p))},"label":${jsonString(labelOf(p))},"kind":${jsonString(kindOf(p.kind))},""" +
-            s""""hasBoundary":${p.geometry.exists(g => Place.Geometry.rawOf(g).contains("\"Polygon\""))},""" +
+            s""""hasBoundary":${geometryOf(p).exists(g => Place.Geometry.rawOf(g).contains("\"Polygon\""))},""" +
             s""""dating":"${datingText(datingOf(p.period))}","basis":"${basisOf(p)}"""" + windowFields + "}"
-        s"""{"type":"Feature","properties":$props,"geometry":${Place.Geometry.rawOf(p.geometry.get)}}"""
+        s"""{"type":"Feature","properties":$props,"geometry":${Place.Geometry.rawOf(geometryOf(p).get)}}"""
       }
       Right(GeoJson.lifted(s"""{"type":"FeatureCollection","features":[${features.mkString(",")}]}"""))
 
     private def resolveAlias(id: Place.Id): Place.Id =
       current.aliases.getOrElse(Place.Alias.Alias.lifted(Place.Id.rawOf(id)), id)
+    private def pointOf(geometry: Place.Geometry): Option[Place.Point] =
+      if !isPoint(geometry) then None
+      else
+        """\"coordinates\":\[([-0-9.eE]+),([-0-9.eE]+)\]""".r
+          .findFirstMatchIn(Place.Geometry.rawOf(geometry))
+          .map(m =>
+            Place.Point(
+              lat = Place.Lat.lifted(m.group(2).nn.toDouble),
+              lon = Place.Lon.lifted(m.group(1).nn.toDouble)
+            )
+          )
+
+    private def syncExtent(
+        id: Place.Id,
+        geom: Option[Place.Geometry],
+        period: Place.Period,
+        contested: Boolean,
+        source: Option[Place.Source]
+    ): CatalogueState => CatalogueState = { state =>
+      val kept = state.footprints.filterNot(f => f.placeId == id && Place.Footprint.Role.rawOf(f.role) == "extent")
+      geom match
+        case None    => state.modify(_.footprints).setTo(kept)
+        case Some(g) =>
+          val nextId = state.footprints.map(f => Place.Footprint.Id.rawOf(f.id)).maxOption.getOrElse(0) + 1
+          state
+            .modify(_.footprints)
+            .setTo(
+              kept :+ Place.Footprint(
+                id = Place.Footprint.Id.lifted(nextId),
+                placeId = id,
+                role = Place.Footprint.Role.lifted("extent"),
+                geometry = Some(g),
+                period = period,
+                certainty = Some(Place.Footprint.Certainty.lifted(if contested then "uncertain" else "approximate")),
+                accuracyM = None,
+                citekey = source.map(s => Place.Footprint.Citekey.lifted(Place.Source.rawOf(s)))
+              )
+            )
+    }
+
+    private def contestedOf(place: Place): Boolean =
+      place.properties.exists(p => Place.Properties.rawOf(p).contains("\"contested\":true"))
+
+    private def nameRow(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang, manual: Boolean): Place.Name =
+      Place.Name(
+        placeId = id,
+        name = name,
+        lang = lang,
+        period = Place.Period(start = None, end = None),
+        manual = Place.Name.Manual.lifted(raw = manual),
+        importSource = Place.Name.ImportSource.lifted(""),
+        importRef = Place.Name.ImportRef.lifted(""),
+        importVersion = None,
+        citation = None
+      )
+
+    def add(in: Place.Add)(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, Place.Summary] =
+      val s = current
+      val aliasKey = Place.Alias.Alias.lifted(Place.Id.rawOf(in.id))
+      val clash: Option[Place.Problem.Clash] =
+        if s.places.contains(in.id) then Some(Place.Problem.Clash.Taken)
+        else if s.removals.contains(in.id) then Some(Place.Problem.Clash.Removed)
+        else if s.aliases.contains(aliasKey) then
+          Some(Place.Problem.Clash.OldKeyOf(owner = Place.Malformed.lifted(Place.Id.rawOf(s.aliases(aliasKey)))))
+        else None
+      clash match
+        case Some(found) => Left(NonEmptyVector.one(Place.Problem.Claimed(in.id, found)))
+        case None        =>
+          val geom = pointGeometry(in.point)
+          val period = in.period.getOrElse(Place.Period(start = None, end = None))
+          val place = Place(
+            id = in.id,
+            label = in.label,
+            kind = in.kind,
+            geometry = Some(geom),
+            period = period,
+            source = Some(in.source),
+            properties = Some(Place.Properties.lifted("""{"added":true}""")),
+            importSource = None
+          )
+          val labelName =
+            nameRow(
+              in.id,
+              Place.Name.Value.lifted(Place.Label.rawOf(in.label)),
+              Place.Name.Lang.lifted(""),
+              manual = false
+            )
+          val extra = in.names.map(n => nameRow(in.id, n, in.lang, manual = false))
+          val added =
+            (labelName +: extra).distinctBy(n => (Place.Name.Value.rawOf(n.name).toLowerCase(Locale.ROOT), n.lang))
+          val _ = state.updateAndGet { (st: CatalogueState) =>
+            val placed = st
+              .modify(_.places)
+              .using(_.updated(in.id, place))
+              .modify(_.names)
+              .using(_ ++ added)
+            syncExtent(in.id, Some(geom), period, contestedOf(place), Some(in.source))(placed)
+          }
+          Right(summaryOf(place, None))
+
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.NameChanged] =
+      val resolved = resolveAlias(id)
+      current.places.get(resolved) match
+        case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+        case Some(place) =>
+          val before =
+            current.names
+              .find(n =>
+                n.placeId == resolved && n.name == name && n.lang == lang && Place.Name.ImportSource
+                  .rawOf(n.importSource)
+                  .isEmpty
+              )
+              .map(n => Place.Name.Manual.rawOf(n.manual))
+          if !before.contains(true) then
+            val _ = state.updateAndGet { (st: CatalogueState) =>
+              val updated =
+                if before.isDefined then
+                  st.modify(_.names)
+                    .using(_.map { n =>
+                      if n.placeId == resolved && n.name == name && n.lang == lang && Place.Name.ImportSource
+                          .rawOf(n.importSource)
+                          .isEmpty
+                      then n.modify(_.manual).setTo(Place.Name.Manual.lifted(raw = true))
+                      else n
+                    })
+                else st.modify(_.names).using(_ :+ nameRow(resolved, name, lang, manual = true))
+              updated
+            }
+          Right(
+            Place.NameChanged(
+              placeId = resolved,
+              label = place.label,
+              name = name,
+              lang = lang,
+              added = Place.NameChanged.Added.Added,
+              changed =
+                if before.contains(true) then Place.NameChanged.Changed.Unchanged
+                else Place.NameChanged.Changed.Changed,
+              wasImported =
+                if before.contains(false) then Place.NameChanged.WasImported.Imported
+                else Place.NameChanged.WasImported.Local
+            )
+          )
+
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.NameChanged] =
+      val resolved = resolveAlias(id)
+      current.places.get(resolved) match
+        case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+        case Some(place) =>
+          val same = current.names.filter(n => n.placeId == resolved && n.name == name && n.lang == lang)
+          if same.isEmpty then
+            val langs = current.names
+              .filter(n => n.placeId == resolved && n.name == name && Place.Name.Manual.rawOf(n.manual))
+              .map(_.lang)
+            Left(NonEmptyVector.one(Place.Problem.MissingName(resolved, place.label, name, lang, langs)))
+          else if !same.exists(n => Place.Name.Manual.rawOf(n.manual)) then
+            Left(NonEmptyVector.one(Place.Problem.NameByHand(name, resolved, place.label)))
+          else
+            val _ = state.updateAndGet { (st: CatalogueState) =>
+              st.modify(_.names)
+                .using(
+                  _.filterNot(n =>
+                    n.placeId == resolved && n.name == name && n.lang == lang && Place.Name.Manual.rawOf(n.manual)
+                  )
+                )
+            }
+            Right(
+              Place.NameChanged(
+                placeId = resolved,
+                label = place.label,
+                name = name,
+                lang = lang,
+                added = Place.NameChanged.Added.Kept,
+                changed = Place.NameChanged.Changed.Changed,
+                wasImported = Place.NameChanged.WasImported.Local
+              )
+            )
+
+    def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.OverrideChanged] =
+      val resolved = resolveAlias(id)
+      current.places.get(resolved) match
+        case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+        case Some(place) =>
+          val had = current.overrides.find(_.placeId == resolved)
+          val hadFindings = linkedFindings(resolved)
+          edit match
+            case Place.OverrideEdit.Reset =>
+              had match
+                case None       => Left(NonEmptyVector.one(Place.Problem.NoOverride(resolved, place.label)))
+                case Some(over) =>
+                  val _ = state.updateAndGet { (st: CatalogueState) =>
+                    val dropped = st.modify(_.overrides).using(_.filterNot(_.placeId == resolved))
+                    syncExtent(
+                      resolved,
+                      over.sourceGeom.orElse(place.geometry),
+                      over.sourcePeriod,
+                      contestedOf(place),
+                      place.source
+                    )(dropped)
+                  }
+                  Right(
+                    Place.OverrideChanged(
+                      placeId = resolved,
+                      label = place.label,
+                      reset = Place.OverrideChanged.Reset.Reset,
+                      kindBefore = over.kind.getOrElse(place.kind),
+                      kindAfter = over.sourceKind,
+                      periodBefore = periodOption(over.period.getOrElse(over.sourcePeriod)),
+                      periodAfter = periodOption(over.sourcePeriod),
+                      findingsBefore = Place.OverrideChanged.Count.lifted(hadFindings.size),
+                      findingsAfter = Place.OverrideChanged.Count.lifted(hadFindings.size),
+                      unlocated = Place.OverrideChanged.Count.lifted(0),
+                      latBefore = over.point.flatMap(pointOf).map(_.lat),
+                      lonBefore = over.point.flatMap(pointOf).map(_.lon),
+                      latAfter = place.geometry.flatMap(pointOf).map(_.lat),
+                      lonAfter = place.geometry.flatMap(pointOf).map(_.lon)
+                    )
+                  )
+            case Place.OverrideEdit.Put(kind, period, reason, point) =>
+              if point.isDefined && place.geometry.exists(g => !isPoint(g)) then
+                Left(NonEmptyVector.one(Place.Problem.PointOnly(resolved, place.label)))
+              else
+                val base = had.getOrElse(
+                  Place.Override(
+                    placeId = resolved,
+                    kind = None,
+                    period = None,
+                    reason = None,
+                    sourceKind = place.kind,
+                    sourcePeriod = place.period,
+                    sourceStartUnknown = Place.Override.SourceStartUnknown.lifted(raw = false),
+                    point = None,
+                    sourceGeom = place.geometry
+                  )
+                )
+                val merged = period.map { (lo, hi) =>
+                  val plo = base.period.flatMap(_.start)
+                  val phi = base.period.flatMap(_.end)
+                  (lo.orElse(plo), hi.orElse(phi))
+                }
+                val next = base
+                  .modify(_.kind)
+                  .using(k => kind.orElse(k))
+                  .modify(_.period)
+                  .using(p => merged.map((lo, hi) => Place.Period(start = lo, end = hi)).orElse(p))
+                  .modify(_.reason)
+                  .using(r => reason.orElse(r))
+                  .modify(_.point)
+                  .using(pt => point.map(p => pointGeometry(p)).orElse(pt))
+                val nextPeriod = next.period.getOrElse(place.period)
+                val _ = state.updateAndGet { (st: CatalogueState) =>
+                  val replaced = st.modify(_.overrides).using(os => os.filterNot(_.placeId == resolved) :+ next)
+                  syncExtent(resolved, next.point.orElse(place.geometry), nextPeriod, contestedOf(place), place.source)(
+                    replaced
+                  )
+                }
+                val afterFindings = linkedFindings(resolved)
+                val beforePoint = geometryOf(place).flatMap(pointOf)
+                val afterPoint = next.point.orElse(place.geometry).flatMap(pointOf)
+                Right(
+                  Place.OverrideChanged(
+                    placeId = resolved,
+                    label = place.label,
+                    reset = Place.OverrideChanged.Reset.Set,
+                    kindBefore = had.flatMap(_.kind).getOrElse(place.kind),
+                    kindAfter = next.kind.getOrElse(place.kind),
+                    periodBefore = periodOption(had.flatMap(_.period).getOrElse(place.period)),
+                    periodAfter = periodOption(nextPeriod),
+                    findingsBefore = Place.OverrideChanged.Count.lifted(hadFindings.size),
+                    findingsAfter = Place.OverrideChanged.Count.lifted(afterFindings.size),
+                    unlocated = Place.OverrideChanged.Count.lifted(0),
+                    latBefore = beforePoint.map(_.lat),
+                    lonBefore = beforePoint.map(_.lon),
+                    latAfter = afterPoint.map(_.lat),
+                    lonAfter = afterPoint.map(_.lon)
+                  )
+                )
+
+    def merge(from: Place.Id, into: Place.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Place.Gone] =
+      val f = resolveAlias(from)
+      val i = resolveAlias(into)
+      given WriteTx = new WriteTx {}
+      val _ = referrers.merged(from = f, into = i)
+      (current.places.get(f), current.places.get(i)) match
+        case (None, _)   => Left(NonEmptyVector.one(Place.Problem.Missing(from)))
+        case (_, None)   => Left(NonEmptyVector.one(Place.Problem.Missing(into)))
+        case _ if f == i =>
+          Left(
+            NonEmptyVector.one(
+              Place.Problem.Inconsistent(Vector(Place.Malformed.lifted("from"), Place.Malformed.lifted("into")))
+            )
+          )
+        case (Some(fromPlace), Some(intoPlace)) =>
+          val had = (linkedFindings(f) ++ linkedFindings(i)).distinct
+          val _ = state.updateAndGet { (st: CatalogueState) =>
+            st
+              .modify(_.places)
+              .using(_.removed(f))
+              .modify(_.relations)
+              .using(_.map(r => if r.parentId == f && r.childId != i then r.modify(_.parentId).setTo(i) else r))
+              .modify(_.links)
+              .using(ls => (ls.filter(_.placeId == i) ++ ls.filter(_.placeId == f)).distinct)
+              .modify(_.overrides)
+              .using(_.filterNot(_.placeId == f))
+              .modify(_.aliases)
+              .using(as =>
+                as.map((a, t) => a -> (if t == f then i else t)) + (Place.Alias.Alias.lifted(Place.Id.rawOf(f)) -> i)
+              )
+              .modify(_.placements)
+              .using(_.map((finding, placed) => finding -> (if placed == f then i else placed)))
+              .modify(_.names)
+              .using(_.filterNot(_.placeId == f))
+              .modify(_.footprints)
+              .using(_.filterNot(_.placeId == f))
+              .modify(_.descriptions)
+              .using(_.filterNot(_.placeId == f))
+              .modify(_.types)
+              .using(_.filterNot(_.placeId == f))
+          }
+          val after = linkedFindings(i)
+          val unlocated = had.count(finding => !current.placements.contains(finding))
+          Right(
+            Place.Gone(
+              placeId = f,
+              label = fromPlace.label,
+              into = Some(i),
+              intoLabel = Some(intoPlace.label),
+              findingsBefore = Place.Gone.Count.lifted(had.size),
+              findingsAfter = Place.Gone.Count.lifted(after.size),
+              unlocated = Place.Gone.Count.lifted(unlocated)
+            )
+          )
+
+    def remove(id: Place.Id, reason: Option[Place.Override.Reason])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Place.Gone] =
+      val resolved = resolveAlias(id)
+      given ReadTx = new ReadTx {}
+      val referred = referrers.references(resolved).getOrElse(Vector.empty)
+      current.places.get(resolved) match
+        case None        => Left(NonEmptyVector.one(Place.Problem.Missing(id)))
+        case Some(place) =>
+          val had = linkedFindings(resolved)
+          val own = Vector(
+            "child-places" -> current.relations.count(r =>
+              r.parentId == resolved && current.places.contains(r.childId)
+            ),
+            "manual-names" -> current.names.count(n => n.placeId == resolved && Place.Name.Manual.rawOf(n.manual)),
+            "only-place-findings" -> had.count(finding =>
+              !current.placements.exists((other, placed) => other == finding && placed != resolved)
+            )
+          ).filter(_._2 > 0)
+          val refs = own.map((what, count) =>
+            Place.Problem.Reference(
+              Place.Problem.Reference.What.lifted(what),
+              Place.Problem.Reference.Count.lifted(count)
+            )
+          ) ++ referred.map(_._2)
+          if refs.nonEmpty then Left(NonEmptyVector.one(Place.Problem.Referred(resolved, place.label, refs)))
+          else
+            val _ = state.updateAndGet { (st: CatalogueState) =>
+              st
+                .modify(_.places)
+                .using(_.removed(resolved))
+                .modify(_.names)
+                .using(_.filterNot(_.placeId == resolved))
+                .modify(_.relations)
+                .using(_.filterNot(r => r.childId == resolved || r.parentId == resolved))
+                .modify(_.footprints)
+                .using(_.filterNot(_.placeId == resolved))
+                .modify(_.links)
+                .using(_.filterNot(_.placeId == resolved))
+                .modify(_.overrides)
+                .using(_.filterNot(_.placeId == resolved))
+                .modify(_.aliases)
+                .using(_.filterNot((_, t) => t == resolved))
+                .modify(_.removals)
+                .using(_ + resolved)
+                .modify(_.placements)
+                .using(_.filterNot((_, placed) => placed == resolved))
+                .modify(_.descriptions)
+                .using(_.filterNot(_.placeId == resolved))
+                .modify(_.types)
+                .using(_.filterNot(_.placeId == resolved))
+            }
+            Right(
+              Place.Gone(
+                placeId = resolved,
+                label = place.label,
+                into = None,
+                intoLabel = None,
+                findingsBefore = Place.Gone.Count.lifted(had.size),
+                findingsAfter = Place.Gone.Count.lifted(0),
+                unlocated = Place.Gone.Count.lifted(had.count(finding => !current.placements.contains(finding)))
+              )
+            )
+
+    def rename(from: Place.Id, to: Place.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Place.Renamed] =
+      val o = resolveAlias(from)
+      current.places.get(o) match
+        case None    => Left(NonEmptyVector.one(Place.Problem.Missing(from)))
+        case Some(_) =>
+          val aliasOf = current.aliases.get(Place.Alias.Alias.lifted(Place.Id.rawOf(to)))
+          if current.places.contains(to) then Left(NonEmptyVector.one(Place.Problem.AlreadyExists(to)))
+          else if aliasOf.exists(_ != o) then
+            Left(NonEmptyVector.one(Place.Problem.Aliased(id = to, aliasOf = aliasOf.get)))
+          else
+            given WriteTx = new WriteTx {}
+            val rewritten = referrers.renamed(from = o, to = to) match
+              case Right(labels)  => labels.map(l => Place.Renamed.Rewritten.lifted(Referrer.Label.rawOf(l)))
+              case Left(problems) => return Left(problems)
+            val _ = state.updateAndGet { (st: CatalogueState) =>
+              st
+                .modify(_.places)
+                .using(ps => ps.removed(o).updated(to, ps(o).modify(_.id).setTo(to)))
+                .modify(_.names)
+                .using(_.map(n => if n.placeId == o then n.modify(_.placeId).setTo(to) else n))
+                .modify(_.relations)
+                .using(
+                  _.map(r =>
+                    r
+                      .modify(_.childId)
+                      .using(c => if c == o then to else c)
+                      .modify(_.parentId)
+                      .using(p => if p == o then to else p)
+                  )
+                )
+                .modify(_.footprints)
+                .using(_.map(f => if f.placeId == o then f.modify(_.placeId).setTo(to) else f))
+                .modify(_.links)
+                .using(_.map(l => if l.placeId == o then l.modify(_.placeId).setTo(to) else l))
+                .modify(_.overrides)
+                .using(_.map(x => if x.placeId == o then x.modify(_.placeId).setTo(to) else x))
+                .modify(_.aliases)
+                .using(as =>
+                  (as - Place.Alias.Alias.lifted(Place.Id.rawOf(to)))
+                    .map((a, t) => a -> (if t == o then to else t)) + (Place.Alias.Alias.lifted(
+                    Place.Id.rawOf(o)
+                  ) -> to)
+                )
+                .modify(_.placements)
+                .using(_.map((finding, placed) => finding -> (if placed == o then to else placed)))
+                .modify(_.descriptions)
+                .using(_.map(d => if d.placeId == o then d.modify(_.placeId).setTo(to) else d))
+                .modify(_.types)
+                .using(_.map(t => if t.placeId == o then t.modify(_.placeId).setTo(to) else t))
+                .modify(_.counts)
+                .using(_.map((k, v) => (if k == o then to else k) -> v))
+            }
+            Right(
+              Place.Renamed(
+                entity = Place.Renamed.Entity.lifted("place"),
+                from = from,
+                to = to,
+                rewritten = rewritten
+              )
+            )
