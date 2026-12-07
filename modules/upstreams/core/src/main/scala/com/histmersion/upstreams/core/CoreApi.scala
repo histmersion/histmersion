@@ -1,9 +1,7 @@
 package com.histmersion.upstreams.core
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromArray, JsonReaderException}
 import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import com.histmersion.plugin.api.Json
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -55,8 +53,7 @@ object CoreApi:
 
   def read(body: Http.Answer.Body): Either[Plugin.Failure, Locations] =
     val document =
-      try Some(readFromArray[Json](body.plain.iterator.toArray))
-      catch case _: JsonReaderException => None
+      Json.parse(body.plain).toOption
     document
       .flatMap(_.asObject)
       .flatMap(_("results"))

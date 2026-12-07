@@ -1,9 +1,7 @@
 package com.histmersion.upstreams.pmc
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromArray, JsonReaderException}
 import com.histmersion.plugin.api.{Http, Plugin}
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import com.histmersion.plugin.api.Json
 import java.util.Locale
 
 final case class Record(
@@ -69,5 +67,4 @@ object Record:
     }
 
   private def parsed(body: Http.Answer.Body): Option[Json] =
-    try Some(readFromArray[Json](IArray.genericWrapArray(body.plain).toArray))
-    catch case _: JsonReaderException => None
+    Json.parse(body.plain).toOption

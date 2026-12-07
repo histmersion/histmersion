@@ -1,9 +1,7 @@
 package com.histmersion.upstreams.landing
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromArray, JsonReaderException}
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import com.histmersion.plugin.api.Json
 import java.net.{URI, URISyntaxException}
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -247,10 +245,9 @@ object RepositoryLanding:
     field(entry, name).flatMap(_.asArray).getOrElse(Vector.empty).toVector
 
   private def parsed(body: Http.Answer.Body): Either[Plugin.Failure, Json] =
-    try
-      val json = readFromArray[Json](body.plain.iterator.toArray)
-      json.asObject.toRight(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)).map(_ => json)
-    catch case _: JsonReaderException => Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
+    Json
+      .parse(body.plain)
+      .flatMap(json => json.asObject.toRight(Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled)).map(_ => json))
 
   private def attributes(page: String, tag: String): Vector[Map[String, String]] =
     val element = ("(?is)<" + tag + "\\s+([^>]*)>").r
