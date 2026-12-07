@@ -14,8 +14,25 @@ trait BasemapStore extends SharedCapability:
   def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit]
   def delete(layer: Basemap.Layer): Either[Problems, BasemapStore.Bytes]
   def open(layer: Basemap.Layer): Either[Problems, Option[PmTiles.File]]
+  def writeParts(layer: Basemap.Layer, prefix: Vector[Byte], parts: BasemapStore.Parts^): Either[Problems, Unit]
+  def metadata(layer: Basemap.Layer): Either[Problems, Option[BasemapStore.Metadata]]
+  def tile(
+      layer: Basemap.Layer,
+      zoom: Basemap.Zoom,
+      x: Basemap.Tile.Column,
+      y: Basemap.Tile.Row
+  ): Either[Problems, Option[Basemap.TileAnswer]]
 
 object BasemapStore:
+  trait Parts extends SharedCapability:
+    def next(): Either[Problems, Option[Vector[Byte]]]
+
+  final case class Metadata(
+      bytes: Bytes,
+      version: Basemap.Text,
+      header: Option[PmTiles.Header],
+      error: Option[Basemap.Text]
+  )
   type Where = Where.T
   object Where extends Newtype[String, Pure]:
     private[basemap] def lifted(raw: String): Where = carry(raw)

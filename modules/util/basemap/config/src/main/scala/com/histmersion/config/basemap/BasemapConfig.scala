@@ -13,16 +13,28 @@ final case class BasemapConfig(
     tileCacheSeconds: BasemapConfig.TileCacheSeconds,
     mapMaxZoom: BasemapConfig.MapMaxZoom,
     fetchHosts: Vector[BasemapConfig.FetchHost],
-    vector: BasemapConfig.Layer,
+    maxRequestMb: BasemapConfig.MaxRequestMb,
+    vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,
     labels: BasemapConfig.Layer,
     bathymetry: BasemapConfig.Layer
 ) derives ConfigReader
 
 object BasemapConfig:
+  final case class VectorLayer(
+      url: Url,
+      maxZoom: Layer.MaxZoom,
+      attribution: Layer.Attribution,
+      buildsUrl: Url,
+      build: Layer.Build
+  ) derives ConfigReader
+
   final case class Layer(url: Url, maxZoom: Layer.MaxZoom, attribution: Layer.Attribution) derives ConfigReader
 
   object Layer:
+    type Build = Build.T
+    object Build extends Newtype[String, Pure]
+
     type MaxZoom = MaxZoom.T
     object MaxZoom extends Newtype[Int, Pure]
 
@@ -47,6 +59,14 @@ object BasemapConfig:
 
   type MapMaxZoom = MapMaxZoom.T
   object MapMaxZoom extends Newtype[Int, Pure]
+
+  type MaxRequestMb = MaxRequestMb.T
+  object MaxRequestMb extends Newtype[Long, Pure]:
+    extension (size: MaxRequestMb) def bytes: ByteLimit = ByteLimit.of(unwrap(size) * 1024L * 1024L)
+
+  type ByteLimit = ByteLimit.T
+  object ByteLimit extends Newtype[Long, Pure]:
+    private[basemap] def of(raw: Long): ByteLimit = carry(raw)
 
   type FetchHost = FetchHost.T
   object FetchHost extends Newtype[String, Pure]

@@ -14,8 +14,8 @@ final class BasemapConfigSuite extends FunSuite:
 
   private val all =
     s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16,
-      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com",
-      |vector { $layer },
+      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64,
+      |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
       |labels { $layer },
       |bathymetry { $layer }""".stripMargin
@@ -62,8 +62,8 @@ final class BasemapConfigSuite extends FunSuite:
 
   test("a missing layer is refused under the basemap block"):
     val refused = read(
-      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "",
-        |vector { $layer }""".stripMargin
+      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64,
+        |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" }""".stripMargin
     )
     refused match
       case Left(error) =>

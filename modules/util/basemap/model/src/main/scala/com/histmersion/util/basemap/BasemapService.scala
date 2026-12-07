@@ -7,6 +7,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 import java.security.MessageDigest
+import hearth.kindlings.optics.syntax.*
 
 trait BasemapService extends SharedCapability:
   def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status]
@@ -17,10 +18,22 @@ trait BasemapService extends SharedCapability:
       x: Basemap.Tile.Column,
       y: Basemap.Tile.Row
   ): Either[Problems, Basemap.TileAnswer]
-  def fetchLayer(layer: Basemap.Layer, dryRun: Basemap.DryRun): Either[Problems, Basemap.LayerFetch]
+  def fetchLayer(
+      layer: Basemap.Layer,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^ = Basemap.Cancellation.never
+  ): Either[Problems, Basemap.LayerFetch]
 
 object BasemapService:
-  final case class LayerSource(layer: Basemap.Layer, url: Url, attribution: Basemap.Text)
+  final case class LayerSource(
+      layer: Basemap.Layer,
+      url: Url,
+      attribution: Basemap.Text,
+      listing: Option[Listing] = None,
+      maximum: Option[PmTiles.Zoom] = None,
+      bbox: Basemap.Status.Bbox = Basemap.Status.Bbox("world")
+  )
+  final case class Listing(url: Url, build: Basemap.Text)
 
   final case class Site(
       dir: Basemap.Status.Dir,
@@ -55,7 +68,7 @@ object BasemapService:
     def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status] =
       val layers = Basemap.Layer.values.toVector.map { layer =>
         val file = s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}"
-        store.read(layer) match
+        store.metadata(layer) match
           case Left(problems) =>
             Basemap.LayerInfo(
               layer = layer.wire,
@@ -86,16 +99,13 @@ object BasemapService:
               version = None,
               error = None
             )
-          case Right(Some(bytes)) =>
-            val opened = store.open(layer)
-            val header = opened match
-              case Right(Some(found)) => Some(found.header)
-              case _                  => None
+          case Right(Some(metadata)) =>
+            val header = metadata.header
             Basemap.LayerInfo(
               layer = layer.wire,
               present = Basemap.LayerInfo.Present.Present,
               file = Basemap.LayerInfo.File.lifted(file),
-              bytes = Basemap.LayerInfo.Bytes.lifted(bytes.length.toLong),
+              bytes = Basemap.LayerInfo.Bytes.lift.carried(metadata.bytes),
               minZoom = header.map(h => PmTiles.Zoom.lifted(PmTiles.Zoom.rawOf(h.minZoom))),
               maxZoom = header.map(h => PmTiles.Zoom.lifted(PmTiles.Zoom.rawOf(h.maxZoom))),
               bbox = header.map(h => Basemap.LayerInfo.Bbox.lifted(bboxText(h))),
@@ -104,8 +114,8 @@ object BasemapService:
               tileType =
                 header.map(h => Basemap.LayerInfo.TileType.lifted(PmTiles.TileType.Mime.rawOf(h.tileType.mime))),
               attribution = attributionOf(layer),
-              version = Some(Basemap.LayerInfo.Version.lifted(Basemap.Text.rawOf(BasemapService.sha256(bytes)))),
-              error = opened.left.toOption.map(_.head).map(problem => Basemap.Text.lifted(problem.toString))
+              version = Some(Basemap.LayerInfo.Version.lift.carried(metadata.version)),
+              error = metadata.error
             )
       }
       val available =
@@ -116,7 +126,7 @@ object BasemapService:
       Right(
         Basemap.Status(
           available = if available then Basemap.Status.Available.Available else Basemap.Status.Available.Unavailable,
-          dir = site.dir,
+          dir = Basemap.Status.Dir.lifted("Basemap"),
           bbox = site.bbox,
           layers = layers,
           fetchCommand = site.fetchCommand,
@@ -158,9 +168,9 @@ object BasemapService:
       Basemap.Layer.parse(wire) match
         case None        => Left(Basemap.unknownLayer(wire))
         case Some(layer) =>
-          store.open(layer) match
-            case Left(problems) => Left(problems)
-            case Right(None)    =>
+          store.tile(layer, zoom, x, y).flatMap {
+            case Some(answer) => Right(answer)
+            case None         =>
               Left(
                 one(
                   Basemap.Problem.Undownloaded(
@@ -169,47 +179,18 @@ object BasemapService:
                   )
                 )
               )
-            case Right(Some(file)) =>
-              file.tile(zoom, x, y).left.map(problem => NonEmptyVector.one(problem)) match
-                case Left(problems)     => Left(problems)
-                case Right(None)        => Right(Basemap.TileAnswer.Empty(file.header.tileType.mime))
-                case Right(Some(found)) =>
-                  Right(
-                    Basemap.TileAnswer.Found(
-                      bytes = found,
-                      mime = file.header.tileType.mime,
-                      gzipEncoded = Basemap.TileAnswer.GzipEncoded.lifted(
-                        file.header.tileCompression == PmTiles.Compression.Gzip && PmTiles.isGzip(found)
-                      )
-                    )
-                  )
+          }
 
-    def fetchLayer(layer: Basemap.Layer, dryRun: Basemap.DryRun): Either[Problems, Basemap.LayerFetch] =
+    def fetchLayer(
+        layer: Basemap.Layer,
+        dryRun: Basemap.DryRun,
+        cancellation: Basemap.Cancellation^ = Basemap.Cancellation.never
+    ): Either[Problems, Basemap.LayerFetch] =
       site.sourceOf(layer) match
         case None =>
           Left(one(Basemap.Problem.MissingSource(layer.wire)))
         case Some(source) =>
-          fetch.fetch(source).flatMap { bytes =>
-            dryRun match
-              case Basemap.DryRun.DryRun =>
-                Right(
-                  Basemap.LayerFetch(
-                    layer = layer,
-                    bytes = Basemap.LayerFetch.Bytes.lifted(bytes.length.toLong),
-                    sha256 = sha256(bytes),
-                    written = Basemap.LayerFetch.Written.lifted(raw = false)
-                  )
-                )
-              case Basemap.DryRun.Apply =>
-                store.write(layer, bytes).map { _ =>
-                  Basemap.LayerFetch(
-                    layer = layer,
-                    bytes = Basemap.LayerFetch.Bytes.lifted(bytes.length.toLong),
-                    sha256 = sha256(bytes),
-                    written = Basemap.LayerFetch.Written.lifted(raw = true)
-                  )
-                }
-          }
+          fetch.transfer(source.modify(_.bbox).setTo(site.bbox), store, dryRun, cancellation)
 
   final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site)
       extends InMemory(store = store, fetch = fetch, site = site)

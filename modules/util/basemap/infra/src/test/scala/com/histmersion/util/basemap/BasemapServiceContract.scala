@@ -1,11 +1,19 @@
 package com.histmersion.util.basemap
 
-import com.histmersion.util.http.{Http, Request, Response, Status, Url}
+import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.Content
 import munit.FunSuite
 
 abstract class BasemapServiceContract extends FunSuite:
+  private def present[A](answer: Option[A]): A = answer match
+    case Some(found) => found
+    case None        => fail("expected a value")
+
+  private def obtained[E, A](answer: Either[E, A]): A = answer match
+    case Right(found)  => found
+    case Left(problem) => fail(problem.toString)
+
   protected def withService[A](use: (BasemapService, BasemapStore) => A): A
 
   protected val vectorUrl: Url = Url("https://pmtiles.test/vector.pmtiles")
@@ -18,7 +26,7 @@ abstract class BasemapServiceContract extends FunSuite:
     withService { (service, _) =>
       val status = service.status(running = None)
       assert(status.isRight, status)
-      val found = status.toOption.get
+      val found = obtained(status)
       assertEquals(found.available, Basemap.Status.Available.Unavailable)
       assertEquals(found.layers.size, 4)
       assert(found.layers.forall(_.present == Basemap.LayerInfo.Present.Absent))
@@ -30,26 +38,28 @@ abstract class BasemapServiceContract extends FunSuite:
     withService { (service, store) =>
       val written = store.write(Basemap.Layer.Vector, archive)
       assertEquals(written, Right(()))
-      val status = service.status(running = None).toOption.get
-      val vector = status.layers.find(_.layer == Basemap.Layer.Vector.wire).get
+      val status = obtained(service.status(running = None))
+      val vector = present(status.layers.find(_.layer == Basemap.Layer.Vector.wire))
       assertEquals(vector.present, Basemap.LayerInfo.Present.Present)
       assertEquals(Basemap.LayerInfo.Bytes.rawOf(vector.bytes), archive.length.toLong)
       assertEquals(vector.minZoom, Some(PmTiles.Zoom.lifted(0)))
       assertEquals(vector.maxZoom, Some(PmTiles.Zoom.lifted(1)))
-      assertEquals(Basemap.LayerInfo.Tiles.rawOf(vector.tiles.get), 2L)
-      assertEquals(Basemap.LayerInfo.TileType.rawOf(vector.tileType.get), "application/vnd.mapbox-vector-tile")
+      assertEquals(Basemap.LayerInfo.Tiles.rawOf(present(vector.tiles)), 2L)
+      assertEquals(Basemap.LayerInfo.TileType.rawOf(present(vector.tileType)), "application/vnd.mapbox-vector-tile")
+      assert(Basemap.LayerInfo.Version.rawOf(present(vector.version)).nonEmpty)
       assertEquals(
-        Basemap.LayerInfo.Version.rawOf(vector.version.get),
-        Basemap.Text.rawOf(BasemapService.sha256(archive))
+        service.status(running = None).map(_.layers.flatMap(_.version)),
+        Right(status.layers.flatMap(_.version))
       )
+
       assertEquals(status.available, Basemap.Status.Available.Available)
     }
 
   test("a corrupt layer file shows present with the parse error"):
     withService { (service, store) =>
       val _ = store.write(Basemap.Layer.Vector, Vector[Byte](1, 2, 3))
-      val status = service.status(running = None).toOption.get
-      val vector = status.layers.find(_.layer == Basemap.Layer.Vector.wire).get
+      val status = obtained(service.status(running = None))
+      val vector = present(status.layers.find(_.layer == Basemap.Layer.Vector.wire))
       assertEquals(vector.present, Basemap.LayerInfo.Present.Present)
       assert(vector.error.isDefined)
     }
@@ -90,7 +100,9 @@ abstract class BasemapServiceContract extends FunSuite:
         PmTiles.TileRow.lifted(0L)
       )
       assert(
-        unknown.left.toOption.get.head match { case Basemap.Problem.UnknownLayer(_, _) => true; case _ => false },
+        unknown.left.toOption.exists(_.head match
+          case Basemap.Problem.UnknownLayer(_, _) => true
+          case _                                  => false),
         unknown
       )
       val undownloaded = service.tile(
@@ -100,7 +112,9 @@ abstract class BasemapServiceContract extends FunSuite:
         PmTiles.TileRow.lifted(0L)
       )
       assert(
-        undownloaded.left.toOption.get.head match { case Basemap.Problem.Undownloaded(_, _) => true; case _ => false },
+        undownloaded.left.toOption.exists(_.head match
+          case Basemap.Problem.Undownloaded(_, _) => true
+          case _                                  => false),
         undownloaded
       )
     }
@@ -110,13 +124,15 @@ abstract class BasemapServiceContract extends FunSuite:
       val _ = store.write(Basemap.Layer.Vector, archive)
       val removed = service.remove(Basemap.RemoveQuery(Basemap.Layer.Wires.lifted("vector")))
       assert(removed.isRight, removed)
-      val found = removed.toOption.get
+      val found = obtained(removed)
       assertEquals(found.removed.map(Basemap.Removed.Value.rawOf), Vector("Basemap/vector.pmtiles"))
       assertEquals(Basemap.Removed.Bytes.rawOf(found.bytes), archive.length.toLong)
       assertEquals(store.read(Basemap.Layer.Vector), Right(None))
       val unknown = service.remove(Basemap.RemoveQuery(Basemap.Layer.Wires.lifted("nope")))
       assert(
-        unknown.left.toOption.get.head match { case Basemap.Problem.UnknownLayer(_, _) => true; case _ => false },
+        unknown.left.toOption.exists(_.head match
+          case Basemap.Problem.UnknownLayer(_, _) => true
+          case _                                  => false),
         unknown
       )
     }
@@ -125,13 +141,13 @@ abstract class BasemapServiceContract extends FunSuite:
     withService { (service, store) =>
       val dry = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.DryRun)
       assert(dry.isRight, dry)
-      assertEquals(Basemap.LayerFetch.Written.rawOf(dry.toOption.get.written), false)
+      assertEquals(Basemap.LayerFetch.Written.rawOf(obtained(dry).written), false)
       assertEquals(store.read(Basemap.Layer.Vector), Right(None))
       val fetched = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
       assert(fetched.isRight, fetched)
-      assertEquals(Basemap.LayerFetch.Written.rawOf(fetched.toOption.get.written), true)
+      assertEquals(Basemap.LayerFetch.Written.rawOf(obtained(fetched).written), true)
       assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
-      val status = service.status(running = None).toOption.get
+      val status = obtained(service.status(running = None))
       assertEquals(status.available, Basemap.Status.Available.Available)
     }
 
@@ -139,7 +155,9 @@ abstract class BasemapServiceContract extends FunSuite:
     withService { (service, _) =>
       val missing = service.fetchLayer(Basemap.Layer.Terrain, Basemap.DryRun.Apply)
       assert(
-        missing.left.toOption.get.head match { case Basemap.Problem.MissingSource(_) => true; case _ => false },
+        missing.left.toOption.exists(_.head match
+          case Basemap.Problem.MissingSource(_) => true
+          case _                                => false),
         missing
       )
     }
@@ -160,17 +178,35 @@ object BasemapServiceContract:
     )
   )
 
+  def rangeResponse(request: Request, bytes: Vector[Byte]): Response =
+    val range = request.headers
+      .find(_.name == Header.Name("Range"))
+      .map(header => Basemap.Text.rawOf(Basemap.Text.lift.carried(header.value)))
+    range.flatMap(_.stripPrefix("bytes=").split('-').toVector match
+      case Vector(start, end) => for low <- start.toIntOption; high <- end.toIntOption yield (low, high)
+      case _                  => None) match
+      case Some((start, end)) =>
+        Response(
+          Status(206),
+          Vector(
+            Header(
+              Header.Name("Content-Range"),
+              Header.Value.lift
+                .carried(Basemap.Text.lifted(s"bytes ${start.toString}-${end.toString}/${bytes.length.toString}"))
+            ),
+            Header(Header.Name("ETag"), Header.Value("\"recorded\""))
+          ),
+          Content.ofVector(bytes.slice(start, end + 1))
+        )
+      case None => Response(Status(200), Vector.empty, Content.ofVector(bytes))
+
   def recordedFetch(granted: Boolean): Http =
     Http.scripted { (request: Request) =>
       val host = request.url.host
       val grantedHost = host.exists(_.within(Url.Host("pmtiles.test")) == Url.Coverage.Within)
       if granted && grantedHost then
         Right(
-          Response(
-            Status(200),
-            Vector.empty,
-            Content.ofVector(archive)
-          )
+          rangeResponse(request, archive)
         )
       else
         Right(

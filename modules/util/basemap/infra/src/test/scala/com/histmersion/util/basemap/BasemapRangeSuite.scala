@@ -1,0 +1,181 @@
+package com.histmersion.util.basemap
+
+import com.histmersion.util.http.{Address, Header, Http, HttpProblem, Request, Response, Status, Url}
+import com.histmersion.util.storage.Content
+import hearth.kindlings.optics.syntax.*
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class BasemapRangeSuite extends FunSuite:
+  private val site = BasemapServiceContract.site
+  private val grants = BasemapServiceContract.grants
+  private val archive: Vector[Byte] = BasemapServiceContract.archive
+
+  test("a redirect to an ungranted host stops before making the second request"):
+    val calls = AtomicReference(Vector.empty[Url])
+    val http = Http.scripted { request =>
+      val _ = calls.updateAndGet(_ :+ request.url)
+      Right(
+        Response(
+          Status(302),
+          Vector(Header(Header.Name("Location"), Header.Value("https://elsewhere.test/planet.pmtiles"))),
+          Content.utf8("")
+        )
+      )
+    }
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    val answer = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
+    assert(answer.left.toOption.exists(_.head match
+      case _: Basemap.Problem.FetchRefused => true
+      case _                               => false))
+    assertEquals(calls.get(), Vector(Url("https://pmtiles.test/vector.pmtiles")))
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))
+
+  test("an oversized answer is refused before publishing a file"):
+    val http =
+      Http.scripted(_ => Right(Response(Status(200), Vector.empty, Content.ofVector(Vector.fill(1025)(1.toByte)))))
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    assert(
+      service
+        .fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
+        .left
+        .toOption
+        .exists(_.head match
+          case HttpProblem.Oversized(_) => true
+          case _                        => false)
+    )
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))
+
+  test("a private resolved address is refused before downloading"):
+    val calls = AtomicReference(Vector.empty[Url])
+    val http = Http.scripted(
+      answer = request =>
+        val _ = calls.updateAndGet(_ :+ request.url)
+        Right(BasemapServiceContract.rangeResponse(request, archive))
+      ,
+      resolve = _ => Right(Vector(Address.of(Vector[Byte](127, 0, 0, 1))))
+    )
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
+    assertEquals(calls.get(), Vector.empty[Url])
+
+  test("a changed ETag leaves the previous archive intact"):
+    val calls = AtomicReference(0)
+    val http = Http.scripted { request =>
+      val count = calls.getAndUpdate(_ + 1)
+      val tag = if count == 0 then Header.Value("\"first\"") else Header.Value("\"second\"")
+      Right(
+        BasemapServiceContract
+          .rangeResponse(request, archive)
+          .modify(_.headers)
+          .using(
+            _.map(header => if header.name == Header.Name("ETag") then header.modify(_.value).setTo(tag) else header)
+          )
+      )
+    }
+    val store = StorageBasemapStore.inMemory
+    assertEquals(store.write(Basemap.Layer.Vector, archive), Right(()))
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
+    assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
+
+  test("a dry run reads the directories without downloading tile contents"):
+    val requested = AtomicReference(Vector.empty[Request])
+    val http = Http.scripted { request =>
+      val _ = requested.updateAndGet(_ :+ request)
+      Right(BasemapServiceContract.rangeResponse(request, archive))
+    }
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.DryRun).isRight)
+    assertEquals(requested.get().size, 3)
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))
+
+  test("the configured maximum zoom excludes deeper tiles from the local extract"):
+    val limited = site.modify(_.sources).using(_.map(_.modify(_.maximum).setTo(Some(PmTiles.Zoom.lifted(0)))))
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(
+      store,
+      HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), grants, Response.Largest(1024L)),
+      limited
+    )
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
+    val metadata = store.metadata(Basemap.Layer.Vector)
+    assertEquals(metadata.toOption.flatten.flatMap(_.header).map(_.maxZoom), Some(PmTiles.Zoom.lifted(0)))
+    assertEquals(
+      service
+        .tile(
+          Basemap.Layer.Vector.wire,
+          PmTiles.Zoom.lifted(1),
+          PmTiles.TileColumn.lifted(1L),
+          PmTiles.TileRow.lifted(0L)
+        )
+        .map {
+          case Basemap.TileAnswer.Empty(_)       => true
+          case Basemap.TileAnswer.Found(_, _, _) => false
+        },
+      Right(true)
+    )
+
+  test("the configured bbox excludes tiles outside the requested region"):
+    val limited = site.modify(_.bbox).setTo(Basemap.Status.Bbox.lifted("-170,-70,-100,-10"))
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(
+      store,
+      HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), grants, Response.Largest(1024L)),
+      limited
+    )
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
+    assertEquals(
+      store.metadata(Basemap.Layer.Vector).toOption.flatten.flatMap(_.header).map(_.addressedTiles),
+      Some(PmTiles.Header.AddressedTiles.lifted(1L))
+    )
+
+  test("latest resolves the build placeholder before asking for ranges"):
+    val urls = AtomicReference(Vector.empty[Url])
+    val listing = Url("https://pmtiles.test/builds.json")
+    val http = Http.scripted { request =>
+      val _ = urls.updateAndGet(_ :+ request.url)
+      if request.url == listing then
+        Right(
+          Response(
+            Status(200),
+            Vector.empty,
+            Content.utf8("[{\"key\":\"20260101.pmtiles\"},{\"key\":\"20260102.pmtiles\"}]")
+          )
+        )
+      else Right(BasemapServiceContract.rangeResponse(request, archive))
+    }
+    val configured = site
+      .modify(_.sources)
+      .using(
+        _.map(source =>
+          source
+            .modify(_.url)
+            .setTo(Url("https://pmtiles.test/{build}"))
+            .modify(_.listing)
+            .setTo(Some(BasemapService.Listing(listing, Basemap.Text.lifted("latest"))))
+        )
+      )
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), configured)
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
+    assertEquals(urls.get().distinct, Vector(listing, Url("https://pmtiles.test/20260102.pmtiles")))
+
+  test("cancellation between ranges prevents publishing the staged archive"):
+    val stage = AtomicReference(Basemap.Cancellation.State.Active)
+    val count = AtomicReference(0)
+    val cancellation = new Basemap.Cancellation:
+      def state: Basemap.Cancellation.State = stage.get()
+    val http = Http.scripted { request =>
+      if count.updateAndGet(_ + 1) == 3 then stage.set(Basemap.Cancellation.State.Cancelled)
+      Right(BasemapServiceContract.rangeResponse(request, archive))
+    }
+    val store = StorageBasemapStore.inMemory
+    val service = BasemapService(store, HttpBasemapFetch(http, grants, Response.Largest(1024L)), site)
+    assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply, cancellation).isLeft)
+    assertEquals(count.get(), 3)
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))

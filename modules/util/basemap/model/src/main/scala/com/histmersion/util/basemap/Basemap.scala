@@ -193,7 +193,7 @@ object Basemap:
         extends TileAnswer
     final case class Empty(mime: PmTiles.TileType.Mime) extends TileAnswer
 
-  final case class LayerFetch(layer: Layer, bytes: LayerFetch.Bytes, sha256: Text, written: LayerFetch.Written)
+  final case class LayerFetch(layer: Layer, bytes: LayerFetch.Bytes, sha256: Option[Text], written: LayerFetch.Written)
 
   object LayerFetch:
     type Bytes = Bytes.T
@@ -206,12 +206,28 @@ object Basemap:
       private[basemap] def lifted(raw: Boolean): Written = carry(raw)
       private[basemap] def rawOf(value: Written): Boolean = unwrap(value)
 
+  trait Cancellation extends SharedCapability:
+    def state: Cancellation.State
+
+  object Cancellation:
+    enum State derives CanEqual:
+      case Active, Cancelled
+
+    def never: Cancellation = new Cancellation:
+      def state: Cancellation.State = State.Active
+
   trait Fetch extends SharedCapability:
-    def fetch(source: BasemapService.LayerSource): Either[Problems, Vector[Byte]]
+    def transfer(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^,
+        dryRun: DryRun,
+        cancellation: Cancellation^
+    ): Either[Problems, LayerFetch]
 
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownLayer(unknown: Layer.Wire, available: Vector[Layer.Wire])
     case Undownloaded(layer: Layer.Title, command: Text)
+    case Cancelled(layer: Layer.Wire)
     case Busy(target: Text)
     case MissingSource(layer: Layer.Wire)
     case FetchRefused(url: Url, at: Text)
@@ -222,6 +238,7 @@ object Basemap:
       case UnknownLayer(_, _)   => Outcome.NotFound
       case Undownloaded(_, _)   => Outcome.NotFound
       case MissingSource(_)     => Outcome.Usage
+      case Cancelled(_)         => Outcome.Conflict
       case Busy(_)              => Outcome.Conflict
       case FetchRefused(_, _)   => Outcome.Refused
       case FetchFailed(_, _, _) => Outcome.Unreachable

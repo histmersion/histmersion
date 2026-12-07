@@ -9,6 +9,7 @@ import java.util.Locale
 import scala.math.round
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.collection.mutable.ArrayBuffer
+import scala.caps.SharedCapability
 
 object PmTiles:
   private def HeaderLength: Int = 127
@@ -165,6 +166,7 @@ object PmTiles:
     case OffsetOutside(count: Long)
     case UnsupportedCompression(found: Damage, expected: Damage)
     case Inflate(damage: Damage)
+    case Read(damage: Damage)
 
     def outcome: Outcome = Outcome.Fault
 
@@ -470,6 +472,73 @@ object PmTiles:
     compression match
       case Compression.Gzip                                                               => gzip(bytes)
       case Compression.None | Compression.Unknown | Compression.Brotli | Compression.Zstd => bytes
+
+  trait Reader extends SharedCapability:
+    def read(offset: ByteOffset, count: ByteCount): Either[Problem, Vector[Byte]]
+
+  final class Index private (val header: Header, root: Vector[Entry]):
+    def entries(reader: Reader^, maximum: Zoom): Either[Problem, Vector[Entry]] =
+      val ceiling = Entry.TileId.rawOf(zoomBase(Zoom.lifted(Zoom.rawOf(maximum).min(26) + 1)))
+      def walk(directory: Vector[Entry], depth: Int): Either[Problem, Vector[Entry]] =
+        directory.foldLeft[Either[Problem, Vector[Entry]]](Right(Vector.empty)) { (before, entry) =>
+          before.flatMap { found =>
+            if Entry.TileId.rawOf(entry.tileId) >= ceiling then Right(found)
+            else if !entry.isLeaf then Right(found :+ entry)
+            else if depth >= 3 then Left(Problem.TruncatedDirectory)
+            else
+              for
+                raw <- reader.read(
+                  ByteOffset.lifted(ByteOffset.rawOf(header.leafOffset) + ByteOffset.rawOf(entry.offset)),
+                  ByteCount.lifted(Entry.Length.rawOf(entry.length).toLong)
+                )
+                plain <- decompress(raw, header.internalCompression)
+                leaf <- decodeDirectory(plain)
+                contents <- walk(leaf, depth + 1)
+              yield found ++ contents
+          }
+        }
+      walk(root, 0)
+
+    def tile(zoom: Zoom, x: TileColumn, y: TileRow, reader: Reader^): Either[Problem, Option[Vector[Byte]]] =
+      val z = Zoom.rawOf(zoom)
+      if z < 0 || z > 26 || z < Zoom.rawOf(header.minZoom) || z > Zoom.rawOf(header.maxZoom) ||
+        TileColumn.rawOf(x) < 0L || TileRow.rawOf(y) < 0L || TileColumn.rawOf(x) >= (1L << z) ||
+        TileRow.rawOf(y) >= (1L << z)
+      then Right(None)
+      else
+        val id = tileId(zoom, x, y)
+        def walk(directory: Vector[Entry], depth: Int): Either[Problem, Option[Vector[Byte]]] =
+          find(directory, id) match
+            case None                         => Right(None)
+            case Some(found) if !found.isLeaf =>
+              reader
+                .read(
+                  ByteOffset.lifted(ByteOffset.rawOf(header.dataOffset) + ByteOffset.rawOf(found.offset)),
+                  ByteCount.lifted(Entry.Length.rawOf(found.length).toLong)
+                )
+                .map(Some(_))
+            case Some(_) if depth >= 3 => Left(Problem.TruncatedDirectory)
+            case Some(found)           =>
+              for
+                raw <- reader.read(
+                  ByteOffset.lifted(ByteOffset.rawOf(header.leafOffset) + ByteOffset.rawOf(found.offset)),
+                  ByteCount.lifted(Entry.Length.rawOf(found.length).toLong)
+                )
+                plain <- decompress(raw, header.internalCompression)
+                leaf <- decodeDirectory(plain)
+                answer <- walk(leaf, depth + 1)
+              yield answer
+        walk(root, 0)
+
+  object Index:
+    def open(reader: Reader^): Either[Problem, Index] =
+      for
+        bytes <- reader.read(ByteOffset.lifted(0L), ByteCount.lifted(HeaderLength.toLong))
+        header <- parseHeader(bytes)
+        raw <- reader.read(header.rootOffset, header.rootLength)
+        plain <- decompress(raw, header.internalCompression)
+        root <- decodeDirectory(plain)
+      yield Index(header, root)
 
   final class File private (val header: Header, data: Vector[Byte], root: Vector[Entry]):
     private def read(at: ByteOffset, length: Int): Either[Problem, Vector[Byte]] =

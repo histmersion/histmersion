@@ -1,8 +1,13 @@
 package com.histmersion.util.basemap
 
 import munit.FunSuite
+import java.util.concurrent.atomic.AtomicReference
 
 final class PmTilesSuite extends FunSuite:
+  private def obtained[E, A](answer: Either[E, A]): A = answer match
+    case Right(found)  => found
+    case Left(problem) => fail(problem.toString)
+
   private def headerOf(root: Vector[Byte], data: Vector[Byte]): PmTiles.Header =
     PmTiles.Header(
       rootOffset = PmTiles.ByteOffset.lifted(127L),
@@ -133,7 +138,7 @@ final class PmTilesSuite extends FunSuite:
   test("an opened archive serves its tiles and answers none for a missing one"):
     val opened = PmTiles.File.open(archive)
     assert(opened.isRight, opened)
-    val file = opened.toOption.get
+    val file = obtained(opened)
     val found = file.tile(PmTiles.Zoom.lifted(0), PmTiles.TileColumn.lifted(0L), PmTiles.TileRow.lifted(0L))
     assertEquals(found, Right(Some(Vector[Byte](1, 2, 3, 4))))
     val deeper = file.tile(PmTiles.Zoom.lifted(1), PmTiles.TileColumn.lifted(1L), PmTiles.TileRow.lifted(0L))
@@ -168,3 +173,19 @@ final class PmTilesSuite extends FunSuite:
     )
     val broken = archive.drop(100)
     assert(PmTiles.File.open(broken).isLeft, PmTiles.File.open(broken))
+
+  test("the index opens from the header and root, then reads only the requested tile"):
+    val reads = AtomicReference(Vector.empty[(PmTiles.ByteOffset, PmTiles.ByteCount)])
+    val reader = new PmTiles.Reader:
+      def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
+        val _ = reads.updateAndGet(_ :+ (offset -> count))
+        PmTiles.slice(archive, offset, count)
+    val index = obtained(PmTiles.Index.open(reader))
+    assertEquals(reads.get().size, 2)
+    val before = reads.get().size
+    assertEquals(
+      index.tile(PmTiles.Zoom.lifted(0), PmTiles.TileColumn.lifted(0L), PmTiles.TileRow.lifted(0L), reader),
+      Right(Some(Vector[Byte](1, 2, 3, 4)))
+    )
+    assertEquals(reads.get().size, before + 1)
+    assertEquals(reads.get().lastOption.map(pair => PmTiles.ByteCount.rawOf(pair._2)), Some(4L))

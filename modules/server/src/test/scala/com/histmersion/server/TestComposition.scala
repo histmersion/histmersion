@@ -1,6 +1,7 @@
 package com.histmersion.server
 
 import com.histmersion.domain.library.stored.StoredIngest
+import com.histmersion.util.http.Response
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
@@ -434,7 +435,11 @@ object TestComposition:
   )
 
   def basemap: BasemapService =
-    BasemapService(StorageBasemapStore.inMemory, HttpBasemapFetch(offline, Grants.none), basemapSite)
+    BasemapService(
+      StorageBasemapStore.inMemory,
+      HttpBasemapFetch(offline, Grants.none, Response.Largest(1024L)),
+      basemapSite
+    )
 
   def gazetteerSettings: CatalogueJobs.Settings =
     CatalogueJobs.Settings(

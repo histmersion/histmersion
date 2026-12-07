@@ -1,6 +1,7 @@
 package com.histmersion.server
 
 import com.histmersion.domain.library.stored.StoredIngest
+import com.histmersion.util.http.Response
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
@@ -304,12 +305,20 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                               BasemapService.LayerSource(
                                 Basemap.Layer.Vector,
                                 basemapConf.vector.url,
-                                Basemap.Text.lift.carried(basemapConf.vector.attribution)
+                                Basemap.Text.lift.carried(basemapConf.vector.attribution),
+                                Some(
+                                  BasemapService.Listing(
+                                    basemapConf.vector.buildsUrl,
+                                    Basemap.Text.lift.carried(basemapConf.vector.build)
+                                  )
+                                ),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.vector.maxZoom))
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Terrain,
                                 basemapConf.terrain.url,
-                                Basemap.Text.lift.carried(basemapConf.terrain.attribution)
+                                Basemap.Text.lift.carried(basemapConf.terrain.attribution),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.terrain.maxZoom))
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Labels,
@@ -466,8 +475,15 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                               toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
                               pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
                             ),
-                            basemap =
-                              BasemapService(basemapStore, HttpBasemapFetch(summon[Http^], basemapGrants), basemapSite),
+                            basemap = BasemapService(
+                              basemapStore,
+                              HttpBasemapFetch(
+                                summon[Http^],
+                                basemapGrants,
+                                Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes)
+                              ),
+                              basemapSite
+                            ),
                             basemapSite = basemapSite,
                             clock = clock,
                             placesLimits = PlacesControllers.Limits(
