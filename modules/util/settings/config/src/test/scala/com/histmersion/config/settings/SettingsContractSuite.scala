@@ -22,7 +22,13 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.http.user-agent",
     "histmersion.http.connect-timeout-seconds",
     "histmersion.http.read-timeout-seconds",
-    "histmersion.plugin-host.call-seconds"
+    "histmersion.plugin-host.call-seconds",
+    "histmersion.plugin-host.tools.calibredb.time",
+    "histmersion.plugin-host.tools.calibredb.output",
+    "histmersion.plugin-host.tools.calibredb.grace",
+    "histmersion.plugin-host.tools.sqlite3.time",
+    "histmersion.plugin-host.tools.sqlite3.output",
+    "histmersion.plugin-host.tools.sqlite3.grace"
   )
 
   private val withoutDefault: List[String] = List("histmersion.db.url")
