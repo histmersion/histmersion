@@ -1,5 +1,6 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.{Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.archiveorg.{ArchiveOrg, Item}
 
@@ -7,7 +8,7 @@ final class ArchiveOrgPlugin extends Plugin:
   def info: Plugin.Info =
     Plugin.Info(Plugin.Info.Id("archive-org"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     for
       url <- settings.text(ArchiveOrgPlugin.urlKey)
       base <- url.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.archive-org.url")))
@@ -21,10 +22,10 @@ object ArchiveOrgPlugin:
   private def urlKey: Settings.Key = Settings.Key("acquire.archive-org.url")
   private def smallestKey: Settings.Key = Settings.Key("smallest-copy")
 
-  final class Copies(archive: ArchiveOrg) extends SourceFetcher:
+  final class Copies(archive: ArchiveOrg^) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       work.archive match
         case None     => Downloads.noIdentifier(Plugin.Failure.Field("archive"))
         case Some(id) => held(Item.Identifier.of(id.plain))

@@ -1,5 +1,6 @@
 package com.histmersion.upstreams.landing
 
+import scala.language.experimental.separationChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 import munit.FunSuite

@@ -2,6 +2,7 @@ package com.histmersion.plugin.api
 
 import com.histmersion.plugin.api.Value as ApiValue
 import scala.caps.SharedCapability
+import scala.language.experimental.safe
 
 /** The one service a plugin jar provides, listed in `META-INF/services/com.histmersion.plugin.api.Plugin`. The class
   * needs a public constructor without arguments, and constructing it must do nothing: the host builds every plugin it
@@ -14,7 +15,7 @@ trait Plugin:
     * host's guard catches, discards all this plugin added in this generation, and the plugin is reported as not
     * registered.
     */
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit]
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit]
 
 object Plugin:
   /** The companion of every value of the SPI. A value is never judged here: the host checks what a plugin hands it,
@@ -39,20 +40,22 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(10)
+    def current: Spi = Spi(11)
+
+  trait Generation extends SharedCapability
 
   /** What the host lends a plugin while it registers, attenuated to the plugin's manifest grants: `http` reaches only
     * the hosts the manifest names, `files` only its roots, `processes` only its tools, and a registry the manifest does
     * not name answers every addition with `Broken(Ungranted)`.
     */
-  trait Context extends SharedCapability:
-    def log: Log
-    def http: Http
-    def files: Files
-    def processes: Processes
-    def secretVaults: Registry[SecretVault]
-    def sourceFetchers: Registry[SourceFetcher]
-    def sourceCollections: Registry[SourceCollection]
+  trait Context extends Generation:
+    def log: Log^{this}
+    def http: Http^{this}
+    def files: Files^{this}
+    def processes: Processes^{this}
+    def secretVaults: (Registry[SecretVault] { val scope: Context.this.type })^{this}
+    def sourceFetchers: (Registry[SourceFetcher] { val scope: Context.this.type })^{this}
+    def sourceCollections: (Registry[SourceCollection] { val scope: Context.this.type })^{this}
 
   /** Why a plugin gives no answer. The host turns each case into its area's problem: a plugin never throws to say it,
     * and an exception, a `null` or a linkage error out of a plugin is the host's guard's to report, not a failure the

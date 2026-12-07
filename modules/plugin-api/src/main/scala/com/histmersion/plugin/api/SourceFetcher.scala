@@ -1,5 +1,6 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
 import scala.caps.SharedCapability
 
 /** One way of getting a copy of a work: the host's acquisition chain asks its fetchers in the order of
@@ -14,7 +15,7 @@ trait SourceFetcher:
     */
   def access: SourceFetcher.Access
 
-  def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched
+  def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context}
 
 object SourceFetcher:
   enum Access derives CanEqual:
@@ -66,18 +67,18 @@ object SourceFetcher:
 
   /** What the host lends one fetch: its log, with the fetcher's id on every line, and its shared upstream budgets. */
   trait Context extends SharedCapability:
-    def log: Log
+    def log: Log^{this}
 
     def registered: Set[Plugin.Info.Id]
 
-    def memo: Memo
+    def memo: Memo^{this}
 
-    def pages: Pages
+    def pages: Pages^{this}
 
     /** The host's upstream budgets, shared across fetches and candidate searches. A missing budget refuses every
       * reservation. The plugin asks the lender for its upstream before making metered requests.
       */
-    def budgets: UpstreamBudget.Lender
+    def budgets: UpstreamBudget.Lender^{this}
 
   trait Memo extends SharedCapability:
     def apply(url: Http.Url)(load: => Either[Plugin.Failure, Http.Answer]): Either[Plugin.Failure, Http.Answer]
@@ -106,10 +107,10 @@ object SourceFetcher:
       * `Miss(NotHeld, NotFound)`.
       */
     case Elsewhere(copies: Vector[Copy])
-    case AfterCopies(copies: Vector[Copy], fallback: Fallback)
+    case AfterCopies(copies: Vector[Copy], fallback: Fallback^)
 
   trait Fallback:
-    def fetch(context: Context): Fetched
+    def fetch(context: Context^): Fetched^{this, context}
 
   /** Where the host may download a copy, `source` and `licence` as in [[File]]; a copy whose `extension` is `pdf` and
     * whose bytes are not a PDF is no copy.

@@ -1,5 +1,6 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.landing.{InvenioRecord, RepositoryLanding}
@@ -11,7 +12,7 @@ final class LandingPlugin extends Plugin:
   def info: Plugin.Info =
     Plugin.Info(Plugin.Info.Id("oa-landing"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     LandingPlugin.Configuration
       .read(settings)
       .flatMap(configuration =>
@@ -94,7 +95,7 @@ object LandingPlugin:
     private def listed(settings: Settings, key: Settings.Key): Either[Plugin.Failure, Vector[RepositoryLanding.Word]] =
       settings.text(key).map(_.toVector.flatMap(text => RepositoryLanding.words(RepositoryLanding.Word.of(text.plain))))
 
-  final class Locations(configuration: Configuration, http: Http) extends SourceFetcher:
+  final class Locations(configuration: Configuration, http: Http^) extends SourceFetcher:
     private val landing = RepositoryLanding(configuration.rules, configuration.maxHead)
     private val openAlex = OpenAlex(
       OpenAlex.Base.of(configuration.openAlex.plain),
@@ -107,7 +108,7 @@ object LandingPlugin:
 
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       work.doi match
         case None => Downloads.noIdentifier(Plugin.Failure.Field("doi"))
         case Some(_) if configuration.enabled == Settings.Flag(literal = false) => missing
@@ -141,7 +142,7 @@ object LandingPlugin:
               SourceFetcher.Fetched.AfterCopies(
                 resolved.copies,
                 new SourceFetcher.Fallback:
-                  def fetch(resumed: SourceFetcher.Context): SourceFetcher.Fetched =
+                  def fetch(resumed: SourceFetcher.Context^): SourceFetcher.Fetched^{this, resumed} =
                     val fallback = datacite(doi, resumed).toVector.map(url =>
                       RepositoryLanding
                         .Candidate(url, RepositoryLanding.Kind.Unknown, RepositoryLanding.Openness.Unknown)
@@ -160,7 +161,7 @@ object LandingPlugin:
 
     private def indexedPages(
         doi: SourceFetcher.Work.Doi,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Vector[RepositoryLanding.Candidate] =
       val unpaid = if context.registered.contains(Plugin.Info.Id("oa-unpaywall")) then
         unpaywall.toVector.flatMap(client =>
@@ -180,7 +181,7 @@ object LandingPlugin:
 
     @tailrec private def collect(
         waiting: List[RepositoryLanding.Candidate],
-        context: SourceFetcher.Context,
+        context: SourceFetcher.Context^,
         remaining: Int,
         seen: Set[Http.Url],
         copies: Vector[SourceFetcher.Copy],
@@ -206,7 +207,7 @@ object LandingPlugin:
 
     private def resolved(
         candidate: RepositoryLanding.Candidate,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Option[Target] =
       catalogue(candidate).orElse(viaDoi(candidate, context).map(page => catalogue(page).getOrElse(Target(page, None))))
 
@@ -232,7 +233,7 @@ object LandingPlugin:
 
     private def viaDoi(
         candidate: RepositoryLanding.Candidate,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Option[RepositoryLanding.Candidate] =
       RepositoryLanding.host(candidate.url) match
         case Some(host) if host == RepositoryLanding.Host("doi.org") || host == RepositoryLanding.Host("dx.doi.org") =>
@@ -252,7 +253,7 @@ object LandingPlugin:
 
     private def pageCopies(
         target: Target,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Either[Plugin.Failure, Vector[SourceFetcher.Copy]] =
       target.record match
         case Some(Target.Record.Zenodo)  => record(target.candidate.url, context, RepositoryLanding.zenodoFiles)
@@ -261,7 +262,7 @@ object LandingPlugin:
 
     private def htmlCopies(
         candidate: RepositoryLanding.Candidate,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Either[Plugin.Failure, Vector[SourceFetcher.Copy]] =
       context.pages.read(candidate.url) match
         case Left(failure) =>
@@ -288,22 +289,22 @@ object LandingPlugin:
 
     private def files(
         url: Http.Url,
-        context: SourceFetcher.Context
+        context: SourceFetcher.Context^
     ): Either[Plugin.Failure, Vector[SourceFetcher.Copy]] =
       context.pages.read(url).flatMap(page => RepositoryLanding.invenioFiles(page.answer.body))
 
     private def record(
         url: Http.Url,
-        context: SourceFetcher.Context,
+        context: SourceFetcher.Context^,
         parse: Http.Answer.Body => Either[Plugin.Failure, Vector[SourceFetcher.Copy]]
     ): Either[Plugin.Failure, Vector[SourceFetcher.Copy]] =
       context.memo(url)(http.get(url, Vector.empty)).flatMap(answer => parse(answer.body))
 
-    private def datacite(doi: SourceFetcher.Work.Doi, context: SourceFetcher.Context): Option[Http.Url] =
+    private def datacite(doi: SourceFetcher.Work.Doi, context: SourceFetcher.Context^): Option[Http.Url] =
       val url = Http.Url.of(s"${configuration.datacite.plain}/dois/${path(doi)}")
       context.memo(url)(http.get(url, Vector.empty)).toOption.flatMap(answer => RepositoryLanding.datacite(answer.body))
 
-    private def handle(doi: SourceFetcher.Work.Doi, context: SourceFetcher.Context): Option[Http.Url] =
+    private def handle(doi: SourceFetcher.Work.Doi, context: SourceFetcher.Context^): Option[Http.Url] =
       val url = Http.Url.of(s"${configuration.handles.plain}/${path(doi)}?type=URL")
       context.memo(url)(http.get(url, Vector.empty)).toOption.flatMap(answer => RepositoryLanding.handle(answer.body))
 

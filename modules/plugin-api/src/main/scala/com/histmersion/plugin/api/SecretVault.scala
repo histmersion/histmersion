@@ -1,5 +1,7 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
+
 /** A secret backend, registered under the name a reference starts with: `<name>:<reference>` in any setting the host
   * reads as a credential is answered by the vault registered as `name`. The host asks a vault once every plugin of the
   * generation has registered, before the generation is used, and keeps the answer only in memory.

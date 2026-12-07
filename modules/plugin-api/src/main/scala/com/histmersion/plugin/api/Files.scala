@@ -1,5 +1,6 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
 import scala.caps.SharedCapability
 
 /** The folders a plugin's manifest grants (`roots` in `META-INF/histmersion/grants/<id>.conf`), each named by the

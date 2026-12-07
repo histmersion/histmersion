@@ -1,5 +1,6 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
 trait SourceCollection:
   def options: SourceCollection.Options
   def reach: Either[Plugin.Failure, Unit]

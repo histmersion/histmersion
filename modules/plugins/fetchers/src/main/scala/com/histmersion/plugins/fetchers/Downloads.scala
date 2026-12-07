@@ -1,8 +1,9 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 
-final class Downloads(http: Http):
+final class Downloads(http: Http^):
   def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =
     http.get(url, Vector.empty) match
       case Right(answer) =>
