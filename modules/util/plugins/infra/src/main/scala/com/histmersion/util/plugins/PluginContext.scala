@@ -1,7 +1,9 @@
 package com.histmersion.util.plugins
 
 import com.histmersion.plugin.api.{
+  EventCatalogue,
   Files,
+  GazetteerSource,
   Http,
   Log,
   Plugin,
@@ -21,7 +23,9 @@ final class PluginContext(
     grants: Grants,
     vaultIds: Set[Registry.Id],
     fetcherIds: Set[Registry.Id],
-    collectionIds: Set[Registry.Id]
+    collectionIds: Set[Registry.Id],
+    catalogueIds: Set[Registry.Id] = Set.empty,
+    gazetteerIds: Set[Registry.Id] = Set.empty
 ) extends Plugin.Context:
   def log: Log^{this} = journal
   def http: Http^{this} = client
@@ -38,6 +42,14 @@ final class PluginContext(
 
   val sourceCollections: (Staged[SourceCollection] { val scope: PluginContext.this.type })^{this} =
     new Staged[SourceCollection](plugin, collectionIds, grants.admits(Grants.Extension.SourceCollections)):
+      val scope: PluginContext.this.type = PluginContext.this
+
+  val eventCatalogues: (Staged[EventCatalogue] { val scope: PluginContext.this.type })^{this} =
+    new Staged[EventCatalogue](plugin, catalogueIds, grants.admits(Grants.Extension.EventCatalogues)):
+      val scope: PluginContext.this.type = PluginContext.this
+
+  val gazetteerSources: (Staged[GazetteerSource] { val scope: PluginContext.this.type })^{this} =
+    new Staged[GazetteerSource](plugin, gazetteerIds, grants.admits(Grants.Extension.GazetteerSources)):
       val scope: PluginContext.this.type = PluginContext.this
 
   def lend[A](use: Plugin.Context^ => A): A = use(this)

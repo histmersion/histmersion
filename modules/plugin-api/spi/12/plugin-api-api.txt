@@ -1,0 +1,2138 @@
+class 49 com/histmersion/plugin/api/CatalogueEvent$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$;
+method 1 $lessinit$greater$default$10 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 $lessinit$greater$default$11 ()Ljava/lang/String;
+method 1 $lessinit$greater$default$12 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 $lessinit$greater$default$13 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 $lessinit$greater$default$14 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 $lessinit$greater$default$15 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$16 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$17 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$18 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$19 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 $lessinit$greater$default$20 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 $lessinit$greater$default$21 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$22 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 $lessinit$greater$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 $lessinit$greater$default$9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/CatalogueEvent; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Double;>;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CatalogueEvent;Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 1 unapply (Lcom/histmersion/plugin/api/CatalogueEvent;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/CatalogueEvent$DatingMethod$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$DatingMethod$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Deaths$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Long;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Deaths$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Description$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Description$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Group$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Group$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Historicity$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Historicity$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Kind$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Kind$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Label$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Label$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Magnitude$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Double;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Magnitude$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Names$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Names$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$PlusMinus$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Long;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$PlusMinus$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Raw$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Raw$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Url$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Url$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent$Vei$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueEvent$Vei$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CatalogueEvent java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;)V signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Double;>;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _10 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 _11 ()Ljava/lang/String;
+method 1 _12 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _13 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 _14 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 _15 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _16 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 _17 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _18 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _19 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _2 ()Ljava/lang/String;
+method 1 _20 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 _21 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _22 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _3 ()Ljava/lang/String;
+method 1 _4 ()Ljava/lang/String;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _6 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 beginBy ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 central ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/CatalogueEvent; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Double;>;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$10 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 copy$default$11 ()Ljava/lang/String;
+method 1 copy$default$12 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$13 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 copy$default$14 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 copy$default$15 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$16 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 copy$default$17 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$18 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$19 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$20 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 copy$default$21 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$22 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 copy$default$4 ()Ljava/lang/String;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$6 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 datingMethod ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 deaths ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 description ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 endFrom ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 group ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 hashCode ()I
+method 1 historicity ()Ljava/lang/String;
+method 1 id ()Ljava/lang/String;
+method 1 kind ()Ljava/lang/String;
+method 1 label ()Ljava/lang/String;
+method 1 lat ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 lon ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 magnitude ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 1 names ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 notAfter ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 notBefore ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 plusMinus ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 raw ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 toString ()Ljava/lang/String;
+method 1 url ()Ljava/lang/String;
+method 1 vei ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 wikidata ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$10 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 9 $lessinit$greater$default$11 ()Ljava/lang/String;
+method 9 $lessinit$greater$default$12 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 9 $lessinit$greater$default$13 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 9 $lessinit$greater$default$14 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 9 $lessinit$greater$default$15 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$16 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$17 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$18 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$19 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 9 $lessinit$greater$default$20 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 9 $lessinit$greater$default$21 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$22 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 9 $lessinit$greater$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 9 $lessinit$greater$default$9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Double;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/CatalogueEvent; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Double;>;Ljava/lang/String;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Double;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;Lscala/Option<Ljava/lang/Long;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CatalogueEvent;Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CatalogueEvent;
+method 9 unapply (Lcom/histmersion/plugin/api/CatalogueEvent;)Lcom/histmersion/plugin/api/CatalogueEvent;
+class 49 com/histmersion/plugin/api/CataloguePage$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CataloguePage$;
+method 1 $lessinit$greater$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 apply (Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/CataloguePage; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CataloguePage;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CataloguePage;Lcom/histmersion/plugin/api/CataloguePage;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CataloguePage;
+method 1 unapply (Lcom/histmersion/plugin/api/CataloguePage;)Lcom/histmersion/plugin/api/CataloguePage;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/CataloguePage$Next$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CataloguePage$Next$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/CataloguePage java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Lscala/collection/immutable/Vector;Lscala/Option;)V signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;Lscala/Option<Ljava/lang/String;>;)V
+method 1 _1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 1 _2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/CataloguePage; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CataloguePage;
+method 1 copy$default$1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 1 copy$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 events ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 1 hashCode ()I
+method 1 next ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 apply (Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/CataloguePage; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/CatalogueEvent;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/CataloguePage;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CataloguePage;Lcom/histmersion/plugin/api/CataloguePage;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CataloguePage;
+method 9 unapply (Lcom/histmersion/plugin/api/CataloguePage;)Lcom/histmersion/plugin/api/CataloguePage;
+class 49 com/histmersion/plugin/api/CatalogueQuery$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/CatalogueQuery$;
+method 1 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;
+method 1 apply (Lscala/Option;ILscala/Option;)Lcom/histmersion/plugin/api/CatalogueQuery; signature (Lscala/Option<Ljava/lang/Integer;>;ILscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CatalogueQuery;Lcom/histmersion/plugin/api/CatalogueQuery;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/CatalogueQuery;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/CatalogueQuery java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Lscala/Option;ILscala/Option;)V signature (Lscala/Option<Ljava/lang/Integer;>;ILscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;)V
+method 1 _1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 _2 ()I
+method 1 _3 ()Lscala/Option; signature ()Lscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;
+method 1 area ()Lscala/Option; signature ()Lscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/Option;ILscala/Option;)Lcom/histmersion/plugin/api/CatalogueQuery; signature (Lscala/Option<Ljava/lang/Integer;>;ILscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 1 copy$default$1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 copy$default$2 ()I
+method 1 copy$default$3 ()Lscala/Option; signature ()Lscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 from ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 hashCode ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 to ()I
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;
+method 9 apply (Lscala/Option;ILscala/Option;)Lcom/histmersion/plugin/api/CatalogueQuery; signature (Lscala/Option<Ljava/lang/Integer;>;ILscala/Option<Lscala/Tuple4<Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;Ljava/lang/Double;>;>;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/CatalogueQuery;Lcom/histmersion/plugin/api/CatalogueQuery;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/CatalogueQuery;
+method 9 unapply (Lcom/histmersion/plugin/api/CatalogueQuery;)Lcom/histmersion/plugin/api/CatalogueQuery;
+class 49 com/histmersion/plugin/api/Credential$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Credential$;
+method 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Credential;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Credential;
+method 1 unapply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Credential;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Credential$Setting$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Credential$Setting$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Credential java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/api/Credential;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 setting ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Credential;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Credential;
+method 9 unapply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Credential;
+class 49 com/histmersion/plugin/api/EventCatalogue$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$Citation$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$Citation$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$EveryPartEachImport$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Boolean;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$EveryPartEachImport$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$Home$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$Home$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$ReadPart$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$ReadPart$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$RequestIntervalMs$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$RequestIntervalMs$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/EventCatalogue$Title$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/EventCatalogue$Title$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/EventCatalogue java/lang/Object  signature Ljava/lang/Object;
+method 1 everyPartEachImport ()Z
+method 1 floorYear ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 requestIntervalMs ()I
+method 1 reread (Lcom/histmersion/plugin/api/CatalogueEvent;)Lscala/Option; signature (Lcom/histmersion/plugin/api/CatalogueEvent;)Lscala/Option<Lcom/histmersion/plugin/api/CatalogueEvent;>;
+method 1025 citation ()Ljava/lang/String;
+method 1025 home ()Ljava/lang/String;
+method 1025 licence ()Ljava/lang/String;
+method 1025 parts (Lcom/histmersion/plugin/api/CatalogueQuery;)Lscala/collection/immutable/Vector; signature (Lcom/histmersion/plugin/api/CatalogueQuery;)Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1025 read (Ljava/lang/String;Lcom/histmersion/plugin/api/CatalogueQuery;Lcom/histmersion/plugin/api/Http;)Lscala/util/Either; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/CatalogueQuery;Lcom/histmersion/plugin/api/Http;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/CataloguePage;>;
+method 1025 title ()Ljava/lang/String;
+method 9 everyPartEachImport$ (Lcom/histmersion/plugin/api/EventCatalogue;)Z
+method 9 floorYear$ (Lcom/histmersion/plugin/api/EventCatalogue;)Lscala/Option;
+method 9 requestIntervalMs$ (Lcom/histmersion/plugin/api/EventCatalogue;)I
+method 9 reread$ (Lcom/histmersion/plugin/api/EventCatalogue;Lcom/histmersion/plugin/api/CatalogueEvent;)Lscala/Option;
+class 49 com/histmersion/plugin/api/Files$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Files$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Files$Content$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<[B>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Files$Content$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Files$Path$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Files$Path$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Files$Root$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Files$Root$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Files$Staged$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Files$Staged$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Files java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 list (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/collection/immutable/Vector<Ljava/lang/String;>;>;
+method 1025 read (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;[B>;
+method 1025 readable (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 1025 staged (Ljava/lang/String;Ljava/lang/String;[BLscala/Function1;)Lscala/util/Either; signature <A:Ljava/lang/Object;>(Ljava/lang/String;Ljava/lang/String;[BLscala/Function1<Ljava/lang/String;Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;TA;>;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;TA;>;
+method 1025 write (Ljava/lang/String;Ljava/lang/String;[B)Lscala/util/Either; signature (Ljava/lang/String;Ljava/lang/String;[B)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+class 49 com/histmersion/plugin/api/GazetteerName$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerName$;
+method 1 $lessinit$greater$default$2 ()Ljava/lang/String;
+method 1 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerName; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerName;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerName;Lcom/histmersion/plugin/api/GazetteerName;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerName;
+method 1 unapply (Lcom/histmersion/plugin/api/GazetteerName;)Lcom/histmersion/plugin/api/GazetteerName;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/GazetteerName$Lang$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerName$Lang$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerName$Name$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerName$Name$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerName java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)V signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerName; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerName;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 lang ()Ljava/lang/String;
+method 1 name ()Ljava/lang/String;
+method 1 open ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 period ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$2 ()Ljava/lang/String;
+method 9 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 9 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerName; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerName;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerName;Lcom/histmersion/plugin/api/GazetteerName;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerName;
+method 9 unapply (Lcom/histmersion/plugin/api/GazetteerName;)Lcom/histmersion/plugin/api/GazetteerName;
+class 49 com/histmersion/plugin/api/GazetteerOpenSide$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 End Lcom/histmersion/plugin/api/GazetteerOpenSide;
+field 16409 Start Lcom/histmersion/plugin/api/GazetteerOpenSide;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerOpenSide$;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerOpenSide;Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/GazetteerOpenSide;
+method 1 ordinal (Lcom/histmersion/plugin/api/GazetteerOpenSide;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/GazetteerOpenSide;
+method 1 values ()[Lcom/histmersion/plugin/api/GazetteerOpenSide;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/GazetteerOpenSide java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerOpenSide;Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/GazetteerOpenSide;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/GazetteerOpenSide;
+method 9 values ()[Lcom/histmersion/plugin/api/GazetteerOpenSide;
+class 49 com/histmersion/plugin/api/GazetteerPlace$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$;
+method 1 $lessinit$greater$default$10 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 1 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 $lessinit$greater$default$6 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 $lessinit$greater$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 $lessinit$greater$default$9 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/GazetteerPlace; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerPlace;Lcom/histmersion/plugin/api/GazetteerPlace;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 1 unapply (Lcom/histmersion/plugin/api/GazetteerPlace;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/GazetteerPlace$Geometry$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Geometry$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace$Kind$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Kind$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace$Label$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Label$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace$Properties$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Properties$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace$Source$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerPlace$Source$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerPlace java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Vector;)V signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _10 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Ljava/lang/String;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 _6 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 _7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _9 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/GazetteerPlace; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$10 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 copy$default$6 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 copy$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$9 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 geometry ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 hashCode ()I
+method 1 id ()Ljava/lang/String;
+method 1 kind ()Ljava/lang/String;
+method 1 label ()Ljava/lang/String;
+method 1 names ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;
+method 1 open ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 period ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 properties ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 relations ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 1 source ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$10 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 9 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 9 $lessinit$greater$default$6 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 9 $lessinit$greater$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$8 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 $lessinit$greater$default$9 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/GazetteerPlace; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerName;>;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerRelation;>;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerPlace;Lcom/histmersion/plugin/api/GazetteerPlace;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerPlace;
+method 9 unapply (Lcom/histmersion/plugin/api/GazetteerPlace;)Lcom/histmersion/plugin/api/GazetteerPlace;
+class 49 com/histmersion/plugin/api/GazetteerRef$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRef$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRef$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRef$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRef$Scheme$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRef$Scheme$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRef java/lang/Object
+class 49 com/histmersion/plugin/api/GazetteerRelation$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRelation$;
+method 1 $lessinit$greater$default$3 ()Ljava/lang/String;
+method 1 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRelation; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerRelation;Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 1 unapply (Lcom/histmersion/plugin/api/GazetteerRelation;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/GazetteerRelation$ChildId$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRelation$ChildId$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRelation$Kind$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRelation$Kind$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRelation$ParentId$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRelation$ParentId$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRelation java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)V signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Ljava/lang/String;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 childId ()Ljava/lang/String;
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRelation; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 kind ()Ljava/lang/String;
+method 1 open ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 1 parentId ()Ljava/lang/String;
+method 1 period ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$3 ()Ljava/lang/String;
+method 9 $lessinit$greater$default$4 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Period;>;
+method 9 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRelation; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Lcom/histmersion/plugin/api/Period;>;Lscala/Option<Lcom/histmersion/plugin/api/GazetteerOpenSide;>;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerRelation;Lcom/histmersion/plugin/api/GazetteerRelation;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerRelation;
+method 9 unapply (Lcom/histmersion/plugin/api/GazetteerRelation;)Lcom/histmersion/plugin/api/GazetteerRelation;
+class 49 com/histmersion/plugin/api/GazetteerRights$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRights$;
+method 1 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRights; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerRights;Lcom/histmersion/plugin/api/GazetteerRights;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 1 unapply (Lcom/histmersion/plugin/api/GazetteerRights;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/GazetteerRights$Credit$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRights$Credit$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRights$LicenceUrl$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerRights$LicenceUrl$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerRights java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Lscala/Option;)V signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRights; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 credit ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 licence ()Ljava/lang/String;
+method 1 licenceUrl ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/GazetteerRights; signature (Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/GazetteerRights;Lcom/histmersion/plugin/api/GazetteerRights;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/GazetteerRights;
+method 9 unapply (Lcom/histmersion/plugin/api/GazetteerRights;)Lcom/histmersion/plugin/api/GazetteerRights;
+class 49 com/histmersion/plugin/api/GazetteerSource$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerSource$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerSource$Description$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerSource$Description$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/GazetteerSource$Title$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/GazetteerSource$Title$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/GazetteerSource java/lang/Object  signature Ljava/lang/Object;
+method 1 description ()Ljava/lang/String;
+method 1025 fetch (Lcom/histmersion/plugin/api/Http;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/Http;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/GazetteerPlace;>;>;
+method 1025 rights ()Lcom/histmersion/plugin/api/GazetteerRights;
+method 1025 title ()Ljava/lang/String;
+method 9 description$ (Lcom/histmersion/plugin/api/GazetteerSource;)Ljava/lang/String;
+class 49 com/histmersion/plugin/api/Http$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Answer$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Answer$;
+method 1 <init> ()V
+method 1 apply (ILscala/collection/immutable/Map;[B)Lcom/histmersion/plugin/api/Http$Answer; signature (ILscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;[B)Lcom/histmersion/plugin/api/Http$Answer;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Answer;
+method 1 unapply (Lcom/histmersion/plugin/api/Http$Answer;)Lcom/histmersion/plugin/api/Http$Answer;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Answer$Body$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<[B>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Answer$Body$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Answer$Status$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Answer$Status$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Answer java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (ILscala/collection/immutable/Map;[B)V signature (ILscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;[B)V
+method 1 _1 ()I
+method 1 _2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 _3 ()[B
+method 1 body ()[B
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (ILscala/collection/immutable/Map;[B)Lcom/histmersion/plugin/api/Http$Answer; signature (ILscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;[B)Lcom/histmersion/plugin/api/Http$Answer;
+method 1 copy$default$1 ()I
+method 1 copy$default$2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 copy$default$3 ()[B
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 headers ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 status ()I
+method 1 toString ()Ljava/lang/String;
+method 9 apply (ILscala/collection/immutable/Map;[B)Lcom/histmersion/plugin/api/Http$Answer; signature (ILscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;[B)Lcom/histmersion/plugin/api/Http$Answer;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Answer;
+method 9 unapply (Lcom/histmersion/plugin/api/Http$Answer;)Lcom/histmersion/plugin/api/Http$Answer;
+class 49 com/histmersion/plugin/api/Http$Header$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Header$Value;)Lcom/histmersion/plugin/api/Http$Header;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header;
+method 1 unapply (Lcom/histmersion/plugin/api/Http$Header;)Lcom/histmersion/plugin/api/Http$Header;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Header$Name$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Name$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Http$Header$Value$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Value$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Http$Header$Value;Lcom/histmersion/plugin/api/Http$Header$Value;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 ordinal (Lcom/histmersion/plugin/api/Http$Header$Value;)I
+method 4161 ordinal (Ljava/lang/Object;)I
+class 49 com/histmersion/plugin/api/Http$Header$Value$Bearer$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Value$Bearer$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Http$Header$Value$Bearer com/histmersion/plugin/api/Http$Header$Value  signature Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 <init> (Lcom/histmersion/plugin/api/Credential;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/Credential;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/Credential;
+method 1 credential ()Lcom/histmersion/plugin/api/Credential;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+method 9 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;)Lcom/histmersion/plugin/api/Http$Header$Value$Bearer;
+class 49 com/histmersion/plugin/api/Http$Header$Value$Hidden$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Value$Hidden$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Http$Header$Value$Hidden com/histmersion/plugin/api/Http$Header$Value  signature Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 <init> (Lcom/histmersion/plugin/api/Credential;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/Credential;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/Credential;
+method 1 credential ()Lcom/histmersion/plugin/api/Credential;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/Credential;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+method 9 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;)Lcom/histmersion/plugin/api/Http$Header$Value$Hidden;
+class 49 com/histmersion/plugin/api/Http$Header$Value$Plain$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Value$Plain$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Plain;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Http$Header$Value$Plain com/histmersion/plugin/api/Http$Header$Value  signature Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 <init> (Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 text ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+method 9 unapply (Lcom/histmersion/plugin/api/Http$Header$Value$Plain;)Lcom/histmersion/plugin/api/Http$Header$Value$Plain;
+class 49 com/histmersion/plugin/api/Http$Header$Value$Text$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Header$Value$Text$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 17441 com/histmersion/plugin/api/Http$Header$Value java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Http$Header$Value;Lcom/histmersion/plugin/api/Http$Header$Value;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/Http$Header$Value;
+class 49 com/histmersion/plugin/api/Http$Header java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Header$Value;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Header$Value;)Lcom/histmersion/plugin/api/Http$Header;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/Http$Header$Value;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 name ()Ljava/lang/String;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 1 value ()Lcom/histmersion/plugin/api/Http$Header$Value;
+method 9 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Header$Value;)Lcom/histmersion/plugin/api/Http$Header;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Http$Header;
+method 9 unapply (Lcom/histmersion/plugin/api/Http$Header;)Lcom/histmersion/plugin/api/Http$Header;
+class 49 com/histmersion/plugin/api/Http$Url$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Http$Url$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Http java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 get (Ljava/lang/String;Lscala/collection/immutable/Vector;)Lscala/util/Either; signature (Ljava/lang/String;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/Http$Header;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Http$Answer;>;
+class 49 com/histmersion/plugin/api/Json$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Json$;
+method 1 array (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/Json; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/Json;>;)Lcom/histmersion/plugin/api/Json;
+method 1 boolean (Z)Lcom/histmersion/plugin/api/Json;
+method 1 nullValue ()Lcom/histmersion/plugin/api/Json;
+method 1 number (Lscala/math/BigDecimal;)Lcom/histmersion/plugin/api/Json;
+method 1 obj (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/Json; signature (Lscala/collection/immutable/Vector<Lscala/Tuple2<Ljava/lang/String;Lcom/histmersion/plugin/api/Json;>;>;)Lcom/histmersion/plugin/api/Json;
+method 1 parse (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Json;>;
+method 1 parse ([B)Lscala/util/Either; signature ([B)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Json;>;
+method 1 string (Ljava/lang/String;)Lcom/histmersion/plugin/api/Json;
+method 4121 com$histmersion$plugin$api$Json$Fields$$_$apply$$anonfun$1 (Lhearth/kindlings/jsoniterjson/Json;)Lcom/histmersion/plugin/api/Json;
+method 4121 com$histmersion$plugin$api$Json$Fields$$_$fields$$anonfun$1 (Lscala/Tuple2;)Lscala/Tuple2;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Json$Fields java/lang/Object  signature Ljava/lang/Object;
+method 1 <init> (Lhearth/kindlings/jsoniterjson/JsonObject;)V
+method 1 apply (Ljava/lang/String;)Lscala/Option; signature (Ljava/lang/String;)Lscala/Option<Lcom/histmersion/plugin/api/Json;>;
+method 1 fields ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lscala/Tuple2<Ljava/lang/String;Lcom/histmersion/plugin/api/Json;>;>;
+class 49 com/histmersion/plugin/api/Json java/lang/Object  signature Ljava/lang/Object;
+method 1 <init> (Lhearth/kindlings/jsoniterjson/Json;)V
+method 1 asArray ()Lscala/Option; signature ()Lscala/Option<Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/Json;>;>;
+method 1 asBoolean ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Boolean;>;
+method 1 asDecimal ()Lscala/Option; signature ()Lscala/Option<Lscala/math/BigDecimal;>;
+method 1 asInt ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 asLong ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 asObject ()Lscala/Option; signature ()Lscala/Option<Lcom/histmersion/plugin/api/Json$Fields;>;
+method 1 asString ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 bytes ()[B
+method 1 com$histmersion$plugin$api$Json$$value ()Lhearth/kindlings/jsoniterjson/Json;
+method 1 isNull ()Z
+method 1 render ()Ljava/lang/String;
+method 9 array (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/Json; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/Json;>;)Lcom/histmersion/plugin/api/Json;
+method 9 boolean (Z)Lcom/histmersion/plugin/api/Json;
+method 9 nullValue ()Lcom/histmersion/plugin/api/Json;
+method 9 number (Lscala/math/BigDecimal;)Lcom/histmersion/plugin/api/Json;
+method 9 obj (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/Json; signature (Lscala/collection/immutable/Vector<Lscala/Tuple2<Ljava/lang/String;Lcom/histmersion/plugin/api/Json;>;>;)Lcom/histmersion/plugin/api/Json;
+method 9 parse (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Json;>;
+method 9 parse ([B)Lscala/util/Either; signature ([B)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Json;>;
+method 9 string (Ljava/lang/String;)Lcom/histmersion/plugin/api/Json;
+class 49 com/histmersion/plugin/api/Latitude$package$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Latitude$package$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Latitude$package$Latitude$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Double;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Latitude$package$Latitude$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Latitude$package java/lang/Object
+class 49 com/histmersion/plugin/api/Licence$package$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Licence$package$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Licence$package$Licence$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Licence$package$Licence$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Licence$package java/lang/Object
+class 49 com/histmersion/plugin/api/Log$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Log$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Log$Line$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Log$Line$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Log java/lang/Object  signature Ljava/lang/Object;
+method 1025 info (Ljava/lang/String;)V
+method 1025 warn (Ljava/lang/String;)V
+class 49 com/histmersion/plugin/api/Longitude$package$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Longitude$package$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Longitude$package$Longitude$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Double;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Longitude$package$Longitude$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Longitude$package java/lang/Object
+class 49 com/histmersion/plugin/api/Period$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Period$;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Period;Lcom/histmersion/plugin/api/Period;>;
+method 1 from (II)Lscala/util/Either; signature (II)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Period;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Period;
+method 1 point (I)Lcom/histmersion/plugin/api/Period;
+method 1 unapply (Lcom/histmersion/plugin/api/Period;)Lcom/histmersion/plugin/api/Period;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/Period java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (II)V
+method 1 _1 ()I
+method 1 _2 ()I
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 end ()I
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 start ()I
+method 1 toString ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Period;Lcom/histmersion/plugin/api/Period;>;
+method 9 from (II)Lscala/util/Either; signature (II)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Period;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Period;
+method 9 point (I)Lcom/histmersion/plugin/api/Period;
+method 9 unapply (Lcom/histmersion/plugin/api/Period;)Lcom/histmersion/plugin/api/Period;
+class 49 com/histmersion/plugin/api/Plugin$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$;
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Plugin$Context java/lang/Object com/histmersion/plugin/api/Plugin$Generation signature Ljava/lang/Object;Lcom/histmersion/plugin/api/Plugin$Generation;
+method 1025 eventCatalogues ()Lcom/histmersion/plugin/api/Registry; signature ()Lcom/histmersion/plugin/api/Registry<Lcom/histmersion/plugin/api/EventCatalogue;>;
+method 1025 files ()Lcom/histmersion/plugin/api/Files;
+method 1025 gazetteerSources ()Lcom/histmersion/plugin/api/Registry; signature ()Lcom/histmersion/plugin/api/Registry<Lcom/histmersion/plugin/api/GazetteerSource;>;
+method 1025 http ()Lcom/histmersion/plugin/api/Http;
+method 1025 log ()Lcom/histmersion/plugin/api/Log;
+method 1025 processes ()Lcom/histmersion/plugin/api/Processes;
+method 1025 secretVaults ()Lcom/histmersion/plugin/api/Registry; signature ()Lcom/histmersion/plugin/api/Registry<Lcom/histmersion/plugin/api/SecretVault;>;
+method 1025 sourceCollections ()Lcom/histmersion/plugin/api/Registry; signature ()Lcom/histmersion/plugin/api/Registry<Lcom/histmersion/plugin/api/SourceCollection;>;
+method 1025 sourceFetchers ()Lcom/histmersion/plugin/api/Registry; signature ()Lcom/histmersion/plugin/api/Registry<Lcom/histmersion/plugin/api/SourceFetcher;>;
+class 49 com/histmersion/plugin/api/Plugin$Failure$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 NotFound Lcom/histmersion/plugin/api/Plugin$Failure;
+field 16409 Unreachable Lcom/histmersion/plugin/api/Plugin$Failure;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Plugin$Failure;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 ordinal (Lcom/histmersion/plugin/api/Plugin$Failure;)I
+method 4161 ordinal (Ljava/lang/Object;)I
+class 49 com/histmersion/plugin/api/Plugin$Failure$Breakage$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Garbled Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+field 16409 Internal Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+field 16409 Ungranted Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Breakage$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 1 ordinal (Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 1 values ()[Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/Plugin$Failure$Breakage java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 9 values ()[Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+class 49 com/histmersion/plugin/api/Plugin$Failure$Broken$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Broken$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Broken;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Plugin$Failure$Broken com/histmersion/plugin/api/Plugin$Failure  signature Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 <init> (Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 kind ()Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/Plugin$Failure$Breakage;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+method 9 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Broken;)Lcom/histmersion/plugin/api/Plugin$Failure$Broken;
+class 49 com/histmersion/plugin/api/Plugin$Failure$Field$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Field$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Plugin$Failure$Invalid$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Invalid$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Plugin$Failure$Invalid com/histmersion/plugin/api/Plugin$Failure  signature Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 <init> (Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 field ()Ljava/lang/String;
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+method 9 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;)Lcom/histmersion/plugin/api/Plugin$Failure$Invalid;
+class 49 com/histmersion/plugin/api/Plugin$Failure$RateLimited$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited$;
+method 1 $lessinit$greater$default$2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 <init> ()V
+method 1 apply (Lscala/Option;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited; signature (Lscala/Option<Ljava/lang/Long;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Plugin$Failure$RateLimited com/histmersion/plugin/api/Plugin$Failure  signature Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 <init> (Lscala/Option;Lscala/collection/immutable/Map;)V signature (Lscala/Option<Ljava/lang/Long;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)V
+method 1 _1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 _2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/Option;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited; signature (Lscala/Option<Ljava/lang/Long;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 1 copy$default$1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 copy$default$2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 headers ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 retryAfter ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Long;>;
+method 1 toString ()Ljava/lang/String;
+method 9 $lessinit$greater$default$2 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 9 apply (Lscala/Option;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited; signature (Lscala/Option<Ljava/lang/Long;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+method 9 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;)Lcom/histmersion/plugin/api/Plugin$Failure$RateLimited;
+class 49 com/histmersion/plugin/api/Plugin$Failure$Reason$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Reason$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Plugin$Failure$Refused$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Refused$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Refused;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/Plugin$Failure$Refused com/histmersion/plugin/api/Plugin$Failure  signature Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 <init> (Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 reason ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+method 9 unapply (Lcom/histmersion/plugin/api/Plugin$Failure$Refused;)Lcom/histmersion/plugin/api/Plugin$Failure$Refused;
+class 49 com/histmersion/plugin/api/Plugin$Failure$Seconds$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Long;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Failure$Seconds$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 17441 com/histmersion/plugin/api/Plugin$Failure java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Plugin$Failure;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/Plugin$Failure;
+class 1537 com/histmersion/plugin/api/Plugin$Generation java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+class 49 com/histmersion/plugin/api/Plugin$Info$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Info$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Ljava/lang/String;I)Lcom/histmersion/plugin/api/Plugin$Info;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Info;Lcom/histmersion/plugin/api/Plugin$Info;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Info;
+method 1 unapply (Lcom/histmersion/plugin/api/Plugin$Info;)Lcom/histmersion/plugin/api/Plugin$Info;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/Plugin$Info$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Info$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Plugin$Info$Version$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Info$Version$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Plugin$Info java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;I)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()I
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;I)Lcom/histmersion/plugin/api/Plugin$Info;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()I
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 id ()Ljava/lang/String;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 spi ()I
+method 1 toString ()Ljava/lang/String;
+method 1 version ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;I)Lcom/histmersion/plugin/api/Plugin$Info;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/Plugin$Info;Lcom/histmersion/plugin/api/Plugin$Info;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Plugin$Info;
+method 9 unapply (Lcom/histmersion/plugin/api/Plugin$Info;)Lcom/histmersion/plugin/api/Plugin$Info;
+class 49 com/histmersion/plugin/api/Plugin$Spi$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Plugin$Spi$;
+method 1 <init> ()V
+method 1 current ()I
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Plugin java/lang/Object  signature Ljava/lang/Object;
+method 1025 info ()Lcom/histmersion/plugin/api/Plugin$Info;
+method 1025 register (Lcom/histmersion/plugin/api/Settings;Lcom/histmersion/plugin/api/Plugin$Context;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/Settings;Lcom/histmersion/plugin/api/Plugin$Context;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+class 49 com/histmersion/plugin/api/Processes$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Processes$Argument$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$Argument$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Processes$Ran$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$Ran$;
+method 1 <init> ()V
+method 1 apply (I[B)Lcom/histmersion/plugin/api/Processes$Ran;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Processes$Ran;
+method 1 unapply (Lcom/histmersion/plugin/api/Processes$Ran;)Lcom/histmersion/plugin/api/Processes$Ran;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Processes$Ran$Exit$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$Ran$Exit$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Processes$Ran$Output$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<[B>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$Ran$Output$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Processes$Ran java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (I[B)V
+method 1 _1 ()I
+method 1 _2 ()[B
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (I[B)Lcom/histmersion/plugin/api/Processes$Ran;
+method 1 copy$default$1 ()I
+method 1 copy$default$2 ()[B
+method 1 equals (Ljava/lang/Object;)Z
+method 1 exit ()I
+method 1 hashCode ()I
+method 1 output ()[B
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (I[B)Lcom/histmersion/plugin/api/Processes$Ran;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/Processes$Ran;
+method 9 unapply (Lcom/histmersion/plugin/api/Processes$Ran;)Lcom/histmersion/plugin/api/Processes$Ran;
+class 49 com/histmersion/plugin/api/Processes$Tool$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Processes$Tool$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Processes java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 run (Ljava/lang/String;Lscala/collection/immutable/Vector;)Lscala/util/Either; signature (Ljava/lang/String;Lscala/collection/immutable/Vector<Ljava/lang/String;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Processes$Ran;>;
+class 49 com/histmersion/plugin/api/Registry$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Registry$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Registry$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Registry$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Registry java/lang/Object scala/caps/SharedCapability signature <A:Ljava/lang/Object;>Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 add (Ljava/lang/String;Ljava/lang/Object;)Lscala/util/Either; signature (Ljava/lang/String;TA;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 1025 scope ()Lcom/histmersion/plugin/api/Plugin$Generation;
+class 49 com/histmersion/plugin/api/SecretVault$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SecretVault$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SecretVault$Reference$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SecretVault$Reference$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SecretVault$Revealed$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SecretVault$Revealed$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/SecretVault java/lang/Object  signature Ljava/lang/Object;
+method 1025 resolve (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Ljava/lang/String;>;
+class 49 com/histmersion/plugin/api/Settings$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Settings$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Settings$Flag$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Boolean;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Settings$Flag$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Settings$Key$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Settings$Key$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Settings$Number$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Long;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Settings$Number$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Settings$Text$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Settings$Text$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/Settings java/lang/Object  signature Ljava/lang/Object;
+method 1025 credential (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Lcom/histmersion/plugin/api/Credential;>;>;
+method 1025 flag (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Ljava/lang/Boolean;>;>;
+method 1025 number (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Ljava/lang/Long;>;>;
+method 1025 text (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Ljava/lang/String;>;>;
+method 1025 texts (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/collection/immutable/Vector<Ljava/lang/String;>;>;
+class 49 com/histmersion/plugin/api/SourceCollection$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Capability$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Add Lcom/histmersion/plugin/api/SourceCollection$Capability;
+field 16409 Read Lcom/histmersion/plugin/api/SourceCollection$Capability;
+field 16409 Replace Lcom/histmersion/plugin/api/SourceCollection$Capability;
+field 16409 Set Lcom/histmersion/plugin/api/SourceCollection$Capability;
+field 16409 Update Lcom/histmersion/plugin/api/SourceCollection$Capability;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Capability$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Capability;Lcom/histmersion/plugin/api/SourceCollection$Capability;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceCollection$Capability;
+method 1 ordinal (Lcom/histmersion/plugin/api/SourceCollection$Capability;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Capability;
+method 1 values ()[Lcom/histmersion/plugin/api/SourceCollection$Capability;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/SourceCollection$Capability java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Capability;Lcom/histmersion/plugin/api/SourceCollection$Capability;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceCollection$Capability;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Capability;
+method 9 values ()[Lcom/histmersion/plugin/api/SourceCollection$Capability;
+class 49 com/histmersion/plugin/api/SourceCollection$Change$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Change$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Change;Lcom/histmersion/plugin/api/SourceCollection$Change;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Change;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Change java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Ljava/lang/String;
+method 1 after ()Ljava/lang/String;
+method 1 before ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 name ()Ljava/lang/String;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Change;Lcom/histmersion/plugin/api/SourceCollection$Change;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Change;)Lcom/histmersion/plugin/api/SourceCollection$Change;
+class 49 com/histmersion/plugin/api/SourceCollection$Description$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Description$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Field$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Field$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Field;Lcom/histmersion/plugin/api/SourceCollection$Field;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Field;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Field java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 name ()Ljava/lang/String;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 1 value ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Field;Lcom/histmersion/plugin/api/SourceCollection$Field;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Field;)Lcom/histmersion/plugin/api/SourceCollection$Field;
+class 49 com/histmersion/plugin/api/SourceCollection$HasCover$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Boolean;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$HasCover$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Id$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Id$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Item$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Item$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector;Z)Lcom/histmersion/plugin/api/SourceCollection$Item; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Z)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Item;Lcom/histmersion/plugin/api/SourceCollection$Item;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Item;)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Item java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector;Z)V signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Z)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 _3 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 _4 ()Z
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector;Z)Lcom/histmersion/plugin/api/SourceCollection$Item; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Z)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 copy$default$3 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 copy$default$4 ()Z
+method 1 equals (Ljava/lang/Object;)Z
+method 1 formats ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 hasCover ()Z
+method 1 hashCode ()I
+method 1 id ()Ljava/lang/String;
+method 1 metadata ()Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector;Z)Lcom/histmersion/plugin/api/SourceCollection$Item; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Z)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Item;Lcom/histmersion/plugin/api/SourceCollection$Item;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Item;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Item;)Lcom/histmersion/plugin/api/SourceCollection$Item;
+class 49 com/histmersion/plugin/api/SourceCollection$Limit$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Limit$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Metadata$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Metadata$;
+method 1 <init> ()V
+method 1 apply (Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/SourceCollection$Metadata; signature (Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lcom/histmersion/plugin/api/SourceCollection$Metadata;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Metadata;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Metadata java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Map;)V signature (Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)V
+method 1 _1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _2 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 _3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _6 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 _7 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 authors ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/SourceCollection$Metadata; signature (Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 1 copy$default$1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$2 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 copy$default$3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$6 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 copy$default$7 ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 description ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 identifiers ()Lscala/collection/immutable/Map; signature ()Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 published ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 publisher ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 tags ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 title ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/collection/immutable/Map;)Lcom/histmersion/plugin/api/SourceCollection$Metadata; signature (Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/collection/immutable/Map<Ljava/lang/String;Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lcom/histmersion/plugin/api/SourceCollection$Metadata;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Metadata;)Lcom/histmersion/plugin/api/SourceCollection$Metadata;
+class 49 com/histmersion/plugin/api/SourceCollection$Name$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Name$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Options$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Options$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set;)Lcom/histmersion/plugin/api/SourceCollection$Options; signature (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Options;Lcom/histmersion/plugin/api/SourceCollection$Options;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Options;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Options java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set;)V signature (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Lscala/collection/immutable/Set; signature ()Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 capabilities ()Lscala/collection/immutable/Set; signature ()Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set;)Lcom/histmersion/plugin/api/SourceCollection$Options; signature (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Lscala/collection/immutable/Set; signature ()Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;
+method 1 description ()Ljava/lang/String;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 title ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set;)Lcom/histmersion/plugin/api/SourceCollection$Options; signature (Ljava/lang/String;Ljava/lang/String;Lscala/collection/immutable/Set<Lcom/histmersion/plugin/api/SourceCollection$Capability;>;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Options;Lcom/histmersion/plugin/api/SourceCollection$Options;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Options;)Lcom/histmersion/plugin/api/SourceCollection$Options;
+class 49 com/histmersion/plugin/api/SourceCollection$Query$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Query$;
+method 1 <init> ()V
+method 1 apply (Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceCollection$Query; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Query;Lcom/histmersion/plugin/api/SourceCollection$Query;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceCollection$Query;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceCollection$Query java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Lscala/Option;Lscala/Option;)V signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)V
+method 1 _1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceCollection$Query; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 1 copy$default$1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 limit ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 text ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceCollection$Query; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceCollection$Query;Lcom/histmersion/plugin/api/SourceCollection$Query;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceCollection$Query;)Lcom/histmersion/plugin/api/SourceCollection$Query;
+class 49 com/histmersion/plugin/api/SourceCollection$Text$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Text$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Title$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Title$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceCollection$Value$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceCollection$Value$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/SourceCollection java/lang/Object  signature Ljava/lang/Object;
+method 1025 add (Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lcom/histmersion/plugin/api/SourceFetcher$File;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/SourceCollection$Metadata;Lcom/histmersion/plugin/api/SourceFetcher$File;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Ljava/lang/String;>;
+method 1025 cover (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Lcom/histmersion/plugin/api/SourceFetcher$File;>;>;
+method 1025 item (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/Option<Lcom/histmersion/plugin/api/SourceCollection$Item;>;>;
+method 1025 options ()Lcom/histmersion/plugin/api/SourceCollection$Options;
+method 1025 original (Ljava/lang/String;Lscala/Option;)Lscala/util/Either; signature (Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/SourceFetcher$File;>;
+method 1025 reach ()Lscala/util/Either; signature ()Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 1025 replace (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceFetcher$File;)Lscala/util/Either; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceFetcher$File;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 1025 search (Lcom/histmersion/plugin/api/SourceCollection$Query;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/SourceCollection$Query;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceCollection$Item;>;>;
+method 1025 set (Ljava/lang/String;Lscala/collection/immutable/Vector;)Lscala/util/Either; signature (Ljava/lang/String;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceCollection$Field;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 1025 update (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;)Lscala/util/Either; signature (Ljava/lang/String;Lcom/histmersion/plugin/api/SourceCollection$Metadata;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceCollection$Change;>;>;
+class 49 com/histmersion/plugin/api/SourceFetcher$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Absence$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 NoIdentifier Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+field 16409 NotHeld Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+field 16409 RateLimited Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+field 16409 Unanswered Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+field 16409 Unconfigured Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Absence$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/SourceFetcher$Absence;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 1 ordinal (Lcom/histmersion/plugin/api/SourceFetcher$Absence;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 1 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/SourceFetcher$Absence java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/SourceFetcher$Absence;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 9 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+class 49 com/histmersion/plugin/api/SourceFetcher$Access$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Open Lcom/histmersion/plugin/api/SourceFetcher$Access;
+field 16409 Subscription Lcom/histmersion/plugin/api/SourceFetcher$Access;
+field 16409 Unauthorised Lcom/histmersion/plugin/api/SourceFetcher$Access;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Access$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Access;Lcom/histmersion/plugin/api/SourceFetcher$Access;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 1 ordinal (Lcom/histmersion/plugin/api/SourceFetcher$Access;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 1 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/SourceFetcher$Access java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Access;Lcom/histmersion/plugin/api/SourceFetcher$Access;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 9 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Access;
+class 1537 com/histmersion/plugin/api/SourceFetcher$Context java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 budgets ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method 1025 log ()Lcom/histmersion/plugin/api/Log;
+method 1025 memo ()Lcom/histmersion/plugin/api/SourceFetcher$Memo;
+method 1025 pages ()Lcom/histmersion/plugin/api/SourceFetcher$Pages;
+method 1025 registered ()Lscala/collection/immutable/Set; signature ()Lscala/collection/immutable/Set<Ljava/lang/String;>;
+class 49 com/histmersion/plugin/api/SourceFetcher$Copy$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Copy$;
+method 1 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Copy; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Copy;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Copy$Md5$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Copy$Md5$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Copy java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)V signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Ljava/lang/String;
+method 1 _3 ()Ljava/lang/String;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Copy; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Ljava/lang/String;
+method 1 copy$default$3 ()Ljava/lang/String;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 extension ()Ljava/lang/String;
+method 1 hashCode ()I
+method 1 licence ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 md5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 source ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 1 url ()Ljava/lang/String;
+method 9 $lessinit$greater$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 apply (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Copy; signature (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Copy;)Lcom/histmersion/plugin/api/SourceFetcher$Copy;
+class 1537 com/histmersion/plugin/api/SourceFetcher$Fallback java/lang/Object  signature Ljava/lang/Object;
+method 1025 fetch (Lcom/histmersion/plugin/api/SourceFetcher$Context;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Fetched;Lcom/histmersion/plugin/api/SourceFetcher$Fetched;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 ordinal (Lcom/histmersion/plugin/api/SourceFetcher$Fetched;)I
+method 4161 ordinal (Ljava/lang/Object;)I
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies$;
+method 1 <init> ()V
+method 1 apply (Lscala/collection/immutable/Vector;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies com/histmersion/plugin/api/SourceFetcher$Fetched  signature Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 <init> (Lscala/collection/immutable/Vector;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)V signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)V
+method 1 _1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 _2 ()Lcom/histmersion/plugin/api/SourceFetcher$Fallback;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copies ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 copy (Lscala/collection/immutable/Vector;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 1 copy$default$1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/SourceFetcher$Fallback;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 fallback ()Lcom/histmersion/plugin/api/SourceFetcher$Fallback;
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lscala/collection/immutable/Vector;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;Lcom/histmersion/plugin/api/SourceFetcher$Fallback;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$AfterCopies;
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere$;
+method 1 <init> ()V
+method 1 apply (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere com/histmersion/plugin/api/SourceFetcher$Fetched  signature Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 <init> (Lscala/collection/immutable/Vector;)V signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;)V
+method 1 _1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copies ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 copy (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 1 copy$default$1 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lscala/collection/immutable/Vector;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere; signature (Lscala/collection/immutable/Vector<Lcom/histmersion/plugin/api/SourceFetcher$Copy;>;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Elsewhere;
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$Found$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/SourceFetcher$File;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/SourceFetcher$Fetched$Found com/histmersion/plugin/api/SourceFetcher$Fetched  signature Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 <init> (Lcom/histmersion/plugin/api/SourceFetcher$File;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/SourceFetcher$File;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 file ()Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/SourceFetcher$File;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Found;
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$Miss$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/SourceFetcher$Fetched$Miss com/histmersion/plugin/api/SourceFetcher$Fetched  signature Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 <init> (Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/Plugin$Failure;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 1 _2 ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 absence ()Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/SourceFetcher$Absence;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 failure ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/SourceFetcher$Absence;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Miss;
+class 49 com/histmersion/plugin/api/SourceFetcher$Fetched$Refused$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused$;
+method 1 <init> ()V
+method 1 apply (Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 16433 com/histmersion/plugin/api/SourceFetcher$Fetched$Refused com/histmersion/plugin/api/SourceFetcher$Fetched  signature Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+method 1 <init> (Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/Plugin$Failure;)V
+method 1 _1 ()Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 1 _2 ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 1 copy$default$1 ()Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 failure ()Lcom/histmersion/plugin/api/Plugin$Failure;
+method 1 hashCode ()I
+method 1 ordinal ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 refusal ()Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 1 toString ()Ljava/lang/String;
+method 9 apply (Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/Plugin$Failure;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched$Refused;
+class 17441 com/histmersion/plugin/api/SourceFetcher$Fetched java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Fetched;Lcom/histmersion/plugin/api/SourceFetcher$Fetched;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+class 49 com/histmersion/plugin/api/SourceFetcher$File$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Lscala/Option;[BLjava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$File; signature (Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;[BLjava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$File;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File$Bytes$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<[B>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$Bytes$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File$Extension$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$Extension$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File$Licence$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$Licence$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File$Source$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$Source$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File$Url$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$File$Url$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$File java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Lscala/Option;[BLjava/lang/String;Lscala/Option;)V signature (Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;[BLjava/lang/String;Lscala/Option<Ljava/lang/String;>;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _3 ()[B
+method 1 _4 ()Ljava/lang/String;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 bytes ()[B
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Lscala/Option;[BLjava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$File; signature (Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;[BLjava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$3 ()[B
+method 1 copy$default$4 ()Ljava/lang/String;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 extension ()Ljava/lang/String;
+method 1 hashCode ()I
+method 1 licence ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 source ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 1 url ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 apply (Ljava/lang/String;Lscala/Option;[BLjava/lang/String;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$File; signature (Ljava/lang/String;Lscala/Option<Ljava/lang/String;>;[BLjava/lang/String;Lscala/Option<Ljava/lang/String;>;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$File;)Lcom/histmersion/plugin/api/SourceFetcher$File;
+class 1537 com/histmersion/plugin/api/SourceFetcher$Memo java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 apply (Ljava/lang/String;Lscala/Function0;)Lscala/util/Either; signature (Ljava/lang/String;Lscala/Function0<Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Http$Answer;>;>;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Http$Answer;>;
+class 49 com/histmersion/plugin/api/SourceFetcher$Page$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Page$;
+method 1 <init> ()V
+method 1 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Answer;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 1 toString ()Ljava/lang/String;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Page;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Page java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Answer;)V
+method 1 _1 ()Ljava/lang/String;
+method 1 _2 ()Lcom/histmersion/plugin/api/Http$Answer;
+method 1 answer ()Lcom/histmersion/plugin/api/Http$Answer;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Answer;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 1 copy$default$1 ()Ljava/lang/String;
+method 1 copy$default$2 ()Lcom/histmersion/plugin/api/Http$Answer;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 toString ()Ljava/lang/String;
+method 1 url ()Ljava/lang/String;
+method 9 apply (Ljava/lang/String;Lcom/histmersion/plugin/api/Http$Answer;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Page;)Lcom/histmersion/plugin/api/SourceFetcher$Page;
+class 49 com/histmersion/plugin/api/SourceFetcher$Pages$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Pages$;
+method 1 <init> ()V
+method 1 withheld ()Lcom/histmersion/plugin/api/SourceFetcher$Pages;
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/SourceFetcher$Pages java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 read (Ljava/lang/String;)Lscala/util/Either; signature (Ljava/lang/String;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/SourceFetcher$Page;>;
+method 9 withheld ()Lcom/histmersion/plugin/api/SourceFetcher$Pages;
+class 49 com/histmersion/plugin/api/SourceFetcher$Refusal$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 BotChallenge Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+field 16409 LendingOnly Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+field 16409 LicenceForbids Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+field 16409 NoEntitlement Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Refusal$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/SourceFetcher$Refusal;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 1 ordinal (Lcom/histmersion/plugin/api/SourceFetcher$Refusal;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 1 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/SourceFetcher$Refusal java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Refusal;Lcom/histmersion/plugin/api/SourceFetcher$Refusal;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+method 9 values ()[Lcom/histmersion/plugin/api/SourceFetcher$Refusal;
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$ java/lang/Object scala/deriving/Mirror$Product,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Product;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$;
+method 1 <init> ()V
+method 1 apply (Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Work; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Work;Lcom/histmersion/plugin/api/SourceFetcher$Work;>;
+method 1 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 1 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 4161 fromProduct (Lscala/Product;)Ljava/lang/Object;
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Archive$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Archive$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Arxiv$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Arxiv$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Author$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Author$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Doi$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Doi$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Isbn$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Isbn$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Pmcid$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Pmcid$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Pmid$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Pmid$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Title$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Title$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work$Year$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/SourceFetcher$Work$Year$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/SourceFetcher$Work java/lang/Object scala/Product,java/io/Serializable signature Ljava/lang/Object;Lscala/Product;Ljava/io/Serializable;
+method 1 <init> (Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;)V signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)V
+method 1 _1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _6 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 _8 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 _9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 archive ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 arxiv ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 authors ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 canEqual (Ljava/lang/Object;)Z
+method 1 copy (Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Work; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 1 copy$default$1 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$2 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$3 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$4 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$5 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$6 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$7 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 copy$default$8 ()Lscala/collection/immutable/Vector; signature ()Lscala/collection/immutable/Vector<Ljava/lang/String;>;
+method 1 copy$default$9 ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 1 doi ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 equals (Ljava/lang/Object;)Z
+method 1 hashCode ()I
+method 1 isbn ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 pmcid ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 pmid ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 productArity ()I
+method 1 productElement (I)Ljava/lang/Object;
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 1 title ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 toString ()Ljava/lang/String;
+method 1 year ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/Integer;>;
+method 9 apply (Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/Option;Lscala/collection/immutable/Vector;Lscala/Option;)Lcom/histmersion/plugin/api/SourceFetcher$Work; signature (Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/Option<Ljava/lang/String;>;Lscala/collection/immutable/Vector<Ljava/lang/String;>;Lscala/Option<Ljava/lang/Integer;>;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/SourceFetcher$Work;Lcom/histmersion/plugin/api/SourceFetcher$Work;>;
+method 9 fromProduct (Lscala/Product;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+method 9 unapply (Lcom/histmersion/plugin/api/SourceFetcher$Work;)Lcom/histmersion/plugin/api/SourceFetcher$Work;
+class 1537 com/histmersion/plugin/api/SourceFetcher java/lang/Object  signature Ljava/lang/Object;
+method 1025 access ()Lcom/histmersion/plugin/api/SourceFetcher$Access;
+method 1025 fetch (Lcom/histmersion/plugin/api/SourceFetcher$Work;Lcom/histmersion/plugin/api/SourceFetcher$Context;)Lcom/histmersion/plugin/api/SourceFetcher$Fetched;
+class 49 com/histmersion/plugin/api/Text$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Text$;
+method 1 form (Ljava/lang/String;)Ljava/lang/String;
+method 1 latin1 ([B)Ljava/lang/String;
+method 1 latin1 ([BI)Ljava/lang/String;
+method 1 md5 ([B)Ljava/lang/String;
+method 1 utf8 ([B)Ljava/lang/String;
+method 1 utf8 ([BI)Ljava/lang/String;
+method 1 utf8Bytes (Ljava/lang/String;)[B
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Text java/lang/Object
+method 9 form (Ljava/lang/String;)Ljava/lang/String;
+method 9 latin1 ([B)Ljava/lang/String;
+method 9 latin1 ([BI)Ljava/lang/String;
+method 9 md5 ([B)Ljava/lang/String;
+method 9 utf8 ([B)Ljava/lang/String;
+method 9 utf8 ([BI)Ljava/lang/String;
+method 9 utf8Bytes (Ljava/lang/String;)[B
+class 49 com/histmersion/plugin/api/UpstreamBudget$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/UpstreamBudget$;
+method 1 withheld ()Lcom/histmersion/plugin/api/UpstreamBudget;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/UpstreamBudget$Lender$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/UpstreamBudget$Lender$;
+method 1 <init> ()V
+method 1 withheld ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/UpstreamBudget$Lender java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 budget (Ljava/lang/String;)Lcom/histmersion/plugin/api/UpstreamBudget;
+method 9 withheld ()Lcom/histmersion/plugin/api/UpstreamBudget$Lender;
+class 49 com/histmersion/plugin/api/UpstreamBudget$Purpose$ java/lang/Object scala/deriving/Mirror$Sum,java/io/Serializable signature Ljava/lang/Object;Lscala/deriving/Mirror$Sum;
+field 16409 Download Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+field 16409 Lookup Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+field 16409 Search Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+field 25 MODULE$ Lcom/histmersion/plugin/api/UpstreamBudget$Purpose$;
+method 1 <init> ()V
+method 1 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;>;
+method 1 fromOrdinal (I)Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+method 1 ordinal (Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;)I
+method 1 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+method 1 values ()[Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+method 4161 ordinal (Ljava/lang/Object;)I
+class 17441 com/histmersion/plugin/api/UpstreamBudget$Purpose java/lang/Object scala/reflect/Enum signature Ljava/lang/Object;Lscala/reflect/Enum;
+method 1 <init> ()V
+method 1 productElementName (I)Ljava/lang/String;
+method 1 productElementNames ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/String;>;
+method 1 productIterator ()Lscala/collection/Iterator; signature ()Lscala/collection/Iterator<Ljava/lang/Object;>;
+method 1 productPrefix ()Ljava/lang/String;
+method 9 derived$CanEqual ()Lscala/CanEqual; signature ()Lscala/CanEqual<Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;>;
+method 9 fromOrdinal (I)Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+method 9 valueOf (Ljava/lang/String;)Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+method 9 values ()[Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;
+class 49 com/histmersion/plugin/api/UpstreamBudget$Upstream$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/UpstreamBudget$Upstream$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 1537 com/histmersion/plugin/api/UpstreamBudget java/lang/Object scala/caps/SharedCapability signature Ljava/lang/Object;Lscala/caps/SharedCapability;
+method 1025 observe (Lscala/util/Either;)V signature (Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lcom/histmersion/plugin/api/Http$Answer;>;)V
+method 1025 take (Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;)Lscala/util/Either; signature (Lcom/histmersion/plugin/api/UpstreamBudget$Purpose;)Lscala/util/Either<Lcom/histmersion/plugin/api/Plugin$Failure;Lscala/runtime/BoxedUnit;>;
+method 9 withheld ()Lcom/histmersion/plugin/api/UpstreamBudget;
+class 49 com/histmersion/plugin/api/Uri$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Uri$;
+method 1 parse (Ljava/lang/String;)Lscala/Option; signature (Ljava/lang/String;)Lscala/Option<Lcom/histmersion/plugin/api/Uri;>;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Uri java/lang/Object  signature Ljava/lang/Object;
+method 1 <init> (Ljava/net/URI;)V
+method 1 ascii ()Ljava/lang/String;
+method 1 host ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 resolve (Lcom/histmersion/plugin/api/Uri;)Lcom/histmersion/plugin/api/Uri;
+method 1 scheme ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 1 userInfo ()Lscala/Option; signature ()Lscala/Option<Ljava/lang/String;>;
+method 9 parse (Ljava/lang/String;)Lscala/Option; signature (Ljava/lang/String;)Lscala/Option<Lcom/histmersion/plugin/api/Uri;>;
+class 49 com/histmersion/plugin/api/Value$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Value$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Value$Name$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Value$Name$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Value$Name java/lang/Object  signature Ljava/lang/Object;
+method 1 <init> (Lcom/histmersion/kernel/Newtype$Name;)V
+method 1 kernel ()Lcom/histmersion/kernel/Newtype$Name;
+class 49 com/histmersion/plugin/api/Value$Wrapped java/lang/Object com/histmersion/kernel/Newtype signature Ljava/lang/Object;Lcom/histmersion/kernel/Newtype<TA;Lio/github/iltotore/iron/constraint/any$True;>;
+method 1 <init> (Lcom/histmersion/plugin/api/Value;)V signature ()V
+method 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
+method 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
+method 1 of (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 1 plain (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object; signature (TA;Lscala/$eq$colon$eq<Lio/github/iltotore/iron/constraint/any$True;Lio/github/iltotore/iron/constraint/any$True;>;)TA;
+method 17 given_CanEqual_T_T ()Lscala/CanEqual; signature ()Lscala/CanEqual<TA;TA;>;
+method 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature (Lscala/math/Ordering<TA;>;)Lscala/math/Ordering<TA;>;
+method 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature ()Lcom/histmersion/kernel/Newtype$Lift<TA;TA;Lio/github/iltotore/iron/constraint/any$True;>;
+method 17 parse (Ljava/lang/Object;)Lscala/util/Either; signature (TA;)Lscala/util/Either<Lcom/histmersion/kernel/Refusal<TA;>;TA;>;
+method 17 raw (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 17 refine (Ljava/lang/Object;)Lscala/util/Either; signature (TA;)Lscala/util/Either<Lcom/histmersion/kernel/Refusal<TA;>;TA;>;
+method 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method 4113 com$histmersion$plugin$api$Value$Wrapped$$$outer ()Lcom/histmersion/plugin/api/Value; signature ()Lcom/histmersion/plugin/api/Value<TA;>;
+class 1057 com/histmersion/plugin/api/Value java/lang/Object  signature <A:Ljava/lang/Object;>Ljava/lang/Object;
+field 17 com$histmersion$plugin$api$Value$$name Lcom/histmersion/plugin/api/Value$Name;
+method 1 <init> (Lcom/histmersion/plugin/api/Value$Name;)V
+method 1 wrapped ()Lcom/histmersion/plugin/api/Value$Wrapped; signature ()Lcom/histmersion/plugin/api/Value<TA;>.Wrapped;
+method 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature (Lscala/math/Ordering<TA;>;)Lscala/math/Ordering<TA;>;
+method 17 lift ()Lcom/histmersion/kernel/Newtype$Lift; signature ()Lcom/histmersion/kernel/Newtype$Lift<TA;TA;Lio/github/iltotore/iron/constraint/any$True;>;
+method 17 of (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 17 plain (Ljava/lang/Object;)Ljava/lang/Object; signature (TA;)TA;
+method 17 typeName ()Lcom/histmersion/kernel/Newtype$Name;
+method 4121 com$histmersion$plugin$api$Value$Wrapped$$_$_$$anonfun$1 (Ljava/lang/Object;)Z
+class 49 com/histmersion/plugin/api/WikidataId$package$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/WikidataId$package$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/WikidataId$package$WikidataId$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/String;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/WikidataId$package$WikidataId$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/WikidataId$package java/lang/Object
+class 49 com/histmersion/plugin/api/Year$package$ java/lang/Object java/io/Serializable signature Ljava/lang/Object;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Year$package$;
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Year$package$Year$ com/histmersion/plugin/api/Value java/io/Serializable signature Lcom/histmersion/plugin/api/Value<Ljava/lang/Integer;>;
+field 25 MODULE$ Lcom/histmersion/plugin/api/Year$package$Year$;
+method 1 <init> ()V
+method 9 <clinit> ()V
+class 49 com/histmersion/plugin/api/Year$package java/lang/Object

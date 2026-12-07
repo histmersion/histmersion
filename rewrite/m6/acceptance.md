@@ -14,7 +14,8 @@ missing and why. "CI" is the `next` workflow.
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
-| **S6/S7** the plugins | not started; the site-types refine is deferred here | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
+| **S6** the plugin kinds and upstreams | met locally; uncommitted S6 slice | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
+| **S7** the first-party plugins | not started; carries the existing site-types item below | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
 | **S8**–**S11** events, attestations, tiles | not started | — |
 
 ## 2. Deferred items
@@ -304,3 +305,27 @@ and OpenApiContractSuite (2); server compile; uncached architecture ConceptSuite
 format-check script. All passed at the checkpoint. Some unchanged suites used sbt's result
 cache; changed suites and the architecture suite were executed. The handoff records exact
 commands and the intentionally failing E-CONST reproduction.
+
+## 5. S6 local evidence (2026-12-07)
+
+Generation 12 adds the event catalogue and gazetteer kinds, their data records and generation-scoped registries.
+The host withdraws both kinds on failed registration or credential resolution, carries retained contexts during
+targeted rebuilds, and lends implementations only inside the guard. The testkit supports both kinds through its
+existing offline/stub/record/replay transport; its per-call HTTP uses the owning plugin's manifest and credentials.
+The `plugins` operation reports contributed kinds on REST, MCP and CLI. Its `plugins.json` fixture is crafted.
+
+`upstreams-wikidata` supplies shared entity URLs, class mappings and ranked claims for S7 and M7;
+`upstreams-dating` preserves master's BCE/CE arithmetic, precision windows, uncertainty and rederivation rules.
+Both compile with the existing safe/separation/explicit-null policy. All new upstream records are crafted;
+no live upstream, personal data or request-header recording is involved.
+
+Verified locally: server and CLI compilation; plugin-api (12 tests), util-plugins-model (10), util-plugins-infra
+(57, including the generation snapshot and 3 catalogue host tests), util-plugins-config (16), plugin-testkit
+(18), upstreams-dating (5), upstreams-wikidata (4), architecture (7, forced with `testOnly *`).
+The seven server suites (33 tests) cover `PluginsListingSuite`, `McpSuite`, `McpContractSuite`, `ListenerSuite`,
+`OpenApiContractSuite`, `FirstPartyPluginsSuite` and `PluginBootSuite`; CLI tests (18) include the new kind
+rendering. All passed. These checks cover 180 tests; the whole build test suite was not run.
+The snapshot helper matches 2,138 public/protected JVM signature lines and refuses deliberately changed
+signatures under the same generation. The repository format check and an explicit format check including new
+untracked sources passed; `git diff --check` passed.
+No protected enforcement path, dependency edge, allow-list or existing deferral changed.

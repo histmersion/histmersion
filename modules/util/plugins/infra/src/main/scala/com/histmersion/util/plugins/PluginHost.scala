@@ -4,6 +4,8 @@ import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems
 import com.histmersion.kernel.Secret
 import com.histmersion.plugin.api.{
   Credential,
+  EventCatalogue,
+  GazetteerSource,
   Log,
   Plugin,
   Registry,
@@ -79,13 +81,21 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           granted,
           progress.vaults.map(_.id).toSet,
           progress.fetchers.map(_.id).toSet,
-          progress.collections.map(_.id).toSet
+          progress.collections.map(_.id).toSet,
+          progress.catalogues.map(_.id).toSet,
+          progress.gazetteers.map(_.id).toSet
         )
         _ <- context.lend(lent => guarded.register(found, block.settings, lent))
         asked <- block.asked
       yield (
         asked,
-        PluginHost.Added(context.secretVaults.staged, context.sourceFetchers.staged, context.sourceCollections.staged)
+        PluginHost.Added(
+          context.secretVaults.staged,
+          context.sourceFetchers.staged,
+          context.sourceCollections.staged,
+          context.eventCatalogues.staged,
+          context.gazetteerSources.staged
+        )
       )
     outcome match
       case Left(problems)        => progress.entered(found.info, PluginSet.Status.Failed(problems))
@@ -110,6 +120,8 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       fetchers = progress.fetchers.filterNot(contribution => failed.contains(contribution.plugin)),
       credentials = held.filterNot((key, _) => failed.contains(key.plugin)),
       collections = progress.collections.filterNot(contribution => failed.contains(contribution.plugin)),
+      catalogues = progress.catalogues.filterNot(contribution => failed.contains(contribution.plugin)),
+      gazetteers = progress.gazetteers.filterNot(contribution => failed.contains(contribution.plugin)),
       notes = notes ++ progress.notes
     )
 
@@ -166,7 +178,9 @@ object PluginHost:
   final private case class Added(
       vaults: Vector[Staged.Contribution[SecretVault]],
       fetchers: Vector[Staged.Contribution[SourceFetcher]],
-      collections: Vector[Staged.Contribution[SourceCollection]]
+      collections: Vector[Staged.Contribution[SourceCollection]],
+      catalogues: Vector[Staged.Contribution[EventCatalogue]],
+      gazetteers: Vector[Staged.Contribution[GazetteerSource]]
   )
 
   final private case class Progress(
@@ -177,7 +191,9 @@ object PluginHost:
       credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
       notes: Vector[KernelProblem],
       keyrings: Vector[Keyring],
-      collections: Vector[Staged.Contribution[SourceCollection]]
+      collections: Vector[Staged.Contribution[SourceCollection]],
+      catalogues: Vector[Staged.Contribution[EventCatalogue]],
+      gazetteers: Vector[Staged.Contribution[GazetteerSource]]
   ):
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
       Progress(
@@ -188,7 +204,9 @@ object PluginHost:
         credentials,
         notes,
         keyrings,
-        collections
+        collections,
+        catalogues,
+        gazetteers
       )
 
     def added(
@@ -205,7 +223,9 @@ object PluginHost:
         credentials,
         notes,
         keyrings :+ keyring,
-        collections ++ contributed.collections
+        collections ++ contributed.collections,
+        catalogues ++ contributed.catalogues,
+        gazetteers ++ contributed.gazetteers
       )
 
     def carried(info: Plugin.Info, previous: PluginSet): Progress =
@@ -217,7 +237,9 @@ object PluginHost:
         credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
         notes,
         keyrings,
-        collections ++ Progress.kept(info, previous = previous.collections, current = collections)
+        collections ++ Progress.kept(info, previous = previous.collections, current = collections),
+        catalogues ++ Progress.kept(info, previous = previous.catalogues, current = catalogues),
+        gazetteers ++ Progress.kept(info, previous = previous.gazetteers, current = gazetteers)
       )
 
   private object Progress:
@@ -228,6 +250,8 @@ object PluginHost:
         Vector.empty,
         Vector.empty,
         Map.empty,
+        Vector.empty,
+        Vector.empty,
         Vector.empty,
         Vector.empty,
         Vector.empty

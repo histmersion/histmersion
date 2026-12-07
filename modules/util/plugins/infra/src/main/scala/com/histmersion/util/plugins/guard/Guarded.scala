@@ -2,7 +2,16 @@ package com.histmersion.util.plugins.guard
 
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceCollection, SourceFetcher}
+import com.histmersion.plugin.api.{
+  EventCatalogue,
+  GazetteerSource,
+  Log,
+  Plugin,
+  SecretVault,
+  Settings,
+  SourceCollection,
+  SourceFetcher
+}
 import com.histmersion.util.plugins.PluginGeneration.*
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
 import java.time.{Clock, Duration}
@@ -45,6 +54,12 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
 
   def collection(contribution: Staged.Contribution[SourceCollection]): CollectionCall =
     CollectionCall(contribution, call(contribution.plugin))
+
+  def catalogue(contribution: Staged.Contribution[EventCatalogue]): CatalogueCall =
+    CatalogueCall(contribution, call(contribution.plugin))
+
+  def gazetteer(contribution: Staged.Contribution[GazetteerSource]): GazetteerCall =
+    GazetteerCall(contribution, call(contribution.plugin))
 
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))

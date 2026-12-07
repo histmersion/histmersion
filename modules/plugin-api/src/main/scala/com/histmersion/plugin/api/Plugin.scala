@@ -40,7 +40,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(11)
+    def current: Spi = Spi(12)
 
   trait Generation extends SharedCapability
 
@@ -56,6 +56,8 @@ object Plugin:
     def secretVaults: (Registry[SecretVault] { val scope: Context.this.type })^{this}
     def sourceFetchers: (Registry[SourceFetcher] { val scope: Context.this.type })^{this}
     def sourceCollections: (Registry[SourceCollection] { val scope: Context.this.type })^{this}
+    def eventCatalogues: (Registry[EventCatalogue] { val scope: Context.this.type })^{this}
+    def gazetteerSources: (Registry[GazetteerSource] { val scope: Context.this.type })^{this}
 
   /** Why a plugin gives no answer. The host turns each case into its area's problem: a plugin never throws to say it,
     * and an exception, a `null` or a linkage error out of a plugin is the host's guard's to report, not a failure the

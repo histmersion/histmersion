@@ -184,6 +184,34 @@ final class PluginsConfigSuite extends FunSuite:
       )
     )
 
+  test("event catalogue host settings rebuild precisely their readers"):
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.events.gvp.page-size"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("events-gvp")))
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.events.noaa.url"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("events-noaa")))
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.events.wikidata.classes"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("events-wikidata")))
+    )
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.events.min-year"))),
+      PluginSet.Rebuild.Only(
+        Set(Plugin.Info.Id("events-gvp"), Plugin.Info.Id("events-noaa"), Plugin.Info.Id("events-wikidata"))
+      )
+    )
+    assertEquals(FirstPartySettings.of(Plugin.Info.Id("gazetteer-awmc")), None)
+    val root = ConfigFactory.parseString(
+      "histmersion.events.gvp.page-size = 7\nhistmersion.events.min-year = -9700\nhistmersion.events.noaa.page-size = 99"
+    )
+    val fallback = FirstPartySettings.of(Plugin.Info.Id("events-gvp")).getOrElse(fail("no settings")).fallback(root)
+    assertEquals(fallback.getInt("events.gvp.page-size"), 7)
+    assertEquals(fallback.getInt("events.min-year"), -9700)
+    assert(!fallback.hasPath("events.noaa"))
+
   private def holds(reference: Option[PluginSet.Reference], expected: SecretVault.Revealed): Boolean =
     reference.exists {
       case PluginSet.Reference.Revealed(secret) => secret.verifies(expected)(_ == _)

@@ -22,9 +22,17 @@ object ProviderCalled:
     def register: Operation = Operation("register")
     def resolve: Operation = Operation("resolve")
     def fetch: Operation = Operation("fetch")
+    def catalogue(member: Catalogue): Operation = carry(s"catalogue.${member.toString.toLowerCase(Locale.ROOT)}")
+    def gazetteer(member: Gazetteer): Operation = carry(s"gazetteer.${member.toString.toLowerCase(Locale.ROOT)}")
     def collection(member: Collection): Operation = carry(
       s"collection.${member.toString.toLowerCase(Locale.ROOT)}"
     )
+
+  enum Catalogue derives CanEqual:
+    case Describe, Parts, Read, Reread
+
+  enum Gazetteer derives CanEqual:
+    case Describe, Fetch
 
   enum Collection derives CanEqual:
     case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Set

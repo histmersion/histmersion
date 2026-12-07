@@ -43,7 +43,21 @@ object FirstPartySettings:
       Plugin.Info.Id("oa-openalex"),
       Plugin.Info.Id("pmc"),
       Plugin.Info.Id("arxiv")
-    ).map(FirstPartySettings(_, acquire)) :+
+    ).map(FirstPartySettings(_, acquire)) ++
+      Vector(
+        FirstPartySettings(
+          Plugin.Info.Id("events-gvp"),
+          Vector(Plan.Key("histmersion.events.gvp"), Plan.Key("histmersion.events.min-year"))
+        ),
+        FirstPartySettings(
+          Plugin.Info.Id("events-noaa"),
+          Vector(Plan.Key("histmersion.events.noaa"), Plan.Key("histmersion.events.min-year"))
+        ),
+        FirstPartySettings(
+          Plugin.Info.Id("events-wikidata"),
+          Vector(Plan.Key("histmersion.events.wikidata"), Plan.Key("histmersion.events.min-year"))
+        )
+      ) :+
       FirstPartySettings(
         Plugin.Info.Id("oa-landing"),
         acquire :+ Plan.Key("histmersion.plugins.oa-unpaywall.contact-email")

@@ -31,6 +31,8 @@ object Grants:
   object Extension extends Newtype[String, Pure]:
     val SecretVaults: Extension = Extension("secret-vaults")
     val SourceCollections: Extension = Extension("source-collections")
+    val EventCatalogues: Extension = Extension("event-catalogues")
+    val GazetteerSources: Extension = Extension("gazetteer-sources")
     val SourceFetchers: Extension = Extension("source-fetchers")
 
   enum Lent derives CanEqual:

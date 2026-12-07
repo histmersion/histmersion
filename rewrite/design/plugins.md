@@ -448,3 +448,30 @@ The server owns every collection operation (`library <name> …` from descriptor
 user's machine (a local Calibre or Zotero library when the server is elsewhere) is a **client-side collection
 provider** the CLI hosts: first-party providers compiled in and enabled by config; third-party ones as executables
 speaking a small JSON protocol on stdio. No Calibre code is duplicated in the CLI (today's `cli/Calibre.scala`).
+
+### Catalogue prerequisite (M6 S6, SPI generation 12)
+
+`EventCatalogue` supplies its title, licence statement, citation, home, pacing interval, optional floor year,
+stable import parts, paged event records and optional offline rederivation. `CatalogueEvent` carries the four
+inclusive dating points, stated central year and uncertainty, location, historicity, magnitude/VEI/deaths,
+Wikidata identity, alternate names, grouping and raw provider record. Gazetteer sources carry their rights and
+ordered places, geometry and properties as JSON text, names, open period sides and hierarchy relations. These
+records use API-owned values and immutable vectors. Licence statements remain provider text for the host to judge.
+
+The host stages both registries under the `event-catalogues` and `gazetteer-sources` grants. Failed registration
+or credential resolution withdraws both; targeted rebuilds retain the original contributions, contexts and grants.
+`CatalogueCall` and `GazetteerCall` borrow their implementations for every metadata/read/rederive/fetch operation
+and return only data. The testkit exposes those wrappers and sends its per-call HTTP through the owning plugin's
+manifest grants and settled credentials, using the existing stub/record/replay transport.
+
+`upstreams-wikidata` owns shared class mappings, entity URLs and ranked media claims, including Commons categories;
+M7 reuses it. `upstreams-dating` preserves master's historical year arithmetic (no historical year zero),
+astronomical ISO conversion, precision windows, uncertainty without an invented certain core, floor/present clamps
+and rederived central dates. Main sources compile under the existing safe/separation/explicit-null policy. JSON
+and URL encoding use the reviewed API facilities. Tests use crafted records and no upstream requests.
+
+`FirstPartySettings` lends each `events-gvp`, `events-noaa` and `events-wikidata` plugin its own host settings group
+and `events.min-year`; gazetteers read no host settings. The `plugins` operation reports the current generation's
+registration status, host problems and contributed kinds through REST, MCP and CLI rendering. It does not expose
+credentials. S6's `plugins.json` is a crafted registration contract; first-party registration and imports are S7.
+The generation's JVM surface is recorded under `modules/plugin-api/spi/12` and checked by the host's snapshot suite.
