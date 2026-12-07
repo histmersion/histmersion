@@ -18,15 +18,12 @@ object SeparationChecking {
 
   val deferred: Map[String, String] = Map(
     "server" -> "SessionKey Java crypto arrays require empty captures; WebPage fresh.rd asset result escapes",
-    "util-http-model" -> "Address IArray[Byte] value: IArray take, slice, map and constructors yield fresh captures",
-    "util-plugins-infra" -> "Guarded and HostDownload pass fresh Array[Byte] from iterator.toArray where capture-free arrays are required",
     "util-http-infra" -> "sttp request array argument and Content IArray reject fresh byte-array captures",
     "util-process-infra" -> "ProcessSession fork result: fresh.rd outlives its scope; Content IArray capture mismatch",
     "util-storage-infra" -> "IArray byte captures and Java String/Files array arguments reject fresh array captures",
     "boundary-db" -> "Magnum DbCodec.cols IArray captures and JDBC createArrayOf fluid array capture mismatch",
     "wire-kernel" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
     "wire-kernel-js" -> "Kindlings decoder: Cannot call update method update of _seen; its capture set is read-only",
-    "library-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
     "personal-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
     "util-identity-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)",
     "util-jobs-infra" -> "Magnum DbCodec derivation: IArray capture mismatch (DbCodec.scala:633,729)"
