@@ -52,7 +52,7 @@ trait GazetteerService:
       at: Option[Place.Period],
       placeholderMin: Geocode.PlaceholderMin
   )(using Granted.CatalogueRead): Either[Problems, Option[Geocode.Resolution]]
-  def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+  def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using
       Granted.CatalogueWrite
   ): Either[Problems, Gazetteer.Count]
   def reclip()(using Granted.CatalogueWrite): Either[Problems, Gazetteer.Count]
@@ -136,11 +136,17 @@ object GazetteerService:
         env: Problem.Text
     )
     case MalformedManifest(at: Gazetteer.Files.Where, damage: Problem.Text)
+    case UnreadablePath(at: Gazetteer.Files.Where, damage: Problem.Text)
+    case FetchRefused(url: Gazetteer.Extract.Url, at: Gazetteer.Files.Where)
+    case FetchFailed(url: Gazetteer.Extract.Url, at: Gazetteer.Files.Where, damage: Problem.Text)
 
     def outcome: Outcome = this match
       case UnknownSource(_, _)                    => Outcome.Usage
       case ExtractMissing(_, _, _, _, _, _, _, _) => Outcome.Usage
       case MalformedManifest(_, _)                => Outcome.Usage
+      case UnreadablePath(_, _)                   => Outcome.Usage
+      case FetchRefused(_, _)                     => Outcome.Usage
+      case FetchFailed(_, _, _)                   => Outcome.Usage
 
   object Problem:
     type Text = Text.T
@@ -151,6 +157,8 @@ object GazetteerService:
   trait Repository:
     def storedSources(using ReadTx): Either[Problems, Vector[StoredSource]]
     def recordSource(stored: StoredSource)(using WriteTx): Either[Problems, Unit]
+    def beginDryRun(apply: LoadApply)(using WriteTx): Either[Problems, Unit]
+    def endDryRun(apply: LoadApply)(using WriteTx): Either[Problems, Unit]
     def beginImport(source: SourceKey)(using WriteTx): Either[Problems, Unit]
     def linkedMatches(identifiers: Vector[Gazetteer.ExternalId])(using
         ReadTx
@@ -169,10 +177,9 @@ object GazetteerService:
     def writeImportedPlaces(
         rows: Vector[(GazRecord, Place.Id)],
         source: SourceKey,
-        version: Gazetteer.LoadCounts.Version
-    )(using
-        WriteTx
-    )(using Creator): Either[Problems, (Gazetteer.Count, Gazetteer.Count)]
+        version: Gazetteer.LoadCounts.Version,
+        windowYears: Gazetteer.WindowYears
+    )(using WriteTx)(using Creator): Either[Problems, (Gazetteer.Count, Gazetteer.Count)]
     def writeImportedNames(
         rows: Vector[(GazRecord, Place.Id)],
         source: SourceKey,
@@ -218,7 +225,7 @@ object GazetteerService:
     )(using
         ReadTx
     ): Either[Problems, Option[(Place.Lon, Place.Lat)]]
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using
         WriteTx
     ): Either[Problems, Gazetteer.Count]
     def reclip()(using WriteTx): Either[Problems, Gazetteer.Count]
@@ -261,7 +268,13 @@ object GazetteerService:
     )(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.LoadCounts] =
-      transactor.write(GazetteerImport.batch(repository, source, version, records, site))
+      transactor.write {
+        for
+          _ <- repository.beginDryRun(apply)
+          counts <- GazetteerImport.batch(repository, source, version, records, site)
+          _ <- repository.endDryRun(apply)
+        yield counts
+      }
 
     def prunePointAreas(
         source: SourceKey,
@@ -293,28 +306,25 @@ object GazetteerService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.LoadCounts] =
       if LoadApply.Applies.rawOf(apply.applies) then
-        transactor.write(
-          repository
-            .sweepImport(source, apply)
-            .map(counts => counts.modify(_.source).setTo(source).modify(_.version).setTo(version))
-        )
+        transactor.write(repository.sweepImport(source, apply).map(_.copy(source = source, version = version)))
       else
         transactor
-          .write(repository.sweepImport(source, apply))
+          .write {
+            for
+              _ <- repository.beginDryRun(apply)
+              counts <- repository.sweepImport(source, apply)
+              _ <- repository.endDryRun(apply)
+            yield counts
+          }
           .map(counts =>
-            counts
-              .modify(_.source)
-              .setTo(source)
-              .modify(_.version)
-              .setTo(version)
-              .modify(_.namesRemoved)
-              .setTo(Gazetteer.Count.lifted(0))
-              .modify(_.linksRemoved)
-              .setTo(Gazetteer.Count.lifted(0))
-              .modify(_.placesRemoved)
-              .setTo(Gazetteer.Count.lifted(0))
-              .modify(_.descriptionsRemoved)
-              .setTo(Gazetteer.Count.lifted(0))
+            counts.copy(
+              source = source,
+              version = version,
+              namesRemoved = Gazetteer.Count.lifted(0),
+              linksRemoved = Gazetteer.Count.lifted(0),
+              placesRemoved = Gazetteer.Count.lifted(0),
+              descriptionsRemoved = Gazetteer.Count.lifted(0)
+            )
           )
 
     def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
@@ -343,7 +353,7 @@ object GazetteerService:
     ): Either[Problems, Option[Geocode.Resolution]] =
       transactor.read(Geocoding.resolve(repository, name, hint, at, placeholderMin))
 
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.Count] =
       transactor.write(repository.replaceLand(geometries))
@@ -394,7 +404,47 @@ object GazetteerService:
     def sweepImport(source: SourceKey, version: Gazetteer.LoadCounts.Version, apply: LoadApply)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.LoadCounts] =
-      Right(Gazetteer.LoadCounts(source, version))
+      if !LoadApply.Applies.rawOf(apply.applies) then Right(Gazetteer.LoadCounts(source, version))
+      else
+        val key = SourceInfo.Key.rawOf(source)
+        var counts = Gazetteer.LoadCounts(source, version)
+        val _ = state.updateAndGet((st: CatalogueState) =>
+          val seen = st.seenRefs.getOrElse(key, Set.empty)
+          val staleName = (n: Place.Name) =>
+            Place.Name.ImportSource.rawOf(n.importSource) == key &&
+              !seen.contains(Place.Name.ImportRef.rawOf(n.importRef))
+          val staleLink = (l: Place.Link) =>
+            Place.Link.ImportSource.rawOf(l.importSource) == key &&
+              !seen.contains(Place.Link.ImportRef.rawOf(l.importRef))
+          val staleDesc = (d: Place.Description) =>
+            Place.Name.ImportSource.rawOf(d.importSource) == key &&
+              !seen.contains(Place.Name.ImportRef.rawOf(d.importRef))
+          val stalePlace = (p: Place) =>
+            p.importSource.exists(s => Place.ImportSource.rawOf(s) == key) &&
+              p.importRef.exists(r => !seen.contains(Place.ImportRef.rawOf(r)))
+          val removedPlaces = st.places.collect { case (id, p) if stalePlace(p) => id }.toSet
+          val names = st.names.filterNot(n => staleName(n) || removedPlaces.contains(n.placeId))
+          val links = st.links.filterNot(l => staleLink(l) || removedPlaces.contains(l.placeId))
+          val descs = st.descriptions.filterNot(d => staleDesc(d) || removedPlaces.contains(d.placeId))
+          val places = st.places.filterNot((_, p) => stalePlace(p))
+          counts = Gazetteer.LoadCounts(
+            source,
+            version,
+            namesRemoved = Gazetteer.Count.lifted((st.names.count(staleName)).toLong),
+            linksRemoved = Gazetteer.Count.lifted(st.links.count(staleLink).toLong),
+            placesRemoved = Gazetteer.Count.lifted(st.places.count((_, p) => stalePlace(p)).toLong),
+            descriptionsRemoved = Gazetteer.Count.lifted(st.descriptions.count(staleDesc).toLong)
+          )
+          st.modify(_.names)
+            .setTo(names)
+            .modify(_.links)
+            .setTo(links)
+            .modify(_.descriptions)
+            .setTo(descs)
+            .modify(_.places)
+            .setTo(places)
+        )
+        Right(counts)
 
     def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] = Right(())
 
@@ -421,14 +471,17 @@ object GazetteerService:
     ): Either[Problems, Option[Geocode.Resolution]] =
       Right(Geocoding.inMemoryResolve(state.get(), name, hint, at, placeholderMin))
 
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.Count] =
       Right(Gazetteer.Count.lifted(geometries.size.toLong))
 
-    def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] = Right(
-      Gazetteer.Count.lifted(0)
-    )
+    def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] =
+      Right(
+        Gazetteer.Count.lifted(
+          state.get().places.values.count(p => Place.Kind.rawOf(p.kind) == "polity" && p.geometry.isDefined).toLong
+        )
+      )
 
     def siteTypesPending()(using grant: Granted.CatalogueRead): Either[Problems, Gazetteer.Count] = Right(
       Gazetteer.Count.lifted(0)

@@ -1,11 +1,11 @@
 package com.histmersion.domain.catalogue.gazetteer
 
+import hearth.kindlings.optics.syntax.*
 import com.histmersion.domain.kernel.database.ReadTx
 
 import com.histmersion.domain.catalogue.gazetteer.Geocode.{Attempt, Candidate, KindHint, Resolution}
 import com.histmersion.domain.catalogue.places.{CatalogueState, Place}
 import com.histmersion.domain.kernel.problem.Problems
-import hearth.kindlings.optics.syntax.*
 
 object Geocoding:
   private def Pair = """(-?[0-9]+(?:\.[0-9]+)?)[\s,]+(-?[0-9]+(?:\.[0-9]+)?)""".r

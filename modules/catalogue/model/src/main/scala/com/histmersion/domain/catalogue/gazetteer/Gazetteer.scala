@@ -7,6 +7,7 @@ import com.histmersion.kernel.Newtype
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
+import scala.caps.SharedCapability
 
 object Gazetteer:
   type YearLong = YearLong.T
@@ -671,7 +672,7 @@ object Gazetteer:
       pointPlaces: Count
   )
 
-  trait Files:
+  trait Files extends SharedCapability:
     def manifest: Either[Problems, Manifest]
     def manifestAt: Files.Where
     def extractsWhere: Files.Where

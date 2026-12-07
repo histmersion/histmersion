@@ -113,7 +113,8 @@ object GazetteerImport:
       (created, changed) <- repository.writeImportedPlaces(
         placed.collect { case (r, p: (Placement.Create | Placement.Own), _) => (r, p.placeId) },
         source,
-        version
+        version,
+        site.openStartWindowYears
       )
       (nAdd, nDel, nChg) <- repository.writeImportedNames(placed.map((r, p, _) => (r, p.placeId)), source, version)
       (lAdd, lDel, lChg) <- repository.writeImportedLinks(placed.map((r, p, _) => (r, p.placeId)), source, version)
@@ -195,6 +196,7 @@ object GazetteerImport:
       site: GazetteerService.Site
   ): LoadCounts =
     val current = state.get()
+    val key = Gazetteer.SourceInfo.Key.rawOf(source)
     val linked: Map[ExternalId, Vector[Match]] =
       current.links.toVector
         .flatMap { l =>
@@ -216,13 +218,6 @@ object GazetteerImport:
     val own = stored.filter(_.importSource.contains(source)).flatMap(s => s.importRef.map(_ -> s)).toMap
     val areas = records.filter(r => Gazetteer.dropsPointArea(source, r, site.pointAreaKinds))
     val doomed = areas.flatMap(r => own.get(r.ref)).map(_.id).toSet
-    var created = 0L
-    var joined = 0L
-    var changed = 0L
-    var namesAdded = 0L
-    var linksAdded = 0L
-    var placesRemoved = 0L
-    val pointAreasSkipped = areas.size.toLong
     val placements = records.map { r =>
       def at(k: Gazetteer.ExternalId) = linked.getOrElse(k, Vector.empty).filterNot(m => doomed.contains(m.placeId))
       val (placement, _) = place(
@@ -234,29 +229,88 @@ object GazetteerImport:
       )
       (r, placement)
     }
+    def geometryOf(r: GazRecord): Option[Place.Geometry] = r.geometry.map {
+      case Gazetteer.GazGeometry.GeoJson(t) =>
+        Place.Geometry.lifted(Gazetteer.GazGeometry.GeoJson.Text.rawOf(t))
+      case Gazetteer.GazGeometry.Wkt(t) => Place.Geometry.lifted(Gazetteer.GazGeometry.Wkt.Text.rawOf(t))
+    }
+    def nameRowsOf(r: GazRecord, id: Place.Id): Vector[Place.Name] = r.names.map(n =>
+      Place.Name(
+        placeId = id,
+        name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
+        lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
+        period = n.span,
+        manual = Place.Name.Manual.lifted(raw = false),
+        importSource = Place.Name.ImportSource.lifted(key),
+        importRef = Place.Name.ImportRef.lifted(Gazetteer.GazRecord.Ref.rawOf(r.ref)),
+        importVersion = Some(Place.Name.ImportVersion.lifted(LoadCounts.Version.rawOf(version))),
+        citation = n.citation.map(c => Place.Name.Citation.lifted(Gazetteer.GazName.Citation.rawOf(c)))
+      )
+    )
+    def linkRowsOf(r: GazRecord, id: Place.Id): Vector[Place.Link] = GazRecord
+      .placeLinks(r)
+      .map(l =>
+        Place.Link(
+          placeId = id,
+          scheme = Place.Link.Scheme.lifted(Gazetteer.LinkScheme.Wire.rawOf(Gazetteer.LinkScheme.wireOf(l.id.scheme))),
+          externalId = Place.Link.ExternalId.lifted(Gazetteer.ExternalId.Id.rawOf(l.id.externalId)),
+          relation = Place.Link.Relation.lifted(Gazetteer.LinkMatch.Wire.rawOf(Gazetteer.LinkMatch.wireOf(l.relation))),
+          importSource = Place.Link.ImportSource.lifted(key),
+          importRef = Place.Link.ImportRef.lifted(Gazetteer.GazRecord.Ref.rawOf(r.ref)),
+          importVersion = Some(Place.Link.ImportVersion.lifted(LoadCounts.Version.rawOf(version)))
+        )
+      )
+    val created = placements.count { case (_, p) => p.isInstanceOf[Placement.Create] }.toLong
+    val joined = placements.count { case (_, p) => p.isJoin }.toLong
+    val changed = placements.count { (r, p) =>
+      p match
+        case Placement.Own(id) =>
+          val v = Gazetteer.validity(source, r.span, site.openStartWindowYears)
+          current.places.get(id).exists { sp =>
+            sp.label != Place.Label.lifted(Gazetteer.GazRecord.Label.rawOf(r.label)) ||
+            sp.kind != Place.Kind.lifted(Gazetteer.GazRecord.Kind.rawOf(r.kind)) ||
+            sp.geometry != geometryOf(r) ||
+            sp.period != Place.Period(start = v.from, end = v.to) ||
+            sp.source != r.source.map(s => Place.Source.lifted(Gazetteer.GazRecord.Source.rawOf(s))) ||
+            sp.properties != r.properties
+              .map(pp => Place.Properties.lifted(Gazetteer.GazRecord.Properties.rawOf(pp))) ||
+            sp.importVersion != Some(Place.ImportVersion.lifted(LoadCounts.Version.rawOf(version))) ||
+            sp.startUnknown != v.startUnknown
+          }
+        case Placement.Create(_) | Placement.Join(_) => false
+    }.toLong
+    val namesAdded = placements
+      .map { (r, p) =>
+        val rows = nameRowsOf(r, p.placeId)
+        val before =
+          current.names.count(n => n.placeId == p.placeId && Place.Name.ImportSource.rawOf(n.importSource) == key)
+        (rows.size - math.min(before, rows.size)).max(0)
+      }
+      .sum
+      .toLong
+    val linksAdded = placements
+      .map { (r, p) =>
+        linkRowsOf(r, p.placeId).count(l =>
+          !current.links.exists(m => m.placeId == l.placeId && m.scheme == l.scheme && m.externalId == l.externalId)
+        )
+      }
+      .sum
+      .toLong
+    val placesRemoved = doomed.size.toLong
     if GazetteerService.LoadApply.Applies.rawOf(apply.applies) then
       val _ = state.updateAndGet { (st: CatalogueState) =>
         var next = st
-        val doomedIds = doomed
-        if doomedIds.nonEmpty then
-          placesRemoved += doomedIds.size.toLong
+        if doomed.nonEmpty then
           next = next
             .modify(_.places)
-            .using(_.filterNot((id, _) => doomedIds.contains(id)))
+            .using(_.filterNot((id, _) => doomed.contains(id)))
             .modify(_.names)
-            .using(_.filterNot(n => doomedIds.contains(n.placeId)))
+            .using(_.filterNot(n => doomed.contains(n.placeId)))
             .modify(_.links)
-            .using(_.filterNot(l => doomedIds.contains(l.placeId)))
+            .using(_.filterNot(l => doomed.contains(l.placeId)))
         placements.foreach { (r, placement) =>
-          val id = placement.placeId
           placement match
-            case Placement.Create(_) =>
-              created += 1
-              val geom = r.geometry.map {
-                case Gazetteer.GazGeometry.GeoJson(t) =>
-                  Place.Geometry.lifted(Gazetteer.GazGeometry.GeoJson.Text.rawOf(t))
-                case Gazetteer.GazGeometry.Wkt(t) => Place.Geometry.lifted(Gazetteer.GazGeometry.Wkt.Text.rawOf(t))
-              }
+            case Placement.Create(id) =>
               val v = Gazetteer.validity(source, r.span, site.openStartWindowYears)
               next = next
                 .modify(_.places)
@@ -267,12 +321,12 @@ object GazetteerImport:
                       id = id,
                       label = Place.Label.lifted(Gazetteer.GazRecord.Label.rawOf(r.label)),
                       kind = Place.Kind.lifted(Gazetteer.GazRecord.Kind.rawOf(r.kind)),
-                      geometry = geom,
+                      geometry = geometryOf(r),
                       period = Place.Period(start = v.from, end = v.to),
                       source = r.source.map(s => Place.Source.lifted(Gazetteer.GazRecord.Source.rawOf(s))),
                       properties =
-                        r.properties.map(p => Place.Properties.lifted(Gazetteer.GazRecord.Properties.rawOf(p))),
-                      importSource = Some(Place.ImportSource.lifted(Gazetteer.SourceInfo.Key.rawOf(source))),
+                        r.properties.map(pp => Place.Properties.lifted(Gazetteer.GazRecord.Properties.rawOf(pp))),
+                      importSource = Some(Place.ImportSource.lifted(key)),
                       importRef = Some(Place.ImportRef.lifted(Gazetteer.GazRecord.Ref.rawOf(r.ref))),
                       importVersion = Some(Place.ImportVersion.lifted(LoadCounts.Version.rawOf(version))),
                       dataset = Some(Place.Dataset.lifted("seed")),
@@ -280,55 +334,20 @@ object GazetteerImport:
                     )
                   )
                 )
-            case Placement.Own(_) =>
-              changed += 1
-            case Placement.Join(_) =>
-              joined += 1
+            case Placement.Own(_) | Placement.Join(_) => ()
         }
         placements.foreach { (r, placement) =>
           val id = placement.placeId
-          val nameRows = r.names.map(n =>
-            Place.Name(
-              placeId = id,
-              name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
-              lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
-              period = n.span,
-              manual = Place.Name.Manual.lifted(false),
-              importSource = Place.Name.ImportSource.lifted(Gazetteer.SourceInfo.Key.rawOf(source)),
-              importRef = Place.Name.ImportRef.lifted(Gazetteer.GazRecord.Ref.rawOf(r.ref)),
-              importVersion = Some(Place.Name.ImportVersion.lifted(LoadCounts.Version.rawOf(version))),
-              citation = n.citation.map(c => Place.Name.Citation.lifted(Gazetteer.GazName.Citation.rawOf(c)))
-            )
-          )
-          val before = next.names.count(n =>
-            n.placeId == id && Place.Name.ImportSource.rawOf(n.importSource) == Gazetteer.SourceInfo.Key.rawOf(source)
-          )
-          namesAdded += (nameRows.size - math.min(before, nameRows.size)).max(0).toLong
+          val nameRows = nameRowsOf(r, id)
           next = next
             .modify(_.names)
             .using(ns =>
               ns.filterNot(n =>
-                n.placeId == id && Place.Name.ImportSource.rawOf(n.importSource) == Gazetteer.SourceInfo.Key
-                  .rawOf(source) &&
+                n.placeId == id && Place.Name.ImportSource.rawOf(n.importSource) == key &&
                   !nameRows.exists(m => m.name == n.name && m.lang == n.lang)
               ) ++ nameRows
             )
-          val linkRows = GazRecord
-            .placeLinks(r)
-            .map(l =>
-              Place.Link(
-                placeId = id,
-                scheme =
-                  Place.Link.Scheme.lifted(Gazetteer.LinkScheme.Wire.rawOf(Gazetteer.LinkScheme.wireOf(l.id.scheme))),
-                externalId = Place.Link.ExternalId.lifted(Gazetteer.ExternalId.Id.rawOf(l.id.externalId)),
-                relation =
-                  Place.Link.Relation.lifted(Gazetteer.LinkMatch.Wire.rawOf(Gazetteer.LinkMatch.wireOf(l.relation))),
-                importSource = Place.Link.ImportSource.lifted(Gazetteer.SourceInfo.Key.rawOf(source)),
-                importRef = Place.Link.ImportRef.lifted(Gazetteer.GazRecord.Ref.rawOf(r.ref)),
-                importVersion = Some(Place.Link.ImportVersion.lifted(LoadCounts.Version.rawOf(version)))
-              )
-            )
-          linksAdded += linkRows.size.toLong
+          val linkRows = linkRowsOf(r, id)
           next = next
             .modify(_.links)
             .using(ls =>
@@ -338,7 +357,7 @@ object GazetteerImport:
             )
         }
         val refs = records.map(r => Gazetteer.GazRecord.Ref.rawOf(r.ref)).toSet
-        next.modify(_.seenRefs).using(_.updated(Gazetteer.SourceInfo.Key.rawOf(source), refs))
+        next.modify(_.seenRefs).using(_.updated(key, refs))
       }
     LoadCounts(
       source = source,
@@ -350,7 +369,7 @@ object GazetteerImport:
       namesAdded = Gazetteer.Count.lifted(namesAdded),
       linksAdded = Gazetteer.Count.lifted(linksAdded),
       placesRemoved = Gazetteer.Count.lifted(placesRemoved),
-      pointAreasSkipped = Gazetteer.Count.lifted(pointAreasSkipped)
+      pointAreasSkipped = Gazetteer.Count.lifted(areas.size.toLong)
     )
 
   def inMemoryText(
@@ -380,7 +399,7 @@ object GazetteerImport:
           case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
       )
     )
-    val existing = wanted.map(_.parentId).distinct.filter(id => current.places.contains(id))
+    val existing = wanted.map(_.parentId).distinct.filter(id => current.places.contains(id) || ids.contains(id))
     val (ok, dangling) = wanted.partition(r => existing.contains(r.parentId))
     val _ = state.updateAndGet { (st: CatalogueState) =>
       var next = st
@@ -471,8 +490,13 @@ object GazetteerImport:
     def isPolygon(g: Place.Geometry): Boolean = Place.Geometry.rawOf(g).contains("Polygon")
     def isPoint(g: Place.Geometry): Boolean = Place.Geometry.rawOf(g).contains("\"type\":\"Point\"")
     def boxOf(g: Place.Geometry): Option[(Double, Double, Double, Double)] =
-      val numbers = """[-0-9.eE]+""".r.findAllIn(Place.Geometry.rawOf(g)).map(_.toDouble).toVector
-      if numbers.size >= 4 then Some((numbers.min, numbers.min, numbers.max, numbers.max)) else None
+      val numbers = """-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?""".r.findAllIn(Place.Geometry.rawOf(g)).map(_.toDouble).toVector
+      if isPoint(g) then
+        numbers.take(2) match
+          case Vector(lon, lat) => Some((lon, lat, lon, lat))
+          case _                => None
+      else if numbers.size >= 4 then Some((numbers.min, numbers.min, numbers.max, numbers.max))
+      else None
     val polygons = state.places.values.count(p => p.geometry.exists(isPolygon))
     val points = state.places.values.count(p => p.geometry.exists(isPoint))
     var edges = 0
