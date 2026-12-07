@@ -1,5 +1,7 @@
 package com.histmersion.domain.catalogue.places
 
+import com.histmersion.domain.catalogue.gazetteer.GazetteerService
+
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
     names: Vector[Place.Name] = Vector.empty,
@@ -14,7 +16,10 @@ final case class CatalogueState(
     placements: Map[String, Place.Id] = Map.empty,
     types: Vector[Place.Type] = Vector.empty,
     descriptions: Vector[Place.Description] = Vector.empty,
-    counts: Map[Place.Id, Place.Entry.Counts] = Map.empty
+    counts: Map[Place.Id, Place.Entry.Counts] = Map.empty,
+    seenRefs: Map[String, Set[String]] = Map.empty,
+    seedVersions: Map[String, Int] = Map.empty,
+    gazetteerSources: Vector[GazetteerService.StoredSource] = Vector.empty
 )
 
 object CatalogueState:
@@ -32,5 +37,8 @@ object CatalogueState:
     placements = Map.empty,
     types = Vector.empty,
     descriptions = Vector.empty,
-    counts = Map.empty
+    counts = Map.empty,
+    seenRefs = Map.empty,
+    seedVersions = Map.empty,
+    gazetteerSources = Vector.empty
   )

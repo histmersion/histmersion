@@ -59,13 +59,13 @@ trait PlaceService:
 object PlaceService:
   final case class Site(modernFrom: Year)
 
-  private[places] def placeKey(text: String): String =
+  private[catalogue] def placeKey(text: String): String =
     val withoutAside = text.replaceAll("\\([^)]*\\)", " ")
     val folded = withoutAside.toLowerCase(Locale.ROOT).map(c => if c.isLetterOrDigit then c else ' ')
     val spaced = folded.mkString.replaceAll(" {2,}", " ").trim
     if spaced.startsWith("the ") then spaced.drop(4) else spaced
 
-  private[places] def jsonString(text: String): String =
+  private[catalogue] def jsonString(text: String): String =
     val out = StringBuilder(text.length + 2)
     val _ = out.append('"')
     text.foreach {
@@ -81,23 +81,23 @@ object PlaceService:
     }
     out.append('"').toString
 
-  private[places] def periodOption(period: Place.Period): Option[Place.Period] =
+  private[catalogue] def periodOption(period: Place.Period): Option[Place.Period] =
     if period.start.isEmpty && period.end.isEmpty then None else Some(period)
 
-  private[places] def pointGeometry(point: Place.Point): Place.Geometry =
+  private[catalogue] def pointGeometry(point: Place.Point): Place.Geometry =
     Place.Geometry.lifted(
       s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(point.lon)},${Place.Lat.rawOf(point.lat)}]}"""
     )
 
   type DepthLimit = DepthLimit.T
   object DepthLimit extends Newtype[Int, Pure]:
-    private[places] def lifted(raw: Int): DepthLimit = carry(raw)
-    private[places] def rawOf(value: DepthLimit.T): Int = unwrap(value)
+    private[catalogue] def lifted(raw: Int): DepthLimit = carry(raw)
+    private[catalogue] def rawOf(value: DepthLimit.T): Int = unwrap(value)
 
   type GeoJson = GeoJson.T
   object GeoJson extends Newtype[String, Pure]:
-    private[places] def lifted(raw: String): GeoJson = carry(raw)
-    private[places] def rawOf(value: GeoJson.T): String = unwrap(value)
+    private[catalogue] def lifted(raw: String): GeoJson = carry(raw)
+    private[catalogue] def rawOf(value: GeoJson.T): String = unwrap(value)
 
   trait Repository:
     def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]]
