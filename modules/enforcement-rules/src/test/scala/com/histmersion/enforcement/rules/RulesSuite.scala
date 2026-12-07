@@ -53,6 +53,25 @@ final class RulesSuite extends munit.FunSuite:
     refuses(Rule.Suppress, api.copy(area = "upstreams-openalex", part = "upstream"), file(source))
     refuses(Rule.Suppress, infra, file(header + "import scala.caps.assumeSafe\n\n@assumeSafe object Trusted\n"))
 
+  test("E-SUPPRESS: safe compiler markers are not written annotations"):
+    val safe = Probe(probe.options :+ "-language:experimental.safe", probe.classpath)
+    val plugin = Placement("plugins-fetchers", "plugin", List("com.histmersion.plugins.fetchers"))
+    val api = Placement("plugin-api", "plugin-api", List("com.histmersion.plugin.api"))
+    val plain = "package com.histmersion.plugins.fetchers\n\nfinal class A:\n  def read: String = \"value\"\n"
+    assertEquals(safe.errors(plugin, file(plain)), Nil)
+    val written = "import scala.caps.assumeSafe\n\n@assumeSafe final class A\n"
+    for
+      placement <- List(plugin, api)
+      configuration <- List("main", "test")
+    do
+      val source = s"package ${placement.roots.head}\n\n" + written
+      val sources = Map(s"src/$configuration/scala/A.scala" -> source)
+      val located = placement.copy(configuration = configuration)
+      if placement.area == api.area && configuration == "main" then admits(located, sources)
+      else refuses(Rule.Suppress, located, sources)
+      val errors = safe.errors(located, sources)
+      assert(errors.exists(_.contains("@assumeSafe cannot be used in safe mode")), errors.mkString("\n"))
+
   test("E-COMMENT: any comment, Scaladoc outside the public API modules included"):
     refuses(Rule.Comment, infra, file(header + "final class A // why\n"))
     refuses(Rule.Comment, infra, file(header + "/** docs */\nfinal class A\n"))
