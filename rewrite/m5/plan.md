@@ -151,6 +151,12 @@ OpenAPI/MCP/CLI differences are checked as each operation lands; changed retry/h
 
 ### 2.3 Pairing proof: resolve the specification before R5
 
+**Decided by the owner (2026-12-07):** today's behaviour is right and the specification is corrected. R5 proves what
+the app does: every relevant directed disagreement between cited sources is listed exactly once, with no self pairs,
+in a stable order, and every such edge is covered; a source may appear in several pairs. `../design/verification.md`
+§3.1's "each source is paired at most once" is replaced accordingly (R5 makes that edit); the oracle answers stay as
+they are.
+
 `../design/verification.md` §3.1 requires “each source is paired at most once” and a maximal pairing. This is
 not master's critique checklist. In `research/articles.txt`'s `put walls` and `GET coverage of zr_walls`, the
 three pairs are beta→alpha (`challenges`), gamma→alpha (`superseded_by`) and gamma→beta (`refutes`). Alpha,
