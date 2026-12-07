@@ -1,9 +1,7 @@
 package com.histmersion.upstreams.openalex
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromArray, JsonReaderException}
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import com.histmersion.plugin.api.Json
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
@@ -59,8 +57,7 @@ object OpenAlex:
     }
 
   private def parsed(body: Http.Answer.Body): Option[Json] =
-    try Some(readFromArray[Json](IArray.genericWrapArray(body.plain).toArray))
-    catch case _: JsonReaderException => None
+    Json.parse(body.plain).toOption
 
   private def encoded(text: String): String = URLEncoder.encode(text, StandardCharsets.UTF_8)
 
