@@ -56,3 +56,25 @@ The M8 debt is deliberately retained in full:
 R9 also owes the research portions of `library/referrers.txt`; R16 owes the two article models in
 `pages/pages.txt` and the populated review page. Nonempty catalogue event leads remain an M6 join. The
 pairing decision is recorded separately in [`pairing-scope.md`](pairing-scope.md).
+
+## R1 dependency check
+
+R1's seven `articles.txt` entries (5623–5694) remain `notYet`. The independent article records,
+repository, slugs route and personal adapters are described in [r1-handoff.md](r1-handoff.md); compilation and memory
+contracts do not prove their HTTP answers. No fixture-producing write is closed.
+
+This R0 base has no library Scala sources. The inspected lane 1 chain at
+[PR #362](https://github.com/histmersion/histmersion/pull/362) defines `SourceService.current`, `linked`,
+`known` and its `InMemory` implementation, following the M3 reads (including
+[PR #293](https://github.com/histmersion/histmersion/pull/293)). Its model uses the personal contribution
+interfaces moved into `util.identity`; this base still has them in `personal`. R1 has not copied that
+chain into this worktree, replaced its services, or joined library tables. Source-enriched views,
+cited-source records, source existence checks and `/resolve` composition stay stopped pending those
+prerequisites. A bounded library read for source-note backlinks also needs agreement with lane 1.
+
+`research-infra` is missing the test-database settings and shared `TestDatabase` fixture that
+`PartExtras` gives personal, library and catalogue. An enforcement-only prerequisite is required before
+its Postgres contracts can compile; the lane did not edit enforcement or replace that test facility.
+The current compiler policy also predates separation [PR #419](https://github.com/histmersion/histmersion/pull/419)
+and written-cast [PR #426](https://github.com/histmersion/histmersion/pull/426). The feature source is cast-free,
+but the requested safety-policy validation is not claimed on this base.
