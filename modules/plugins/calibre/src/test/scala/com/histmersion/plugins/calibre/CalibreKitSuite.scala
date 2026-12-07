@@ -1,11 +1,12 @@
 package com.histmersion.plugins.calibre
 
+import scala.language.experimental.captureChecking
 import com.histmersion.domain.kernel.problem.Outcome
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Files, Plugin, Registry, Settings, SourceCollection, SourceFetcher}
 import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
 import com.histmersion.util.plugins.{CopyLimit, PluginSet}
 import com.histmersion.util.process.{Argument, Processes, Tool}
-import java.nio.charset.StandardCharsets
 import java.time.Duration
 import munit.FunSuite
 
@@ -13,13 +14,13 @@ final class CalibreKitSuite extends FunSuite:
   private val id = SourceCollection.Id("1")
   private val query = SourceCollection.Query(None, None)
 
-  private def fixture(): CraftedLibrary = CraftedLibrary.create(getClass.getClassLoader)
+  private def fixture(): CraftedLibrary^ = CraftedLibrary.create(getClass.getClassLoader)
 
   private def file(extension: SourceFetcher.File.Extension = SourceFetcher.File.Extension("pdf")): SourceFetcher.File =
     SourceFetcher.File(
       SourceFetcher.File.Source("crafted"),
       None,
-      SourceFetcher.File.Bytes.of(IArray[Byte](1, 2, 3)),
+      SourceFetcher.File.Bytes.of(Text.utf8Bytes("\u0001\u0002\u0003")),
       extension,
       None
     )
@@ -48,7 +49,7 @@ final class CalibreKitSuite extends FunSuite:
         val found = collection
           .search(SourceCollection.Query(Some(SourceCollection.Text("O'Brien")), Some(SourceCollection.Limit(1))))
           .toOption
-          .getOrElse(fail("search failed"))
+          .getOrElse[Vector[SourceCollection.Item]](fail("search failed"))
         assertEquals(found.map(_.id), Vector(id))
         assertEquals(collection.item(id), Right(found.headOption))
         assertEquals(found.head.metadata.title, Some(SourceFetcher.Work.Title("O'Brien's atlas")))
@@ -79,7 +80,7 @@ final class CalibreKitSuite extends FunSuite:
       },
       Right(())
     )
-    assert(library.calls.get().forall(_._1 == Tool("calibredb")))
+    assert(library.called.forall(_._1 == Tool("calibredb")))
 
   test("busy and malformed machine replies fall back to real read-only sqlite with quoted search and numeric ids"):
     Vector("busy", "malformed").foreach { mode =>
@@ -105,14 +106,14 @@ final class CalibreKitSuite extends FunSuite:
           assertEquals(
             collection
               .original(id, None)
-              .map(file => String(file.bytes.plain.iterator.toArray, StandardCharsets.UTF_8)),
+              .map(file => Text.utf8(file.bytes.plain)),
             Right("%PDF-1.5\ncrafted atlas")
           )
           assertEquals(collection.cover(id).map(_.isDefined), Right(true))
         },
         Right(())
       )
-      val sqlite = library.calls.get().filter(_._1 == Tool("sqlite3"))
+      val sqlite = library.called.filter(_._1 == Tool("sqlite3"))
       assert(sqlite.nonEmpty)
       assert(sqlite.forall(_._2.take(2) == Vector(Argument("-readonly"), Argument("-json"))))
     }
@@ -158,7 +159,7 @@ final class CalibreKitSuite extends FunSuite:
       Right(())
     )
     assert(!library.entries.exists(_.plain.startsWith(".histmersion-")))
-    assert(library.calls.get().forall(_._1 == Tool("calibredb")))
+    assert(library.called.forall(_._1 == Tool("calibredb")))
 
   test("read-only and GUI-busy libraries refuse every write without sqlite write fallback"):
     Vector(false, true).foreach { busy =>
@@ -182,8 +183,8 @@ final class CalibreKitSuite extends FunSuite:
         },
         Right(())
       )
-      assert(library.calls.get().forall { (tool, arguments) =>
-        tool == Tool("calibredb") && arguments.headOption.contains(Argument("list"))
+      assert(library.called.forall { entry =>
+        entry._1 == Tool("calibredb") && entry._2.headOption.contains(Argument("list"))
       })
     }
 
@@ -235,7 +236,7 @@ final class CalibreKitSuite extends FunSuite:
       },
       Right(())
     )
-    assert(library.calls.get().forall(_._2.headOption.contains(Argument("list"))))
+    assert(library.called.forall(_._2.headOption.contains(Argument("list"))))
 
   test("external, traversing and symlinked book paths are refused inside the granted root"):
     Vector("../outside", "/outside", "Ada Writer/linked").foreach { path =>
@@ -254,12 +255,12 @@ final class CalibreKitSuite extends FunSuite:
   test("missing library and unbounded tools fail without starting a process"):
     val library = fixture()
     assertEquals(
-      library.run(launcher = Some(Processes.launching(Map.empty))) { (_, collection) =>
+      library.run(write = false, launcher = Processes.launching(Map.empty)) { (_, collection) =>
         assertEquals(collection.search(query).left.map(_.head.outcome), Left(Outcome.Fault))
       },
       Right(())
     )
-    assertEquals(library.calls.get(), Vector.empty)
+    assertEquals(library.called, Vector.empty)
     library.removeDatabase()
     assertEquals(
       library.run() { (_, collection) =>
@@ -268,7 +269,7 @@ final class CalibreKitSuite extends FunSuite:
       },
       Right(())
     )
-    assertEquals(library.calls.get(), Vector.empty)
+    assertEquals(library.called, Vector.empty)
 
   test("without an explicit library the plugin registers without opening one"):
     val site = PluginHarness.Site(

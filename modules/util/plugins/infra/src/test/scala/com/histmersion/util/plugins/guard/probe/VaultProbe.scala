@@ -6,7 +6,7 @@ final class VaultProbe extends Plugin:
   def info: Plugin.Info =
     Plugin.Info(Plugin.Info.Id("zq-vault-plugin"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     for
       _ <- context.secretVaults.add(Registry.Id("zq-vault"), VaultProbe.Vault())
       _ <- context.sourceFetchers.add(Registry.Id("zq-fetcher"), VaultProbe.Holding())

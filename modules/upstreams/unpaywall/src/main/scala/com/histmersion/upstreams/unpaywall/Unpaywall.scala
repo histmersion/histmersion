@@ -1,10 +1,11 @@
 package com.histmersion.upstreams.unpaywall
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 import com.histmersion.plugin.api.Json
 
-final class Unpaywall(base: Unpaywall.Base, contact: Unpaywall.Contact, http: Http):
+final class Unpaywall(base: Unpaywall.Base, contact: Unpaywall.Contact, http: Http^):
   def locations(
       doi: SourceFetcher.Work.Doi,
       memo: SourceFetcher.Memo

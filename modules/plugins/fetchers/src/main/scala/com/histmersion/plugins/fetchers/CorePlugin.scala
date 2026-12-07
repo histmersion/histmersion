@@ -1,5 +1,6 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.{Plugin, Registry, Settings, SourceFetcher, UpstreamBudget}
 import com.histmersion.upstreams.core.CoreApi
 import scala.annotation.tailrec
@@ -7,7 +8,7 @@ import scala.annotation.tailrec
 final class CorePlugin extends Plugin:
   def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("oa-core"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     for
       read <- settings.text(Settings.Key("acquire.core.url"))
       base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.core.url")))
@@ -31,10 +32,10 @@ object CorePlugin:
       def first(outputs: Vector[CoreApi.Output]): Vector[CoreApi.Output] =
         outputs.take(attempts.plain.min(Int.MaxValue.toLong).toInt)
 
-  final class Locations(api: Option[CoreApi], attempts: Attempts) extends SourceFetcher:
+  final class Locations(api: Option[CoreApi^], attempts: Attempts) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       (work.doi, api) match
         case (None, _)               => Downloads.noIdentifier(Plugin.Failure.Field("doi"))
         case (Some(_), None)         => Downloads.failed(Plugin.Failure.Invalid(Plugin.Failure.Field("api-key")))
@@ -51,8 +52,8 @@ object CorePlugin:
                     SourceFetcher.Fetched.Found(_) | SourceFetcher.Fetched.AfterCopies(_, _) =>
                   Outputs(core, outputs).fetch(context)
 
-  final class Outputs(api: CoreApi, outputs: Vector[CoreApi.Output]) extends SourceFetcher.Fallback:
-    def fetch(context: SourceFetcher.Context): SourceFetcher.Fetched =
+  final class Outputs(api: CoreApi^, outputs: Vector[CoreApi.Output]) extends SourceFetcher.Fallback:
+    def fetch(context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       val budget = context.budgets.budget(UpstreamBudget.Upstream("core"))
       @tailrec def next(rest: List[CoreApi.Output], last: SourceFetcher.Fetched): SourceFetcher.Fetched = rest match
         case Nil             => last

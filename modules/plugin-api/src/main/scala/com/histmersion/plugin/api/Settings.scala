@@ -1,5 +1,7 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
+
 /** The plugin's settings block, `histmersion.plugins.<id>`, as the host read it: the user's settings over the plugin's
   * defaults (`META-INF/histmersion/plugins/<id>.conf` in its jar). A user's key the defaults do not name keeps the
   * plugin from registering at all: the host reports it failed, naming the key, and never calls [[Plugin.register]]. A

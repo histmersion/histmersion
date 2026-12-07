@@ -1,5 +1,6 @@
 package com.histmersion.plugin.api
 
+import scala.language.experimental.safe
 import scala.caps.SharedCapability
 
 /** A metered upstream's budget, owned by the host and shared with its other callers, including candidate search. The

@@ -11,7 +11,7 @@ import java.time.{Clock, Duration}
 final class PluginCall(plugin: Plugin.Info.Id, limit: Duration, clock: Clock, journal: ProviderCalled.Journal):
   private val budget = Budget(limit, Generation.Worker.lift.rewrapped(plugin))
 
-  def guarded[A](operation: ProviderCalled.Operation)(call: => Either[Plugin.Failure, A]): Either[Problems, A] =
+  def guarded[A <: Any^](operation: ProviderCalled.Operation)(call: => Either[Plugin.Failure, A]): Either[Problems, A] =
     val started = clock.instant()
     val judged = answered(call)
     journal.called(
@@ -24,7 +24,7 @@ final class PluginCall(plugin: Plugin.Info.Id, limit: Duration, clock: Clock, jo
     )
     judged
 
-  private def answered[A](call: => Either[Plugin.Failure, A]): Either[Problems, A] =
+  private def answered[A <: Any^](call: => Either[Plugin.Failure, A]): Either[Problems, A] =
     val spent =
       try
         budget.spend(call) match

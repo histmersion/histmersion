@@ -1,5 +1,6 @@
 package com.histmersion.plugins.fetchers
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.{Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.unpaywall.Unpaywall
 
@@ -7,7 +8,7 @@ final class UnpaywallPlugin extends Plugin:
   def info: Plugin.Info =
     Plugin.Info(Plugin.Info.Id("oa-unpaywall"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
 
-  def register(settings: Settings, context: Plugin.Context): Either[Plugin.Failure, Unit] =
+  def register(settings: Settings, context: Plugin.Context^): Either[Plugin.Failure, Unit] =
     for
       read <- settings.text(UnpaywallPlugin.urlKey)
       base <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.unpaywall.url")))
@@ -23,10 +24,10 @@ object UnpaywallPlugin:
   private def ownContactKey: Settings.Key = Settings.Key("contact-email")
   private def sharedContactKey: Settings.Key = Settings.Key("acquire.contact-email")
 
-  final class Locations(unpaywall: Option[Unpaywall]) extends SourceFetcher:
+  final class Locations(unpaywall: Option[Unpaywall^]) extends SourceFetcher:
     def access: SourceFetcher.Access = SourceFetcher.Access.Open
 
-    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+    def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context^): SourceFetcher.Fetched^{this, context} =
       (work.doi, unpaywall) match
         case (None, _)       => Downloads.noIdentifier(Plugin.Failure.Field("doi"))
         case (Some(_), None) =>

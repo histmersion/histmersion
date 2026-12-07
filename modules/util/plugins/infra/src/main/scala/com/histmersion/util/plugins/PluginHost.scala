@@ -66,9 +66,6 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       grants: Either[Problems, Grants],
       progress: PluginHost.Progress
   ): PluginHost.Progress =
-    val vaults = Staged.over[SecretVault](found.info.id, progress.vaults)
-    val fetchers = Staged.over[SourceFetcher](found.info.id, progress.fetchers)
-    val collections = Staged.over[SourceCollection](found.info.id, progress.collections)
     val keyring = Keyring(found.info.id)
     val outcome =
       for
@@ -78,17 +75,22 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           GrantedHttp(granted, keyring, outbound),
           GrantedFiles(granted, block.settings),
           GrantedProcesses(granted, launcher),
-          PluginHost.lent(granted, Grants.Extension.SecretVaults, vaults),
-          PluginHost.lent(granted, Grants.Extension.SourceFetchers, fetchers),
-          PluginHost.lent(granted, Grants.Extension.SourceCollections, collections)
+          found.info.id,
+          granted,
+          progress.vaults.map(_.id).toSet,
+          progress.fetchers.map(_.id).toSet,
+          progress.collections.map(_.id).toSet
         )
-        _ <- guarded.register(found, block.settings, context)
+        _ <- context.lend(lent => guarded.register(found, block.settings, lent))
         asked <- block.asked
-      yield asked
+      yield (
+        asked,
+        PluginHost.Added(context.secretVaults.staged, context.sourceFetchers.staged, context.sourceCollections.staged)
+      )
     outcome match
-      case Left(problems) => progress.entered(found.info, PluginSet.Status.Failed(problems))
-      case Right(asked)   =>
-        progress.added(found.info, PluginHost.Added(vaults.staged, fetchers.staged, collections.staged), asked, keyring)
+      case Left(problems)        => progress.entered(found.info, PluginSet.Status.Failed(problems))
+      case Right((asked, added)) =>
+        progress.added(found.info, added, asked, keyring)
 
   private def resolved(
       progress: PluginHost.Progress,
@@ -160,11 +162,6 @@ object PluginHost:
     discovered.found
       .find(_.info.id == plugin)
       .map(found => PluginSet.Entry(found.info, PluginSet.Status.Failed(NonEmptyVector.one(problem))))
-
-  private def lent[A](granted: Grants, extension: Grants.Extension, staged: Staged[A]): Registry[A] =
-    granted.admits(extension) match
-      case Grants.Lent.Granted  => staged
-      case Grants.Lent.Withheld => Withheld[A]()
 
   final private case class Added(
       vaults: Vector[Staged.Contribution[SecretVault]],

@@ -31,8 +31,10 @@ final class CoreKitSuite extends FunSuite:
     "outputs":["https://api.core.ac.uk/v3/outputs/1","https://api.core.ac.uk/v3/outputs/2"]}]}""")
 
   final private class Budget(allowed: Int) extends UpstreamBudget.Lender:
-    private[CoreKitSuite] val taken = AtomicReference(Vector.empty[UpstreamBudget.Purpose])
-    private[CoreKitSuite] val seen = AtomicReference(Vector.empty[Either[Plugin.Failure, Http.Answer]])
+    private[CoreKitSuite] val taken: AtomicReference[Vector[UpstreamBudget.Purpose]] = AtomicReference(Vector.empty)
+    private[CoreKitSuite] val seen: AtomicReference[Vector[Either[Plugin.Failure, Http.Answer]]] = AtomicReference(
+      Vector.empty
+    )
     private val lent: UpstreamBudget = new UpstreamBudget:
       def take(purpose: UpstreamBudget.Purpose): Either[Plugin.Failure, Unit] =
         if taken.get().size >= allowed then Left(Plugin.Failure.RateLimited(None))

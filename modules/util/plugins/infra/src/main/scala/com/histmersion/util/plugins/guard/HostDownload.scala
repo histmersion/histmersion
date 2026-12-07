@@ -19,14 +19,14 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceF
         GrantedHttp.judged(response).map(answer => SourceFetcher.Page(Http.Url.lift.rewrapped(resolved), answer))
       }
 
-  def settled(fetched: SourceFetcher.Fetched, log: Log): SourceFetcher.Fetched = fetched match
-    case SourceFetcher.Fetched.Elsewhere(copies)       => fetch(copies, log)
-    case found @ SourceFetcher.Fetched.Found(_)        => found
-    case missed @ SourceFetcher.Fetched.Miss(_, _)     => missed
-    case refused @ SourceFetcher.Fetched.Refused(_, _) => refused
-    case SourceFetcher.Fetched.AfterCopies(_, _)       => Guarded.nestedFallback
+  def settled(fetched: SourceFetcher.Fetched^, log: Log^): SourceFetcher.Fetched = fetched match
+    case SourceFetcher.Fetched.Elsewhere(copies)         => fetch(copies, log)
+    case SourceFetcher.Fetched.Found(file)               => SourceFetcher.Fetched.Found(file)
+    case SourceFetcher.Fetched.Miss(absence, failure)    => SourceFetcher.Fetched.Miss(absence, failure)
+    case SourceFetcher.Fetched.Refused(refusal, failure) => SourceFetcher.Fetched.Refused(refusal, failure)
+    case SourceFetcher.Fetched.AfterCopies(_, _)         => Guarded.nestedFallback
 
-  def fetch(copies: Vector[SourceFetcher.Copy], log: Log): SourceFetcher.Fetched =
+  def fetch(copies: Vector[SourceFetcher.Copy], log: Log^): SourceFetcher.Fetched =
     @tailrec def next(rest: List[SourceFetcher.Copy], last: SourceFetcher.Fetched): SourceFetcher.Fetched =
       rest match
         case Nil           => last
@@ -38,7 +38,7 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceF
               next(later, missed)
     next(copies.toList, SourceFetcher.Fetched.Miss(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))
 
-  private def one(copy: SourceFetcher.Copy, log: Log): SourceFetcher.Fetched =
+  private def one(copy: SourceFetcher.Copy, log: Log^): SourceFetcher.Fetched =
     followed(Url.lift.rewrapped(copy.url), 0) match
       case Left(HostDownload.Stop.Oversized) =>
         log.info(Log.Line.of(s"${copy.url.plain} is larger than acquire.download.max-bytes: no copy"))

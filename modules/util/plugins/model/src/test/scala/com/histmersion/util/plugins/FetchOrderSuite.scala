@@ -11,12 +11,12 @@ final class FetchOrderSuite extends FunSuite:
 
   test("the chain's fetchers first, in its order; the other registered ones after, as registered"):
     val order = FetchOrder.of(registered("archive-org", "unpaywall", "core", "arxiv"), ids("core", "archive-org"))
-    assertEquals(order.steps.map(_.value), Vector("core", "archive-org", "unpaywall", "arxiv"))
+    assertEquals(order.steps.map(_.id.plain), Vector("core", "archive-org", "unpaywall", "arxiv"))
     assertEquals(order.unregistered, Vector.empty)
 
   test("a fetcher the chain names twice runs once; one it names that is not registered is reported"):
     val order = FetchOrder.of(registered("core", "arxiv"), ids("arxiv", "pmc", "arxiv", "landing"))
-    assertEquals(order.steps.map(_.value), Vector("arxiv", "core"))
+    assertEquals(order.steps.map(_.id.plain), Vector("arxiv", "core"))
     assertEquals(order.unregistered, ids("pmc", "landing"))
 
   test("the legal gate: open and subscription always run; unauthorised only when allowed and not legal-only"):

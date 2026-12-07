@@ -1,10 +1,11 @@
 package com.histmersion.upstreams.core
 
+import scala.language.experimental.captureChecking
 import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
 import com.histmersion.plugin.api.Json
 
-final class CoreApi(base: CoreApi.Base, credential: Credential, http: Http):
+final class CoreApi(base: CoreApi.Base, credential: Credential, http: Http^):
   def lookup(doi: SourceFetcher.Work.Doi, budget: UpstreamBudget): Either[Plugin.Failure, CoreApi.Locations] =
     val query = CoreApi.encoded(s"doi:\"${doi.plain}\"")
     metered(Http.Url.of(s"${base.root}/search/works/?q=$query&limit=1"), UpstreamBudget.Purpose.Lookup, budget)
