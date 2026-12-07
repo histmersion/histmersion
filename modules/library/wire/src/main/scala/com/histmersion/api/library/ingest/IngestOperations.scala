@@ -5,7 +5,22 @@ import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.api.library.Citekey
 import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.model.{ContentTypeRange, HeaderNames, StatusCode}
-import sttp.tapir.{byteArrayBody, header, multipartBody, oneOfBody, path, query, statusCode, stringToPath}
+import sttp.tapir.{
+  byteBufferBody,
+  header,
+  multipartBody,
+  oneOfBody,
+  path,
+  query,
+  statusCode,
+  stringToPath,
+  Codec,
+  CodecFormat,
+  MultipartCodec,
+  RawBodyType,
+  RawPart,
+  Schema
+}
 
 sealed trait IngestOperations[I, O]
 
@@ -35,6 +50,13 @@ object IngestOperations extends Catalogue[IngestOperations]:
     Rationale("the document travels as a binary upload or download over HTTP")
   )
 
+  private def multipart: MultipartCodec[Vector[Ingest.Part]] = MultipartCodec(
+    RawBodyType.MultipartBody(Map.empty, Some(RawBodyType.ByteBufferBody)),
+    Codec
+      .id[Seq[RawPart], CodecFormat.MultipartFormData](CodecFormat.MultipartFormData(), Schema.binary)
+      .mapDecode(Ingest.Part.received)(Ingest.Part.sent)
+  )
+
   def operation[I, O](declared: IngestOperations[I, O]): Operation[I, O] = declared match
     case Upload =>
       Operation(
@@ -49,17 +71,12 @@ object IngestOperations extends Catalogue[IngestOperations]:
           .in(query[Option[Ingest.Item]]("acquireItem"))
           .in(
             oneOfBody(
-              ContentTypeRange.exactNoCharset(multipartBody.codec.format.mediaType) -> multipartBody
-                .map(
-                  Ingest.Part.received
-                )(Ingest.Part.sent)
+              ContentTypeRange.exactNoCharset(multipart.codec.format.mediaType) -> multipartBody(using multipart)
                 .description("Form parts: file (the bytes and filename), citekey, force and acquireItem."),
-              ContentTypeRange.AnyRange -> byteArrayBody.map(bytes =>
-                Vector(Ingest.Part(Ingest.Part.Name("file"), Ingest.Bytes.of(bytes), None))
+              ContentTypeRange.AnyRange -> byteBufferBody.map(bytes =>
+                Vector(Ingest.Part(Ingest.Part.Name("file"), Ingest.Bytes.received(bytes), None))
               )(parts =>
-                parts
-                  .find(_.name == Ingest.Part.Name("file"))
-                  .fold(Array.emptyByteArray)(part => Ingest.Bytes.array(part.bytes))
+                Ingest.Bytes.sent(parts.find(_.name == Ingest.Part.Name("file")).fold(Ingest.Bytes.empty)(_.bytes))
               )
             )
           )
@@ -84,7 +101,7 @@ object IngestOperations extends Catalogue[IngestOperations]:
         surfaces = rest,
         endpoint = Operation.answering.get
           .in("api" / "sources" / path[Citekey]("citekey") / "original")
-          .out(byteArrayBody.map(Ingest.Bytes.of)(Ingest.Bytes.array))
+          .out(byteBufferBody.map(Ingest.Bytes.received)(Ingest.Bytes.sent))
           .out(header[Ingest.Disposition](HeaderNames.ContentDisposition))
           .out(header[Ingest.MediaType](HeaderNames.ContentType))
           .out(header("X-Content-Type-Options", "nosniff"))

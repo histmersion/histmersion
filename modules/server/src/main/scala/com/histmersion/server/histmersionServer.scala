@@ -179,140 +179,140 @@ import sttp.tapir.server.netty.sync.NettySyncServer
             ServerExit.Failed
           case Right((schema, origin, owners, sources)) =>
             val held = summon[Database.Held]
-            Scope.supervised {
-              Http.open(client) {
-                val hot =
-                  for
-                    listLimit <- Composition.listLimit(graph)
-                    noteLength <- Composition.noteLength(graph)
-                    mcpLimits <- Composition.mcpLimits(graph)
-                    plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  yield (listLimit, noteLength, mcpLimits, plugins)
-                hot match
-                  case Left(problems) =>
-                    Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
-                    ServerExit.Failed
-                  case Right((listLimit, noteLength, mcpLimits, _)) =>
-                    val jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
-                    val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
-                    val ingestQueue =
-                      Ingest.Queue(
-                        sources,
-                        originals,
-                        jobs,
-                        AcquisitionItems(opened.transactor),
-                        ingest.limits.uploadBytes
-                      )
-                    val worker = Worker(ingestQueue, sources, originals, jobs, converter)
-                    val supervisor: ConverterSupervisor = runtime match
-                      case None        => ConverterSupervisor.none
-                      case Some(local) =>
-                        ConverterSupervisor
-                          .create(
-                            local,
-                            processes,
-                            new ConverterSupervisor.Probe:
-                              def health: Either[Problems, Unit] = converter.health
-                            ,
-                            new ConverterSupervisor.Reporter:
-                              def record(event: ConverterSupervisor.Event): Unit = event match
-                                case ConverterSupervisor.Event.Missing =>
-                                  Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
-                                case ConverterSupervisor.Event.Health(Right(_)) => ()
-                                case other => Logger.root.info(s"converter: ${other.toString}"),
-                            Duration.ofMillis(
-                              math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
-                            )
-                          )
-                          .fold(
-                            problems =>
-                              throw IllegalStateException(s"converter supervision unavailable: ${problems.toString}"),
-                            identity
-                          )
-                    val settings = LayeredSettings(layers, catalogue, stored)
-                    val underService =
-                      environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
-                        environment.contains("INVOCATION_ID")
-                    val stop =
-                      ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
-                    val composition = Composition(
-                      settings = settings,
-                      access = access,
-                      roles = roles,
-                      info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                      build = About.Build(
-                        version = Info.Version("next"),
-                        gitCommit = None,
-                        commitDate = None,
-                        dirty = About.Build.Dirty(false),
-                        licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                        sourceUrl = Some(source)
-                      ),
-                      schema = schema,
-                      jobs = jobs,
-                      ui = ui,
-                      webBuild = build,
-                      sessions = SessionKey.random(SecureRandom()),
-                      bookmarks = BookmarkService(
-                        transactor = opened.transactor,
-                        repository = PostgresBookmarkRepository(),
-                        site = BookmarkService.Site(
-                          clock = clock,
-                          ids = Ids(clock, SecureRandom()),
-                          origin = origin.id,
-                          referables = owners.referables
-                        )
-                      ),
-                      notes = NoteService(
-                        transactor = opened.transactor,
-                        repository = PostgresNoteRepository(),
-                        site = NoteService.Site(
-                          clock = clock,
-                          ids = Ids(clock, SecureRandom()),
-                          origin = origin.id,
-                          referables = owners.referables
-                        )
-                      ),
-                      reading = ReadingService(
-                        transactor = opened.transactor,
-                        repository = PostgresReadMarkRepository(),
-                        site = ReadingService.Site(
-                          clock = clock,
-                          ids = Ids(clock, SecureRandom()),
-                          origin = origin.id,
-                          referables = owners.referables,
-                          readables = owners.readables
-                        )
-                      ),
-                      listLimit = listLimit,
-                      noteLength = noteLength,
-                      mcpLimits = mcpLimits,
-                      sources = sources,
-                      originals = originals,
-                      ingestQueue = worker,
-                      uploadLimit = ingest.limits.uploadBytes,
-                      findings = FindingService(
-                        transactor = opened.transactor,
-                        repository = PostgresFindingRepository(),
-                        sources = sources
-                      ),
-                      citations = CitationService(
-                        transactor = opened.transactor,
-                        repository = PostgresEdgeRepository(),
-                        site = CitationService.Site(
-                          sources = sources,
-                          articles = Articles.none,
-                          depth = library.graph.depth,
-                          deepest = library.graph.maxDepth
-                        )
-                      ),
-                      sourceNotes = NoteYaml(),
-                      doiResolver = shown.doiResolver,
-                      reloading = Reloading(graph, settings, reload.drain),
-                      restarter = stop,
-                      converterSupervisor = supervisor,
-                      ocrParallelism = ocr.converter.parallelism
+            Http.open(client) {
+              val hot =
+                for
+                  listLimit <- Composition.listLimit(graph)
+                  noteLength <- Composition.noteLength(graph)
+                  mcpLimits <- Composition.mcpLimits(graph)
+                  plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
+                yield (listLimit, noteLength, mcpLimits, plugins)
+              hot match
+                case Left(problems) =>
+                  Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
+                  ServerExit.Failed
+                case Right((listLimit, noteLength, mcpLimits, _)) =>
+                  val jobs = JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                  val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
+                  val ingestQueue =
+                    Ingest.Queue(
+                      sources,
+                      originals,
+                      jobs,
+                      AcquisitionItems(opened.transactor),
+                      ingest.limits.uploadBytes
                     )
+                  val worker = Worker(ingestQueue, sources, originals, jobs, converter)
+                  val supervisor: ConverterSupervisor = runtime match
+                    case None        => ConverterSupervisor.none
+                    case Some(local) =>
+                      ConverterSupervisor
+                        .create(
+                          local,
+                          processes,
+                          new ConverterSupervisor.Probe:
+                            def health: Either[Problems, Unit] = converter.health
+                          ,
+                          new ConverterSupervisor.Reporter:
+                            def record(event: ConverterSupervisor.Event): Unit = event match
+                              case ConverterSupervisor.Event.Missing =>
+                                Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
+                              case ConverterSupervisor.Event.Health(Right(_)) => ()
+                              case other => Logger.root.info(s"converter: ${other.toString}"),
+                          Duration.ofMillis(
+                            math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                          )
+                        )
+                        .fold(
+                          problems =>
+                            throw IllegalStateException(s"converter supervision unavailable: ${problems.toString}"),
+                          identity
+                        )
+                  val settings = LayeredSettings(layers, catalogue, stored)
+                  val underService =
+                    environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
+                      environment.contains("INVOCATION_ID")
+                  val stop =
+                    ServerStop(if underService then Page.Restart.Restartable else Page.Restart.Manual, restartCode)
+                  val composition = Composition(
+                    settings = settings,
+                    access = access,
+                    roles = roles,
+                    info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                    build = About.Build(
+                      version = Info.Version("next"),
+                      gitCommit = None,
+                      commitDate = None,
+                      dirty = About.Build.Dirty(literal = false),
+                      licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                      sourceUrl = Some(source)
+                    ),
+                    schema = schema,
+                    jobs = jobs,
+                    ui = ui,
+                    webBuild = build,
+                    sessions = SessionKey.random(SecureRandom()),
+                    bookmarks = BookmarkService(
+                      transactor = opened.transactor,
+                      repository = PostgresBookmarkRepository(),
+                      site = BookmarkService.Site(
+                        clock = clock,
+                        ids = Ids(clock, SecureRandom()),
+                        origin = origin.id,
+                        referables = owners.referables
+                      )
+                    ),
+                    notes = NoteService(
+                      transactor = opened.transactor,
+                      repository = PostgresNoteRepository(),
+                      site = NoteService.Site(
+                        clock = clock,
+                        ids = Ids(clock, SecureRandom()),
+                        origin = origin.id,
+                        referables = owners.referables
+                      )
+                    ),
+                    reading = ReadingService(
+                      transactor = opened.transactor,
+                      repository = PostgresReadMarkRepository(),
+                      site = ReadingService.Site(
+                        clock = clock,
+                        ids = Ids(clock, SecureRandom()),
+                        origin = origin.id,
+                        referables = owners.referables,
+                        readables = owners.readables
+                      )
+                    ),
+                    listLimit = listLimit,
+                    noteLength = noteLength,
+                    mcpLimits = mcpLimits,
+                    sources = sources,
+                    originals = originals,
+                    ingestQueue = worker,
+                    uploadLimit = ingest.limits.uploadBytes,
+                    findings = FindingService(
+                      transactor = opened.transactor,
+                      repository = PostgresFindingRepository(),
+                      sources = sources
+                    ),
+                    citations = CitationService(
+                      transactor = opened.transactor,
+                      repository = PostgresEdgeRepository(),
+                      site = CitationService.Site(
+                        sources = sources,
+                        articles = Articles.none,
+                        depth = library.graph.depth,
+                        deepest = library.graph.maxDepth
+                      )
+                    ),
+                    sourceNotes = NoteYaml(),
+                    doiResolver = shown.doiResolver,
+                    reloading = Reloading(graph, settings, reload.drain),
+                    restarter = stop,
+                    converterSupervisor = supervisor,
+                    ocrParallelism = ocr.converter.parallelism
+                  )
+                  Scope.supervisedWith(composition) {
                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                     val port = layers.resolved.getInt("histmersion.server.port")
                     Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
@@ -350,7 +350,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                     val endpoints =
                       composition.served.toList ++ composition.pages.endpoints ++
                         WebPage(index, loader, build, composition.authentication).endpoints
-                    val binding = summon[Scope].lending(
+                    val binding = summon[Scope].lendingWith(composition)(
                       NettySyncServer(options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))
                         .host(hosts.headOption.getOrElse("127.0.0.1"))
                         .port(port)
@@ -363,7 +363,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                     )
                     binding.stop()
                     asked
-              }
+                  }
             }
       }
     } match

@@ -5,15 +5,16 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
-trait SettingsService:
+trait SettingsService extends SharedCapability:
   def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page]
   def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written]
   def reload()(using Granted.SettingsWrite): Reload.Report
   def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked]
 
 object SettingsService:
-  def apply(source: SettingsSource, reloader: Reloader^, restarter: Restarter): SettingsService^{reloader} =
+  def apply(source: SettingsSource, reloader: Reloader^, restarter: Restarter): SettingsService =
     Implementation(source = source, reloader = reloader, restarter = restarter)
 
   final case class State(header: Page.Header, catalogue: Catalogue, readings: Vector[Setting.Reading]) derives CanEqual

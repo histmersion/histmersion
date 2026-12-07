@@ -252,9 +252,9 @@ final class ListenerSuite extends FunSuite:
 
   test("a source is marked read and listed over HTTP; a place is unreadable, a period no item"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
-    val found = Scope.supervised {
+    val found = Scope.supervisedWith(composition) {
       val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
-      val binding = summon[Scope].lending(server.addEndpoints(composition.endpoints.toList).start())
+      val binding = summon[Scope].lendingWith(composition)(server.addEndpoints(composition.endpoints.toList).start())
       val backend = DefaultSyncBackend()
       try
         val read = basicRequest

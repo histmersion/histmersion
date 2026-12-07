@@ -1,6 +1,8 @@
 package com.histmersion.util.settings
 
-trait Reloader:
+import scala.caps.SharedCapability
+
+trait Reloader extends SharedCapability:
   def reload(): Reload.Report
 
 object Reloader:

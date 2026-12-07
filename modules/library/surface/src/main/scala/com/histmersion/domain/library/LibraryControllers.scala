@@ -49,7 +49,7 @@ final class LibraryControllers(
       asked <- parsed(citekey)
       found <- sources.get(asked)
       listed <- findings.ofSource(found.citekey)
-      scan <- if body == WireSource.WithBody(true) then sources.scan(found.citekey) else Right(None)
+      scan <- if body == WireSource.WithBody(literal = true) then sources.scan(found.citekey) else Right(None)
     yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire))
 
   def view(
@@ -67,7 +67,7 @@ final class LibraryControllers(
     )
     val asked = View.Asked(
       section = section.map(wire),
-      scope = if scope == WireView.FullText(true) then View.Scope.FullText else View.Scope.Record,
+      scope = if scope == WireView.FullText(literal = true) then View.Scope.FullText else View.Scope.Record,
       read = read
     )
     for
@@ -110,7 +110,7 @@ final class LibraryControllers(
   ): Either[Problems, WirePassages] =
     val asked = Passages.Asked(
       query = Passages.Query.lift.carried(query),
-      form = if regex == WirePassages.Regex(true) then Passages.Form.Pattern else Passages.Form.Literal,
+      form = if regex == WirePassages.Regex(literal = true) then Passages.Form.Pattern else Passages.Form.Literal,
       shown = limit.map(Passages.Count.lift.carried(_)),
       context = context.map(Body.Length.lift.carried(_))
     )
@@ -198,13 +198,13 @@ object LibraryControllers:
       citekey = WireCitekey.lift.carried(found.citekey),
       query = WirePassages.Query.lift.carried(found.query),
       regex = found.form match
-        case Passages.Form.Pattern => WirePassages.Regex(true)
-        case Passages.Form.Literal => WirePassages.Regex(false)
+        case Passages.Form.Pattern => WirePassages.Regex(literal = true)
+        case Passages.Form.Literal => WirePassages.Regex(literal = false)
       ,
       matches = WirePassages.Count.lift.carried(found.matches),
       capped = found.counting match
-        case Passages.Counting.Stopped  => WirePassages.Capped(true)
-        case Passages.Counting.Complete => WirePassages.Capped(false)
+        case Passages.Counting.Stopped  => WirePassages.Capped(literal = true)
+        case Passages.Counting.Complete => WirePassages.Capped(literal = false)
       ,
       total = WirePassages.Count.lift.carried(found.total),
       passages = found.shown.map(passage =>

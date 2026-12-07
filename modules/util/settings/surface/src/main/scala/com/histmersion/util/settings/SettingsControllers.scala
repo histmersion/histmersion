@@ -13,8 +13,9 @@ import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems
 import com.histmersion.operations.registry.Answers
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
+import scala.caps.SharedCapability
 
-final class SettingsControllers(settings: SettingsService^, answers: Answers):
+final class SettingsControllers(settings: SettingsService^, answers: Answers) extends SharedCapability:
   def page(prefix: Option[Field.Key])(using Granted.SettingsRead): Either[Problems, WirePage] =
     settings.page(prefix.map(_.transformInto[Setting.Key])).map(SettingsControllers.wire)
 

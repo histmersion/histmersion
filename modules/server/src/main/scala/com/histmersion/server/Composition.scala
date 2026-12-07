@@ -177,9 +177,9 @@ final class Composition(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements
   )
-  lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
-  lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
-  lazy val settingsHandlers: SettingsHandlers^{reloading} = SettingsHandlers(settingsControllers, authorizer)
+  lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
+  lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
+  lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]

@@ -269,14 +269,14 @@ final class MarksHandlersSuite extends FunSuite:
     val set = WireReadMark.Set(
       kind = WireTarget.Kind.Source,
       id = WireTarget.Key("beckman2003"),
-      read = WireReadMark.Read(true),
+      read = WireReadMark.Read(literal = true),
       title = None
     )
     val read =
       marks.answer(PersonalOperations.MarkRead, set, person).fold(problems => fail(problems.toString), identity)
     assertEquals(
       (read.id, read.title, read.read),
-      (WireTarget.Key("beckman2003"), WireTarget.Title("beckman2003"), WireReadMark.Read(true))
+      (WireTarget.Key("beckman2003"), WireTarget.Title("beckman2003"), WireReadMark.Read(literal = true))
     )
     assert(read.readAt.isDefined)
     val left = marks.answer(PersonalOperations.Unread, (None, None, None), person)
@@ -288,7 +288,7 @@ final class MarksHandlersSuite extends FunSuite:
     val opened = WireReadOpened(kind = WireTarget.Kind.Source, id = WireTarget.Key("bryce2005"), title = None)
     val seen =
       marks.answer(PersonalOperations.MarkOpened, opened, person).fold(problems => fail(problems.toString), identity)
-    assertEquals((seen.read, seen.openedAt.isDefined), (WireReadMark.Read(false), true))
+    assertEquals((seen.read, seen.openedAt.isDefined), (WireReadMark.Read(literal = false), true))
     val listed = marks.answer(PersonalOperations.Reading, (None, Some(WireReadMark.Show.Opened), None), person)
     assertEquals(listed.map(_.map(_.id)), Right(Vector(WireTarget.Key("bryce2005"))))
     assertEquals(
@@ -306,7 +306,7 @@ final class MarksHandlersSuite extends FunSuite:
     val set = WireReadMark.Set(
       kind = WireTarget.Kind.Source,
       id = WireTarget.Key("bryce2005"),
-      read = WireReadMark.Read(true),
+      read = WireReadMark.Read(literal = true),
       title = None
     )
     assertEquals(
@@ -330,7 +330,7 @@ final class MarksHandlersSuite extends FunSuite:
     val set = WireReadMark.Set(
       kind = WireTarget.Kind.Source,
       id = WireTarget.Key("beckman2003"),
-      read = WireReadMark.Read(true),
+      read = WireReadMark.Read(literal = true),
       title = None
     )
     refusedFor(PersonalOperations.Reading, (None, None, None))

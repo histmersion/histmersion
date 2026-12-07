@@ -36,7 +36,7 @@ final class WritingControllers(
       key <- parsed(citekey)
       put <- domain(asked)
       written <- sources.put(key, put, manual)
-      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
+      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
     yield shown
 
   def patch(citekey: WireCitekey, asked: WireSource.Patch)(using
@@ -46,7 +46,7 @@ final class WritingControllers(
       key <- parsed(citekey)
       patch <- domain(asked)
       written <- sources.patch(key, patch, manual)
-      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(true))
+      shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
     yield shown
 
   def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
@@ -59,7 +59,7 @@ final class WritingControllers(
       key <- parsed(citekey)
       to <- parsed(asked.newCitekey)
       done <- sources.rename(citekey = key, to = to, creator = manual)
-      shown <- reads.source(WireCitekey.lift.carried(done.source.citekey), WireSource.WithBody(false))
+      shown <- reads.source(WireCitekey.lift.carried(done.source.citekey), WireSource.WithBody(literal = false))
     yield WireSource.Renamed(
       oldCitekey = WireCitekey.lift.carried(done.from),
       newCitekey = WireCitekey.lift.carried(done.source.citekey),
@@ -77,7 +77,7 @@ final class WritingControllers(
         asked = asked.citekey.map(SourceNote.Read.Name.lift.carried(_)),
         scan = asked.body.flatMap(Body.Text.lift.carried(_).written),
         edited =
-          if asked.force.contains(WireSource.Import.Force(true)) then None
+          if asked.force.contains(WireSource.Import.Force(literal = true)) then None
           else asked.mtime.map(Import.Edited.lift.carried(_))
       )
       done <- sources.imported(planned, manual)
@@ -100,7 +100,8 @@ final class WritingControllers(
   def delete(citekey: WireCitekey, asked: WireSource.Delete)(using
       Granted.LibraryWrite
   ): Either[Problems, WireSource.Deletion] =
-    val mode = if asked.apply.contains(WireSource.Delete.Apply(true)) then Deletion.Mode.Apply else Deletion.Mode.DryRun
+    val mode = if asked.apply.contains(WireSource.Delete.Apply(literal = true)) then Deletion.Mode.Apply
+    else Deletion.Mode.DryRun
     for
       key <- parsed(citekey)
       done <- Deletion.Service(sources, originals).delete(citekey = key, mode = mode, creator = manual)
@@ -122,8 +123,8 @@ object WritingControllers:
       citekey = WireCitekey.lift.carried(done.source.citekey),
       title = WireSource.Title.lift.carried(done.source.title),
       applied = done.mode match
-        case Deletion.Mode.Apply  => WireSource.Deletion.Applied(true)
-        case Deletion.Mode.DryRun => WireSource.Deletion.Applied(false),
+        case Deletion.Mode.Apply  => WireSource.Deletion.Applied(literal = true)
+        case Deletion.Mode.DryRun => WireSource.Deletion.Applied(literal = false),
       blockers = done.report.blockers.map(blocker =>
         WireSource.Deletion.Blocker(
           kind = wire(blocker.kind),

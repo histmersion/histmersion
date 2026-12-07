@@ -139,7 +139,7 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(renamed.map(_.counts.edgesPromoted), Right(WireSource.Renamed.Rows(0)))
     assertEquals(
       answered
-        .answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local)
+        .answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(literal = false)), Principal.Local)
         .map(_.source.citekey),
       Right(asked.newCitekey)
     )
@@ -155,7 +155,7 @@ final class LibraryHandlersSuite extends FunSuite:
     val answered = handlers(writers)
     val previewed = answered.answer(LibraryOperations.DeleteSource, (former, dryRun), Principal.Local)
     assertEquals(previewed.map(_.citekey), Right(tellKey))
-    assertEquals(previewed.map(_.applied), Right(WireSource.Deletion.Applied(false)))
+    assertEquals(previewed.map(_.applied), Right(WireSource.Deletion.Applied(literal = false)))
     assertEquals(previewed.map(_.aliases), Right(Vector(former)))
     assertEquals(
       previewed.map(_.edgesIn),
@@ -177,17 +177,21 @@ final class LibraryHandlersSuite extends FunSuite:
       )
     )
     assertEquals(
-      answered.answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local).isRight,
+      answered
+        .answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(literal = false)), Principal.Local)
+        .isRight,
       true
     )
     val applied = answered.answer(
       LibraryOperations.DeleteSource,
-      (tellKey, WireSource.Delete(Some(WireSource.Delete.Apply(true)))),
+      (tellKey, WireSource.Delete(Some(WireSource.Delete.Apply(literal = true)))),
       Principal.Local
     )
-    assertEquals(applied.map(_.applied), Right(WireSource.Deletion.Applied(true)))
+    assertEquals(applied.map(_.applied), Right(WireSource.Deletion.Applied(literal = true)))
     assertEquals(
-      outcome(answered.answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(false)), Principal.Local)),
+      outcome(
+        answered.answer(LibraryOperations.ShowSource, (tellKey, WireSource.WithBody(literal = false)), Principal.Local)
+      ),
       Some(Outcome.NotFound)
     )
 
@@ -198,7 +202,7 @@ final class LibraryHandlersSuite extends FunSuite:
         citekey = None,
         body = Some(WireSource.Scan("# Zqnote\n\u0000Walls.")),
         mtime = mtime.map(millis => WireSource.Import.Mtime.lift.carried(Stamp.of(millis))),
-        force = Option.when(force)(WireSource.Import.Force(true))
+        force = Option.when(force)(WireSource.Import.Force(literal = true))
       )
     val fresh = note("---zqnote2020_walls", mtime = None, force = false)
     assertEquals(
@@ -214,7 +218,7 @@ final class LibraryHandlersSuite extends FunSuite:
     val shown =
       answered.answer(
         LibraryOperations.ShowSource,
-        (WireCitekey("zqnote2020_walls"), WireSource.WithBody(true)),
+        (WireCitekey("zqnote2020_walls"), WireSource.WithBody(literal = true)),
         Principal.Local
       )
     assertEquals(
@@ -468,7 +472,7 @@ final class LibraryHandlersSuite extends FunSuite:
   test("a source is shown under its current citekey with its findings; body=false leaves the scan out"):
     def shown(citekey: WireCitekey, body: WireSource.WithBody) =
       handlers(readers).answer(LibraryOperations.ShowSource, (citekey, body), Principal.Local)
-    val whole = shown(WireCitekey("zqalpha1989_tell"), WireSource.WithBody(true))
+    val whole = shown(WireCitekey("zqalpha1989_tell"), WireSource.WithBody(literal = true))
     assertEquals(whole.map(_.source.citekey), Right(WireCitekey("zqalpha1990_tell")))
     assertEquals(whole.map(_.findings), Right(Vector.empty))
     assertEquals(
@@ -476,11 +480,11 @@ final class LibraryHandlersSuite extends FunSuite:
       Right(Some(WireSource.Scan("# Zqtell\n\nThe walls of Zqtell fell twice.\n")))
     )
     assertEquals(
-      shown(WireCitekey("zqalpha1990_tell"), WireSource.WithBody(false)).map(_.source.ocrMarkdown),
+      shown(WireCitekey("zqalpha1990_tell"), WireSource.WithBody(literal = false)).map(_.source.ocrMarkdown),
       Right(None)
     )
     assertEquals(
-      outcome(shown(WireCitekey("zqnone2000_x"), WireSource.WithBody(true))),
+      outcome(shown(WireCitekey("zqnone2000_x"), WireSource.WithBody(literal = true))),
       Some(Outcome.NotFound)
     )
 
@@ -495,7 +499,7 @@ final class LibraryHandlersSuite extends FunSuite:
       .map(_.shown)
 
   test("the view of a former citekey is the current source's record, its scan and the articles mentioning it"):
-    val whole = viewed(WireCitekey("zqalpha1989_tell"), WireView.FullText(true), None, None)
+    val whole = viewed(WireCitekey("zqalpha1989_tell"), WireView.FullText(literal = true), None, None)
     assert(whole.exists(_.startsWith("# The walls of Zqtell\n\n_1990 · contested_")), whole)
     assert(
       whole.exists(
@@ -507,7 +511,7 @@ final class LibraryHandlersSuite extends FunSuite:
       whole
     )
     assertEquals(
-      outcome(viewed(WireCitekey("zqnone2000_x"), WireView.FullText(false), None, None)),
+      outcome(viewed(WireCitekey("zqnone2000_x"), WireView.FullText(literal = false), None, None)),
       Some(Outcome.NotFound)
     )
 
@@ -515,14 +519,14 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(
       viewed(
         WireCitekey("zqalpha1990_tell"),
-        WireView.FullText(false),
+        WireView.FullText(literal = false),
         Some(WireView.Section.Body),
         Some(WireView.Offset(4))
       ),
       Right("walls of Zqt\n\n_…15 more chars — pass offset=16_")
     )
     assertEquals(
-      viewed(WireCitekey("zqalpha1990_tell"), WireView.FullText(false), Some(WireView.Section.Toc), None),
+      viewed(WireCitekey("zqalpha1990_tell"), WireView.FullText(literal = false), Some(WireView.Section.Toc), None),
       Right("_(no headings in body)_")
     )
 
@@ -620,10 +624,10 @@ final class LibraryHandlersSuite extends FunSuite:
         Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.Name.lift.rewrapped(declared.permission))))
       )
     val tellKey = WireCitekey("zqalpha1990_tell")
-    refusedFor(LibraryOperations.ShowView, (tellKey, WireView.FullText(false), None, None, None, None))
+    refusedFor(LibraryOperations.ShowView, (tellKey, WireView.FullText(literal = false), None, None, None, None))
     refusedFor(
       LibraryOperations.ShowPassages,
-      (tellKey, WirePassages.Query("walls"), WirePassages.Regex(false), None, None)
+      (tellKey, WirePassages.Query("walls"), WirePassages.Regex(literal = false), None, None)
     )
     refusedFor(LibraryOperations.ExportSource, tellKey)
     refusedFor(LibraryOperations.Citekeys, ())
@@ -636,7 +640,7 @@ final class LibraryHandlersSuite extends FunSuite:
     val answered = handlers(readers)
       .answer(
         LibraryOperations.ShowPassages,
-        (WireCitekey("zqalpha1990_tell"), WirePassages.Query("walls"), WirePassages.Regex(false), None, None),
+        (WireCitekey("zqalpha1990_tell"), WirePassages.Query("walls"), WirePassages.Regex(literal = false), None, None),
         Principal.Local
       )
       .toOption
@@ -644,8 +648,8 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(
       (answered.regex, answered.capped, answered.passages.map(_.matches)),
       (
-        WirePassages.Regex(false),
-        WirePassages.Capped(false),
+        WirePassages.Regex(literal = false),
+        WirePassages.Capped(literal = false),
         Vector(Vector(WirePassages.Span(WirePassages.Units(4), WirePassages.Units(9))))
       )
     )
@@ -671,7 +675,13 @@ final class LibraryHandlersSuite extends FunSuite:
       outcome(
         answering.answer(
           LibraryOperations.ShowPassages,
-          (WireCitekey("zqnone2000_gone"), WirePassages.Query("walls"), WirePassages.Regex(false), None, None),
+          (
+            WireCitekey("zqnone2000_gone"),
+            WirePassages.Query("walls"),
+            WirePassages.Regex(literal = false),
+            None,
+            None
+          ),
           Principal.Local
         )
       ),

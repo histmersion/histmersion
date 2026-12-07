@@ -100,7 +100,7 @@ final class SettingsHandlersSuite extends FunSuite:
     def write(write: Write, notes: Vector[Write.Note], restart: Page.Restart): Either[Problems, Write.Written] =
       Left(NonEmptyVector.one(Write.Problem.NothingToChange))
 
-  private val handlers =
+  private def handlers: SettingsHandlers =
     SettingsHandlers(
       SettingsControllers(SettingsService.InMemory(AtomicReference(state)), worded),
       Authorizer(readers)

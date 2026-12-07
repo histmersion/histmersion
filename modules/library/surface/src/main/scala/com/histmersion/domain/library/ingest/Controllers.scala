@@ -11,7 +11,6 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
-import java.nio.charset.StandardCharsets.UTF_8
 import scala.caps.SharedCapability
 
 final class Controllers(sources: SourceService, originals: Originals, queue: Ingest.Queue) extends SharedCapability:
@@ -34,7 +33,9 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
         .left
         .map(refusal => NonEmptyVector.one(LibraryControllers.Problem.Malformed(refusal.newtype)))
       forced <- force.fold[Either[Problems, WireIngest.Force]](
-        value(parts, "force").fold[Either[Problems, WireIngest.Force]](Right(WireIngest.Force(false)))(_.forced)
+        value(parts, "force").fold[Either[Problems, WireIngest.Force]](Right(WireIngest.Force(literal = false)))(
+          _.forced
+        )
       )(Right(_))
       item <- acquireItem.fold[Either[Problems, Option[WireIngest.Item]]](
         value(parts, "acquireItem").fold[Either[Problems, Option[WireIngest.Item]]](Right(None))(_.item.map(Some(_)))
@@ -49,7 +50,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       job <- queue.enqueue(
         asked = Ingest(
           citekey = key,
-          force = if forced == WireIngest.Force(true) then Ingest.Force.Replace else Ingest.Force.Safe,
+          force = if forced == WireIngest.Force(literal = true) then Ingest.Force.Replace else Ingest.Force.Safe,
           acquireItem = item.map(Ingest.Item.lift.carried(_))
         ),
         upload = Upload(Upload.Name.lift.carried(name), Upload.Bytes.lift.carried(file.bytes)),
@@ -73,7 +74,7 @@ final class Controllers(sources: SourceService, originals: Originals, queue: Ing
       source <- sources.get(key)
       job <- queue.reocr(
         source.citekey,
-        if quality.contains(WireIngest.Quality(true)) then Converter.Quality.High else Converter.Quality.Fast,
+        if quality.contains(WireIngest.Quality(literal = true)) then Converter.Quality.High else Converter.Quality.Fast,
         Creator.Manual(Creator.Part.Unrecorded)
       )
     yield WireIngest.Accepted(
@@ -115,11 +116,11 @@ object Controllers:
       case Citekey, File, Force, AcquireItem
 
   private def repeated(parts: Vector[WireIngest.Part]): Either[Problems, Unit] =
-    if parts.groupBy(_.name).exists((_, named) => named.size > 1) then Left(NonEmptyVector.one(Problem.Repeated))
+    if parts.map(_.name).distinct.size < parts.size then Left(NonEmptyVector.one(Problem.Repeated))
     else Right(())
 
   private def value(parts: Vector[WireIngest.Part], field: String): Option[Text] =
-    parts.find(_.name.shown == field).map(part => Text.of(String(WireIngest.Bytes.array(part.bytes), UTF_8)))
+    parts.find(_.name.shown == field).map(part => Text.lift.carried(WireIngest.Text.of(part.bytes)))
 
   private type Text = Text.T
   private object Text extends Newtype[String, Pure]:
