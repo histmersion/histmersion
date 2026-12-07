@@ -70,7 +70,8 @@ final class CanarySuite extends FunSuite:
       "NewtypeFromLiteral",
       "TransactionInUtilDatabase",
       "GrantMintedByOperations",
-      "PluginCalledInsideGuard"
+      "PluginCalledInsideGuard",
+      "PluginApiTrust"
     )
 
   private val separationFlag = "-language:experimental.separationChecking"

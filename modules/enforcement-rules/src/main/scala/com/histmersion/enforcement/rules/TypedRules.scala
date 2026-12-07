@@ -193,7 +193,9 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
     }
 
   private def annotationRule(name: String, position: SrcPos)(using Context): Unit =
-    if suppressingAnnotations.contains(name) then
+    if name == "scala.caps.assumeSafe" && !(placement.trustsPluginApi && !testSources) then
+      error(Rule.Suppress, "@assumeSafe is allowed only in plugin-api main sources", position)
+    else if suppressingAnnotations.contains(name) then
       error(Rule.Suppress, s"@${name.split('.').last} is not allowed: fix the warning", position)
     else if name == "scala.volatile" then
       error(Rule.Mutable, "@volatile shares mutable state: keep state immutable or in util.runtime", position)

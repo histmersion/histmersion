@@ -104,21 +104,22 @@ object Flags {
       part
     ) ++ SeparationChecking.flags(part)
 
-  def rules(part: Part): Seq[String] =
+  def rules(part: Part, configuration: String): Seq[String] =
     if part.rulesPlugin then
       Seq(
         "-Xplugin-require:histmersion",
         s"-P:histmersion:area=${part.area}",
         s"-P:histmersion:part=${part.kind.id}",
+        s"-P:histmersion:configuration=$configuration",
         s"-P:histmersion:roots=${part.roots.mkString(";")}"
       )
     else Seq.empty
 
   def main(part: Part): Seq[String] =
     if part.kind == PartKind.ThirdParty then Seq.empty
-    else common(part) ++ DerivationPolicy.main(part) ++ rules(part)
+    else common(part) ++ DerivationPolicy.main(part) ++ rules(part, "main")
 
   def test(part: Part): Seq[String] =
     if part.kind == PartKind.ThirdParty then Seq.empty
-    else common(part) ++ DerivationPolicy.test(part) ++ rules(part)
+    else common(part) ++ DerivationPolicy.test(part) ++ rules(part, "test")
 }

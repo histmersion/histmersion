@@ -1,6 +1,7 @@
 package com.histmersion.enforcement.rules
 
-final case class Placement(area: String, part: String, roots: List[String]):
+final case class Placement(area: String, part: String, roots: List[String], configuration: String = "main"):
+  def trustsPluginApi: Boolean = area == "plugin-api" && part == "plugin-api" && configuration == "main"
   def inArea(name: String): Boolean = area == name
   def isPart(names: String*): Boolean = names.contains(part)
   def isModelLike: Boolean = isPart("model", "wire", "surface")
@@ -25,4 +26,5 @@ object Placement:
       area <- values.get("area").toRight("-P:histmersion:area is missing")
       part <- values.get("part").toRight("-P:histmersion:part is missing")
       roots <- values.get("roots").toRight("-P:histmersion:roots is missing")
-    yield Placement(area, part, roots.split(";").toList.filter(_.nonEmpty))
+      configuration <- values.get("configuration").toRight("-P:histmersion:configuration is missing")
+    yield Placement(area, part, roots.split(";").toList.filter(_.nonEmpty), configuration)
