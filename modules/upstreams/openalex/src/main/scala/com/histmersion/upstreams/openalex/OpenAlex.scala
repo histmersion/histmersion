@@ -1,9 +1,8 @@
 package com.histmersion.upstreams.openalex
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 import com.histmersion.plugin.api.Json
-import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 
 final class OpenAlex(base: OpenAlex.Base, contact: Option[OpenAlex.Contact], http: Http):
   def locations(
@@ -59,6 +58,6 @@ object OpenAlex:
   private def parsed(body: Http.Answer.Body): Option[Json] =
     Json.parse(body.plain).toOption
 
-  private def encoded(text: String): String = URLEncoder.encode(text, StandardCharsets.UTF_8)
+  private def encoded(text: String): String = Text.form(text)
 
   private def path(doi: String): String = encoded(doi.trim).replace("%2F", "/").replace("+", "%20")

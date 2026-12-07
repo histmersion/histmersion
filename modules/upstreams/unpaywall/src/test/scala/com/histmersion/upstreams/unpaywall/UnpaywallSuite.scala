@@ -1,12 +1,12 @@
 package com.histmersion.upstreams.unpaywall
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin}
-import java.nio.charset.StandardCharsets
 import munit.FunSuite
 
 final class UnpaywallSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
 
   test("the best location's PDF first, then every other location's, each once, with its licence"):
     val answer =

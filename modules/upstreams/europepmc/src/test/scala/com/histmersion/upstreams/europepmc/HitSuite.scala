@@ -1,12 +1,12 @@
 package com.histmersion.upstreams.europepmc
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import java.nio.charset.StandardCharsets
 import munit.FunSuite
 
 final class HitSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =
-    Http.Answer.Body.of(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+    Http.Answer.Body.of(Text.utf8Bytes(text))
 
   private val doi = SourceFetcher.Work.Doi("10.1126/Science.AAR7711")
 

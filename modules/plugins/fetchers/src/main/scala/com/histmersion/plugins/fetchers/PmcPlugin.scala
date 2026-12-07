@@ -1,10 +1,10 @@
 package com.histmersion.plugins.fetchers
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
 import com.histmersion.upstreams.europepmc.{EuropePmc, Hit}
 import com.histmersion.upstreams.jats.Jats
 import com.histmersion.upstreams.pmc.{PmcDataset, Record}
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 final class PmcPlugin extends Plugin:
@@ -15,8 +15,8 @@ final class PmcPlugin extends Plugin:
       search <- PmcPlugin.required(settings, PmcPlugin.europePmcKey)
       dataset <- PmcPlugin.required(settings, PmcPlugin.datasetKey)
       articles = PmcPlugin.Articles(
-        EuropePmc(EuropePmc.Base.of(search.plain), context.http),
-        PmcDataset(PmcDataset.Base.of(dataset.plain), context.http)
+        new EuropePmc(EuropePmc.Base.of(search.plain), context.http),
+        new PmcDataset(PmcDataset.Base.of(dataset.plain), context.http)
       )
       _ <- context.sourceFetchers.add(Registry.Id("pmc"), PmcPlugin.Pdfs(articles))
       _ <- context.sourceFetchers.add(Registry.Id("pmc-text"), PmcPlugin.FullTexts(articles))
@@ -70,7 +70,7 @@ object PmcPlugin:
     def shape(body: Http.Answer.Body): Shape = this match
       case Pdf     => Shape.Expected
       case JatsXml =>
-        Jats.of(String(Array.from(body.plain), StandardCharsets.UTF_8)).article match
+        Jats.of(Text.utf8(body.plain)).article match
           case Jats.Shape.Article => Shape.Expected
           case Jats.Shape.Other   => Shape.Other
 

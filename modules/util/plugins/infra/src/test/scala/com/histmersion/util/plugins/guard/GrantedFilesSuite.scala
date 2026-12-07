@@ -1,6 +1,6 @@
 package com.histmersion.util.plugins.guard
 
-import com.histmersion.plugin.api.{Credential, Files, Plugin, Settings}
+import com.histmersion.plugin.api.{Credential, Files, Plugin, Settings, Text}
 import com.histmersion.util.http.Url
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Files as Storage, Key, Location, Root, StorageProblem}
@@ -14,7 +14,7 @@ final class GrantedFilesSuite extends FunSuite:
     assert(Storage.mount(Location.PluginRoot, Root("target/granted-files/written")).isRight)
     val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/written"))
     val root = Files.Root("library-path")
-    assertEquals(files.write(root, Files.Path("books/one.txt"), Files.Content.of(IArray[Byte](104, 105))), Right(()))
+    assertEquals(files.write(root, Files.Path("books/one.txt"), Files.Content.of(Text.utf8Bytes("hi"))), Right(()))
     assertEquals(files.read(root, Files.Path("books/one.txt")).map(_.plain.toVector), Right(Vector[Byte](104, 105)))
     assertEquals(files.list(root, Files.Path("books")), Right(Vector(Files.Path("books/one.txt"))))
     assertEquals(files.read(root, Files.Path("books/two.txt")), Left(Plugin.Failure.NotFound))
@@ -27,7 +27,7 @@ final class GrantedFilesSuite extends FunSuite:
       .fold(problems => fail(problems.toString), identity)
     val files = GrantedFiles(grants, GrantedFilesSuite.Folder(directory))
     val root = Files.Root("library-path")
-    val bytes = Files.Content.of(IArray[Byte](1, 2))
+    val bytes = Files.Content.of(Text.utf8Bytes("\u0001\u0002"))
     def staged(refuse: Boolean): Either[Plugin.Failure, Unit] =
       files.staged(root, Files.Path("input.pdf"), bytes) { path =>
         assert(path.plain.startsWith(directory + "/.histmersion-"))
@@ -59,7 +59,7 @@ final class GrantedFilesSuite extends FunSuite:
     val files = GrantedFiles(grants, GrantedFilesSuite.Folder("target/granted-files/never-made"))
     val root = Files.Root("library-path")
     val refused = Left(Plugin.Failure.Invalid(Plugin.Failure.Field("library-path")))
-    assertEquals(files.write(root, Files.Path("one.txt"), Files.Content.of(IArray[Byte](104, 105))), refused)
+    assertEquals(files.write(root, Files.Path("one.txt"), Files.Content.of(Text.utf8Bytes("hi"))), refused)
     assertEquals(files.list(root, Files.Path("books")), refused)
     assertEquals(
       Storage.existing(Location.PluginRoot, missing).left.map(_.head),

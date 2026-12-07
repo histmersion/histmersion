@@ -1,8 +1,7 @@
 package com.histmersion.upstreams.pmc
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Http, Plugin}
-import java.security.MessageDigest
-import java.util.HexFormat
 
 final class PmcDataset(base: PmcDataset.Base, http: Http):
   def record(pmcid: Record.Pmcid): Either[Plugin.Failure, Option[Record]] =
@@ -35,4 +34,4 @@ object PmcDataset:
   final case class Download(url: Http.Url, body: Http.Answer.Body)
 
   private def md5(body: Http.Answer.Body): Record.Copy.Md5 =
-    Record.Copy.Md5.of(HexFormat.of.formatHex(MessageDigest.getInstance("MD5").digest(Array.from(body.plain))))
+    Record.Copy.Md5.of(Text.md5(body.plain))

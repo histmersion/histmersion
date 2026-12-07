@@ -1,8 +1,8 @@
 package com.histmersion.plugins.calibre
 
+import com.histmersion.plugin.api.Text
 import com.histmersion.plugin.api.{Files, Plugin as Spi, Processes, Registry, Settings, SourceCollection, SourceFetcher}
 import com.histmersion.plugin.api.Json
-import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 object Calibre:
@@ -69,14 +69,13 @@ object Calibre:
 
   def added(output: Processes.Ran.Output): Either[Spi.Failure, SourceCollection.Id] =
     "Added book ids?:\\s*([0-9]+)".r
-      .findFirstMatchIn(String(output.plain.iterator.toArray, StandardCharsets.UTF_8))
+      .findFirstMatchIn(Text.utf8(output.plain))
       .flatMap(found => Option(found.group(1)))
       .toRight(garbled)
       .flatMap(text => number(SourceCollection.Id.of(text)))
 
   def books(output: Processes.Ran.Output, encoding: Encoding): Either[Spi.Failure, Vector[Book]] =
-    val bytes = output.plain.iterator.toArray
-    if String(bytes, StandardCharsets.UTF_8).trim.isEmpty then Right(Vector.empty)
+    if Text.utf8(output.plain).trim.isEmpty then Right(Vector.empty)
     else
       val document = Json.parse(output.plain).toOption
       document.flatMap(_.asArray).toRight(garbled).flatMap { rows =>
