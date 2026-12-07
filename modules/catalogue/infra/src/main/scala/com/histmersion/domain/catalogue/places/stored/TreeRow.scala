@@ -1,8 +1,6 @@
 package com.histmersion.domain.catalogue.places.stored
 
-import com.augustnagro.magnum.DbCodec
 import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 
 final case class TreeRow(
     id: Place.Id,
@@ -11,4 +9,16 @@ final case class TreeRow(
     depth: Int,
     findings: Int,
     contested: Boolean
-) derives DbCodec
+)
+
+object TreeRow:
+  type Tuple = ((Place.Id, Place.Label, Place.Kind), (Int, Int, Boolean))
+  def fromTuple(tuple: Tuple): TreeRow =
+    TreeRow(
+      id = tuple._1._1,
+      label = tuple._1._2,
+      kind = tuple._1._3,
+      depth = tuple._2._1,
+      findings = tuple._2._2,
+      contested = tuple._2._3
+    )

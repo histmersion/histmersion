@@ -1,8 +1,11 @@
 package com.histmersion.domain.catalogue.places.stored
 
-import com.augustnagro.magnum.DbCodec
-
 final case class CreatorRow(
     creator: Option[String],
     createdAt: Option[String]
-) derives DbCodec
+)
+
+object CreatorRow:
+  type Tuple = (Option[String], Option[String])
+  def fromTuple(tuple: Tuple): CreatorRow =
+    CreatorRow(creator = tuple._1, createdAt = tuple._2)

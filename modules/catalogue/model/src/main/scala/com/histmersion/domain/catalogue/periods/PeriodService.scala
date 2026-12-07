@@ -79,10 +79,18 @@ object PeriodService:
       rows: Vector[HistoricalPeriod],
       stored: Set[HistoricalPeriod.Id]
   ): Vector[HistoricalPeriod.Problem] =
-    val (_, problems) = rows.foldLeft((stored, Vector.empty[HistoricalPeriod.Problem])) { case ((known, found), row) =>
-      val refused =
-        row.parentId.filterNot(known.contains).map(parent => HistoricalPeriod.Problem.Orphaned(row.id, parent)).toVector
-      (known + row.id, found ++ refused)
+    val start: (Set[HistoricalPeriod.Id], Vector[HistoricalPeriod.Problem]) =
+      (stored, Vector.empty[HistoricalPeriod.Problem])
+    val (_, problems) = rows.foldLeft(start) {
+      (acc: (Set[HistoricalPeriod.Id], Vector[HistoricalPeriod.Problem]), row: HistoricalPeriod) =>
+        val known: Set[HistoricalPeriod.Id] = acc._1
+        val found: Vector[HistoricalPeriod.Problem] = acc._2
+        val refused =
+          row.parentId
+            .filterNot(known.contains)
+            .map(parent => HistoricalPeriod.Problem.Orphaned(row.id, parent))
+            .toVector
+        (known + row.id, found ++ refused)
     }
     problems
 

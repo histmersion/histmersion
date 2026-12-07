@@ -1,14 +1,12 @@
 package com.histmersion.domain.catalogue.places
 
 import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
+import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.time.{Period as KernelPeriod, Year}
 import com.histmersion.kernel.Newtype
-import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 final case class Place(
     id: Place.Id,

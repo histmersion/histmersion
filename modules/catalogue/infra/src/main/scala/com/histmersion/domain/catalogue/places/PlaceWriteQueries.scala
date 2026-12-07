@@ -32,7 +32,20 @@ private[places] object PlaceWriteQueries:
       lat: Option[Double],
       lon: Option[Double],
       hasShape: Boolean
-  ) derives DbCodec
+  )
+
+  private type rowTuple =
+    ((Place.Label, Place.Kind, Option[Year], Option[Year]), (Option[Double], Option[Double], Boolean))
+  private def rowFromTuple(tuple: rowTuple): Row =
+    Row(
+      label = tuple._1._1,
+      kind = tuple._1._2,
+      start = tuple._1._3,
+      end = tuple._1._4,
+      lat = tuple._2._1,
+      lon = tuple._2._2,
+      hasShape = tuple._2._3
+    )
 
   final private case class ResetRow(
       sourceKind: Place.Kind,
@@ -40,7 +53,17 @@ private[places] object PlaceWriteQueries:
       sourceStartUnknown: Boolean,
       hadPoint: Boolean,
       sourceGeom: Option[Place.Geometry]
-  ) derives DbCodec
+  )
+
+  private type resetRowTuple = ((Place.Kind, Place.Malformed, Boolean), (Boolean, Option[Place.Geometry]))
+  private def resetRowFromTuple(tuple: resetRowTuple): ResetRow =
+    ResetRow(
+      sourceKind = tuple._1._1,
+      sourcePeriod = tuple._1._2,
+      sourceStartUnknown = tuple._1._3,
+      hadPoint = tuple._2._1,
+      sourceGeom = tuple._2._2
+    )
 
   private def rowOf(id: Place.Id)(using ReadTx): Either[Problems, Option[Row]] =
     sql"""SELECT p.label, p.kind, $startCol, $endCol,
@@ -48,8 +71,9 @@ private[places] object PlaceWriteQueries:
                  CASE WHEN GeometryType(p.geom) = 'POINT' THEN ST_X(p.geom) END,
                  coalesce(GeometryType(p.geom) <> 'POINT', false)
           FROM places p WHERE p.id = $id"""
-      .query[Row]
+      .query[rowTuple]
       .rows
+      .map(_.map(rowFromTuple))
       .map(_.headOption)
 
   private def labelOf(id: Place.Id)(using ReadTx): Either[Problems, Place.Label] =
@@ -70,8 +94,9 @@ private[places] object PlaceWriteQueries:
 
   def summaryOf(id: Place.Id)(using ReadTx): Either[Problems, Option[Place.Summary]] =
     sql"SELECT $summaryCols FROM places p WHERE p.id = $id"
-      .query[SummaryRow]
+      .query[SummaryRow.Tuple]
       .rows
+      .map(_.map(SummaryRow.fromTuple))
       .map(_.headOption.map(PlaceQueries.summary))
 
   private def periodSql(lo: Option[Year], hi: Option[Year]): Frag =
@@ -240,8 +265,9 @@ private[places] object PlaceWriteQueries:
         sql"""DELETE FROM place_overrides WHERE place_id = $id
               RETURNING source_kind, source_period::text, source_start_unknown,
                         point IS NOT NULL, ST_AsText(source_geom)"""
-          .query[ResetRow]
+          .query[resetRowTuple]
           .rows
+          .map(_.map(resetRowFromTuple))
           .flatMap(_.headOption match
             case None        => Left(one(Place.Problem.NoOverride(id = id, label = row.label)))
             case Some(reset) =>

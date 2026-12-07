@@ -5,6 +5,7 @@ import com.histmersion.domain.catalogue.periods.stored.{MalformedPeriodRow, Peri
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.time.Period
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
@@ -20,15 +21,17 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
 
   def get(id: HistoricalPeriod.Id)(using ReadTx): Either[Problems, Option[HistoricalPeriod]] =
     sql"${PeriodRow.selected} WHERE id = $id"
-      .query[PeriodRow]
+      .query[PeriodRow.Tuple]
       .rows
+      .map(_.map(PeriodRow.fromTuple))
       .flatMap(decoded)
       .map(_.headOption.map(_.period))
 
   def children(id: HistoricalPeriod.Id)(using ReadTx): Either[Problems, Vector[HistoricalPeriod]] =
     sql"${PeriodRow.selected} WHERE parent_id = $id ORDER BY lower(period), label, id"
-      .query[PeriodRow]
+      .query[PeriodRow.Tuple]
       .rows
+      .map(_.map(PeriodRow.fromTuple))
       .flatMap(decoded)
       .map(_.map(_.period))
 
@@ -41,8 +44,9 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
             AND ((${asked.from}::bigint IS NULL AND ${asked.to}::bigint IS NULL)
                  OR period && int8range(${asked.from}::bigint, ${asked.to}::bigint, '[]'))
           ORDER BY lower(period), label, id"""
-      .query[PeriodRow]
+      .query[PeriodRow.Tuple]
       .rows
+      .map(_.map(PeriodRow.fromTuple))
       .flatMap(decoded)
       .map(_.map(_.period))
 

@@ -1,12 +1,15 @@
 package com.histmersion.domain.catalogue.places.stored
 
-import com.augustnagro.magnum.DbCodec
 import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 
 final case class ManualNameRow(
     placeId: Place.Id,
     label: Place.Label,
     name: String,
     lang: String
-) derives DbCodec
+)
+
+object ManualNameRow:
+  type Tuple = (Place.Id, Place.Label, String, String)
+  def fromTuple(tuple: Tuple): ManualNameRow =
+    ManualNameRow(placeId = tuple._1, label = tuple._2, name = tuple._3, lang = tuple._4)

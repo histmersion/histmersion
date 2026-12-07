@@ -83,8 +83,9 @@ private[places] object PlaceQueries:
                     AND (${asked.asOf}::bigint IS NULL OR n.period @> ${asked.asOf}::bigint)
                 ) nm ON true
                 WHERE p.id = ANY($ids::text[])"""
-            .query[HitRow]
+            .query[HitRow.Tuple]
             .rows
+            .map(_.map(HitRow.fromTuple))
         rows.map { found =>
           val at = found.map(h => h._1 -> h).toMap
           ids.flatMap(id => at.get(id).map(hit))
@@ -116,8 +117,9 @@ private[places] object PlaceQueries:
                    p.creator::text,
                    to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
             FROM places p, g WHERE p.id = $id"""
-        .query[EntryHeadRow]
+        .query[EntryHeadRow.Tuple]
         .rows
+        .map(_.map(EntryHeadRow.fromTuple))
         .map(_.headOption)
     head.flatMap {
       case None      => Right(None)
@@ -167,8 +169,9 @@ private[places] object PlaceQueries:
             AND ($asOf::bigint IS NULL OR r.period @> $asOf::bigint)
             AND ($asOf::bigint IS NULL OR p.period @> $asOf::bigint)
           ORDER BY p.label, p.id"""
-      .query[SummaryRow]
+      .query[SummaryRow.Tuple]
       .rows
+      .map(_.map(SummaryRow.fromTuple))
       .map(_.map(summary))
 
   def children(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
@@ -180,8 +183,9 @@ private[places] object PlaceQueries:
             AND ($asOf::bigint IS NULL OR r.period @> $asOf::bigint)
             AND ${inTimeSql(sql"p", asOf.map(y => (y, y)), None, modernFrom)}
           ORDER BY p.label, p.id"""
-      .query[SummaryRow]
+      .query[SummaryRow.Tuple]
       .rows
+      .map(_.map(SummaryRow.fromTuple))
       .map(_.map(summary))
 
   def tree(id: Place.Id, asOf: Option[Year], depth: Option[PlaceService.DepthLimit], modernFrom: Year)(using
@@ -211,8 +215,9 @@ private[places] object PlaceQueries:
                  $contestedCol
           FROM tree t JOIN places p ON p.id = t.id
           ORDER BY t.path, t.depth"""
-      .query[TreeRow]
+      .query[TreeRow.Tuple]
       .rows
+      .map(_.map(TreeRow.fromTuple))
       .map(
         _.map(row =>
           Place.TreeRow(
@@ -256,8 +261,9 @@ private[places] object PlaceQueries:
                              AND ea.citekey = ANY(SELECT s.citekey FROM sources s WHERE EXISTS (
                                SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
                                WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[])))))"""
-        .query[CountsRow]
+        .query[CountsRow.Tuple]
         .rows
+        .map(_.map(CountsRow.fromTuple))
         .map(_.headOption.getOrElse(CountsRow(0, 0, 0, 0)))
     yield
       val CountsRow(sources, findings, articles, events) = counted
@@ -275,8 +281,9 @@ private[places] object PlaceQueries:
           WHERE f.place_id = $id
             AND ($asOf::bigint IS NULL OR f.period @> $asOf::bigint)
           ORDER BY f.role, lower(f.period), f.id"""
-      .query[FootprintRow]
+      .query[FootprintRow.Tuple]
       .rows
+      .map(_.map(FootprintRow.fromTuple))
       .map(
         _.map(row =>
           Place.Footprint(
@@ -298,8 +305,9 @@ private[places] object PlaceQueries:
           WHERE place_id = $id
             AND ($asOf::bigint IS NULL OR period @> $asOf::bigint)
           ORDER BY type_label"""
-      .query[TypeRow]
+      .query[TypeRow.Tuple]
       .rows
+      .map(_.map(TypeRow.fromTuple))
       .map(
         _.map(row =>
           Place.Type(
@@ -314,8 +322,9 @@ private[places] object PlaceQueries:
   def links(id: Place.Id)(using ReadTx): Either[Problems, Vector[Place.Link]] =
     sql"""SELECT place_id, scheme, external_id, relation FROM place_links
           WHERE place_id = $id ORDER BY scheme, external_id"""
-      .query[LinkRow]
+      .query[LinkRow.Tuple]
       .rows
+      .map(_.map(LinkRow.fromTuple))
       .map(
         _.map(row =>
           Place.Link(
@@ -334,8 +343,9 @@ private[places] object PlaceQueries:
     sql"""SELECT n.place_id, p.label, n.name, n.lang FROM place_names n JOIN places p ON p.id = n.place_id
           WHERE n.manual AND ($id::text IS NULL OR n.place_id = $id::text)
           ORDER BY n.place_id, n.name, n.lang, n.import_source, n.import_ref"""
-      .query[ManualNameRow]
+      .query[ManualNameRow.Tuple]
       .rows
+      .map(_.map(ManualNameRow.fromTuple))
       .map(
         _.map(row =>
           ManualName(
@@ -360,8 +370,9 @@ private[places] object PlaceQueries:
           FROM place_overrides o JOIN places p ON p.id = o.place_id
           WHERE $id::text IS NULL OR o.place_id = $id::text
           ORDER BY o.place_id"""
-      .query[OverrideRow]
+      .query[OverrideRow.Tuple]
       .rows
+      .map(_.map(OverrideRow.fromTuple))
       .map(
         _.map(row =>
           OverrideView(
@@ -390,8 +401,9 @@ private[places] object PlaceQueries:
                    CASE WHEN import_source LIKE 'lpf:%' THEN 1 WHEN import_source = 'wikidata' THEN 2
                         WHEN import_source = 'tgn' THEN 3 ELSE 4 END,
                    import_ref"""
-      .query[DescriptionRow]
+      .query[DescriptionRow.Tuple]
       .rows
+      .map(_.map(DescriptionRow.fromTuple))
       .map(
         _.map(row =>
           Place.Description(
@@ -437,8 +449,9 @@ private[places] object PlaceQueries:
             jsonb_each(CASE WHEN jsonb_typeof(p.properties->'registers') = 'object' THEN p.properties->'registers' ELSE '{}'::jsonb END) r,
             jsonb_array_elements_text(CASE WHEN jsonb_typeof(r.value) = 'array' THEN r.value ELSE jsonb_build_array(r.value) END) v
             WHERE p.id = $id ORDER BY r.key, v"""
-        .query[RegisterRow]
+        .query[RegisterRow.Tuple]
         .rows
+        .map(_.map(RegisterRow.fromTuple))
         .map(
           _.map(row =>
             Place.Record.Register(

@@ -1,20 +1,20 @@
 package com.histmersion.domain.catalogue.places
 
 final case class CatalogueState(
-    places: Map[Place.Id, Place],
-    names: Vector[Place.Name],
-    relations: Vector[Place.Relation],
+    places: Map[Place.Id, Place] = Map.empty,
+    names: Vector[Place.Name] = Vector.empty,
+    relations: Vector[Place.Relation] = Vector.empty,
     scopeRelations: Vector[Place.ScopeRelation] = Vector.empty,
     renamed: Map[Place.Id, Place.Id] = Map.empty,
-    footprints: Vector[Place.Footprint],
-    links: Vector[Place.Link],
-    overrides: Vector[Place.Override],
-    aliases: Map[Place.Alias.Alias, Place.Id],
-    removals: Set[Place.Id],
-    placements: Map[String, Place.Id],
-    types: Vector[Place.Type],
-    descriptions: Vector[Place.Description],
-    counts: Map[Place.Id, Place.Entry.Counts]
+    footprints: Vector[Place.Footprint] = Vector.empty,
+    links: Vector[Place.Link] = Vector.empty,
+    overrides: Vector[Place.Override] = Vector.empty,
+    aliases: Map[Place.Alias.Alias, Place.Id] = Map.empty,
+    removals: Set[Place.Id] = Set.empty,
+    placements: Map[String, Place.Id] = Map.empty,
+    types: Vector[Place.Type] = Vector.empty,
+    descriptions: Vector[Place.Description] = Vector.empty,
+    counts: Map[Place.Id, Place.Entry.Counts] = Map.empty
 )
 
 object CatalogueState:

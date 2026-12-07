@@ -1,9 +1,7 @@
 package com.histmersion.domain.catalogue.places.stored
 
-import com.augustnagro.magnum.DbCodec
 import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 
 final case class TypeRow(
     placeId: Place.Id,
@@ -11,4 +9,15 @@ final case class TypeRow(
     periodStart: Option[Year],
     periodEnd: Option[Year],
     citekey: Option[String]
-) derives DbCodec
+)
+
+object TypeRow:
+  type Tuple = ((Place.Id, String, Option[Year]), (Option[Year], Option[String]))
+  def fromTuple(tuple: Tuple): TypeRow =
+    TypeRow(
+      placeId = tuple._1._1,
+      typeLabel = tuple._1._2,
+      periodStart = tuple._1._3,
+      periodEnd = tuple._2._1,
+      citekey = tuple._2._2
+    )

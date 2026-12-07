@@ -76,8 +76,9 @@ private[places] object PlaceGeoQueries:
             FROM (SELECT * FROM $drawn ORDER BY area DESC, CASE basis WHEN 'dated' THEN 0 WHEN 'findings' THEN 1 WHEN 'timeless' THEN 2 ELSE 3 END, id LIMIT $limit) l
             JOIN places p ON p.id = l.id
             ORDER BY l.area DESC, CASE l.basis WHEN 'dated' THEN 0 WHEN 'findings' THEN 1 WHEN 'timeless' THEN 2 ELSE 3 END, l.id"""
-        .query[GeoRow]
+        .query[GeoRow.Tuple]
         .rows
+        .map(_.map(GeoRow.fromTuple))
     rows.map { found =>
       val out = StringBuilder(found.map(row => row.geojson.length + 256).sum + 64)
       val _ = out.append("""{"type":"FeatureCollection","features":[""")

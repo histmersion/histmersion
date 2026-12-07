@@ -220,10 +220,9 @@ object PlaceService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Place.Gone] =
       transactor.write {
-        for
-          _ <- referrers.merged(resolved(from), resolved(into))
-          gone <- repository.merge(resolved(from), resolved(into))
-        yield gone
+        val merged: Either[Problems, Vector[Referrer.Label]] = referrers.merged(resolved(from), resolved(into))
+        val gone: Either[Problems, Place.Gone] = repository.merge(resolved(from), resolved(into))
+        merged.flatMap(_ => gone)
       }
 
     def remove(id: Place.Id, reason: Option[Place.Override.Reason])(using
