@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
@@ -31,6 +32,8 @@ import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.Http
+import com.histmersion.util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
+import com.histmersion.util.basemap.handlers.BasemapHandlers
 import com.histmersion.util.jobs.{JobsControllers, JobService, JobsHandlers}
 import java.time.Clock
 import com.histmersion.config.personal.PersonalConfig
@@ -78,6 +81,8 @@ final class Composition(
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
     val gazetteerSettings: CatalogueJobs.Settings,
+    val basemap: BasemapService,
+    val basemapSite: BasemapService.Site,
     val clock: Clock,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
@@ -146,14 +151,16 @@ final class Composition(
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
-      registry.commands[JobsOperations](JobsOperations)
+      registry.commands[JobsOperations](JobsOperations) ++
+      registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
-      JobsOperations.requirements
+      JobsOperations.requirements ++
+      BasemapOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -182,6 +189,10 @@ final class Composition(
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits)
   lazy val gazetteerHandlers: GazetteerHandlers^{gazetteerControllers} =
     new GazetteerHandlers(gazetteerControllers, authorizer)
+  lazy val basemapRunner: BasemapJobs^{basemap} = new BasemapJobs(basemap, jobs)
+  lazy val basemapControllers: BasemapControllers^{basemap} =
+    new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
+  lazy val basemapHandlers: BasemapHandlers^{basemapControllers} = new BasemapHandlers(basemapControllers, authorizer)
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -196,7 +207,8 @@ final class Composition(
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
-      registry.documented[JobsOperations](JobsOperations)
+      registry.documented[JobsOperations](JobsOperations) ++
+      registry.documented[BasemapOperations](BasemapOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -205,7 +217,8 @@ final class Composition(
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
-      registry.rest[JobsOperations](JobsOperations, jobsHandlers)
+      registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
+      registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++

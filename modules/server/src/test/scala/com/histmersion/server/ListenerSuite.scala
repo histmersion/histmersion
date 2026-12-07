@@ -330,3 +330,41 @@ final class ListenerSuite extends FunSuite:
       answer.body.fold(identity, identity).contains(""""case":"UndeclaredProxy""""),
       answer.body.fold(identity, identity)
     )
+
+  test("the basemap's status reads over HTTP, its fetch and remove write, and its tile 404s while undownloaded"):
+    val endpoints = TestComposition(reference, Vector(loopback), TestComposition.owner).composition.endpoints.toList
+    val found = Scope.supervised {
+      val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        val host = uri"http://127.0.0.1:${binding.port}"
+        Vector(
+          basicRequest.get(host.addPath("api", "basemap")).send(backend),
+          basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend),
+          basicRequest.delete(host.addPath("api", "basemap").addParam("layer", "vector")).send(backend),
+          basicRequest.get(host.addPath("api", "basemap", "nope", "0", "0", "0")).send(backend),
+          basicRequest.get(host.addPath("api", "basemap", "vector", "0", "0", "0")).send(backend)
+        ).map(answer => (answer.code.code, answer.body.fold(identity, identity)))
+      finally backend.close()
+    }
+    assertEquals(found.map(_._1), Vector(200, 200, 200, 404, 404))
+    assert(found(0)._2.contains("\"available\":\"Unavailable\""), found(0)._2)
+    assert(found(0)._2.contains("\"dir\":\"Basemap\""), found(0)._2)
+    assert(found(1)._2.contains("\"kind\":\"basemap-fetch\""), found(1)._2)
+    assert(found(2)._2.contains("\"removed\":[\"Basemap/vector.pmtiles\"]"), found(2)._2)
+
+  test("a reader may read the basemap's status but not fetch or remove it"):
+    val endpoints = TestComposition(reference, Vector(loopback), TestComposition.reader).composition.endpoints.toList
+    val found = Scope.supervised {
+      val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        val host = uri"http://127.0.0.1:${binding.port}"
+        Vector(
+          basicRequest.get(host.addPath("api", "basemap")).send(backend),
+          basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend),
+          basicRequest.delete(host.addPath("api", "basemap").addParam("layer", "vector")).send(backend)
+        ).map(answer => (answer.code.code, answer.body.fold(identity, identity)))
+      finally backend.close()
+    }
+    assertEquals(found.map(_._1), Vector(200, 403, 403))

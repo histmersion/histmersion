@@ -1,5 +1,6 @@
 package com.histmersion.cli
 
+import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
 import com.histmersion.api.kernel.Markdown
@@ -35,5 +36,5 @@ object CatalogueRendering:
     CatalogueRendering(
       of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
         PlacesOperations
-      )
+      ) ++ of(BasemapOperations)
     )

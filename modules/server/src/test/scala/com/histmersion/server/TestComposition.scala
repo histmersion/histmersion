@@ -21,7 +21,8 @@ import com.histmersion.domain.personal.{Bookmark, BookmarkService, Note, NoteSer
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
-import com.histmersion.util.http.{Http, HttpProblem}
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, StorageBasemapStore}
+import com.histmersion.util.http.{Http, HttpProblem, Url}
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.plugins.Grants
@@ -73,7 +74,9 @@ final case class TestComposition(
       TestComposition.gazetteer,
       TestComposition.gazetteerFiles,
       TestComposition.gazetteerLimits,
-      TestComposition.gazetteerSettings
+      TestComposition.gazetteerSettings,
+      TestComposition.basemap,
+      TestComposition.basemapSite
     )
 
   def composition(
@@ -84,7 +87,9 @@ final case class TestComposition(
       gazetteer: GazetteerService,
       gazetteerFiles: Gazetteer.Files^,
       gazetteerLimits: GazetteerControllers.Limits,
-      gazetteerSettings: CatalogueJobs.Settings
+      gazetteerSettings: CatalogueJobs.Settings,
+      basemap: BasemapService = TestComposition.basemap,
+      basemapSite: BasemapService.Site = TestComposition.basemapSite
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -142,6 +147,8 @@ final case class TestComposition(
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
       gazetteerSettings = gazetteerSettings,
+      basemap = basemap,
+      basemapSite = basemapSite,
       clock = TestComposition.clock,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
@@ -200,6 +207,24 @@ object TestComposition:
       importBatch = GazetteerService.BatchSize(400),
       toleranceKm = GazetteerService.ToleranceKm(10.0)
     )
+
+  def basemapSite: BasemapService.Site = BasemapService.Site(
+    dir = Basemap.Status.Dir("Basemap"),
+    bbox = Basemap.Status.Bbox("world"),
+    fetchCommand = Basemap.Status.FetchCommand("histmersion basemap fetch"),
+    mapMaxZoom = Basemap.Status.MapMaxZoom(16),
+    tileCacheSeconds = BasemapService.TileCacheSeconds(86400),
+    sources = Vector(
+      BasemapService.LayerSource(
+        Basemap.Layer.Vector,
+        Url("https://pmtiles.test/vector.pmtiles"),
+        Basemap.Text("test attribution")
+      )
+    )
+  )
+
+  def basemap: BasemapService =
+    BasemapService(StorageBasemapStore.inMemory, HttpBasemapFetch(offline, Grants.none), basemapSite)
 
   def gazetteerSettings: CatalogueJobs.Settings =
     CatalogueJobs.Settings(
