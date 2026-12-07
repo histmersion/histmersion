@@ -2607,6 +2607,331 @@
           }
         }
       }
+    },
+    "/api/basemap": {
+      "get": {
+        "operationId": "getApiBasemap",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status2"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteApiBasemap",
+        "parameters": [
+          {
+            "name": "layer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "type": "string"
+            }
+          },
+          {
+            "name": "focus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "cache",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Removed1"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter cache",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/basemap/fetch": {
+      "post": {
+        "operationId": "postApiBasemapFetch",
+        "parameters": [
+          {
+            "name": "layer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "type": "string"
+            }
+          },
+          {
+            "name": "maxZoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "terrainMaxZoom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bbox",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "keepAll",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "focus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobInfo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: query parameter maxZoom, Invalid value for: query parameter terrainMaxZoom, Invalid value for: query parameter dryRun, Invalid value for: query parameter keepAll",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/basemap/{layer}/{z}/{x}/{y}": {
+      "get": {
+        "operationId": "getApiBasemapLayerZXY",
+        "parameters": [
+          {
+            "name": "layer",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "z",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "x",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "y",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "layers",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "keys",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "headers": {
+              "Content-Type": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Encoding": {
+                "required": false,
+                "schema": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid value for: path parameter z, Invalid value for: path parameter x, Invalid value for: path parameter y",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5793,6 +6118,669 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "Counts1": {
+        "title": "Counts",
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "retired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "conflicts": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EventCount": {
+        "title": "EventCount",
+        "type": "object",
+        "required": [
+          "key",
+          "n"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "n": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "EventImportReport": {
+        "title": "EventImportReport",
+        "type": "object",
+        "required": [
+          "provider",
+          "dryRun"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "records": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "created": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "merged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "matched": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "byKind": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventCount"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventCount"
+            }
+          },
+          "matchedEvents": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "parts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requests": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "licence": {
+            "type": "string"
+          },
+          "citation": {
+            "type": "string"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/Counts1"
+          }
+        }
+      },
+      "EventRederiveReport": {
+        "title": "EventRederiveReport",
+        "type": "object",
+        "required": [
+          "dryRun",
+          "providers"
+        ],
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "records": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "changed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fromRaw": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventCount"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EventCount"
+            }
+          },
+          "offMap": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "examples": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/Counts1"
+          }
+        }
+      },
+      "Focus": {
+        "title": "Focus",
+        "type": "object",
+        "required": [
+          "name",
+          "file",
+          "bytes",
+          "bbox",
+          "minZoom",
+          "maxZoom",
+          "tiles"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bbox": {
+            "type": "string"
+          },
+          "minZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "tiles": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "fetchedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "InitPlan": {
+        "title": "InitPlan",
+        "type": "object",
+        "properties": {
+          "gazetteer": {
+            "type": "boolean"
+          },
+          "periodPresets": {
+            "type": "boolean"
+          },
+          "fetch": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "check": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JobDetail": {
+        "title": "JobDetail",
+        "type": "object",
+        "properties": {
+          "init": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InitPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skippedPeriods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkippedPeriod"
+            }
+          },
+          "skippedPeriodCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "planHash": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vacuum": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VacuumPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventImport": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventImportReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventRederive": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EventRederiveReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "about": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recheck": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecheckJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "LayerInfo": {
+        "title": "LayerInfo",
+        "type": "object",
+        "required": [
+          "layer",
+          "present",
+          "file"
+        ],
+        "properties": {
+          "layer": {
+            "type": "string"
+          },
+          "present": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "minZoom": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "maxZoom": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "bbox": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tiles": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "tileType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fetchedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "kept": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dropped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Problem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "onDemand": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OnDemand"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "focus": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Focus"
+            }
+          }
+        }
+      },
+      "OnDemand": {
+        "title": "OnDemand",
+        "type": "object",
+        "required": [
+          "enabled",
+          "maxZoom",
+          "dir",
+          "tiles",
+          "bytes",
+          "maxBytes"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "maxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "dir": {
+            "type": "string"
+          },
+          "tiles": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "maxBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "offlineUntil": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RecheckJob": {
+        "title": "RecheckJob",
+        "type": "object",
+        "required": [
+          "all"
+        ],
+        "properties": {
+          "all": {
+            "type": "boolean"
+          },
+          "upTo": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "since": {
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "resumes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Region": {
+        "title": "Region",
+        "type": "object",
+        "required": [
+          "name",
+          "bbox"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "bbox": {
+            "type": "string"
+          }
+        }
+      },
+      "Removed1": {
+        "title": "Removed",
+        "type": "object",
+        "required": [
+          "removed",
+          "bytes"
+        ],
+        "properties": {
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Status2": {
+        "title": "Status",
+        "type": "object",
+        "required": [
+          "available",
+          "dir",
+          "bbox",
+          "layers",
+          "fetchCommand"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "dir": {
+            "type": "string"
+          },
+          "bbox": {
+            "type": "string"
+          },
+          "layers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LayerInfo"
+            }
+          },
+          "fetchCommand": {
+            "type": "string"
+          },
+          "freeBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "running": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hints": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "styles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StyleState"
+            }
+          },
+          "mapMaxZoom": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "regions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            }
+          }
+        }
+      },
+      "StyleState": {
+        "title": "StyleState",
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "VacuumPlan": {
+        "title": "VacuumPlan",
+        "type": "object",
+        "required": [
+          "analyze",
+          "tables"
+        ],
+        "properties": {
+          "analyze": {
+            "type": "boolean"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

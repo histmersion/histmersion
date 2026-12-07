@@ -79,9 +79,32 @@ final case class TestComposition(
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
   def composition: Composition^ = memory(TestComposition.noConverter)
+  def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =
+    memory(TestComposition.noConverter, basemap = basemap, basemapSite = basemapSite)
 
   def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
     memory(TestComposition.noConverter, periods = periods, periodsSources = periodsSources)
+
+  def composition(
+      places: PlaceService,
+      placesLimits: PlacesControllers.Limits,
+      periods: PeriodService,
+      periodsSources: PeriodsSources,
+      basemap: BasemapService,
+      basemapSite: BasemapService.Site
+  ): Composition^ =
+    composition(
+      places,
+      placesLimits,
+      periods,
+      periodsSources,
+      TestComposition.gazetteer,
+      TestComposition.gazetteerFiles,
+      TestComposition.gazetteerLimits,
+      TestComposition.gazetteerSettings,
+      basemap,
+      basemapSite
+    )
 
   def composition(
       places: PlaceService,

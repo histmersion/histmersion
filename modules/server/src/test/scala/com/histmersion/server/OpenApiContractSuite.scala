@@ -92,12 +92,15 @@ object OpenApiContractSuite:
       "/api/places/{id}/remove",
       "/api/places/{id}/rename",
       "/api/site-types/refine",
-      "/api/article-slugs"
+      "/api/article-slugs",
+      "/api/basemap",
+      "/api/basemap/fetch",
+      "/api/basemap/{layer}/{z}/{x}/{y}"
     )
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it")
+      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it") ++ basemap
 
   private def edgeKinds: String =
     """["references","challenges","refutes","updates","superseded_by","supersedes","confirms","cites",""" +
@@ -198,6 +201,45 @@ object OpenApiContractSuite:
         "schema UnreadRow (next: Row).required: only next lists authors",
         "schema UnreadRow (next: Row).title: master UnreadRow, next Row"
       )
+  def basemap: Vector[String] = Vector(
+    "/api/basemap.delete.parameters: master has 3 items, next 1",
+    "/api/basemap.delete.responses: only master has 400 = {\"description\":\"Invalid value for: query parameter cache\",\"content\":{\"application/json\":{\"schema\":{\"$ref\":\"#/components/schemas/Error\"}}}}",
+    "/api/basemap/fetch.post.parameters: master has 7 items, next 2",
+    "/api/basemap/fetch.post.responses.400.description: master Invalid value for: query parameter maxZoom, Invalid value for: query parameter terrainMaxZoom, Invalid value for: query parameter dryRun, Invalid value for: query parameter keepAll, next Invalid value for: query parameter dryRun",
+    "/api/basemap/{layer}/{z}/{x}/{y}.get.parameters: master has 6 items, next 4",
+    "schema InitPlan: only next has required = [\"gazetteer\",\"periodPresets\",\"fetch\",\"check\"]",
+    "schema JobDetail.properties.eventImport: only master has anyOf = [{\"$ref\":\"#/components/schemas/EventImportReport\"},{\"type\":\"null\"}]",
+    "schema JobDetail.properties.eventImport: only next has type = [\"string\",\"null\"]",
+    "schema JobDetail.properties.eventRederive: only master has anyOf = [{\"$ref\":\"#/components/schemas/EventRederiveReport\"},{\"type\":\"null\"}]",
+    "schema JobDetail.properties.eventRederive: only next has type = [\"string\",\"null\"]",
+    "schema JobDetail.properties.recheck: only master has anyOf = [{\"$ref\":\"#/components/schemas/RecheckJob\"},{\"type\":\"null\"}]",
+    "schema JobDetail.properties.recheck: only next has type = [\"string\",\"null\"]",
+    "schema JobDetail.properties.vacuum: only master has anyOf = [{\"$ref\":\"#/components/schemas/VacuumPlan\"},{\"type\":\"null\"}]",
+    "schema JobDetail.properties.vacuum: only next has type = [\"string\",\"null\"]",
+    "schema JobDetail.properties: only next has basemap = {\"type\":[\"string\",\"null\"]}",
+    "schema JobDetail: only next has required = [\"skippedPeriodCount\",\"skippedPeriods\"]",
+    "schema JobInfo.properties.acquireItem.type: only master lists integer",
+    "schema JobInfo.properties.acquireItem.type: only next lists string",
+    "schema JobInfo.properties.acquireItem: only master has format = int32",
+    "schema JobInfo.required: only next lists createdAt, updatedAt",
+    "schema LayerInfo.properties.error: only master has anyOf = [{\"$ref\":\"#/components/schemas/Problem\"},{\"type\":\"null\"}]",
+    "schema LayerInfo.properties.error: only next has type = [\"string\",\"null\"]",
+    "schema LayerInfo.properties.present: master states {\"type\":\"boolean\"}, next refers to Present",
+    "schema LayerInfo.properties: only master has dropped = {\"type\":\"array\",\"items\":{\"type\":\"string\"}}",
+    "schema LayerInfo.properties: only master has fetchedAt = {\"type\":[\"string\",\"null\"]}",
+    "schema LayerInfo.properties: only master has focus = {\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Focus\"}}",
+    "schema LayerInfo.properties: only master has kept = {\"type\":[\"string\",\"null\"]}",
+    "schema LayerInfo.properties: only master has onDemand = {\"anyOf\":[{\"$ref\":\"#/components/schemas/OnDemand\"},{\"type\":\"null\"}]}",
+    "schema LayerInfo.properties: only master has source = {\"type\":[\"string\",\"null\"]}",
+    "schema LayerInfo.required: only next lists bytes, attribution",
+    "schema SkippedPeriod (next: SkippedPeriod1).properties.reason: only master has enum = [\"no_span\",\"ends_before_start\",\"out_of_range\",\"implausible_span\"]",
+    "schema Status2 (next: Status1).properties.available: master states {\"type\":\"boolean\"}, next refers to Available",
+    "schema Status2 (next: Status1).properties: only master has freeBytes = {\"type\":\"integer\",\"format\":\"int64\"}",
+    "schema Status2 (next: Status1).properties: only master has hints = {\"type\":\"array\",\"items\":{\"type\":\"string\"}}",
+    "schema Status2 (next: Status1).properties: only master has regions = {\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Region\"}}",
+    "schema Status2 (next: Status1).properties: only master has styles = {\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/StyleState\"}}",
+    "schema Status2 (next: Status1).required: only next lists mapMaxZoom"
+  )
 
   def places: Vector[String] = Vector(
     "/api/places.get.parameters[0]: only next has description = label or name substring, case-insensitive; under 3 chars matches the folded key",
