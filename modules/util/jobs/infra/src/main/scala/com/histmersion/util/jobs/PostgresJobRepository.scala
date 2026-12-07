@@ -32,6 +32,19 @@ final class PostgresJobRepository extends Job.Repository:
   def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]] =
     sql"$columns WHERE id = $job::text FOR UPDATE".query[JobRow].rows.flatMap(decoded)
 
+  def unfinished(kind: Job.Kind)(using WriteTx): Either[Problems, Vector[Job]] =
+    sql"$columns WHERE kind = $kind AND status IN ('queued', 'running') ORDER BY id FOR UPDATE"
+      .query[JobRow]
+      .rows
+      .flatMap { rows =>
+        rows.foldLeft[Either[Problems, Vector[Job]]](Right(Vector.empty)) { (prior, row) =>
+          for
+            jobs <- prior
+            job <- decoded(Vector(row))
+          yield jobs ++ job
+        }
+      }
+
   def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job] =
     counted(
       moved,

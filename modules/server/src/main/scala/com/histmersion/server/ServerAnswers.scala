@@ -6,11 +6,22 @@ import com.histmersion.domain.catalogue.periods.HistoricalPeriod
 import com.histmersion.domain.catalogue.places.Place
 import com.histmersion.domain.kernel.problem.Problem
 import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.personal.{Bookmark, Note, Personal, Target}
+import com.histmersion.domain.library.ingest.{
+  Controllers as IngestControllers,
+  Ingest,
+  Originals,
+  Wording as IngestWording
+}
+import com.histmersion.domain.library.LibraryControllers
+import com.histmersion.domain.library.citations.Edge
+import com.histmersion.domain.library.notes.SourceNote
+import com.histmersion.domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
+import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import com.histmersion.operations.grant.Grant
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Answers, Undecodable}
+import com.histmersion.util.database.DatabaseProblem
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import com.histmersion.util.runtime.Graph
 import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
@@ -39,16 +50,34 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case owner: Personal.Problem             => ServerAnswers.owner(owner)
-    case target: Target.Problem              => ServerAnswers.target(target)
-    case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)
-    case note: Note.Problem                  => ServerAnswers.note(note)
-    case period: Period.Problem              => ServerAnswers.period(period)
-    case problem: HistoricalPeriod.Problem   => ServerAnswers.cataloguePeriod(problem)
-    case place: Place.Problem                => ServerAnswers.cataloguePlace(place)
-    case gazetteer: GazetteerService.Problem => GazetteerAnswers.wire(gazetteer)
-    case loader: GazetteerLoader.Problem     => GazetteerAnswers.wire(loader)
-    case _                                   =>
+    case owner: Personal.Problem                   => ServerAnswers.owner(owner)
+    case target: Target.Problem                    => ServerAnswers.target(target)
+    case missing: Bookmark.Problem                 => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                        => ServerAnswers.note(note)
+    case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
+    case period: Period.Problem                    => ServerAnswers.period(period)
+    case problem: HistoricalPeriod.Problem         => ServerAnswers.cataloguePeriod(problem)
+    case place: Place.Problem                      => ServerAnswers.cataloguePlace(place)
+    case gazetteer: GazetteerService.Problem       => GazetteerAnswers.wire(gazetteer)
+    case loader: GazetteerLoader.Problem           => GazetteerAnswers.wire(loader)
+    case source: Source.Problem                    => ServerAnswers.source(source)
+    case noted: SourceNote.Problem                 => ServerAnswers.note(noted)
+    case patched: Patch.Problem                    => ServerAnswers.patched(patched)
+    case linked: Edge.Problem                      => ServerAnswers.edge(linked)
+    case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
+    case deletion: Deletion.Problem                => ServerAnswers.deleted(deletion)
+    case found: Passages.Problem                   => ServerAnswers.passages(found)
+    case upload: Ingest.Problem                    => IngestWording.problem(upload)
+    case stored: Originals.Problem                 => IngestWording.original(stored)
+    case request: IngestControllers.Problem        => IngestWording.request(request)
+    case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
+    case DatabaseProblem.Unreadable(table, column) =>
+      ServerAnswers.entry(
+        WireProblem.Group("database"),
+        WireProblem.Case("Unreadable"),
+        Sentence.unreadable(table, column)
+      )
+    case _ =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),
@@ -74,6 +103,7 @@ object ServerAnswers:
       case Undecodable.Failure.Below(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Above(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Malformed(_, _) => WireProblem.Case("Malformed")
+      case Undecodable.Failure.Stray(_)        => WireProblem.Case("Unparsable")
     entry(WireProblem.Group("request"), problemCase, Sentence.undecodable(input, failure))
 
   private def access(problem: Access.Problem): WireProblem =
@@ -191,12 +221,182 @@ object ServerAnswers:
           WireProblem.Case("EmptyView"),
           WireProblem.Text("a map view needs its state, a place or a period")
         )
+      case Target.Problem.NotAnItem =>
+        entry(
+          group,
+          WireProblem.Case("NotAnItem"),
+          WireProblem.Text("only an item (a source, an article, …) is read; a view, a point or a period is not")
+        )
       case Target.Problem.OutOfRange(_) =>
         entry(group, WireProblem.Case("OutOfRange"), WireProblem.Text("a value of the target is out of its range"))
 
   private def bookmark(problem: Bookmark.Problem): WireProblem = problem match
     case Bookmark.Problem.Missing(_) =>
       entry(WireProblem.Group("bookmark"), WireProblem.Case("Missing"), WireProblem.Text("no bookmark has this id"))
+
+  private def source(problem: Source.Problem): WireProblem = problem match
+    case Source.Problem.Missing(_) =>
+      entry(WireProblem.Group("source"), WireProblem.Case("Missing"), WireProblem.Text("no source has this citekey"))
+    case Source.Problem.Renamed(_, _) =>
+      entry(
+        WireProblem.Group("source"),
+        WireProblem.Case("Renamed"),
+        WireProblem.Text("the citekey is an old one of a renamed source — write to its current citekey instead")
+      )
+
+  private def note(problem: SourceNote.Problem): WireProblem =
+    val group = WireProblem.Group("note")
+    problem match
+      case SourceNote.Problem.Unframed =>
+        entry(group, WireProblem.Case("Unframed"), WireProblem.Text("no YAML frontmatter in the note"))
+      case SourceNote.Problem.Unnamed =>
+        entry(
+          group,
+          WireProblem.Case("Unnamed"),
+          WireProblem.Text("note has no citekey (none in the frontmatter, none supplied)")
+        )
+      case SourceNote.Problem.Malformed(_) =>
+        entry(
+          group,
+          WireProblem.Case("Malformed"),
+          WireProblem.Text("the note names a citekey, a year or a coordinate the library cannot hold")
+        )
+
+  private def deleted(problem: Deletion.Problem): WireProblem = problem match
+    case Deletion.Problem.Referenced(_, _, _) =>
+      entry(
+        WireProblem.Group("source"),
+        WireProblem.Case("Referenced"),
+        WireProblem.Text(
+          "the source is referred to by another area's rows — remove those references first (there is no override)"
+        )
+      )
+
+  private def passages(problem: Passages.Problem): WireProblem =
+    val group = WireProblem.Group("passages")
+    problem match
+      case Passages.Problem.Unasked =>
+        entry(group, WireProblem.Case("Unasked"), WireProblem.Text("say what text to find"))
+      case Passages.Problem.Malformed(_, _, _) =>
+        entry(
+          group,
+          WireProblem.Case("Malformed"),
+          WireProblem.Text("the pattern is not a regular expression the server reads")
+        )
+      case Passages.Problem.Slow(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Slow"),
+          WireProblem.Text(
+            "the pattern ran longer over the source than the setting histmersion.limits.passages.regex-timeout-ms allows"
+          )
+        )
+
+  private def library(problem: LibraryControllers.Problem): WireProblem = problem match
+    case LibraryControllers.Problem.Malformed(_) =>
+      entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("Malformed"),
+        WireProblem.Text("the request names a citekey or a year the library cannot hold")
+      )
+    case LibraryControllers.Problem.HalfPeriod =>
+      entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("HalfPeriod"),
+        WireProblem.Text("a period needs both its start and its end, or neither")
+      )
+    case LibraryControllers.Problem.NotClearable(field) =>
+      entry(WireProblem.Group("library"), WireProblem.Case("NotClearable"), notClearable(field))
+
+  private def notClearable(field: LibraryControllers.Problem.Required): WireProblem.Text = field match
+    case LibraryControllers.Problem.Required.Title =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.title cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
+      )
+    case LibraryControllers.Problem.Required.Authors =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.authors cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
+      )
+    case LibraryControllers.Problem.Required.Status =>
+      WireProblem.Text(
+        "the json data at body cannot be read — metadata: metadata.status cannot be cleared — null is accepted " +
+          "only on year, venue, doi, provenance, calibreId; omit a field to leave it alone"
+      )
+
+  private def patched(problem: Patch.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Patch.Problem.Stale(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Stale"),
+          WireProblem.Text("the source changed since the time ifUpdatedAt names; read it again")
+        )
+      case Patch.Problem.ClearedAndSet(_) =>
+        entry(
+          group,
+          WireProblem.Case("ClearedAndSet"),
+          WireProblem.Text("a metadata field is both given and listed in clear")
+        )
+      case Patch.Problem.SupersededUnlinked(_) =>
+        entry(
+          group,
+          WireProblem.Case("SupersededUnlinked"),
+          WireProblem.Text("a superseded source needs a superseded_by edge to the work that supersedes it")
+        )
+      case Patch.Problem.CalibreNotNumeric(_) =>
+        entry(group, WireProblem.Case("CalibreNotNumeric"), WireProblem.Text("a Calibre id is a number"))
+
+  private def renamed(problem: Rename.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Rename.Problem.Same(_) =>
+        entry(group, WireProblem.Case("Same"), WireProblem.Text("the source already has this citekey"))
+      case Rename.Problem.NotLinkShaped(_) =>
+        entry(
+          group,
+          WireProblem.Case("NotLinkShaped"),
+          WireProblem.Text(
+            "the new citekey is a valid citekey but not a link-shaped one: a [[link]] to it would resolve to an " +
+              "article. Use lower-case letters, digits and '_' with a four-digit year or an underscore " +
+              "(e.g. page1959_history)"
+          )
+        )
+      case Rename.Problem.Taken(_) =>
+        entry(group, WireProblem.Case("Taken"), WireProblem.Text("another source has the new citekey"))
+      case Rename.Problem.Aliased(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Aliased"),
+          WireProblem.Text("the new citekey is a former citekey of another source, and still names it")
+        )
+      case Rename.Problem.Collides(_, _) =>
+        entry(
+          group,
+          WireProblem.Case("Collides"),
+          WireProblem.Text("findings are already stored under the new citekey")
+        )
+
+  private def edge(problem: Edge.Problem): WireProblem =
+    val group = WireProblem.Group("source")
+    problem match
+      case Edge.Problem.StoredOn(_, _, _, _) =>
+        entry(
+          group,
+          WireProblem.Case("StoredOn"),
+          WireProblem.Text(
+            "an edge whose src names another source is stored on that source, not here: patch that source to " +
+              "record it"
+          )
+        )
+      case Edge.Problem.ToItself(_) =>
+        entry(
+          group,
+          WireProblem.Case("ToItself"),
+          WireProblem.Text("an edge leads from a source to another one: its dst names this source")
+        )
 
   private def note(problem: Note.Problem): WireProblem =
     val group = WireProblem.Group("note")
@@ -215,6 +415,22 @@ object ServerAnswers:
           WireProblem.Case("Unattached"),
           WireProblem.Text("a note is written on an item or a place on the map, never on a view or a period")
         )
+      case Note.Problem.Blank =>
+        entry(group, WireProblem.Case("Blank"), WireProblem.Text("a note needs some text"))
+      case Note.Problem.TooLong(_) =>
+        entry(
+          group,
+          WireProblem.Case("TooLong"),
+          WireProblem.Text("the note is longer than the setting histmersion.personal.note-length allows")
+        )
+
+  private def reading(problem: ReadMark.Problem): WireProblem = problem match
+    case ReadMark.Problem.Unreadable(_) =>
+      entry(
+        WireProblem.Group("reading"),
+        WireProblem.Case("Unreadable"),
+        WireProblem.Text("only sources and articles are marked read")
+      )
 
   private def period(problem: Period.Problem): WireProblem = problem match
     case Period.Problem.EndsBeforeStart(_, _) =>

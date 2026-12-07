@@ -45,6 +45,8 @@ object Job:
   final case class Entry(group: Entry.Group, `case`: Entry.Case, text: Entry.Text) derives CanEqual
 
   object Entry:
+    def interrupted: Entry = Entry(Group("Run"), Case("Interrupted"), Text("interrupted by a restart"))
+
     type Group = Group.T
     object Group extends Newtype[String, Pure]:
       private[jobs] def lifted(raw: String): Group = carry(raw)
@@ -99,6 +101,7 @@ object Job:
     def insert(job: Job)(using WriteTx): Either[Problems, Job]
     def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]]
     def locked(job: Id[Job])(using WriteTx): Either[Problems, Option[Job]]
+    def unfinished(kind: Kind)(using WriteTx): Either[Problems, Vector[Job]]
     def transition(moved: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def concluded(concluded: Job, from: Stage)(using WriteTx): Either[Problems, Job]
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
@@ -126,6 +129,10 @@ object Job:
     )
 
   extension (job: Job)
+    private[jobs] def unfinished(kind: Kind): Boolean =
+      job.kind == kind && (Stage.same(one = job.stage, other = Stage.Queued) ||
+        Stage.same(one = job.stage, other = Stage.Running))
+
     def moved(expected: Stage, to: Stage, at: Time): Either[Problem, Job] =
       if Stage.swaps(current = job.stage, expected = expected, to = to) then
         Right(job.modify(_.stage).setTo(to).modify(_.progress).setTo(None).modify(_.updated).setTo(at))

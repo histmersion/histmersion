@@ -7,7 +7,9 @@ final case class Request(
     url: Url,
     headers: Vector[Header],
     hidden: Vector[Header.Hidden],
-    body: Option[Content]
+    body: Option[Content],
+    timeout: Option[Client.Seconds] = None,
+    protocol: Client.Protocol = Client.Protocol.Automatic
 )
 
 object Request:

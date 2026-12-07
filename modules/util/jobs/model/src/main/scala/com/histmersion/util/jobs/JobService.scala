@@ -25,6 +25,7 @@ trait JobService:
   def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job]
   def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job]
   def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job]
+  def interrupted(kind: Job.Kind): Either[Problems, Job.Count]
   def counts: Either[Problems, Job.Counts]
 
 object JobService:
@@ -109,6 +110,21 @@ object JobService:
         yield written
       )
 
+    def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        repository.unfinished(kind).flatMap { pending =>
+          pending.foldLeft[Either[Problems, Job.Count]](Right(Job.Count(0))) { (prior, job) =>
+            for
+              count <- prior
+              moved <- job.moved(expected = job.stage, to = Stage.Failed, at = at).left.map(kept)
+              failed = moved.modify(_.problems).setTo(Some(NonEmptyVector.one(Job.Entry.interrupted)))
+              _ <- repository.concluded(failed, job.stage)
+            yield Job.Count.total(Vector(count, Job.Count(1)))
+          }
+        }
+      )
+
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
@@ -155,6 +171,22 @@ object JobService:
         _.moved(expected = Stage.Running, to = to, at = at)
           .map(_.modify(_.progress).setTo(Some(summary)).modify(_.problems).setTo(problems))
       )
+
+    def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =
+      val at = Job.Time.of(clock)
+      val before = state.getAndUpdate(jobs =>
+        jobs.map { (id, job) =>
+          val recovered =
+            if job.unfinished(kind) then
+              job
+                .moved(expected = job.stage, to = Stage.Failed, at = at)
+                .map(_.modify(_.problems).setTo(Some(NonEmptyVector.one(Job.Entry.interrupted))))
+                .getOrElse(job)
+            else job
+          id -> recovered
+        }
+      )
+      Right(Job.Count.total(before.values.toVector.filter(_.unfinished(kind)).map(_ => Job.Count(1))))
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))

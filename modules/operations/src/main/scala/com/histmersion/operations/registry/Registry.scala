@@ -5,6 +5,7 @@ import com.histmersion.api.kernel.problem.Error
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.operations.grant.Authorizer
 import sttp.shared.Identity
+import sttp.model.StatusCode
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
@@ -41,9 +42,10 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
       .endpoint(tools, about)
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
-    DefaultDecodeFailureHandler.respond(context).map { (_, headers) =>
+    DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
       val (status, error) = answers.error(Undecodable.of(context))
-      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (status, headers, error))
+      val response = if refused.code == StatusCode.PayloadTooLarge.code then refused else status
+      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (response, headers, error))
     }
   }
 

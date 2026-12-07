@@ -9,11 +9,28 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
   private def problemOf[A](result: Either[Problems, A]): Option[StorageProblem] =
     result.left.toOption.map(_.head).collect { case problem: StorageProblem => problem }
 
+  test(s"$twin: an empty-only deletion preserves a directory with children"):
+    val store = files()
+    assertEquals(store.write(Key("empty-only/keep"), Content.utf8("fixture")), Right(()))
+    assert(store.plain(Key("empty-only/keep")))
+    assert(!store.plain(Key("empty-only")))
+    assert(store.deleteEmpty(Key("empty-only")).isLeft)
+    assert(store.exists(Key("empty-only/keep")))
+    assertEquals(store.deleteEmpty(Key("empty-only/keep")), Right(()))
+    assertEquals(store.deleteEmpty(Key("empty-only")), Right(()))
+
   test(s"$twin: what is written reads back, and a write replaces"):
     val store = files()
     assertEquals(store.write(Key("a/b.txt"), Content.utf8("one")), Right(()))
     assertEquals(store.write(Key("a/b.txt"), Content.utf8("two")), Right(()))
     assertEquals(store.read(Key("a/b.txt")).map(_.text), Right("two"))
+
+  test(s"$twin: append creates a log, preserves earlier bytes and refuses directories"):
+    val store = files()
+    assertEquals(store.append(Key("logs/converter.log"), Content.utf8("first\n")), Right(()))
+    assertEquals(store.append(Key("logs/converter.log"), Content.utf8("second\n")), Right(()))
+    assertEquals(store.read(Key("logs/converter.log")).map(_.text), Right("first\nsecond\n"))
+    assert(store.append(Key("logs"), Content.utf8("refused")).isLeft)
 
   test(s"$twin: a missing key is Missing, a directory is not a file"):
     val store = files()
