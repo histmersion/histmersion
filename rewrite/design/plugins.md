@@ -101,23 +101,40 @@ returns an immutable copy. The API allow-list gains only the already approved AS
 derivation. Calibre and the OpenAlex, CORE, Unpaywall, Europe PMC, PMC, archive.org and landing readers use this
 facility. Their surrounding request, parsing and fallback behavior stays the same.
 
-### Proposed generation lifetime design (after SPI generation 9)
+### Scoped generation lifetime (coordinator design)
 
-This proposal is not implemented. `Plugin.Context` would name an abstract capture set `Captures`, and lend HTTP,
-files and processes bounded by that set. `Registry[A, C^]` would accept only `A^{C}`. A registration could retain its
-generation's grants but could not add a contribution closing over an unrelated or shorter-lived grant.
+The host owns each registration context and stages its grants and registries together. `Plugin.register` receives
+`Plugin.Context^`; its grants capture that context, and each registry refines `scope` to `Context.this.type`.
+`Registry.add` accepts `A^{scope}`. A contribution can retain that generation's grants but cannot retain an
+unrelated shorter-lived capability. Missing manifest grants still refuse every registry addition at run time.
 
-`Staged[A, C^]` would use the same set throughout registration and storage. Contribution records would keep the
-capture set through a boxed generic value and a capture-set member; access through `PluginSet`, guarded calls and
-the testkit must preserve that member rather than extracting a pure implementation. The saved experiment has not
-proved that this packing or storage type-checks: E-FORMAT stops the build before the host is validated.
+`Staged.Contribution[A]` keeps metadata outside a `NonEmptyVector[A^]` containing its implementation. The boxed
+payload is exposed to the host through a package-private method returning `NonEmptyVector[A^]`. The method
+result introduces a fresh boxed capture scope on each access. A field accessor instead kept the root tied to its
+declaring class and charged that inaccessible root to the caller. `PluginGeneration.lend` accepts
+`[C^] => A^{C} => B`: the capture set belongs to the callback, while `B` is data. Both this syntax and the singleton
+registry refinements parse with scalafmt 3.11.5. No abstract capture-set member, alias or internal encoding is used.
+The failed `C <: A^` method bound is absent. Cross-module host compilation, rather than a same-file probe,
+validates the boxed result and its caller.
 
-Successful registrations would keep records per generation. Failed registration or credential resolution would
-discard its records. A targeted rebuild would carry records with their original capture set, never relabel them
-as new grants. When no active set or in-flight call retains a generation, its contributions and grants could be
-released together. This is reference ownership, not a claim that capture checking closes a class loader or
-interrupts a running call. Fetch fallbacks would also carry captures through the SPI and guard; completed calls
-would settle the fallback before returning data to the acquisition chain. Runtime grant checks stay in force.
+Every vault, fetcher and collection operation borrows its implementation through this bracket. `Fetched` and
+`Fallback` carry their retained captures. The host checks a deferred answer, tries its copies and runs its fallback
+inside the same borrow, preserving the existing separate guarded calls and their budgets. It reconstructs a data
+answer before returning to the acquisition chain; a deferred callback cannot escape as a completed result.
+
+Failed registration or credential resolution discards the associated contributions. A targeted rebuild carries
+the original records, retaining their original contexts and grants. Once neither an active plugin set nor an
+in-flight borrow owns those records, their contributions and grants can be released together. This does not claim
+that capture checking closes a class loader, interrupts a running call or proves termination. The host guard,
+manifest grant checks and PluginScan remain necessary for external jars.
+
+The generated policy requires capture checking, safe mode, separation checking and explicit nulls for first-party
+plugin and used-upstream main sources. First-party plugin Test keeps capture checking, separation checking and
+explicit nulls, with safe mode absent for its host testkit. LoadCheck inspects the effective Compile and Test tasks.
+The isolated canaries compile the actual SPI sources and the actual host storage/lending sources: they admit
+retained registration and borrowed data results, refuse unrelated grants and contribution/closure/fallback escapes,
+and check an ordinary external consumer without `-experimental`. Unsafe globals, casts, reflection, nulls and
+written suppressions also have refusals. Upstream Test requires a decision before enabling that configuration.
 
 ### Collection prerequisite (M4, SPI generation 7)
 
