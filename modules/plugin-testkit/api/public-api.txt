@@ -243,6 +243,7 @@ method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 <init> ()V
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 text (Ljava/lang/String;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Block$ 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/PluginHarness$Block$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
@@ -257,6 +258,7 @@ method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 com$histmersion$kern
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 none ()Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 of (Ljava/lang/String;)Ljava/lang/String;
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 text (Ljava/lang/String;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/PluginHarness$Host$ 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/PluginHarness$Host$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
@@ -389,6 +391,7 @@ method com/histmersion/plugin/testkit/Recordings$Name$ 1 body (I)Ljava/lang/Stri
 method com/histmersion/plugin/testkit/Recordings$Name$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
 method com/histmersion/plugin/testkit/Recordings$Name$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
 method com/histmersion/plugin/testkit/Recordings$Name$ 1 described (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Name$ 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/Recordings$Name$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/Recordings$Name$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/Recordings$Name$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
@@ -403,6 +406,7 @@ method com/histmersion/plugin/testkit/Recordings$Number$ 1 com$histmersion$kerne
 method com/histmersion/plugin/testkit/Recordings$Number$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
 method com/histmersion/plugin/testkit/Recordings$Number$ 1 first ()I
 method com/histmersion/plugin/testkit/Recordings$Number$ 1 padded (I)Ljava/lang/String;
+method com/histmersion/plugin/testkit/Recordings$Number$ 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/Recordings$Number$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/Recordings$Number$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/Integer;Ljava/lang/Integer;>;
 method com/histmersion/plugin/testkit/Recordings$Number$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/Integer;>;)Lscala/math/Ordering<Ljava/lang/Integer;>;
@@ -749,6 +753,7 @@ method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 <init> ()V
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 com$histmersion$kernel$Newtype$$constraint ()Lio/github/iltotore/iron/RuntimeConstraint;
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 com$histmersion$kernel$Newtype$$name ()Lcom/histmersion/kernel/Newtype$Name;
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 of (Lcom/histmersion/util/http/Method;)Ljava/lang/String;
+method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 1 unwrap (Ljava/lang/Object;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 carry (Ljava/lang/Object;Lscala/$eq$colon$eq;)Ljava/lang/Object;
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 given_CanEqual_T_T ()Lscala/CanEqual; signature=()Lscala/CanEqual<Ljava/lang/String;Ljava/lang/String;>;
 method com/histmersion/plugin/testkit/recorded/Exchange$Verb$ 17 given_Ordering_T (Lscala/math/Ordering;)Lscala/math/Ordering; signature=(Lscala/math/Ordering<Ljava/lang/String;>;)Lscala/math/Ordering<Ljava/lang/String;>;
