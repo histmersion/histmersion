@@ -3,7 +3,7 @@ package com.histmersion.util.basemap
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
-import java.io.{ByteArrayOutputStream, IOException, InputStream}
+import java.io.{ByteArrayOutputStream, InputStream, IOException}
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import scala.math.round
@@ -468,7 +468,7 @@ object PmTiles:
 
   def compress(bytes: Vector[Byte], compression: Compression): Vector[Byte] =
     compression match
-      case Compression.Gzip                                  => gzip(bytes)
+      case Compression.Gzip                                                               => gzip(bytes)
       case Compression.None | Compression.Unknown | Compression.Brotli | Compression.Zstd => bytes
 
   final class File private (val header: Header, data: Vector[Byte], root: Vector[Entry]):

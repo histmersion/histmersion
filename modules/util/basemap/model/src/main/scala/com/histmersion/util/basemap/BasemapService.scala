@@ -5,9 +5,10 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.http.Url
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
 import java.security.MessageDigest
 
-trait BasemapService:
+trait BasemapService extends SharedCapability:
   def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status]
   def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed]
   def tile(
@@ -98,13 +99,13 @@ object BasemapService:
               minZoom = header.map(h => PmTiles.Zoom.lifted(PmTiles.Zoom.rawOf(h.minZoom))),
               maxZoom = header.map(h => PmTiles.Zoom.lifted(PmTiles.Zoom.rawOf(h.maxZoom))),
               bbox = header.map(h => Basemap.LayerInfo.Bbox.lifted(bboxText(h))),
-              tiles = header.map(h => Basemap.LayerInfo.Tiles.lifted(PmTiles.Header.AddressedTiles.rawOf(h.addressedTiles))),
-              tileType = header.map(h => Basemap.LayerInfo.TileType.lifted(PmTiles.TileType.Mime.rawOf(h.tileType.mime))),
+              tiles =
+                header.map(h => Basemap.LayerInfo.Tiles.lifted(PmTiles.Header.AddressedTiles.rawOf(h.addressedTiles))),
+              tileType =
+                header.map(h => Basemap.LayerInfo.TileType.lifted(PmTiles.TileType.Mime.rawOf(h.tileType.mime))),
               attribution = attributionOf(layer),
               version = Some(Basemap.LayerInfo.Version.lifted(Basemap.Text.rawOf(BasemapService.sha256(bytes)))),
-              error = opened.left.toOption.map(_.head).map(problem =>
-                Basemap.Text.lifted(problem.toString)
-              )
+              error = opened.left.toOption.map(_.head).map(problem => Basemap.Text.lifted(problem.toString))
             )
       }
       val available =
@@ -131,18 +132,21 @@ object BasemapService:
 
     def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed] =
       Basemap.Layer.parseMany(query.layer).flatMap { layers =>
-        layers.foldLeft[Either[Problems, Vector[(String, Long)]]](Right(Vector.empty)) { (acc, layer) =>
-          acc.flatMap { removed =>
-            store.delete(layer).map { bytes =>
-              removed :+ (s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}" -> BasemapStore.Bytes.rawOf(bytes))
+        layers
+          .foldLeft[Either[Problems, Vector[(String, Long)]]](Right(Vector.empty)) { (acc, layer) =>
+            acc.flatMap { removed =>
+              store.delete(layer).map { bytes =>
+                removed :+ (s"${BasemapStore.Where.rawOf(store.where)}/${Basemap.Layer.File.rawOf(layer.file)}" -> BasemapStore.Bytes
+                  .rawOf(bytes))
+              }
             }
           }
-        }.map { removed =>
-          Basemap.Removed(
-            removed = removed.map(entry => Basemap.Removed.Value.lifted(entry._1)).toVector,
-            bytes = Basemap.Removed.Bytes.lifted(removed.map(_._2).sum)
-          )
-        }
+          .map { removed =>
+            Basemap.Removed(
+              removed = removed.map(entry => Basemap.Removed.Value.lifted(entry._1)).toVector,
+              bytes = Basemap.Removed.Bytes.lifted(removed.map(_._2).sum)
+            )
+          }
       }
 
     def tile(
@@ -152,11 +156,11 @@ object BasemapService:
         y: Basemap.Tile.Row
     ): Either[Problems, Basemap.TileAnswer] =
       Basemap.Layer.parse(wire) match
-        case None => Left(Basemap.unknownLayer(wire))
+        case None        => Left(Basemap.unknownLayer(wire))
         case Some(layer) =>
           store.open(layer) match
-            case Left(problems)    => Left(problems)
-            case Right(None)       =>
+            case Left(problems) => Left(problems)
+            case Right(None)    =>
               Left(
                 one(
                   Basemap.Problem.Undownloaded(

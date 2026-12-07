@@ -1,0 +1,30 @@
+package com.histmersion.util.basemap
+
+import com.histmersion.util.http.Url
+import com.histmersion.util.plugins.Grants
+import munit.FunSuite
+
+final class UngrantedBasemapFetchSuite extends FunSuite:
+  test("a fetch whose host is not granted is refused before any request"):
+    val store = StorageBasemapStore.inMemory
+    val fetch = HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = true), Grants.none)
+    val service = BasemapService(store, fetch, BasemapServiceContract.site)
+    val refused = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
+    assertEquals(
+      refused.left.toOption.map(_.head),
+      Some(
+        Basemap.Problem.FetchRefused(
+          url = Url("https://pmtiles.test/vector.pmtiles"),
+          at = Basemap.Text.lifted("vector.pmtiles")
+        )
+      )
+    )
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))
+
+  test("a fetch answered with an error status fails"):
+    val store = StorageBasemapStore.inMemory
+    val fetch = HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = false), BasemapServiceContract.grants)
+    val service = BasemapService(store, fetch, BasemapServiceContract.site)
+    val failed = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
+    assert(failed.left.toOption.get.head.isInstanceOf[Basemap.Problem.FetchFailed], failed)
+    assertEquals(store.read(Basemap.Layer.Vector), Right(None))

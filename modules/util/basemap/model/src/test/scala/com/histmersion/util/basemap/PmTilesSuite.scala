@@ -61,7 +61,10 @@ final class PmTilesSuite extends FunSuite:
     assertEquals(parsed.map(h => PmTiles.Header.E7.rawOf(h.minLon)), Right(-180.0))
 
   test("a too short buffer, a foreign magic and a foreign version are refused"):
-    assertEquals(PmTiles.parseHeader(Vector(1, 2, 3)).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]), Some(true))
+    assertEquals(
+      PmTiles.parseHeader(Vector(1, 2, 3)).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]),
+      Some(true)
+    )
     val foreign = PmTiles.encodeHeader(headerOf(root = Vector.empty, data = Vector.empty)).updated(0, 'X'.toByte)
     assertEquals(PmTiles.parseHeader(foreign), Left(PmTiles.Problem.ForeignMagic))
     val versioned = PmTiles.encodeHeader(headerOf(root = Vector.empty, data = Vector.empty)).updated(7, 9.toByte)
@@ -115,9 +118,15 @@ final class PmTilesSuite extends FunSuite:
         runLength = PmTiles.Entry.RunLength.lifted(0)
       )
     )
-    assertEquals(PmTiles.find(entries, PmTiles.Entry.TileId.lifted(3L)).map(_.tileId), Some(PmTiles.Entry.TileId.lifted(0L)))
+    assertEquals(
+      PmTiles.find(entries, PmTiles.Entry.TileId.lifted(3L)).map(_.tileId),
+      Some(PmTiles.Entry.TileId.lifted(0L))
+    )
     assertEquals(PmTiles.find(entries, PmTiles.Entry.TileId.lifted(4L)), None)
-    assertEquals(PmTiles.find(entries, PmTiles.Entry.TileId.lifted(9L)).map(_.tileId), Some(PmTiles.Entry.TileId.lifted(9L)))
+    assertEquals(
+      PmTiles.find(entries, PmTiles.Entry.TileId.lifted(9L)).map(_.tileId),
+      Some(PmTiles.Entry.TileId.lifted(9L))
+    )
 
   test("an opened archive serves its tiles and answers none for a missing one"):
     val opened = PmTiles.File.open(archive)
@@ -140,11 +149,18 @@ final class PmTilesSuite extends FunSuite:
     assertEquals(PmTiles.gunzip(zipped), Right(bytes))
     assertEquals(PmTiles.decompress(bytes, PmTiles.Compression.None), Right(bytes))
     assertEquals(
-      PmTiles.decompress(bytes, PmTiles.Compression.Zstd).left.toOption.map(_.isInstanceOf[PmTiles.Problem.UnsupportedCompression]),
+      PmTiles
+        .decompress(bytes, PmTiles.Compression.Zstd)
+        .left
+        .toOption
+        .map(_.isInstanceOf[PmTiles.Problem.UnsupportedCompression]),
       Some(true)
     )
 
   test("a corrupt archive is refused"):
-    assertEquals(PmTiles.File.open(Vector.empty).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]), Some(true))
+    assertEquals(
+      PmTiles.File.open(Vector.empty).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]),
+      Some(true)
+    )
     val broken = archive.drop(100)
     assert(PmTiles.File.open(broken).isLeft, PmTiles.File.open(broken))

@@ -6,6 +6,7 @@ import com.histmersion.util.http.Url
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
+import scala.caps.SharedCapability
 
 object Basemap:
   type Text = Text.T
@@ -48,7 +49,7 @@ object Basemap:
     def parseMany(wires: Wires): Either[Problems, Vector[Layer]] =
       Wires.rawOf(wires).trim.toLowerCase(Locale.ROOT) match
         case "" | "all" => Right(values.toVector)
-        case other =>
+        case other      =>
           parse(Wire.lifted(other))
             .map(layer => scala.Vector(layer))
             .toRight(unknownLayer(Wire.lifted(other)))
@@ -202,8 +203,9 @@ object Basemap:
     type Written = Written.T
     object Written extends Newtype[Boolean, Pure]:
       private[basemap] def lifted(raw: Boolean): Written = carry(raw)
+      private[basemap] def rawOf(value: Written): Boolean = unwrap(value)
 
-  trait Fetch:
+  trait Fetch extends SharedCapability:
     def fetch(source: BasemapService.LayerSource): Either[Problems, Vector[Byte]]
 
   enum Problem extends KernelProblem derives CanEqual:
@@ -220,7 +222,7 @@ object Basemap:
       case Undownloaded(_, _)   => Outcome.NotFound
       case MissingSource(_)     => Outcome.Usage
       case Busy(_)              => Outcome.Conflict
-      case FetchRefused(_, _)  => Outcome.Refused
+      case FetchRefused(_, _)   => Outcome.Refused
       case FetchFailed(_, _, _) => Outcome.Unreachable
       case UnreadablePath(_, _) => Outcome.Usage
 

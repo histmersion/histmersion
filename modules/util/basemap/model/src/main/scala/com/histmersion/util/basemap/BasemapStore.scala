@@ -4,8 +4,9 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.storage.Key
 import io.github.iltotore.iron.constraint.any.Pure
+import scala.caps.SharedCapability
 
-trait BasemapStore:
+trait BasemapStore extends SharedCapability:
   def where: BasemapStore.Where
   def keyOf(layer: Basemap.Layer): Key
   def list: Either[Problems, Vector[Key]]

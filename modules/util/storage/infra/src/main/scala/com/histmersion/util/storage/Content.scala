@@ -11,3 +11,4 @@ final class Content private (bytes: IArray[Byte]):
 object Content:
   def of(bytes: IArray[Byte]): Content = Content(bytes)
   def utf8(text: String): Content = Content(IArray.unsafeFromArray(text.getBytes(StandardCharsets.UTF_8)))
+  def ofVector(bytes: Vector[Byte]): Content = Content(IArray.unsafeFromArray(Array.from(bytes)))
