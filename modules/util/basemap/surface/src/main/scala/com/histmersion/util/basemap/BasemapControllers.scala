@@ -68,7 +68,10 @@ final class BasemapControllers(
             runner.enqueue(job.id)
             info(job)
 
-  def remove(layer: WireBasemap.LayerWire): Either[Problems, WireBasemap.Removed] =
+  def remove(layer: WireBasemap.LayerWire)(using
+      granted: Granted.SettingsWrite
+  ): Either[Problems, WireBasemap.Removed] =
+    val _ = granted
     basemap.remove(Basemap.RemoveQuery(layer = Basemap.Layer.Wires.lifted(layer.shown))).map { removed =>
       WireBasemap.Removed(
         removed = removed.removed.map(value => WireBasemap.Removed.Value.lift.carried(value)),

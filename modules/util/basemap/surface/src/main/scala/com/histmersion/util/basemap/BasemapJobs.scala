@@ -75,14 +75,22 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService):
                 case Some(layer) =>
                   val _ = jobs.progress(job = job.id, note = Job.Progress.lift.carried(Note.lifted(s"fetch $name")))
                   val _ = current.set(Some(Basemap.Status.Running.lifted(s"fetching $name")))
-                  basemap.fetchLayer(layer, dryRun) match
+                  val cancellation = new Basemap.Cancellation:
+                    def state: Basemap.Cancellation.State =
+                      if jobs
+                          .find(job.id)
+                          .toOption
+                          .exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled))
+                      then Basemap.Cancellation.State.Cancelled
+                      else Basemap.Cancellation.State.Active
+                  basemap.fetchLayer(layer, dryRun, cancellation) match
                     case Left(problems) =>
                       loop(remaining.tail, done, failed :+ (name -> problems.head))
                     case Right(result) =>
                       val dryNote = if Basemap.LayerFetch.Written.rawOf(result.written) then "" else " (dry run)"
                       val summary =
                         s"$name: ${Basemap.LayerFetch.Bytes.rawOf(result.bytes).toString} bytes" +
-                          s", sha256 ${Basemap.Text.rawOf(result.sha256)}$dryNote"
+                          result.sha256.fold(dryNote)(hash => s", sha256 ${Basemap.Text.rawOf(hash)}$dryNote")
                       loop(remaining.tail, done :+ summary, failed)
     loop(plan.layers, Vector.empty, Vector.empty)
 
@@ -92,7 +100,9 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService):
       failed: Vector[(String, KernelProblem)]
   ): Unit =
     val summary = if done.isEmpty then "nothing to do" else done.mkString("; ")
-    if failed.isEmpty then
+    if jobs.find(job.id).toOption.exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled)) then
+      ()
+    else if failed.isEmpty then
       val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(Note.lifted(summary)))
     else
       NonEmptyVector
@@ -113,6 +123,7 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService):
     )
 
   private def caseName(problem: KernelProblem): String = problem match
+    case Basemap.Problem.Cancelled(_)         => "Cancelled"
     case Basemap.Problem.UnknownLayer(_, _)   => "UnknownLayer"
     case Basemap.Problem.Undownloaded(_, _)   => "Undownloaded"
     case Basemap.Problem.Busy(_)              => "Busy"

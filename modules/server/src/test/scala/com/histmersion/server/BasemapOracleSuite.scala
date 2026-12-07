@@ -2,7 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, StorageBasemapStore}
-import com.histmersion.util.http.{Http, Request, Response, Status, Url}
+import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.runtime.Scope
@@ -33,9 +33,34 @@ final class BasemapOracleSuite extends FunSuite:
     try stream.readAllBytes().toVector
     finally stream.close()
 
+  private val expectedExtract: Vector[Byte] =
+    val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/vector-extract.pmtiles")
+    try stream.readAllBytes().toVector
+    finally stream.close()
+
   private def recordedHttp: Http =
-    Http.scripted { (_: Request) =>
-      Right(Response(Status(200), Vector.empty, Content.ofVector(archive)))
+    Http.scripted { (request: Request) =>
+      val range = request.headers.find(_.name == Header.Name("Range")).map(_.value.shown)
+      val offsets = range.flatMap(_.stripPrefix("bytes=").split('-').toVector match
+        case Vector(start, end) => for low <- start.toIntOption; high <- end.toIntOption yield (low, high)
+        case _                  => None)
+      offsets match
+        case Some((start, end)) =>
+          Right(
+            Response(
+              Status(206),
+              Vector(
+                Header(
+                  Header.Name("Content-Range"),
+                  Header.Value.lift
+                    .carried(ServerText.lifted(s"bytes ${start.toString}-${end.toString}/${archive.length.toString}"))
+                ),
+                Header(Header.Name("ETag"), Header.Value("\"recorded\""))
+              ),
+              Content.ofVector(archive.slice(start, end + 1))
+            )
+          )
+        case None => Right(Response(Status(200), Vector.empty, Content.ofVector(archive)))
     }
 
   private val grants: Grants = Grants(
@@ -78,7 +103,7 @@ final class BasemapOracleSuite extends FunSuite:
           val _ = files.delete(key)
         )
       val store = StorageBasemapStore(files)
-      val basemap = BasemapService(store, HttpBasemapFetch(recordedHttp, grants), site)
+      val basemap = BasemapService(store, HttpBasemapFetch(recordedHttp, grants, Response.Largest(1024L)), site)
       val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
       val endpoints = composition.endpoints.toList
       val binding = summon[Scope].lending(
@@ -108,6 +133,8 @@ final class BasemapOracleSuite extends FunSuite:
         assert(status.contains("\"present\":\"Present\""), status)
         assert(status.contains("\"tiles\":2"), status)
         assert(status.contains("\"version\":\""), status)
+        assert(status.contains("\"dir\":\"Basemap\""), status)
+        assert(!status.contains("basemap-oracle"), status)
 
         val tile00 = get("basemap", "vector", "0", "0", "0")
         assertEquals(tile00.code.code, 200)
@@ -130,7 +157,7 @@ final class BasemapOracleSuite extends FunSuite:
         val stored = files.list(Key.Root).fold(problems => fail(problems.toString), identity)
         assert(stored.map(_.shown) == Vector("vector.pmtiles"), stored)
         val written = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
-        assert(written.toBytes.toVector == archive, "the stored file differs from the recorded answer")
+        assert(written.toBytes.toVector == expectedExtract, "the stored file differs from the crafted extract answer")
 
         val removed = basicRequest
           .delete(host.addPath("api", "basemap").addParam("layer", "vector"))

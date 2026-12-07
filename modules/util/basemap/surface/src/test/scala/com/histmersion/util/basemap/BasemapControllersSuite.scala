@@ -22,6 +22,14 @@ import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class BasemapControllersSuite extends FunSuite:
+  private def present[A](answer: Option[A]): A = answer match
+    case Some(found) => found
+    case None        => fail("expected a value")
+
+  private def obtained[E, A](answer: Either[E, A]): A = answer match
+    case Right(found)  => found
+    case Left(problem) => fail(problem.toString)
+
   private val clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
 
   private val everyone = new Authorizer.Policy:
@@ -112,17 +120,78 @@ final class BasemapControllersSuite extends FunSuite:
           PmTiles.File.open(bytes).map(Some(_)).left.map(problem => NonEmptyVector.one(problem))
       }
 
+    def writeParts(layer: Basemap.Layer, prefix: Vector[Byte], parts: BasemapStore.Parts^): Either[Problems, Unit] =
+      var content = prefix
+      var result: Either[Problems, Unit] = Right(())
+      var finished = false
+      while !finished && result.isRight do
+        parts.next() match
+          case Left(problems)    => result = Left(problems)
+          case Right(None)       => finished = true
+          case Right(Some(next)) => content = content ++ next
+      result.flatMap(_ => write(layer, content))
+
+    def metadata(layer: Basemap.Layer): Either[Problems, Option[BasemapStore.Metadata]] =
+      read(layer).map(_.map { bytes =>
+        val opened = PmTiles.File.open(bytes)
+        BasemapStore.Metadata(
+          BasemapStore.Bytes.lifted(bytes.length.toLong),
+          BasemapService.sha256(bytes),
+          opened.toOption.map(_.header),
+          opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString))
+        )
+      })
+
+    def tile(
+        layer: Basemap.Layer,
+        zoom: Basemap.Zoom,
+        x: Basemap.Tile.Column,
+        y: Basemap.Tile.Row
+    ): Either[Problems, Option[Basemap.TileAnswer]] =
+      open(layer).flatMap {
+        case None       => Right(None)
+        case Some(file) =>
+          file
+            .tile(zoom, x, y)
+            .map {
+              case None        => Some(Basemap.TileAnswer.Empty(file.header.tileType.mime))
+              case Some(bytes) =>
+                Some(
+                  Basemap.TileAnswer
+                    .Found(bytes, file.header.tileType.mime, Basemap.TileAnswer.GzipEncoded.lifted(raw = false))
+                )
+            }
+            .left
+            .map(NonEmptyVector.one(_))
+      }
+
   final class FakeFetch(jobs: JobService) extends Basemap.Fetch:
     private val calls: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
     private val cancelRef: AtomicReference[Option[Id[Job]]] = AtomicReference(None)
     def cancelWith(job: Id[Job]): Unit = { val _ = cancelRef.set(Some(job)) }
     def calledLayers: Vector[String] = calls.get()
-    def fetch(source: BasemapService.LayerSource): Either[Problems, Vector[Byte]] =
+    def transfer(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^,
+        dryRun: Basemap.DryRun,
+        cancellation: Basemap.Cancellation^
+    ): Either[Problems, Basemap.LayerFetch] =
       val _ = calls.updateAndGet(current => current :+ Basemap.Layer.Wire.rawOf(source.layer.wire))
       cancelRef.get().foreach { job =>
         val _ = jobs.transition(job = job, expected = Stage.Running, to = Stage.Cancelled)
       }
-      if source.layer == Basemap.Layer.Vector then Right(archive)
+      if cancellation.state == Basemap.Cancellation.State.Cancelled then
+        Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+      else if source.layer == Basemap.Layer.Vector then
+        val result = Basemap.LayerFetch(
+          source.layer,
+          Basemap.LayerFetch.Bytes.lifted(archive.length.toLong),
+          Some(BasemapService.sha256(archive)),
+          Basemap.LayerFetch.Written.lifted(dryRun == Basemap.DryRun.Apply)
+        )
+        dryRun match
+          case Basemap.DryRun.DryRun => Right(result)
+          case Basemap.DryRun.Apply  => store.write(source.layer, archive).map(_ => result)
       else Left(NonEmptyVector.one(Basemap.Problem.MissingSource(source.layer.wire)))
 
   final private class Rig:
@@ -150,7 +219,7 @@ final class BasemapControllersSuite extends FunSuite:
     val rig = new Rig
     val answer = rig.handlers.answer(BasemapOperations.Status, (), Principal.Local)
     assert(answer.isRight, answer)
-    val status = answer.toOption.get
+    val status = obtained(answer)
     assertEquals(status.available, WireBasemap.Status.Available.Unavailable)
     assertEquals(status.layers.size, 4)
     assert(status.layers.forall(_.present == WireBasemap.LayerInfo.Present.Absent))
@@ -164,26 +233,31 @@ final class BasemapControllersSuite extends FunSuite:
       (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")), WireBasemap.DryRun.Apply),
       Principal.Local
     )
-    assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+    assert(
+      unknown.left.toOption.exists(_.head match
+        case _: Basemap.Problem.UnknownLayer => true
+        case _                               => false),
+      unknown
+    )
     val fetched = rig.handlers.answer(
       BasemapOperations.Fetch,
       (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
     assert(fetched.isRight, fetched)
-    val job = fetched.toOption.get
+    val job = obtained(fetched)
     assertEquals(job.kind.shown, "basemap-fetch")
     assertEquals(job.status.shown, "queued")
     assertEquals(job.detail.flatMap(_.basemap).isDefined, true)
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
     rig.runner.drain()
-    val after = rig.jobs.find(Id.of[Job](UUID.fromString(job.id.shown))).toOption.get
+    val after = obtained(rig.jobs.find(Id.of[Job](UUID.fromString(job.id.shown))))
     assertEquals(after.stage, Stage.Done)
     assertEquals(rig.fetch.calledLayers, Vector("vector"))
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
-    val status = rig.handlers.answer(BasemapOperations.Status, (), Principal.Local).toOption.get
+    val status = obtained(rig.handlers.answer(BasemapOperations.Status, (), Principal.Local))
     assertEquals(status.available, WireBasemap.Status.Available.Available)
-    val vector = status.layers.find(_.layer.shown == "vector").get
+    val vector = present(status.layers.find(_.layer.shown == "vector"))
     assertEquals(vector.present, WireBasemap.LayerInfo.Present.Present)
     assertEquals(vector.bytes.shown, archive.length.toString)
     assertEquals(vector.version.isDefined, true)
@@ -201,7 +275,12 @@ final class BasemapControllersSuite extends FunSuite:
       (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
       Principal.Local
     )
-    assert(busy.left.toOption.get.head.isInstanceOf[Basemap.Problem.Busy], busy)
+    assert(
+      busy.left.toOption.exists(_.head match
+        case _: Basemap.Problem.Busy => true
+        case _                       => false),
+      busy
+    )
     rig.runner.drain()
     val again = rig.handlers.answer(
       BasemapOperations.Fetch,
@@ -217,10 +296,10 @@ final class BasemapControllersSuite extends FunSuite:
       (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wires.lifted("all")), WireBasemap.DryRun.Apply),
       Principal.Local
     )
-    val jobId = Id.of[Job](UUID.fromString(fetched.toOption.get.id.shown))
+    val jobId = Id.of[Job](UUID.fromString(obtained(fetched).id.shown))
     rig.fetch.cancelWith(jobId)
     rig.runner.drain()
-    val after = rig.jobs.find(jobId).toOption.get
+    val after = obtained(rig.jobs.find(jobId))
     assertEquals(after.stage, Stage.Cancelled)
     assertEquals(rig.fetch.calledLayers, Vector("vector"))
 
@@ -244,7 +323,7 @@ final class BasemapControllersSuite extends FunSuite:
       Principal.Local
     )
     assert(found.isRight, found)
-    val (buffer, contentType, encoding, cacheControl, code) = found.toOption.get
+    val (buffer, contentType, encoding, cacheControl, code) = obtained(found)
     assertEquals(bytesOf(buffer), Vector[Byte](1, 2, 3, 4))
     assertEquals(contentType.shown, "application/vnd.mapbox-vector-tile")
     assertEquals(encoding, None)
@@ -261,8 +340,7 @@ final class BasemapControllersSuite extends FunSuite:
         ),
         Principal.Local
       )
-      .toOption
-      .get
+      .fold(problem => fail(problem.toString), identity)
     assertEquals(bytesOf(second._1), Vector[Byte](5, 6, 7))
     val missing = rig.handlers
       .answer(
@@ -275,8 +353,7 @@ final class BasemapControllersSuite extends FunSuite:
         ),
         Principal.Local
       )
-      .toOption
-      .get
+      .fold(problem => fail(problem.toString), identity)
     assertEquals(missing._1.remaining(), 0)
     assertEquals(missing._5.code, 204)
     val unknown = rig.handlers.answer(
@@ -289,7 +366,12 @@ final class BasemapControllersSuite extends FunSuite:
       ),
       Principal.Local
     )
-    assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+    assert(
+      unknown.left.toOption.exists(_.head match
+        case _: Basemap.Problem.UnknownLayer => true
+        case _                               => false),
+      unknown
+    )
     val undownloaded = rig.handlers.answer(
       BasemapOperations.Tile,
       (
@@ -300,7 +382,12 @@ final class BasemapControllersSuite extends FunSuite:
       ),
       Principal.Local
     )
-    assert(undownloaded.left.toOption.get.head.isInstanceOf[Basemap.Problem.Undownloaded], undownloaded)
+    assert(
+      undownloaded.left.toOption.exists(_.head match
+        case _: Basemap.Problem.Undownloaded => true
+        case _                               => false),
+      undownloaded
+    )
 
   test("remove over the handler deletes the layer's file and answers the wire record"):
     val rig = new Rig
@@ -313,7 +400,7 @@ final class BasemapControllersSuite extends FunSuite:
     rig.runner.drain()
     val removed = rig.handlers.answer(BasemapOperations.Remove, layerWire(Basemap.Layer.Vector), Principal.Local)
     assert(removed.isRight, removed)
-    val found = removed.toOption.get
+    val found = obtained(removed)
     assertEquals(found.removed.map(_.shown), Vector("Basemap/vector.pmtiles"))
     assertEquals(found.bytes.shown, archive.length.toString)
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
