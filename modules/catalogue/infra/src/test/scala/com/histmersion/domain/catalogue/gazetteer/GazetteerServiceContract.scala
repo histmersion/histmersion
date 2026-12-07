@@ -87,6 +87,7 @@ abstract class GazetteerServiceContract extends FunSuite:
     drops.foreach((name, body) => drop.write(keyOf(name), Content.utf8(body)))
     extractFiles.foreach((name, body) => extracts.write(keyOf(name), Content.utf8(body)))
     StorageGazetteerFiles(
+      manifestKey = Gazetteer.Files.Name.lifted("manifest.json"),
       folder = folder,
       extracts = extracts,
       drop = drop,
@@ -391,4 +392,28 @@ abstract class GazetteerServiceContract extends FunSuite:
           .map(Gazetteer.Count.rawOf),
         Right(1L)
       )
+    }
+
+  test("the land seed and the clip round trip: replaceLand lands the geometries, reclip re-clips the polities"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      assertEquals(
+        service
+          .replaceLand(Vector(Gazetteer.GazGeometry.GeoJson.Text.lifted(polygonGeom)))
+          .map(Gazetteer.Count.rawOf),
+        Right(1L)
+      )
+      val polity = record(
+        ref = "2001",
+        id = "geonames_2001",
+        label = "Zzpolity",
+        kind = "polity",
+        geom = Some(polygonGeom)
+      )
+      val _ = service.beginImport(geonames, GazetteerService.LoadApply.Apply)
+      val imported = service.importBatch(geonames, version, Vector(polity), GazetteerService.LoadApply.Apply)
+      assert(imported.isRight, imported.toString)
+      assertEquals(service.reclip().map(Gazetteer.Count.rawOf), Right(1L))
+      assertEquals(service.reclip().map(Gazetteer.Count.rawOf), Right(1L), "reclip is idempotent")
     }

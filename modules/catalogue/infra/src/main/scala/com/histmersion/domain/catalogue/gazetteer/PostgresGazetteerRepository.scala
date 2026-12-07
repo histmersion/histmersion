@@ -58,14 +58,45 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       names: Int,
       links: Int,
       importedAt: String
-  ) derives DbCodec
+  )
+
+  private type sourceRowTuple = (
+      (Gazetteer.SourceInfo.Key, String, Gazetteer.SourceInfo.Title, Gazetteer.SourceInfo.ImportedVersion),
+      (
+          Gazetteer.Extract.Sha256,
+          Gazetteer.SourceInfo.File,
+          Option[Gazetteer.Extract.Url],
+          Option[Gazetteer.SourceInfo.Licence]
+      ),
+      (Option[Gazetteer.SourceInfo.Citation], Option[Long], Option[Long], Int),
+      (Int, Int, String)
+  )
+  private def sourceRowFromTuple(tuple: sourceRowTuple): SourceRow =
+    SourceRow(
+      key = tuple._1._1,
+      kind = tuple._1._2,
+      title = tuple._1._3,
+      version = tuple._1._4,
+      sha256 = tuple._2._1,
+      file = tuple._2._2,
+      url = tuple._2._3,
+      licence = tuple._2._4,
+      citation = tuple._3._1,
+      lo = tuple._3._2,
+      hi = tuple._3._3,
+      places = tuple._3._4,
+      names = tuple._4._1,
+      links = tuple._4._2,
+      importedAt = tuple._4._3
+    )
 
   override def storedSources(using ReadTx): Either[Problems, Vector[GazetteerService.StoredSource]] =
     sql"""SELECT key, kind, title, version, sha256, file, url, licence, citation,
                  lower(period), coalesce(upper(period) - 1, NULL), places, names, links, imported_at::text
           FROM gazetteer_sources ORDER BY key"""
-      .query[SourceRow]
+      .query[sourceRowTuple]
       .rows
+      .map(_.map(sourceRowFromTuple))
       .map(_.map { row =>
         GazetteerService.StoredSource(
           key = row.key,
@@ -124,7 +155,10 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
     Right(())
 
   final private case class LinkedRow(scheme: String, eid: String, id: Place.Id, src: Option[String], native: Boolean)
-      derives DbCodec
+
+  private type linkedRowTuple = ((String, String, Place.Id), (Option[String], Boolean))
+  private def linkedRowFromTuple(tuple: linkedRowTuple): LinkedRow =
+    LinkedRow(scheme = tuple._1._1, eid = tuple._1._2, id = tuple._1._3, src = tuple._2._1, native = tuple._2._2)
 
   override def linkedMatches(identifiers: Vector[Gazetteer.ExternalId])(using
       ReadTx
@@ -142,8 +176,9 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
             FROM jsonb_to_recordset(${jsonText(keys)}::jsonb) AS k(scheme text, eid text)
             JOIN place_links l ON l.scheme = k.scheme AND l.external_id = k.eid
             JOIN places p ON p.id = l.place_id"""
-        .query[LinkedRow]
+        .query[linkedRowTuple]
         .rows
+        .map(_.map(linkedRowFromTuple))
         .map(_.flatMap { row =>
           val scheme = row.scheme
           val eid = row.eid
@@ -165,7 +200,11 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
             .toVector
         })
 
-  final private case class StoredRow(id: Place.Id, src: Option[String], ref: Option[String]) derives DbCodec
+  final private case class StoredRow(id: Place.Id, src: Option[String], ref: Option[String])
+
+  private type storedRowTuple = (Place.Id, Option[String], Option[String])
+  private def storedRowFromTuple(tuple: storedRowTuple): StoredRow =
+    StoredRow(id = tuple._1, src = tuple._2, ref = tuple._3)
 
   override def storedPlaces(
       placeIds: Vector[Place.Id],
@@ -179,8 +218,9 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       val key = Gazetteer.SourceInfo.Key.rawOf(source)
       sql"""SELECT id, import_source, import_ref FROM places
             WHERE id = ANY($placeIds::text[]) OR (import_source = $key AND import_ref = ANY($refs::text[]))"""
-        .query[StoredRow]
+        .query[storedRowTuple]
         .rows
+        .map(_.map(storedRowFromTuple))
         .map(_.map { row =>
           val id = row.id
           val src = row.src
@@ -665,13 +705,17 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
     (byArea + byPoint + byGeocode + byPh, byName + byRes)
 
   final private case class PlaceholderRow(id: SqlText, name: Option[String], lo: Option[Long], hi: Option[Long])
-      derives DbCodec
+
+  private type placeholderRowTuple = (SqlText, Option[String], Option[Long], Option[Long])
+  private def placeholderRowFromTuple(tuple: placeholderRowTuple): PlaceholderRow =
+    PlaceholderRow(id = tuple._1, name = tuple._2, lo = tuple._3, hi = tuple._4)
 
   private def placeholders()(using ReadTx): (Vector[SqlText], Vector[(SqlText, Place.Id)]) =
     val rows = sql"""SELECT f.id, nullif(btrim(f.region_name), ''), lower(f.period), coalesce(upper(f.period) - 1, NULL)
                      FROM findings f WHERE f.geom IS NOT NULL AND ${placeholderSql(sql"f")}"""
-      .query[PlaceholderRow]
+      .query[placeholderRowTuple]
       .rows
+      .map(_.map(placeholderRowFromTuple))
       .getOrElse(Vector.empty)
     val phIds = rows.map(_.id)
     val named = rows.flatMap { row =>
@@ -726,14 +770,19 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
             WHERE f.period IS NULL OR f.period && a.period
             ON CONFLICT DO NOTHING""".update.written
 
-  final private case class NamedRow(id: SqlText, name: String, lo: Option[Long], hi: Option[Long]) derives DbCodec
+  final private case class NamedRow(id: SqlText, name: String, lo: Option[Long], hi: Option[Long])
+
+  private type namedRowTuple = (SqlText, String, Option[Long], Option[Long])
+  private def namedRowFromTuple(tuple: namedRowTuple): NamedRow =
+    NamedRow(id = tuple._1, name = tuple._2, lo = tuple._3, hi = tuple._4)
 
   private def byResolution()(using WriteTx): Int =
     val named = sql"""SELECT f.id, btrim(f.region_name), lower(f.period), coalesce(upper(f.period) - 1, NULL)
                       FROM findings f
                       WHERE btrim(coalesce(f.region_name, '')) <> ''"""
-      .query[NamedRow]
+      .query[namedRowTuple]
       .rows
+      .map(_.map(namedRowFromTuple))
       .getOrElse(Vector.empty)
     if named.isEmpty then 0
     else
@@ -827,7 +876,30 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       lat: Double,
       tier: Int,
       grid: Boolean
-  ) derives DbCodec
+  )
+
+  private type candidateRowTuple = (
+      (Place.Id, Place.Label, String, Boolean),
+      (Option[Long], Option[Long], Int),
+      (Double, Int, Double),
+      (Double, Int, Boolean)
+  )
+  private def candidateRowFromTuple(tuple: candidateRowTuple): CandidateRow =
+    CandidateRow(
+      id = tuple._1._1,
+      label = tuple._1._2,
+      kind = tuple._1._3,
+      byLabel = tuple._1._4,
+      nlo = tuple._2._1,
+      nhi = tuple._2._2,
+      dim = tuple._2._3,
+      area = tuple._3._1,
+      shared = tuple._3._2,
+      lon = tuple._3._3,
+      lat = tuple._4._1,
+      tier = tuple._4._2,
+      grid = tuple._4._3
+    )
 
   override def geocodeCandidates(key: Geocode.Key, within: Option[Place.Id])(using
       ReadTx
@@ -855,8 +927,9 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
               AND ($w::text IS NULL
                    OR ST_Intersects(p.geom, (SELECT w2.geom FROM places w2 WHERE w2.id = $w::text)))
             GROUP BY p.id, h.nlo, h.nhi"""
-        .query[CandidateRow]
+        .query[candidateRowTuple]
         .rows
+        .map(_.map(candidateRowFromTuple))
         .map(_.map { row =>
           Geocode.Candidate(
             id = row.id,
@@ -875,7 +948,11 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
           )
         })
 
-  final private case class TowardRow(lon: Double, lat: Double) derives DbCodec
+  final private case class TowardRow(lon: Double, lat: Double)
+
+  private type towardRowTuple = (Double, Double)
+  private def towardRowFromTuple(tuple: towardRowTuple): TowardRow =
+    TowardRow(lon = tuple._1, lat = tuple._2)
 
   override def geocodeToward(
       placeId: Place.Id,
@@ -895,8 +972,9 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       )}, 4326)), 3)) AS pt
             FROM g)
           SELECT ST_X(pt), ST_Y(pt) FROM part WHERE pt IS NOT NULL AND NOT ST_IsEmpty(pt)"""
-      .query[TowardRow]
+      .query[towardRowTuple]
       .rows
+      .map(_.map(towardRowFromTuple))
       .map(_.headOption.map(row => (Place.Lon.lifted(row.lon), Place.Lat.lifted(row.lat))))
 
   override def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using

@@ -12,16 +12,15 @@ import java.security.MessageDigest
 import scala.caps.SharedCapability
 
 final class StorageGazetteerFiles(
-    folder: Files,
-    extracts: Files,
-    drop: Files,
-    seed: Files,
-    http: Http,
+    manifestKey: Gazetteer.Files.Name,
+    folder: Files^,
+    extracts: Files^,
+    drop: Files^,
+    seed: Files^,
+    http: Http^,
     grants: Grants
 ) extends Gazetteer.Files,
       SharedCapability:
-  private def ManifestName = "manifest.json"
-
   private def one(problem: GazetteerService.Problem): Problems = NonEmptyVector.one(problem)
 
   private def text(damage: String): GazetteerService.Problem.Text = GazetteerService.Problem.Text.lifted(damage)
@@ -36,10 +35,14 @@ final class StorageGazetteerFiles(
       .map(refusal => one(GazetteerService.Problem.UnreadablePath(at, text(refusal.toString))))
 
   private def sha256(bytes: IArray[Byte]): Gazetteer.Extract.Sha256 =
-    val digest = MessageDigest.getInstance("SHA-256").digest(Array.from(bytes))
+    val md = MessageDigest.getInstance("SHA-256")
+    bytes.foreach(byte => md.update(byte))
+    val digest = md.digest()
     Gazetteer.Extract.Sha256.lifted(digest.map(b => f"${b & 0xff}%02x").mkString)
 
-  def manifestAt: Gazetteer.Files.Where = whereOf(folder, ManifestName)
+  private def manifestName: String = Gazetteer.Files.Name.rawOf(manifestKey)
+
+  def manifestAt: Gazetteer.Files.Where = whereOf(folder, manifestName)
 
   def extractsWhere: Gazetteer.Files.Where = whereOf(extracts, "")
 
@@ -49,7 +52,7 @@ final class StorageGazetteerFiles(
 
   def manifest: Either[Problems, Gazetteer.Manifest] =
     for
-      key <- keyOf(ManifestName, manifestAt)
+      key <- keyOf(manifestName, manifestAt)
       content <- folder.read(key)
       parsed <- readManifest(content.text)
     yield parsed
@@ -121,7 +124,7 @@ final class StorageGazetteerFiles(
         extracts.read(key).map { content =>
           Some(
             Gazetteer.Files.Blob(
-              bytes = Array.from(content.toBytes),
+              bytes = content.toBytes.toVector,
               sha256 = sha256(content.toBytes),
               size = Gazetteer.Count.lifted(content.size)
             )
@@ -158,7 +161,7 @@ final class StorageGazetteerFiles(
                 name = Gazetteer.Files.Name.lifted(name),
                 where = whereOf(drop, name),
                 blob = Gazetteer.Files.Blob(
-                  bytes = Array.from(content.toBytes),
+                  bytes = content.toBytes.toVector,
                   sha256 = sha256(content.toBytes),
                   size = Gazetteer.Count.lifted(content.size)
                 )
@@ -199,7 +202,7 @@ final class StorageGazetteerFiles(
       key <- keyOf(name, at)
       content <- seed.read(key)
     yield Gazetteer.Files.Blob(
-      bytes = Array.from(content.toBytes),
+      bytes = content.toBytes.toVector,
       sha256 = sha256(content.toBytes),
       size = Gazetteer.Count.lifted(content.size)
     )

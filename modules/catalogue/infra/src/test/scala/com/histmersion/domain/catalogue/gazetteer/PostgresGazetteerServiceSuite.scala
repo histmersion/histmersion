@@ -1,7 +1,10 @@
 package com.histmersion.domain.catalogue.gazetteer
 
 import com.augustnagro.magnum.sql
-import com.histmersion.util.database.Sql.written
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
 
 final class PostgresGazetteerServiceSuite extends GazetteerServiceContract:
@@ -33,5 +36,58 @@ final class PostgresGazetteerServiceSuite extends GazetteerServiceContract:
           ),
           gazetteerFiles()
         )
+      }
+    }
+
+  test(
+    "on Postgres the land rows land, the places_clip_to_land trigger clips the polity and the extent footprint syncs"
+  ):
+    TestDatabase.scratch("catalogue_gazetteer_land") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        seed(database)
+        given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+        given Creator = creator
+        val service = GazetteerService(
+          transactor = database.transactor,
+          repository = PostgresGazetteerRepository(),
+          site = site
+        )
+        val _ = service.replaceLand(
+          Vector(Gazetteer.GazGeometry.GeoJson.Text.lifted(polygonGeom))
+        )
+        val landCount = database.transactor
+          .read(sql"SELECT count(*)::int FROM land".query[Int].rows)
+          .getOrElse(fail("land count read"))
+          .headOption
+          .getOrElse(0)
+        assert(landCount > 0, s"the land seed inserted $landCount rows")
+        val polity = record(
+          ref = "3001",
+          id = "geonames_3001",
+          label = "Zzsea",
+          kind = "polity",
+          geom = Some(polygonGeom)
+        )
+        val _ = service.beginImport(geonames, GazetteerService.LoadApply.Apply)
+        val imported = service.importBatch(geonames, version, Vector(polity), GazetteerService.LoadApply.Apply)
+        assert(imported.isRight, imported.toString)
+        val clipped = database.transactor
+          .read(sql"SELECT geom_clipped IS NOT NULL FROM places WHERE id = ${"geonames_3001"}".query[Boolean].rows)
+          .getOrElse(fail("clipped read"))
+          .headOption
+          .getOrElse(false)
+        assert(clipped, "the trigger clipped the polity's geometry to the land")
+        val extent = database.transactor
+          .read(
+            sql"SELECT count(*)::int FROM place_footprints WHERE place_id = ${"geonames_3001"} AND role = 'extent'"
+              .query[Int]
+              .rows
+          )
+          .getOrElse(fail("footprint read"))
+          .headOption
+          .getOrElse(0)
+        assertEquals(extent, 1, "the places_sync_extent_footprint trigger synced the extent footprint")
+        assertEquals(service.reclip().map(Gazetteer.Count.rawOf), Right(1L))
       }
     }
