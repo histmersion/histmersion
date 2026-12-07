@@ -62,6 +62,97 @@ a separate `.gitleaks.toml` change for prefixed citekey field names, but it is n
 has not been imported here. This rule-policy item is stopped for the coordinator/owner; R0 cannot be marked
 green until it is resolved through the permitted owner process.
 
+## Adaptation to current next rules
+
+The coordinator authorized the `research-infra` separation deferral for the same Magnum `DbCodec.cols`
+IArray derivation capture mismatch as `personal-infra` (`DbCodec.scala:633,729`). Only that entry was added
+to `SeparationChecking.deferred`; no other enforcement setting changed.
+
+`scripts/dev/research-oracle-capture.py` now removes all SQL line comments and nested block comments,
+and still removes pg_dump restriction directives. It preserves quoted values, including multiline text,
+doubled quotes, escape strings and dollar-quoted values. Capture and the new `--sanitize` operation use
+the same transformation. Sanitization checks the original content hashes and names before writing,
+rewrites every manifest reference and removes superseded checkpoint files.
+
+A fresh capture against the pinned master was attempted through
+`bash scripts/dev/library-oracle-fixture.sh 55473 research`. The script exported the correct master and
+applied the capture patch, but master sbt startup failed creating
+`~/.config/sbt/2/staging/3e2d8df89eaeefede357/plugins` with `Operation not permitted`.
+The escalation request was rejected with `approval request failed`. An attempted private PostgreSQL
+initialization also failed with `could not create shared memory segment: Operation not permitted`
+(`shmget`); an existing server on port 55473 was available, so no additional database server was needed
+or started. No scenario was re-executed and no new capture-suite success is claimed.
+
+The authorized fallback was run:
+
+```bash
+python3 scripts/dev/research-oracle-capture.py --sanitize modules/server/src/test/resources/oracle/research
+```
+
+All 246 original records and 85 distinct checkpoints remain. Their filenames and `sha256` fields now
+identify the comment-free bytes. `capture-provenance.json` records the current tool hash and a
+`sanitization` object containing the original tool, manifest and provenance hashes. Its five master
+scenario results are retained evidence from R0, not a fresh run. The four pinned answers, identity maps,
+review answers, ledger and answer-hash file are unchanged; every ledger entry remains `notYet`.
+The enforcement comment parser independently reproduced the exact new bytes from every old fixture
+by removing only its comments and found no comments in any new checkpoint or changed Python source.
+
+Validation for this adaptation:
+
+- `sbt --client "research-infra/Test/compile; server/Test/compile"`: passed after the deferral, before
+  fixture sanitization. Both test source sets compiled under the current flags.
+- `python3 -m unittest discover -s scripts/dev/tests -v`: seven tests passed, including quoted-value
+  preservation, nested/inline comment removal, incomplete-dump refusal, manifest rehashing, original
+  provenance retention, idempotency and refusal before writing when a repeated digest is invalid.
+- Independent verification passed for all 246 manifest entries, all 85 content hashes and filenames,
+  equality with comment removal by the enforcement parser, absence of orphan fixtures, the tool and
+  patch hashes, and byte equality of the four answers with pinned master.
+- `bash scripts/enforcement/format-check.sh`: passed, including the unparseable-source canary.
+- `sbt --client "architecture/testOnly *"`: blocked at server startup by the same staging-directory
+  permission error. A subsequent combined compile/architecture escalation was rejected with
+  `approval request failed`; validation after fixture sanitization remains for the coordinator.
+- `git diff --check`: passed. Changes are uncommitted; git was read-only throughout.
+
+The proposed tool/fixture commit contains the capture script, its tests in `scripts/dev/tests/`, this
+acceptance update, `captures.jsonl`, `capture-provenance.json` and all 85 checkpoint replacements.
+Proposed subject: **`Remove comments from research oracle captures`**.
+The separate enforcement-only commit contains only the added `research-infra` entry in
+`project/enforcement/Flags.scala`.
+Proposed subject: **`Defer research infra separation checking for Magnum`**.
+The deferral is the coordinator's recorded decision; no additional owner rule change is proposed.
+
+### Coordinator re-capture commands
+
+Run from the lane worktree after sbt staging access is available. These commands use the pinned capture
+driver, which sets the database URL in the forked master test JVM and checks both JUnit reports before
+finalizing provenance. They save the previous generated resources under `target/` first. Use an existing
+disposable test server on port 55473, or start the private server below if that port has no server.
+Do not stop a server owned by another lane.
+
+```bash
+root="$PWD"
+pixi install --manifest-path runtime/postgres/pixi.toml --locked
+export HISTMERSION_PG_BIN="$root/runtime/postgres/.pixi/envs/default/bin"
+export HISTMERSION_PG_BIN_DIR="$HISTMERSION_PG_BIN"
+if ! "$HISTMERSION_PG_BIN/pg_isready" -h 127.0.0.1 -p 55473 -U histmersion -d histmersion_test; then
+  bash scripts/dev/test-db.sh up 55473 "$root/target/m5-oracle-db"
+fi
+resources="$root/modules/server/src/test/resources/oracle/research"
+backup="$(mktemp -d "$root/target/research-oracle-previous.XXXXXX")"
+mv "$resources"/checkpoint-*.sql "$resources/captures.jsonl" \
+  "$resources/review-answers.jsonl" "$resources/capture-provenance.json" "$backup/"
+bash scripts/dev/library-oracle-fixture.sh 55473 research
+python3 -m unittest discover -s scripts/dev/tests -v
+sbt --client "research-infra/Test/compile; server/Test/compile; architecture/testOnly *"
+bash scripts/enforcement/format-check.sh
+git diff --check
+```
+
+If the master run fails, keep its partial output under `target/` and restore the saved generated resources
+before proceeding. A successful fresh capture replaces the sanitization provenance with the newly
+validated master run. Re-run the normal oracle replay checks separately; neither comment removal nor
+master re-capture proves next's research writes or completes M5 acceptance.
+
 
 ## R1: independent records, storage reads and slugs (partial)
 

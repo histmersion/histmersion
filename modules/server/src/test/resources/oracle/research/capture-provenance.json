@@ -5,12 +5,17 @@
     "links": "8b180e837f48b2125f97404fb4734b5816cc9f78e546d86507a84e7e51c6a644",
     "lint": "e4ffc908485088b1c1eb25d0fbd752fb1b99fd3f8202100b3cb7602e5838c78d"
   },
-  "capture_tool": "7d5243c30cbc8d8ed7eca0921f37d90aa49b6c732e625adade3b58ede7c2c96f",
+  "capture_tool": "90043db5bdefa0f3ed47979664a5242a82eff225ea78951b77495f2fda51ccb2",
   "captures": 246,
   "fixtures": 85,
   "master": "4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21",
   "patch": "2aa85a7e473467c94f0a7a52b88b9c6e926f4884aa6270009b7381f3ca34dcdb",
   "port": 55473,
+  "sanitization": {
+    "source_capture_tool": "7d5243c30cbc8d8ed7eca0921f37d90aa49b6c732e625adade3b58ede7c2c96f",
+    "source_manifest_sha256": "1d1fe0005cfca2c5351329fde890dd92cab698f0b4691e8e2090eb315e5ca8c1",
+    "source_provenance_sha256": "c2bca95e9916e785b7fd56ca59f47e6a12ec22e830cc9e1771df01f27211e404"
+  },
   "suites": {
     "ArticleReviewHttpSuite": 1,
     "ResearchOracleSuite": 4
