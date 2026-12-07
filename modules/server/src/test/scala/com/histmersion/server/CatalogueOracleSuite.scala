@@ -114,7 +114,8 @@ final class CatalogueOracleSuite extends FunSuite:
       assertEquals(CatalogueOracle.plan.map(_._1).size, CatalogueOracle.allSteps.size)
       assertEquals(
         CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
-        12 + CatalogueOracle.steps("places").size
+        CatalogueOracle.steps("periods").size + CatalogueOracle.steps("places").size +
+          CatalogueOracle.s3WriteHeaders.size
       )
     }
 
@@ -158,87 +159,190 @@ final class CatalogueOracleSuite extends FunSuite:
           assertEquals(answer.code.code, 200, actual)
           normalisedText(toolAnswer(actual)).stripSuffix("\n")
         try
-          CatalogueOracle.plan.collect { case (step, CatalogueOracle.Verdict.Same) => step }.foreach { step =>
-            step.header match
-              case s"GET $path" =>
-                val target =
-                  Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
-                val answer = basicRequest.get(target).send(backend)
-                val actual = answer.body.fold(identity, identity)
-                val expectedStatus = step.body.takeWhile(_ != ' ')
-                val expectedBody = step.body.drop(expectedStatus.length).trim
-                assertEquals(answer.code.code, expectedStatus.toInt, s"$path answered $actual")
-                if expectedStatus == "404" then
-                  val error =
-                    parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
-                  assertEquals(error("outcome").flatMap(_.asString), Some("NotFound"), actual)
-                  val problems = error("problems").flatMap(_.asArray).toVector.flatten
-                  assertEquals(problems.size, 1, actual)
-                  val problem =
-                    problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
-                  val group =
-                    if step.file == "places" then "place" else "period"
-                  assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
-                  assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
-                else if expectedStatus == "400" then
-                  val error =
-                    parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
-                  assertEquals(error("outcome").flatMap(_.asString), Some("Usage"), actual)
-                  val problems = error("problems").flatMap(_.asArray).toVector.flatten
-                  assertEquals(problems.size, 1, actual)
-                  val problem =
-                    problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
-                  assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
-                  assertEquals(problem("case").flatMap(_.asString), Some("UnknownPick"), actual)
-                else
+          CatalogueOracle.plan
+            .collect { case (step, CatalogueOracle.Verdict.Same) if step.file != "written" => step }
+            .foreach { step =>
+              step.header match
+                case s"GET $path" =>
+                  val target =
+                    Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
+                  val answer = basicRequest.get(target).send(backend)
+                  val actual = answer.body.fold(identity, identity)
+                  val expectedStatus = step.body.takeWhile(_ != ' ')
+                  val expectedBody = step.body.drop(expectedStatus.length).trim
+                  assertEquals(answer.code.code, expectedStatus.toInt, s"$path answered $actual")
+                  if expectedStatus == "404" then
+                    val error =
+                      parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
+                    assertEquals(error("outcome").flatMap(_.asString), Some("NotFound"), actual)
+                    val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                    assertEquals(problems.size, 1, actual)
+                    val problem =
+                      problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
+                    val group =
+                      if step.file == "places" then "place" else "period"
+                    assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
+                    assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
+                  else if expectedStatus == "400" then
+                    val error =
+                      parsed(actual).asObject.getOrElse(fail(s"$path did not answer an error object: $actual"))
+                    assertEquals(error("outcome").flatMap(_.asString), Some("Usage"), actual)
+                    val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                    assertEquals(problems.size, 1, actual)
+                    val problem =
+                      problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
+                    assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
+                    assertEquals(problem("case").flatMap(_.asString), Some("UnknownPick"), actual)
+                  else
+                    assertEquals(
+                      canonical(normalised(parsed(actual))),
+                      canonical(normalised(parsed(expectedBody))),
+                      path
+                    )
+                case s"tool periods $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val (tool, arguments) =
+                    obj("id") match
+                      case Some(id) =>
+                        ("period", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
+                      case None =>
+                        (
+                          "periods",
+                          Json.fromJsonObject(JsonObject(obj.fields.map {
+                            case ("query", value) => "q" -> value; case kv => kv
+                          }))
+                        )
+                  assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
+                case s"tool places $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val (tool, arguments) =
+                    obj("id") match
+                      case Some(id) =>
+                        ("place", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
+                      case None =>
+                        (
+                          "places",
+                          Json.fromJsonObject(JsonObject(obj.fields.map {
+                            case ("query", value) => "q" -> value
+                            case ("name", value)  => "q" -> value
+                            case kv               => kv
+                          }))
+                        )
+                  assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
+                case s"tool place_names $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val arguments = Json.fromJsonObject(JsonObject(obj.fields.map {
+                    case ("placeId", value) => "place" -> value
+                    case kv                 => kv
+                  }))
                   assertEquals(
-                    canonical(normalised(parsed(actual))),
-                    canonical(normalised(parsed(expectedBody))),
-                    path
+                    mcp("place_names", arguments),
+                    step.body.stripSuffix("\n"),
+                    s"tool place_names $args"
                   )
-              case s"tool periods $args" =>
-                val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
-                val (tool, arguments) =
-                  obj("id") match
-                    case Some(id) =>
-                      ("period", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
-                    case None =>
-                      (
-                        "periods",
-                        Json.fromJsonObject(JsonObject(obj.fields.map {
-                          case ("query", value) => "q" -> value; case kv => kv
-                        }))
-                      )
-                assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
-              case s"tool places $args" =>
-                val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
-                val (tool, arguments) =
-                  obj("id") match
-                    case Some(id) =>
-                      ("place", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
-                    case None =>
-                      (
-                        "places",
-                        Json.fromJsonObject(JsonObject(obj.fields.map {
-                          case ("query", value) => "q" -> value
-                          case ("name", value)  => "q" -> value
-                          case kv               => kv
-                        }))
-                      )
-                assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
-              case s"tool place_names $args" =>
-                val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
-                val arguments = Json.fromJsonObject(JsonObject(obj.fields.map {
-                  case ("placeId", value) => "place" -> value
-                  case kv                 => kv
-                }))
+                case other => fail(s"unknown same-planned block: $other")
+            }
+        finally backend.close()
+      }
+    }
+
+  test("the places' hand-curated writes replay over HTTP on the rewound fixture, answering as master recorded"):
+    withScratch("catalogue_oracle_writes") { (_, database, connection) =>
+      val statement = connection.createStatement()
+      try
+        val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
+        val _ = statement.execute(CatalogueOracle.resource("rewind-writes.sql"))
+      finally statement.close()
+      val periods =
+        PeriodService(
+          database.transactor,
+          PostgresPeriodRepository(),
+          PeriodService.Site(TestComposition.clock)
+        )
+      val places =
+        PlaceService(
+          database.transactor,
+          PostgresPlaceRepository(),
+          PlaceService.Site(modernFrom = Year(1500L))
+        )
+      val sources = PeriodsSources(
+        seedDocument = () => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+        download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+        collections = Vector.empty
+      )
+      val composition =
+        TestComposition(reference, Vector(loopback), TestComposition.owner)
+          .composition(places, TestComposition.placesLimits, periods, sources)
+      val options = composition.options
+      val served = composition.served.toList
+      val requests: Map[String, (String, String)] = Map(
+        "places add" -> (
+          "/api/places",
+          """{"label":"Zzcamp","kind":"site","lon":36.4,"lat":39.9,"source":"a survey map","id":"zz_camp","names":["Zzlager"],"lang":"de","periodStart":-1350,"periodEnd":-1250}"""
+        ),
+        "places add, refused" -> ("/api/places", """{"label":"","kind":"site","lon":1,"lat":2,"source":"x"}"""),
+        "places name add" -> ("/api/places/zz_hill/names", """{"name":"Zzhill Höyük","lang":"tr"}"""),
+        "places name add 2" -> ("/api/places/zz_port/names", """{"name":"Old Zzport"}"""),
+        "places name remove" -> ("/api/places/zz_port/names/remove", """{"name":"Old Zzport"}"""),
+        "places name remove, imported" -> ("/api/places/zz_hill/names/remove", """{"name":"Zzhügel","lang":"de"}"""),
+        "places override kind and period" -> (
+          "/api/places/zz_well/override",
+          """{"kind":"site","periodStart":-1500,"periodEnd":-1100,"reason":"the excavation report dates the well"}"""
+        ),
+        "places override point" -> (
+          "/api/places/zz_port/override",
+          """{"pointLat":39.25,"pointLon":35.55,"reason":"the harbour survey"}"""
+        ),
+        "places merge" -> (
+          "/api/places/zz_mound_dup/merge",
+          """{"into":"zz_mound","reason":"one tell, two records"}"""
+        ),
+        "places remove" -> ("/api/places/zz_lonely/remove", """{"reason":"a phantom"}"""),
+        "places rename" -> ("/api/places/zz_camp/rename", """{"to":"zz_camp_north"}""")
+      )
+      val refusedCases: Map[String, String] =
+        Map("places add, refused" -> "MissingField", "places name remove, imported" -> "NameByHand")
+      Scope.supervised {
+        val server = NettySyncServer(options).host("127.0.0.1").port(0)
+        val binding = summon[Scope].lending(server.addEndpoints(served).start())
+        val backend = DefaultSyncBackend()
+        try
+          CatalogueOracle.plan
+            .collect { case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step }
+            .foreach { step =>
+              val (path, requestBody) =
+                requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
+              val target =
+                Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
+              val answer = basicRequest
+                .post(target)
+                .header("Content-Type", "application/json")
+                .body(requestBody)
+                .send(backend)
+              val actual = answer.body.fold(identity, identity)
+              val expectedStatus = step.body.takeWhile(_ != ' ')
+              assertEquals(answer.code.code, expectedStatus.toInt, s"${step.header} answered $actual")
+              val expectedBody = step.body.drop(expectedStatus.length).trim
+              if expectedStatus == "400" then
+                val error = parsed(actual).asObject.getOrElse(fail(s"${step.header} did not answer an error: $actual"))
+                assertEquals(error("outcome").flatMap(_.asString), Some("Usage"), actual)
+                val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                assertEquals(problems.size, 1, actual)
+                val problem =
+                  problems.head.asObject.getOrElse(fail(s"${step.header} did not answer a problem: $actual"))
+                assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
                 assertEquals(
-                  mcp("place_names", arguments),
-                  step.body.stripSuffix("\n"),
-                  s"tool place_names $args"
+                  problem("case").flatMap(_.asString),
+                  Some(refusedCases.getOrElse(step.header, fail(s"no expected case for ${step.header}"))),
+                  actual
                 )
-              case other => fail(s"unknown same-planned block: $other")
-          }
+              else
+                assertEquals(
+                  canonical(normalised(parsed(actual))),
+                  canonical(normalised(parsed(expectedBody))),
+                  step.header
+                )
+            }
         finally backend.close()
       }
     }

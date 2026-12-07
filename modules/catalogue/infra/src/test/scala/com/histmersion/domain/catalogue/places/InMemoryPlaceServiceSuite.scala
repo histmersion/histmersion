@@ -17,6 +17,14 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
     )
 
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
+    val state = seededState()
+    use(PlaceService.InMemory(state, referrers))
+
+  protected def withSourceReferrer[A](use: PlaceService => A): A =
+    val state = seededState()
+    use(PlaceService.InMemory(state, Referrers(Vector(Place.SourceReferrer.inMemory(state)))))
+
+  private def seededState(): AtomicReference[CatalogueState] = {
     val landGeom = """{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""
     val hillGeom = """{"type":"Point","coordinates":[34.6,40]}"""
     val land = place(id = landId, label = "Zzland", kind = "region", geom = landGeom, period = landPeriod)
@@ -158,4 +166,5 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         )
       )
     )
-    use(PlaceService.InMemory(state, referrers))
+    state
+  }

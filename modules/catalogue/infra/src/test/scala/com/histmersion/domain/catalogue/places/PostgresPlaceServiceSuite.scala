@@ -62,6 +62,9 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
     )
     val _ = seeded.getOrElse(fail("seeding failed"))
 
+  protected def withSourceReferrer[A](use: PlaceService => A): A =
+    withService(use, referrers = Referrers(Vector(PostgresPlaceSourceReferrer())))
+
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
     TestDatabase.scratch("catalogue_places") { settings =>
       TestDatabase.opened(settings, application) { database =>

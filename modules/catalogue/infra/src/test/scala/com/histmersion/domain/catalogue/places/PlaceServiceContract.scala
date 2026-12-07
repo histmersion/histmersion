@@ -9,6 +9,18 @@ import munit.FunSuite
 
 abstract class PlaceServiceContract extends FunSuite:
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A
+  protected def withSourceReferrer[A](use: PlaceService => A): A
+
+  private def referred(problems: Problems): Option[(Place.Id, Place.Label, Set[(String, Int)])] =
+    problems.toVector.collectFirst { case r: Place.Problem.Referred =>
+      (
+        r.id,
+        r.label,
+        r.refs
+          .map(x => (Place.Problem.Reference.What.rawOf(x.what), Place.Problem.Reference.Count.rawOf(x.count)))
+          .toSet
+      )
+    }
 
   protected val landId: Place.Id = Place.Id.lifted("zz_land")
   protected val hillId: Place.Id = Place.Id.lifted("zz_hill")
@@ -657,3 +669,31 @@ abstract class PlaceServiceContract extends FunSuite:
         ): Either[Problems, Int] =
           Right(0)))
     )
+
+  test(
+    "a place a finding names is referred to the sources referrer: removal is refused, a rename rewrites the finding (G102)"
+  ):
+    withSourceReferrer { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      assertEquals(
+        places.remove(hillId, None).left.toOption.flatMap(referred),
+        Some(
+          (
+            hillId,
+            Place.Label.lifted("Zzhill"),
+            Set(("sources", 1), ("manual-names", 1), ("only-place-findings", 1))
+          )
+        )
+      )
+      val newId = Place.Id.lifted("zz_hilltop")
+      assertEquals(
+        places.rename(from = hillId, to = newId).map(_.rewritten),
+        Right(Vector(Place.Renamed.Rewritten.lifted("sources")))
+      )
+      assertEquals(
+        places.counts(newId).map(c => Place.Hit.Findings.rawOf(c.findings)),
+        Right(1),
+        "the finding's place match followed the rename: no dangling reference"
+      )
+    }

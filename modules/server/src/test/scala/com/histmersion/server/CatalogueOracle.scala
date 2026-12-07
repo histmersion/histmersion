@@ -43,6 +43,20 @@ object CatalogueOracle:
 
   def allSteps: Vector[Step] = files.flatMap(steps)
 
+  def s3WriteHeaders: Set[String] = Set(
+    "places add",
+    "places add, refused",
+    "places name add",
+    "places name add 2",
+    "places name remove",
+    "places name remove, imported",
+    "places override kind and period",
+    "places override point",
+    "places merge",
+    "places remove",
+    "places rename"
+  )
+
   private def reads(file: String, back: String): Vector[(Step, Verdict)] =
     steps(file).map { step =>
       val verdict =
@@ -66,13 +80,15 @@ object CatalogueOracle:
     }
     val gazetteer = steps("gazetteer").map(_ -> Verdict.NotYet(back = "S3+S4+S7"))
     val written = steps("written").map { step =>
-      val back =
-        if step.header.startsWith("periods ") then "periods, done in #399"
-        else if step.header.startsWith("source ") then "library M4"
-        else if step.header.startsWith("figure") then "media M7"
-        else if step.header.startsWith("event") || step.header.startsWith("attestation") then "S9+S10"
-        else "S3+S4"
-      step -> Verdict.Written(back = back)
+      val verdict =
+        if step.header.startsWith("periods ") then Verdict.Written(back = "periods, done in #399")
+        else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
+        else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
+        else if step.header.startsWith("event") || step.header.startsWith("attestation") then
+          Verdict.Written(back = "S9+S10")
+        else if s3WriteHeaders.contains(step.header) then Verdict.Same
+        else Verdict.Written(back = "S4")
+      step -> verdict
     }
     val data = steps("data").map { step =>
       val verdict =

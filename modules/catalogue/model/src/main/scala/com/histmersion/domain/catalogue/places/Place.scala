@@ -726,6 +726,30 @@ object Place:
         private[places] def lifted(raw: Int): Count = carry(raw)
         private[places] def rawOf(value: Count.T): Int = unwrap(value)
 
+  trait SourceReferrer extends Referrer:
+    def label: Referrer.Label = Referrer.Label.lifted("sources")
+
+  object SourceReferrer:
+    def inMemory(state: AtomicReference[CatalogueState]): SourceReferrer = InMemory(state)
+
+    final class InMemory(state: AtomicReference[CatalogueState]) extends SourceReferrer:
+      def references(id: Place.Id)(using ReadTx): Either[Problems, Int] =
+        Right(state.get().placements.count((_, place) => place == id))
+
+      def renamed(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Int] =
+        val moved = state.get().placements.count((_, place) => place == from)
+        val _ = state.updateAndGet { (st: CatalogueState) =>
+          st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then to else place)))
+        }
+        Right(moved)
+
+      def merged(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Int] =
+        val moved = state.get().placements.count((_, place) => place == from)
+        val _ = state.updateAndGet { (st: CatalogueState) =>
+          st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then into else place)))
+        }
+        Right(moved)
+
   enum Provenance derives CanEqual:
     case Curated, Imported
 

@@ -22,7 +22,13 @@ import com.histmersion.domain.catalogue.periods.{
   PeriodsSources,
   PostgresPeriodRepository
 }
-import com.histmersion.domain.catalogue.places.{PlacesControllers, PlaceService, PostgresPlaceRepository}
+import com.histmersion.domain.catalogue.places.{
+  PlacesControllers,
+  PlaceService,
+  PostgresPlaceRepository,
+  PostgresPlaceSourceReferrer,
+  Referrers
+}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.personal.{
   BookmarkService,
@@ -196,7 +202,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       places = PlaceService(
                         opened.transactor,
                         PostgresPlaceRepository(),
-                        PlaceService.Site(modernFrom = placesConf.modernFrom)
+                        PlaceService.Site(modernFrom = placesConf.modernFrom),
+                        referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
                       ),
                       placesLimits = PlacesControllers.Limits(
                         search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
