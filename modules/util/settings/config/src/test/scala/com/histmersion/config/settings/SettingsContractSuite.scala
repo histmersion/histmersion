@@ -25,6 +25,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.periods.max-year",
     "histmersion.basemap.fetch-hosts",
     "histmersion.http.user-agent",
+    "histmersion.http.stream-chunk-bytes",
+    "histmersion.http.stream-head-bytes",
     "histmersion.http.connect-timeout-seconds",
     "histmersion.http.read-timeout-seconds",
     "histmersion.plugin-host.call-seconds",

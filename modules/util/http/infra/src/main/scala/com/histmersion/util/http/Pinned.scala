@@ -4,17 +4,52 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Content
+import com.histmersion.util.storage.{Content, Files}
 import java.io.{BufferedInputStream, ByteArrayOutputStream, EOFException, InputStream}
 import java.lang.Long as JavaLong
 import java.net.{InetAddress, InetSocketAddress, ProtocolException, Socket, URI, URISyntaxException}
 import java.nio.charset.StandardCharsets
 import java.util.{List as JavaList, Locale}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import javax.net.ssl.{SNIHostName, SSLException, SSLSocket, SSLSocketFactory}
 import scala.annotation.tailrec
 import scala.util.Using
 
 final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
+  def stream(
+      request: Request,
+      at: Address,
+      largest: Response.Largest,
+      consumer: Response.Consumer^
+  ): Either[Problems, Unit] =
+    Pinned.Target.of(request.url).flatMap(target => Pinned.head(request, target, client).map(target -> _)) match
+      case None                 => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
+      case Some((target, head)) =>
+        try
+          Using.resource(Socket()) { plain =>
+            plain.connect(
+              InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
+              Pinned.millis(client.connectTimeout)
+            )
+            plain.setSoTimeout(Pinned.millis(client.readTimeout))
+            def receive(socket: Socket): Either[Problems, Unit] =
+              val output = socket.getOutputStream
+              output.write(head)
+              request.body.foreach(content => output.write(Array.from(content.toBytes)))
+              output.flush()
+              Pinned.streamAnswer(
+                BufferedInputStream(socket.getInputStream),
+                request,
+                largest,
+                client.streaming,
+                consumer
+              )
+            target.transport match
+              case Url.Transport.Http  => receive(plain)
+              case Url.Transport.Https => Using.resource(secured(plain, target))(receive)
+          }
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, fault)))
+
   def exchange(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
     Pinned.Target.of(request.url).flatMap(target => Pinned.head(request, target, client).map(target -> _)) match
       case None                 => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url)))
@@ -48,6 +83,76 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
         throw SSLException("the TLS socket factory answered a plain socket")
 
 object Pinned:
+  private enum Framing derives CanEqual:
+    case Sized, Chunked, Closed
+
+  private[http] def streamAnswer(
+      input: InputStream,
+      request: Request,
+      largest: Response.Largest,
+      streaming: Client.Streaming,
+      consumer: Response.Consumer^
+  ): Either[Problems, Unit] =
+    val oversized = NonEmptyVector.one(HttpProblem.Oversized(request.url))
+    finalHead(input, streaming.headBytes.count).toRight(oversized).flatMap { (status, headers) =>
+      val bodiless = request.method == Method.Head || status == Status(204) || status == Status(304) ||
+        status.family == Status.Family.Informational
+      val codings = field(headers, "Transfer-Encoding").flatMap(_.split(',')).map(_.trim.toLowerCase(Locale.ROOT))
+      val lengths = field(headers, "Content-Length").distinct
+      val (framing, count) =
+        if bodiless then (Framing.Sized, 0L)
+        else if codings.lastOption.contains("chunked") then (Framing.Chunked, 0L)
+        else if codings.nonEmpty || lengths.isEmpty then (Framing.Closed, 0L)
+        else if lengths.size == 1 then (Framing.Sized, length(lengths.head))
+        else throw ProtocolException("the answer names two lengths")
+      if count > largest.streamBytes then Left(oversized)
+      else
+        val remaining = AtomicLong(count)
+        val budget = AtomicLong(largest.streamBytes)
+        val ended = AtomicBoolean(false)
+        val suffix = AtomicBoolean(false)
+        val chunks = new Files.Chunks:
+          def next(): Either[Problems, Option[Content]] =
+            if ended.get() then Right(None)
+            else
+              if framing == Framing.Chunked && remaining.get() == 0L then
+                if suffix.getAndSet(false) then
+                  line(input, ByteArrayOutputStream(), streaming.headBytes.count) match
+                    case Some(("", _)) => ()
+                    case _             => throw ProtocolException("a chunk runs past its size")
+                val size =
+                  line(input, ByteArrayOutputStream(), streaming.headBytes.count).map((text, _) => chunkSize(text))
+                size match
+                  case None     => throw ProtocolException("the chunk head is too large")
+                  case Some(0L) =>
+                    if lines(input, Vector.empty, streaming.headBytes.count).isEmpty then
+                      throw ProtocolException("the trailers are too large")
+                    ended.set(true)
+                  case Some(value) =>
+                    remaining.set(value)
+                    suffix.set(true)
+              if ended.get() then Right(None)
+              else if framing != Framing.Closed && remaining.get() > budget.get() then Left(oversized)
+              else if framing != Framing.Closed && remaining.get() == 0L then
+                ended.set(true)
+                Right(None)
+              else
+                val limit = if framing == Framing.Closed then
+                  (budget.get().min(streaming.chunkBytes.count.toLong - 1L) + 1L).toInt
+                else remaining.get().min(streaming.chunkBytes.count.toLong).toInt
+                val bytes = input.readNBytes(limit)
+                if bytes.length.toLong > budget.get() then Left(oversized)
+                else if bytes.length < limit && framing != Framing.Closed then
+                  throw EOFException("the answer ended before its length")
+                else
+                  val _ = budget.addAndGet(-bytes.length.toLong)
+                  if framing != Framing.Closed then
+                    val _ = remaining.addAndGet(-bytes.length.toLong)
+                  if bytes.isEmpty then ended.set(true)
+                  Right(Option.when(bytes.nonEmpty)(Content.of(IArray.unsafeFromArray(bytes))))
+        consumer.consume(Response(status, headers, Content.utf8("")), chunks)
+    }
+
   final private case class Target(
       transport: Url.Transport,
       host: String,

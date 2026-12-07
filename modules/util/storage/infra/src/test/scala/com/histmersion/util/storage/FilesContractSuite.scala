@@ -116,3 +116,23 @@ abstract class FilesContractSuite(twin: String) extends FunSuite:
         Left(NonEmptyVector.one(StorageProblem.InvalidRange(store.location, key)))
     assertEquals(problemOf(store.writeChunks(key, chunks)), Some(StorageProblem.InvalidRange(store.location, key)))
     assertEquals(store.read(key).map(_.text), Right("previous"))
+
+  test(s"$twin: a failed streaming producer leaves the previous file intact"):
+    val store = files()
+    val key = Key("streamed.bin")
+    assertEquals(store.write(key, Content.utf8("before")), Right(()))
+    val failure = NonEmptyVector.one(StorageProblem.InvalidRange(store.location, key))
+    val producer = new Files.Producer:
+      def produce(writer: Files.Writer^): Either[Problems, Unit] =
+        writer.append(Content.utf8("partial")).flatMap(_ => Left(failure))
+    assertEquals(store.writeStreaming(key, producer), Left(failure))
+    assertEquals(store.read(key).map(_.text), Right("before"))
+    assertEquals(store.list(Key.Root), Right(Vector(key)))
+
+  test(s"$twin: a streaming producer publishes all chunks together"):
+    val store = files()
+    val producer = new Files.Producer:
+      def produce(writer: Files.Writer^): Either[Problems, Unit] =
+        writer.append(Content.utf8("one")).flatMap(_ => writer.append(Content.utf8("two")))
+    assertEquals(store.writeStreaming(Key("streamed.bin"), producer), Right(()))
+    assertEquals(store.read(Key("streamed.bin")).map(_.text), Right("onetwo"))

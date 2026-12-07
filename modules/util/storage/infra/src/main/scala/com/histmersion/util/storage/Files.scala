@@ -9,7 +9,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
-import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.{BasicFileAttributes, FileTime}
+import java.time.Instant
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 import scala.jdk.CollectionConverters.*
 import scala.caps.SharedCapability
@@ -20,9 +21,11 @@ sealed trait Files extends Io:
   def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A]
   def read(key: Key): Either[Problems, Content]
   def readable(key: Key): Either[Problems, Unit]
+  def touch(key: Key, at: Instant): Either[Problems, Unit]
   def stat(key: Key): Either[Problems, Option[Files.Stat]]
   def readRange(key: Key, offset: Files.Offset, count: Files.Count): Either[Problems, Content]
   def writeChunks(key: Key, chunks: Files.Chunks^): Either[Problems, Unit]
+  def writeStreaming(key: Key, producer: Files.Producer^): Either[Problems, Unit]
   def write(key: Key, content: Content): Either[Problems, Unit]
   def append(key: Key, content: Content): Either[Problems, Unit]
   def executable(key: Key): Boolean
@@ -35,10 +38,20 @@ sealed trait Files extends Io:
   def temporary[A](work: Files^ ?=> A): Either[Problems, A]
 
 object Files:
+  trait Writer extends SharedCapability:
+    def append(content: Content): Either[Problems, Unit]
+
+  trait Producer extends SharedCapability:
+    def produce(writer: Writer^): Either[Problems, Unit]
+
   trait Chunks extends SharedCapability:
     def next(): Either[Problems, Option[Content]]
 
-  final case class Stat(size: Count, version: Version) derives CanEqual
+  final case class Stat(size: Count, version: Version, modified: Modified) derives CanEqual
+
+  type Modified = Modified.T
+  object Modified extends Newtype[Long, Pure]:
+    private[storage] def of(raw: Long): Modified = carry(raw)
 
   type Offset = Offset.T
   object Offset extends Newtype[Long, Pure]:
@@ -113,6 +126,10 @@ object Files:
           Right(())
         finally input.close()
 
+    def touch(key: Key, at: Instant): Either[Problems, Unit] = guarded(key):
+      val _ = Disk.setLastModifiedTime(this.at(key), FileTime.from(at))
+      Right(())
+
     def stat(key: Key): Either[Problems, Option[Stat]] = guarded(key):
       val path = at(key)
       if !Disk.exists(path) then Right(None)
@@ -126,7 +143,8 @@ object Files:
                 Count.of(attributes.size()),
                 Version.of(
                   s"${attributes.size().toString}:${attributes.lastModifiedTime().toString}:${Option(attributes.fileKey()).fold("")(_.toString)}"
-                )
+                ),
+                Modified.of(attributes.lastModifiedTime().toMillis)
               )
             )
           )
@@ -170,6 +188,26 @@ object Files:
                 case Right(None)          => finished = true
                 case Right(Some(content)) => output.write(Array.from(content.toBytes))
             result
+          finally output.close()
+          result.map { _ =>
+            val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+          }
+        finally
+          val _ = Disk.deleteIfExists(staged)
+
+    def writeStreaming(key: Key, producer: Producer^): Either[Problems, Unit] = guarded(key):
+      val path = at(key)
+      if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
+      else
+        val parent = Disk.createDirectories(path.getParent)
+        val staged = Disk.createTempFile(parent, ".write-", ".tmp")
+        try
+          val output = Disk.newOutputStream(staged)
+          val writer = new Writer:
+            def append(content: Content): Either[Problems, Unit] = guarded(key):
+              output.write(Array.from(content.toBytes))
+              Right(())
+          val result = try producer.produce(writer)
           finally output.close()
           result.map { _ =>
             val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -270,6 +308,13 @@ object Files:
 
     def readable(key: Key): Either[Problems, Unit] = read(key).map(_ => ())
 
+    def touch(key: Key, at: Instant): Either[Problems, Unit] =
+      val _ = at
+      val current = entries.get.get(this.at(key))
+      current match
+        case None        => refused(StorageProblem.Missing(location, key))
+        case Some(entry) => write(key, entry.content)
+
     def stat(key: Key): Either[Problems, Option[Stat]] =
       if isDirectory(key) then refused(StorageProblem.NotAFile(location, key))
       else
@@ -279,7 +324,8 @@ object Files:
             .map(entry =>
               Stat(
                 Count.of(entry.content.size),
-                Version.of(entry.revision.toString)
+                Version.of(entry.revision.toString),
+                Modified.of(entry.revision)
               )
             )
         )
@@ -303,6 +349,14 @@ object Files:
           case Right(None)       => finished = true
           case Right(Some(next)) => content = content ++ next.toBytes.toVector
       result.flatMap(_ => write(key, Content.ofVector(content)))
+
+    def writeStreaming(key: Key, producer: Producer^): Either[Problems, Unit] =
+      val content = AtomicReference(Vector.empty[Byte])
+      val writer = new Writer:
+        def append(next: Content): Either[Problems, Unit] =
+          val _ = content.updateAndGet(_ ++ next.toBytes.toVector)
+          Right(())
+      producer.produce(writer).flatMap(_ => write(key, Content.ofVector(content.get())))
 
     def write(key: Key, content: Content): Either[Problems, Unit] =
       if key.isRoot || isDirectory(key) then refused(StorageProblem.NotAFile(location, key))

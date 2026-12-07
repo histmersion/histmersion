@@ -8,10 +8,17 @@ import org.ekrich.config.Config
 final case class HttpConfig(
     userAgent: Client.Agent,
     connectTimeoutSeconds: Client.Seconds,
-    readTimeoutSeconds: Client.Seconds
+    readTimeoutSeconds: Client.Seconds,
+    streamChunkBytes: Client.ChunkBytes,
+    streamHeadBytes: Client.HeadBytes
 ) derives ConfigReader:
   def client: Client =
-    Client(agent = userAgent, connectTimeout = connectTimeoutSeconds, readTimeout = readTimeoutSeconds)
+    Client(
+      agent = userAgent,
+      connectTimeout = connectTimeoutSeconds,
+      readTimeout = readTimeoutSeconds,
+      streaming = Client.Streaming(streamChunkBytes, streamHeadBytes)
+    )
 
 object HttpConfig:
   final case class Root(histmersion: Block) derives ConfigReader

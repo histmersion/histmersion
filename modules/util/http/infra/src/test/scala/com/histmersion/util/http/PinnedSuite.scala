@@ -1,8 +1,10 @@
 package com.histmersion.util.http
 
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.storage.{Content, Files}
+import java.util.concurrent.atomic.AtomicLong
 import com.sun.net.httpserver.{HttpExchange, HttpsConfigurator, HttpServer, HttpsExchange, HttpsServer}
-import java.io.{ByteArrayInputStream, EOFException, IOException}
+import java.io.{ByteArrayInputStream, ByteArrayOutputStream, EOFException, IOException}
 import java.net.{InetAddress, InetSocketAddress, ProtocolException}
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
@@ -12,7 +14,12 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
 final class PinnedSuite extends FunSuite:
-  private val client = Client(Client.Agent("histmersion-test"), Client.Seconds(5L), Client.Seconds(5L))
+  private val client = Client(
+    Client.Agent("histmersion-test"),
+    Client.Seconds(5L),
+    Client.Seconds(5L),
+    Client.Streaming(Client.ChunkBytes(65536), Client.HeadBytes(65536L))
+  )
   private val loopback = Address.of(Vector[Byte](127, 0, 0, 1))
   private val storeSecret = "changeit".toCharArray
 
@@ -177,3 +184,63 @@ final class PinnedSuite extends FunSuite:
     val _ = intercept[EOFException](read("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nab"))
     val _ = intercept[EOFException](read("HTTP/1.1 200 OK\r\n"))
     assertEquals(read("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nab").map(_.body.text), Some("ab"))
+
+  plain.test("streaming delivers a body in configured chunks and leaves no body in the head"): port =>
+    val bytes = AtomicLong(0L)
+    val biggest = AtomicLong(0L)
+    val consumer = new Response.Consumer:
+      def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit] =
+        assertEquals(head.body.size, 0L)
+        var result: Either[Problems, Unit] = Right(())
+        var ended = false
+        while !ended && result.isRight do
+          chunks.next() match
+            case Left(problems)       => result = Left(problems)
+            case Right(None)          => ended = true
+            case Right(Some(content)) =>
+              val _ = bytes.addAndGet(content.size)
+              val _ = biggest.updateAndGet(_.max(content.size))
+        result
+    val small = Client(
+      client.agent,
+      client.connectTimeout,
+      client.readTimeout,
+      Client.Streaming(Client.ChunkBytes(17), Client.HeadBytes(4096L))
+    )
+    val result = Http.open(small)(
+      summon[Http].stream(
+        Request.get(Url.of(s"http://pinned.zq.example:${port.toString}/sized")),
+        loopback,
+        Response.Largest(2000L),
+        consumer
+      )
+    )
+    assertEquals(result, Right(()))
+    assertEquals(bytes.get(), 2000L)
+    assertEquals(biggest.get(), 17L)
+
+  test("streaming decodes HTTP chunks and trailers with bounded reads"):
+    val content = ByteArrayOutputStream()
+    val consumer = new Response.Consumer:
+      def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit] =
+        assertEquals(head.status, Status(200))
+        var result: Either[Problems, Unit] = Right(())
+        var ended = false
+        while !ended && result.isRight do
+          chunks.next() match
+            case Left(problems)    => result = Left(problems)
+            case Right(None)       => ended = true
+            case Right(Some(part)) => content.write(Array.from(part.toBytes))
+        result
+    val request = Request.get(Url("https://stream.test/archive"))
+    val wire =
+      "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n3;foo=bar\r\nabc\r\n3\r\ndef\r\n0\r\nX-End: yes\r\n\r\n"
+    val result = Pinned.streamAnswer(
+      ByteArrayInputStream(wire.getBytes(StandardCharsets.ISO_8859_1)),
+      request,
+      Response.Largest(6L),
+      client.streaming,
+      consumer
+    )
+    assertEquals(result, Right(()))
+    assertEquals(Content.of(IArray.unsafeFromArray(content.toByteArray)).text, "abcdef")

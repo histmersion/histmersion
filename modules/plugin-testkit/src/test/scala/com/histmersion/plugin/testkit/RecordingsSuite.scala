@@ -14,7 +14,12 @@ import munit.FunSuite
 final class RecordingsSuite extends FunSuite:
   private val entry = Url("https://zq.example/entry")
   private val other = Url("https://zq.example/other")
-  private val client = Client(Client.Agent("zq-kit"), Client.Seconds(5L), Client.Seconds(5L))
+  private val client = Client(
+    Client.Agent("zq-kit"),
+    Client.Seconds(5L),
+    Client.Seconds(5L),
+    Client.Streaming(Client.ChunkBytes(65536), Client.HeadBytes(65536L))
+  )
   private val site = PluginHarness.Site(
     environment = Map.empty,
     clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC),

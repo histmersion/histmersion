@@ -11,7 +11,12 @@ import scala.caps.SharedCapability
 final class CompositionSpikeSuite extends FunSuite:
   import CompositionSpikeSuite.*
 
-  private val client = Client(Client.Agent("spike"), Client.Seconds(1L), Client.Seconds(1L))
+  private val client = Client(
+    Client.Agent("spike"),
+    Client.Seconds(1L),
+    Client.Seconds(1L),
+    Client.Streaming(Client.ChunkBytes(65536), Client.HeadBytes(65536L))
+  )
 
   private def processes: Processes = Processes.scripted((_, _) => Right(Ran(ExitCode.Success, Content.utf8("ran"))))
 

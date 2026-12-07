@@ -2,6 +2,9 @@ package com.histmersion.util.http
 
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.storage.Content
+import com.histmersion.util.storage.Files
+import com.histmersion.domain.kernel.problem.Problems
+import scala.caps.SharedCapability
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Response(status: Status, headers: Vector[Header], body: Content):
@@ -15,6 +18,9 @@ final case class Response(status: Status, headers: Vector[Header], body: Content
     header(Header.Name("Retry-After")).flatMap(_.text.trim.toLongOption).filter(_ >= 0L).map(Response.Wait.of)
 
 object Response:
+  trait Consumer extends SharedCapability:
+    def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit]
+
   private def redirecting: Set[Status] = Set(Status(301), Status(302), Status(303), Status(307), Status(308))
 
   type Wait = Wait.T
@@ -27,3 +33,5 @@ object Response:
       private[http] def admits(size: Long): Boolean = size <= unwrap(largest)
 
       private[http] def bytes: Long = unwrap(largest).max(0L).min(Int.MaxValue.toLong - 1L)
+
+      private[http] def streamBytes: Long = unwrap(largest).max(0L)

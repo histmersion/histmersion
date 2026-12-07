@@ -10,7 +10,12 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import munit.FunSuite
 
 final class HttpSuite extends FunSuite:
-  private val client = Client(Client.Agent("histmersion-test"), Client.Seconds(5L), Client.Seconds(5L))
+  private val client = Client(
+    Client.Agent("histmersion-test"),
+    Client.Seconds(5L),
+    Client.Seconds(5L),
+    Client.Streaming(Client.ChunkBytes(65536), Client.HeadBytes(65536L))
+  )
 
   private val server = FunFixture[Url](
     setup = _ =>

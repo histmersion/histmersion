@@ -6,8 +6,12 @@ import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.kernel.boundary.http.SecretHeader
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Content
-import java.net.{InetAddress, SocketTimeoutException}
-import java.net.http.{HttpClient, HttpTimeoutException}
+import java.net.SocketTimeoutException
+import java.net.http.HttpTimeoutException
+import com.histmersion.util.storage.Files
+import java.util.concurrent.atomic.AtomicReference
+import java.net.InetAddress
+import java.net.http.HttpClient
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.{SSLContext, SSLSocketFactory}
@@ -19,6 +23,12 @@ import sttp.model.{Header as WireHeader, HttpVersion, Method as WireMethod, Uri}
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]
   def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response]
+  def stream(
+      request: Request,
+      at: Address,
+      largest: Response.Largest,
+      consumer: Response.Consumer^
+  ): Either[Problems, Unit]
   def addresses(host: Url.Host): Either[Problems, Vector[Address]]
 
 object Http:
@@ -69,6 +79,14 @@ object Http:
 
     def download(request: Request, at: Address, largest: Response.Largest): Either[Problems, Response] =
       pinned.exchange(request, at, largest)
+
+    def stream(
+        request: Request,
+        at: Address,
+        largest: Response.Largest,
+        consumer: Response.Consumer^
+    ): Either[Problems, Unit] =
+      pinned.stream(request, at, largest, consumer)
 
     def addresses(host: Url.Host): Either[Problems, Vector[Address]] =
       try
@@ -127,3 +145,17 @@ object Http:
       )
 
     def addresses(host: Url.Host): Either[Problems, Vector[Address]] = resolve(host)
+
+    def stream(
+        request: Request,
+        at: Address,
+        largest: Response.Largest,
+        consumer: Response.Consumer^
+    ): Either[Problems, Unit] =
+      download(request, at, largest).flatMap { response =>
+        val remaining = AtomicReference[Option[Content]](Some(response.body))
+        val chunks = new Files.Chunks:
+          def next(): Either[Problems, Option[Content]] =
+            Right(remaining.getAndSet(None))
+        consumer.consume(Response(response.status, response.headers, Content.utf8("")), chunks)
+      }
