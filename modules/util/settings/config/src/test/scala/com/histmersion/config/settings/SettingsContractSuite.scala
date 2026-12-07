@@ -17,6 +17,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.people.roles.anonymous",
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
+    "histmersion.basemap.fetch-hosts",
     "histmersion.http.user-agent",
     "histmersion.http.connect-timeout-seconds",
     "histmersion.http.read-timeout-seconds",
