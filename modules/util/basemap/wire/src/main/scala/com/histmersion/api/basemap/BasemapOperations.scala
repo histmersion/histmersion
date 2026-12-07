@@ -24,7 +24,8 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import java.util.Locale
 import sttp.model.{HeaderNames, StatusCode}
 import sttp.tapir.CodecFormat
-import sttp.tapir.{header, path, query, Codec}
+import sttp.tapir.{byteBufferBody, header, path, query, Codec}
+import java.nio.ByteBuffer
 
 sealed trait BasemapOperations[I, O]
 
@@ -40,7 +41,7 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
       extends BasemapOperations[
         (Basemap.LayerWire, Basemap.Zoom, Basemap.Tile.Column, Basemap.Tile.Row),
         (
-            Array[Byte],
+            ByteBuffer,
             Basemap.Tile.ContentType,
             Option[Basemap.Tile.ContentEncoding],
             Basemap.Tile.CacheControl,
@@ -102,7 +103,7 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
       Markdown.lines(
         Vector(
           s"tile ${asked._1.shown}/${asked._2.shown}/${asked._3.shown}/${asked._4.shown}: " +
-            s"${answer._1.length} bytes, ${answer._2.shown}, status ${answer._5.code.toString}"
+            s"${answer._1.remaining().toString} bytes, ${answer._2.shown}, status ${answer._5.code.toString}"
         )
       )
 
@@ -180,7 +181,7 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
             Input.capture(path[Basemap.Tile.Row]("y"))
           ),
           Output.quintuple(
-            Output.bytes,
+            Output.binary(byteBufferBody),
             Output.header(header[Basemap.Tile.ContentType](HeaderNames.ContentType)),
             Output.header(header[Option[Basemap.Tile.ContentEncoding]](HeaderNames.ContentEncoding)),
             Output.header(header[Basemap.Tile.CacheControl](HeaderNames.CacheControl)),

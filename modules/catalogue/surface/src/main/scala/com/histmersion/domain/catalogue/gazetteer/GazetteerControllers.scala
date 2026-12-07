@@ -165,6 +165,7 @@ final class GazetteerControllers(
   ): Either[Problems, JobInfo] =
     val detail = JobDetail(
       about = about.map(value => JobDetail.About.lift.carried(RawText.lifted(value))),
+      basemap = None,
       eventImport = None,
       eventRederive = None,
       events = None,

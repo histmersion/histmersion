@@ -42,6 +42,7 @@ object JobInfo:
     val PlacesFetch: Kind = Kind("places-fetch")
     val PlacesHierarchy: Kind = Kind("places-hierarchy")
     val SiteTypes: Kind = Kind("site-types")
+    val BasemapFetch: Kind = Kind("basemap-fetch")
 
   type Status = Status.T
   object Status extends Newtype[String, Pure]:

@@ -1,0 +1,319 @@
+package com.histmersion.util.basemap
+
+import com.histmersion.api.basemap.{Basemap as WireBasemap, BasemapOperations}
+import com.histmersion.api.jobs.JobInfo
+import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.operations.grant.{Authorizer, Grant}
+import com.histmersion.util.basemap.handlers.BasemapHandlers
+import com.histmersion.util.http.Url
+import com.histmersion.util.identity.Ids
+import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.jobs.verified.Stage
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.storage.Key
+import java.nio.ByteBuffer
+import java.security.SecureRandom
+import java.time.{Clock, Instant, ZoneOffset}
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
+import munit.FunSuite
+
+final class BasemapControllersSuite extends FunSuite:
+  private val clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
+
+  private val everyone = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] =
+      Set(Grant.InstanceRead.name, Grant.SettingsWrite.name)
+
+  private val authorizer = Authorizer(everyone)
+
+  private val archive: Vector[Byte] =
+    val tile00 = Vector[Byte](1, 2, 3, 4)
+    val tile10 = Vector[Byte](5, 6, 7)
+    val data = tile00 ++ tile10
+    val entries = Vector(
+      PmTiles.Entry(
+        tileId = PmTiles.tileId(PmTiles.Zoom.lifted(0), PmTiles.TileColumn.lifted(0L), PmTiles.TileRow.lifted(0L)),
+        offset = PmTiles.ByteOffset.lifted(0L),
+        length = PmTiles.Entry.Length.lifted(tile00.length),
+        runLength = PmTiles.Entry.RunLength.lifted(1)
+      ),
+      PmTiles.Entry(
+        tileId = PmTiles.tileId(PmTiles.Zoom.lifted(1), PmTiles.TileColumn.lifted(1L), PmTiles.TileRow.lifted(0L)),
+        offset = PmTiles.ByteOffset.lifted(tile00.length.toLong),
+        length = PmTiles.Entry.Length.lifted(tile10.length),
+        runLength = PmTiles.Entry.RunLength.lifted(1)
+      )
+    )
+    val root = PmTiles.gzip(PmTiles.encodeDirectory(entries))
+    val header = PmTiles.Header(
+      rootOffset = PmTiles.ByteOffset.lifted(127L),
+      rootLength = PmTiles.ByteCount.lifted(root.length.toLong),
+      metadataOffset = PmTiles.ByteOffset.lifted(0L),
+      metadataLength = PmTiles.ByteCount.lifted(0L),
+      leafOffset = PmTiles.ByteOffset.lifted(0L),
+      leafLength = PmTiles.ByteCount.lifted(0L),
+      dataOffset = PmTiles.ByteOffset.lifted((127L + root.length).toLong),
+      dataLength = PmTiles.ByteCount.lifted(data.length.toLong),
+      addressedTiles = PmTiles.Header.AddressedTiles.lifted(2L),
+      tileEntries = PmTiles.Header.TileEntries.lifted(2L),
+      tileContents = PmTiles.Header.TileContents.lifted(2L),
+      clustered = PmTiles.Header.Clustered.Unclustered,
+      internalCompression = PmTiles.Compression.Gzip,
+      tileCompression = PmTiles.Compression.Gzip,
+      tileType = PmTiles.TileType.Mvt,
+      minZoom = PmTiles.Zoom.lifted(0),
+      maxZoom = PmTiles.Zoom.lifted(1),
+      minLon = PmTiles.Header.E7.lifted(-180.0),
+      minLat = PmTiles.Header.E7.lifted(-85.0),
+      maxLon = PmTiles.Header.E7.lifted(180.0),
+      maxLat = PmTiles.Header.E7.lifted(85.0),
+      centerZoom = PmTiles.Zoom.lifted(0),
+      centerLon = PmTiles.Header.E7.lifted(0.0),
+      centerLat = PmTiles.Header.E7.lifted(0.0)
+    )
+    PmTiles.encodeHeader(header) ++ root ++ data
+
+  private def site: BasemapService.Site = BasemapService.Site(
+    dir = Basemap.Status.Dir.lifted("Basemap"),
+    bbox = Basemap.Status.Bbox.lifted("world"),
+    fetchCommand = Basemap.Status.FetchCommand.lifted("histmersion basemap fetch"),
+    mapMaxZoom = Basemap.Status.MapMaxZoom.lifted(16),
+    tileCacheSeconds = BasemapService.TileCacheSeconds.lifted(86400),
+    sources = Vector(
+      BasemapService.LayerSource(
+        layer = Basemap.Layer.Vector,
+        url = Url("https://pmtiles.test/vector.pmtiles"),
+        attribution = Basemap.Text.lifted("test attribution")
+      )
+    )
+  )
+
+  final class FakeStore extends BasemapStore:
+    private val files: AtomicReference[Map[Basemap.Layer, Vector[Byte]]] = AtomicReference(Map.empty)
+    def where: BasemapStore.Where = BasemapStore.Where.lifted("Basemap")
+    def keyOf(layer: Basemap.Layer): Key = Key.lift.parsed(layer.file).getOrElse(Key.Root)
+    def list: Either[Problems, Vector[Key]] = Right(files.get().keys.toVector.map(keyOf))
+    def read(layer: Basemap.Layer): Either[Problems, Option[Vector[Byte]]] = Right(files.get().get(layer))
+    def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit] =
+      val _ = files.updateAndGet(current => current.updated(layer, bytes))
+      Right(())
+    def delete(layer: Basemap.Layer): Either[Problems, BasemapStore.Bytes] =
+      val size = files.get().get(layer).fold(0L)(_.length.toLong)
+      val _ = files.updateAndGet(current => current.removed(layer))
+      Right(BasemapStore.Bytes.lifted(size))
+    def open(layer: Basemap.Layer): Either[Problems, Option[PmTiles.File]] =
+      read(layer).flatMap {
+        case None        => Right(None)
+        case Some(bytes) =>
+          PmTiles.File.open(bytes).map(Some(_)).left.map(problem => NonEmptyVector.one(problem))
+      }
+
+  final class FakeFetch(jobs: JobService) extends Basemap.Fetch:
+    private val calls: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
+    private val cancelRef: AtomicReference[Option[Id[Job]]] = AtomicReference(None)
+    def cancelWith(job: Id[Job]): Unit = { val _ = cancelRef.set(Some(job)) }
+    def calledLayers: Vector[String] = calls.get()
+    def fetch(source: BasemapService.LayerSource): Either[Problems, Vector[Byte]] =
+      val _ = calls.updateAndGet(current => current :+ Basemap.Layer.Wire.rawOf(source.layer.wire))
+      cancelRef.get().foreach { job =>
+        val _ = jobs.transition(job = job, expected = Stage.Running, to = Stage.Cancelled)
+      }
+      if source.layer == Basemap.Layer.Vector then Right(archive)
+      else Left(NonEmptyVector.one(Basemap.Problem.MissingSource(source.layer.wire)))
+
+  final private class Rig:
+    val store: FakeStore = new FakeStore
+    val jobs0: JobService = JobService.InMemory(
+      AtomicReference(Map.empty[Id[Job], Job]),
+      clock,
+      Ids(clock, SecureRandom())
+    )
+    val fetch: FakeFetch = new FakeFetch(jobs0)
+    val basemap: BasemapService = BasemapService(store, fetch, site)
+    val jobs: JobService = jobs0
+    val runner: BasemapJobs^{basemap} = new BasemapJobs(basemap, jobs)
+    val controllers: BasemapControllers^{basemap} = new BasemapControllers(basemap, jobs, runner, site)
+    val handlers: BasemapHandlers^{controllers} = new BasemapHandlers(controllers, authorizer)
+
+  private def bytesOf(buffer: ByteBuffer): Vector[Byte] =
+    val size = buffer.remaining()
+    Vector.tabulate(size)(_ => buffer.get())
+
+  private def layerWire(layer: Basemap.Layer): WireBasemap.LayerWire =
+    WireBasemap.LayerWire.lift.carried(layer.wire)
+
+  test("status over the handler answers unavailable with every layer absent"):
+    val rig = new Rig
+    val answer = rig.handlers.answer(BasemapOperations.Status, (), Principal.Local)
+    assert(answer.isRight, answer)
+    val status = answer.toOption.get
+    assertEquals(status.available, WireBasemap.Status.Available.Unavailable)
+    assertEquals(status.layers.size, 4)
+    assert(status.layers.forall(_.present == WireBasemap.LayerInfo.Present.Absent))
+    assertEquals(status.dir.shown, "Basemap")
+    assertEquals(status.mapMaxZoom.shown, "16")
+
+  test("fetch refuses an unknown layer and enqueues a basemap-fetch job that the runner drains"):
+    val rig = new Rig
+    val unknown = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+    val fetched = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(fetched.isRight, fetched)
+    val job = fetched.toOption.get
+    assertEquals(job.kind.shown, "basemap-fetch")
+    assertEquals(job.status.shown, "queued")
+    assertEquals(job.detail.flatMap(_.basemap).isDefined, true)
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
+    rig.runner.drain()
+    val after = rig.jobs.find(Id.of[Job](UUID.fromString(job.id.shown))).toOption.get
+    assertEquals(after.stage, Stage.Done)
+    assertEquals(rig.fetch.calledLayers, Vector("vector"))
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
+    val status = rig.handlers.answer(BasemapOperations.Status, (), Principal.Local).toOption.get
+    assertEquals(status.available, WireBasemap.Status.Available.Available)
+    val vector = status.layers.find(_.layer.shown == "vector").get
+    assertEquals(vector.present, WireBasemap.LayerInfo.Present.Present)
+    assertEquals(vector.bytes.shown, archive.length.toString)
+    assertEquals(vector.version.isDefined, true)
+
+  test("a second fetch while one is queued or running is refused as busy"):
+    val rig = new Rig
+    val fetched = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(fetched.isRight, fetched)
+    val busy = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(busy.left.toOption.get.head.isInstanceOf[Basemap.Problem.Busy], busy)
+    rig.runner.drain()
+    val again = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(again.isRight, again)
+
+  test("a cancelled job stops the runner between layers"):
+    val rig = new Rig
+    val fetched = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wires.lifted("all")), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    val jobId = Id.of[Job](UUID.fromString(fetched.toOption.get.id.shown))
+    rig.fetch.cancelWith(jobId)
+    rig.runner.drain()
+    val after = rig.jobs.find(jobId).toOption.get
+    assertEquals(after.stage, Stage.Cancelled)
+    assertEquals(rig.fetch.calledLayers, Vector("vector"))
+
+  test("the tile answers a stored tile with its headers, empty for a missing one, and refuses the unknown"):
+    val rig = new Rig
+    val fetched = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(fetched.isRight, fetched)
+    rig.runner.drain()
+    val found = rig.handlers.answer(
+      BasemapOperations.Tile,
+      (
+        layerWire(Basemap.Layer.Vector),
+        WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
+        WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+      ),
+      Principal.Local
+    )
+    assert(found.isRight, found)
+    val (buffer, contentType, encoding, cacheControl, code) = found.toOption.get
+    assertEquals(bytesOf(buffer), Vector[Byte](1, 2, 3, 4))
+    assertEquals(contentType.shown, "application/vnd.mapbox-vector-tile")
+    assertEquals(encoding, None)
+    assertEquals(cacheControl.shown, "public, max-age=86400")
+    assertEquals(code.code, 200)
+    val second = rig.handlers
+      .answer(
+        BasemapOperations.Tile,
+        (
+          layerWire(Basemap.Layer.Vector),
+          WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(1)),
+          WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
+          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+        ),
+        Principal.Local
+      )
+      .toOption
+      .get
+    assertEquals(bytesOf(second._1), Vector[Byte](5, 6, 7))
+    val missing = rig.handlers
+      .answer(
+        BasemapOperations.Tile,
+        (
+          layerWire(Basemap.Layer.Vector),
+          WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
+          WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
+          WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(1L))
+        ),
+        Principal.Local
+      )
+      .toOption
+      .get
+    assertEquals(missing._1.remaining(), 0)
+    assertEquals(missing._5.code, 204)
+    val unknown = rig.handlers.answer(
+      BasemapOperations.Tile,
+      (
+        WireBasemap.LayerWire.lift.carried(Basemap.Layer.Wire.lifted("nope")),
+        WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
+        WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+      ),
+      Principal.Local
+    )
+    assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+    val undownloaded = rig.handlers.answer(
+      BasemapOperations.Tile,
+      (
+        layerWire(Basemap.Layer.Terrain),
+        WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
+        WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
+        WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L))
+      ),
+      Principal.Local
+    )
+    assert(undownloaded.left.toOption.get.head.isInstanceOf[Basemap.Problem.Undownloaded], undownloaded)
+
+  test("remove over the handler deletes the layer's file and answers the wire record"):
+    val rig = new Rig
+    val fetched = rig.handlers.answer(
+      BasemapOperations.Fetch,
+      (layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
+      Principal.Local
+    )
+    assert(fetched.isRight, fetched)
+    rig.runner.drain()
+    val removed = rig.handlers.answer(BasemapOperations.Remove, layerWire(Basemap.Layer.Vector), Principal.Local)
+    assert(removed.isRight, removed)
+    val found = removed.toOption.get
+    assertEquals(found.removed.map(_.shown), Vector("Basemap/vector.pmtiles"))
+    assertEquals(found.bytes.shown, archive.length.toString)
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))

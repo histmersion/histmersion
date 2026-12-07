@@ -187,6 +187,7 @@ object Basemap:
     type GzipEncoded = GzipEncoded.T
     object GzipEncoded extends Newtype[Boolean, Pure]:
       private[basemap] def lifted(raw: Boolean): GzipEncoded = carry(raw)
+      private[basemap] def rawOf(value: GzipEncoded): Boolean = unwrap(value)
 
     final case class Found(bytes: Vector[Byte], mime: PmTiles.TileType.Mime, gzipEncoded: GzipEncoded)
         extends TileAnswer
