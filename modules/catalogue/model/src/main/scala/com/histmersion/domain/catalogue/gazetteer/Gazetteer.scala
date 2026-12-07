@@ -66,7 +66,7 @@ object Gazetteer:
   type SourceKey = SourceInfo.Key
 
   def sourceKey(kind: Kind, dataset: Option[DatasetName] = None): SourceKey = kind match
-    case Kind.Lpf                              => SourceInfo.Key.lifted(s"lpf:${DatasetName.rawOf(dataset.getOrElse(DatasetName.lifted("")))}")
+    case Kind.Lpf => SourceInfo.Key.lifted(s"lpf:${DatasetName.rawOf(dataset.getOrElse(DatasetName.lifted("")))}")
     case Kind.Geonames | Kind.Wikidata | Kind.Tgn => SourceInfo.Key.lifted(Kind.Wire.rawOf(Kind.wireOf(kind)))
 
   type DatasetName = DatasetName.T
@@ -75,11 +75,17 @@ object Gazetteer:
     private[gazetteer] def rawOf(value: DatasetName.T): String = unwrap(value)
 
   private[gazetteer] def slug(text: String): String =
-    text.toLowerCase(Locale.ROOT).map(c => if c.isLetterOrDigit then c else '-').mkString
-      .replaceAll("-{2,}", "-").replaceAll("^-+|-+$", "")
+    text
+      .toLowerCase(Locale.ROOT)
+      .map(c => if c.isLetterOrDigit then c else '-')
+      .mkString
+      .replaceAll("-{2,}", "-")
+      .replaceAll("^-+|-+$", "")
 
   def datasetSlug(file: SourceInfo.File): DatasetName =
-    DatasetName.lifted(slug(SourceInfo.File.rawOf(file).replaceAll("(?i)\\.(jsonld|json|geojson|ndjson|jsonl|tsv)(\\.gz)?$", "")))
+    DatasetName.lifted(
+      slug(SourceInfo.File.rawOf(file).replaceAll("(?i)\\.(jsonld|json|geojson|ndjson|jsonl|tsv)(\\.gz)?$", ""))
+    )
 
   final case class Manifest(extracts: Vector[Extract])
 
@@ -212,7 +218,7 @@ object Gazetteer:
     private[gazetteer] def rawOf(value: Rank.T): Int = unwrap(value)
 
   def rank(m: Match): Rank = m.importSource match
-    case None                                 => Rank.lifted(0)
+    case None                                      => Rank.lifted(0)
     case Some(source) if source.startsWith("lpf:") => Rank.lifted(1)
     case Some(source) if source == "wikidata"      => Rank.lifted(2)
     case Some(source) if source == "tgn"           => Rank.lifted(3)
@@ -250,7 +256,11 @@ object Gazetteer:
     (span.start, span.end) match
       case (None, Some(end)) if unknownWhenSilent(sourceKey) =>
         Validity(
-          from = YearLong.year(YearLong.rawOf(end) - (if WindowYears.rawOf(windowYears) > 0 then WindowYears.rawOf(windowYears).toLong else 0L)).orElse(Some(end)),
+          from = YearLong
+            .year(YearLong.rawOf(end) - (if WindowYears.rawOf(windowYears) > 0 then
+                                           WindowYears.rawOf(windowYears).toLong
+                                         else 0L))
+            .orElse(Some(end)),
           to = Some(end),
           startUnknown = Place.StartUnknown.lifted(raw = true)
         )
@@ -276,10 +286,15 @@ object Gazetteer:
       val upper = GazGeometry.Wkt.Text.rawOf(t).trim.toUpperCase(Locale.ROOT).replaceFirst("^SRID=\\d+;", "")
       upper.startsWith("POINT") || upper.startsWith("MULTIPOINT")
     case Some(GazGeometry.GeoJson(t)) =>
-      GazGeometry.GeoJson.Text.rawOf(t).contains("\"type\":\"Point\"") || GazGeometry.GeoJson.Text.rawOf(t).contains("\"type\":\"MultiPoint\"")
+      GazGeometry.GeoJson.Text.rawOf(t).contains("\"type\":\"Point\"") || GazGeometry.GeoJson.Text
+        .rawOf(t)
+        .contains("\"type\":\"MultiPoint\"")
 
   private[gazetteer] def dropsPointArea(source: SourceKey, record: GazRecord, kinds: Set[PointAreaKinds]): Boolean =
-    PointAreaSources.exists(_ == source) && kinds.map(PointAreaKinds.rawOf).contains(GazRecord.Kind.rawOf(record.kind)) && pointOnly(record.geometry)
+    PointAreaSources
+      .exists(_ == source) && kinds.map(PointAreaKinds.rawOf).contains(GazRecord.Kind.rawOf(record.kind)) && pointOnly(
+      record.geometry
+    )
 
   def inDataset(record: GazRecord, dataset: LpfDataset): GazRecord =
     if record.span.start.isEmpty && record.span.end.isEmpty && (dataset.span.start.isDefined || dataset.span.end.isDefined)
@@ -287,32 +302,49 @@ object Gazetteer:
     else record
 
   def mergeNames(names: Vector[GazName]): Vector[GazName] =
-    names
+    val trimmed: Vector[GazName] = names
       .map(n =>
-        n.modify(_.name).setTo(GazName.Name.lifted(GazName.Name.rawOf(n.name).trim))
-          .modify(_.lang).setTo(GazName.Lang.lifted(GazName.Lang.rawOf(n.lang).trim.toLowerCase(Locale.ROOT)))
+        n.modify(_.name)
+          .setTo(GazName.Name.lifted(GazName.Name.rawOf(n.name).trim))
+          .modify(_.lang)
+          .setTo(GazName.Lang.lifted(GazName.Lang.rawOf(n.lang).trim.toLowerCase(Locale.ROOT)))
       )
       .filter(n => GazName.Name.rawOf(n.name).nonEmpty)
-      .groupBy(n => (GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang)))
-      .toVector
-      .map { case ((name, lang), group) =>
+    val grouped: Map[(String, String), Vector[GazName]] =
+      trimmed.groupBy(n => (GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang)))
+    val merged: Vector[GazName] = grouped
+      .map((key: (String, String), group: Vector[GazName]) =>
+        val name: String = key._1
+        val lang: String = key._2
         val dated = group.filterNot(n => n.span.start.isEmpty && n.span.end.isEmpty)
         val span =
           if dated.isEmpty then Place.Period(start = None, end = None)
           else
             Place.Period(
-              start = if dated.forall(_.span.start.isDefined) then Some(dated.flatMap(_.span.start).minBy(YearLong.rawOf)) else None,
-              end = if dated.forall(_.span.end.isDefined) then Some(dated.flatMap(_.span.end).maxBy(YearLong.rawOf)) else None
+              start =
+                if dated.forall(_.span.start.isDefined) then Some(dated.flatMap(_.span.start).minBy(YearLong.rawOf))
+                else None,
+              end = if dated.forall(_.span.end.isDefined) then Some(dated.flatMap(_.span.end).maxBy(YearLong.rawOf))
+              else None
             )
-        val cites = group.flatMap(_.citation).flatMap(c => GazName.Citation.rawOf(c).split("; ").toVector).map(_.trim).filter(_.nonEmpty).distinct.sorted
+        val cites = group
+          .flatMap(_.citation)
+          .flatMap(c => GazName.Citation.rawOf(c).split("; ").toVector)
+          .map(_.trim)
+          .filter(_.nonEmpty)
+          .distinct
+          .sorted
         GazName(
           GazName.Name.lifted(name),
           GazName.Lang.lifted(lang),
           span,
           Option.when(cites.nonEmpty)(GazName.Citation.lifted(cites.mkString("; ")))
         )
-      }
-      .sortBy(n => (GazName.Name.rawOf(n.name).toLowerCase(Locale.ROOT), GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang)))
+      )
+      .toVector
+    merged.sortBy(n =>
+      (GazName.Name.rawOf(n.name).toLowerCase(Locale.ROOT), GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang))
+    )
 
   def placeIdFor(own: Option[ExternalId], ref: GazRecord.Ref, dataset: DatasetName): Place.Id =
     own
@@ -320,7 +352,8 @@ object Gazetteer:
       .getOrElse {
         val raw = Gazetteer.GazRecord.Ref.rawOf(ref)
         val tail = slug(raw.split("[/#=]").filter(_.trim.nonEmpty).lastOption.getOrElse(raw))
-        Place.Id.lifted(s"lpf_${DatasetName.rawOf(dataset)}_${if tail.nonEmpty then tail.take(64) else "x" + Integer.toHexString(raw.hashCode)}")
+        Place.Id.lifted(s"lpf_${DatasetName
+            .rawOf(dataset)}_${if tail.nonEmpty then tail.take(64) else "x" + Integer.toHexString(raw.hashCode)}")
       }
 
   final case class GazRecord(
@@ -369,9 +402,15 @@ object Gazetteer:
       (record.own.toVector ++ record.links.map(_.id))
         .distinctBy(e => (LinkScheme.Wire.rawOf(LinkScheme.wireOf(e.scheme)), ExternalId.Id.rawOf(e.externalId)))
 
-    def placeLinks(record: GazRecord): Vector[GazLink] = record.own.toVector.map(id => GazLink(id, LinkMatch.ExactMatch)) ++ record.links
+    def placeLinks(record: GazRecord): Vector[GazLink] =
+      record.own.toVector.map(id => GazLink(id, LinkMatch.ExactMatch)) ++ record.links
 
-  final case class GazName(name: GazName.Name, lang: GazName.Lang = GazName.Lang.lifted(""), span: Place.Period = Place.Period(start = None, end = None), citation: Option[GazName.Citation] = None)
+  final case class GazName(
+      name: GazName.Name,
+      lang: GazName.Lang = GazName.Lang.lifted(""),
+      span: Place.Period = Place.Period(start = None, end = None),
+      citation: Option[GazName.Citation] = None
+  )
 
   object GazName:
     type Name = Name.T
@@ -452,11 +491,11 @@ object Gazetteer:
 
     def ofLpf(wire: Wire): Option[LinkMatch] =
       Wire.rawOf(wire).trim.toLowerCase(Locale.ROOT) match
-        case "exact_match" | "skos:exactmatch"                          => Some(ExactMatch)
-        case "close_match" | "skos:closematch"                          => Some(CloseMatch)
-        case "see_also" | "skos:related" | "rdfs:seealso"               => Some(SeeAlso)
+        case "exact_match" | "skos:exactmatch"                           => Some(ExactMatch)
+        case "close_match" | "skos:closematch"                           => Some(CloseMatch)
+        case "see_also" | "skos:related" | "rdfs:seealso"                => Some(SeeAlso)
         case "is_part_of" | "dcterms:isparttof" | "gvp:broaderpartitive" => Some(IsPartOf)
-        case _                                                          => None
+        case _                                                           => None
 
   enum LinkScheme derives CanEqual:
     case Pleiades, Wikidata, Geonames, Tgn, Whg
@@ -494,7 +533,9 @@ object Gazetteer:
       Key.lifted(s"${LinkScheme.Wire.rawOf(LinkScheme.wireOf(id.scheme))}:${Id.rawOf(id.externalId)}")
 
     def placeIdOf(id: ExternalId): Place.Id =
-      Place.Id.lifted(s"${LinkScheme.Wire.rawOf(LinkScheme.wireOf(id.scheme))}_${Id.rawOf(id.externalId).toLowerCase(Locale.ROOT)}")
+      Place.Id.lifted(
+        s"${LinkScheme.Wire.rawOf(LinkScheme.wireOf(id.scheme))}_${Id.rawOf(id.externalId).toLowerCase(Locale.ROOT)}"
+      )
 
     private val Prefixed = """^(wd|wikidata|gn|geonames|pl|pleiades|tgn|whg)\s*:\s*(\S+)$""".r
     private val WikidataUri = """^https?://(?:www\.)?wikidata\.org/(?:entity|wiki)/(Q\d+)/?$""".r
@@ -573,10 +614,16 @@ object Gazetteer:
     )
 
     private[gazetteer] def unchanged: Boolean =
-      Count.rawOf(created) == 0 && Count.rawOf(joined) == 0 && Count.rawOf(placesChanged) == 0 && Count.rawOf(namesAdded) == 0 &&
-        Count.rawOf(namesRemoved) == 0 && Count.rawOf(namesChanged) == 0 && Count.rawOf(linksAdded) == 0 && Count.rawOf(linksRemoved) == 0 &&
+      Count.rawOf(created) == 0 && Count.rawOf(joined) == 0 && Count.rawOf(placesChanged) == 0 && Count.rawOf(
+        namesAdded
+      ) == 0 &&
+        Count.rawOf(namesRemoved) == 0 && Count.rawOf(namesChanged) == 0 && Count.rawOf(linksAdded) == 0 && Count.rawOf(
+          linksRemoved
+        ) == 0 &&
         Count.rawOf(linksChanged) == 0 && Count.rawOf(placesRemoved) == 0 && Count.rawOf(descriptionsAdded) == 0 &&
-        Count.rawOf(descriptionsRemoved) == 0 && Count.rawOf(descriptionsChanged) == 0 && Count.rawOf(pointAreasSkipped) == 0
+        Count.rawOf(descriptionsRemoved) == 0 && Count.rawOf(descriptionsChanged) == 0 && Count.rawOf(
+          pointAreasSkipped
+        ) == 0
 
     def describe: Description =
       val key = SourceInfo.Key.rawOf(source)
@@ -589,7 +636,9 @@ object Gazetteer:
         s"names +${Count.rawOf(namesAdded)} −${Count.rawOf(namesRemoved)} ~${Count.rawOf(namesChanged)}",
         s"links +${Count.rawOf(linksAdded)} −${Count.rawOf(linksRemoved)}"
       ) ++
-        Option.when(Count.rawOf(pointAreasSkipped) > 0)(s"${Count.rawOf(pointAreasSkipped)} point-only region(s)/polity(ies) not kept as places") ++
+        Option.when(Count.rawOf(pointAreasSkipped) > 0)(
+          s"${Count.rawOf(pointAreasSkipped)} point-only region(s)/polity(ies) not kept as places"
+        ) ++
         Option.when(skipped.nonEmpty)(s"${skipped.size} skipped")
       Description.lifted((head +: parts).mkString(", "))
 
@@ -650,7 +699,7 @@ object Gazetteer:
       private[gazetteer] def lifted(raw: String): Name = carry(raw)
       private[gazetteer] def rawOf(value: Name.T): String = unwrap(value)
 
-    final case class Blob(bytes: Array[Byte], sha256: Extract.Sha256, size: Count)
+    final case class Blob(bytes: Vector[Byte], sha256: Extract.Sha256, size: Count)
 
     final case class DroppedFile(name: Files.Name, where: Files.Where, blob: Files.Blob)
 

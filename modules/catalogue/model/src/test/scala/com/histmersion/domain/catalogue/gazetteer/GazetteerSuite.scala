@@ -52,7 +52,9 @@ final class GazetteerSuite extends FunSuite:
     assertEquals(wd.map(_.scheme), Some(Gazetteer.LinkScheme.Wikidata))
     assertEquals(wd.map(w => Gazetteer.ExternalId.Id.rawOf(w.externalId)), Some("Q42"))
     assertEquals(
-      Gazetteer.ExternalId.parse(Gazetteer.ExternalId.Reference.lifted("https://www.geonames.org/6942148/hattusa.html")).map(_.scheme),
+      Gazetteer.ExternalId
+        .parse(Gazetteer.ExternalId.Reference.lifted("https://www.geonames.org/6942148/hattusa.html"))
+        .map(_.scheme),
       Some(Gazetteer.LinkScheme.Geonames)
     )
     assertEquals(
@@ -71,7 +73,13 @@ final class GazetteerSuite extends FunSuite:
       Gazetteer.DatasetName.lifted("zzgaz-hittite")
     )
     assertEquals(
-      Place.Id.rawOf(Gazetteer.placeIdFor(None, Gazetteer.GazRecord.Ref.lifted("Kultepe/Kultepe 1"), Gazetteer.DatasetName.lifted("zzgaz-kultepe"))),
+      Place.Id.rawOf(
+        Gazetteer.placeIdFor(
+          None,
+          Gazetteer.GazRecord.Ref.lifted("Kultepe/Kultepe 1"),
+          Gazetteer.DatasetName.lifted("zzgaz-kultepe")
+        )
+      ),
       "lpf_zzgaz-kultepe_kultepe-1"
     )
 
@@ -89,8 +97,20 @@ final class GazetteerSuite extends FunSuite:
 
   test("point-area sources drop point-only regions and polities"):
     val geonames = Gazetteer.sourceKey(Gazetteer.Kind.Geonames)
-    val point = record(ref = "1", id = "geonames_1", label = "Zzpoint", kind = "region", geom = Some("""{"type":"Point","coordinates":[34.0,39.0]}"""))
-    val poly = record(ref = "2", id = "geonames_2", label = "Zzpoly", kind = "region", geom = Some("""{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""))
+    val point = record(
+      ref = "1",
+      id = "geonames_1",
+      label = "Zzpoint",
+      kind = "region",
+      geom = Some("""{"type":"Point","coordinates":[34.0,39.0]}""")
+    )
+    val poly = record(
+      ref = "2",
+      id = "geonames_2",
+      label = "Zzpoly",
+      kind = "region",
+      geom = Some("""{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}""")
+    )
     assert(Gazetteer.dropsPointArea(geonames, point, Gazetteer.DefaultPointAreaKinds.toSet))
     assert(!Gazetteer.dropsPointArea(geonames, poly, Gazetteer.DefaultPointAreaKinds.toSet))
 
@@ -123,7 +143,12 @@ final class GazetteerSuite extends FunSuite:
       kind = "site",
       geom = Some("""{"type":"Point","coordinates":[36.5,37.1]}"""),
       names = Vector("Karatepe" -> "en"),
-      links = Vector(Gazetteer.GazLink(Gazetteer.ExternalId(Gazetteer.LinkScheme.Geonames, Gazetteer.ExternalId.Id.lifted("6942148")), Gazetteer.LinkMatch.IsPartOf))
+      links = Vector(
+        Gazetteer.GazLink(
+          Gazetteer.ExternalId(Gazetteer.LinkScheme.Geonames, Gazetteer.ExternalId.Id.lifted("6942148")),
+          Gazetteer.LinkMatch.IsPartOf
+        )
+      )
     )
     val counts = service.importBatch(
       Gazetteer.sourceKey(Gazetteer.Kind.Geonames),
@@ -147,14 +172,25 @@ final class GazetteerSuite extends FunSuite:
     val service = GazetteerService.InMemory(state, site)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = web
-    val parent = record(ref = "kultepe", id = "lpf_zzgaz-kultepe_kultepe", label = "Kultepe", kind = "site", names = Vector("Kultepe" -> "en"))
+    val parent = record(
+      ref = "kultepe",
+      id = "lpf_zzgaz-kultepe_kultepe",
+      label = "Kultepe",
+      kind = "site",
+      names = Vector("Kultepe" -> "en")
+    )
     val child = record(
       ref = "kultepe-warrior",
       id = "lpf_zzgaz-kultepe_kultepe-warrior",
       label = "Kultepe Warrior",
       kind = "site",
       names = Vector("Kultepe Warrior" -> "en"),
-      links = Vector(Gazetteer.GazLink(Gazetteer.ExternalId(Gazetteer.LinkScheme.Geonames, Gazetteer.ExternalId.Id.lifted("6942148")), Gazetteer.LinkMatch.IsPartOf))
+      links = Vector(
+        Gazetteer.GazLink(
+          Gazetteer.ExternalId(Gazetteer.LinkScheme.Geonames, Gazetteer.ExternalId.Id.lifted("6942148")),
+          Gazetteer.LinkMatch.IsPartOf
+        )
+      )
     )
     val result = service.importText(None, GazetteerService.Dataset.Seed, Vector(parent, child))
     val imported = result.fold(ps => fail(ps.toString), identity)
@@ -187,7 +223,12 @@ final class GazetteerSuite extends FunSuite:
       Vector(hattusa),
       GazetteerService.LoadApply.Apply
     )
-    val resolved = service.geocode(Geocode.Attempt.Name.lifted("Hattusa"), Geocode.KindHint.Site, None, Geocode.PlaceholderMin.lifted(2))
+    val resolved = service.geocode(
+      Geocode.Attempt.Name.lifted("Hattusa"),
+      Geocode.KindHint.Site,
+      None,
+      Geocode.PlaceholderMin.lifted(2)
+    )
     val found = resolved.fold(ps => fail(ps.toString), identity).getOrElse(fail("no resolution"))
     assertEquals(found.placeId, Place.Id.lifted("geonames_6942148"))
     assertEquals(Place.Label.rawOf(found.label), "Hattusa")
@@ -205,7 +246,8 @@ final class GazetteerSuite extends FunSuite:
             Gazetteer.Extract(
               name = Gazetteer.Extract.Name.lifted("geonames"),
               file = geonamesFile,
-              sha256 = Gazetteer.Extract.Sha256.lifted("20af2b1dd68f5bce2a5c9ea67bb06862038a7e007eb2d7872a4dfdb763954e5b"),
+              sha256 =
+                Gazetteer.Extract.Sha256.lifted("20af2b1dd68f5bce2a5c9ea67bb06862038a7e007eb2d7872a4dfdb763954e5b"),
               bytes = Gazetteer.Extract.Bytes.lifted(438L),
               features = Gazetteer.Extract.Features.lifted(2L),
               version = Gazetteer.Extract.Version.lifted("fixture-1"),
@@ -234,7 +276,7 @@ final class GazetteerSuite extends FunSuite:
             name = Gazetteer.Files.Name.lifted("zzgaz_kultepe.tsv"),
             where = Gazetteer.Files.Where.lifted("/data/gazetteer/lpf/zzgaz_kultepe.tsv"),
             blob = Gazetteer.Files.Blob(
-              bytes = Array.emptyByteArray,
+              bytes = Vector.empty[Byte],
               sha256 = Gazetteer.Extract.Sha256.lifted("0"),
               size = Gazetteer.Count.lifted(0)
             )
@@ -245,7 +287,7 @@ final class GazetteerSuite extends FunSuite:
       def seedEntries: Either[Problems, Vector[Gazetteer.Files.SeedEntry]] = Right(Vector.empty)
       def seedBytes(relative: Gazetteer.Files.Relative): Either[Problems, Gazetteer.Files.Blob] = Right(
         Gazetteer.Files.Blob(
-          bytes = Array.emptyByteArray,
+          bytes = Vector.empty[Byte],
           sha256 = Gazetteer.Extract.Sha256.lifted("0"),
           size = Gazetteer.Count.lifted(0)
         )

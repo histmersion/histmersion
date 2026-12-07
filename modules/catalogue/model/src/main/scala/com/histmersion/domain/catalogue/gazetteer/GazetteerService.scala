@@ -23,7 +23,12 @@ trait GazetteerService:
       records: Vector[GazRecord],
       apply: GazetteerService.LoadApply
   )(using Creator)(using Granted.CatalogueWrite): Either[Problems, Gazetteer.LoadCounts]
-  def prunePointAreas(source: SourceKey, kinds: Set[Gazetteer.PointAreaKinds], batchSize: GazetteerService.BatchSize, apply: GazetteerService.LoadApply)(using
+  def prunePointAreas(
+      source: SourceKey,
+      kinds: Set[Gazetteer.PointAreaKinds],
+      batchSize: GazetteerService.BatchSize,
+      apply: GazetteerService.LoadApply
+  )(using
       Granted.CatalogueWrite
   ): Either[Problems, Gazetteer.Count]
   def sweepImport(source: SourceKey, version: Gazetteer.LoadCounts.Version, apply: GazetteerService.LoadApply)(using
@@ -37,7 +42,9 @@ trait GazetteerService:
       dataset: GazetteerService.Dataset,
       records: Vector[GazRecord]
   )(using Creator)(using Granted.CatalogueWrite): Either[Problems, Gazetteer.ImportResult]
-  def rebuild(toleranceKm: GazetteerService.ToleranceKm)(using Granted.CatalogueWrite): Either[Problems, Gazetteer.RebuildResult]
+  def rebuild(toleranceKm: GazetteerService.ToleranceKm)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Gazetteer.RebuildResult]
   def buildHierarchy()(using Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult]
   def geocode(
       name: Geocode.Attempt.Name,
@@ -45,7 +52,9 @@ trait GazetteerService:
       at: Option[Place.Period],
       placeholderMin: Geocode.PlaceholderMin
   )(using Granted.CatalogueRead): Either[Problems, Option[Geocode.Resolution]]
-  def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using Granted.CatalogueWrite): Either[Problems, Gazetteer.Count]
+  def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Gazetteer.Count]
   def reclip()(using Granted.CatalogueWrite): Either[Problems, Gazetteer.Count]
   def siteTypesPending()(using Granted.CatalogueRead): Either[Problems, Gazetteer.Count]
   def seedVersion(name: GazetteerService.SeedName)(using
@@ -149,26 +158,48 @@ object GazetteerService:
     def storedPlaces(placeIds: Vector[Place.Id], source: SourceKey, refs: Vector[Gazetteer.GazRecord.Ref])(using
         ReadTx
     ): Either[Problems, Vector[GazetteerService.StoredPlace]]
-    def pruneCandidates(source: SourceKey, kinds: Set[Gazetteer.PointAreaKinds])(using ReadTx): Either[Problems, Vector[Place.Id]]
+    def pruneCandidates(source: SourceKey, kinds: Set[Gazetteer.PointAreaKinds])(using
+        ReadTx
+    ): Either[Problems, Vector[Place.Id]]
     def pinnedByAttestations(ids: Vector[Place.Id])(using ReadTx): Either[Problems, Set[Place.Id]]
     def deleteImportedPlaces(ids: Vector[Place.Id], source: SourceKey)(using WriteTx): Either[Problems, Gazetteer.Count]
-    def deleteImportedRows(source: SourceKey, refs: Vector[Gazetteer.GazRecord.Ref])(using WriteTx): Either[Problems, (Gazetteer.Count, Gazetteer.Count, Gazetteer.Count)]
-    def writeImportedPlaces(rows: Vector[(GazRecord, Place.Id)], source: SourceKey, version: Gazetteer.LoadCounts.Version)(using
+    def deleteImportedRows(source: SourceKey, refs: Vector[Gazetteer.GazRecord.Ref])(using
+        WriteTx
+    ): Either[Problems, (Gazetteer.Count, Gazetteer.Count, Gazetteer.Count)]
+    def writeImportedPlaces(
+        rows: Vector[(GazRecord, Place.Id)],
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version
+    )(using
         WriteTx
     )(using Creator): Either[Problems, (Gazetteer.Count, Gazetteer.Count)]
-    def writeImportedNames(rows: Vector[(GazRecord, Place.Id)], source: SourceKey, version: Gazetteer.LoadCounts.Version)(using
+    def writeImportedNames(
+        rows: Vector[(GazRecord, Place.Id)],
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version
+    )(using
         WriteTx
     ): Either[Problems, (Gazetteer.Count, Gazetteer.Count, Gazetteer.Count)]
-    def writeImportedLinks(rows: Vector[(GazRecord, Place.Id)], source: SourceKey, version: Gazetteer.LoadCounts.Version)(using
+    def writeImportedLinks(
+        rows: Vector[(GazRecord, Place.Id)],
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version
+    )(using
         WriteTx
     ): Either[Problems, (Gazetteer.Count, Gazetteer.Count, Gazetteer.Count)]
-    def writeImportedDescriptions(rows: Vector[(GazRecord, Place.Id)], source: SourceKey, version: Gazetteer.LoadCounts.Version)(using
+    def writeImportedDescriptions(
+        rows: Vector[(GazRecord, Place.Id)],
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version
+    )(using
         WriteTx
     ): Either[Problems, (Gazetteer.Count, Gazetteer.Count, Gazetteer.Count)]
     def recordSeen(records: Vector[GazRecord])(using WriteTx): Either[Problems, Unit]
     def sweepImport(source: SourceKey, apply: LoadApply)(using WriteTx): Either[Problems, Gazetteer.LoadCounts]
     def suppressedIds(ids: Vector[Place.Id])(using ReadTx): Either[Problems, Set[Place.Id]]
-    def upsertTextPlaces(rows: Vector[(GazRecord, Place.Id)], dataset: Dataset)(using WriteTx)(using
+    def upsertTextPlaces(rows: Vector[(GazRecord, Place.Id)], dataset: Dataset)(using
+        WriteTx
+    )(using
         Creator
     ): Either[Problems, Unit]
     def linkSeedIds(ids: Vector[Place.Id])(using WriteTx): Either[Problems, Unit]
@@ -181,16 +212,25 @@ object GazetteerService:
     def geocodeCandidates(key: Geocode.Key, within: Option[Place.Id])(using
         ReadTx
     ): Either[Problems, Vector[Geocode.Candidate]]
-    def geocodeToward(placeId: Place.Id, box: (Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction))(using
+    def geocodeToward(
+        placeId: Place.Id,
+        box: (Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction, Geocode.CompassFraction)
+    )(using
         ReadTx
     ): Either[Problems, Option[(Place.Lon, Place.Lat)]]
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using WriteTx): Either[Problems, Gazetteer.Count]
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+        WriteTx
+    ): Either[Problems, Gazetteer.Count]
     def reclip()(using WriteTx): Either[Problems, Gazetteer.Count]
     def siteTypesPending(using ReadTx): Either[Problems, Gazetteer.Count]
     def seedVersion(name: SeedName)(using ReadTx): Either[Problems, Option[SeedVersion]]
     def setSeedVersion(name: SeedName, version: SeedVersion)(using WriteTx): Either[Problems, Unit]
 
-  final case class StoredPlace(id: Place.Id, importSource: Option[Gazetteer.SourceInfo.Key], importRef: Option[Gazetteer.GazRecord.Ref])
+  final case class StoredPlace(
+      id: Place.Id,
+      importSource: Option[Gazetteer.SourceInfo.Key],
+      importRef: Option[Gazetteer.GazRecord.Ref]
+  )
 
   def apply(transactor: Transactor, repository: Repository, site: GazetteerService.Site): GazetteerService =
     Implementation(transactor = transactor, repository = repository, site = site)
@@ -213,12 +253,22 @@ object GazetteerService:
     def beginImport(source: SourceKey, apply: LoadApply)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
       transactor.write(repository.beginImport(source))
 
-    def importBatch(source: SourceKey, version: Gazetteer.LoadCounts.Version, records: Vector[GazRecord], apply: LoadApply)(using
+    def importBatch(
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version,
+        records: Vector[GazRecord],
+        apply: LoadApply
+    )(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.LoadCounts] =
       transactor.write(GazetteerImport.batch(repository, source, version, records, site))
 
-    def prunePointAreas(source: SourceKey, kinds: Set[Gazetteer.PointAreaKinds], batchSize: BatchSize, apply: LoadApply)(using
+    def prunePointAreas(
+        source: SourceKey,
+        kinds: Set[Gazetteer.PointAreaKinds],
+        batchSize: BatchSize,
+        apply: LoadApply
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.Count] =
       if !LoadApply.Applies.rawOf(apply.applies) then Right(Gazetteer.Count.lifted(0))
@@ -231,7 +281,9 @@ object GazetteerService:
               .toVector
               .foldLeft(Right(Gazetteer.Count.lifted(0)): Either[Problems, Gazetteer.Count]) { (acc, chunk) =>
                 acc.flatMap(n =>
-                  repository.deleteImportedPlaces(chunk, source).map(m => Gazetteer.Count.lifted(Gazetteer.Count.rawOf(n) + Gazetteer.Count.rawOf(m)))
+                  repository
+                    .deleteImportedPlaces(chunk, source)
+                    .map(m => Gazetteer.Count.lifted(Gazetteer.Count.rawOf(n) + Gazetteer.Count.rawOf(m)))
                 )
               }
           yield removed
@@ -241,18 +293,29 @@ object GazetteerService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.LoadCounts] =
       if LoadApply.Applies.rawOf(apply.applies) then
-        transactor.write(repository.sweepImport(source, apply).map(_.copy(source = source, version = version)))
-      else
-        transactor.write(repository.sweepImport(source, apply)).map(counts =>
-          counts.copy(
-            source = source,
-            version = version,
-            namesRemoved = Gazetteer.Count.lifted(0),
-            linksRemoved = Gazetteer.Count.lifted(0),
-            placesRemoved = Gazetteer.Count.lifted(0),
-            descriptionsRemoved = Gazetteer.Count.lifted(0)
-          )
+        transactor.write(
+          repository
+            .sweepImport(source, apply)
+            .map(counts => counts.modify(_.source).setTo(source).modify(_.version).setTo(version))
         )
+      else
+        transactor
+          .write(repository.sweepImport(source, apply))
+          .map(counts =>
+            counts
+              .modify(_.source)
+              .setTo(source)
+              .modify(_.version)
+              .setTo(version)
+              .modify(_.namesRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.linksRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.placesRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+              .modify(_.descriptionsRemoved)
+              .setTo(Gazetteer.Count.lifted(0))
+          )
 
     def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
       transactor.write(repository.recordSource(stored))
@@ -262,18 +325,27 @@ object GazetteerService:
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.ImportResult] =
       transactor.write(GazetteerImport.text(repository, kind, dataset, records))
 
-    def rebuild(toleranceKm: ToleranceKm)(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.RebuildResult] =
+    def rebuild(toleranceKm: ToleranceKm)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.RebuildResult] =
       transactor.write(repository.rebuildFindings(toleranceKm))
 
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
       transactor.write(repository.buildHierarchy)
 
-    def geocode(name: Geocode.Attempt.Name, hint: Geocode.KindHint, at: Option[Place.Period], placeholderMin: Geocode.PlaceholderMin)(using
+    def geocode(
+        name: Geocode.Attempt.Name,
+        hint: Geocode.KindHint,
+        at: Option[Place.Period],
+        placeholderMin: Geocode.PlaceholderMin
+    )(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Option[Geocode.Resolution]] =
       transactor.read(Geocoding.resolve(repository, name, hint, at, placeholderMin))
 
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] =
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.Count] =
       transactor.write(repository.replaceLand(geometries))
 
     def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] =
@@ -285,7 +357,9 @@ object GazetteerService:
     def seedVersion(name: SeedName)(using grant: Granted.CatalogueRead): Either[Problems, Option[SeedVersion]] =
       transactor.read(repository.seedVersion(name))
 
-    def setSeedVersion(name: SeedName, version: SeedVersion)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
+    def setSeedVersion(name: SeedName, version: SeedVersion)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
   final class InMemory(state: AtomicReference[CatalogueState], site: Site) extends GazetteerService:
@@ -293,15 +367,27 @@ object GazetteerService:
       GazetteerSources.list(files, Vector.empty)
 
     def beginImport(source: SourceKey, apply: LoadApply)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = state.updateAndGet((st: CatalogueState) => st.modify(_.seenRefs).using(_.updated(SourceInfo.Key.rawOf(source), Set.empty)))
+      val _ = state.updateAndGet((st: CatalogueState) =>
+        st.modify(_.seenRefs).using(_.updated(SourceInfo.Key.rawOf(source), Set.empty))
+      )
       Right(())
 
-    def importBatch(source: SourceKey, version: Gazetteer.LoadCounts.Version, records: Vector[GazRecord], apply: LoadApply)(using
+    def importBatch(
+        source: SourceKey,
+        version: Gazetteer.LoadCounts.Version,
+        records: Vector[GazRecord],
+        apply: LoadApply
+    )(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.LoadCounts] =
       Right(GazetteerImport.inMemoryBatch(state, source, version, records, apply, site))
 
-    def prunePointAreas(source: SourceKey, kinds: Set[Gazetteer.PointAreaKinds], batchSize: BatchSize, apply: LoadApply)(using
+    def prunePointAreas(
+        source: SourceKey,
+        kinds: Set[Gazetteer.PointAreaKinds],
+        batchSize: BatchSize,
+        apply: LoadApply
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.Count] = Right(Gazetteer.Count.lifted(0))
 
@@ -317,27 +403,44 @@ object GazetteerService:
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.ImportResult] =
       Right(GazetteerImport.inMemoryText(state, kind, dataset, records))
 
-    def rebuild(toleranceKm: ToleranceKm)(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.RebuildResult] =
+    def rebuild(toleranceKm: ToleranceKm)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.RebuildResult] =
       Right(GazetteerImport.inMemoryRebuild(state.get()))
 
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
       Right(GazetteerImport.inMemoryHierarchy(state.get()))
 
-    def geocode(name: Geocode.Attempt.Name, hint: Geocode.KindHint, at: Option[Place.Period], placeholderMin: Geocode.PlaceholderMin)(using
+    def geocode(
+        name: Geocode.Attempt.Name,
+        hint: Geocode.KindHint,
+        at: Option[Place.Period],
+        placeholderMin: Geocode.PlaceholderMin
+    )(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Option[Geocode.Resolution]] =
       Right(Geocoding.inMemoryResolve(state.get(), name, hint, at, placeholderMin))
 
-    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] =
+    def replaceLand(geometries: Vector[Gazetteer.GazGeometry.Wkt.Text])(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.Count] =
       Right(Gazetteer.Count.lifted(geometries.size.toLong))
 
-    def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] = Right(Gazetteer.Count.lifted(0))
+    def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] = Right(
+      Gazetteer.Count.lifted(0)
+    )
 
-    def siteTypesPending()(using grant: Granted.CatalogueRead): Either[Problems, Gazetteer.Count] = Right(Gazetteer.Count.lifted(0))
+    def siteTypesPending()(using grant: Granted.CatalogueRead): Either[Problems, Gazetteer.Count] = Right(
+      Gazetteer.Count.lifted(0)
+    )
 
     def seedVersion(name: SeedName)(using grant: Granted.CatalogueRead): Either[Problems, Option[SeedVersion]] =
       Right(state.get().seedVersions.get(SeedName.rawOf(name)).map(v => SeedVersion.lifted(v)))
 
-    def setSeedVersion(name: SeedName, version: SeedVersion)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = state.updateAndGet((st: CatalogueState) => st.modify(_.seedVersions).using(_ + (SeedName.rawOf(name) -> SeedVersion.rawOf(version))))
+    def setSeedVersion(name: SeedName, version: SeedVersion)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Unit] =
+      val _ = state.updateAndGet((st: CatalogueState) =>
+        st.modify(_.seedVersions).using(_ + (SeedName.rawOf(name) -> SeedVersion.rawOf(version)))
+      )
       Right(())

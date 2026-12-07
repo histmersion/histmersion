@@ -22,7 +22,7 @@ final case class Place(
     importRef: Option[Place.ImportRef] = None,
     importVersion: Option[Place.ImportVersion] = None,
     dataset: Option[Place.Dataset] = None,
-    startUnknown: Place.StartUnknown = Place.StartUnknown.lifted(raw = false)
+    startUnknown: Place.StartUnknown = Place.StartUnknown.lifted(raw = false),
     provenance: Place.Provenance = Place.Provenance.Curated
 )
 

@@ -2,6 +2,7 @@ package com.histmersion.domain.catalogue.gazetteer
 
 import com.histmersion.domain.catalogue.gazetteer.Gazetteer.{Extract, Kind, SourceInfo}
 import com.histmersion.domain.kernel.problem.Problems
+import hearth.kindlings.optics.syntax.*
 
 object GazetteerSources:
   def list(
@@ -15,17 +16,25 @@ object GazetteerSources:
       val storedByKey = stored.map(r => Gazetteer.SourceInfo.Key.rawOf(r.key) -> r).toMap
       def withStored(info: SourceInfo): SourceInfo =
         storedByKey.get(SourceInfo.Key.rawOf(info.key)).fold(info) { row =>
-          info.copy(
-            importedVersion = Some(row.version),
-            importedAt = Some(row.importedAt),
-            places = Some(SourceInfo.Places.lifted(Gazetteer.Count.rawOf(row.places).toInt)),
-            names = Some(SourceInfo.Names.lifted(Gazetteer.Count.rawOf(row.names).toInt)),
-            links = Some(SourceInfo.Links.lifted(Gazetteer.Count.rawOf(row.links).toInt)),
-            licence = info.licence.orElse(row.licence),
-            citation = info.citation.orElse(row.citation),
-            periodStart = row.periodStart,
-            periodEnd = row.periodEnd
-          )
+          info
+            .modify(_.importedVersion)
+            .setTo(Some(row.version))
+            .modify(_.importedAt)
+            .setTo(Some(row.importedAt))
+            .modify(_.places)
+            .setTo(Some(SourceInfo.Places.lifted(Gazetteer.Count.rawOf(row.places).toInt)))
+            .modify(_.names)
+            .setTo(Some(SourceInfo.Names.lifted(Gazetteer.Count.rawOf(row.names).toInt)))
+            .modify(_.links)
+            .setTo(Some(SourceInfo.Links.lifted(Gazetteer.Count.rawOf(row.links).toInt)))
+            .modify(_.licence)
+            .setTo(info.licence.orElse(row.licence))
+            .modify(_.citation)
+            .setTo(info.citation.orElse(row.citation))
+            .modify(_.periodStart)
+            .setTo(row.periodStart)
+            .modify(_.periodEnd)
+            .setTo(row.periodEnd)
         }
       val pinned = manifest.extracts.toList.flatMap { x =>
         Kind.parse(Kind.Wire.lifted(Extract.Name.rawOf(x.name))).filter(_ != Kind.Lpf).map { k =>
@@ -46,7 +55,10 @@ object GazetteerSources:
         }
       }
       val lpfInfos = lpf.map { f =>
-        val key = Gazetteer.sourceKey(Kind.Lpf, Some(Gazetteer.datasetSlug(SourceInfo.File.lifted(Gazetteer.Files.Name.rawOf(f.name)))))
+        val key = Gazetteer.sourceKey(
+          Kind.Lpf,
+          Some(Gazetteer.datasetSlug(SourceInfo.File.lifted(Gazetteer.Files.Name.rawOf(f.name))))
+        )
         SourceInfo(
           key,
           Kind.Lpf,
