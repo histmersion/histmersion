@@ -218,3 +218,10 @@ final class HostDownloadSuite extends FunSuite:
         Plugin.Failure.Refused(Plugin.Failure.Reason("the upstream refused the request"))
       )
     )
+
+  test("the PDF marker must fit inside the first 1024 bytes and the body must exceed them"):
+    def probe(text: String): Boolean = Guarded.pdf(Content.utf8(text).toBytes)
+    assert(probe("x" * 1020 + "%PDF" + "x"))
+    assert(!probe("x" * 1021 + "%PDF"))
+    assert(!probe("x" * 1020 + "%PDF"))
+    assert(probe("%PDF" + "x" * 1021))
