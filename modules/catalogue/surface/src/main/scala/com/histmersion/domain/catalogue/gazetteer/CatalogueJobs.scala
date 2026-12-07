@@ -639,6 +639,7 @@ object CatalogueJobs:
 
   private[gazetteer] def emptyDetail: JobDetail = JobDetail(
     about = None,
+    basemap = None,
     eventImport = None,
     eventRederive = None,
     events = None,

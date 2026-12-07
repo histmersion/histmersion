@@ -16,6 +16,8 @@ object Basemap:
     @named("true") case DryRun
     @named("false") case Apply
 
+  final case class FetchPlan(layers: Vector[LayerWire], dryRun: DryRun) derives CanEqual, KindlingsJsonValueCodec
+
   type Zoom = Zoom.T
   object Zoom extends Newtype[Int, Pure]
 
