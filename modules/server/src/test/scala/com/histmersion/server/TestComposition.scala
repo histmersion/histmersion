@@ -41,7 +41,9 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits
 ):
-  def composition: Composition^ = composition(
+  def composition: Composition^ = composition(TestComposition.basemap, TestComposition.basemapSite)
+
+  def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ = composition(
     PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
     TestComposition.placesLimits,
     PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
@@ -49,7 +51,9 @@ final case class TestComposition(
       seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
       download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
       collections = Vector.empty
-    )
+    ),
+    basemap,
+    basemapSite
   )
 
   def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
@@ -58,6 +62,27 @@ final case class TestComposition(
       TestComposition.placesLimits,
       periods,
       periodsSources
+    )
+
+  def composition(
+      places: PlaceService,
+      placesLimits: PlacesControllers.Limits,
+      periods: PeriodService,
+      periodsSources: PeriodsSources,
+      basemap: BasemapService,
+      basemapSite: BasemapService.Site
+  ): Composition^ =
+    composition(
+      places,
+      placesLimits,
+      periods,
+      periodsSources,
+      TestComposition.gazetteer,
+      TestComposition.gazetteerFiles,
+      TestComposition.gazetteerLimits,
+      TestComposition.gazetteerSettings,
+      basemap,
+      basemapSite
     )
 
   def composition(

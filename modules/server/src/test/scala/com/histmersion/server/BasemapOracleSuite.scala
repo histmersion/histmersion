@@ -1,0 +1,146 @@
+package com.histmersion.server
+
+import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, StorageBasemapStore}
+import com.histmersion.util.http.{Http, Request, Response, Status, Url}
+import com.histmersion.util.plugins.Grants
+import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.util.runtime.Scope
+import com.histmersion.util.settings.Access
+import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
+import hearth.kindlings.sconfigderivation.ConfigReader
+import munit.FunSuite
+import org.ekrich.config.ConfigValueFactory
+import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
+import sttp.model.HeaderNames
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+final class BasemapOracleSuite extends FunSuite:
+  private val reference =
+    """histmersion {
+      |  server {
+      |    # The port.
+      |    port = 8000
+      |    port = ${?HISTMERSION_PORT}
+      |  }
+      |}
+      |""".stripMargin
+
+  private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+
+  private val archive: Vector[Byte] =
+    val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/vector.pmtiles")
+    try stream.readAllBytes().toVector
+    finally stream.close()
+
+  private def recordedHttp: Http =
+    Http.scripted { (_: Request) =>
+      Right(Response(Status(200), Vector.empty, Content.ofVector(archive)))
+    }
+
+  private val grants: Grants = Grants(
+    hosts = Vector(Url.Host("pmtiles.test")),
+    roots = Vector.empty,
+    tools = Vector.empty,
+    extensions = Vector.empty
+  )
+
+  private def basemapSite: BasemapService.Site = BasemapService.Site(
+    dir = Basemap.Status.Dir("target/server-tests/basemap-oracle"),
+    bbox = Basemap.Status.Bbox("world"),
+    fetchCommand = Basemap.Status.FetchCommand("histmersion basemap fetch"),
+    mapMaxZoom = Basemap.Status.MapMaxZoom(16),
+    tileCacheSeconds = BasemapService.TileCacheSeconds(86400),
+    sources = Vector(
+      BasemapService.LayerSource(
+        Basemap.Layer.Vector,
+        Url("https://pmtiles.test/vector.pmtiles"),
+        Basemap.Text("test attribution")
+      )
+    )
+  )
+
+  test(
+    "the basemap oracle: the fetch replays through a recorded answer, then status, tiles and remove answer over HTTP"
+  ):
+    val site = basemapSite
+    Scope.supervised {
+      val root = ConfigReader[Root]
+        .from(ConfigValueFactory.fromAnyRef("target/server-tests/basemap-oracle"))
+        .fold(error => fail(error.toString), identity)
+      val files = Files
+        .mount(Location.Basemap, root)
+        .fold(problems => fail(problems.toString), identity)
+      files
+        .list(Key.Root)
+        .fold(problems => fail(problems.toString), identity)
+        .foreach(key =>
+          val _ = files.delete(key)
+        )
+      val store = StorageBasemapStore(files)
+      val basemap = BasemapService(store, HttpBasemapFetch(recordedHttp, grants), site)
+      val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
+      val endpoints = composition.endpoints.toList
+      val binding = summon[Scope].lending(
+        NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start()
+      )
+      val backend = DefaultSyncBackend()
+      try
+        def host = uri"http://127.0.0.1:${binding.port}"
+        def get(path: String*) = basicRequest.get(host.addPath(("api" +: path).toSeq)).send(backend)
+
+        val before = get("basemap")
+        assertEquals(before.code.code, 200)
+        assert(before.body.fold(identity, identity).contains("\"available\":\"Unavailable\""), before.body)
+
+        val fetched = basicRequest
+          .post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector"))
+          .send(backend)
+        assertEquals(fetched.code.code, 200)
+        assert(fetched.body.fold(identity, identity).contains("\"kind\":\"basemap-fetch\""), fetched.body)
+
+        composition.basemapRunner.drain()
+
+        val after = get("basemap")
+        assertEquals(after.code.code, 200)
+        val status = after.body.fold(identity, identity)
+        assert(status.contains("\"available\":\"Available\""), status)
+        assert(status.contains("\"present\":\"Present\""), status)
+        assert(status.contains("\"tiles\":2"), status)
+        assert(status.contains("\"version\":\""), status)
+
+        val tile00 = get("basemap", "vector", "0", "0", "0")
+        assertEquals(tile00.code.code, 200)
+        assert(tile00.body.fold(identity, identity) == "\u0001\u0002\u0003\u0004", tile00.body)
+        assert(tile00.headers(HeaderNames.ContentType).head == "application/vnd.mapbox-vector-tile", tile00.headers)
+        assert(tile00.headers(HeaderNames.CacheControl).head == "public, max-age=86400", tile00.headers)
+        assert(tile00.headers(HeaderNames.ContentEncoding).isEmpty, tile00.headers)
+
+        val tile10 = get("basemap", "vector", "1", "1", "0")
+        assertEquals(tile10.code.code, 200)
+        assert(tile10.body.fold(identity, identity) == "\u0005\u0006\u0007", tile10.body)
+
+        val missing = get("basemap", "vector", "0", "1", "1")
+        assertEquals(missing.code.code, 204)
+        assert(missing.body.fold(identity, identity).isEmpty, missing.body)
+
+        val unknown = get("basemap", "nope", "0", "0", "0")
+        assertEquals(unknown.code.code, 404)
+
+        val stored = files.list(Key.Root).fold(problems => fail(problems.toString), identity)
+        assert(stored.map(_.shown) == Vector("vector.pmtiles"), stored)
+        val written = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
+        assert(written.toBytes.toVector == archive, "the stored file differs from the recorded answer")
+
+        val removed = basicRequest
+          .delete(host.addPath("api", "basemap").addParam("layer", "vector"))
+          .send(backend)
+        assertEquals(removed.code.code, 200)
+        assert(removed.body.fold(identity, identity).contains("\"removed\":[\"Basemap/vector.pmtiles\"]"), removed.body)
+        assert(
+          files.list(Key.Root).fold(problems => fail(problems.toString), identity).isEmpty,
+          "the cache dir is not empty after remove"
+        )
+        assertEquals(get("basemap", "vector", "0", "0", "0").code.code, 404)
+      finally backend.close()
+    }
