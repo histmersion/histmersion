@@ -41,14 +41,16 @@ final class CollectionProbe(writable: Boolean) extends SourceCollection:
 
   def add(metadata: SourceCollection.Metadata, file: SourceFetcher.File): Either[Plugin.Failure, SourceCollection.Id] =
     val id = SourceCollection.Id("added")
-    record.set(SourceCollection.Item(id, metadata, Vector(file.extension), SourceCollection.HasCover(false)))
+    record.set(SourceCollection.Item(id, metadata, Vector(file.extension), SourceCollection.HasCover(literal = false)))
     content.set(file)
     Right(id)
 
   def replace(id: SourceCollection.Id, file: SourceFetcher.File): Either[Plugin.Failure, Unit] =
     item(id).flatMap(_.toRight(Plugin.Failure.NotFound)).map { current =>
       content.set(file)
-      record.set(SourceCollection.Item(id, current.metadata, Vector(file.extension), SourceCollection.HasCover(false)))
+      record.set(
+        SourceCollection.Item(id, current.metadata, Vector(file.extension), SourceCollection.HasCover(literal = false))
+      )
     }
 
   def update(
@@ -104,7 +106,7 @@ object CollectionProbe:
       identifiers = Map.empty
     ),
     Vector(SourceFetcher.File.Extension("epub")),
-    SourceCollection.HasCover(false)
+    SourceCollection.HasCover(literal = false)
   )
 
   private def file: SourceFetcher.File = SourceFetcher.File(
