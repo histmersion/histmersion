@@ -669,7 +669,7 @@ object Architecture {
         Seq("newtype"),
         Seq(L.iron) ++ upstreamJson,
         pluginAllowed ++ upstreamJson,
-        captureChecked = false
+        captureChecked = true
       )
     ) ++ upstreamServices.map { service =>
       single(
@@ -679,7 +679,7 @@ object Architecture {
         Seq("plugin-api"),
         L.sttpClient +: upstreamJson,
         (pluginAllowed :+ L.sttpClient) ++ upstreamJson,
-        captureChecked = false,
+        captureChecked = true,
         directory = Some(s"modules/upstreams/$service")
       )
     } ++ pluginKinds.toSeq.sortBy(_._1).map { case (kind, upstreams) =>
@@ -690,7 +690,7 @@ object Architecture {
         "plugin-api" +: upstreams.map(u => s"upstreams-$u"),
         pluginLibraries(kind),
         pluginAllowed ++ pluginLibraries(kind),
-        captureChecked = false,
+        captureChecked = true,
         directory = Some(s"modules/plugins/$kind")
       )
     } ++ Seq(

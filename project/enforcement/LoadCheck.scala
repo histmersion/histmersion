@@ -36,14 +36,16 @@ object LoadCheck {
       case null => file(".").getAbsoluteFile.toPath
       case path => file(path).toPath
     }
-    val found = projects(structure) ++ settings(structure, base) ++ metaPlugins(structure, base) ++ files(base)
+    val (checked, safety) = pluginSafety(state)
+    val found =
+      projects(structure) ++ settings(structure, base) ++ metaPlugins(structure, base) ++ files(base) ++ safety
     if found.nonEmpty then {
       throw new MessageOnlyException(
         (found :+ "The build is generated from project/enforcement (rewrite/design/modules.md §4); it cannot be edited by hand.")
           .mkString("\n")
       )
     }
-    val (checkedState, flags) = extracted.runTask(LocalRootProject / compilerFlags, state)
+    val (checkedState, flags) = extracted.runTask(LocalRootProject / compilerFlags, checked)
     val flagErrors = flags.flatMap { case (project, expected, actual) =>
       val missing = expected.diff(actual).map(flag => s"[E-GRAPH] $project lost generated compiler flag $flag")
       val unexpected = Option.when(
@@ -54,6 +56,27 @@ object LoadCheck {
     if flagErrors.nonEmpty then throw new MessageOnlyException(flagErrors.mkString("\n"))
     checkedState
   }
+
+  private def pluginSafety(state: State): (State, Seq[String]) =
+    Architecture.parts.filter(PluginSafety.applies).foldLeft(state -> Seq.empty[String]) {
+      case ((current, errors), part) =>
+        Seq(Compile, Test).foldLeft(current -> errors) { case ((before, found), configuration) =>
+          val (after, flags) =
+            Project.extract(before).runTask(LocalProject(part.id) / configuration / scalacOptions, before)
+          val required = Seq(
+            "-language:experimental.captureChecking",
+            PluginSafety.separation,
+            "-Yexplicit-nulls"
+          ) ++ (if configuration == Compile then Seq(PluginSafety.safe) else Seq.empty)
+          val missing = required
+            .filterNot(flags.contains)
+            .map(flag => s"[E-GRAPH] ${part.id}/${configuration.name} lost required plugin safety flag $flag") ++ Option
+            .when(configuration == Test && flags.contains(PluginSafety.safe))(
+              s"[E-GRAPH] ${part.id}/test must allow test infrastructure: safe mode belongs to main sources"
+            )
+          after -> (found ++ missing)
+        }
+    }
 
   private def projects(structure: sbt.internal.BuildStructure): Seq[String] = {
     val expected =

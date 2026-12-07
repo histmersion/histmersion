@@ -259,7 +259,14 @@ final class CanarySuite extends FunSuite:
           Probe.withPlugin(plugin, classpath, flags).withClasspath(output)
       val canary = scalaFiles(caseDirectory)
       assert(canary.nonEmpty, s"${caseDirectory.toString} holds no canary")
-      val errors = probe.errors(canary)
+      val refused = probe.errors(canary)
+      val safe = "-language:experimental.safe"
+      val early = "@assumeSafe cannot be used in safe mode"
+      val errors =
+        if id == "E-SUPPRESS" && flags.contains(safe) && refused.exists(_.contains(early)) then
+          assert(refused.forall(_.contains(early)), refused.mkString("\n"))
+          Probe.withPlugin(pluginJar = plugin, classpath = classpath, flags = flags.filterNot(_ == safe)).errors(canary)
+        else refused
       assert(errors.nonEmpty, s"the $id canary in $part compiled: the rule is off")
       val found = errors.flatMap(ruleId.findAllMatchIn(_).flatMap(_.subgroups)).collect { case id: String => id }.toSet
       assertEquals(found, Set(id), errors.mkString("\n"))

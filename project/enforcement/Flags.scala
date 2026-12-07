@@ -39,6 +39,21 @@ object SeparationChecking {
   def flags(part: Part): Seq[String] = if enabled(part) then Seq(flag) else Seq.empty
 }
 
+object PluginSafety {
+  val safe: String = "-language:experimental.safe"
+  val separation: String = "-language:experimental.separationChecking"
+
+  def applies(part: Part): Boolean =
+    part.kind == PartKind.Plugin ||
+      (part.kind == PartKind.Upstream && Architecture.plugins
+        .filter(_.kind == PartKind.Plugin)
+        .exists(_.dependsOn.contains(part.id)))
+
+  def main(part: Part): Seq[String] = if applies(part) then Seq(safe, separation) else Seq.empty
+  def test(part: Part): Seq[String] =
+    if applies(part) then Seq(separation) else Seq.empty
+}
+
 object DerivationPolicy {
   val mainNamespaces: Seq[String] = Seq("jsoniterDerivation", "tapirSchemaDerivation", "sconfigDerivation")
   val closedNamespaces: Seq[String] = Seq(
@@ -117,9 +132,9 @@ object Flags {
 
   def main(part: Part): Seq[String] =
     if part.kind == PartKind.ThirdParty then Seq.empty
-    else common(part) ++ DerivationPolicy.main(part) ++ rules(part, "main")
+    else common(part) ++ PluginSafety.main(part) ++ DerivationPolicy.main(part) ++ rules(part, "main")
 
   def test(part: Part): Seq[String] =
     if part.kind == PartKind.ThirdParty then Seq.empty
-    else common(part) ++ DerivationPolicy.test(part) ++ rules(part, "test")
+    else common(part) ++ PluginSafety.test(part) ++ DerivationPolicy.test(part) ++ rules(part, "test")
 }
