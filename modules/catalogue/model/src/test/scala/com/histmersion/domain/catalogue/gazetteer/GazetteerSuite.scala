@@ -71,23 +71,23 @@ final class GazetteerSuite extends FunSuite:
   test("the dataset slug folds case, punctuation and extensions; placeIdFor slugs the ref"):
     assertEquals(
       Gazetteer.datasetSlug(Gazetteer.SourceInfo.File.lifted("ZzGaz_Hittite.jsonld.gz")),
-      Gazetteer.DatasetName.lifted("zzgaz-hittite")
+      Gazetteer.DatasetName.lifted("zzgaz_hittite")
     )
     assertEquals(
       Place.Id.rawOf(
         Gazetteer.placeIdFor(
           None,
           Gazetteer.GazRecord.Ref.lifted("Kultepe/Kultepe 1"),
-          Gazetteer.DatasetName.lifted("zzgaz-kultepe")
+          Gazetteer.DatasetName.lifted("zzgaz_kultepe")
         )
       ),
-      "lpf_zzgaz-kultepe_kultepe-1"
+      "lpf_zzgaz_kultepe_kultepe_1"
     )
 
   test("validity marks a silent start unknown for non-lpf sources within the window"):
     val span = Place.Period(start = None, end = Some(Year(-1200L)))
     val geonames = Gazetteer.sourceKey(Gazetteer.Kind.Geonames)
-    val lpf = Gazetteer.sourceKey(Gazetteer.Kind.Lpf, Some(Gazetteer.DatasetName.lifted("zzgaz-kultepe")))
+    val lpf = Gazetteer.sourceKey(Gazetteer.Kind.Lpf, Some(Gazetteer.DatasetName.lifted("zzgaz_kultepe")))
     val v = Gazetteer.validity(geonames, span, Gazetteer.DefaultOpenStartWindowYears)
     assertEquals(v.from, Some(Year(-1500L)))
     assertEquals(v.to, Some(Year(-1200L)))
@@ -294,7 +294,7 @@ final class GazetteerSuite extends FunSuite:
         )
       )
     val listed = service.sources(files).fold(ps => fail(ps.toString), identity)
-    assertEquals(listed.map(i => Gazetteer.SourceInfo.Key.rawOf(i.key)), Vector("geonames", "lpf:zzgaz-kultepe"))
+    assertEquals(listed.map(i => Gazetteer.SourceInfo.Key.rawOf(i.key)), Vector("geonames", "lpf:zzgaz_kultepe"))
     assertEquals(listed.head.present, Gazetteer.SourceInfo.Present.Present)
     assertEquals(listed(1).present, Gazetteer.SourceInfo.Present.Present)
     assertEquals(listed.head.pinnedVersion.map(Gazetteer.SourceInfo.PinnedVersion.rawOf), Some("fixture-1"))

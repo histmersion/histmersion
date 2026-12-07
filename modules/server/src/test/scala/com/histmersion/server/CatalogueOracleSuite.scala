@@ -1,14 +1,29 @@
 package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.histmersion.api.catalogue.periods.PeriodsOperations
+import com.histmersion.domain.catalogue.gazetteer.{
+  Gazetteer,
+  GazetteerService,
+  Geocode,
+  PostgresGazetteerRepository,
+  StorageGazetteerFiles
+}
 import com.histmersion.domain.catalogue.periods.{
   HistoricalPeriod,
   PeriodService,
   PeriodsSources,
   PostgresPeriodRepository
 }
-import com.histmersion.domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
+import com.histmersion.domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.time.Year
+import com.histmersion.operations.grant.Grant
+import com.histmersion.util.plugins.Grants
+import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
+import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.database.{Database, DatabaseSettings, Instance, TestDatabase}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -16,14 +31,22 @@ import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
+import hearth.kindlings.sconfigderivation.ConfigReader
 import java.sql.{Connection, DriverManager}
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
+import org.ekrich.config.ConfigValueFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.Uri
+import scala.io.Source
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class CatalogueOracleSuite extends FunSuite:
   private val reference = "histmersion { server { port = 8000 } }"
+
+  private type Raw = Raw.T
+  private object Raw extends Newtype[String, Pure]:
+    def of(raw: String): Raw = carry(raw)
 
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
@@ -44,7 +67,9 @@ final class CatalogueOracleSuite extends FunSuite:
   private def normalised(value: Json): Json =
     value.asString match
       case Some(text) =>
-        if TimeRe.pattern.matcher(text).matches() then Json.fromString("TS") else value
+        if TimeRe.pattern.matcher(text).matches() then Json.fromString("TS")
+        else if UuidRe.pattern.matcher(text).matches() then Json.fromString("UUID")
+        else value
       case None =>
         value.asArray match
           case Some(arr) => Json.fromValues(arr.map(normalised))
@@ -55,7 +80,118 @@ final class CatalogueOracleSuite extends FunSuite:
               case None => value
 
   private def normalisedText(text: String): String =
-    TimeRe.replaceAllIn(text, "TS")
+    UuidRe.replaceAllIn(TimeRe.replaceAllIn(text, "TS"), "UUID")
+
+  private val UuidRe =
+    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}".r
+
+  private def polygon(lon0: Double, lat0: Double, lon1: Double, lat1: Double): String =
+    s"""{"type":"Polygon","coordinates":[[[$lon0,$lat0],[$lon1,$lat0],[$lon1,$lat1],[$lon0,$lat1],[$lon0,$lat0]]]}"""
+
+  private val SeedRegions =
+    s"""{"type":"FeatureCollection","features":[
+       |{"@id":"zzs_shore","type":"Feature","properties":{"title":"Zzshore"},
+       | "names":[{"toponym":"Zzshore","lang":"en"},{"toponym":"Zzk\u00fcste","lang":"de"}],
+       | "geometry":${polygon(lon0 = 30, lat0 = 36, lon1 = 40, lat1 = 42)}},
+       |{"@id":"zzs_vale","type":"Feature","properties":{"title":"Zzvale"},
+       | "when":{"timespans":[{"start":{"in":"-1800"},"end":{"in":"-1100"}}]},
+       | "geometry":${polygon(lon0 = 33, lat0 = 38, lon1 = 36, lat1 = 41)},
+       | "relations":[{"relationType":"gvp:broaderPartitive","relationTo":"zzs_shore"}]}
+       |]}""".stripMargin
+
+  private val SeedSites =
+    """{"type":"FeatureCollection","features":[
+      |{"@id":"zzs_tell","type":"Feature","properties":{"title":"Zztell"},
+      | "when":{"timespans":[{"start":{"in":"-1700"},"end":{"in":"-1200"}}]},
+      | "names":[{"toponym":"Zztell","lang":"en"},{"toponym":"Zzh\u00f6y\u00fck","lang":"tr"}],
+      | "geometry":{"type":"Point","coordinates":[34.6,40.0]}},
+      |{"@id":"zzs_ford","type":"Feature","properties":{"title":"Zzford"},
+      | "geometry":{"type":"Point","coordinates":[35.1,39.4]}},
+      |{"@id":"zzs_orphan","type":"Feature","properties":{"title":"Zzorphan"},
+      | "geometry":{"type":"Point","coordinates":[34.0,39.0]},
+      | "relations":[{"relationType":"gvp:broaderPartitive","relationTo":"zzs_nowhere"}]}
+      |]}""".stripMargin
+
+  private val ImportRegions =
+    s"""{"type":"FeatureCollection","features":[
+       |{"@id":"zz_land","type":"Feature","properties":{"title":"Zzland"},
+       | "when":{"timespans":[{"start":{"in":"-2000"},"end":{"in":"-1000"}}]},
+       | "names":[{"toponym":"Zzland","lang":"en"},{"toponym":"Zzlandia","lang":"la"}],
+       | "geometry":${polygon(lon0 = 30, lat0 = 36, lon1 = 40, lat1 = 42)}},
+       |{"@id":"zz_march","type":"Feature","properties":{"title":"Zzmarch"},
+       | "when":{"timespans":[{"start":{"in":"-1600"},"end":{"in":"-1200"}}]},
+       | "names":[{"toponym":"Zzmarch","lang":"en"}],
+       | "geometry":${polygon(lon0 = 33, lat0 = 38, lon1 = 36, lat1 = 41)},
+       | "relations":[{"relationType":"gvp:broaderPartitive","relationTo":"zz_land"}]},
+       |{"@id":"zz_sea","type":"Feature","properties":{"title":"Zzsea"},
+       | "geometry":${polygon(lon0 = 20, lat0 = 30, lon1 = 29, lat1 = 35)}}
+       |]}""".stripMargin
+
+  private val ImportSites =
+    """{"type":"FeatureCollection","features":[
+      |{"@id":"zz_hill","type":"Feature","properties":{"title":"Zzhill"},
+      | "when":{"timespans":[{"start":{"in":"-1650"},"end":{"in":"-1180"}}]},
+      | "names":[{"toponym":"Zzhill","lang":"en"},{"toponym":"Zzh\u00fcgel","lang":"de"}],
+      | "geometry":{"type":"Point","coordinates":[34.6,40.0]}},
+      |{"@id":"zz_port","type":"Feature","properties":{"title":"Zzport"},
+      | "when":{"timespans":[{"start":{"in":"-1400"}}]},
+      | "geometry":{"type":"Point","coordinates":[35.5,39.2]}},
+      |{"@id":"zz_well","type":"Feature","properties":{"title":"Zzwell"},
+      | "geometry":{"type":"Point","coordinates":[34.9,39.7]}},
+      |{"@id":"zz_mound","type":"Feature","properties":{"title":"Zzmound"},
+      | "when":{"timespans":[{"start":{"in":"-1500"},"end":{"in":"-1300"}}]},
+      | "geometry":{"type":"Point","coordinates":[37.2,38.1]}},
+      |{"@id":"zz_mound_dup","type":"Feature","properties":{"title":"Zzmound (again)"},
+      | "geometry":{"type":"Point","coordinates":[37.21,38.11]}},
+      |{"@id":"zz_lonely","type":"Feature","properties":{"title":"Zzlonely"},
+      | "geometry":{"type":"Point","coordinates":[25.0,32.0]}}
+      |]}""".stripMargin
+
+  private val ManifestJson =
+    """{"extracts":[
+      |{"name":"geonames","file":"geonames-fixture.ndjson.gz","sha256":"20af2b1dd68f5bce2a5c9ea67bb06862038a7e007eb2d7872a4dfdb763954e5b","bytes":438,"features":2,"version":"fixture-1","title":"GeoNames fixture","licence":"CC BY 4.0","attribution":"GeoNames (geonames.org)"},
+      |{"name":"tgn","file":"tgn-absent.ndjson.gz","sha256":"0000000000000000000000000000000000000000000000000000000000000000","bytes":1,"features":1,"version":"fixture-2","title":"TGN fixture","licence":"ODC-By 1.0"}
+      |]}""".stripMargin
+
+  private def rootOf(dir: String): Root =
+    ConfigReader[Root]
+      .from(ConfigValueFactory.fromAnyRef(dir))
+      .getOrElse(fail(s"no root for $dir"))
+
+  private def put(scratch: Files, relative: String, text: String): Unit =
+    scratch
+      .write(Key.lift.parsed(Raw.of(relative)).getOrElse(fail(s"bad key $relative")), Content.utf8(text))
+      .getOrElse(fail(s"cannot write $relative"))
+
+  private def putResource(scratch: Files, relative: String, resource: String): Unit =
+    val in = getClass.getResourceAsStream(resource)
+    try
+      val content = Content.of(IArray.unsafeFromArray(in.readAllBytes()))
+      scratch
+        .write(Key.lift.parsed(Raw.of(relative)).getOrElse(fail(s"bad key $relative")), content)
+        .getOrElse(fail(s"cannot write $relative"))
+    finally in.close()
+
+  private def gazText(text: String, tmp: String): String =
+    val mounts = text
+      .replace("GazetteerExtracts/", "TMP/gaz-extracts/")
+      .replace("GazetteerDrop/", "TMP/gaz-lpf/")
+      .replace("GazetteerFolder/", "TMP/gaz-init/")
+      .replace("GazetteerSeed/", "TMP/gaz-init/places/")
+      .replace(tmp, "TMP")
+    UuidRe.replaceAllIn(TimeRe.replaceAllIn(mounts, "TS"), "UUID")
+
+  private def gazNormalised(value: Json, tmp: String): Json =
+    value.asString match
+      case Some(text) => Json.fromString(gazText(text = text, tmp = tmp))
+      case None       =>
+        value.asArray match
+          case Some(arr) => Json.fromValues(arr.map(gazNormalised(_, tmp = tmp)))
+          case None      =>
+            value.asObject match
+              case Some(obj) =>
+                Json.fromJsonObject(JsonObject(obj.fields.map((key, inner) => key -> gazNormalised(inner, tmp = tmp))))
+              case None => value
 
   private def toolCall(tool: String, arguments: Json): String =
     val args = writeToString(arguments)(using JsonCodec.jsonValueCodec)
@@ -115,7 +251,8 @@ final class CatalogueOracleSuite extends FunSuite:
       assertEquals(
         CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
         CatalogueOracle.steps("periods").size + CatalogueOracle.steps("places").size +
-          CatalogueOracle.s3WriteHeaders.size
+          CatalogueOracle.s3WriteHeaders.size + CatalogueOracle.s4WrittenHeaders.size +
+          CatalogueOracle.steps("gazetteer").count(step => CatalogueOracle.isGazetteerSame(step.header))
       )
     }
 
@@ -160,7 +297,9 @@ final class CatalogueOracleSuite extends FunSuite:
           normalisedText(toolAnswer(actual)).stripSuffix("\n")
         try
           CatalogueOracle.plan
-            .collect { case (step, CatalogueOracle.Verdict.Same) if step.file != "written" => step }
+            .collect {
+              case (step, CatalogueOracle.Verdict.Same) if step.file != "written" && step.file != "gazetteer" => step
+            }
             .foreach { step =>
               step.header match
                 case s"GET $path" =>
@@ -270,12 +409,11 @@ final class CatalogueOracleSuite extends FunSuite:
         download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
         collections = Vector.empty
       )
-      val composition =
-        TestComposition(reference, Vector(loopback), TestComposition.owner)
-          .composition(places, TestComposition.placesLimits, periods, sources)
-      val options = composition.options
-      val served = composition.served.toList
       val requests: Map[String, (String, String)] = Map(
+        "places import regions" -> ("/api/places/import?kind=region", ImportRegions),
+        "places import sites" -> ("/api/places/import?kind=site", ImportSites),
+        "places build-hierarchy" -> ("/api/places/build-hierarchy", ""),
+        "places rebuild" -> ("/api/places/rebuild", ""),
         "places add" -> (
           "/api/places",
           """{"label":"Zzcamp","kind":"site","lon":36.4,"lat":39.9,"source":"a survey map","id":"zz_camp","names":["Zzlager"],"lang":"de","periodStart":-1350,"periodEnd":-1250}"""
@@ -303,23 +441,73 @@ final class CatalogueOracleSuite extends FunSuite:
       val refusedCases: Map[String, String] =
         Map("places add, refused" -> "MissingField", "places name remove, imported" -> "NameByHand")
       Scope.supervised {
+        val gazetteer =
+          GazetteerService(
+            database.transactor,
+            PostgresGazetteerRepository(),
+            GazetteerService.Site(
+              placeholderMin = Geocode.PlaceholderMin(4),
+              openStartWindowYears = Gazetteer.WindowYears(300),
+              pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+              batch = GazetteerService.BatchSize(1000)
+            )
+          )
+        val composition =
+          TestComposition(reference, Vector(loopback), TestComposition.owner)
+            .composition(
+              places,
+              TestComposition.placesLimits,
+              periods,
+              sources,
+              gazetteer,
+              TestComposition.gazetteerFiles,
+              TestComposition.gazetteerLimits,
+              TestComposition.gazetteerSettings
+            )
+        def drainJobs(): Unit =
+          val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+        val options = composition.options
+        val served = composition.served.toList
         val server = NettySyncServer(options).host("127.0.0.1").port(0)
         val binding = summon[Scope].lending(server.addEndpoints(served).start())
         val backend = DefaultSyncBackend()
         try
+          var lastAnswer = ""
           CatalogueOracle.plan
             .collect { case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step }
             .foreach { step =>
+              val isJobStep = step.header == "places build-hierarchy job"
               val (path, requestBody) =
-                requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
+                if isJobStep then ("", "")
+                else requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
               val target =
                 Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
-              val answer = basicRequest
-                .post(target)
-                .header("Content-Type", "application/json")
-                .body(requestBody)
-                .send(backend)
+              val isText = step.header.startsWith("places import")
+              val answer =
+                if isJobStep then
+                  drainJobs()
+                  val jobId = parsed(lastAnswer).asObject
+                    .flatMap(_("job"))
+                    .flatMap(_.asString)
+                    .getOrElse(fail(s"no job id in $lastAnswer"))
+                  basicRequest
+                    .get(Uri.parse(s"http://127.0.0.1:${binding.port}/api/jobs/$jobId").getOrElse(fail("bad job uri")))
+                    .send(backend)
+                else if requestBody.isEmpty then basicRequest.post(target).send(backend)
+                else if isText then
+                  basicRequest
+                    .post(target)
+                    .header("Content-Type", "text/plain")
+                    .body(requestBody)
+                    .send(backend)
+                else
+                  basicRequest
+                    .post(target)
+                    .header("Content-Type", "application/json")
+                    .body(requestBody)
+                    .send(backend)
               val actual = answer.body.fold(identity, identity)
+              lastAnswer = actual
               val expectedStatus = step.body.takeWhile(_ != ' ')
               assertEquals(answer.code.code, expectedStatus.toInt, s"${step.header} answered $actual")
               val expectedBody = step.body.drop(expectedStatus.length).trim
@@ -342,6 +530,234 @@ final class CatalogueOracleSuite extends FunSuite:
                   canonical(normalised(parsed(expectedBody))),
                   step.header
                 )
+            }
+        finally backend.close()
+      }
+    }
+
+  test(
+    "the gazetteer: the bundled seed, its sources, a pinned extract and a drop folder loaded, the geocoder, as recorded"
+  ):
+    withScratch("catalogue_oracle_gazetteer") { (_, database, _) =>
+      val tmp = "target/gazetteer-oracle-suite"
+      val scratch =
+        Files.mount(Location.Scratch, Root.lift.parsed(Raw.of(tmp)).toOption.getOrElse(fail("no root"))) match
+          case Left(problems) => fail(problems.toString)
+          case Right(mounted) => mounted
+      put(scratch, "gaz-init/places/regions.json", SeedRegions)
+      put(scratch, "gaz-init/places/sites/sites.json", SeedSites)
+      put(scratch, "gaz-init/gazetteer/extracts.json", ManifestJson)
+      putResource(scratch, "gaz-extracts/geonames-fixture.ndjson.gz", "/gazetteer/geonames-fixture.ndjson.gz")
+      List("zzgaz_hittite.jsonld", "zzgaz_kultepe.tsv", "zzgaz_kultepe.meta.json").foreach { f =>
+        putResource(scratch, s"gaz-lpf/$f", s"/gazetteer/lpf/$f")
+      }
+      val periods =
+        PeriodService(
+          database.transactor,
+          PostgresPeriodRepository(),
+          PeriodService.Site(TestComposition.clock)
+        )
+      val periodSeed = Source.fromResource("periods/periodo-seed.json")
+      val seedText =
+        try periodSeed.mkString
+        finally periodSeed.close()
+      val seedBody = PeriodsOperations.DatasetBody.lift.carried(ServerText.lifted(seedText))
+      val sources = PeriodsSources(
+        seedDocument = () => Right(seedBody),
+        download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
+        collections = Vector.empty
+      )
+      val places =
+        PlaceService(
+          database.transactor,
+          PostgresPlaceRepository(),
+          PlaceService.Site(modernFrom = Year(1500L))
+        )
+      val gazetteer =
+        GazetteerService(
+          database.transactor,
+          PostgresGazetteerRepository(),
+          GazetteerService.Site(
+            placeholderMin = Geocode.PlaceholderMin(4),
+            openStartWindowYears = Gazetteer.WindowYears(300),
+            pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+            batch = GazetteerService.BatchSize(1000)
+          )
+        )
+      val gazetteerSteps = CatalogueOracle.steps("gazetteer")
+      def oracleStep(name: String): CatalogueOracle.Step =
+        gazetteerSteps.find(_.header == name).getOrElse(fail(s"no oracle step $name"))
+      Scope.supervised {
+        given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+        val gazetteerFiles: Gazetteer.Files^ =
+          (
+            Files.mount(Location.GazetteerFolder, rootOf(s"$tmp/gaz-init")),
+            Files.mount(Location.GazetteerExtracts, rootOf(s"$tmp/gaz-extracts")),
+            Files.mount(Location.GazetteerDrop, rootOf(s"$tmp/gaz-lpf")),
+            Files.mount(Location.GazetteerSeed, rootOf(s"$tmp/gaz-init/places"))
+          ) match
+            case (Right(folder), Right(extracts), Right(drop), Right(seed)) =>
+              StorageGazetteerFiles(
+                manifestKey = Gazetteer.Files.Name("gazetteer/extracts.json"),
+                folder = folder,
+                extracts = extracts,
+                drop = drop,
+                seed = seed,
+                http = TestComposition.offline,
+                grants = Grants.none
+              )
+            case _ => fail("the gazetteer's fixture folders did not mount")
+        val composition =
+          TestComposition(reference, Vector(loopback), TestComposition.owner)
+            .composition(
+              places,
+              TestComposition.placesLimits,
+              periods,
+              sources,
+              gazetteer,
+              gazetteerFiles,
+              TestComposition.gazetteerLimits,
+              TestComposition.gazetteerSettings
+            )
+        def drainJobs(): Unit =
+          val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+        val options = composition.options
+        val served = composition.served.toList
+        val server = NettySyncServer(options).host("127.0.0.1").port(0)
+        val binding = summon[Scope].lending(server.addEndpoints(served).start())
+        val backend = DefaultSyncBackend()
+        def get(path: String): (Int, String) =
+          val answer = basicRequest
+            .get(Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path")))
+            .send(backend)
+          (answer.code.code, answer.body.fold(identity, identity))
+        def post(path: String, body: String = ""): (Int, String) =
+          val request = basicRequest.post(
+            Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
+          )
+          val answer =
+            if body.isEmpty then request.send(backend)
+            else request.header("Content-Type", "application/json").body(body).send(backend)
+          (answer.code.code, answer.body.fold(identity, identity))
+        def mcp(tool: String, arguments: Json): String =
+          val answer = basicRequest
+            .post(Uri.parse(s"http://127.0.0.1:${binding.port}/mcp").getOrElse(fail("bad /mcp")))
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json, text/event-stream")
+            .body(toolCall(tool, arguments))
+            .send(backend)
+          val actual = answer.body.fold(identity, identity)
+          assertEquals(answer.code.code, 200, actual)
+          gazText(text = toolAnswer(actual), tmp = tmp).stripSuffix("\n")
+        def check(name: String, status: Int, actual: String): Unit =
+          val step = oracleStep(name)
+          val expectedStatus = step.body.takeWhile(_ != ' ')
+          assertEquals(status, expectedStatus.toInt, s"$name answered $actual")
+          val expectedBody = step.body.drop(expectedStatus.length).trim
+          assertEquals(
+            canonical(gazNormalised(parsed(actual), tmp = tmp)),
+            canonical(gazNormalised(parsed(expectedBody), tmp = tmp)),
+            name
+          )
+        def checkText(name: String, actual: String): Unit =
+          val step = oracleStep(name)
+          assertEquals(gazText(text = actual, tmp = tmp).stripSuffix("\n"), step.body.stripSuffix("\n"), name)
+        def jobStep(name: String, started: (Int, String)): Unit =
+          check(name, started._1, started._2)
+          drainJobs()
+          val id = parsed(started._2).asObject.flatMap(_("id")).flatMap(_.asString).getOrElse(fail("no job id"))
+          val job = get(s"/api/jobs/$id")
+          if CatalogueOracle.isGazetteerSame(s"$name, the job") then check(s"$name, the job", job._1, job._2)
+        try
+          CatalogueOracle.plan
+            .collect {
+              case (step, verdict) if step.file == "gazetteer" && verdict == CatalogueOracle.Verdict.Same =>
+                step
+            }
+            .filterNot(_.header.endsWith(", the job"))
+            .foreach { step =>
+              def once(call: => (Int, String), name: String): Unit =
+                val r = call
+                check(name, r._1, r._2)
+              step.header match
+                case "sources before"           => once(get("/api/places/sources"), "sources before")
+                case "sources after"            => once(get("/api/places/sources"), "sources after")
+                case "init"                     => jobStep("init", post("/api/init"))
+                case "places after the seed"    => once(get("/api/places?q=Zztell"), "places after the seed")
+                case "the seed's tree"          => once(get("/api/places/zzs_shore/tree"), "the seed's tree")
+                case "load geonames, a dry run" =>
+                  jobStep("load geonames, a dry run", post("/api/places/load?source=geonames"))
+                case "load geonames" => jobStep("load geonames", post("/api/places/load?source=geonames&apply=true"))
+                case "load tgn, its file missing" =>
+                  jobStep("load tgn, its file missing", post("/api/places/load?source=tgn&apply=true"))
+                case "load lpf"               => jobStep("load lpf", post("/api/places/load?source=lpf&apply=true"))
+                case "places after the loads" => once(get("/api/places?q=zzgaz"), "places after the loads")
+                case "a loaded place"         => once(get("/api/places?q=Hattusas"), "a loaded place")
+                case "a name by hand"         =>
+                  once(post("/api/places/zzs_ford/names", """{"name":"Zzcrossing","lang":"en"}"""), "a name by hand")
+                case "an override" =>
+                  once(
+                    post(
+                      "/api/places/zzs_ford/override",
+                      """{"kind":"polity","periodStart":-1500,"periodEnd":-1000,"reason":"dug"}"""
+                    ),
+                    "an override"
+                  )
+                case "a place by hand" =>
+                  once(
+                    post(
+                      "/api/places",
+                      """{"label":"Zzcairn","kind":"site","lon":34.7,"lat":40.1,"source":"survey"}"""
+                    ),
+                    "a place by hand"
+                  )
+                case "rebuild"             => once(post("/api/places/rebuild"), "rebuild")
+                case "tool place_names {}" => checkText("tool place_names {}", mcp("place_names", Json.obj()))
+                case "tool place_names {\"placeId\":\"zzs_ford\"}" =>
+                  checkText(
+                    "tool place_names {\"placeId\":\"zzs_ford\"}",
+                    mcp("place_names", Json.obj("place" -> Json.fromString("zzs_ford")))
+                  )
+                case "tool place_override {}" => checkText("tool place_override {}", mcp("place_overrides", Json.obj()))
+                case "tool place_override {\"placeId\":\"zzs_ford\"}" =>
+                  checkText(
+                    "tool place_override {\"placeId\":\"zzs_ford\"}",
+                    mcp("place_overrides", Json.obj("place" -> Json.fromString("zzs_ford")))
+                  )
+                case "tool places {\"query\":\"zzs\"}" =>
+                  checkText("tool places {\"query\":\"zzs\"}", mcp("places", Json.obj("q" -> Json.fromString("zzs"))))
+                case "tool places {\"id\":\"zzs_vale\",\"asOf\":-1500}" =>
+                  checkText(
+                    "tool places {\"id\":\"zzs_vale\",\"asOf\":-1500}",
+                    mcp("place", Json.obj("id" -> Json.fromString("zzs_vale"), "asOf" -> Json.fromInt(-1500)))
+                  )
+                case h if h.startsWith("geocode ") =>
+                  val rest = h.stripPrefix("geocode ")
+                  val atText = rest.substring(rest.lastIndexOf(' ') + 1)
+                  val beforeAt = rest.substring(0, rest.lastIndexOf(' '))
+                  val hintText = beforeAt.substring(beforeAt.lastIndexOf(' ') + 1)
+                  val name = beforeAt.substring(0, beforeAt.lastIndexOf(' '))
+                  val at = atText match
+                    case "-"            => None
+                    case "-1500..-1400" => Some(Place.Period(start = Some(Year(-1500L)), end = Some(Year(-1400L))))
+                    case "-1300..-1200" => Some(Place.Period(start = Some(Year(-1300L)), end = Some(Year(-1200L))))
+                    case other          => fail(s"bad period $other")
+                  val hint = hintText match
+                    case "site"   => Geocode.KindHint.Site
+                    case "region" => Geocode.KindHint.Region
+                    case "water"  => Geocode.KindHint.Water
+                    case _        => Geocode.KindHint.Unknown
+                  val resolution = gazetteer.geocode(
+                    name = Geocode.Attempt.Name.lift.carried(ServerText.lifted(name)),
+                    hint = hint,
+                    at = at,
+                    placeholderMin = Geocode.PlaceholderMin(4)
+                  )
+                  val answer = resolution.toOption.flatten.fold("none") { res =>
+                    s"${res.describe.shown} at ${res.lon.shown} ${res.lat.shown} approximate=${res.approximate.map(a => a.describe.shown).mkString("; ")}"
+                  }
+                  checkText(h, answer)
+                case other => fail(s"no replay request for gazetteer step $other")
             }
         finally backend.close()
       }

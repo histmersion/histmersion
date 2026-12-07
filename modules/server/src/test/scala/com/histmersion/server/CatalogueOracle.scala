@@ -57,6 +57,32 @@ object CatalogueOracle:
     "places rename"
   )
 
+  def s4WrittenHeaders: Set[String] = Set(
+    "places import regions",
+    "places import sites",
+    "places build-hierarchy",
+    "places build-hierarchy job",
+    "places rebuild"
+  )
+
+  def isGazetteerSame(header: String): Boolean = gazetteerVerdict(header) == Verdict.Same
+
+  def gazetteerVerdict(header: String): Verdict = header match
+    case "lint"                                => Verdict.NotYet(back = "M8")
+    case "load tgn, its file missing, the job" =>
+      Verdict.Intended(
+        "the wire Problem carries no data yet (kubuszok/kindlings#415): the entry is {group: gazetteer, case: ExtractMissing, text}, where master's oracle has {group: Unclassified, case: Unclassified, data: {text}, text}"
+      )
+    case "load, unknown source" =>
+      Verdict.Intended(
+        "next's Error is {outcome: Usage, problems: [{group: gazetteer, case: UnknownSource, text}]}; master's is {code: invalid, problems: [{case, data, group, text}]} (OpenApiContractSuite.problemData)"
+      )
+    case h if h.startsWith("tool place_names") && h.contains("name") =>
+      Verdict.Intended(
+        "adding and removing a name by hand are the REST/CLI writes place_name_add/place_name_remove (S3), not MCP tools; the tool place_names lists them read-only"
+      )
+    case _ => Verdict.Same
+
   private def reads(file: String, back: String): Vector[(Step, Verdict)] =
     steps(file).map { step =>
       val verdict =
@@ -78,7 +104,7 @@ object CatalogueOracle:
         else Verdict.Written(back = "S11")
       step -> verdict
     }
-    val gazetteer = steps("gazetteer").map(_ -> Verdict.NotYet(back = "S3+S4+S7"))
+    val gazetteer = steps("gazetteer").map(step => step -> gazetteerVerdict(step.header))
     val written = steps("written").map { step =>
       val verdict =
         if step.header.startsWith("periods ") then Verdict.Written(back = "periods, done in #399")
@@ -86,7 +112,7 @@ object CatalogueOracle:
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
         else if step.header.startsWith("event") || step.header.startsWith("attestation") then
           Verdict.Written(back = "S9+S10")
-        else if s3WriteHeaders.contains(step.header) then Verdict.Same
+        else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same
         else Verdict.Written(back = "S4")
       step -> verdict
     }

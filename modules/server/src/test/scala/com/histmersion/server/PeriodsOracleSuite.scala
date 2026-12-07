@@ -171,8 +171,8 @@ final class PeriodsOracleSuite extends FunSuite:
     assertEquals(
       dataset.skipped.map(skipped => skipped.id.shown -> skipped.reason),
       Vector(
-        "p0m64tdgpvd" -> SkippedPeriod.Reason.NoSpan,
-        "p0m64tdp282" -> SkippedPeriod.Reason.NoSpan
+        "p0m64tdgpvd" -> SkippedPeriod.Reason.OutOfRange,
+        "p0m64tdp282" -> SkippedPeriod.Reason.OutOfRange
       )
     )
     assert(dataset.version.exists(_.shown.toInt >= 2), dataset.version.toString)

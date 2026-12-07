@@ -724,12 +724,15 @@ object Place:
                       .when(PeriodSet.rawOf(row.periodSet))(periodText(start = row.periodStart, end = row.periodEnd))
                       .toList ++
                     List(point).filter(_.nonEmpty)
+                val srcPeriod =
+                  (row.sourcePeriodStart, row.sourcePeriodEnd) match
+                    case (None, None) => "undated"
+                    case _            => periodText(start = row.sourcePeriodStart, end = row.sourcePeriodEnd)
                 val srcPoint =
                   (row.sourceLat, row.sourceLon) match
                     case (Some(la), Some(lo)) => s", point ${la.shown}, ${lo.shown}"
-                    case _                    => ", no point"
-                val src =
-                  s"${row.sourceKind.shown}, ${periodText(start = row.sourcePeriodStart, end = row.sourcePeriodEnd)}$srcPoint"
+                    case _                    => ""
+                val src = s"${row.sourceKind.shown}, $srcPeriod$srcPoint"
                 s"- **${row.label.shown}** `${row.placeId.shown}`: ${set.mkString(", ")} _(the source says: $src)_" +
                   row.reason.fold("")(r => s" — ${r.shown}")
               }

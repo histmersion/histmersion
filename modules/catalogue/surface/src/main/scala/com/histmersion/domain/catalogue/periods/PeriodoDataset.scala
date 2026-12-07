@@ -203,9 +203,12 @@ object PeriodoDataset:
       .getOrElse(id.shown)
     def literal(node: Option[Json]): Option[String] =
       node.flatMap(node => node.asString.orElse(node.asNumber.map(_.value)))
-    def bound(container: Option[JsonObject], outer: String): Option[Year] =
+    def bound(container: Option[JsonObject], outer: String): Option[Long] =
       val in = container.flatMap(_("in")).flatMap(_.asObject)
-      literal(in.flatMap(_("year"))).orElse(literal(in.flatMap(_(outer)))).flatMap(isoYear)
+      literal(in.flatMap(_("year")))
+        .orElse(literal(in.flatMap(_(outer))))
+        .flatMap(_.trim.toLongOption)
+        .map(number => if number <= 0L then number - 1L else number)
     val start = bound(fields.flatMap(_("start")).flatMap(_.asObject), "earliestYear")
     val stop = bound(fields.flatMap(_("stop")).flatMap(_.asObject), "latestYear")
     val region = textAt("spatialCoverageDescription").map(_.trim).filter(_.nonEmpty).orElse {
@@ -228,28 +231,36 @@ object PeriodoDataset:
           SkippedPeriod.Detail.lifted(detail)
         )
       )
-    def outside(year: Year): Boolean = year.follows(bounds.maxYear) || bounds.minYear.follows(year)
+    val minRaw = bounds.minYear.rawValue
+    val maxRaw = bounds.maxYear.rawValue
+    def outside(year: Long): Boolean = year > maxRaw || year < minRaw
+    def yearOf(raw: Long): Option[Year] = Year.lift.parsed(IsoYear.lifted(raw)).toOption
     (start, stop) match
       case (Some(from), Some(to)) if outside(from) || outside(to) =>
         skip(SkippedPeriod.Reason.OutOfRange, s"$from → $to lies outside ${bounds.minYear}..${bounds.maxYear}")
       case (Some(from), Some(to)) =>
-        if from.follows(to) then skip(SkippedPeriod.Reason.EndsBeforeStart, s"starts after it ends ($from > $to)")
-        else
-          Period
-            .from(start = from, end = to)
-            .fold(
-              _ => skip(SkippedPeriod.Reason.EndsBeforeStart, s"starts after it ends ($from > $to)"),
-              spanned =>
-                Right(
-                  PeriodoDataset.Definition(
-                    id,
-                    HistoricalPeriod.Label.lifted(label),
-                    spanned,
-                    region.map(HistoricalPeriod.Region.lifted(_)),
-                    textAt("broader").map(HistoricalPeriod.Id.lifted(_))
-                  )
+        (yearOf(from), yearOf(to)) match
+          case (Some(fromYear), Some(toYear)) =>
+            if fromYear.follows(toYear) then
+              skip(SkippedPeriod.Reason.EndsBeforeStart, s"starts after it ends ($fromYear > $toYear)")
+            else
+              Period
+                .from(start = fromYear, end = toYear)
+                .fold(
+                  _ => skip(SkippedPeriod.Reason.EndsBeforeStart, s"starts after it ends ($fromYear > $toYear)"),
+                  spanned =>
+                    Right(
+                      PeriodoDataset.Definition(
+                        id,
+                        HistoricalPeriod.Label.lifted(label),
+                        spanned,
+                        region.map(HistoricalPeriod.Region.lifted(_)),
+                        textAt("broader").map(HistoricalPeriod.Id.lifted(_))
+                      )
+                    )
                 )
-            )
+          case _ =>
+            skip(SkippedPeriod.Reason.NoSpan, "no readable start or stop year")
       case _ =>
         skip(SkippedPeriod.Reason.NoSpan, "no readable start or stop year")
 

@@ -142,9 +142,9 @@ final class GazetteerControllers(
       .map(wireRebuild)
 
   def buildHierarchy()(using granted: Granted.CatalogueWrite): Either[Problems, WireGazetteer.HierarchyResult] =
-    start(
+    startJob(
       kind = JobInfo.Kind.PlacesHierarchy,
-      plan = emptyPlan,
+      plan = None,
       about = Some("build the spatial hierarchy")
     )(using creator(granted.principal)).map(job =>
       WireGazetteer.HierarchyResult(
@@ -157,13 +157,17 @@ final class GazetteerControllers(
 
   private def start(kind: JobInfo.Kind, plan: InitPlan, about: Option[String])(using
       creator: Creator
+  ): Either[Problems, JobInfo] = startJob(kind, Some(plan), about)
+
+  private def startJob(kind: JobInfo.Kind, plan: Option[InitPlan], about: Option[String])(using
+      creator: Creator
   ): Either[Problems, JobInfo] =
     val detail = JobDetail(
       about = about.map(value => JobDetail.About.lift.carried(RawText.lifted(value))),
       eventImport = None,
       eventRederive = None,
       events = None,
-      init = Some(plan),
+      init = plan,
       media = None,
       planHash = None,
       recheck = None,
@@ -185,17 +189,10 @@ final class GazetteerControllers(
 object GazetteerControllers:
   final case class Limits(importBatch: GazetteerService.BatchSize, toleranceKm: GazetteerService.ToleranceKm)
 
-  private def emptyPlan: InitPlan = InitPlan(
-    gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
-    periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
-    fetch = Vector.empty,
-    check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
-  )
-
   private def creator(principal: Principal): Creator = principal match
     case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
     case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Manual(Creator.Part.Unrecorded)
+    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def add(sum: Gazetteer.ImportResult, part: Gazetteer.ImportResult): Gazetteer.ImportResult =
     Gazetteer.ImportResult(

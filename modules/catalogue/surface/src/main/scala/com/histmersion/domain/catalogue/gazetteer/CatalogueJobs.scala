@@ -159,11 +159,10 @@ final class CatalogueJobs(
         .zip(first)
         .filter((_, result) => result.failed.nonEmpty)
         .map((planned, _) => planned)
-      second <- allOf(retry.map((relative, kind) => importSeedFile(relative, kind)))
+      _ <- allOf(retry.map((relative, kind) => importSeedFile(relative, kind)))
       rebuilt <- gazetteer.rebuild(settings.toleranceKm)
     yield
-      val all = first ++ second
-      val places = all.map(result => Gazetteer.Count.rawOf(result.places)).sum
+      val places = first.map(result => Gazetteer.Count.rawOf(result.places)).sum
       s"$places place(s) from ${planned.size} file(s); ${Gazetteer.Count.rawOf(rebuilt.links)} finding→place link(s)"
 
   private def importSeedFile(relative: Gazetteer.Files.Relative, kind: Option[Place.Kind])(using

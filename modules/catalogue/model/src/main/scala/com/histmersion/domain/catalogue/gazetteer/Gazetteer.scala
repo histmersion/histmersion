@@ -76,16 +76,19 @@ object Gazetteer:
     private[gazetteer] def rawOf(value: DatasetName.T): String = unwrap(value)
 
   private[gazetteer] def slug(text: String): String =
-    text
+    text.trim
       .toLowerCase(Locale.ROOT)
-      .map(c => if c.isLetterOrDigit then c else '-')
-      .mkString
-      .replaceAll("-{2,}", "-")
-      .replaceAll("^-+|-+$", "")
+      .replaceAll("[^a-z0-9]+", "_")
+      .replaceAll("^_+|_+$", "")
 
   def datasetSlug(file: SourceInfo.File): DatasetName =
     DatasetName.lifted(
-      slug(SourceInfo.File.rawOf(file).replaceAll("(?i)\\.(jsonld|json|geojson|ndjson|jsonl|tsv)(\\.gz)?$", ""))
+      slug(
+        SourceInfo.File
+          .rawOf(file)
+          .replaceAll("(?i)(\\.meta)?\\.(jsonld|json|geojson|ndjson|jsonl|tsv)(\\.gz)?$", "")
+          .replaceAll("(?i)\\.lpf$", "")
+      ).take(48)
     )
 
   final case class Manifest(extracts: Vector[Extract])
@@ -495,11 +498,11 @@ object Gazetteer:
 
     def ofLpf(wire: Wire): Option[LinkMatch] =
       Wire.rawOf(wire).trim.toLowerCase(Locale.ROOT) match
-        case "exact_match" | "skos:exactmatch"                           => Some(ExactMatch)
-        case "close_match" | "skos:closematch"                           => Some(CloseMatch)
-        case "see_also" | "skos:related" | "rdfs:seealso"                => Some(SeeAlso)
-        case "is_part_of" | "dcterms:isparttof" | "gvp:broaderpartitive" => Some(IsPartOf)
-        case _                                                           => None
+        case "exact_match" | "exactmatch" | "skos:exactmatch"                         => Some(ExactMatch)
+        case "close_match" | "closematch" | "skos:closematch"                         => Some(CloseMatch)
+        case "see_also" | "seealso" | "skos:related" | "rdfs:seealso"                 => Some(SeeAlso)
+        case "is_part_of" | "ispartof" | "dcterms:isparttof" | "gvp:broaderpartitive" => Some(IsPartOf)
+        case _                                                                        => None
 
   enum LinkScheme derives CanEqual:
     case Pleiades, Wikidata, Geonames, Tgn, Whg

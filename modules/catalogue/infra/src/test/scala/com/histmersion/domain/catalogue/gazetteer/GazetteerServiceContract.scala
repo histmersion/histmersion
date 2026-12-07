@@ -122,13 +122,13 @@ abstract class GazetteerServiceContract extends FunSuite:
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       val files = gazetteerFiles(manifest = manifestWithGeonames, drops = Vector("zz_kultepe.tsv" -> "a\tb\n"))
       val listed = service.sources(files).map(_.map(s => Gazetteer.SourceInfo.Key.rawOf(s.key) -> s).toMap)
-      assertEquals(listed.map(_.keySet), Right(Set("geonames", "lpf:zz-kultepe")))
+      assertEquals(listed.map(_.keySet), Right(Set("geonames", "lpf:zz_kultepe")))
       listed.foreach { byKey =>
         val geonamesInfo = byKey("geonames")
         assertEquals(geonamesInfo.kind, Gazetteer.Kind.Geonames)
         assertEquals(geonamesInfo.present, Gazetteer.SourceInfo.Present.Absent)
         assertEquals(geonamesInfo.pinnedVersion.map(Gazetteer.SourceInfo.PinnedVersion.rawOf), Some("fixture-1"))
-        val lpf = byKey("lpf:zz-kultepe")
+        val lpf = byKey("lpf:zz_kultepe")
         assertEquals(lpf.kind, Gazetteer.Kind.Lpf)
         assertEquals(lpf.present, Gazetteer.SourceInfo.Present.Present)
       }

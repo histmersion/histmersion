@@ -203,8 +203,8 @@ final class Composition(
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
-      registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
+      registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers)
 
   def tools: Vector[Tool] =

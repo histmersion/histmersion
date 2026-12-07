@@ -54,20 +54,22 @@ object GazetteerSources:
           )
         }
       }
-      val lpfInfos = lpf.map { f =>
-        val key = Gazetteer.sourceKey(
-          Kind.Lpf,
-          Some(Gazetteer.datasetSlug(SourceInfo.File.lifted(Gazetteer.Files.Name.rawOf(f.name))))
-        )
-        SourceInfo(
-          key,
-          Kind.Lpf,
-          SourceInfo.Title.lifted(Gazetteer.Files.Name.rawOf(f.name)),
-          Some(SourceInfo.File.lifted(Gazetteer.Files.Where.rawOf(f.where))),
-          SourceInfo.Present.Present,
-          None
-        )
-      }
+      val lpfInfos = lpf
+        .filterNot(f => Gazetteer.Files.Name.rawOf(f.name).toLowerCase(java.util.Locale.ROOT).endsWith(".meta.json"))
+        .map { f =>
+          val key = Gazetteer.sourceKey(
+            Kind.Lpf,
+            Some(Gazetteer.datasetSlug(SourceInfo.File.lifted(Gazetteer.Files.Name.rawOf(f.name))))
+          )
+          SourceInfo(
+            key,
+            Kind.Lpf,
+            SourceInfo.Title.lifted(Gazetteer.Files.Name.rawOf(f.name)),
+            Some(SourceInfo.File.lifted(Gazetteer.Files.Where.rawOf(f.where))),
+            SourceInfo.Present.Present,
+            None
+          )
+        }
       val onDisk = (pinned ++ lpfInfos).map(info => SourceInfo.Key.rawOf(info.key)).toSet
       val gone = stored.toList
         .sortBy(r => Gazetteer.SourceInfo.Key.rawOf(r.key))
