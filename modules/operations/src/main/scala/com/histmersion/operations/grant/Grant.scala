@@ -56,11 +56,16 @@ object Grant:
     type Case = Granted.CatalogueWrite
     private[grant] def minted(principal: Principal): Granted.CatalogueWrite = Granted.CatalogueWrite(principal)
 
+  object ResearchRead extends Grant[Permission.ResearchRead](Name("research.read")):
+    type Case = Granted.ResearchRead
+    private[grant] def minted(principal: Principal): Granted.ResearchRead = Granted.ResearchRead(principal)
+
   def all: Vector[Grant[?]] =
     Vector(
       InstanceRead,
       SettingsRead,
       SettingsWrite,
+      ResearchRead,
       PersonalRead,
       PersonalWrite,
       LibraryRead,

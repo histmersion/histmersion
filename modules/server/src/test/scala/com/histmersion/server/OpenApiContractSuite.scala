@@ -34,10 +34,10 @@ final class OpenApiContractSuite extends FunSuite:
     finally stream.close()
 
   test(
-    "the instance, settings, personal, library, periods and places operations differ from master's only where listed"
+    "the instance, settings, personal, library, periods, places and article-slugs operations differ from master's only where listed"
   ):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
-    assertEquals(found.sorted, (intended ++ notYet).sorted)
+    assertNoDiff(found.sorted.mkString("\n"), (intended ++ notYet).sorted.mkString("\n"))
 
   test("the wire Error's outcome replaces master's code, as migration.md §6 records"):
     val found = OpenApiComparison(master = master, next = document).differences(compared)
@@ -91,12 +91,13 @@ object OpenApiContractSuite:
       "/api/places/{id}/merge",
       "/api/places/{id}/remove",
       "/api/places/{id}/rename",
-      "/api/site-types/refine"
+      "/api/site-types/refine",
+      "/api/article-slugs"
     )
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      periods ++ places ++ placeWrites
+      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it")
 
   private def edgeKinds: String =
     """["references","challenges","refutes","updates","superseded_by","supersedes","confirms","cites",""" +

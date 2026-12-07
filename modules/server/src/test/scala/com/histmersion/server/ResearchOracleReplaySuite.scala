@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
 import com.histmersion.util.database.{Instance, TestDatabase}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
@@ -56,7 +57,8 @@ final class ResearchOracleReplaySuite extends FunSuite:
         val composition = TestComposition(
           "histmersion { server { port = 8000 } }",
           Vector(loopback),
-          TestComposition.owner
+          TestComposition.owner,
+          articles = ArticleService(database.transactor, PostgresArticleRepository())
         ).composition
         val options = composition.options
         val served = composition.served.toList

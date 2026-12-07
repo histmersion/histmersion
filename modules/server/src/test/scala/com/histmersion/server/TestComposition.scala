@@ -36,11 +36,12 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
+import com.histmersion.domain.research.articles.{ArticleService, ResearchState}
 import com.histmersion.kernel.Secret
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
-import com.histmersion.util.identity.{Ids, Origin, Readables, Referables, Reference}
+import com.histmersion.util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Content, Files, Key, Location}
@@ -59,7 +60,8 @@ final case class TestComposition(
     trustedAs: Roles.Name,
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
-    ingestItems: Ingest.Queue.Items = TestComposition.noItems
+    ingestItems: Ingest.Queue.Items = TestComposition.noItems,
+    articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty))
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -196,6 +198,9 @@ final case class TestComposition(
     )
     val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
     val queue = Worker(queued, sources, originals, jobs, converter)
+    val owners = PersonalOwners
+      .of(sources, articles, RecordService.InMemory(AtomicReference(Record.Fates.none)))
+      .fold(problems => throw AssertionError(problems.toString), identity)
     Composition(
       settings = settings,
       access = Access(
@@ -224,14 +229,23 @@ final case class TestComposition(
       ui = bundledUi,
       webBuild = TestComposition.build,
       sessions = TestComposition.sessions,
-      bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), TestComposition.site),
+      articles = articles,
+      bookmarks = BookmarkService.InMemory(
+        AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+        BookmarkService.Site(
+          TestComposition.clock,
+          Ids(TestComposition.clock, Random(17)),
+          TestComposition.origin,
+          owners.referables
+        )
+      ),
       notes = NoteService.InMemory(
         AtomicReference(Map.empty[Id[Note], Note]),
         NoteService.Site(
           clock = TestComposition.clock,
           ids = Ids(TestComposition.clock, Random(23)),
           origin = TestComposition.origin,
-          referables = Referables.none
+          referables = owners.referables
         )
       ),
       reading = ReadingService.InMemory(
@@ -240,8 +254,8 @@ final case class TestComposition(
           clock = TestComposition.clock,
           ids = Ids(TestComposition.clock, Random(29)),
           origin = TestComposition.origin,
-          referables = Referables.none,
-          readables = Readables.none
+          referables = owners.referables,
+          readables = owners.readables
         )
       ),
       periods = periods,

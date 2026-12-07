@@ -28,6 +28,8 @@ import com.histmersion.domain.library.sources.{Source, SourceService}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.kernel.boundary.markdown.MarkdownHtml
+import com.histmersion.api.research.articles.ArticleOperations
+import com.histmersion.domain.research.articles.{ArticleService, ArticlesHandlers}
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
@@ -96,6 +98,7 @@ final class Composition(
     val ui: Ui,
     val webBuild: BuildId,
     val sessions: SessionKey,
+    val articles: ArticleService,
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
@@ -200,7 +203,8 @@ final class Composition(
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
-      registry.commands[LibraryOperations](LibraryOperations)
+      registry.commands[LibraryOperations](LibraryOperations) ++
+      registry.commands[ArticleOperations](ArticleOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
@@ -208,13 +212,15 @@ final class Composition(
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
       JobsOperations.requirements ++
-      LibraryOperations.requirements ++ IngestOperations.requirements
+      LibraryOperations.requirements ++ IngestOperations.requirements ++
+      ArticleOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
   lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+  lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
@@ -272,7 +278,8 @@ final class Composition(
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
-      registry.documented[IngestOperations](IngestOperations)
+      registry.documented[IngestOperations](IngestOperations) ++
+      registry.documented[ArticleOperations](ArticleOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -286,7 +293,8 @@ final class Composition(
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
         Composition.BodyLimit.bounded(limit, endpoint)
-      }
+      } ++
+      registry.rest[ArticleOperations](ArticleOperations, articleHandlers)
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++

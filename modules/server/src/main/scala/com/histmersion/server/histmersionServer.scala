@@ -9,6 +9,7 @@ import com.histmersion.config.database.DatabaseConfig
 import com.histmersion.config.http.HttpConfig
 import com.histmersion.config.ocr.OcrRuntimeConfig
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
 import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.util.process.Processes
 import com.histmersion.config.library.{IngestConfig, LibraryConfig, OcrConfig}
@@ -215,16 +216,17 @@ import sttp.tapir.server.netty.sync.NettySyncServer
           )
           .flatMap((schema, origin) =>
             val sources = sourcesOf(origin.id)
+            val articles = ArticleService(opened.transactor, PostgresArticleRepository())
             PersonalOwners
-              .of(sources, RecordService(opened.transactor, PostgresRecordRepository()))
-              .map(owners => (schema, origin, owners, sources))
+              .of(sources, articles, RecordService(opened.transactor, PostgresRecordRepository()))
+              .map(owners => (schema, origin, owners, sources, articles))
           ) match
           case Left(problems) =>
             Logger.root.error(
               s"the database could not be migrated, names no origin, or an item kind has two owners: ${problems.toString}"
             )
             ServerExit.Failed
-          case Right((schema, origin, owners, sources)) =>
+          case Right((schema, origin, owners, sources, articles)) =>
             val held = summon[Database.Held]
             Http.open(client) {
               val hot =
@@ -317,6 +319,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                         ui = ui,
                         webBuild = build,
                         sessions = SessionKey.random(SecureRandom()),
+                        articles = articles,
                         bookmarks = BookmarkService(
                           transactor = opened.transactor,
                           repository = PostgresBookmarkRepository(),

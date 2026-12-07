@@ -110,13 +110,13 @@ articles	5495	== export zr_walls	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_w
 articles	5543	== export zr_index	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_index/export	before named request
 articles	5560	== export zr_nothing	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_nothing/export	before named request
 articles	5575	== tool export_article	step	R14	R1+R3+R4	notYet	POST	/mcp	before named request
-articles	5623	== article slugs	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/article-slugs	before named request
-articles	5633	== backlinks of zralpha1990_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zralpha1990_walls/articles	before named request
-articles	5651	== backlinks of zrdelta2010_survey	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zrdelta2010_survey/articles	before named request
-articles	5654	== backlinks of zrnone2000_x	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/sources/zrnone2000_x/articles	before named request
-articles	5669	== resolve zr_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zr_walls	before named request
-articles	5678	== resolve zralpha1990_walls	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zralpha1990_walls	before named request
-articles	5694	== resolve zr_nothing	step	R1	library-read-ports+personal+identity+server-views	notYet	GET	/api/resolve/zr_nothing	before named request
+articles	5623	== article slugs	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/article-slugs	before named request
+articles	5633	== backlinks of zralpha1990_walls	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/sources/zralpha1990_walls/articles	before named request
+articles	5651	== backlinks of zrdelta2010_survey	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/sources/zrdelta2010_survey/articles	before named request
+articles	5654	== backlinks of zrnone2000_x	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/sources/zrnone2000_x/articles	before named request
+articles	5669	== resolve zr_walls	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/resolve/zr_walls	before named request
+articles	5678	== resolve zralpha1990_walls	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/resolve/zralpha1990_walls	before named request
+articles	5694	== resolve zr_nothing	step	R1	R1-library-PR362-chain+personal+identity+server-views+research-test-database-policy+R1-Postgres-proof	notYet	GET	/api/resolve/zr_nothing	before named request
 articles	5700	== import a note: stale (an mtime older than the row)	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
 articles	5710	== import a note: forced	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
 articles	5719	== import a note: new, no frontmatter	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
