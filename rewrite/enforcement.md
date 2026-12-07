@@ -70,7 +70,8 @@ This preparatory build flag lets the base canary build run the stricter plugin t
 configuration for the plugin-API trust boundary. It changes no current rule or admission.
 
 - A project of the build (`enforcement-rules`), added to every other project as a compiler plugin by M-GRAPH, with
-  `-P:histmersion:area=<area>`, `-P:histmersion:part=<part>` and `-P:histmersion:roots=<package roots>` computed from
+  `-P:histmersion:area=<area>`, `-P:histmersion:part=<part>`, `-P:histmersion:configuration=<main|test>` and
+  `-P:histmersion:roots=<package roots>` computed from
   the architecture table. A project cannot leave it out or pass other options (M-GRAPH verifies `scalacOptions`).
 - Two phases: `histmersion-rules` after pickling and inlining, before staging (references, calls, definitions,
   annotations, matches and the unit's source token checks), and `histmersion-cast-patterns` after pattern matching,
@@ -109,6 +110,24 @@ configuration for the plugin-API trust boundary. It changes no current rule or a
 
 ## 4. Compiler flags (M-FLAGS)
 
+**Pending safe-plugin migration (owner, 2026-12-06, D17):** generate capture checking for `plugin-api` and safe mode,
+separation checking and explicit nulls for first-party plugin parts and the plugin template. Verify the policy at
+load for the applicable main and test configurations; per-source imports are not the policy mechanism. Safe mode
+does not imply separation checking or explicit nulls on the pin. The current plugin architecture rows still disable
+capture checking, so these requirements are not yet implemented. The SPI and shared newtype prerequisites are in
+`design/plugins.md` §1, "Safe plugin migration".
+
+The independent enforcement-only trust-category slice admits exactly `scala.caps.assumeSafe` in `plugin-api` main
+sources and rejects it with E-SUPPRESS in every other category, including API tests, plugin sources and plugin tests.
+Admission depends on generated placement and the source configuration, not the written package name. It does not
+admit other suppression annotations, unsafe capture operations or `unsafeNulls`. Prove both the admitted category
+and the forbidden categories with canaries before using the annotation in the SPI. Those category canaries are
+implemented, including API main refusals of `nowarn` and `unsafeNulls`; no product API companion is annotated yet.
+Plugin canaries must also
+exercise unsafe global calls, written casts, reflection, suppressions and grant escape, together with a positive
+ordinary external API consumer. Keep the existing guard, manifest grants and PluginScan checks. The trust-category
+change is the owner's explicit exception to the no-loosening policy and stays separate from its consumers.
+
 Set for every project by the enforcement plugin and verified at load:
 
 ```
@@ -121,7 +140,7 @@ Set for every project by the enforcement plugin and verified at load:
 -language:experimental.separationChecking       (compatible part kinds, design/capabilities.md §6)
 -Wconf:id=E165:e  -Wconf:id=E235:e
 -Xmacro-settings:<kindlings derivation policy and timeouts>
--P:histmersion:area=…  -P:histmersion:part=…  -P:histmersion:roots=…
+-P:histmersion:area=…  -P:histmersion:part=…  -P:histmersion:configuration=…  -P:histmersion:roots=…
 ```
 
 The M0 spike confirms each flag on Scala 3.10.x with Kindlings, Iron, Chimney, Tapir, Magnum and Laminar, and adds
