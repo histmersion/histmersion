@@ -24,7 +24,7 @@ final class JobTableSuite extends FunSuite:
           ids = Ids(clock, Random(5))
         )
         Vector
-          .fill(7)(jobs.create(kind = Job.Kind("ingest"), creator = Creator.unrecorded))
+          .fill(7)(jobs.create(kind = Job.Kind("ingest"), creator = Creator.unrecorded, detail = None))
           .foreach(created => assert(created.isRight))
         val stranger = database.transactor.write(
           Right(

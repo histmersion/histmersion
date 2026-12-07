@@ -1,7 +1,9 @@
 package com.histmersion.server
 
+import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
+import com.histmersion.api.jobs.JobsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
 import sttp.model.Header
@@ -12,6 +14,8 @@ import com.histmersion.api.personal.PersonalOperations
 import com.histmersion.api.settings.SettingsOperations
 import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import com.histmersion.config.settings.Ui
+import com.histmersion.domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
+import com.histmersion.domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import com.histmersion.domain.catalogue.periods.{
   PeriodoDataset,
   PeriodsControllers,
@@ -27,7 +31,8 @@ import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.registry.{Mcp, Registry, Tool}
 import com.histmersion.util.database.Schema
 import com.histmersion.util.http.Http
-import com.histmersion.util.jobs.JobService
+import com.histmersion.util.jobs.{JobsControllers, JobService, JobsHandlers}
+import java.time.Clock
 import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{Layers, McpConfig}
 import com.histmersion.domain.kernel.problem.Problems
@@ -69,6 +74,11 @@ final class Composition(
     val periodsBounds: PeriodoDataset.Bounds,
     val places: PlaceService,
     val placesLimits: PlacesControllers.Limits,
+    val gazetteer: GazetteerService,
+    val gazetteerFiles: Gazetteer.Files^,
+    val gazetteerLimits: GazetteerControllers.Limits,
+    val gazetteerSettings: CatalogueJobs.Settings,
+    val clock: Clock,
     val listLimit: Live[Paging.Size],
     val mcpLimits: Live[Mcp.Limits],
     val reloading: Reloading^,
@@ -134,12 +144,16 @@ final class Composition(
       registry.commands[SettingsOperations](SettingsOperations) ++
       registry.commands[PersonalOperations](PersonalOperations) ++
       registry.commands[PeriodsOperations](PeriodsOperations) ++
-      registry.commands[PlacesOperations](PlacesOperations)
+      registry.commands[PlacesOperations](PlacesOperations) ++
+      registry.commands[GazetteerOperations](GazetteerOperations) ++
+      registry.commands[JobsOperations](JobsOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
-      PlacesOperations.requirements
+      PlacesOperations.requirements ++
+      GazetteerOperations.requirements ++
+      JobsOperations.requirements
   )
   lazy val settingsService: SettingsService^{reloading} = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers^{reloading} = SettingsControllers(settingsService, answers)
@@ -152,6 +166,22 @@ final class Composition(
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
   lazy val placesControllers: PlacesControllers = PlacesControllers(places, placesLimits)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
+  lazy val jobsControllers: JobsControllers = new JobsControllers(jobs)
+  lazy val jobsHandlers: JobsHandlers = new JobsHandlers(jobsControllers, authorizer)
+  lazy val runner: CatalogueJobs^{gazetteerFiles} = new CatalogueJobs(
+    jobs = jobs,
+    gazetteer = gazetteer,
+    files = gazetteerFiles,
+    periods = periods,
+    periodSources = periodsSources,
+    bounds = periodsBounds,
+    clock = clock,
+    settings = gazetteerSettings
+  )
+  lazy val gazetteerControllers: GazetteerControllers^{gazetteerFiles} =
+    new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits)
+  lazy val gazetteerHandlers: GazetteerHandlers^{gazetteerControllers} =
+    new GazetteerHandlers(gazetteerControllers, authorizer)
 
   def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -164,21 +194,27 @@ final class Composition(
       registry.documented[SettingsOperations](SettingsOperations) ++
       registry.documented[PersonalOperations](PersonalOperations) ++
       registry.documented[PeriodsOperations](PeriodsOperations) ++
-      registry.documented[PlacesOperations](PlacesOperations)
+      registry.documented[PlacesOperations](PlacesOperations) ++
+      registry.documented[GazetteerOperations](GazetteerOperations) ++
+      registry.documented[JobsOperations](JobsOperations)
 
   def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
       registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
-      registry.rest[PlacesOperations](PlacesOperations, placesHandlers)
+      registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
+      registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
+      registry.rest[JobsOperations](JobsOperations, jobsHandlers)
 
   def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
-      registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations))
+      registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
+      registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
+      registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations))
 
   def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints

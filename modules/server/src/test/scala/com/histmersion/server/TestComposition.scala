@@ -4,6 +4,14 @@ import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.settings.instance.{About, Info}
 import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import com.histmersion.domain.catalogue.gazetteer.{
+  CatalogueJobs,
+  Gazetteer,
+  GazetteerControllers,
+  GazetteerService,
+  Geocode,
+  StorageGazetteerFiles
+}
 import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import com.histmersion.domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import com.histmersion.domain.kernel.entity.Id
@@ -16,6 +24,8 @@ import com.histmersion.util.database.Schema
 import com.histmersion.util.http.{Http, HttpProblem}
 import com.histmersion.util.identity.{Ids, Origin}
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.plugins.Grants
+import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.{Graph, Live}
 import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -54,6 +64,27 @@ final case class TestComposition(
       placesLimits: PlacesControllers.Limits,
       periods: PeriodService,
       periodsSources: PeriodsSources
+  ): Composition^ =
+    composition(
+      places,
+      placesLimits,
+      periods,
+      periodsSources,
+      TestComposition.gazetteer,
+      TestComposition.gazetteerFiles,
+      TestComposition.gazetteerLimits,
+      TestComposition.gazetteerSettings
+    )
+
+  def composition(
+      places: PlaceService,
+      placesLimits: PlacesControllers.Limits,
+      periods: PeriodService,
+      periodsSources: PeriodsSources,
+      gazetteer: GazetteerService,
+      gazetteerFiles: Gazetteer.Files^,
+      gazetteerLimits: GazetteerControllers.Limits,
+      gazetteerSettings: CatalogueJobs.Settings
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -107,6 +138,11 @@ final case class TestComposition(
       periodsBounds = TestComposition.periodsBounds,
       places = places,
       placesLimits = placesLimits,
+      gazetteer = gazetteer,
+      gazetteerFiles = gazetteerFiles,
+      gazetteerLimits = gazetteerLimits,
+      gazetteerSettings = gazetteerSettings,
+      clock = TestComposition.clock,
       listLimit = Live.fixed(Paging.Size(200)),
       mcpLimits = Live.fixed(mcpLimits),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
@@ -134,6 +170,43 @@ object TestComposition:
   def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
 
   def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
+
+  def gazetteer: GazetteerService =
+    GazetteerService.InMemory(
+      AtomicReference(CatalogueState.empty),
+      GazetteerService.Site(
+        placeholderMin = Geocode.PlaceholderMin(4),
+        openStartWindowYears = Gazetteer.WindowYears(300),
+        pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+        batch = GazetteerService.BatchSize(1000)
+      )
+    )
+
+  def gazetteerFiles: Gazetteer.Files^ =
+    val folder = Files.inMemory(Location.GazetteerFolder)
+    val _ = folder.write(Key("manifest.json"), Content.utf8("""{"extracts":[]}"""))
+    StorageGazetteerFiles(
+      manifestKey = Gazetteer.Files.Name("manifest.json"),
+      folder = folder,
+      extracts = Files.inMemory(Location.GazetteerExtracts),
+      drop = Files.inMemory(Location.GazetteerDrop),
+      seed = Files.inMemory(Location.GazetteerSeed),
+      http = offline,
+      grants = Grants.none
+    )
+
+  def gazetteerLimits: GazetteerControllers.Limits =
+    GazetteerControllers.Limits(
+      importBatch = GazetteerService.BatchSize(400),
+      toleranceKm = GazetteerService.ToleranceKm(10.0)
+    )
+
+  def gazetteerSettings: CatalogueJobs.Settings =
+    CatalogueJobs.Settings(
+      batch = GazetteerService.BatchSize(1000),
+      toleranceKm = GazetteerService.ToleranceKm(10.0),
+      pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
+    )
 
   def placesLimits: PlacesControllers.Limits = PlacesControllers.Limits(
     search = PlacesControllers.Limits.Search(20),

@@ -1,6 +1,7 @@
 package com.histmersion.util.jobs
 
 import com.augustnagro.magnum.{sql, Frag}
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
@@ -8,9 +9,11 @@ import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.jobs.stored.{JobRow, JobTable, StoredStage}
+import com.histmersion.util.jobs.stored.{JobRow, JobTable, StoredEntry, StoredStage}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 final class PostgresJobRepository extends Job.Repository:
   private def columns: Frag = JobRow.selected
@@ -18,9 +21,9 @@ final class PostgresJobRepository extends Job.Repository:
   def insert(job: Job)(using WriteTx): Either[Problems, Job] =
     counted(
       job,
-      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator)
+      sql"""INSERT INTO jobs (id, kind, status, progress, created_at, updated_at, creator, detail)
             VALUES (${job.id}::text, ${job.kind}, ${wire(job.stage)}, ${job.progress}, ${job.created}, ${job.updated},
-                    ${StoredCreator.written(job.creator)}::jsonb)""".update.written
+                    ${StoredCreator.written(job.creator)}::jsonb, ${job.detail}::jsonb)""".update.written
     )
 
   def find(job: Id[Job])(using ReadTx): Either[Problems, Option[Job]] =
@@ -43,11 +46,41 @@ final class PostgresJobRepository extends Job.Repository:
              WHERE id = ${noted.id}::text AND status = ${wire(noted.stage)}""".update.written
     )
 
+  def concluded(concluded: Job, from: Stage)(using WriteTx): Either[Problems, Job] =
+    counted(
+      concluded,
+      sql"""UPDATE jobs SET status = ${wire(concluded.stage)}, progress = ${concluded.progress}, error = ${written(
+          concluded.problems
+        )}::jsonb, updated_at = ${concluded.updated}
+             WHERE id = ${concluded.id}::text AND status = ${wire(from)}""".update.written
+    )
+
+  def detailed(job: Job)(using WriteTx): Either[Problems, Job] =
+    counted(
+      job,
+      sql"UPDATE jobs SET detail = ${job.detail}::jsonb, updated_at = ${job.updated} WHERE id = ${job.id}::text AND status = ${wire(job.stage)}".update.written
+    )
+
   def counts(using ReadTx): Either[Problems, Vector[(Stage, Job.Count)]] =
     sql"SELECT status, count(*)::int FROM jobs WHERE kind <> ${JobTable.runs} GROUP BY status"
       .query[(String, Job.Count)]
       .rows
       .map(_.flatMap((status, count) => StoredStage.read(status).map(stored => stored.stage -> count)))
+
+  private def written(problems: Option[NonEmptyVector[Job.Entry]]): String =
+    problems match
+      case None          => "null"
+      case Some(entries) =>
+        writeToString(
+          entries.toVector.map(entry =>
+            StoredEntry(
+              group = StoredEntry.Group.lift.rewrapped(entry.group),
+              `case` = StoredEntry.Case.lift.rewrapped(entry.`case`),
+              data = Json.obj(),
+              text = StoredEntry.Text.lift.rewrapped(entry.text)
+            )
+          )
+        )(using summon[KindlingsJsonValueCodec[Vector[StoredEntry]]])
 
   private def counted(job: Job, count: Int): Either[Problems, Job] =
     if count == 1 then Right(job) else Left(NonEmptyVector.one(Job.Problem.Moved(job.id)))

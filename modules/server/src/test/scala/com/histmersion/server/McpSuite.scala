@@ -82,7 +82,9 @@ final class McpSuite extends FunSuite:
         "add_place",
         "place_name_add",
         "place_name_remove",
-        "place_override"
+        "place_override",
+        "places_sources",
+        "job"
       )
     )
 
@@ -125,7 +127,9 @@ final class McpSuite extends FunSuite:
         "place_children",
         "place_tree",
         "place_footprints",
-        "place_links"
+        "place_links",
+        "places_sources",
+        "job"
       )
     )
     assertEquals(found(1)._1, 200, found(1)._2)

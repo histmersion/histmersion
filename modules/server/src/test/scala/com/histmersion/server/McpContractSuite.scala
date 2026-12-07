@@ -42,7 +42,7 @@ final class McpContractSuite extends FunSuite:
     finally stream.close()
 
   test(
-    "tools/list differs from master's for the instance, settings, personal, periods and places tools only where named"
+    "tools/list differs from master's for the instance, settings, personal, periods, places, gazetteer and jobs tools only where named"
   ):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
@@ -161,6 +161,7 @@ object McpContractSuite:
       "master's tool also removed a place; next serves place_remove on REST and the CLI only",
     "place_override: argument reset only on master" -> "reset is in the write's body",
     "place_overrides: only next offers it" ->
+
       "the overrides listed read-only (GET /api/places/overrides); master's place_override also listed them",
     "add_place: argument body only on next" -> "the write's fields are one JSON body argument, body",
     "add_place: body required only on next" -> "the body is required",
@@ -180,5 +181,10 @@ object McpContractSuite:
     "add_place: label required only on master" -> "master required the flat argument; next requires it inside the body",
     "add_place: lat required only on master" -> "master required the flat argument; next requires it inside the body",
     "add_place: lon required only on master" -> "master required the flat argument; next requires it inside the body",
-    "add_place: source required only on master" -> "master required the flat argument; next requires it inside the body"
+    "add_place: source required only on master" -> "master required the flat argument; next requires it inside the body",
+    "places_sources: only next offers it" ->
+      "the gazetteer's sources (GET /api/places/sources); the gazetteer's writes are REST/CLI only (S4)",
+    "job: only next offers it" ->
+      "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)"
+
   )

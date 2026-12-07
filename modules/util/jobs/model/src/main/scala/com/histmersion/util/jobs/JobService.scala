@@ -6,14 +6,25 @@ import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
 import java.time.Clock
+import java.util.UUID
+import scala.util.Try
 import java.util.concurrent.atomic.AtomicReference
 
 trait JobService:
-  def create(kind: Job.Kind, creator: Creator): Either[Problems, Job]
+  def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job]
   def find(job: Id[Job]): Either[Problems, Job]
+
+  def findWritten(written: Job.Written): Either[Problems, Job] =
+    Try(UUID.fromString(Job.Written.rawOf(written))).toOption
+      .map(uuid => Id.of[Job](uuid))
+      .fold[Either[Problems, Job]](Left(NonEmptyVector.one(Job.Problem.MissingText(written))))(find)
   def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
+  def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job]
+  def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job]
+  def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job]
   def counts: Either[Problems, Job.Counts]
 
 object JobService:
@@ -28,8 +39,16 @@ object JobService:
 
   final private class Implementation(transactor: Transactor, repository: Job.Repository, clock: Clock, ids: IdSource)
       extends JobService:
-    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job] =
+      val job =
+        Job.queued(
+          id = ids.next[Job](),
+          kind = kind,
+          creator = creator,
+          at = Job.Time.of(clock),
+          detail = detail,
+          problems = None
+        )
       transactor.write(repository.insert(job))
 
     def find(job: Id[Job]): Either[Problems, Job] =
@@ -55,11 +74,54 @@ object JobService:
         yield written
       )
 
+    def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          written <- repository.detailed(current.modify(_.detail).setTo(Some(detail)).modify(_.updated).setTo(at))
+        yield written
+      )
+
+    def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
+      conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+
+    def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
+      conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+
+    private def conclude(
+        job: Id[Job],
+        summary: Job.Progress,
+        to: Stage,
+        problems: Option[NonEmptyVector[Job.Entry]]
+    ): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          moved <- current.moved(expected = Stage.Running, to = to, at = at).left.map(kept)
+          noted = moved
+            .modify(_.progress)
+            .setTo(Some(summary))
+            .modify(_.problems)
+            .setTo(problems)
+          written <- repository.concluded(concluded = noted, from = current.stage)
+        yield written
+      )
+
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
-    def create(kind: Job.Kind, creator: Creator): Either[Problems, Job] =
-      val job = Job.queued(id = ids.next[Job](), kind = kind, creator = creator, at = Job.Time.of(clock))
+    def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job] =
+      val job =
+        Job.queued(
+          id = ids.next[Job](),
+          kind = kind,
+          creator = creator,
+          at = Job.Time.of(clock),
+          detail = detail,
+          problems = None
+        )
       val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
       Right(job)
 
@@ -72,6 +134,27 @@ object JobService:
     def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
       val at = Job.Time.of(clock)
       changed(job)(_.noted(progress = note, at = at))
+
+    def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job] =
+      changed(job)(j => Right(j.modify(_.detail).setTo(Some(detail))))
+
+    def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
+      conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+
+    def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
+      conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+
+    private def conclude(
+        job: Id[Job],
+        summary: Job.Progress,
+        to: Stage,
+        problems: Option[NonEmptyVector[Job.Entry]]
+    ): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      changed(job)(
+        _.moved(expected = Stage.Running, to = to, at = at)
+          .map(_.modify(_.progress).setTo(Some(summary)).modify(_.problems).setTo(problems))
+      )
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))

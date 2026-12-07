@@ -59,6 +59,7 @@ abstract class GazetteerServiceContract extends FunSuite:
         Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(name), lang = Gazetteer.GazName.Lang.lifted(lang))
       ),
       links = links,
+      relations = Vector.empty,
       source = None,
       properties = None,
       descriptions = Vector.empty,

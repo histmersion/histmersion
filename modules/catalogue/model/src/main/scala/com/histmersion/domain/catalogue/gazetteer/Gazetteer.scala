@@ -367,6 +367,7 @@ object Gazetteer:
       span: Place.Period,
       names: Vector[GazName],
       links: Vector[GazLink],
+      relations: Vector[GazRecord.Relation],
       source: Option[GazRecord.Source],
       properties: Option[GazRecord.Properties],
       descriptions: Vector[GazDescription],
@@ -374,6 +375,8 @@ object Gazetteer:
   )
 
   object GazRecord:
+    final case class Relation(parent: Place.Id) derives CanEqual
+
     type Ref = Ref.T
     object Ref extends Newtype[String, Pure]:
       private[gazetteer] def lifted(raw: String): Ref = carry(raw)

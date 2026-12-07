@@ -49,7 +49,8 @@ object PeriodoDataset:
   private def minImplausibleSpan: Long = 1000L
   private def minSiblings: Int = 3
 
-  private[periods] def curated(dataset: PeriodoDataset): Boolean = dataset.parents.nonEmpty || dataset.presets.nonEmpty
+  private[catalogue] def curated(dataset: PeriodoDataset): Boolean =
+    dataset.parents.nonEmpty || dataset.presets.nonEmpty
 
   private[periods] def only(dataset: PeriodoDataset, ids: Set[HistoricalPeriod.Id]): PeriodoDataset =
     if ids.isEmpty then dataset
@@ -257,7 +258,7 @@ object PeriodoDataset:
       Year.lift.parsed(IsoYear.lifted(if number <= 0L then number - 1L else number)).toOption
     )
 
-  private[periods] def toPeriods(
+  private[catalogue] def toPeriods(
       dataset: PeriodoDataset,
       existing: Map[HistoricalPeriod.Id, Option[HistoricalPeriod.Id]],
       roots: Boolean
@@ -326,7 +327,7 @@ object PeriodoDataset:
         case _           => out
     loop(rest = rows, out = Vector.empty)
 
-  private[periods] def skippedListedCount: Int = 50
+  private[catalogue] def skippedListedCount: Int = 50
 
   final case class Authority(
       id: HistoricalPeriod.Id,

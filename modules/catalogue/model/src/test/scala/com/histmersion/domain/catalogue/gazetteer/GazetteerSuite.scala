@@ -41,6 +41,7 @@ final class GazetteerSuite extends FunSuite:
         Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(n), lang = Gazetteer.GazName.Lang.lifted(l))
       ),
       links = links,
+      relations = Vector.empty,
       source = None,
       properties = None,
       descriptions = Vector.empty,

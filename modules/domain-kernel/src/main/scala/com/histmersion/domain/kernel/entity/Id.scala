@@ -12,6 +12,8 @@ object Id extends EntityNewtype[UUID, Pure]:
   def v7[E](at: Instant, random: Id.Random): Id[E] =
     carry(UUID(Uuid7.high(epochMillis = at.toEpochMilli, randomA = random.high), Uuid7.low(random.low)))
 
+  def of[E](uuid: UUID): Id[E] = carry(uuid)
+
   final case class Random(high: Long, low: Long) derives CanEqual
 
   extension [E](id: Id[E])

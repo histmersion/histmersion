@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.entity.{Id, IdSource}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.verified.Stage
+import com.histmersion.util.nonempty.NonEmptyVector
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 import munit.FunSuite
@@ -60,7 +61,7 @@ abstract class JobServiceContract extends FunSuite:
   )
 
   private def created(jobs: JobService): Job =
-    jobs.create(kind = ocr, creator = scheduler).getOrElse(fail("a job could not be created"))
+    jobs.create(kind = ocr, creator = scheduler, detail = None).getOrElse(fail("a job could not be created"))
 
   private def walked(jobs: JobService, to: Stage): Job =
     val job = created(jobs)
@@ -82,7 +83,10 @@ abstract class JobServiceContract extends FunSuite:
     service { jobs =>
       val job = created(jobs)
       val at = Job.Time.of(clock)
-      assertEquals(job, Job.queued(id = job.id, kind = ocr, creator = scheduler, at = at))
+      assertEquals(
+        job,
+        Job.queued(id = job.id, kind = ocr, creator = scheduler, at = at, detail = None, problems = None)
+      )
       assertEquals(at, Job.Time.of(Clock.fixed(Instant.parse("2026-12-04T10:15:30.123456Z"), ZoneOffset.UTC)))
       assertEquals(jobs.find(job.id), Right(job))
     }
@@ -90,7 +94,8 @@ abstract class JobServiceContract extends FunSuite:
   test("a job reads back with the creator it was created by, whoever that was"):
     service { jobs =>
       creators.foreach { creator =>
-        val job = jobs.create(kind = ocr, creator = creator).getOrElse(fail("a job could not be created"))
+        val job =
+          jobs.create(kind = ocr, creator = creator, detail = None).getOrElse(fail("a job could not be created"))
         assertEquals(jobs.find(job.id).map(_.creator), Right(creator))
       }
     }
@@ -165,6 +170,33 @@ abstract class JobServiceContract extends FunSuite:
             cancelled = Job.Count(1)
           )
         )
+      )
+    }
+
+  test("a running job concludes done or failed with its summary kept as progress, and a queued one is a lost race"):
+    service { jobs =>
+      val job = walked(jobs, Stage.Running)
+      val problems = NonEmptyVector.one(
+        Job.Entry(
+          Job.Entry.Group("gazetteer"),
+          Job.Entry.Case("ExtractMissing"),
+          Job.Entry.Text("the extract is not there")
+        )
+      )
+      val failed = jobs.failed(job = job.id, summary = Job.Progress("nothing to do"), problems = problems)
+      assertEquals(failed.map(_.stage).map(stage => Stage.same(one = stage, other = Stage.Failed)), Right(true))
+      assertEquals(failed.map(_.progress), Right(Some(Job.Progress("nothing to do"))))
+      assertEquals(failed.map(_.problems), Right(Some(problems)))
+      assertEquals(jobs.find(job.id), failed)
+      val other = walked(jobs, Stage.Running)
+      val done = jobs.done(job = other.id, summary = Job.Progress("2 records"))
+      assertEquals(done.map(_.stage).map(stage => Stage.same(one = stage, other = Stage.Done)), Right(true))
+      assertEquals(done.map(_.progress), Right(Some(Job.Progress("2 records"))))
+      assertEquals(done.map(_.problems), Right(None))
+      val queued = created(jobs)
+      assertEquals(
+        refusals(jobs.failed(job = queued.id, summary = Job.Progress("nothing to do"), problems = problems)),
+        Vector(Job.Problem.Moved(queued.id))
       )
     }
 

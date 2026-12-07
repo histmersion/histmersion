@@ -160,17 +160,19 @@ object GazetteerImport:
       _ <- repository.deleteTextNamesAndRelations(batch.map(_.placeId).distinct)
       _ <- repository.insertTextNames(batch.flatMap(r => r.names.map(n => (r.placeId, n))))
       wanted = batch.flatMap(r =>
-        r.links.flatMap(l =>
-          l.relation match
-            case Gazetteer.LinkMatch.IsPartOf =>
-              ExternalId
-                .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
-                .orElse(Some(l.id))
-                .map(e =>
-                  Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
-                )
-            case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
-        )
+        r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+          r.links.flatMap(l =>
+            l.relation match
+              case Gazetteer.LinkMatch.IsPartOf =>
+                ExternalId
+                  .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
+                  .orElse(Some(l.id))
+                  .map(e =>
+                    Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                  )
+              case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso =>
+                None
+          )
       )
       existing <- repository.existingPlaceIds(wanted.map(_.parentId).distinct)
       (ok, dangling) = wanted.partition(r => existing.contains(r.parentId))
@@ -387,17 +389,18 @@ object GazetteerImport:
     val ids = batch.map(_.placeId).distinct
     val names = batch.flatMap(r => r.names.map(r.placeId -> _))
     val wanted = batch.flatMap(r =>
-      r.links.flatMap(l =>
-        l.relation match
-          case Gazetteer.LinkMatch.IsPartOf =>
-            ExternalId
-              .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
-              .orElse(Some(l.id))
-              .map(e =>
-                Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
-              )
-          case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
-      )
+      r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+        r.links.flatMap(l =>
+          l.relation match
+            case Gazetteer.LinkMatch.IsPartOf =>
+              ExternalId
+                .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
+                .orElse(Some(l.id))
+                .map(e =>
+                  Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                )
+            case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
+        )
     )
     val existing = wanted.map(_.parentId).distinct.filter(id => current.places.contains(id) || ids.contains(id))
     val (ok, dangling) = wanted.partition(r => existing.contains(r.parentId))

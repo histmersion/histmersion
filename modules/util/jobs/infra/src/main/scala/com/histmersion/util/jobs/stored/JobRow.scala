@@ -8,6 +8,7 @@ import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.jobs.Job
 import com.histmersion.util.jobs.verified.Stage
+import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
@@ -56,7 +57,21 @@ final case class JobRow(
       progress = progress,
       creator = by,
       created = created,
-      updated = updated
+      updated = updated,
+      detail = detail.map(Job.Detail.lifted),
+      problems = error
+        .flatMap(StoredEntry.entries)
+        .flatMap(entries =>
+          NonEmptyVector.from(
+            entries.map(entry =>
+              Job.Entry(
+                group = Job.Entry.Group.lift.rewrapped(entry.group),
+                `case` = Job.Entry.Case.lift.rewrapped(entry.`case`),
+                text = Job.Entry.Text.lift.rewrapped(entry.text)
+              )
+            )
+          )
+        )
     )
 
 object JobRow:
