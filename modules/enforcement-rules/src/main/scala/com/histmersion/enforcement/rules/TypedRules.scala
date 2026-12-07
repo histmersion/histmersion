@@ -320,7 +320,12 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
 
   private def member(definition: MemberDef)(using Context): Unit =
     val symbol = definition.symbol
-    symbol.annotations.foreach(annotation => annotationRule(Names.qualified(annotation.symbol), definition.srcPos))
+    symbol.annotations.foreach { annotation =>
+      val tree = annotation.tree
+      val span = tree.span
+      if WrittenCode(tree) && span.exists && tree.source.textContent.slice(span.start, span.end).startsWith("@") then
+        annotationRule(Names.qualified(annotation.symbol), tree.srcPos)
+    }
     definition match
       case valDef: ValDef =>
         InitRules.check(valDef)
