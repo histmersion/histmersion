@@ -1,8 +1,18 @@
 package com.histmersion.domain.research.articles
 
+import com.augustnagro.magnum.sql
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.WriteTx
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored}
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.PeriodDb
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.{Database, Instance, TestDatabase}
+import com.histmersion.util.database.Sql.written
+import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.identity.{Origin, Record}
 import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Instant, ZoneOffset}
@@ -11,7 +21,39 @@ import munit.Assertions.fail
 final case class ResearchFixture(state: ResearchState):
   def articles: Vector[Article] = state.articles.values.toVector.sortBy(_.slug)
 
+  def insert(using WriteTx): Either[Problems, Unit] =
+    articles.foreach { article =>
+      val filter = article.filter.map(CoverageStored.written)
+      val reasons = CoverageStored.written(article.reasons)
+      val period = article.period.map(PeriodDb.text)
+      val creator = StoredCreator.written(article.creator)
+      val _ = sql"""INSERT INTO articles (slug, uid, title, kind, body, summary, tags, regions, period,
+                        coverage_filter, coverage_reasons, creator, origin, created_at, updated_at)
+                    VALUES (${article.slug}, ${article.uid}, ${article.title}, ${ArticleRow.word(article.kind)},
+                        ${article.body}, ${article.summary}, ${article.tags}, ${article.regions}, $period::int8range,
+                        $filter::jsonb, $reasons::jsonb, $creator::jsonb, ${article.origin}, ${article.created}, ${article.updated})""".update.written
+    }
+    state.aliases.foreach { (former, current) =>
+      val _ = sql"INSERT INTO article_aliases (alias, slug) VALUES ($former, $current)".update.written
+    }
+    state.links.foreach { link =>
+      val kind = link.kind match
+        case Article.Link.Kind.Article => "article"
+        case Article.Link.Kind.Source  => "source"
+      val _ =
+        sql"INSERT INTO article_links (src_slug, target_kind, target) VALUES (${link.from}, $kind, ${link.target})".update.written
+    }
+    Right(())
+
 object ResearchFixture:
+  def database[A](suite: String)(use: Database => A): A =
+    TestDatabase.scratch(suite) { settings =>
+      TestDatabase.opened(settings, Instance.Holder("research-r1")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        use(database)
+      }
+    }
+
   def at: Instant = Instant.parse("2026-12-06T10:15:30.123456Z")
   def uid: Id[Record] = Id.v7[Record](at, Id.Random(high = 9L, low = 1L))
   def origin: Id[Origin] = Id.v7[Origin](at, Id.Random(high = 9L, low = 2L))
