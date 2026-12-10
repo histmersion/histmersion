@@ -264,42 +264,50 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
         id = Operation.Id("reading"),
         summary = Operation.Summary("what the person has read or opened, the latest first"),
         surfaces = forThePerson,
-        endpoint = Operation.answering.get
-          .in("api" / "reading")
-          .in(kindQuery)
-          .in(query[Option[ReadMark.Show]]("show").description("read (default), opened or all"))
-          .in(query[Option[ReadMark.Limit]]("limit").description(howMany))
-          .out(Operation.json[Vector[ReadMark]](using marksListed, marksShape))
+        exchange = Exchange.get(
+          Input
+            .triple(
+              Input.query(kindQuery),
+              Input.query(query[Option[ReadMark.Show]]("show").description("read (default), opened or all")),
+              Input.query(query[Option[ReadMark.Limit]]("limit").description(howMany))
+            )
+            .at("api", "reading"),
+          Output.body(Operation.json[Vector[ReadMark]](using marksListed, marksShape))
+        )
       )
     case MarkRead =>
       Operation(
         id = Operation.Id("reading_set"),
         summary = Operation.Summary("mark a source or an article read or unread"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.put
-          .in("api" / "reading")
-          .in(Operation.json[ReadMark.Set])
-          .out(Operation.json[ReadMark])
+        exchange = Exchange.put(
+          Input.body(Operation.json[ReadMark.Set]).at("api", "reading"),
+          Output.body(Operation.json[ReadMark])
+        )
       )
     case MarkOpened =>
       Operation(
         id = Operation.Id("reading_opened"),
         summary = Operation.Summary("record that a source or an article was opened"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "reading" / "opened")
-          .in(Operation.json[ReadOpened])
-          .out(Operation.json[ReadMark])
+        exchange = Exchange.post(
+          Input.body(Operation.json[ReadOpened]).at("api", "reading", "opened"),
+          Output.body(Operation.json[ReadMark])
+        )
       )
     case Unread =>
       Operation(
         id = Operation.Id("reading_unread"),
         summary = Operation.Summary("the sources or articles the person has not read, by title"),
         surfaces = forThePerson,
-        endpoint = Operation.answering.get
-          .in("api" / "reading" / "unread")
-          .in(kindQuery)
-          .in(query[Option[ReadMark.Limit]]("limit").description(howMany))
-          .in(query[Option[UnreadPage.Offset]]("offset").description("the first row of the page"))
-          .out(Operation.json[UnreadPage])
+        exchange = Exchange.get(
+          Input
+            .triple(
+              Input.query(kindQuery),
+              Input.query(query[Option[ReadMark.Limit]]("limit").description(howMany)),
+              Input.query(query[Option[UnreadPage.Offset]]("offset").description("the first row of the page"))
+            )
+            .at("api", "reading", "unread"),
+          Output.body(Operation.json[UnreadPage])
+        )
       )

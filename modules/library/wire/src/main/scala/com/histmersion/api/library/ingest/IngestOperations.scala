@@ -1,6 +1,17 @@
 package com.histmersion.api.library.ingest
 
-import com.histmersion.api.kernel.operation.{Catalogue, Operation, Permission, Rationale, Requires, Surface, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Rationale,
+  Requires,
+  Surface,
+  Surfaces
+}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.api.library.Citekey
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -9,11 +20,9 @@ import sttp.tapir.{
   byteBufferBody,
   header,
   multipartBody,
-  oneOfBody,
   path,
   query,
   statusCode,
-  stringToPath,
   Codec,
   CodecFormat,
   MultipartCodec,
@@ -63,46 +72,61 @@ object IngestOperations extends Catalogue[IngestOperations]:
         id = Operation.Id("ingest_upload"),
         summary = Operation.Summary("store an original and queue its OCR"),
         surfaces = rest,
-        endpoint = Operation.answering.post
-          .in("api" / "ingest")
-          .in(query[Option[Citekey]]("citekey"))
-          .in(query[Option[Ingest.Name]]("filename"))
-          .in(query[Option[Ingest.Force]]("force"))
-          .in(query[Option[Ingest.Item]]("acquireItem"))
-          .in(
-            oneOfBody(
-              ContentTypeRange.exactNoCharset(multipart.codec.format.mediaType) -> multipartBody(using multipart)
-                .description("Form parts: file (the bytes and filename), citekey, force and acquireItem."),
-              ContentTypeRange.AnyRange -> byteBufferBody.map(bytes =>
-                Vector(Ingest.Part(Ingest.Part.Name("file"), Ingest.Bytes.received(bytes), None))
-              )(parts =>
-                Ingest.Bytes.sent(parts.find(_.name == Ingest.Part.Name("file")).fold(Ingest.Bytes.empty)(_.bytes))
+        exchange = Exchange.post(
+          Input
+            .quintuple(
+              Input.query(query[Option[Citekey]]("citekey")),
+              Input.query(query[Option[Ingest.Name]]("filename")),
+              Input.query(query[Option[Ingest.Force]]("force")),
+              Input.query(query[Option[Ingest.Item]]("acquireItem")),
+              Input.oneOfBody(
+                ContentTypeRange.exactNoCharset(multipart.codec.format.mediaType) -> Input.multipart(
+                  multipartBody(using multipart)
+                    .description("Form parts: file (the bytes and filename), citekey, force and acquireItem.")
+                ),
+                ContentTypeRange.AnyRange -> Input.binary(
+                  byteBufferBody.map(bytes =>
+                    Vector(Ingest.Part(Ingest.Part.Name("file"), Ingest.Bytes.received(bytes), None))
+                  )(parts =>
+                    Ingest.Bytes.sent(parts.find(_.name == Ingest.Part.Name("file")).fold(Ingest.Bytes.empty)(_.bytes))
+                  )
+                )
               )
             )
-          )
-          .out(statusCode(StatusCode.Accepted))
-          .out(Operation.json[Ingest.Accepted])
+            .at("api", "ingest"),
+          Output
+            .body(Operation.json[Ingest.Accepted])
+            .precededBy(Output.fixedStatus(statusCode(StatusCode.Accepted)))
+        )
       )
     case Reocr =>
       Operation(
         id = Operation.Id("reocr_source"),
         summary = Operation.Summary("queue OCR of a stored original"),
         surfaces = rest,
-        endpoint = Operation.answering.post
-          .in("api" / "sources" / path[Citekey]("citekey") / "reocr")
-          .in(query[Option[Ingest.Quality]]("quality"))
-          .out(statusCode(StatusCode.Accepted))
-          .out(Operation.json[Ingest.Accepted])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("reocr"),
+            Input.query(query[Option[Ingest.Quality]]("quality"))
+          ),
+          Output
+            .body(Operation.json[Ingest.Accepted])
+            .precededBy(Output.fixedStatus(statusCode(StatusCode.Accepted)))
+        )
       )
     case Original =>
       Operation(
         id = Operation.Id("get_original"),
         summary = Operation.Summary("download a source's stored original"),
         surfaces = rest,
-        endpoint = Operation.answering.get
-          .in("api" / "sources" / path[Citekey]("citekey") / "original")
-          .out(byteBufferBody.map(Ingest.Bytes.received)(Ingest.Bytes.sent))
-          .out(header[Ingest.Disposition](HeaderNames.ContentDisposition))
-          .out(header[Ingest.MediaType](HeaderNames.ContentType))
-          .out(header("X-Content-Type-Options", "nosniff"))
+        exchange = Exchange.get(
+          Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("original"),
+          Output
+            .triple(
+              Output.binary(byteBufferBody.map(Ingest.Bytes.received)(Ingest.Bytes.sent)),
+              Output.header(header[Ingest.Disposition](HeaderNames.ContentDisposition)),
+              Output.header(header[Ingest.MediaType](HeaderNames.ContentType))
+            )
+            .followedBy(Output.fixedHeader(header("X-Content-Type-Options", "nosniff")))
+        )
       )

@@ -6,7 +6,10 @@ import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -21,7 +24,7 @@ import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, stringToPath, Codec, CodecFormat, EndpointIO}
+import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, Codec, CodecFormat, EndpointIO}
 
 sealed trait LibraryOperations[I, O]
 
@@ -267,18 +270,25 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
         id = Operation.Id("get_source"),
         summary = Operation.Summary("one source as Markdown: its record, one section, or a slice of its body"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "sources" / path[Citekey]("citekey") / "view")
-          .in(
-            query[View.FullText]("fullText")
-              .default(View.FullText(literal = false))
-              .description("true adds the stored scan, or with offset or chars a slice of the body")
-          )
-          .in(query[Option[View.Section]]("section"))
-          .in(query[Option[View.Heading]]("heading").description("only the body under headings with this prefix"))
-          .in(query[Option[View.Offset]]("offset").description("where the body slice starts"))
-          .in(query[Option[View.Length]]("chars").description("how much of the body (default and cap from config)"))
-          .out(text)
+        exchange = Exchange.get(
+          Input.sextuple(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("view"),
+            Input.query(
+              query[View.FullText]("fullText")
+                .default(View.FullText(literal = false))
+                .description("true adds the stored scan, or with offset or chars a slice of the body")
+            ),
+            Input.query(query[Option[View.Section]]("section")),
+            Input.query(
+              query[Option[View.Heading]]("heading").description("only the body under headings with this prefix")
+            ),
+            Input.query(query[Option[View.Offset]]("offset").description("where the body slice starts")),
+            Input.query(
+              query[Option[View.Length]]("chars").description("how much of the body (default and cap from config)")
+            )
+          ),
+          Output.body(text)
+        )
       )
     case ShowSource =>
       Operation(
@@ -288,30 +298,38 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           NonEmptyVector.of(Surface.Rest, Surface.Cli),
           Rationale("the record as JSON serves pages and scripts; an agent reads a source with get_source")
         ),
-        endpoint = Operation.answering.get
-          .in("api" / "sources" / path[Citekey]("citekey"))
-          .in(
-            query[Source.WithBody]("body")
-              .default(Source.WithBody(literal = true))
-              .description("false leaves the stored scan (ocrMarkdown) out")
-          )
-          .out(Operation.json[Source.Shown])
+        exchange = Exchange.get(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources"),
+            Input.query(
+              query[Source.WithBody]("body")
+                .default(Source.WithBody(literal = true))
+                .description("false leaves the stored scan (ocrMarkdown) out")
+            )
+          ),
+          Output.body(Operation.json[Source.Shown])
+        )
       )
     case ShowPassages =>
       Operation(
         id = Operation.Id("passages"),
         summary = Operation.Summary("find text inside one source's body: the passages around each match"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "sources" / path[Citekey]("citekey") / "passages")
-          .in(
-            query[Passages.Query]("q")
-              .description("the text to find (literal, case- and accent-insensitive), or a regex with regex=true")
-          )
-          .in(query[Passages.Regex]("regex").default(Passages.Regex(literal = false)))
-          .in(query[Option[Passages.Count]]("limit").description("passages shown (default and cap from config)"))
-          .in(query[Option[Passages.Units]]("context").description("characters of context around a match"))
-          .out(Operation.json[Passages])
+        exchange = Exchange.get(
+          Input.quintuple(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("passages"),
+            Input.query(
+              query[Passages.Query]("q")
+                .description("the text to find (literal, case- and accent-insensitive), or a regex with regex=true")
+            ),
+            Input.query(query[Passages.Regex]("regex").default(Passages.Regex(literal = false))),
+            Input.query(
+              query[Option[Passages.Count]]("limit").description("passages shown (default and cap from config)")
+            ),
+            Input.query(query[Option[Passages.Units]]("context").description("characters of context around a match"))
+          ),
+          Output.body(Operation.json[Passages])
+        )
       )
     case ExportSource =>
       Operation(
@@ -321,78 +339,92 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
           NonEmptyVector.of(Surface.Rest, Surface.Mcp),
           Rationale("the CLI writes every note into a folder with export, the Markdown mirror (M8), as on master")
         ),
-        endpoint = Operation.answering.get
-          .in("api" / "sources" / path[Citekey]("citekey") / "export")
-          .out(text)
+        exchange = Exchange.get(
+          Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("export"),
+          Output.body(text)
+        )
       )
     case Citekeys =>
       Operation(
         id = Operation.Id("citekeys"),
         summary = Operation.Summary("every source's citekey, in byte order"),
         surfaces = listsForPages,
-        endpoint = Operation.answering.get
-          .in("api" / "citekeys")
-          .out(Operation.json[Vector[Citekey]](using citekeysListed, citekeysShape))
+        exchange = Exchange.get(
+          Input.empty.at("api", "citekeys"),
+          Output.body(Operation.json[Vector[Citekey]](using citekeysListed, citekeysShape))
+        )
       )
     case Aliases =>
       Operation(
         id = Operation.Id("source_aliases"),
         summary = Operation.Summary("the former citekeys and the sources they name now"),
         surfaces = listsForPages,
-        endpoint = Operation.answering.get
-          .in("api" / "source-aliases")
-          .out(Operation.json[Vector[Alias]](using aliasesListed, aliasesShape))
+        exchange = Exchange.get(
+          Input.empty.at("api", "source-aliases"),
+          Output.body(Operation.json[Vector[Alias]](using aliasesListed, aliasesShape))
+        )
       )
     case Neighbors =>
       Operation(
         id = Operation.Id("neighbors"),
         summary = Operation.Summary("the sources, articles and names a source cites or is cited by"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "neighbors" / path[Citekey]("citekey"))
-          .in(query[List[Edge.Kind]]("kind"))
-          .out(Operation.json[Vector[Neighbor]](using neighborsListed, neighborsShape))
+        exchange = Exchange.get(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "neighbors"),
+            Input.query(query[List[Edge.Kind]]("kind"))
+          ),
+          Output.body(Operation.json[Vector[Neighbor]](using neighborsListed, neighborsShape))
+        )
       )
     case ShowGraph =>
       Operation(
         id = Operation.Id("graph"),
         summary = Operation.Summary("the sources around one, as nodes and links, to a depth"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "graph" / path[Citekey]("citekey"))
-          .in(query[Option[Graph.Depth]]("depth"))
-          .out(Operation.json[Graph])
+        exchange = Exchange.get(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "graph"),
+            Input.query(query[Option[Graph.Depth]]("depth"))
+          ),
+          Output.body(Operation.json[Graph])
+        )
       )
     case ShowContradictions =>
       Operation(
         id = Operation.Id("contradictions"),
         summary = Operation.Summary("the disagreeing edges, and the disputed sources no such edge touches"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "contradictions")
-          .in(query[Option[Citekey]]("citekey"))
-          .in(query[Option[Year]]("since"))
-          .out(Operation.json[Contradictions])
+        exchange = Exchange.get(
+          Input
+            .pair(Input.query(query[Option[Citekey]]("citekey")), Input.query(query[Option[Year]]("since")))
+            .at("api", "contradictions"),
+          Output.body(Operation.json[Contradictions])
+        )
       )
     case PutSource =>
       Operation(
         id = Operation.Id("put_source"),
         summary = Operation.Summary("create a source, or replace the whole of one, under a citekey"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.put
-          .in("api" / "sources" / path[Citekey]("citekey"))
-          .in(Operation.json[Source.Put])
-          .out(Operation.json[Source.Shown])
+        exchange = Exchange.put(
+          Input
+            .pair(Input.capture(path[Citekey]("citekey")).at("api", "sources"), Input.body(Operation.json[Source.Put])),
+          Output.body(Operation.json[Source.Shown])
+        )
       )
     case PatchSource =>
       Operation(
         id = Operation.Id("patch_source"),
         summary = Operation.Summary("change only the named parts of a source"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.patch
-          .in("api" / "sources" / path[Citekey]("citekey"))
-          .in(Operation.json[Source.Patch])
-          .out(Operation.json[Source.Shown])
+        exchange = Exchange.patch(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources"),
+            Input.body(Operation.json[Source.Patch])
+          ),
+          Output.body(Operation.json[Source.Shown])
+        )
       )
     case ResolveEdges =>
       Operation(
@@ -408,19 +440,20 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
               "agents no tool for it"
           )
         ),
-        endpoint = Operation.answering.post
-          .in("api" / "edges" / "resolve")
-          .out(Operation.json[Resolved])
+        exchange = Exchange.post(Input.empty.at("api", "edges", "resolve"), Output.body(Operation.json[Resolved]))
       )
     case RenameSource =>
       Operation(
         id = Operation.Id("rename_source"),
         summary = Operation.Summary("give a source a new citekey; the old one stays its alias"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.post
-          .in("api" / "sources" / path[Citekey]("citekey") / "rename")
-          .in(Operation.json[Source.Rename])
-          .out(Operation.json[Source.Renamed])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("rename"),
+            Input.body(Operation.json[Source.Rename])
+          ),
+          Output.body(Operation.json[Source.Renamed])
+        )
       )
     case DeleteSource =>
       Operation(
@@ -436,10 +469,13 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
               "tool for it"
           )
         ),
-        endpoint = Operation.answering.post
-          .in("api" / "sources" / path[Citekey]("citekey") / "delete")
-          .in(Operation.json[Source.Delete])
-          .out(Operation.json[Source.Deletion])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("delete"),
+            Input.body(Operation.json[Source.Delete])
+          ),
+          Output.body(Operation.json[Source.Deletion])
+        )
       )
     case ImportSource =>
       Operation(
@@ -455,8 +491,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
               "put_source, and master offered agents no tool for it"
           )
         ),
-        endpoint = Operation.answering.post
-          .in("api" / "sources" / "import")
-          .in(Operation.json[Source.Import])
-          .out(Operation.json[Source.Imported])
+        exchange = Exchange.post(
+          Input.body(Operation.json[Source.Import]).at("api", "sources", "import"),
+          Output.body(Operation.json[Source.Imported])
+        )
       )
