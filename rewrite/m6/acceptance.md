@@ -81,8 +81,14 @@ the basemap-infra dependency as a separate enforcement-only edge. No suppression
 deferral was added. These codecs are not yet integrated with the generators or tile service.
 E-SERVICE still requires the existing Implementation wrapper, which remains.
 
+The next format helper, `Terrarium.resample`, interpolates decoded elevations rather than
+RGB channels and returns an opaque terrain raster. Eight tests cover channel carries,
+pixel centres on both axes, absolute descendant coordinates, all supported zoom depths,
+rectangular and single-pixel input, alpha handling, invalid coordinates and output budgets.
+It is a pure helper; ancestor lookup and decoded/resampled caches are still outstanding.
+
 Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
-creation; WebP decoding, PNG codec integration, terrain resampling and ancestor fallback; demand status,
+creation; WebP decoding, PNG/resampler integration and ancestor fallback; demand status,
 concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
