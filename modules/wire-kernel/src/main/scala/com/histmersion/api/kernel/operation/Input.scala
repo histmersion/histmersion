@@ -95,3 +95,26 @@ object Input:
     pair(triple(first, second, third), fourth).map { case ((a, b, c), d) => (a, b, c, d) } { case (a, b, c, d) =>
       ((a, b, c), d)
     }
+
+  def quintuple[A, B, C, D, E](
+      first: Input[A],
+      second: Input[B],
+      third: Input[C],
+      fourth: Input[D],
+      fifth: Input[E]
+  ): Input[(A, B, C, D, E)] =
+    pair(quadruple(first, second, third, fourth), fifth).map { case ((a, b, c, d), e) => (a, b, c, d, e) } {
+      case (a, b, c, d, e) => ((a, b, c, d), e)
+    }
+
+  def sextuple[A, B, C, D, E, F](
+      first: Input[A],
+      second: Input[B],
+      third: Input[C],
+      fourth: Input[D],
+      fifth: Input[E],
+      sixth: Input[F]
+  ): Input[(A, B, C, D, E, F)] =
+    pair(quadruple(first, second, third, fourth), pair(fifth, sixth)).map { case ((a, b, c, d), (e, f)) =>
+      (a, b, c, d, e, f)
+    } { case (a, b, c, d, e, f) => ((a, b, c, d), (e, f)) }

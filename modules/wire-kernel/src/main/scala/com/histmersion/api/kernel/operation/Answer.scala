@@ -10,11 +10,14 @@ enum Answer[+O] derives CanEqual:
 
 object Answer:
   def of[I, O](operation: Operation[I, O], status: Int, body: String): Answer[O] =
-    if status >= 200 && status < 300 then
-      operation.exchange.output.read(status, body) match
+    of(operation, Output.Reply.text(status, body))
+
+  def of[I, O](operation: Operation[I, O], reply: Output.Reply): Answer[O] =
+    if reply.status.code >= 200 && reply.status.code < 300 then
+      operation.exchange.output.read(reply) match
         case DecodeResult.Value(value) => Answered(value)
         case _                         => Garbled
     else
-      Operation.json[Error].codec.decode(body) match
+      Operation.json[Error].codec.decode(reply.text) match
         case DecodeResult.Value(error) => Refused(error)
         case _                         => Garbled
