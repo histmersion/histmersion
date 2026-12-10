@@ -2,6 +2,7 @@ package com.histmersion.util.process
 
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.{Content, Directory, Files, Key, Location, Root}
+import java.io.IOException
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -47,6 +48,51 @@ final class ServiceSuite extends FunSuite:
     }
     assert(result.exists(_.verdict == ExitCode.Verdict.NonZero))
     assertEquals(output.get(), "ready")
+
+  test("stopping while the output consumer is paused permits the next pipe read to finish"):
+    val ready = CountDownLatch(1)
+    val resume = CountDownLatch(1)
+    val result = Scope.supervised {
+      Processes
+        .launching(Map.empty)
+        .service(
+          launch(Argument("trap '' TERM; printf ready; exec sleep 30")),
+          _ =>
+            ready.countDown()
+            assert(resume.await(5L, TimeUnit.SECONDS))
+        ) {
+          assert(ready.await(5L, TimeUnit.SECONDS))
+          val service = summon[Service]
+          try service.stop()
+          finally resume.countDown()
+          service.await()
+        }
+    }
+    assert(result.exists(_.verdict == ExitCode.Verdict.NonZero))
+
+  test("an output consumer failure after stop remains an error"):
+    val ready = CountDownLatch(1)
+    val resume = CountDownLatch(1)
+    val failure = intercept[IOException] {
+      Scope.supervised {
+        Processes
+          .launching(Map.empty)
+          .service(
+            launch(Argument("trap '' TERM; printf ready; exec sleep 30")),
+            _ =>
+              ready.countDown()
+              assert(resume.await(5L, TimeUnit.SECONDS))
+              throw IOException("consumer failed")
+          ) {
+            assert(ready.await(5L, TimeUnit.SECONDS))
+            val service = summon[Service]
+            try service.stop()
+            finally resume.countDown()
+            service.await()
+          }
+      }
+    }
+    assertEquals(failure.getMessage, "consumer failed")
 
   test("cancelling the caller's scope stops its child"):
     val pid = AtomicReference(Option.empty[ProcessHandle])

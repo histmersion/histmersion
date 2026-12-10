@@ -8,6 +8,8 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.Content
 import io.github.iltotore.iron.constraint.any.Pure
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.TimeUnit
 import scala.jdk.CollectionConverters.*
 
@@ -44,10 +46,11 @@ object Service:
       Right(builder.start())
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(ProcessProblem.NotStarted(launch.tool, fault)))
     started.map { process =>
-      val service = Implementation(process, launch.grace)
+      val stopping = AtomicBoolean(false)
+      val service = Implementation(process, launch.grace, stopping)
       try
         process.getOutputStream.close()
-        val reading = Scope.fork(drain(process, output, launch.chunk))
+        val reading = Scope.fork(drain(process, output, launch.chunk, stopping))
         val result = try work(using service)
         finally service.stop()
         reading.join()
@@ -55,19 +58,23 @@ object Service:
       finally service.stop()
     }
 
-  private def drain(process: Process, output: Content => Unit, chunk: Run.Output): Unit =
+  private def drain(process: Process, output: Content => Unit, chunk: Run.Output, stopping: AtomicBoolean): Unit =
     val input = process.getInputStream
     val buffer = new Array[Byte](chunk.bytes)
+    def read(): Int =
+      try input.read(buffer)
+      catch case _: IOException if stopping.get() => -1
     try
-      var count = input.read(buffer)
+      var count = read()
       while count >= 0 do
         if count > 0 then output(Content.of(IArray.unsafeFromArray(buffer.take(count))))
-        count = input.read(buffer)
+        count = read()
     finally input.close()
 
-  final private class Implementation(process: Process, grace: Run.Grace) extends Service:
+  final private class Implementation(process: Process, grace: Run.Grace, stopping: AtomicBoolean) extends Service:
     def await(): ExitCode = ExitCode.of(process.waitFor())
     def stop(): Unit =
+      stopping.set(true)
       if process.isAlive then
         process.destroy()
         if !process.waitFor(grace.period.toNanos, TimeUnit.NANOSECONDS) then
