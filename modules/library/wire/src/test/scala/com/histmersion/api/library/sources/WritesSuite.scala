@@ -2,6 +2,7 @@ package com.histmersion.api.library.sources
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.api.kernel.time.Year
+import com.histmersion.api.library.findings.Finding
 import munit.FunSuite
 import scala.util.Try
 
@@ -19,6 +20,13 @@ class WritesSuite extends FunSuite:
 
   test("a put refuses an unknown key"):
     assert(put("""{"title":"T","citekey":"x"}""").left.exists(_.contains("citekey")))
+
+  test("a finding input keeps strict decoding inside its owning companion"):
+    val valid = Try(readFromString[Finding.Input]("""{"claim":"found"}"""))
+    assertEquals(valid.map(_.claim).toOption, Some(Finding.Claim("found")))
+    val unknown = Try(readFromString[Finding.Input]("""{"claim":"found","nope":1}"""))
+    assert(unknown.failed.toOption.exists(_.getMessage.contains("nope")))
+    assert(patch("""{"findings":{"add":[{"claim":"found","nope":1}]}}""").left.exists(_.contains("nope")))
 
   test("metadata: null is not absent"):
     assertEquals(patch("""{"metadata":{"year":null}}""").map(_.metadata.flatMap(_.year)), Right(Some(None)))

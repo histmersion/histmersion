@@ -30,7 +30,21 @@ final case class Finding(
       KindlingsSchema
 
 object Finding:
-  export com.histmersion.api.library.findings.Input
+  import com.histmersion.api.kernel.WireConfig.Strict.given
+
+  final case class Input(
+      claim: Claim,
+      region: Option[Region],
+      lon: Option[Degrees],
+      lat: Option[Degrees],
+      periodStart: Option[Year],
+      periodEnd: Option[Year],
+      periodName: Option[PeriodName],
+      tags: Option[Vector[Tag]],
+      confidence: Option[Confidence],
+      significance: Option[Significance]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   type Id = Id.T
   object Id extends Newtype[String, Pure]
