@@ -18,7 +18,7 @@ final class UngrantedBasemapFetchSuite extends FunSuite:
         Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
         PmTiles.ByteCount(1024L)
       )
-    val service = BasemapService(store, fetch, BasemapServiceContract.site)
+    val service = BasemapService(store, fetch, BasemapServiceContract.site, BasemapServiceContract.sampler)
     val refused = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
     assertEquals(
       refused.left.toOption.map(_.head),
@@ -40,7 +40,7 @@ final class UngrantedBasemapFetchSuite extends FunSuite:
       Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
       PmTiles.ByteCount(1024L)
     )
-    val service = BasemapService(store, fetch, BasemapServiceContract.site)
+    val service = BasemapService(store, fetch, BasemapServiceContract.site, BasemapServiceContract.sampler)
     val failed = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
     assert(
       failed.left.toOption.exists(_.head match

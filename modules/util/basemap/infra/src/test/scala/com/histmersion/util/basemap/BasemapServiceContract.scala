@@ -163,6 +163,16 @@ abstract class BasemapServiceContract extends FunSuite:
     }
 
 object BasemapServiceContract:
+  def sampler: TerrainSampler = RasterTerrainSampler(
+    TerrainSampler.Limits(
+      bytes = TerrainSampler.Bytes(1048576L),
+      pixels = TerrainSampler.Pixels(1048576),
+      decoded = TerrainSampler.Decoded(8),
+      rendered = TerrainSampler.Rendered(96),
+      maximumDepth = TerrainSampler.Depth(6)
+    )
+  )
+
   def site: BasemapService.Site = BasemapService.Site(
     dir = Basemap.Status.Dir.lifted("Basemap"),
     bbox = Basemap.Status.Bbox.lifted("world"),

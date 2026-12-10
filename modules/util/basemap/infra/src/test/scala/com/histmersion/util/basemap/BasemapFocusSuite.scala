@@ -28,7 +28,8 @@ final class BasemapFocusSuite extends FunSuite:
       Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
       PmTiles.ByteCount(1024L)
     ),
-    site
+    site,
+    BasemapServiceContract.sampler
   )
 
   test("named focus uses its region and starts above the base terrain maximum"):

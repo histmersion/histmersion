@@ -87,8 +87,8 @@ object BasemapService:
     private[basemap] def lifted(raw: Int): TileCacheSeconds = carry(raw)
     private[basemap] def rawOf(value: TileCacheSeconds): Int = unwrap(value)
 
-  def apply(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site): BasemapService =
-    Implementation(store = store, fetch = fetch, site = site)
+  def apply(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^): BasemapService =
+    Implementation(store = store, fetch = fetch, site = site, sampler = sampler)
 
   def sha256(bytes: Vector[Byte]): Basemap.Text =
     val digest = MessageDigest.getInstance("SHA-256")
@@ -101,7 +101,8 @@ object BasemapService:
     s"${PmTiles.Header.E7.rawOf(header.minLon)},${PmTiles.Header.E7.rawOf(header.minLat)}," +
       s"${PmTiles.Header.E7.rawOf(header.maxLon)},${PmTiles.Header.E7.rawOf(header.maxLat)}"
 
-  class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site) extends BasemapService:
+  class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
+      extends BasemapService:
     def plan(query: Basemap.FetchQuery): Either[Problems, Vector[LayerSource]] =
       val askedBox = query.bbox.filter(box => Basemap.Status.Bbox.rawOf(box).trim.nonEmpty)
       for
@@ -442,10 +443,17 @@ object BasemapService:
                             .map(_ => one(Basemap.Problem.Offline(layer.wire)))
                         case _ => Right(empty)
                     if layer == Basemap.Layer.Terrain && deeper then
-                      focusTile(zoom, x, y).flatMap {
+                      val exact: Either[Problems, Basemap.TileAnswer] = focusTile(zoom, x, y).flatMap {
                         case Some(answer) => Right(answer)
                         case None         => demand
                       }
+                      exact match
+                        case Right(found: Basemap.TileAnswer.Found) => Right(found)
+                        case other                                  =>
+                          val fallback = metadata
+                            .flatMap(_.header)
+                            .flatMap(header => ancestorTile(zoom = zoom, x = x, y = y, baseMaximum = header.maxZoom))
+                          fallback.fold[Either[Problems, Basemap.TileAnswer]](other)(Right(_))
                     else if (layer == Basemap.Layer.Vector || layer == Basemap.Layer.Bathymetry) && (deeper || outside)
                     then demand
                     else Right(empty)
@@ -471,6 +479,43 @@ object BasemapService:
               }
             case _ => Right(answer)
         }
+
+    private def ancestorTile(
+        zoom: Basemap.Zoom,
+        x: Basemap.Tile.Column,
+        y: Basemap.Tile.Row,
+        baseMaximum: Basemap.Zoom
+    ): Option[Basemap.TileAnswer.Found] =
+      val focus = store.children(Key("terrain-focus")).getOrElse(Vector.empty)
+      val maxima = focus.flatMap(key =>
+        store.at(key).metadata(Basemap.Layer.Terrain).toOption.flatten.flatMap(_.header).map(_.maxZoom)
+      ) ++ site
+        .sourceOf(Basemap.Layer.Terrain)
+        .flatMap(_.demand)
+        .filter(_.enabled == Demand.Enabled.Enabled)
+        .map(_.maximum)
+        .toVector :+ baseMaximum
+      val ceiling = maxima.map(PmTiles.Zoom.rawOf).maxOption.getOrElse(0)
+      val target = PmTiles.Zoom.rawOf(zoom)
+      val maximumDepth = TerrainSampler.Depth.rawOf(sampler.maximumDepth).max(0).min(target)
+      if target > ceiling then None
+      else
+        var depth = 1
+        var found: Option[(Basemap.TileAnswer.Found, TerrainSampler.Depth)] = None
+        while depth <= maximumDepth && found.isEmpty do
+          val ancestor = PmTiles.Zoom.lifted(target - depth)
+          val column = PmTiles.TileColumn.lifted(PmTiles.TileColumn.rawOf(x) >> depth)
+          val row = PmTiles.TileRow.lifted(PmTiles.TileRow.rawOf(y) >> depth)
+          val focused = focusTile(ancestor, column, row).toOption.flatten.collect {
+            case answer: Basemap.TileAnswer.Found => answer
+          }
+          val parent =
+            focused.orElse(store.tile(Basemap.Layer.Terrain, ancestor, column, row).toOption.flatten.collect {
+              case answer: Basemap.TileAnswer.Found => answer
+            })
+          found = parent.map(value => (value, TerrainSampler.Depth.between(child = zoom, parent = ancestor)))
+          depth += 1
+        found.flatMap((parent, distance) => sampler.descendant(parent, distance, x, y))
 
     private def focusTile(
         zoom: Basemap.Zoom,
@@ -502,5 +547,5 @@ object BasemapService:
         case Some(source) =>
           fetch.transfer(source.modify(_.bbox).setTo(site.bbox), store, dryRun, cancellation)
 
-  final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site)
-      extends InMemory(store = store, fetch = fetch, site = site)
+  final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
+      extends InMemory(store = store, fetch = fetch, site = site, sampler = sampler)

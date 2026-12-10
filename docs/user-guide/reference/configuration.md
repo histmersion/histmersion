@@ -465,6 +465,10 @@ The settings of backups and portable bundles are listed with them, in
 | `basemap.max-request-mb` · `.overfetch` | — | `64` · `0.05` | the largest single range request; a gap between two tiles up to this share of a request is read rather than split into two requests |
 | `basemap.timeout-seconds` · `.retries` | — | `900` · `4` | one range request; how often a slow-down answer or a dropped connection is asked again |
 | `basemap.tile-cache-seconds` | — | `86400` | how long the browser keeps a served tile (its URL changes with each fetch) |
+| `basemap.sampling.max-pixels` | `HISTMERSION_BASEMAP_SAMPLING_MAX_PIXELS` | `1048576` | largest decoded parent image used to fill a missing detailed relief tile, in pixels; compressed and expanded input also obeys `basemap.max-request-mb` |
+| `basemap.sampling.decoded-cache-entries` | `HISTMERSION_BASEMAP_SAMPLING_DECODED_CACHE_ENTRIES` | `8` | maximum decoded parent images retained in memory; `0` disables retention |
+| `basemap.sampling.rendered-cache-entries` | `HISTMERSION_BASEMAP_SAMPLING_RENDERED_CACHE_ENTRIES` | `96` | maximum generated descendant tiles retained in memory; `0` disables retention |
+| `basemap.sampling.ancestor-levels` | `HISTMERSION_BASEMAP_SAMPLING_ANCESTOR_LEVELS` | `6` | nearest parent levels searched after a detailed relief tile is unavailable; `0` disables this fallback; focus regions take priority over the base extract at each level |
 | `basemap.vector.build` | `HISTMERSION_BASEMAP_BUILD` | `latest` | the Protomaps build to extract: the newest in `basemap.vector.builds-url`, or a key such as `20261019.pmtiles` |
 | `basemap.vector.url` · `.builds-url` | `HISTMERSION_BASEMAP_VECTOR_URL` · `HISTMERSION_BASEMAP_BUILDS_URL` | Protomaps' build server and list | where the builds are (`{build}` is replaced by the key) |
 | `basemap.vector.max-zoom` | `HISTMERSION_BASEMAP_MAX_ZOOM` | `10` | deepest zoom of the vector layer (`--max-zoom`); the map draws it larger beyond |

@@ -22,7 +22,7 @@ final class MountedBasemapServiceSuite extends BasemapServiceContract:
       Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
       PmTiles.ByteCount(1024L)
     )
-    use(BasemapService(store, fetch, site), store)
+    use(BasemapService(store, fetch, site, BasemapServiceContract.sampler), store)
 
 object MountedBasemapServiceSuite:
   private object PathText extends Newtype[String, Pure]:

@@ -15,6 +15,7 @@ final class BasemapConfigSuite extends FunSuite:
   private val all =
     s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16,
       |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64,
+      |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
       |labels { $layer },
@@ -58,6 +59,19 @@ final class BasemapConfigSuite extends FunSuite:
     assertEquals(
       read(all.replace("build.protomaps.com, download.mapterhorn.com", "")).map(_.fetchHosts),
       Right(Vector.empty)
+    )
+
+  test("terrain sampling budgets remain typed configuration values"):
+    assertEquals(
+      read(all).map(_.sampling),
+      Right(
+        BasemapConfig.Sampling(
+          maxPixels = BasemapConfig.Sampling.MaxPixels(1048576),
+          decodedCacheEntries = BasemapConfig.Sampling.DecodedCacheEntries(8),
+          renderedCacheEntries = BasemapConfig.Sampling.RenderedCacheEntries(96),
+          ancestorLevels = BasemapConfig.Sampling.AncestorLevels(6)
+        )
+      )
     )
 
   test("a missing layer is refused under the basemap block"):

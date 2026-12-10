@@ -53,6 +53,17 @@ the command that adds it. With `ui.base-map-source = "auto"` (the default) the p
 local maps — and asks no other computer for anything — as soon as one of the two can be drawn whole;
 `local` and `online` fix the choice ([Working offline](offline.md#choosing-the-maps-the-page-offers)).
 
+When a detailed relief tile is unavailable, the server can enlarge the nearest stored parent tile,
+up to `basemap.sampling.ancestor-levels` levels away (six by default). It tries detailed tiles from
+focus regions and the on-demand source first. The fallback stays within the deepest level offered
+by those sources; it does not extend the map's configured detail indefinitely. An offline request
+can therefore still show coarser relief.
+
+`basemap.sampling.max-pixels` limits the size of a decoded parent. The decoded and rendered caches
+retain at most `basemap.sampling.decoded-cache-entries` and `basemap.sampling.rendered-cache-entries`
+tiles respectively; setting either cache limit to zero disables that cache. Replacing a downloaded
+parent changes the relief on the next request.
+
 ## Downloading regions from the page
 
 **About › Map regions** does what `histmersion basemap fetch` does, without the command line:

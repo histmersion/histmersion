@@ -258,7 +258,15 @@ final class BasemapControllersSuite extends FunSuite:
       Ids(clock, SecureRandom())
     )
     val fetch: FakeFetch = new FakeFetch(jobs0)
-    val basemap: BasemapService = BasemapService(store, fetch, site)
+    val sampler: TerrainSampler = new TerrainSampler:
+      def maximumDepth = TerrainSampler.Depth(0)
+      def descendant(
+          parent: Basemap.TileAnswer.Found,
+          depth: TerrainSampler.Depth,
+          column: Basemap.Tile.Column,
+          row: Basemap.Tile.Row
+      ) = fail("the vector fixture cannot sample terrain")
+    val basemap: BasemapService = BasemapService(store, fetch, site, sampler)
     val jobs: JobService = jobs0
     val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
     val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, site)

@@ -14,6 +14,7 @@ final case class BasemapConfig(
     mapMaxZoom: BasemapConfig.MapMaxZoom,
     fetchHosts: Vector[BasemapConfig.FetchHost],
     maxRequestMb: BasemapConfig.MaxRequestMb,
+    sampling: BasemapConfig.Sampling,
     vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,
     labels: BasemapConfig.Layer,
@@ -21,6 +22,23 @@ final case class BasemapConfig(
 ) derives ConfigReader
 
 object BasemapConfig:
+  final case class Sampling(
+      maxPixels: Sampling.MaxPixels,
+      decodedCacheEntries: Sampling.DecodedCacheEntries,
+      renderedCacheEntries: Sampling.RenderedCacheEntries,
+      ancestorLevels: Sampling.AncestorLevels
+  ) derives ConfigReader
+
+  object Sampling:
+    type MaxPixels = MaxPixels.T
+    object MaxPixels extends Newtype[Int, Pure]
+    type DecodedCacheEntries = DecodedCacheEntries.T
+    object DecodedCacheEntries extends Newtype[Int, Pure]
+    type RenderedCacheEntries = RenderedCacheEntries.T
+    object RenderedCacheEntries extends Newtype[Int, Pure]
+    type AncestorLevels = AncestorLevels.T
+    object AncestorLevels extends Newtype[Int, Pure]
+
   final case class VectorLayer(
       url: Url,
       maxZoom: Layer.MaxZoom,

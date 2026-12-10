@@ -113,7 +113,8 @@ final class BasemapOracleSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        TestComposition.terrainSampler
       )
       val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
       val endpoints = composition.endpoints.toList

@@ -35,7 +35,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     val answer = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
     assert(answer.left.toOption.exists(_.head match
@@ -58,7 +59,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     assert(
       service
@@ -91,7 +93,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
     assertEquals(calls.get(), Vector.empty[Url])
@@ -122,7 +125,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isLeft)
     assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
@@ -144,7 +148,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.DryRun).isRight)
     assertEquals(requested.get().size, 3)
@@ -162,7 +167,8 @@ final class BasemapRangeSuite extends FunSuite:
         Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
         PmTiles.ByteCount(1024L)
       ),
-      limited
+      limited,
+      BasemapServiceContract.sampler
     )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
     val metadata = store.metadata(Basemap.Layer.Vector)
@@ -194,7 +200,8 @@ final class BasemapRangeSuite extends FunSuite:
         Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
         PmTiles.ByteCount(1024L)
       ),
-      limited
+      limited,
+      BasemapServiceContract.sampler
     )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
     assertEquals(
@@ -239,7 +246,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        configured
+        configured,
+        BasemapServiceContract.sampler
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
     assertEquals(urls.get().distinct, Vector(listing, Url("https://pmtiles.test/20260102.pmtiles")))
@@ -264,7 +272,8 @@ final class BasemapRangeSuite extends FunSuite:
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           PmTiles.ByteCount(1024L)
         ),
-        site
+        site,
+        BasemapServiceContract.sampler
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply, cancellation).isLeft)
     assertEquals(count.get(), 3)

@@ -78,24 +78,36 @@ GeoTIFF grid parsing (including the four tags), and MVT label encoding with exte
 there. The 34 codec tests include byte-level MVT fixtures, every PNG filter, hostile input
 and allocation limits, ranged TIFF metadata, PixelIsPoint and no-data handling. #466 adds
 the basemap-infra dependency as a separate enforcement-only edge. No suppression or new
-deferral was added. These codecs are not yet integrated with the generators or tile service.
+deferral was added. PNG, WebP and Terrarium are integrated with the terrain tile service below;
+the other codecs still await their generators.
 E-SERVICE still requires the existing Implementation wrapper, which remains.
 
 The next format helper, `Terrarium.resample`, interpolates decoded elevations rather than
 RGB channels and returns an opaque terrain raster. Eight tests cover channel carries,
 pixel centres on both axes, absolute descendant coordinates, all supported zoom depths,
 rectangular and single-pixel input, alpha handling, invalid coordinates and output budgets.
-It is a pure helper; ancestor lookup and decoded/resampled caches are still outstanding.
+It is a pure helper used by the bounded infrastructure sampler below.
 
 The raster boundary now also decodes lossless WebP. Forty-four tests include exact pixels
 from 36 independent libwebp streams, all fourteen predictor modes, signed colour transforms,
 palette packing, spatial entropy groups, cache references and overlapping back-references.
 The remaining cases check RIFF framing, versions, extended canvases, animation refusal,
 pixel budgets, truncation and bounded damaged streams. The codec has no added dependency.
-It is not yet wired to ancestor lookup; S5b remains incomplete.
+It is wired to ancestor lookup; S5b remains incomplete.
+
+`TerrainSampler` now separates the model's ancestor search from raster decoding in infra.
+Exact focus and demanded tiles retain priority. Fallback searches nearest ancestors, with focus
+before base at each level, and stays within the deepest base/focus/enabled-demand zoom. It stops
+at the nearest stored parent even when that parent cannot be decoded. Configured depth, input
+bytes, expanded gzip bytes and image pixels bound the work. Separate bounded decoded and rendered
+caches identify parents by content hash and gzip flag; a changed file cannot reuse old pixels.
+Zero cache limits disable retention and zero ancestor levels disable fallback. Four documented
+`basemap.sampling` settings are wired by the composition root. Six raster sampler tests, four
+bounded-gzip tests and ten ancestor tests cover pixels, budgets, source priority, offline fallback,
+depth ceilings, corrupt nearest parents, changed base contents and removed focus archives.
 
 Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
-creation; WebP decoding, PNG/resampler integration and ancestor fallback; demand status,
+creation; demand status,
 concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format

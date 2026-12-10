@@ -451,10 +451,21 @@ object PmTiles:
     override def read(): Int = if iterator.hasNext then iterator.next().toInt & 0xff else -1
 
   def gunzip(bytes: Vector[Byte]): Either[Problem, Vector[Byte]] =
-    val input = new GZIPInputStream(new ByteInput(bytes))
-    try Right(input.readAllBytes().toVector)
+    gunzip(bytes, ByteCount.lifted(Int.MaxValue.toLong - 1L))
+
+  def gunzip(bytes: Vector[Byte], maximum: ByteCount): Either[Problem, Vector[Byte]] =
+    val limit = ByteCount.rawOf(maximum).max(0L).min(Int.MaxValue.toLong - 1L).toInt
+    try
+      val input = new GZIPInputStream(new ByteInput(bytes))
+      try
+        val plain = input.readNBytes(limit + 1)
+        Either.cond(
+          plain.length <= limit,
+          plain.toVector,
+          Problem.Inflate(damage = Damage.lifted("the gzip stream exceeds its byte budget"))
+        )
+      finally input.close()
     catch case _: IOException => Left(Problem.Inflate(damage = Damage.lifted("the gzip stream is damaged")))
-    finally input.close()
 
   def decompress(bytes: Vector[Byte], compression: Compression): Either[Problem, Vector[Byte]] =
     compression match

@@ -187,7 +187,10 @@ def main():
     controlled(directory, "signed-colour", 1, 0xff7fff80)
     for name in ("entropy-groups", "colour-cache", "overlapping-reference"):
         entropy_fixture(directory, name)
-    print("Wrote sixty-three independently verified WebP and PNG fixtures")
+    terrain = Path(__file__).resolve().parents[2] / "modules/util/basemap/infra/src/test/resources/terrain"
+    terrain.mkdir(parents=True, exist_ok=True)
+    write_fixture(terrain, "parent", 2, 2, lambda x, y: (128 + y, x, 0, 255))
+    print("Wrote sixty-three raster fixtures and three terrain fixtures")
 
 
 if __name__ == "__main__":

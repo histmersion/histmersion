@@ -63,7 +63,14 @@ import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles}
+import com.histmersion.util.basemap.{
+  Basemap,
+  BasemapService,
+  HttpBasemapFetch,
+  PmTiles,
+  RasterTerrainSampler,
+  TerrainSampler
+}
 import com.histmersion.util.plugins.Grants
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.util.http.{Http, Request, Url}
@@ -503,7 +510,18 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 clock,
                                 PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes)
                               ),
-                              basemapSite
+                              basemapSite,
+                              RasterTerrainSampler(
+                                TerrainSampler.Limits(
+                                  bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
+                                  pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                  decoded =
+                                    TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
+                                  rendered =
+                                    TerrainSampler.Rendered.lift.carried(basemapConf.sampling.renderedCacheEntries),
+                                  maximumDepth = TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                )
+                              )
                             ),
                             basemapSite = basemapSite,
                             clock = clock,
