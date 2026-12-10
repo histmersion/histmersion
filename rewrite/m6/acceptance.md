@@ -14,7 +14,7 @@ missing and why. "CI" is the `next` workflow.
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
-| **S6** the plugin kinds and upstreams | met locally; uncommitted S6 slice | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
+| **S6** the plugin kinds and upstreams | met locally; PR #460 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
 | **S7** the first-party plugins | not started; carries the existing site-types item below | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
 | **S8**–**S11** events, attestations, tiles | not started | — |
 
@@ -329,3 +329,10 @@ The snapshot helper matches 2,138 public/protected JVM signature lines and refus
 signatures under the same generation. The repository format check and an explicit format check including new
 untracked sources passed; `git diff --check` passed.
 No protected enforcement path, dependency edge, allow-list or existing deferral changed.
+
+Integration verification on 2026-12-10 rebased the plugin stack onto the merged library and typed-operation
+changes. Acquisition and plugin endpoints use typed exchanges with their original routes and codecs. The complete
+aggregate `testOnly *` passed, including 2,131 JVM tests in 337 suites, the JavaScript and browser suites, and the
+database contracts on the scratch cluster. The repository format check passed. The storage tests retain both the
+plugin file guard's refusal of symlinks and the converter directory capability's containment checks.
+Both CLI and server native builds and self-checks passed on the same implementation.
