@@ -85,7 +85,8 @@ final class BasemapAncestorSuite extends FunSuite:
     maximum = PmTiles.Zoom(6),
     cacheBytes = BasemapService.Demand.Bytes(1048576L),
     retrySeconds = BasemapService.Demand.Seconds(30L),
-    requestsPerSecond = BasemapService.Demand.Rate(100.0)
+    requestsPerSecond = BasemapService.Demand.Rate(100.0),
+    concurrency = BasemapService.Demand.Concurrency(2)
   )
 
   private def service(store: BasemapStore, http: Http, policy: Option[BasemapService.Demand]): BasemapService =

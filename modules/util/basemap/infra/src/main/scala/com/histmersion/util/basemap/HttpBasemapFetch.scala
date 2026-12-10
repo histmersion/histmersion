@@ -18,7 +18,7 @@ import java.util.concurrent.atomic.AtomicLong
 import com.histmersion.util.storage.{Content, Files, Key}
 import com.histmersion.util.runtime.RateGate
 import java.time.{Clock, Duration}
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, Semaphore}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 
@@ -37,8 +37,14 @@ final class HttpBasemapFetch(
       first: RangeAnswer,
       index: PmTiles.Index
   )
-  final private class DemandState(val gate: RateGate):
+  final private class Pending:
+    val finished = CountDownLatch(1)
+    val result = AtomicReference[Option[Either[Problems, Option[Basemap.TileAnswer]]]](None)
+
+  final private class DemandState(val gate: RateGate, val requests: Semaphore):
     val lock = ReentrantLock()
+    val remoteLock = ReentrantLock()
+    val pending = ConcurrentHashMap[Key, Pending]()
     val entries = AtomicReference[Option[Map[Key, Cached]]](None)
     val order = AtomicLong(0L)
     val remote = AtomicReference[Option[Remote]](None)
@@ -67,10 +73,15 @@ final class HttpBasemapFetch(
         Right(None)
       case Some(policy) =>
         val gap = ceil(1000.0 / BasemapService.Demand.Rate.rawOf(policy.requestsPerSecond).max(0.001)).toLong
-        val state = demands.computeIfAbsent(source.layer, _ => new DemandState(RateGate(clock, Duration.ofMillis(gap))))
-        state.lock.lock()
-        try demandTile(source, store, policy, state, zoom, x, y)
-        finally state.lock.unlock()
+        val state = demands.computeIfAbsent(
+          source.layer,
+          _ =>
+            new DemandState(
+              RateGate(clock, Duration.ofMillis(gap)),
+              Semaphore(BasemapService.Demand.Concurrency.rawOf(policy.concurrency).max(1), true)
+            )
+        )
+        demandTile(source, store, policy, state, zoom, x, y)
 
   private def demandTile(
       source: BasemapService.LayerSource,
@@ -105,43 +116,54 @@ final class HttpBasemapFetch(
           Basemap.TileAnswer.Found(value, mime, Basemap.TileAnswer.GzipEncoded.lifted(PmTiles.isGzip(value)))
         )
       )
-    loadCache(store, root, state).flatMap { _ =>
-      val existing = state.entries.get().getOrElse(Map.empty)
-      val cached =
-        if existing.contains(tileKey) then Some(tileKey) else Option.when(existing.contains(noneKey))(noneKey)
-      cached match
-        case Some(key) =>
-          store.at(key).read(source.layer).flatMap {
-            case Some(bytes) =>
-              val tick = state.order.incrementAndGet()
-              val _ =
-                state.entries.updateAndGet(_.map(_.updated(key, Cached(bytes = bytes.length.toLong, order = tick))))
-              store
-                .touch(key, BasemapStore.Touched.lifted(clock.instant()))
-                .map(_ => answer(Option.when(key != noneKey)(bytes)))
-            case None =>
-              val _ = state.entries.updateAndGet(_.map(_.removed(key)))
-              demandTile(source, store, policy, state, zoom, x, y)
+    def cached(): Either[Problems, Option[Basemap.TileAnswer]] =
+      state.lock.lockInterruptibly()
+      try
+        loadCache(store, root, state).flatMap { _ =>
+          val existing = state.entries.get().getOrElse(Map.empty)
+          val key =
+            if existing.contains(tileKey) then Some(tileKey) else Option.when(existing.contains(noneKey))(noneKey)
+          key.fold[Either[Problems, Option[Basemap.TileAnswer]]](Right(None)) { held =>
+            store.at(held).read(source.layer).flatMap {
+              case Some(bytes) =>
+                val tick = state.order.incrementAndGet()
+                val _ = state.entries.updateAndGet(
+                  _.map(_.updated(held, Cached(bytes = bytes.length.toLong, order = tick)))
+                )
+                store
+                  .touch(held, BasemapStore.Touched.lifted(clock.instant()))
+                  .map(_ => answer(Option.when(held != noneKey)(bytes)))
+              case None =>
+                val _ = state.entries.updateAndGet(_.map(_.removed(held)))
+                Right(None)
+            }
           }
-        case None if clock.millis() < state.offlineUntil.get() =>
-          failed(source, source.url, "the provider is in its offline retry pause")
-        case None =>
-          remoteTile(source, state, zoom, x, y) match
-            case Left(problems) =>
-              state.offlineUntil.set(clock.millis() + BasemapService.Demand.Seconds.rawOf(policy.retrySeconds) * 1000L)
-              Left(problems)
-            case Right(found) =>
-              val filtered = (found, source.drop.filter(_ => source.keepAll == Basemap.KeepAll.Trim)) match
-                case (Some(bytes), Some(drop)) =>
-                  VectorTiles
-                    .drop(
-                      bytes,
-                      if PmTiles.isGzip(bytes) then PmTiles.Compression.Gzip else PmTiles.Compression.None,
-                      drop
-                    )
-                    .map(value => Option.when(value.nonEmpty)(value))
-                case _ => Right(found)
-              filtered.flatMap { bytes =>
+        }
+      finally state.lock.unlock()
+
+    def read(): Either[Problems, Option[Basemap.TileAnswer]] =
+      if clock.millis() < state.offlineUntil.get() then
+        failed(source, source.url, "the provider is in its offline retry pause")
+      else
+        remoteTile(source, state, zoom, x, y) match
+          case Left(problems) =>
+            val until = clock.millis() + BasemapService.Demand.Seconds.rawOf(policy.retrySeconds) * 1000L
+            val _ = state.offlineUntil.accumulateAndGet(until, (previous, next) => previous.max(next))
+            Left(problems)
+          case Right(found) =>
+            val filtered = (found, source.drop.filter(_ => source.keepAll == Basemap.KeepAll.Trim)) match
+              case (Some(bytes), Some(drop)) =>
+                VectorTiles
+                  .drop(
+                    bytes,
+                    if PmTiles.isGzip(bytes) then PmTiles.Compression.Gzip else PmTiles.Compression.None,
+                    drop
+                  )
+                  .map(value => Option.when(value.nonEmpty)(value))
+              case _ => Right(found)
+            filtered.flatMap { bytes =>
+              state.lock.lockInterruptibly()
+              try
                 val key = if bytes.isEmpty then noneKey else tileKey
                 store.at(key).write(source.layer, bytes.getOrElse(Vector.empty)).flatMap { _ =>
                   val tick = state.order.incrementAndGet()
@@ -150,7 +172,28 @@ final class HttpBasemapFetch(
                   )
                   evictCache(store, state, BasemapService.Demand.Bytes.rawOf(policy.cacheBytes)).map(_ => answer(bytes))
                 }
+              finally state.lock.unlock()
+            }
+
+    cached().flatMap {
+      case hit @ Some(_) => Right(hit)
+      case None          =>
+        val mine = new Pending
+        Option(state.pending.putIfAbsent(tileKey, mine)) match
+          case Some(previous) =>
+            previous.finished.await()
+            previous.result.get().getOrElse(failed(source, source.url, "the tile request did not complete"))
+          case None =>
+            try
+              val result = cached().flatMap {
+                case hit @ Some(_) => Right(hit)
+                case None          => read()
               }
+              mine.result.set(Some(result))
+              result
+            finally
+              mine.finished.countDown()
+              val _ = state.pending.remove(tileKey, mine)
     }
 
   private def loadCache(store: BasemapStore^, root: Key, state: DemandState): Either[Problems, Unit] =
@@ -217,10 +260,19 @@ final class HttpBasemapFetch(
           }
         }
       }
-    state.remote.get().filter(_.requested == source.url).fold(opened)(Right(_)).flatMap(readRemote) match
+    def described: Either[Problems, Remote] =
+      state.remoteLock.lockInterruptibly()
+      try state.remote.get().filter(_.requested == source.url).fold(opened)(Right(_))
+      finally state.remoteLock.unlock()
+    described.flatMap(readRemote) match
       case Left(problems) if changedArchive(problems) =>
-        state.remote.set(None)
-        opened.flatMap(readRemote)
+        state.remoteLock.lockInterruptibly()
+        val refreshed =
+          try
+            state.remote.set(None)
+            opened
+          finally state.remoteLock.unlock()
+        refreshed.flatMap(readRemote)
       case other => other
 
   private def changedArchive(problems: Problems): Boolean = problems.head match
@@ -549,8 +601,15 @@ final class HttpBasemapFetch(
     if cancellation.state == Basemap.Cancellation.State.Cancelled then
       Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
     else
-      pacing.foreach(_.gate.enter())
-      followed(source, source.url, 0, headers).flatMap { response =>
+      val response = pacing match
+        case None        => followed(source, source.url, 0, headers)
+        case Some(state) =>
+          state.requests.acquire()
+          try
+            state.gate.enter()
+            followed(source, source.url, 0, headers)
+          finally state.requests.release()
+      response.flatMap { response =>
         val contentRange =
           response
             .header(Header.Name("Content-Range"))

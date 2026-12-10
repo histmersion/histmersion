@@ -53,7 +53,8 @@ object BasemapService:
       maximum: PmTiles.Zoom,
       cacheBytes: Demand.Bytes,
       retrySeconds: Demand.Seconds,
-      requestsPerSecond: Demand.Rate
+      requestsPerSecond: Demand.Rate,
+      concurrency: Demand.Concurrency
   )
   object Demand:
     enum Enabled derives CanEqual:
@@ -67,6 +68,9 @@ object BasemapService:
     type Rate = Rate.T
     object Rate extends Newtype[Double, Pure]:
       private[basemap] def rawOf(rate: Rate): Double = unwrap(rate)
+    type Concurrency = Concurrency.T
+    object Concurrency extends Newtype[Int, Pure]:
+      private[basemap] def rawOf(concurrency: Concurrency): Int = unwrap(concurrency)
 
   final case class Listing(url: Url, build: Basemap.Text)
 

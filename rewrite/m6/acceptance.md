@@ -49,8 +49,11 @@ S5b is **not met**. The continuation on `m6-s5b` adds:
 - Vector drop/keep-all, kind and geometry subsets, zoom gates and property-key trimming.
   The extract records its vector policy; on-demand reads reuse its build URL and policy.
 - Persistent bounded vector/terrain tile caches, negative entries, LRU eviction and an offline
-  retry pause. An injected-clock runtime gate paces demand requests. Calls are currently
-  serialized per layer; the configured concurrency is not yet implemented.
+  retry pause. An injected-clock runtime gate paces demand requests. A fair per-layer semaphore
+  now applies the configured concurrency to range requests; distinct coordinates overlap while
+  duplicate coordinates share one producer. Cache mutation and remote initialization have separate
+  locks. Concurrent failure deadlines are monotone and interrupted producers release waiters and
+  request permits. Sixteen-reader tests cover independent and duplicate coordinates.
 - Fetch bbox/zoom/focus/keepAll, remove focus/cache and tile layers/keys on the wire. Boolean
   flags and available/present answers now match master's booleans. Status paths and error
   text reveal no absolute cache paths. Source/date/filter metadata is indexed with the file.
@@ -107,8 +110,7 @@ bounded-gzip tests and ten ancestor tests cover pixels, budgets, source priority
 depth ceilings, corrupt nearest parents, changed base contents and removed focus archives.
 
 Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
-creation; demand status,
-concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
+creation; demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a

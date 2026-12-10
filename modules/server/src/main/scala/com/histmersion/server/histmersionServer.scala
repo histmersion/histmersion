@@ -308,7 +308,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 Basemap.Zoom.lift.carried(value.maxZoom),
                                 BasemapService.Demand.Bytes.lift.carried(value.cacheGb.bytes),
                                 BasemapService.Demand.Seconds.lift.carried(value.retryAfterSeconds),
-                                BasemapService.Demand.Rate.lift.carried(value.requestsPerSecond)
+                                BasemapService.Demand.Rate.lift.carried(value.requestsPerSecond),
+                                BasemapService.Demand.Concurrency.lift.carried(value.concurrency)
                               )
                             )
                           val basemapSite = BasemapService.Site(
