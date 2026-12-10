@@ -24,7 +24,12 @@ object PartExtras {
   def partsTable: String =
     Architecture.parts
       .filter(_.rulesPlugin)
-      .map(part => (Seq(part.id) ++ Flags.main(part)).mkString("\t"))
+      .flatMap(part =>
+        Seq(
+          (Seq(part.id) ++ Flags.main(part)).mkString("\t"),
+          (Seq(s"${part.id}-test") ++ Flags.test(part)).mkString("\t")
+        )
+      )
       .mkString("", "\n", "\n")
 
   def lowerVerifiedParts(part: Part): Seq[String] = {
