@@ -16,6 +16,7 @@ object Fixture:
   final case class Body(name: String)
   def path[A](name: String): Segment = Segment(name)
   def query[A](name: String): Query = Query(name)
+  def kindQuery: Query = Query("kind")
   def header[A](name: String): Body = Body(name)
   def stringBody: Body = Body("text")
   def text: Body = Body("markdown")

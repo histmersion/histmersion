@@ -58,6 +58,12 @@ object Samples:
     exchange = Exchange.get(Input.empty.at("api"), Output.empty)
   )
   val literal = "Operation(endpoint = Operation.answering.get)"
+  val filtered = Operation(
+    id = "filtered",
+    summary = "filtered",
+    surfaces = 1,
+    endpoint = Operation.answering.get.in("api" / "reading").in(kindQuery).out(Operation.json[String])
+  )
   val replacement = Operation(
     id = "replace",
     summary = "replace",

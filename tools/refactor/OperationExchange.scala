@@ -128,7 +128,7 @@ class OperationExchange extends SyntacticRule("OperationExchange") {
         for {
           captures <- captureInputs
           others <- sequence(inputs.filterNot(isRoute).map { term =>
-            if root(term) == "query" then Right(s"Input.query(${term.syntax})")
+            if root(term) == "query" || root(term).endsWith("Query") then Right(s"Input.query(${term.syntax})")
             else if root(term) == "Operation.json" || term.syntax == "stringBody" || bodyMember(term) then
               Right(s"Input.body(${term.syntax})")
             else Left("review this input: it is not a query, string body, JSON body or named body adapter")
