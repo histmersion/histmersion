@@ -25,6 +25,7 @@ import com.histmersion.operations.registry.{Answers, Undecodable}
 import com.histmersion.util.database.DatabaseProblem
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import com.histmersion.util.runtime.Graph
+import com.histmersion.util.basemap.{Basemap, BasemapAnswers}
 import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
 final class ServerAnswers extends Answers:
@@ -79,7 +80,8 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
-    case _ =>
+    case basemap: Basemap.Problem => BasemapAnswers.wire(basemap)
+    case _                        =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
         WireProblem.Case("Unclassified"),

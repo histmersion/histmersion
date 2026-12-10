@@ -369,27 +369,37 @@ final class ListenerSuite extends FunSuite:
       answer.body.fold(identity, identity)
     )
 
-  test("the basemap's status reads over HTTP, its fetch and remove write, and its tile 404s while undownloaded"):
-    val endpoints = TestComposition(reference, Vector(loopback), TestComposition.owner).composition.endpoints.toList
+  test("the basemap queues fetches, refuses removal while queued and reports missing tiles"):
     val found = Scope.supervised {
-      val binding = summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start())
+      val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
+      val endpoints = composition.endpoints.toList
+      val binding = summon[Scope].lending(
+        NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start()
+      )
       val backend = DefaultSyncBackend()
       try
         val host = uri"http://127.0.0.1:${binding.port}"
+        val status = basicRequest.get(host.addPath("api", "basemap")).send(backend)
+        val fetched =
+          basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend)
+        val busy = basicRequest.delete(host.addPath("api", "basemap").addParam("layer", "vector")).send(backend)
+        composition.basemapRunner.drain()
         Vector(
-          basicRequest.get(host.addPath("api", "basemap")).send(backend),
-          basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend),
+          status,
+          fetched,
+          busy,
           basicRequest.delete(host.addPath("api", "basemap").addParam("layer", "vector")).send(backend),
           basicRequest.get(host.addPath("api", "basemap", "nope", "0", "0", "0")).send(backend),
           basicRequest.get(host.addPath("api", "basemap", "vector", "0", "0", "0")).send(backend)
         ).map(answer => (answer.code.code, answer.body.fold(identity, identity)))
       finally backend.close()
     }
-    assertEquals(found.map(_._1), Vector(200, 200, 200, 404, 404))
-    assert(found(0)._2.contains("\"available\":\"Unavailable\""), found(0)._2)
+    assertEquals(found.map(_._1), Vector(200, 200, 409, 200, 404, 404))
+    assert(found(0)._2.contains("\"available\":false"), found(0)._2)
     assert(found(0)._2.contains("\"dir\":\"Basemap\""), found(0)._2)
     assert(found(1)._2.contains("\"kind\":\"basemap-fetch\""), found(1)._2)
-    assert(found(2)._2.contains("\"removed\":[\"Basemap/vector.pmtiles\"]"), found(2)._2)
+    assert(found(2)._2.contains("\"case\":\"Busy\""), found(2)._2)
+    assert(found(3)._2.contains("\"removed\":[]"), found(3)._2)
 
   test("a reader may read the basemap's status but not fetch or remove it"):
     val endpoints = TestComposition(reference, Vector(loopback), TestComposition.reader).composition.endpoints.toList
