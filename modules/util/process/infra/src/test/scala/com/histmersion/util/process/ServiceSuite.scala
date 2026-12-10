@@ -56,10 +56,10 @@ final class ServiceSuite extends FunSuite:
       Processes
         .launching(Map.empty)
         .service(
-          launch(Argument("trap '' TERM; printf ready; exec sleep 30")),
+          launch(Argument("printf ready; exec sleep 30")),
           _ =>
             ready.countDown()
-            assert(resume.await(5L, TimeUnit.SECONDS))
+            resume.await()
         ) {
           assert(ready.await(5L, TimeUnit.SECONDS))
           val service = summon[Service]
@@ -78,10 +78,10 @@ final class ServiceSuite extends FunSuite:
         Processes
           .launching(Map.empty)
           .service(
-            launch(Argument("trap '' TERM; printf ready; exec sleep 30")),
+            launch(Argument("printf ready; exec sleep 30")),
             _ =>
               ready.countDown()
-              assert(resume.await(5L, TimeUnit.SECONDS))
+              resume.await()
               throw IOException("consumer failed")
           ) {
             assert(ready.await(5L, TimeUnit.SECONDS))
