@@ -87,6 +87,13 @@ pixel centres on both axes, absolute descendant coordinates, all supported zoom 
 rectangular and single-pixel input, alpha handling, invalid coordinates and output budgets.
 It is a pure helper; ancestor lookup and decoded/resampled caches are still outstanding.
 
+The raster boundary now also decodes lossless WebP. Forty-four tests include exact pixels
+from 36 independent libwebp streams, all fourteen predictor modes, signed colour transforms,
+palette packing, spatial entropy groups, cache references and overlapping back-references.
+The remaining cases check RIFF framing, versions, extended canvases, animation refusal,
+pixel budgets, truncation and bounded damaged streams. The codec has no added dependency.
+It is not yet wired to ancestor lookup; S5b remains incomplete.
+
 Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
 creation; WebP decoding, PNG/resampler integration and ancestor fallback; demand status,
 concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
