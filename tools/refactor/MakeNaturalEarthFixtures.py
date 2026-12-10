@@ -89,18 +89,23 @@ def record(reference, output, world, maximum_source_bytes, source_timeout):
         directory = Path(temporary)
         for index, name in enumerate(FILES):
             if world:
-                with urlopen(SOURCE.format(file=name), timeout=source_timeout) as response:
-                    content = response.read(maximum_source_bytes + 1)
+                cached = output / f"{name}.geojson.gz"
+                if cached.exists():
+                    with gzip.open(cached, "rb") as response:
+                        content = response.read(maximum_source_bytes + 1)
+                else:
+                    with urlopen(SOURCE.format(file=name), timeout=source_timeout) as response:
+                        content = response.read(maximum_source_bytes + 1)
                 if len(content) > maximum_source_bytes:
                     raise ValueError(f"{name} exceeds the source byte limit")
-                (output / f"{name}.geojson.gz").write_bytes(gzip.compress(content, mtime=0))
+                cached.write_bytes(gzip.compress(content, mtime=0))
                 print(f"read {name}: {len(content)} bytes, SHA-256 {hashlib.sha256(content).hexdigest()}", flush=True)
             else:
                 content = encoded if index == 0 else b'{"type":"FeatureCollection","features":[]}'
             (directory / f"{name}.geojson").write_bytes(content)
         if world:
             (output / "files.json").write_text(json.dumps(FILES) + "\n", encoding="utf-8")
-        arguments = (str(directory), "world" if world else "-25,-15,25,15", "8", str(archive))
+        arguments = (str(directory), "-180,-90,180,90" if world else "-25,-15,25,15", "8", str(archive))
         command = "server/Test/runMain com.histmersion.util.basemap.basemapLabels " + " ".join(json.dumps(value) for value in arguments)
         environment = os.environ.copy()
         environment["HISTMERSION_BASEMAP_LABELS_URL"] = SOURCE
