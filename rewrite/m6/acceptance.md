@@ -38,7 +38,7 @@ missing and why. "CI" is the `next` workflow.
 
 ## 4. S5b checkpoint and missing evidence
 
-S5b is **not met**. The uncommitted continuation on `m6-s5b` adds:
+S5b is **not met**. The continuation on `m6-s5b` adds:
 
 - A pinned HTTP streaming consumer with configured head and chunk bounds, atomic storage
   producers, streamed range parts and bounded storage reads during final assembly. Each
@@ -71,16 +71,22 @@ MVT label extent `4096`, VP8L color-cache multiplier `506832829` (`0x1e35a7bd`),
 field tags `33550`, `33922`, `34735`, `42113`. Each fails with
 `[E-CONST] <value> is a constant in code: a port, limit or size belongs in reference.conf`.
 The reproducer was removed from compiled sources and retained in the named lane handoff.
-The owner must decide their permitted representation before these items continue. No
-suppression, alternative spelling, dependency, enforcement edit or new deferral was added.
+The owner resolved their representation in #464: binary codecs belong to `boundary-raster`,
+whose format kind permits fixed format identifiers while keeping the other checks enabled.
+The 2026-12-10 continuation implements PNG RGB/RGBA decoding and encoding, signed-strip
+GeoTIFF grid parsing (including the four tags), and MVT label encoding with extent 4096
+there. The 34 codec tests include byte-level MVT fixtures, every PNG filter, hostile input
+and allocation limits, ranged TIFF metadata, PixelIsPoint and no-data handling. #466 adds
+the basemap-infra dependency as a separate enforcement-only edge. No suppression or new
+deferral was added. These codecs are not yet integrated with the generators or tile service.
 E-SERVICE still requires the existing Implementation wrapper, which remains.
 
 Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
-creation; PNG/WebP terrain decoding/resampling and ancestor fallback; demand status,
+creation; WebP decoding, PNG codec integration, terrain resampling and ancestor fallback; demand status,
 concurrency and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
-metadata and cache-tree equivalence. The E-CONST result blocks the probed label/WebP/GeoTIFF
-items; it does not prove that every remaining item is blocked. None is transferred to a
+metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
+boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
 later milestone or accepted as a behavioral difference.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);

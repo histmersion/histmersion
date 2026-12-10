@@ -78,5 +78,6 @@ audited and moved here.
 | [0042](0042-agent-hook-refuses-scripted-edits.md) | An agent hook refuses ad-hoc scripted file edits |
 | [0043](0043-base-map-styles.md) | The base map styles: OSM Carto's readable map and a Patterson-style physical map |
 | [0044](0044-scoped-process-working-directories.md) | Storage lends process working directories as tracked capabilities |
+| [0045](0045-raster-byte-buffers-under-separation-checking.md) | Raster codecs use buffers at the Java compression boundary and bound decoded allocations |
 | [0046](0046-typed-operation-inputs-and-outputs.md) | Operations preserve typed codecs across HTTP, MCP and clients |
 | [0047](0047-host-owned-core-budget.md) | CORE spending is persisted by the host and shared with its callers |
