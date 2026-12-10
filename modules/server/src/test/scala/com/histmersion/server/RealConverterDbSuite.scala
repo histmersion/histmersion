@@ -82,7 +82,14 @@ final class RealConverterDbSuite extends FunSuite:
           Run.Grace(10000L),
           Run.Output(8192)
         )
-        Http.open(Client(Client.Agent("converter-fixture"), Client.Seconds(1L), Client.Seconds(60L))) {
+        Http.open(
+          Client(
+            Client.Agent("converter-fixture"),
+            Client.Seconds(1L),
+            Client.Seconds(60L),
+            Client.Streaming(Client.ChunkBytes(1024L), Client.HeadBytes(1024L))
+          )
+        ) {
           val config = OcrConfig
             .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
             .getOrElse(fail("no converter settings"))

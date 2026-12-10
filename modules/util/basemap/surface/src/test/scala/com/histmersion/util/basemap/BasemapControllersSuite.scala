@@ -260,9 +260,9 @@ final class BasemapControllersSuite extends FunSuite:
     val fetch: FakeFetch = new FakeFetch(jobs0)
     val basemap: BasemapService = BasemapService(store, fetch, site)
     val jobs: JobService = jobs0
-    val runner: BasemapJobs^{basemap} = new BasemapJobs(basemap, jobs)
-    val controllers: BasemapControllers^{basemap} = new BasemapControllers(basemap, jobs, runner, site)
-    val handlers: BasemapHandlers^{controllers} = new BasemapHandlers(controllers, authorizer)
+    val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
+    val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, site)
+    val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
 
   private def bytesOf(buffer: ByteBuffer): Vector[Byte] =
     val size = buffer.remaining()

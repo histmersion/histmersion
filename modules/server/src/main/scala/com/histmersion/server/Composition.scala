@@ -303,10 +303,10 @@ final class Composition(
     answers = answers,
     build = webBuild
   )
-  lazy val basemapRunner: BasemapJobs^{basemap} = new BasemapJobs(basemap, jobs)
-  lazy val basemapControllers: BasemapControllers^{basemap} =
+  lazy val basemapRunner: BasemapJobs = new BasemapJobs(basemap, jobs)
+  lazy val basemapControllers: BasemapControllers =
     new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
-  lazy val basemapHandlers: BasemapHandlers^{basemapControllers} = new BasemapHandlers(basemapControllers, authorizer)
+  lazy val basemapHandlers: BasemapHandlers = new BasemapHandlers(basemapControllers, authorizer)
 
   lazy val acquisitionControllers: AcquisitionControllers =
     AcquisitionControllers(

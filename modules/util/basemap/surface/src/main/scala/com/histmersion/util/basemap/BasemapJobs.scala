@@ -14,8 +14,9 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicReference
 import scala.util.Try
+import scala.caps.SharedCapability
 
-final class BasemapJobs(basemap: BasemapService, jobs: JobService):
+final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends SharedCapability:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
   private val current = new AtomicReference[Option[Basemap.Status.Running]](None)
 

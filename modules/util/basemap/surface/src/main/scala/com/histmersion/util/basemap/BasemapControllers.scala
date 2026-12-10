@@ -18,13 +18,14 @@ import sttp.model.StatusCode
 import java.nio.ByteBuffer
 
 import scala.util.Try
+import scala.caps.SharedCapability
 
 final class BasemapControllers(
     basemap: BasemapService,
     jobs: JobService,
     runner: BasemapJobs^,
     site: BasemapService.Site
-):
+) extends SharedCapability:
   import BasemapControllers.*
 
   def status(): Either[Problems, WireBasemap.Status] =
@@ -109,7 +110,7 @@ final class BasemapControllers(
           )
         }
 
-  def tile(
+  private[basemap] def tile(
       layer: WireBasemap.LayerWire,
       zoom: WireBasemap.Zoom,
       x: WireBasemap.Tile.Column,
