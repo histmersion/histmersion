@@ -1,3 +1,6 @@
+//> using scala 3.7.4
+//> using dep ch.epfl.scala:scalafix-core_2.13:0.14.9
+
 import scala.meta.*
 import scalafix.v1.*
 
