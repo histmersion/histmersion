@@ -41,8 +41,12 @@ object Fixture:
     def pair(a: Input, b: Input): Input = Input(a.parts ++ b.parts)
     def triple(a: Input, b: Input, c: Input): Input = Input(a.parts ++ b.parts ++ c.parts)
     def quadruple(a: Input, b: Input, c: Input, d: Input): Input = Input(a.parts ++ b.parts ++ c.parts ++ d.parts)
-    def quintuple(a: Input, b: Input, c: Input, d: Input, e: Input): Input = Input(a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts)
-    def sextuple(a: Input, b: Input, c: Input, d: Input, e: Input, f: Input): Input = Input(a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts ++ f.parts)
+    def quintuple(a: Input, b: Input, c: Input, d: Input, e: Input): Input = Input(
+      a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts
+    )
+    def sextuple(a: Input, b: Input, c: Input, d: Input, e: Input, f: Input): Input = Input(
+      a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts ++ f.parts
+    )
 
   final case class Output(parts: Vector[Any])
   object Output:
@@ -51,7 +55,9 @@ object Fixture:
     def status: Output = Output(Vector(statusCode))
     def body(value: Any): Output = Output(Vector(value))
     def header(value: Any): Output = Output(Vector(value))
-    def quintuple(a: Output, b: Output, c: Output, d: Output, e: Output): Output = Output(a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts)
+    def quintuple(a: Output, b: Output, c: Output, d: Output, e: Output): Output = Output(
+      a.parts ++ b.parts ++ c.parts ++ d.parts ++ e.parts
+    )
 
   final case class Exchange(input: Input, output: Output)
   object Exchange:
