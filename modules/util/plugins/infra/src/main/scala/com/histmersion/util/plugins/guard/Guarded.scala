@@ -4,7 +4,6 @@ import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems
 import com.histmersion.kernel.boundary.faults.Faults
 import com.histmersion.plugin.api.{Log, Plugin, SecretVault, Settings, SourceFetcher}
 import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
-import java.nio.charset.StandardCharsets
 import java.time.{Clock, Duration}
 import java.util.ServiceLoader
 import scala.annotation.tailrec
@@ -74,7 +73,9 @@ object Guarded:
       case SourceFetcher.Fetched.Refused(refusal, reason) => SourceFetcher.Fetched.Refused(refusal, reason)
 
   private def pdf(bytes: IArray[Byte]): Boolean =
-    bytes.length > PdfProbe && String(bytes.iterator.take(PdfProbe).toArray, StandardCharsets.ISO_8859_1)
-      .contains("%PDF")
+    bytes.length > PdfProbe && (0 to PdfProbe - 4).exists(index =>
+      bytes(index) == '%'.toByte && bytes(index + 1) == 'P'.toByte &&
+        bytes(index + 2) == 'D'.toByte && bytes(index + 3) == 'F'.toByte
+    )
 
   private def PdfProbe = 1024
