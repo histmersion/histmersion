@@ -6,6 +6,7 @@ import com.histmersion.util.http.{Http, Response, Status, Url}
 import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import munit.FunSuite
@@ -37,6 +38,78 @@ final class EtopoFetchSuite extends FunSuite:
     obtained(store.read(Basemap.Layer.Bathymetry)).getOrElse(fail("no bathymetry archive"))
 
   private def ready: Response = Response(Status(200), Vector.empty, Content.ofVector(Vector[Byte](1, 2, 3)))
+
+  private def demanded: BasemapService.LayerSource = source
+    .modify(_.demand)
+    .setTo(
+      Some(
+        BasemapService.Demand(
+          enabled = BasemapService.Demand.Enabled.Enabled,
+          maximum = PmTiles.Zoom(7),
+          cacheBytes = BasemapService.Demand.Bytes(1024L),
+          retrySeconds = BasemapService.Demand.Seconds(30L),
+          requestsPerSecond = BasemapService.Demand.Rate(1e9),
+          concurrency = BasemapService.Demand.Concurrency(2)
+        )
+      )
+    )
+
+  test("demanded bathymetry makes one template GET and its tile survives an offline restart"):
+    val store = StorageBasemapStore.inMemory
+    val calls = AtomicInteger(0)
+    val http = Http.scripted { request =>
+      val _ = calls.incrementAndGet()
+      assertEquals(request.url, Url("https://pmtiles.test/terrarium/1/1/0.png"))
+      assertEquals(request.headers, Vector.empty)
+      Right(ready)
+    }
+    val online = provider(http)
+    val expected = Some(
+      Basemap.TileAnswer
+        .Found(Vector[Byte](1, 2, 3), PmTiles.TileType.Png.mime, Basemap.TileAnswer.GzipEncoded.lifted(raw = false))
+    )
+    assertEquals(
+      online.tile(demanded, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)),
+      Right(expected)
+    )
+    val offline = provider(Http.scripted(_ => fail("the persisted tile must not ask the provider")))
+    assertEquals(
+      offline.tile(demanded, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)),
+      Right(expected)
+    )
+    assertEquals(calls.get(), 1)
+    assertEquals(store.at(Key("sea-cache/tiles/1/1/0.png")).read(source.layer), Right(Some(Vector[Byte](1, 2, 3))))
+
+  test("demanded template 404s persist as empty tiles, while failed and oversized answers are not cached"):
+    val store = StorageBasemapStore.inMemory
+    val absent = provider(Http.scripted(_ => Right(Response(Status(404), Vector.empty, Content.utf8("missing")))))
+    val expected = Right(Some(Basemap.TileAnswer.Empty(PmTiles.TileType.Png.mime)))
+    assertEquals(absent.tile(demanded, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)), expected)
+    val offline = provider(Http.scripted(_ => fail("a saved 404 makes no request")))
+    assertEquals(offline.tile(demanded, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)), expected)
+    Vector(
+      Response(Status(503), Vector.empty, Content.utf8("unavailable")),
+      Response(Status(200), Vector.empty, Content.ofVector(Vector.fill(1025)(1.toByte)))
+    ).foreach { response =>
+      val clean = StorageBasemapStore.inMemory
+      assert(
+        provider(Http.scripted(_ => Right(response)))
+          .tile(demanded, clean, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L))
+          .isLeft
+      )
+      assertEquals(clean.list, Right(Vector.empty))
+    }
+
+  test("template demands preserve the checked-host policy and configured zoom ceiling"):
+    val store = StorageBasemapStore.inMemory
+    val http = Http.scripted(_ => fail("the refused demand must make no HTTP request"))
+    val denied = demanded.modify(_.url).setTo(Url("https://denied.test/{z}/{x}/{y}.png"))
+    assert(provider(http).tile(denied, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isLeft)
+    assertEquals(
+      provider(http).tile(demanded, store, PmTiles.Zoom(8), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)),
+      Right(None)
+    )
+    assertEquals(store.list, Right(Vector.empty))
 
   private def staged(store: BasemapStore): Vector[Key] =
     obtained(store.children(Key(".bathymetry.part"))).flatMap(root => obtained(store.children(root)))

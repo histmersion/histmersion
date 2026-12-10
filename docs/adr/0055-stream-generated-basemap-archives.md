@@ -20,3 +20,15 @@ enter the request-gap gate; cached parts and saved 404 results make no provider 
 The compact and full-world Natural Earth references remain byte-identical after sharing the
 planner. ETOPO1 acquisition tests exercise real in-memory storage, scripted HTTP and delegated
 failure injection around the atomic publication boundary.
+
+Demanded ETOPO1 tiles use ordinary template GETs through the same checked HTTP client. The
+existing demand state owns their request permits, pacing, duplicate-coordinate coalescing,
+offline pause and bounded persistent sea cache. Empty 404 markers survive process restarts;
+failed or oversized responses do not enter the cache.
+
+The GEBCO format helpers keep grid-window and row-run arithmetic in the raster boundary.
+Windows clamp in floating-point space before integer conversion, so a remote grid far from
+the requested region cannot wrap an integer index. Row runs stop at physical discontinuities
+and at the caller's byte limit; a window from a larger grid is refused. Signed elevations and
+finite Terrarium rendering are bounded separately. Acquisition and sampling remain in basemap
+infrastructure, which supplies the budgets and storage capability.

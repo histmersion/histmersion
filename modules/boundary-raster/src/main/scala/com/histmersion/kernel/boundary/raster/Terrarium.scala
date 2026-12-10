@@ -5,6 +5,34 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.math.floor
 
 object Terrarium:
+  type Elevation = Elevation.T
+  object Elevation extends Newtype[Float, Pure]:
+    def of(value: Float): Elevation = carry(value)
+    def metres(value: Elevation): Float = unwrap(value)
+
+  def elevation(pixel: Raster.Pixel): Elevation = Elevation.of(metres(pixel).toFloat)
+
+  def render(
+      width: Raster.Width,
+      height: Raster.Height,
+      elevations: Vector[Elevation],
+      budget: Raster.Budget
+  ): Either[Raster.Problem, Raster] =
+    val columns = Raster.Width.int(width)
+    val rows = Raster.Height.int(height)
+    if !Raster.Budget.admits(width = columns, height = rows, budget = budget) then Left(Raster.Problem.BudgetExceeded)
+    else if columns.toLong * rows.toLong != elevations.size.toLong || !elevations.forall(value =>
+        Elevation.metres(value).isFinite
+      )
+    then Left(Raster.Problem.Layout)
+    else
+      Raster.from(
+        width = columns,
+        height = rows,
+        pixels = elevations.map(value => pixel(Elevation.metres(value).toDouble)),
+        budget = budget
+      )
+
   final case class Descendant private (
       depth: Descendant.Depth,
       column: Descendant.Column,

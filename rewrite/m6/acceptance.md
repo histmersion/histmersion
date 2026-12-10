@@ -131,9 +131,17 @@ reserve, paces new requests, saves 404 markers and resumes downloaded parts. Pub
 bounded blocks and verifies staged lengths and hashes before the atomic replacement. Eight
 acquisition tests cover coverage/budgets, metadata, deduplication, resume, disk refusal, damaged
 parts and cancellation. The compact and full-world Natural Earth byte comparisons still pass.
-This path is tested directly; configuration and demanded template tiles are being wired next.
+Demanded template tiles now share the bounded persistent sea cache, request pacing, concurrency,
+duplicate-request coalescing and offline retry pause. Three additional acquisition tests prove
+plain template GETs, offline restart, saved 404s, response limits, host grants and the zoom ceiling.
+Configuration wiring remains, together with the GEBCO acquisition and generator.
 
-Still required in S5b: ETOPO1 configuration/demand wiring and GEBCO
+The raster boundary can now plan geographic grid windows and contiguous row runs within the
+request budget, decode bounded signed samples, and render finite elevations as Terrarium pixels.
+Fifteen GeoTIFF and ten Terrarium tests cover these helpers, including far-away windows that
+must not wrap integer bounds and windows reused against a smaller grid. GEBCO is not yet wired.
+
+Still required in S5b: ETOPO1 configuration wiring and GEBCO
 creation; demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format

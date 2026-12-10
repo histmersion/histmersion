@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
+import scala.math.{ceil, floor}
 
 object GeoTiff:
   type Offset = Offset.T
@@ -18,7 +19,18 @@ object GeoTiff:
 
   type Rows = Rows.T
   object Rows extends Newtype[Int, Pure]:
-    private[raster] def int(value: Rows): Int = unwrap(value)
+    private[raster] def of(value: Int): Rows = carry(value)
+    def int(value: Rows): Int = unwrap(value)
+
+  type Row = Row.T
+  object Row extends Newtype[Int, Pure]:
+    def of(value: Int): Row = carry(value)
+    def int(value: Row): Int = unwrap(value)
+
+  type Column = Column.T
+  object Column extends Newtype[Int, Pure]:
+    def of(value: Int): Column = carry(value)
+    def int(value: Column): Int = unwrap(value)
 
   type Degrees = Degrees.T
   object Degrees extends Newtype[Double, Pure]:
@@ -34,6 +46,11 @@ object GeoTiff:
   object Elevation extends Newtype[Short, Pure]:
     private[raster] def of(value: Short): Elevation = carry(value)
     def short(value: Elevation): Short = unwrap(value)
+
+    def read(bytes: Vector[Byte], offset: Offset): Either[Problem, Elevation] =
+      val at = Offset.long(offset)
+      if at < 0L || at > bytes.size.toLong - 2L then Left(Problem.Incomplete)
+      else Right(of(((bytes(at.toInt) & 255) | ((bytes(at.toInt + 1) & 255) << 8)).toShort))
 
   type Tag = Tag.T
   object Tag extends Newtype[Int, Pure]:
@@ -53,7 +70,69 @@ object GeoTiff:
       height: Raster.Height,
       rowOffsets: Vector[Offset],
       noData: Option[Elevation]
-  )
+  ):
+    def window(left: Degrees, bottom: Degrees, right: Degrees, top: Degrees): Option[Window] =
+      val coordinates = Vector(left, bottom, right, top).map(Degrees.double)
+      if !coordinates.forall(_.isFinite) || Degrees.double(left) > Degrees.double(right) || Degrees.double(
+          bottom
+        ) > Degrees.double(top)
+      then None
+      else
+        val firstColumn = floor((Degrees.double(left) - Degrees.double(west)) / Step.double(stepX))
+          .max(0.0)
+          .min(Raster.Width.int(width).toDouble)
+          .toInt
+        val lastColumn = (ceil((Degrees.double(right) - Degrees.double(west)) / Step.double(stepX)) - 1.0)
+          .max(-1.0)
+          .min(Raster.Width.int(width).toDouble - 1.0)
+          .toInt
+        val firstRow = floor((Degrees.double(north) - Degrees.double(top)) / Step.double(stepY))
+          .max(0.0)
+          .min(Raster.Height.int(height).toDouble)
+          .toInt
+        val lastRow = (ceil((Degrees.double(north) - Degrees.double(bottom)) / Step.double(stepY)) - 1.0)
+          .max(-1.0)
+          .min(Raster.Height.int(height).toDouble - 1.0)
+          .toInt
+        Option.when(firstColumn <= lastColumn && firstRow <= lastRow)(
+          new Window(Row.of(firstRow), Row.of(lastRow), Column.of(firstColumn), Column.of(lastColumn))
+        )
+
+    def runs(window: Window, largest: Length): Either[Problem, Vector[Run]] =
+      val rowBytes = Raster.Width.int(width).toLong * 2L
+      val limit = Length.int(largest)
+      if Row.int(window.lastRow) >= Raster.Height.int(height) || Column.int(window.lastColumn) >= Raster.Width.int(
+          width
+        )
+      then Left(Problem.Bounds)
+      else if rowBytes > limit.toLong || limit <= 0 then Left(Problem.FieldTooLarge)
+      else
+        val perRun = (limit.toLong / rowBytes).toInt
+        val out = Vector.newBuilder[Run]
+        var first = Row.int(window.firstRow)
+        val last = Row.int(window.lastRow)
+        while first <= last do
+          var until = first + 1
+          while until <= last && until - first < perRun && Offset.long(rowOffsets(until)) == Offset.long(
+              rowOffsets(until - 1)
+            ) + rowBytes
+          do until += 1
+          out += Run(
+            Row.of(first),
+            Rows.of(until - first),
+            rowOffsets(first),
+            Length.of(((until - first).toLong * rowBytes).toInt)
+          )
+          first = until
+        Right(out.result())
+
+  final case class Window private[raster] (firstRow: Row, lastRow: Row, firstColumn: Column, lastColumn: Column):
+    def contains(column: Column, row: Row): Boolean =
+      Row.int(row) >= Row.int(firstRow) && Row.int(row) <= Row.int(lastRow) && Column.int(column) >= Column.int(
+        firstColumn
+      ) && Column.int(column) <= Column.int(lastColumn)
+
+  final case class Run(firstRow: Row, rows: Rows, offset: Offset, length: Length)
 
   enum Problem extends KernelProblem derives CanEqual:
     case Signature, UnsupportedVariant, Bounds, FieldTooLarge, Incomplete, UnsupportedLayout, MissingStrip,

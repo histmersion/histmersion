@@ -15,6 +15,33 @@ final class TerrariumSuite extends FunSuite:
 
   private def pixels(image: Raster): Vector[Int] = image.pixels.map(Raster.Pixel.int)
 
+  test("render signed and fractional elevations with Terrarium channel carries and range clamping"):
+    val heights = Vector(-40000f, -1.5f, 0f, 255.99609375f, 256f, 40000f)
+    val found = Terrarium
+      .render(Raster.Width(3), Raster.Height(2), heights.map(Terrarium.Elevation.of), budget)
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(pixels(found), Vector(0xff000000, 0xff7ffe80, 0xff800000, 0xff80ffff, 0xff810000, 0xfffffffe))
+    assertEquals(
+      found.pixels.map(pixel => Terrarium.Elevation.metres(Terrarium.elevation(pixel))),
+      Vector(-32768f, -1.5f, 0f, 255.99609375f, 256f, 32767.9921875f)
+    )
+
+  test("rendering refuses non-finite elevations, inconsistent dimensions and exhausted pixel budgets"):
+    Vector(Float.NaN, Float.PositiveInfinity, Float.NegativeInfinity).foreach { value =>
+      assertEquals(
+        Terrarium.render(Raster.Width(1), Raster.Height(1), Vector(Terrarium.Elevation.of(value)), budget),
+        Left(Raster.Problem.Layout)
+      )
+    }
+    assertEquals(
+      Terrarium.render(Raster.Width(2), Raster.Height(1), Vector(Terrarium.Elevation.of(0f)), budget),
+      Left(Raster.Problem.Layout)
+    )
+    assertEquals(
+      Terrarium.render(Raster.Width(9), Raster.Height(9), Vector.empty, budget),
+      Left(Raster.Problem.BudgetExceeded)
+    )
+
   test("bilinear interpolation follows height across the red and green channel carry"):
     val source = image(width = 2, height = 2, pixels = Vector(0xff7fff00, 0xff800100, 0xff7fff00, 0xff800100))
     val found = Terrarium.resample(source, child(1, column = 0L, row = 0L), budget).getOrElse(fail("resample"))

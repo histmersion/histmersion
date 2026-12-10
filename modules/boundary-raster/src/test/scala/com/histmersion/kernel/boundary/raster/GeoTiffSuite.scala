@@ -73,6 +73,88 @@ final class GeoTiffSuite extends FunSuite:
     val encoded = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putDouble(value).array().toVector
     bytes.patch(offset, encoded, 8)
 
+  test("geographic windows retain just intersecting grid cells and reject empty intersections") {
+    val grid = parsed(fixture()).fold(problem => fail(problem.toString), identity)
+    val window = grid
+      .window(GeoTiff.Degrees(20.5), GeoTiff.Degrees(49.0), GeoTiff.Degrees(21.0), GeoTiff.Degrees(49.5))
+      .getOrElse(fail("no window"))
+    assertEquals((GeoTiff.Row.int(window.firstRow), GeoTiff.Row.int(window.lastRow)), (1, 1))
+    assertEquals((GeoTiff.Column.int(window.firstColumn), GeoTiff.Column.int(window.lastColumn)), (1, 1))
+    assert(window.contains(GeoTiff.Column(1), GeoTiff.Row(1)))
+    assert(!window.contains(GeoTiff.Column(0), GeoTiff.Row(1)))
+    assert(!window.contains(GeoTiff.Column(1), GeoTiff.Row(0)))
+    assertEquals(
+      grid.window(GeoTiff.Degrees(21.5), GeoTiff.Degrees(48.5), GeoTiff.Degrees(22.0), GeoTiff.Degrees(50.0)),
+      None
+    )
+    assertEquals(
+      grid.window(GeoTiff.Degrees(Double.NaN), GeoTiff.Degrees(48.5), GeoTiff.Degrees(22.0), GeoTiff.Degrees(50.0)),
+      None
+    )
+  }
+
+  test("row runs coalesce contiguous strips and split at the request budget or physical gaps") {
+    val grid = parsed(fixture()).fold(problem => fail(problem.toString), identity)
+    val window = grid
+      .window(GeoTiff.Degrees(19.0), GeoTiff.Degrees(48.0), GeoTiff.Degrees(22.0), GeoTiff.Degrees(51.0))
+      .getOrElse(fail("no window"))
+    val runs = grid.runs(window, GeoTiff.Length(12)).fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      runs.map(run =>
+        (
+          GeoTiff.Row.int(run.firstRow),
+          GeoTiff.Rows.int(run.rows),
+          GeoTiff.Offset.long(run.offset),
+          GeoTiff.Length.int(run.length)
+        )
+      ),
+      Vector((0, 2, 4096L, 12), (2, 1, 8192L, 6))
+    )
+    assertEquals(
+      grid.runs(window, GeoTiff.Length(6)).map(_.map(run => GeoTiff.Length.int(run.length))),
+      Right(Vector(6, 6, 6))
+    )
+    assertEquals(grid.runs(window, GeoTiff.Length(5)), Left(GeoTiff.Problem.FieldTooLarge))
+    assertEquals(grid.runs(window, GeoTiff.Length(0)), Left(GeoTiff.Problem.FieldTooLarge))
+  }
+
+  test("signed elevations decode at bounded offsets without wrapping truncated input") {
+    val bytes = Vector[Byte](0, -128, -1, 127, -1, -1)
+    assertEquals(GeoTiff.Elevation.read(bytes, GeoTiff.Offset(0L)).map(GeoTiff.Elevation.short), Right(Short.MinValue))
+    assertEquals(GeoTiff.Elevation.read(bytes, GeoTiff.Offset(2L)).map(GeoTiff.Elevation.short), Right(Short.MaxValue))
+    assertEquals(GeoTiff.Elevation.read(bytes, GeoTiff.Offset(4L)).map(GeoTiff.Elevation.short), Right((-1).toShort))
+    Vector(-1L, 5L, Long.MaxValue).foreach(offset =>
+      assertEquals(GeoTiff.Elevation.read(bytes, GeoTiff.Offset.of(offset)), Left(GeoTiff.Problem.Incomplete))
+    )
+  }
+
+  test("far-away windows cannot wrap integer bounds and a window from a larger grid is refused") {
+    val grid = parsed(fixture()).fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      grid.window(
+        GeoTiff.Degrees(-Double.MaxValue),
+        GeoTiff.Degrees(-Double.MaxValue),
+        GeoTiff.Degrees(-Double.MaxValue / 2.0),
+        GeoTiff.Degrees(Double.MaxValue)
+      ),
+      None
+    )
+    assertEquals(
+      grid.window(
+        GeoTiff.Degrees(Double.MaxValue / 2.0),
+        GeoTiff.Degrees(-Double.MaxValue),
+        GeoTiff.Degrees(Double.MaxValue),
+        GeoTiff.Degrees(Double.MaxValue)
+      ),
+      None
+    )
+    val window = grid
+      .window(GeoTiff.Degrees(19.0), GeoTiff.Degrees(48.0), GeoTiff.Degrees(22.0), GeoTiff.Degrees(51.0))
+      .getOrElse(fail("no window"))
+    val smaller = parsed(fixture(change = Map(256 -> 1L, 257 -> 1L))).fold(problem => fail(problem.toString), identity)
+    assertEquals(smaller.runs(window, GeoTiff.Length(12)), Left(GeoTiff.Problem.Bounds))
+  }
+
   test("read signed 16-bit strips through ranges and retain fixed GeoTIFF metadata") {
     val grid = parsed(fixture()).toOption.get
     assertEquals(Raster.Width.int(grid.width), 3)

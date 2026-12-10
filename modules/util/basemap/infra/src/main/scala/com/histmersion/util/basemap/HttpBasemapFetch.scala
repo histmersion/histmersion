@@ -239,6 +239,28 @@ final class HttpBasemapFetch(
       zoom: Basemap.Zoom,
       x: Basemap.Tile.Column,
       y: Basemap.Tile.Row
+  ): Either[Problems, Option[Vector[Byte]]] = source.acquisition match
+    case BasemapService.Acquisition.Etopo(_) =>
+      val url = EtopoTiles.Tile(zoom, x, y).url(source.url)
+      state.requests.acquire()
+      try
+        state.gate.enter()
+        followed(source, url, 0).flatMap { response =>
+          if response.status == Status(404) then Right(None)
+          else if response.status == Status(200) && response.body.size > 0L then
+            Right(Some(response.body.toBytes.toVector))
+          else failed(source, url, "the bathymetry tile was not available")
+        }
+      finally state.requests.release()
+    case BasemapService.Acquisition.Archive | BasemapService.Acquisition.PhysicalNames(_) =>
+      archiveTile(source, state, zoom, x, y)
+
+  private def archiveTile(
+      source: BasemapService.LayerSource,
+      state: DemandState,
+      zoom: Basemap.Zoom,
+      x: Basemap.Tile.Column,
+      y: Basemap.Tile.Row
   ): Either[Problems, Option[Vector[Byte]]] =
     def readRemote(remote: Remote): Either[Problems, Option[Vector[Byte]]] =
       val reader = remoteReader(remote.source, remote.first, Some(state))
