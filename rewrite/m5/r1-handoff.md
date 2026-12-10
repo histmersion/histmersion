@@ -1,10 +1,31 @@
 # R1 handoff — article records and storage reads
 
-R1 is **partially implemented, not accepted**. Work is uncommitted on `m5-r1`, based on R0 PR #447.
-Git has only been read. No enforcement, migration, canary, compiler-plugin or `.github/` file was edited.
-No database was opened, and no test-database environment launch was attempted.
+R1 remains **partially implemented, not accepted**, in PR #450, stacked on #447 and the separate
+test-database edge #449. This continuation is rebased onto the merged library and universal E-CAST.
 
-## Proposed commits and files
+The article adapters now use `util.identity`, including `Referable.Recorded` for shared record fates.
+Production and test compositions retain source owners and add article owners for personal operations.
+The slugs operation uses the typed exchange while preserving its route, codec and permission.
+
+The saved Postgres drafts were reviewed and resumed in the real test sources. All 15 research tests,
+all 33 server suites and all five architecture checks pass under E-CAST. This includes the five service
+contract cases on both twins, corrupt JSON/range and SQL NULL checks, and the complete database-backed HTTP
+comparison of article slugs with pinned master. Ledger entry `articles.txt:5623` is `same`; 426 remain
+`notYet`. Scratch databases were confined to port 55473. Oracle answers and checkpoints are unchanged.
+Formatting and both CLI/server native builds and self-checks pass. Research rows use explicit tuple mappings;
+this continuation adds no separation deferral, suppression or enforcement relaxation.
+
+Next: integrate source-enriched article views, cited-source records, source existence checks, source
+resolution and bounded source-note backlinks through the available library services. Prove the other six
+R1 HTTP answers completely before accepting their ledger entries. No restored-copy, density, cross-read
+or research-write proof is claimed. [acceptance.md](acceptance.md) records current evidence.
+
+## Initial handoff (2026-12-07)
+
+The original proposal below records the earlier checkpoint and its blockers. The continuation above
+supersedes its uncommitted-work, missing-library, missing-test-database and missing-safety-policy statements.
+
+### Proposed commits and files
 
 1. **`Add article records and repository reads`**
    - `modules/research/model/src/main/scala/com/histmersion/domain/research/articles/`:
@@ -53,7 +74,7 @@ No database was opened, and no test-database environment launch was attempted.
      changed. All 427 entries remain `notYet`; answer bytes, checkpoint fixtures and every other ledger field
      are unchanged. No write is proved by a fixture.
 
-## Stopped items and exact prerequisites
+### Stopped items and exact prerequisites
 
 - **Library integration:** this base has no library Scala sources. The inspected lane 1 chain at
   [PR #362](https://github.com/histmersion/histmersion/pull/362) defines `SourceService.current`, `linked`,
@@ -90,7 +111,7 @@ No new migration difference or behavior decision is proposed. Coordinator action
 chains and test provision, plus agreement with lane 1 on bounded source-note backlinks. These are not requests
 to loosen any rule. No tests claim fixtures prove writes.
 
-## Validation
+### Validation
 
 Compilation passed for research model/infra/wire/surface and server. The nine memory/stored checks,
 41 selected server tests (including the four new personal/slugs tests), six operations suites and five
@@ -105,7 +126,7 @@ was rerun with the existing sbt approval and succeeded. No database variable was
 available in this session; compile errors came from sbt. Master behavior was read through read-only git;
 master Scala code was not copied into these sources.
 
-## Coordinator Postgres commands
+### Coordinator Postgres commands
 
 First land the research test-database provision and resume/compile the drafted Postgres suites; absent suites
 must not be mistaken for passing tests. Use only a disposable `_test` database on port 55473. Start this

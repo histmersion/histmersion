@@ -2,8 +2,9 @@
 
 ## R0: harness and dependency ledger
 
-Implementation is present; database-backed replay validation on next remains blocked by the test-server
-environment, and the unchanged answers hit the current secret-scanner policy. This is not completed M5 acceptance. Every research operation remains `notYet`.
+The pinned-master harness and dependency ledger are present. Database-backed replay now executes against the
+scratch cluster; the R1 evidence below records the accepted read. Checkpoints do not prove prerequisite writes
+or complete M5 acceptance. The initial capture and validation evidence follows.
 
 The four answer files in `modules/server/src/test/resources/oracle/research/` are byte-identical to master
 `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`. `answers.sha256` pins their bytes. The executable dependency
@@ -31,7 +32,7 @@ The capture used PostgreSQL 18.6, schema V116, exclusively disposable databases 
 Master's suites cleaned up their scratch databases. No restored backup or real-corpus comparison was used;
 plan §5's restored-copy, density, write and cross-read evidence belongs to the later implementation slices.
 
-Validation on next:
+Initial validation on next:
 
 - `sbt --client "server/compile; server/test"`: compile passed. All thirteen existing/normalizer suites passed;
   the replay suite's metadata checks passed, while its four database-backed tests failed before any database
@@ -156,10 +157,9 @@ master re-capture proves next's research writes or completes M5 acceptance.
 
 ## R1: independent records, storage reads and slugs (partial)
 
-R1 is not accepted. The changes are uncommitted on `m5-r1`; see [r1-handoff.md](r1-handoff.md) for the
-proposed commit split, exact stopped items and coordinator commands. The Postgres repository compiles,
-but its twin contracts and actual row/array laws have not run. No restored-copy, density or cross-read
-claim is made. Full views, cited-source records and source resolution remain blocked by library prerequisites.
+R1 remains partial in PR #450. The branch includes the merged library interfaces, separation checking and
+universal E-CAST. Its generated test-database resource and shared `TestDatabase` fixture are supplied by
+the separate #449 edge. No restored-copy, density, cross-read or write-equivalence claim is made.
 
 Implemented records preserve typed UIDs, origin, creator, nullable `created_at`, timestamps, arrays,
 inclusive periods and coverage JSON. `ArticleService.Implementation` uses transactions and the private
@@ -168,48 +168,31 @@ load, canonical names, slugs, refs, article/source-target backlinks, batched UID
 unread paging. Research SQL references only its own tables. Corrupt stored filter/reasons/period/creator
 shapes refuse rather than falling back to an absent value; JSON `null` reasons cannot decode as an empty map.
 
-`ArticleReferable` and `ArticleReadable` implement the personal interfaces present on this base in the
-server composition, through article services. Production bookmarks/notes register the referable. Tests
-cover current titles, stable UIDs, alias resolution and unread exclusion after a fixture rename; no rename
-write is claimed. UID/title reads and unread pages use compact projections without article bodies or coverage JSON.
+`ArticleReferable` supplies an owner to `util.identity.Referable.Recorded`, sharing the source references'
+rename and record-fate mechanism. `ArticleReadable` uses the shared identity interface. Production and test
+compositions register source and article owners for bookmarks, notes and reading. Tests cover current titles,
+stable UIDs, aliases and unread exclusion after a fixture rename; no rename write is claimed. UID/title reads
+and unread pages use compact projections without article bodies or coverage JSON.
 
 `GET /api/article-slugs` is declared once as a REST-only operation, requires `research.read`, is wired to
-the production Postgres service, and accepts an injected service in tests. R0's replay composition now
-receives that database-backed article service. The memory HTTP answer matches the unchanged `articles.txt`
-slugs block through R0's parser/normalizer, and reader/anonymous permission refusals pass. This does not
-close the database replay entry. Master's OpenAPI snapshot omits this existing endpoint; next's generated
-spec documents it. The comparison explicitly records this documentation addition. No new MCP tool, CLI
-command or public write is introduced, and no response baseline or fixture was changed.
+the production Postgres service, and accepts an injected service in tests. It uses a typed exchange with its
+original route and codec. R0's HTTP replay compares its complete answer from the database-backed service against
+the unchanged pinned-master block. Entry `articles.txt:5623` is `same`; the other 426 entries remain `notYet`.
+Master's OpenAPI snapshot omits this existing endpoint; next documents it and the comparison records that
+documentation addition. No new MCP tool, CLI command or public write is introduced.
 
-Validation completed on this base:
+Validation on 2026-12-10, with E-CAST enabled:
 
-- `research-infra/compile`, `research-surface/compile`, `server/compile`: passed (including model and wire prerequisites).
-- `research-infra/testOnly *InMemoryArticleServiceSuite *ResearchStoreSuite`: 9 tests passed, zero ignored.
-  The five service cases are shared contract code; the four stored checks cover conversion/codec behavior,
-  comma-bearing values, optional versus corrupt shapes and slug constraints. They are not JDBC codec proof.
-- `research-infra/test`: passed for the two delivered memory/pure suites. The database suites are a stopped
-  item, not present or ignored in this source set.
-- `operations/test`: passed, six suites (four executed, two cached), including the matching wire permission
-  and registry-minted grant lists.
-- `server/testOnly *ArticlePersonalSuite *ArticleSlugsSuite *ListenerSuite *McpContractSuite *McpSuite
-  *OpenApiContractSuite *OracleAnswerSuite *SessionSuite`: 41 tests passed, zero ignored. The subsequent
-  OpenAPI comparison includes the new slugs path and records only its documentation addition.
-- `architecture/testOnly *`: 5 tests passed, zero ignored.
-- `bash scripts/enforcement/format-check.sh`: passed, including the unparseable-source canary. All new
-  untracked Scala files were also explicitly checked by scalafmt. `git diff --check` passed.
-- The four answer-file hashes match R0. All 427 ledger statuses remain `notYet`; only the seven R1
-  prerequisite annotations changed. No source fixture, checkpoint, oracle answer or other status changed.
+- `research-infra/testOnly *`: all 15 tests pass, including the five shared contract cases on both twins and
+  a database test of corrupt JSON/ranges, SQL NULL and absent rows. The contracts verify comma-bearing arrays,
+  provenance, inclusive periods, aliases, batched stable UIDs and exact unread paging against PostgreSQL.
+- `server/testOnly *`: all 33 suites pass, including the 434-check research replay, article personal/slugs
+  tests, library and converter regressions, permissions and the complete OpenAPI comparison.
+- `architecture/testOnly *`: all five checks pass. Only scratch `*_test` databases on port 55473 were used.
+- The repository format check and both CLI/server native builds and self-checks pass.
+- All four answer-file hashes still match R0. No checkpoint, oracle answer or fixture-producing write changed.
 
-Stopped prerequisites: lane 1's library chain at PR #362 (including the M3 reads, such as PR #293),
-`research-infra`'s missing generated test-database resource/shared `TestDatabase` fixture, and the safety
-policy ancestry from PRs #419/#426. The exact test compilation error is `value TestDatabase is not a member
-of com.histmersion.util.database`. The needed test provision belongs in an enforcement-only PR; this lane
-has neither changed enforcement nor substituted a fixture facility. Draft Postgres tests are saved under
-`target/r1-blocked-postgres/`, outside delivery and unverified, for resumption after that prerequisite.
-
-This base enables capture checking but does not yet enable separation or universal E-CAST. Written feature
-code is cast-free and uses the named-argument policy; the stronger requested safety checks must be rerun
-on their proper ancestry. No local flag or suppression changed. No test database was contacted. The
-coordinator must use the exact server-environment launch and Postgres commands in the handoff, resume the
-stopped test item and library/composition items, then prove each complete R1 HTTP answer before changing
-its ledger entry to `same`. No migration behavior change is proposed.
+Full source-enriched article views, cited-source records, source existence checks, source resolution and
+source-note backlinks remain to be integrated through the available library services. The other six R1 HTTP
+answers still require complete replay evidence. These are implementation tasks, not missing library or
+test-database prerequisites; see [r1-handoff.md](r1-handoff.md).

@@ -13,11 +13,12 @@ checkpoint. Markdown headings inside tool answers and exported notes remain part
 | exchange | 68 | 15 | 44 | 127 |
 | links | 44 | 13 | 22 | 79 |
 
-Every entry currently has status `notYet`, its implementation owner and prerequisites. A passing named
+The article-slugs read (`articles.txt:5623`) has status `same`; the other 426 entries are `notYet`, with
+their implementation owners and prerequisites. A passing named
 `notYet` test proves that the debt remains accounted for, never that its response or prerequisite write is
 implemented. The separate HTTP tests restore the matching read checkpoint and exercise next's composition;
-only a later `same` entry compares the complete answer. The current composition has no research services.
-Register the real research services and lower-area ports there as the owning slices land. Do not mark a
+each `same` entry compares the complete answer. The composition now registers the database-backed article
+service alongside the library services. Register the remaining read adapters as their slices land. Do not mark a
 write `same` on the strength of a loaded fixture. A write needs its real request, both-twin contracts,
 rollback and row assertions from plan §5. `intended` needs an owner-decided migration §6 difference and an
 explicit executor; R0 supplies none.
@@ -59,22 +60,16 @@ pairing decision is recorded separately in [`pairing-scope.md`](pairing-scope.md
 
 ## R1 dependency check
 
-R1's seven `articles.txt` entries (5623–5694) remain `notYet`. The independent article records,
-repository, slugs route and personal adapters are described in [r1-handoff.md](r1-handoff.md); compilation and memory
-contracts do not prove their HTTP answers. No fixture-producing write is closed.
+Of R1's seven `articles.txt` entries (5623–5694), only the slugs answer is `same`. Its complete
+database-backed HTTP answer passes the unchanged pinned-master comparison, and the shared article contract
+runs on both memory and Postgres. No fixture-producing write is closed.
 
-This R0 base has no library Scala sources. The inspected lane 1 chain at
-[PR #362](https://github.com/histmersion/histmersion/pull/362) defines `SourceService.current`, `linked`,
-`known` and its `InMemory` implementation, following the M3 reads (including
-[PR #293](https://github.com/histmersion/histmersion/pull/293)). Its model uses the personal contribution
-interfaces moved into `util.identity`; this base still has them in `personal`. R1 has not copied that
-chain into this worktree, replaced its services, or joined library tables. Source-enriched views,
-cited-source records, source existence checks and `/resolve` composition stay stopped pending those
-prerequisites. A bounded library read for source-note backlinks also needs agreement with lane 1.
+The merged library supplies `SourceService.current`, `linked`, `known` and its in-memory implementation.
+Article referable/readable adapters use `util.identity`, and production/test compositions register both
+source and article owners. Source-enriched views, cited-source records, source existence checks, source
+resolution and bounded source-note backlinks remain implementation work through those available services.
 
-`research-infra` is missing the test-database settings and shared `TestDatabase` fixture that
-`PartExtras` gives personal, library and catalogue. An enforcement-only prerequisite is required before
-its Postgres contracts can compile; the lane did not edit enforcement or replace that test facility.
-The current compiler policy also predates separation [PR #419](https://github.com/histmersion/histmersion/pull/419)
-and written-cast [PR #426](https://github.com/histmersion/histmersion/pull/426). The feature source is cast-free,
-but the requested safety-policy validation is not claimed on this base.
+The separate #449 edge supplies research's generated test-database resource and shared `TestDatabase`
+fixture. Its Postgres contract and malformed-storage tests now run. The current ancestry includes separation
+checking and universal E-CAST (#426); research, server and architecture validation passed under those rules.
+See [acceptance.md](acceptance.md) and [r1-handoff.md](r1-handoff.md) for the evidence and remaining R1 scope.
