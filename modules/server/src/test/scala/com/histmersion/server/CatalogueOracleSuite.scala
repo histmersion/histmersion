@@ -335,7 +335,7 @@ final class CatalogueOracleSuite extends FunSuite:
                   else
                     assertEquals(
                       canonical(normalised(parsed(actual))),
-                      canonical(normalised(parsed(expectedBody))),
+                      canonical(normalised(CatalogueOracle.currentJobShape(parsed(expectedBody)))),
                       path
                     )
                 case s"tool periods $args" =>
@@ -527,7 +527,7 @@ final class CatalogueOracleSuite extends FunSuite:
               else
                 assertEquals(
                   canonical(normalised(parsed(actual))),
-                  canonical(normalised(parsed(expectedBody))),
+                  canonical(normalised(CatalogueOracle.currentJobShape(parsed(expectedBody)))),
                   step.header
                 )
             }
@@ -656,7 +656,7 @@ final class CatalogueOracleSuite extends FunSuite:
           val expectedBody = step.body.drop(expectedStatus.length).trim
           assertEquals(
             canonical(gazNormalised(parsed(actual), tmp = tmp)),
-            canonical(gazNormalised(parsed(expectedBody), tmp = tmp)),
+            canonical(gazNormalised(CatalogueOracle.currentJobShape(parsed(expectedBody)), tmp = tmp)),
             name
           )
         def checkText(name: String, actual: String): Unit =

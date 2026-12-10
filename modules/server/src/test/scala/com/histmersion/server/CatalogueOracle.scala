@@ -1,8 +1,20 @@
 package com.histmersion.server
 
+import hearth.kindlings.jsoniterjson.Json
 import scala.io.Source
 
 object CatalogueOracle:
+  def currentJobShape(recorded: Json): Json =
+    recorded.asObject match
+      case Some(job) if job("kind").flatMap(_.asString).nonEmpty =>
+        job("detail").flatMap(_.asObject) match
+          case Some(detail) if detail("basemap").isEmpty =>
+            Json.obj(job.fields.map { (key, value) =>
+              key -> (if key == "detail" then Json.obj((detail.fields :+ ("basemap" -> Json.Null))*) else value)
+            }*)
+          case Some(_) | None => recorded
+      case Some(_) | None => recorded
+
   def files: Vector[String] =
     Vector("data", "events", "evidence", "exchange", "gazetteer", "map", "passages", "places", "periods", "written")
 

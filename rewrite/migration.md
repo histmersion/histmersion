@@ -221,6 +221,12 @@ line; a new difference fails the suite. A request that does not decode is answer
 (`operations.registry.Undecodable`), and the document describes the operations as declared
 (`Registry.documented`), so it shows that `Error` only where an operation has an input that can fail, as master's does.
 
+S5b validation (2026-12-10): catalogue job replay expects `detail.basemap: null` on
+non-basemap jobs because the shared job-detail record now states this field. The recorded
+master responses remain unchanged. `CatalogueOracle.currentJobShape` adds this exact null
+only to the expected job detail; replay still compares every actual field, and a populated
+basemap plan on an unrelated job fails the comparison.
+
 S5b checkpoint (2026-12-07), §6 basemap clarification: the status directory is the label
 `Basemap` for every caller (owner decision); tiles retain anonymous `InstanceRead` access.
 The vector `{build}` template is resolved from the separately granted build-listing host.
