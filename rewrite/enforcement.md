@@ -61,6 +61,10 @@ needs. Mechanical rewrites stay Scalafix rules in `tools/refactor` when they are
 
 ## 3. `histmersion-rules`, the compiler plugin
 
+The build also supplies `-P:histmersion:configuration=main` or `test` on the corresponding sources.
+This preparatory build flag lets the base canary build run the stricter plugin that requires an explicit
+configuration for the plugin-API trust boundary. It changes no current rule or admission.
+
 - A project of the build (`enforcement-rules`), added to every other project as a compiler plugin by M-GRAPH, with
   `-P:histmersion:area=<area>`, `-P:histmersion:part=<part>` and `-P:histmersion:roots=<package roots>` computed from
   the architecture table. A project cannot leave it out or pass other options (M-GRAPH verifies `scalacOptions`).
