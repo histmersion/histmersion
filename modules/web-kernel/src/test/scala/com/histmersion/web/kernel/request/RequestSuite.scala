@@ -18,7 +18,9 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.web.kernel.entitlement.{Allowed, Entitlements}
 import com.raquo.laminar.api.L.{EventBus, Owner}
 import munit.FunSuite
-import sttp.tapir.{path, query, stringBody}
+import java.nio.ByteBuffer
+import sttp.model.ContentTypeRange
+import sttp.tapir.{byteBufferBody, path, query, stringBody}
 
 final class RequestSuite extends FunSuite:
   sealed trait Probes[I, O]
@@ -65,6 +67,20 @@ final class RequestSuite extends FunSuite:
       Some((Command.Method.Post, "/api/echo/a%20b%2F%C3%A7?note=x%26y", Some("body")))
     )
     assertEquals(Encoding.call(Probes.operation(Probes.Echo), ("n", None, "")).map(_.path), Some("/api/echo/n"))
+
+  test("the text fetcher refuses a binary payload instead of dropping it"):
+    val operation = Operation(
+      id = Operation.Id("upload"),
+      summary = Operation.Summary("binary upload"),
+      surfaces = Surfaces.All,
+      exchange = Exchange.post(
+        Input.oneOfBody(ContentTypeRange.AnyRange -> Input.binary(byteBufferBody)),
+        Output.empty
+      )
+    )
+    val buffer = ByteBuffer.allocate(2)
+    val _ = buffer.put(0.toByte).put((-1).toByte).flip()
+    assertEquals(Encoding.call(operation, buffer), None)
 
   test("a success is decoded by the operation's output, a refusal by its error output, anything else is garbled"):
     val look = Probes.operation(Probes.Look)

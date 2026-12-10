@@ -1,6 +1,16 @@
 package com.histmersion.api.kernel.operation
 
-import sttp.tapir.{emptyInput, stringToPath, DecodeResult, EndpointInput, EndpointIO}
+import java.nio.ByteBuffer
+import sttp.model.ContentTypeRange
+import sttp.tapir.{
+  emptyInput,
+  oneOfBody as alternatives,
+  stringToPath,
+  DecodeResult,
+  EndpointInput,
+  EndpointIO,
+  RawPart
+}
 
 final class Input[I] private (
     val endpoint: EndpointInput[I],
@@ -14,7 +24,7 @@ final class Input[I] private (
       read,
       input =>
         val written = write(input)
-        Input.Written(segments.toVector ++ written.segments, written.parameters, written.body)
+        Input.Written(segments.toVector ++ written.segments, written.parameters, written.body, written.entity)
     )
 
   def followedBy(segments: String*): Input[I] =
@@ -24,7 +34,7 @@ final class Input[I] private (
       read,
       input =>
         val written = write(input)
-        Input.Written(written.segments ++ segments, written.parameters, written.body)
+        Input.Written(written.segments ++ segments, written.parameters, written.body, written.entity)
     )
 
   def map[J](decode: I -> J)(encode: J -> I): Input[J] =
@@ -35,7 +45,59 @@ final class Input[I] private (
     )
 
 object Input:
-  final case class Written(segments: Vector[String], parameters: Vector[(String, String)], body: Option[String])
+  final case class Written(
+      segments: Vector[String],
+      parameters: Vector[(String, String)],
+      body: Option[String],
+      entity: Option[Entity] = None
+  )
+
+  enum Entity:
+    case Binary(bytes: Vector[Byte])
+    case Multipart(parts: Seq[RawPart])
+
+  final class Body[A] private[Input] (
+      val endpoint: EndpointIO.Body[?, A],
+      private[Input] val receive: Entity -> Option[DecodeResult[A]],
+      private[Input] val send: A -> Entity
+  )
+
+  def binary[A](body: EndpointIO.Body[ByteBuffer, A]): Body[A] =
+    Body(
+      body,
+      {
+        case Entity.Binary(bytes) => Some(body.codec.decode(ByteBuffer.wrap(bytes.toArray)))
+        case _                    => None
+      },
+      value =>
+        val buffer = body.codec.encode(value)
+        Entity.Binary(Vector.tabulate(buffer.remaining())(index => buffer.get(buffer.position() + index)))
+    )
+
+  def multipart[A](body: EndpointIO.Body[Seq[RawPart], A]): Body[A] =
+    Body(
+      body,
+      {
+        case Entity.Multipart(parts) => Some(body.codec.decode(parts))
+        case _                       => None
+      },
+      value => Entity.Multipart(body.codec.encode(value))
+    )
+
+  def oneOfBody[A](first: (ContentTypeRange, Body[A]), others: (ContentTypeRange, Body[A])*): Input[A] =
+    val bodies = first +: others.toVector
+    Input(
+      alternatives(first._1 -> first._2.endpoint, others.map((range, body) => range -> body.endpoint)*),
+      (asked, captures) =>
+        asked.entity.fold[DecodeResult[(A, List[String])]](DecodeResult.Missing) { entity =>
+          bodies.iterator
+            .flatMap((_, body) => body.receive(entity))
+            .nextOption()
+            .getOrElse(DecodeResult.Mismatch("declared body", "unsupported body"))
+            .map(value => (value, captures))
+        },
+      value => Written(Vector.empty, Vector.empty, None, Some(first._2.send(value)))
+    )
 
   def empty: Input[Unit] =
     Input(
@@ -85,7 +147,12 @@ object Input:
       (a, b) =>
         val left = first.write(a)
         val right = second.write(b)
-        Written(left.segments ++ right.segments, left.parameters ++ right.parameters, right.body.orElse(left.body))
+        Written(
+          left.segments ++ right.segments,
+          left.parameters ++ right.parameters,
+          right.body.orElse(left.body),
+          right.entity.orElse(left.entity)
+        )
     )
 
   def triple[A, B, C](first: Input[A], second: Input[B], third: Input[C]): Input[(A, B, C)] =

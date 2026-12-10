@@ -1,5 +1,6 @@
 package com.histmersion.api.kernel.operation
 
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import sttp.model.{Header, StatusCode}
 import sttp.tapir.{byteArrayBody, emptyOutput, statusCode, DecodeResult, EndpointIO, EndpointOutput}
@@ -7,6 +8,12 @@ import sttp.tapir.{byteArrayBody, emptyOutput, statusCode, DecodeResult, Endpoin
 final class Output[O] private (val endpoint: EndpointOutput[O], val read: Output.Reply -> DecodeResult[O]):
   def map[P](decode: O -> P)(encode: P -> O): Output[P] =
     Output(endpoint.map(decode)(encode), reply => read(reply).map(decode))
+
+  def precededBy(first: Output[Unit]): Output[O] =
+    Output(first.endpoint.and(endpoint), reply => first.read(reply).flatMap(_ => read(reply)))
+
+  def followedBy(last: Output[Unit]): Output[O] =
+    Output(endpoint.and(last.endpoint), reply => read(reply).flatMap(value => last.read(reply).map(_ => value)))
 
 object Output:
   final case class Reply(status: StatusCode, headers: Vector[Header], body: Vector[Byte]):
@@ -21,6 +28,26 @@ object Output:
   def body[A](output: EndpointIO.Body[String, A]): Output[A] = Output(output, reply => output.codec.decode(reply.text))
 
   def bytes: Output[Array[Byte]] = Output(byteArrayBody, reply => DecodeResult.Value(reply.body.toArray))
+
+  def binary[A](output: EndpointIO.Body[ByteBuffer, A]): Output[A] =
+    Output(output, reply => output.codec.decode(ByteBuffer.wrap(reply.body.toArray)))
+
+  def fixedStatus(output: EndpointOutput.FixedStatusCode[Unit]): Output[Unit] =
+    Output(
+      output,
+      reply =>
+        if reply.status.code == output.statusCode.code then output.codec.decode(())
+        else DecodeResult.Mismatch(output.statusCode.toString, reply.status.toString)
+    )
+
+  def fixedHeader(output: EndpointIO.FixedHeader[Unit]): Output[Unit] =
+    Output(
+      output,
+      reply =>
+        if reply.headers.exists(header => header.is(output.h.name) && header.value == output.h.value) then
+          output.codec.decode(())
+        else DecodeResult.Missing
+    )
 
   def header[A](output: EndpointIO.Header[A]): Output[A] =
     Output(output, reply => output.codec.decode(reply.headers.filter(_.is(output.name)).map(_.value).toList))

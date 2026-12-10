@@ -78,3 +78,4 @@ audited and moved here.
 | [0042](0042-agent-hook-refuses-scripted-edits.md) | An agent hook refuses ad-hoc scripted file edits |
 | [0043](0043-base-map-styles.md) | The base map styles: OSM Carto's readable map and a Patterson-style physical map |
 | [0044](0044-scoped-process-working-directories.md) | Storage lends process working directories as tracked capabilities |
+| [0046](0046-typed-operation-inputs-and-outputs.md) | Operations preserve typed codecs across HTTP, MCP and clients |

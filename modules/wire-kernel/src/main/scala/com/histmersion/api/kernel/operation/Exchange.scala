@@ -11,5 +11,6 @@ final class Exchange[I, O] private (val method: Command.Method, val input: Input
 object Exchange:
   def get[I, O](input: Input[I], output: Output[O]): Exchange[I, O] = Exchange(Command.Method.Get, input, output)
   def post[I, O](input: Input[I], output: Output[O]): Exchange[I, O] = Exchange(Command.Method.Post, input, output)
+  def put[I, O](input: Input[I], output: Output[O]): Exchange[I, O] = Exchange(Command.Method.Put, input, output)
   def patch[I, O](input: Input[I], output: Output[O]): Exchange[I, O] = Exchange(Command.Method.Patch, input, output)
   def delete[I, O](input: Input[I], output: Output[O]): Exchange[I, O] = Exchange(Command.Method.Delete, input, output)

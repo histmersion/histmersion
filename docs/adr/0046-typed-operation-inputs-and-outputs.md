@@ -1,4 +1,4 @@
-# 0044. Build operation endpoints from typed inputs and outputs
+# 0046. Build operation endpoints from typed inputs and outputs
 
 - Status: accepted
 - Date: 2026-12-07
@@ -26,6 +26,14 @@ response headers and the status code, so binary basemap tiles use their actual b
 metadata. String-only callers construct its UTF-8 text form. No output codec is recovered by
 traversing an erased endpoint tree.
 
+Document transfers retain typed byte-buffer and multipart codecs before they are combined into a
+Tapir body alternative. `Input.Entity` carries the raw representation separately from text, so a
+multipart value is decoded by its multipart codec and a binary value by its byte-buffer codec.
+The first alternative remains the encoder's choice, matching Tapir. Fixed output status codes and
+headers compose before or after a value without introducing unit fields in its tuple. They are
+checked when decoding the response. The existing browser fetcher carries text only; its encoder
+refuses a binary or multipart request instead of silently omitting its payload.
+
 ## Consequences
 
 Every operation must supply a supported typed input and output shape. A new shape needs a typed adapter before it
@@ -33,6 +41,5 @@ can become an operation. Existing server-only Tapir endpoints may still use `Ope
 interpreted by the client or MCP argument reader. The common error output remains the existing status and JSON
 `Error` contract. No dependency edge, allow-list entry or enforcement rule changes for this redesign.
 
-The JSON initialization-sentinel problem is separate: `boundary-json` currently permits neither Kindlings JSON
-derivation nor its JSON AST. Its replacement needs a policy decision before that item can proceed; this ADR does
-not authorize a dependency change.
+The JSON initialization-sentinel problem is separate. Its Kindlings replacement follows the owner's approved
+dependency edge in PR #424; this exchange redesign changes no dependency policy.
