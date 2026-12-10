@@ -62,7 +62,9 @@ final class PmTilesSuite extends FunSuite:
 
   test("a too short buffer, a foreign magic and a foreign version are refused"):
     assertEquals(
-      PmTiles.parseHeader(Vector(1, 2, 3)).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]),
+      PmTiles.parseHeader(Vector(1, 2, 3)).left.toOption.map {
+        case PmTiles.Problem.TooShort(_, _) => true; case _ => false
+      },
       Some(true)
     )
     val foreign = PmTiles.encodeHeader(headerOf(root = Vector.empty, data = Vector.empty)).updated(0, 'X'.toByte)
@@ -153,13 +155,15 @@ final class PmTilesSuite extends FunSuite:
         .decompress(bytes, PmTiles.Compression.Zstd)
         .left
         .toOption
-        .map(_.isInstanceOf[PmTiles.Problem.UnsupportedCompression]),
+        .map { case PmTiles.Problem.UnsupportedCompression(_, _) => true; case _ => false },
       Some(true)
     )
 
   test("a corrupt archive is refused"):
     assertEquals(
-      PmTiles.File.open(Vector.empty).left.toOption.map(_.isInstanceOf[PmTiles.Problem.TooShort]),
+      PmTiles.File.open(Vector.empty).left.toOption.map {
+        case PmTiles.Problem.TooShort(_, _) => true; case _ => false
+      },
       Some(true)
     )
     val broken = archive.drop(100)

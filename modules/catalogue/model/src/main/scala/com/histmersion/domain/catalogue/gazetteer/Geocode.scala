@@ -61,6 +61,10 @@ object Geocode:
     case Rough(places: Approximation.Rough.Places)
     case GridSquare
 
+    private[gazetteer] def isOnlyWithin: Boolean = this match
+      case OnlyWithin(_)                        => true
+      case Qualifier(_) | Rough(_) | GridSquare => false
+
     def describe: Description = this match
       case Qualifier(d)  => Description.lifted(s"'${Approximation.Qualifier.Dropped.rawOf(d)}' dropped")
       case OnlyWithin(m) =>

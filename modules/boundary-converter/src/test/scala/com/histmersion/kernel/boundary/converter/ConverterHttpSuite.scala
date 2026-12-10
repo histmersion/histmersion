@@ -97,7 +97,16 @@ final class ConverterHttpSuite extends FunSuite:
         assertEquals(detail.toString.length, 400)
       case _ => fail(refusal.toString)
     status.set(Status(200))
-    assert(client.convert(upload).left.toOption.exists(_.head.isInstanceOf[Conversion.Problem]))
+    assert(
+      client
+        .convert(upload)
+        .left
+        .toOption
+        .exists(_.head match {
+          case Conversion.Problem.Unreadable(_, _) => true
+          case _                                   => false
+        })
+    )
 
   test("the health request is bounded independently"):
     val http = Http.scripted { request =>

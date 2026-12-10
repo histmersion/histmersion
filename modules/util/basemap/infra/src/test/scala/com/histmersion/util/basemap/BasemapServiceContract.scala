@@ -89,14 +89,20 @@ abstract class BasemapServiceContract extends FunSuite:
         PmTiles.TileColumn.lifted(0L),
         PmTiles.TileRow.lifted(0L)
       )
-      assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+      assert(
+        unknown.left.toOption.get.head match { case Basemap.Problem.UnknownLayer(_, _) => true; case _ => false },
+        unknown
+      )
       val undownloaded = service.tile(
         Basemap.Layer.Terrain.wire,
         PmTiles.Zoom.lifted(0),
         PmTiles.TileColumn.lifted(0L),
         PmTiles.TileRow.lifted(0L)
       )
-      assert(undownloaded.left.toOption.get.head.isInstanceOf[Basemap.Problem.Undownloaded], undownloaded)
+      assert(
+        undownloaded.left.toOption.get.head match { case Basemap.Problem.Undownloaded(_, _) => true; case _ => false },
+        undownloaded
+      )
     }
 
   test("remove deletes a layer's file and answers the removed names and bytes"):
@@ -109,7 +115,10 @@ abstract class BasemapServiceContract extends FunSuite:
       assertEquals(Basemap.Removed.Bytes.rawOf(found.bytes), archive.length.toLong)
       assertEquals(store.read(Basemap.Layer.Vector), Right(None))
       val unknown = service.remove(Basemap.RemoveQuery(Basemap.Layer.Wires.lifted("nope")))
-      assert(unknown.left.toOption.get.head.isInstanceOf[Basemap.Problem.UnknownLayer], unknown)
+      assert(
+        unknown.left.toOption.get.head match { case Basemap.Problem.UnknownLayer(_, _) => true; case _ => false },
+        unknown
+      )
     }
 
   test("fetch through the host policy writes the layer, and a dry run writes nothing"):
@@ -129,7 +138,10 @@ abstract class BasemapServiceContract extends FunSuite:
   test("a fetch of a layer with no configured source is refused"):
     withService { (service, _) =>
       val missing = service.fetchLayer(Basemap.Layer.Terrain, Basemap.DryRun.Apply)
-      assert(missing.left.toOption.get.head.isInstanceOf[Basemap.Problem.MissingSource], missing)
+      assert(
+        missing.left.toOption.get.head match { case Basemap.Problem.MissingSource(_) => true; case _ => false },
+        missing
+      )
     }
 
 object BasemapServiceContract:

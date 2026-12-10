@@ -76,7 +76,7 @@ final class PeriodsHandlersSuite extends FunSuite:
   test("show of an unknown id is a Missing problem"):
     val shown = handlers(everyone).answer(PeriodsOperations.Show, WirePeriod.Id("nope"), person)
     assert(shown.isLeft)
-    assert(shown.left.toOption.get.exists(_.isInstanceOf[HistoricalPeriod.Problem.Missing]))
+    assert(shown.left.toOption.get.exists { case HistoricalPeriod.Problem.Missing(_) => true; case _ => false })
 
   test("import upserts a posted dataset under the local dataset"):
     val answer = handlers(everyone).answer(
@@ -117,25 +117,25 @@ final class PeriodsHandlersSuite extends FunSuite:
     assert(found.isRight, found.toString)
     val seeded = tested.answer(PeriodsOperations.Seed, None, person)
     assert(seeded.isLeft)
-    assert(seeded.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    assert(seeded.left.toOption.get.exists { case Grant.Problem.NotPermitted(_, _) => true; case _ => false })
 
   test("a reader may not import or fetch either"):
     val tested = handlers(readers)
     val imported = tested.answer(PeriodsOperations.Import, (Vector.empty, None, document), person)
     assert(imported.isLeft)
-    assert(imported.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    assert(imported.left.toOption.get.exists { case Grant.Problem.NotPermitted(_, _) => true; case _ => false })
     val fetched = tested.answer(PeriodsOperations.Fetch, (PeriodsOperations.Source.Periodo, Vector.empty), person)
     assert(fetched.isLeft)
-    assert(fetched.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    assert(fetched.left.toOption.get.exists { case Grant.Problem.NotPermitted(_, _) => true; case _ => false })
 
   test("no grants at all: search and show are refused"):
     val tested = handlers(nobody)
     val searched = tested.answer(PeriodsOperations.Search, (None, None, None, None), person)
     assert(searched.isLeft)
-    assert(searched.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    assert(searched.left.toOption.get.exists { case Grant.Problem.NotPermitted(_, _) => true; case _ => false })
     val shown = tested.answer(PeriodsOperations.Show, WirePeriod.Id("p0test1"), person)
     assert(shown.isLeft)
-    assert(shown.left.toOption.get.exists(_.isInstanceOf[Grant.Problem.NotPermitted]))
+    assert(shown.left.toOption.get.exists { case Grant.Problem.NotPermitted(_, _) => true; case _ => false })
 
   test("an invalid from or to bound answers NotAYear with the reason, never silently ignored"):
     val tested = handlers(everyone)

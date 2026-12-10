@@ -49,7 +49,7 @@ object Geocoding:
       at: Option[Place.Period],
       min: Geocode.PlaceholderMin
   )(using ReadTx): Iterator[Option[Resolution]] =
-    val h = if a.approx.exists(_.isInstanceOf[Geocode.Approximation.OnlyWithin]) then KindHint.Region else hint
+    val h = if a.approx.exists(_.isOnlyWithin) then KindHint.Region else hint
     chosen(repository, asked, a, h, at, min).map(toward(repository, _, a)).iterator
 
   private def toward(repository: GazetteerService.Repository, r: Resolution, a: Attempt)(using
@@ -154,7 +154,7 @@ object Geocoding:
       .attempts(name)
       .iterator
       .flatMap { a =>
-        val h = if a.approx.exists(_.isInstanceOf[Geocode.Approximation.OnlyWithin]) then KindHint.Region else hint
+        val h = if a.approx.exists(_.isOnlyWithin) then KindHint.Region else hint
         a.within match
           case None =>
             Geocode.choose(

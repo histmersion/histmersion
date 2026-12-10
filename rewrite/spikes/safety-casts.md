@@ -4,8 +4,14 @@ Original inventory baseline: `79aa1359cf67859a746c2da3506ce1597e3e39f6`.
 Redesign starts at `a1dce1700`, on `safety-casts-redesign`, stacked on PR #421.
 Owner decision: 2026-12-07, redesign away the remaining written casts.
 
-**Status: 28 of 32 direct written calls resolved. T1 and S1 are complete; J1's four calls remain blocked by the
-existing dependency policy. This is not an all-32-resolved handoff. E-CAST has not been added.**
+**Current integration status (2026-12-10): typed exchanges cover the operations added by the catalogue,
+basemap and library lanes, including multipart uploads and byte-buffer downloads. New catalogue, basemap
+and converter type tests use checked patterns. The five remaining written casts are JSON sentinels
+(the original four plus the library lane's LocalDate codec). They follow the approved Kindlings
+dependency edge in PR #424 and the JSON feature commit below PR #426. E-CAST is added by #426.**
+
+The remainder records the original 2026-12-07 inventory and validation; its dependency blocker has
+since received the owner's approval recorded in the handoff.
 
 Changes in this redesign are uncommitted for the coordinator. Git was used read-only. No `.github/`,
 `project/enforcement/`, canary, compiler-plugin test, owner file, dependency declaration or policy was edited.
@@ -60,7 +66,7 @@ Stored functions use pure arrows, as required by capture checking.
 The existing asked/command/web/registry assertions remain the same; only their declarations were migrated.
 `PersonalExchangeSuite` adds boundary assertions for the real four-field note filter, repeated/unknown query
 rejection, UUID capture, exact edit JSON, missing required body field and vector response shape.
-The design decision is recorded in `docs/adr/0044-typed-operation-inputs-and-outputs.md`.
+The design decision is recorded in `docs/adr/0046-typed-operation-inputs-and-outputs.md`.
 
 ## J1 — stopped at the dependency-policy boundary
 
@@ -185,6 +191,6 @@ PR #421 already contains the first 16 removals and its original inventory.
    - `modules/operations/src/test/scala/com/histmersion/operations/registry/RegistrySuite.scala`
    - `modules/operations/src/test/scala/com/histmersion/operations/registry/ToolSuite.scala`
    - New `modules/personal/wire/src/test/scala/com/histmersion/api/personal/PersonalExchangeSuite.scala`
-   - New `docs/adr/0044-typed-operation-inputs-and-outputs.md`
+   - New `docs/adr/0046-typed-operation-inputs-and-outputs.md`
 3. **`Record typed cast removal and the JSON policy blocker`** — handoff with the product slice:
    - `rewrite/spikes/safety-casts.md`

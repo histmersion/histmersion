@@ -26,5 +26,8 @@ final class UngrantedBasemapFetchSuite extends FunSuite:
     val fetch = HttpBasemapFetch(BasemapServiceContract.recordedFetch(granted = false), BasemapServiceContract.grants)
     val service = BasemapService(store, fetch, BasemapServiceContract.site)
     val failed = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
-    assert(failed.left.toOption.get.head.isInstanceOf[Basemap.Problem.FetchFailed], failed)
+    assert(
+      failed.left.toOption.get.head match { case Basemap.Problem.FetchFailed(_, _, _) => true; case _ => false },
+      failed
+    )
     assertEquals(store.read(Basemap.Layer.Vector), Right(None))

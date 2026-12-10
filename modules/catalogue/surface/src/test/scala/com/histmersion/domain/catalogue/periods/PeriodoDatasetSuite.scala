@@ -299,7 +299,10 @@ final class PeriodoDatasetSuite extends FunSuite:
     assertEquals(rows(HistoricalPeriod.Id("p0aaa02")).preset, None)
     val bad = PeriodoDataset.parse(body(withOverlay("""{"presets": {"p0aaa01": "atlantis"}}""")), bounds)
     assert(
-      bad.left.toOption.exists(_.toVector.exists(_.isInstanceOf[HistoricalPeriod.Problem.UnknownPreset])),
+      bad.left.toOption.exists(_.toVector.exists {
+        case HistoricalPeriod.Problem.UnknownPreset(_) => true
+        case _                                         => false
+      }),
       bad.toString
     )
     assert(!PeriodoDataset.curated(parsed(dump)))

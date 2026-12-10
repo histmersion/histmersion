@@ -30,6 +30,10 @@ object GazetteerImport:
       case Join(_)            => true
       case Create(_) | Own(_) => false
 
+    private[gazetteer] def isCreate: Boolean = this match
+      case Create(_)        => true
+      case Own(_) | Join(_) => false
+
   def place(
       record: GazRecord,
       byOwn: Vector[Match],
@@ -262,7 +266,7 @@ object GazetteerImport:
           importVersion = Some(Place.Link.ImportVersion.lifted(LoadCounts.Version.rawOf(version)))
         )
       )
-    val created = placements.count { case (_, p) => p.isInstanceOf[Placement.Create] }.toLong
+    val created = placements.count { case (_, p) => p.isCreate }.toLong
     val joined = placements.count { case (_, p) => p.isJoin }.toLong
     val changed = placements.count { (r, p) =>
       p match
