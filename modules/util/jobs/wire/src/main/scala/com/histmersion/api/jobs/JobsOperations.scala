@@ -3,10 +3,21 @@ package com.histmersion.api.jobs
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Permission, Rendered, Requires, Surfaces}
+import com.histmersion.api.kernel.operation.{
+  Catalogue,
+  Command,
+  Exchange,
+  Input,
+  Operation,
+  Output,
+  Permission,
+  Rendered,
+  Requires,
+  Surfaces
+}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.{path, stringToPath}
+import sttp.tapir.path
 
 sealed trait JobsOperations[I, O]
 
@@ -39,7 +50,8 @@ object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations
         id = Operation.Id("job"),
         summary = Operation.Summary("one background job: its kind, status, progress and problems"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "jobs" / path[JobInfo.Id]("id"))
-          .out(Operation.json[JobInfo](using infoCodec, infoShape))
+        exchange = Exchange.get(
+          Input.capture(path[JobInfo.Id]("id")).at("api", "jobs"),
+          Output.body(Operation.json[JobInfo](using infoCodec, infoShape))
+        )
       )

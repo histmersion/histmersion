@@ -6,7 +6,10 @@ import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -22,7 +25,7 @@ import com.histmersion.kernel.boundary.text.Show.shown
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-import sttp.tapir.{path, query, stringBody, stringToPath, EndpointIO}
+import sttp.tapir.{path, query, stringBody, EndpointIO}
 
 sealed trait PlacesOperations[I, O]
 
@@ -218,43 +221,59 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         id = Operation.Id("places"),
         summary = Operation.Summary("search the gazetteer by label or name, optionally read at a year (asOf)"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places")
-          .in(
-            query[Option[Query]]("q")
-              .description("label or name substring, case-insensitive; under 3 chars matches the folded key")
-          )
-          .in(query[Option[Year]]("asOf").description("signed year the gazetteer is read at (BCE negative)"))
-          .in(query[Option[Limit]]("limit").description("how many hits to return"))
-          .out(Operation.json[Vector[Place.Hit]](using hitsCodec, hitsShape))
+        exchange = Exchange.get(
+          Input
+            .triple(
+              Input.query(
+                query[Option[Query]]("q")
+                  .description("label or name substring, case-insensitive; under 3 chars matches the folded key")
+              ),
+              Input.query(
+                query[Option[Year]]("asOf").description("signed year the gazetteer is read at (BCE negative)")
+              ),
+              Input.query(query[Option[Limit]]("limit").description("how many hits to return"))
+            )
+            .at("api", "places"),
+          Output.body(Operation.json[Vector[Place.Hit]](using hitsCodec, hitsShape))
+        )
       )
     case Geo =>
       Operation(
         id = Operation.Id("places_geo"),
         summary = Operation.Summary("the gazetteer as GeoJSON features, optionally clipped to a time window"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / "geo")
-          .in(query[Option[Place.Kind]]("kind").description("only places of this kind, e.g. region or site"))
-          .in(query[Option[Year]]("asOf").description("signed year the shapes are shown at (BCE negative)"))
-          .in(query[Option[Limit]]("limit").description("how many features to return"))
-          .in(query[Option[Year]]("from").description("signed window start (BCE negative)"))
-          .in(query[Option[Year]]("to").description("signed window end (BCE negative)"))
-          .in(
-            query[Option[Pick]]("pick")
-              .description("which moment of the window to show: mid, start, end, earliest, latest")
-          )
-          .out(GeoJson.body)
+        exchange = Exchange.get(
+          Input
+            .sextuple(
+              Input.query(
+                query[Option[Place.Kind]]("kind").description("only places of this kind, e.g. region or site")
+              ),
+              Input.query(
+                query[Option[Year]]("asOf").description("signed year the shapes are shown at (BCE negative)")
+              ),
+              Input.query(query[Option[Limit]]("limit").description("how many features to return")),
+              Input.query(query[Option[Year]]("from").description("signed window start (BCE negative)")),
+              Input.query(query[Option[Year]]("to").description("signed window end (BCE negative)")),
+              Input.query(
+                query[Option[Pick]]("pick")
+                  .description("which moment of the window to show: mid, start, end, earliest, latest")
+              )
+            )
+            .at("api", "places", "geo"),
+          Output.body(GeoJson.body)
+        )
       )
     case Names =>
       Operation(
         id = Operation.Id("place_names"),
         summary = Operation.Summary("the names added by hand to the gazetteer, all of them or one place's"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / "names")
-          .in(query[Option[Place.Id]]("place").description("only this place's names added by hand"))
-          .out(Operation.json[Vector[Place.ManualName]](using namesCodec, namesShape))
+        exchange = Exchange.get(
+          Input
+            .query(query[Option[Place.Id]]("place").description("only this place's names added by hand"))
+            .at("api", "places", "names"),
+          Output.body(Operation.json[Vector[Place.ManualName]](using namesCodec, namesShape))
+        )
       )
     case Overrides =>
       Operation(
@@ -262,10 +281,12 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary =
           Operation.Summary("the kind, period or point set by hand over the gazetteer, all of them or one place's"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / "overrides")
-          .in(query[Option[Place.Id]]("place").description("only this place's override"))
-          .out(Operation.json[Vector[Place.Override]](using overridesCodec, overridesShape))
+        exchange = Exchange.get(
+          Input
+            .query(query[Option[Place.Id]]("place").description("only this place's override"))
+            .at("api", "places", "overrides"),
+          Output.body(Operation.json[Vector[Place.Override]](using overridesCodec, overridesShape))
+        )
       )
     case Show =>
       Operation(
@@ -273,54 +294,69 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         summary =
           Operation.Summary("one place: its record, hierarchy, footprints, links and what the corpus holds for it"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / path[Place.Id]("id"))
-          .in(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)"))
-          .in(
-            query[Option[Boolean]]("counts")
-              .description("also answer what the corpus holds for the place and its descendants")
-          )
-          .out(Operation.json[Place.Detail])
+        exchange = Exchange.get(
+          Input.triple(
+            Input.capture(path[Place.Id]("id")).at("api", "places"),
+            Input.query(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)")),
+            Input.query(
+              query[Option[Boolean]]("counts")
+                .description("also answer what the corpus holds for the place and its descendants")
+            )
+          ),
+          Output.body(Operation.json[Place.Detail])
+        )
       )
     case Children =>
       Operation(
         id = Operation.Id("place_children"),
         summary = Operation.Summary("the places directly under one place in the hierarchy"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / path[Place.Id]("id") / "children")
-          .in(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)"))
-          .out(Operation.json[Vector[Place.Summary]](using summariesCodec, summariesShape))
+        exchange = Exchange.get(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("children"),
+            Input.query(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)"))
+          ),
+          Output.body(Operation.json[Vector[Place.Summary]](using summariesCodec, summariesShape))
+        )
       )
     case Tree =>
       Operation(
         id = Operation.Id("place_tree"),
         summary = Operation.Summary("one place and its descendants as an indented tree, up to depth levels"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / path[Place.Id]("id") / "tree")
-          .in(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)"))
-          .in(query[Option[Depth]]("depth").description("how many levels of descendants to include"))
-          .out(Operation.json[Vector[Place.TreeRow]](using treeCodec, treeShape))
+        exchange = Exchange.get(
+          Input.triple(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("tree"),
+            Input.query(query[Option[Year]]("asOf").description("signed year the hierarchy is read at (BCE negative)")),
+            Input.query(query[Option[Depth]]("depth").description("how many levels of descendants to include"))
+          ),
+          Output.body(Operation.json[Vector[Place.TreeRow]](using treeCodec, treeShape))
+        )
       )
     case Footprints =>
       Operation(
         id = Operation.Id("place_footprints"),
         summary = Operation.Summary("the dated footprints (Pleiades locations) of one place"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / path[Place.Id]("id") / "footprints")
-          .in(query[Option[Year]]("asOf").description("only footprints covering this signed year (BCE negative)"))
-          .out(Operation.json[Vector[Place.Footprint]](using footprintsCodec, footprintsShape))
+        exchange = Exchange.get(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("footprints"),
+            Input.query(
+              query[Option[Year]]("asOf").description("only footprints covering this signed year (BCE negative)")
+            )
+          ),
+          Output.body(Operation.json[Vector[Place.Footprint]](using footprintsCodec, footprintsShape))
+        )
       )
     case Links =>
       Operation(
         id = Operation.Id("place_links"),
         summary = Operation.Summary("the external links (Wikidata, Pleiades, …) of one place"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / path[Place.Id]("id") / "links")
-          .out(Operation.json[Vector[Place.Link]](using linksCodec, linksShape))
+        exchange = Exchange.get(
+          Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("links"),
+          Output.body(Operation.json[Vector[Place.Link]](using linksCodec, linksShape))
+        )
       )
     case AddPlace =>
       Operation(
@@ -329,10 +365,10 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from"
         ),
         surfaces = writableAsMaster,
-        endpoint = Operation.answering.post
-          .in("api" / "places")
-          .in(Operation.json[Place.AddBody])
-          .out(Operation.json[Place.Summary])
+        exchange = Exchange.post(
+          Input.body(Operation.json[Place.AddBody]).at("api", "places"),
+          Output.body(Operation.json[Place.Summary])
+        )
       )
     case NameAdd =>
       Operation(
@@ -341,10 +377,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "give a place a further name added by hand (kept by every re-seed); an imported name becomes hand-added, not removed"
         ),
         surfaces = writableAsMaster,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "names")
-          .in(Operation.json[Place.NameBody])
-          .out(Operation.json[Place.NameChanged])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("names"),
+            Input.body(Operation.json[Place.NameBody])
+          ),
+          Output.body(Operation.json[Place.NameChanged])
+        )
       )
     case NameRemove =>
       Operation(
@@ -353,10 +392,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "remove a name added by hand (a name the seed or an import gives is refused)"
         ),
         surfaces = writableAsMaster,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "names" / "remove")
-          .in(Operation.json[Place.NameBody])
-          .out(Operation.json[Place.NameChanged])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("names", "remove"),
+            Input.body(Operation.json[Place.NameBody])
+          ),
+          Output.body(Operation.json[Place.NameChanged])
+        )
       )
     case Override =>
       Operation(
@@ -365,10 +407,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "set what a place IS over what its source says — kind, period and/or point; kept by every re-seed, its findings matched again"
         ),
         surfaces = writableAsMaster,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "override")
-          .in(Operation.json[Place.OverrideBody])
-          .out(Operation.json[Place.OverrideChanged])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("override"),
+            Input.body(Operation.json[Place.OverrideBody])
+          ),
+          Output.body(Operation.json[Place.OverrideChanged])
+        )
       )
     case Merge =>
       Operation(
@@ -377,10 +422,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "merge a place into the one it is the same as — findings, links, children and references move; its id resolves there, and no re-seed brings it back"
         ),
         surfaces = writable,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "merge")
-          .in(Operation.json[Place.MergeBody])
-          .out(Operation.json[Place.Gone])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("merge"),
+            Input.body(Operation.json[Place.MergeBody])
+          ),
+          Output.body(Operation.json[Place.Gone])
+        )
       )
     case Remove =>
       Operation(
@@ -389,10 +437,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back"
         ),
         surfaces = writable,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "remove")
-          .in(Operation.json[Place.RemoveBody])
-          .out(Operation.json[Place.Gone])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("remove"),
+            Input.body(Operation.json[Place.RemoveBody])
+          ),
+          Output.body(Operation.json[Place.Gone])
+        )
       )
     case Rename =>
       Operation(
@@ -401,10 +452,13 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "give a place a new id; the old one stays an alias and every reference is rewritten"
         ),
         surfaces = writable,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / path[Place.Id]("id") / "rename")
-          .in(Operation.json[Place.RenameBody])
-          .out(Operation.json[Place.Renamed])
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Place.Id]("id")).at("api", "places").followedBy("rename"),
+            Input.body(Operation.json[Place.RenameBody])
+          ),
+          Output.body(Operation.json[Place.Renamed])
+        )
       )
     case SiteTypesRefine =>
       Operation(
@@ -413,9 +467,10 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
           "refine the type (settlement, fortification, burial…) of the Wikidata sites on the map from their items"
         ),
         surfaces = writable,
-        endpoint = Operation.answering.post
-          .in("api" / "site-types" / "refine")
-          .out(Operation.json[Place.SiteTypesRefineResult])
+        exchange = Exchange.post(
+          Input.empty.at("api", "site-types", "refine"),
+          Output.body(Operation.json[Place.SiteTypesRefineResult])
+        )
       )
 
   private def writable: Surfaces =

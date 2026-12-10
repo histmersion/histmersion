@@ -57,9 +57,7 @@ final class CommandSuite extends FunSuite:
       id = Operation.Id("note_add"),
       summary = Operation.Summary("add a note"),
       surfaces = Surfaces.All,
-      endpoint = Operation.answering.post
-        .in("api" / "notes")
-        .in(Operation.json[New])
+      exchange = Exchange.post(Input.body(Operation.json[New]).at("api", "notes"), Output.empty)
     )
     assertEquals(
       Command.of(posted, Vector(Command.Word("note"), Command.Word("add")), Permission.Name("personal.write")).body,

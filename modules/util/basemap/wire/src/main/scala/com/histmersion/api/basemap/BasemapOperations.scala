@@ -5,7 +5,10 @@ import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -21,7 +24,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import java.util.Locale
 import sttp.model.{HeaderNames, StatusCode}
 import sttp.tapir.CodecFormat
-import sttp.tapir.{byteArrayBody, header, path, query, statusCode, stringToPath, Codec}
+import sttp.tapir.{header, path, query, Codec}
 
 sealed trait BasemapOperations[I, O]
 
@@ -120,57 +123,68 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         id = Operation.Id("basemap"),
         summary = Operation.Summary("what of the background map is downloaded, where, and at which zooms"),
         surfaces = restAndCli,
-        endpoint = Operation.answering.get
-          .in("api" / "basemap")
-          .out(Operation.json[Basemap.Status](using statusCodec, statusShape))
+        exchange = Exchange.get(
+          Input.empty.at("api", "basemap"),
+          Output.body(Operation.json[Basemap.Status](using statusCodec, statusShape))
+        )
       )
     case Fetch =>
       Operation(
         id = Operation.Id("basemap_fetch"),
         summary = Operation.Summary("download the background map's layers (job kind basemap-fetch, stoppable)"),
         surfaces = restAndCli,
-        endpoint = Operation.answering.post
-          .in("api" / "basemap" / "fetch")
-          .in(
-            query[Basemap.LayerWire]("layer")
-              .default(Basemap.LayerWire("all"))
-              .description("vector, terrain, labels, bathymetry or all")
-          )
-          .in(
-            query[Basemap.DryRun]("dryRun")
-              .default(Basemap.DryRun.Apply)
-              .description("report what the download would take, without writing")
-          )
-          .out(Operation.json[JobInfo](using jobCodec, jobShape))
+        exchange = Exchange.post(
+          Input
+            .pair(
+              Input.query(
+                query[Basemap.LayerWire]("layer")
+                  .default(Basemap.LayerWire("all"))
+                  .description("vector, terrain, labels, bathymetry or all")
+              ),
+              Input.query(
+                query[Basemap.DryRun]("dryRun")
+                  .default(Basemap.DryRun.Apply)
+                  .description("report what the download would take, without writing")
+              )
+            )
+            .at("api", "basemap", "fetch"),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
       )
     case Remove =>
       Operation(
         id = Operation.Id("basemap_remove"),
         summary = Operation.Summary("delete downloaded basemap layers from the cache"),
         surfaces = restAndCli,
-        endpoint = Operation.answering.delete
-          .in("api" / "basemap")
-          .in(
-            query[Basemap.LayerWire]("layer")
-              .default(Basemap.LayerWire("all"))
-              .description("vector, terrain, labels, bathymetry or all")
-          )
-          .out(Operation.json[Basemap.Removed](using removedCodec, removedShape))
+        exchange = Exchange.delete(
+          Input
+            .query(
+              query[Basemap.LayerWire]("layer")
+                .default(Basemap.LayerWire("all"))
+                .description("vector, terrain, labels, bathymetry or all")
+            )
+            .at("api", "basemap"),
+          Output.body(Operation.json[Basemap.Removed](using removedCodec, removedShape))
+        )
       )
     case Tile =>
       Operation(
         id = Operation.Id("basemap_tile"),
         summary = Operation.Summary("one stored tile of a basemap layer"),
         surfaces = restOnly,
-        endpoint = Operation.answering.get
-          .in(
-            "api" / "basemap" / path[Basemap.LayerWire]("layer") / path[Basemap.Zoom]("z") / path[Basemap.Tile.Column](
-              "x"
-            ) / path[Basemap.Tile.Row]("y")
+        exchange = Exchange.get(
+          Input.quadruple(
+            Input.capture(path[Basemap.LayerWire]("layer")).at("api", "basemap"),
+            Input.capture(path[Basemap.Zoom]("z")),
+            Input.capture(path[Basemap.Tile.Column]("x")),
+            Input.capture(path[Basemap.Tile.Row]("y"))
+          ),
+          Output.quintuple(
+            Output.bytes,
+            Output.header(header[Basemap.Tile.ContentType](HeaderNames.ContentType)),
+            Output.header(header[Option[Basemap.Tile.ContentEncoding]](HeaderNames.ContentEncoding)),
+            Output.header(header[Basemap.Tile.CacheControl](HeaderNames.CacheControl)),
+            Output.status
           )
-          .out(byteArrayBody)
-          .out(header[Basemap.Tile.ContentType](HeaderNames.ContentType))
-          .out(header[Option[Basemap.Tile.ContentEncoding]](HeaderNames.ContentEncoding))
-          .out(header[Basemap.Tile.CacheControl](HeaderNames.CacheControl))
-          .out(statusCode)
+        )
       )

@@ -6,7 +6,10 @@ import com.histmersion.api.kernel.WireConfig.given
 import com.histmersion.api.kernel.operation.{
   Catalogue,
   Command,
+  Exchange,
+  Input,
   Operation,
+  Output,
   Permission,
   Rationale,
   Rendered,
@@ -21,7 +24,7 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.{query, stringBody, stringToPath, EndpointIO}
+import sttp.tapir.{query, stringBody, EndpointIO}
 
 sealed trait GazetteerOperations[I, O]
 
@@ -143,9 +146,10 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
         summary =
           Operation.Summary("the external gazetteer sources: the pinned extracts, the drop folder, what was imported"),
         surfaces = Surfaces.All,
-        endpoint = Operation.answering.get
-          .in("api" / "places" / "sources")
-          .out(Operation.json[Vector[Gazetteer.SourceInfo]](using sourcesCodec, sourcesShape))
+        exchange = Exchange.get(
+          Input.empty.at("api", "places", "sources"),
+          Output.body(Operation.json[Vector[Gazetteer.SourceInfo]](using sourcesCodec, sourcesShape))
+        )
       )
     case Init =>
       Operation(
@@ -154,10 +158,12 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
           "import the bundled gazetteer and period presets, optionally also fetching the network sources"
         ),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "init")
-          .in(query[Option[Gazetteer.Fetch]]("fetch").description("also download the configured network sources"))
-          .out(Operation.json[JobInfo](using jobCodec, jobShape))
+        exchange = Exchange.post(
+          Input
+            .query(query[Option[Gazetteer.Fetch]]("fetch").description("also download the configured network sources"))
+            .at("api", "init"),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
       )
     case Load =>
       Operation(
@@ -166,14 +172,20 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
           "load one external gazetteer source (geonames, wikidata, tgn, lpf) as a job; a dry run unless apply is set"
         ),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / "load")
-          .in(query[Gazetteer.Source]("source").description("which external source: geonames, wikidata, tgn or lpf"))
-          .in(
-            query[Option[Gazetteer.Apply]]("apply")
-              .description("import for real (without it: a dry run that reports and keeps nothing)")
-          )
-          .out(Operation.json[JobInfo](using jobCodec, jobShape))
+        exchange = Exchange.post(
+          Input
+            .pair(
+              Input.query(
+                query[Gazetteer.Source]("source").description("which external source: geonames, wikidata, tgn or lpf")
+              ),
+              Input.query(
+                query[Option[Gazetteer.Apply]]("apply")
+                  .description("import for real (without it: a dry run that reports and keeps nothing)")
+              )
+            )
+            .at("api", "places", "load"),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
       )
     case Fetch =>
       Operation(
@@ -181,35 +193,44 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
         summary =
           Operation.Summary("download an external gazetteer source's extract and load it (job kind places-fetch)"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / "fetch")
-          .in(query[Gazetteer.Source]("source").description("which external source to fetch and load"))
-          .out(Operation.json[JobInfo](using jobCodec, jobShape))
+        exchange = Exchange.post(
+          Input
+            .query(query[Gazetteer.Source]("source").description("which external source to fetch and load"))
+            .at("api", "places", "fetch"),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
       )
     case Import =>
       Operation(
         id = Operation.Id("places_import"),
         summary = Operation.Summary("upsert a Linked Places / GeoJSON document into the gazetteer"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / "import")
-          .in(query[Option[Gazetteer.Kind]]("kind").description("fallback kind for features that declare none"))
-          .in(query[Option[Gazetteer.Batch]]("batch").description("features per batch"))
-          .in(
-            query[Option[Gazetteer.Dataset]]("dataset")
-              .description("the dataset the document belongs to (seed or local)")
-          )
-          .in(Document.body)
-          .out(Operation.json[Gazetteer.ImportResult](using importCodec, importShape))
+        exchange = Exchange.post(
+          Input
+            .quadruple(
+              Input.query(
+                query[Option[Gazetteer.Kind]]("kind").description("fallback kind for features that declare none")
+              ),
+              Input.query(query[Option[Gazetteer.Batch]]("batch").description("features per batch")),
+              Input.query(
+                query[Option[Gazetteer.Dataset]]("dataset")
+                  .description("the dataset the document belongs to (seed or local)")
+              ),
+              Input.body(Document.body)
+            )
+            .at("api", "places", "import"),
+          Output.body(Operation.json[Gazetteer.ImportResult](using importCodec, importShape))
+        )
       )
     case Rebuild =>
       Operation(
         id = Operation.Id("places_rebuild"),
         summary = Operation.Summary("re-materialise which findings fall in which places"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / "rebuild")
-          .out(Operation.json[Gazetteer.RebuildResult](using rebuildCodec, rebuildShape))
+        exchange = Exchange.post(
+          Input.empty.at("api", "places", "rebuild"),
+          Output.body(Operation.json[Gazetteer.RebuildResult](using rebuildCodec, rebuildShape))
+        )
       )
     case BuildHierarchy =>
       Operation(
@@ -217,9 +238,10 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
         summary =
           Operation.Summary("compute parent-child edges from spatial containment, as a job (kind places-hierarchy)"),
         surfaces = bySomeone,
-        endpoint = Operation.answering.post
-          .in("api" / "places" / "build-hierarchy")
-          .out(Operation.json[Gazetteer.HierarchyResult](using hierarchyCodec, hierarchyShape))
+        exchange = Exchange.post(
+          Input.empty.at("api", "places", "build-hierarchy"),
+          Output.body(Operation.json[Gazetteer.HierarchyResult](using hierarchyCodec, hierarchyShape))
+        )
       )
 
   type Document = Document.T
