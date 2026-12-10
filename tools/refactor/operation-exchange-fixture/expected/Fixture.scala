@@ -18,6 +18,7 @@ object Fixture:
   def query[A](name: String): Query = Query(name)
   def header[A](name: String): Body = Body(name)
   def stringBody: Body = Body("text")
+  def text: Body = Body("markdown")
   def byteArrayBody: Body = Body("bytes")
   def statusCode: Body = Body("status")
 
@@ -26,6 +27,7 @@ object Fixture:
     def out(output: Any): Endpoint = Endpoint(inputs, outputs :+ output)
     def get: Endpoint = this
     def post: Endpoint = this
+    def put: Endpoint = this
     def patch: Endpoint = this
     def delete: Endpoint = this
 
@@ -63,6 +65,7 @@ object Fixture:
   object Exchange:
     def get(input: Input, output: Output): Exchange = Exchange(input, output)
     def post(input: Input, output: Output): Exchange = Exchange(input, output)
+    def put(input: Input, output: Output): Exchange = Exchange(input, output)
     def patch(input: Input, output: Output): Exchange = Exchange(input, output)
     def delete(input: Input, output: Output): Exchange = Exchange(input, output)
 

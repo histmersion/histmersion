@@ -74,3 +74,12 @@ object Samples:
     exchange = Exchange.get(Input.empty.at("api"), Output.empty)
   )
   val literal = "Operation(endpoint = Operation.answering.get)"
+  val replacement = Operation(
+    id = "replace",
+    summary = "replace",
+    surfaces = 1,
+    exchange = Exchange.put(
+      Input.pair(Input.capture(path[String]("citekey")).at("api", "sources"), Input.body(Operation.json[String])),
+      Output.body(text)
+    )
+  )

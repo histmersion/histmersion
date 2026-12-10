@@ -92,7 +92,7 @@ class OperationExchange extends SyntacticRule("OperationExchange") {
         case _ => Left("the endpoint has a mapping or builder this migration does not model")
       }
     case Term.Select(Term.Select(Term.Name("Operation"), Term.Name("answering")), method)
-        if Set("get", "post", "patch", "delete").contains(method.value) =>
+        if Set("get", "post", "put", "patch", "delete").contains(method.value) =>
       Right(Calls(method.value, Nil, Nil))
     case _ => Left("the endpoint does not start with Operation.answering and a supported HTTP method")
   }
@@ -173,7 +173,7 @@ class OperationExchange extends SyntacticRule("OperationExchange") {
     if term.syntax == "byteArrayBody" then Right("Output.bytes")
     else if term.syntax == "statusCode" then Right("Output.status")
     else if root(term) == "header" then Right(s"Output.header(${term.syntax})")
-    else if root(term) == "Operation.json" || term.syntax == "stringBody" || bodyMember(term) then
+    else if root(term) == "Operation.json" || Set("stringBody", "text").contains(term.syntax) || bodyMember(term) then
       Right(s"Output.body(${term.syntax})")
     else Left("review this output: it is not a supported body, header or status")
 
