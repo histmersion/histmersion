@@ -53,6 +53,19 @@ object BasemapService:
   enum Acquisition:
     case Archive
     case PhysicalNames(settings: Names)
+    case Etopo(settings: BasemapService.Etopo)
+
+  final case class Etopo(gap: Etopo.Gap, tiles: Etopo.Tiles, estimate: Etopo.Bytes, minimumFree: Etopo.Bytes)
+  object Etopo:
+    type Gap = Gap.T
+    object Gap extends Newtype[Long, Pure]:
+      private[basemap] def rawOf(gap: Gap): Long = unwrap(gap)
+    type Tiles = Tiles.T
+    object Tiles extends Newtype[Int, Pure]:
+      private[basemap] def rawOf(tiles: Tiles): Int = unwrap(tiles)
+    type Bytes = Bytes.T
+    object Bytes extends Newtype[Long, Pure]:
+      private[basemap] def rawOf(bytes: Bytes): Long = unwrap(bytes)
 
   final case class Names(
       files: Vector[Names.File],

@@ -305,6 +305,146 @@ final class HttpBasemapFetch(
     case BasemapService.Acquisition.Archive                 => archive(source, store, dryRun, cancellation)
     case BasemapService.Acquisition.PhysicalNames(settings) =>
       physicalNames(source, store, settings, dryRun, cancellation)
+    case BasemapService.Acquisition.Etopo(settings) => etopo(source, store, settings, dryRun, cancellation)
+
+  private def etopo(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      settings: BasemapService.Etopo,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    for
+      region <- PmTilesExtract.bounds(source.bbox)
+      coordinates <- EtopoTiles
+        .plan(region, source.maximum.getOrElse(PmTiles.Zoom(0)), settings.tiles)
+        .left
+        .map(NonEmptyVector.one(_))
+      estimate <-
+        val each = BasemapService.Etopo.Bytes.rawOf(settings.estimate)
+        val count = coordinates.size.toLong.max(1L)
+        if each <= 0L || each > Long.MaxValue / count / 2L || BasemapService.Etopo.Gap.rawOf(
+            settings.gap
+          ) < 0L || BasemapService.Etopo.Bytes.rawOf(settings.minimumFree) < 0L
+        then failed(source, source.url, "the bathymetry acquisition settings are invalid")
+        else Right(each * coordinates.size.toLong)
+      result <-
+        if cancellation.state == Basemap.Cancellation.State.Cancelled then
+          Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+        else if dryRun == Basemap.DryRun.DryRun then
+          Right(
+            Basemap.LayerFetch(
+              source.layer,
+              Basemap.LayerFetch.Bytes.lifted(estimate),
+              None,
+              Basemap.LayerFetch.Written.lifted(raw = false)
+            )
+          )
+        else
+          val minimum = BasemapService.Etopo.Bytes.rawOf(settings.minimumFree)
+          store.usable.flatMap { available =>
+            available match
+              case Some(free) if BasemapStore.Bytes.rawOf(free) - estimate * 2L < minimum =>
+                Left(
+                  NonEmptyVector.one(
+                    Basemap.Problem
+                      .Space(BasemapStore.Bytes.lifted(estimate * 2L), free, BasemapStore.Bytes.lifted(minimum))
+                  )
+                )
+              case _ =>
+                val identity = BasemapService.sha256(
+                  Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url)).getBytes(StandardCharsets.UTF_8).toVector
+                )
+                val work = workKey(source)
+                val root = work / Key.lift.parsed(identity).getOrElse(Key.Root)
+                val gate = RateGate(clock, Duration.ofMillis(BasemapService.Etopo.Gap.rawOf(settings.gap)))
+                val tiles = Vector.newBuilder[GeneratedArchive.Tile]
+                val pending = coordinates.iterator
+                var result: Either[Problems, Unit] = Right(())
+                while pending.hasNext && result.isRight do
+                  val coordinate = pending.next()
+                  result = etopoTile(source, store, root, coordinate, gate, cancellation).map(_.foreach(tiles += _))
+                result.flatMap { _ =>
+                  GeneratedArchive
+                    .plan(
+                      template = GeneratedArchive.header(
+                        region,
+                        source.maximum.getOrElse(PmTiles.Zoom(0)),
+                        PmTiles.TileType.Png,
+                        PmTiles.Compression.None
+                      ),
+                      tiles = tiles.result(),
+                      metadata = EtopoTiles.metadata(source, region, clock.instant())
+                    )
+                    .left
+                    .map(NonEmptyVector.one(_))
+                    .flatMap(plan => publishGenerated(source, store, plan, cancellation))
+                    .flatMap { written =>
+                      store.deleteTree(work).map(_ => written)
+                    }
+                }
+          }
+    yield result
+
+  private def etopoTile(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      root: Key,
+      coordinate: EtopoTiles.Tile,
+      gate: RateGate,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Option[GeneratedArchive.Tile]] =
+    val key = root / coordinate.key
+    val missing = root / coordinate.missing
+    def descriptor(bytes: Vector[Byte]): Option[GeneratedArchive.Tile] = Some(
+      GeneratedArchive.Tile.staged(coordinate.id, key, bytes)
+    )
+    if cancellation.state == Basemap.Cancellation.State.Cancelled then
+      Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+    else
+      store.statKey(key).flatMap {
+        case Some(stat)
+            if BasemapStore.Bytes.rawOf(stat.bytes) <= 0L || BasemapStore.Bytes.rawOf(stat.bytes) > PmTiles.ByteCount
+              .rawOf(PmTiles.ByteCount.lift.carried(largest)) =>
+          failed(
+            source,
+            coordinate.url(source.url),
+            "the staged bathymetry tile exceeds the response budget or is empty"
+          )
+        case Some(_) =>
+          store
+            .at(key)
+            .read(source.layer)
+            .flatMap(
+              _.toRight(
+                NonEmptyVector.one(
+                  Basemap.Problem
+                    .UnreadablePath(Basemap.Text.lift.carried(key), Basemap.Text("the staged tile disappeared"))
+                )
+              )
+            )
+            .map(descriptor)
+        case None =>
+          store.statKey(missing).flatMap {
+            case Some(stat) if BasemapStore.Bytes.rawOf(stat.bytes) == 0L => Right(None)
+            case Some(_) => failed(source, coordinate.url(source.url), "the staged missing-tile marker is not empty")
+            case None    =>
+              gate.enter()
+              if cancellation.state == Basemap.Cancellation.State.Cancelled then
+                Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+              else
+                val url = coordinate.url(source.url)
+                followed(source, url, 0).flatMap { response =>
+                  if response.status == Status(404) then
+                    store.at(missing).write(source.layer, Vector.empty).map(_ => None)
+                  else if response.status != Status(200) || response.body.size == 0L then
+                    failed(source, url, "the bathymetry tile was not available")
+                  else
+                    val bytes = response.body.toBytes.toVector
+                    store.at(key).write(source.layer, bytes).map(_ => descriptor(bytes))
+                }
+          }
+      }
 
   private def physicalNames(
       source: BasemapService.LayerSource,
@@ -383,29 +523,63 @@ final class HttpBasemapFetch(
               .plan(source = source, region = region, labels = kept, tiles = tiles, fetched = clock.instant())
               .left
               .map(NonEmptyVector.one(_))
-            written <- publishNames(source = source, store = store, plan = plan, cancellation = cancellation)
+            written <- publishGenerated(source = source, store = store, plan = plan, cancellation = cancellation)
           yield written
         }
     }
 
-  private def publishNames(
+  private def publishGenerated(
       source: BasemapService.LayerSource,
       store: BasemapStore^,
-      plan: NaturalEarthArchive.Plan,
+      plan: GeneratedArchive.Plan,
       cancellation: Basemap.Cancellation^
   ): Either[Problems, Basemap.LayerFetch] =
     val digest = MessageDigest.getInstance("SHA-256")
     val producer = new BasemapStore.Producer:
       def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] =
-        val parts = (Vector(plan.head) ++ plan.contents ++ Vector(plan.metadata, plan.leaves)).iterator
+        val hashing = new BasemapStore.Writer:
+          def append(bytes: Vector[Byte]): Either[Problems, Unit] =
+            if cancellation.state == Basemap.Cancellation.State.Cancelled then
+              Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+            else
+              bytes.foreach(byte => digest.update(byte))
+              writer.append(bytes)
+        val parts = Iterator(GeneratedArchive.Part.Inline(plan.head)) ++ plan.contents.iterator ++
+          Iterator(GeneratedArchive.Part.Inline(plan.metadata), GeneratedArchive.Part.Inline(plan.leaves))
         var result: Either[Problems, Unit] = Right(())
         while parts.hasNext && result.isRight do
           if cancellation.state == Basemap.Cancellation.State.Cancelled then
             result = Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
           else
-            val bytes = parts.next()
-            bytes.foreach(byte => digest.update(byte))
-            result = writer.append(bytes)
+            result = parts.next() match
+              case GeneratedArchive.Part.Inline(bytes)                 => hashing.append(bytes)
+              case GeneratedArchive.Part.Staged(key, length, expected) =>
+                val partDigest = MessageDigest.getInstance("SHA-256")
+                val count = AtomicLong(0L)
+                val damaged = NonEmptyVector.one(
+                  Basemap.Problem.UnreadablePath(
+                    at = Basemap.Text.lift.carried(key),
+                    damage = Basemap.Text("the staged tile changed after archive planning")
+                  )
+                )
+                val checking = new BasemapStore.Writer:
+                  def append(bytes: Vector[Byte]): Either[Problems, Unit] =
+                    if count.addAndGet(bytes.size.toLong) > PmTiles.Entry.Length.rawOf(length).toLong then Left(damaged)
+                    else
+                      bytes.foreach(byte => partDigest.update(byte))
+                      hashing.append(bytes)
+                store.at(key).copyTo(source.layer, checking, block).flatMap { _ =>
+                  val actual = GeneratedArchive.Tile.Sha256.lift.carried(
+                    Basemap.Text.lifted(
+                      partDigest.digest().map(byte => f"${byte & 0xff}%02x").mkString
+                    )
+                  )
+                  Either.cond(
+                    count.get() == PmTiles.Entry.Length.rawOf(length).toLong && actual == expected,
+                    (),
+                    damaged
+                  )
+                }
         result
     val written = source.destination match
       case None      => store.writeStreaming(source.layer, producer)

@@ -125,7 +125,15 @@ normalization is applied. The source hashes and reproduction command are in
 [`naturalearth-proof.md`](naturalearth-proof.md). Parser (8), tile generator (6), acquisition and
 atomic publication (6), and canonical MVT/runtime-coordinate tests cover the constituent behavior.
 
-Still required in S5b: ETOPO1 template acquisition and GEBCO
+The shared archive planner now accepts inline or staged tiles. The ETOPO1 acquisition path
+plans inclusive coverage in tile-identifier order, estimates dry runs without HTTP, checks disk
+reserve, paces new requests, saves 404 markers and resumes downloaded parts. Publication streams
+bounded blocks and verifies staged lengths and hashes before the atomic replacement. Eight
+acquisition tests cover coverage/budgets, metadata, deduplication, resume, disk refusal, damaged
+parts and cancellation. The compact and full-world Natural Earth byte comparisons still pass.
+This path is tested directly; configuration and demanded template tiles are being wired next.
+
+Still required in S5b: ETOPO1 configuration/demand wiring and GEBCO
 creation; demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format

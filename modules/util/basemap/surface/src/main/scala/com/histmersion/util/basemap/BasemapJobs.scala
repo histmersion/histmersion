@@ -141,6 +141,7 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Share
     case Basemap.Problem.FetchRefused(_, _)   => "FetchRefused"
     case Basemap.Problem.FetchFailed(_, _, _) => "FetchFailed"
     case Basemap.Problem.UnreadablePath(_, _) => "UnreadablePath"
+    case Basemap.Problem.Space(_, _, _)       => "Space"
     case _                                    => "Unclassified"
 
   private def detailCodec: KindlingsJsonValueCodec[JobDetail] = summon[KindlingsJsonValueCodec[JobDetail]]

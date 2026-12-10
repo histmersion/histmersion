@@ -21,6 +21,29 @@ private[basemap] object PmTilesExtract:
       north: PmTiles.Header.E7
   )
 
+  final case class TileRange(
+      west: PmTiles.TileColumn,
+      east: PmTiles.TileColumn,
+      north: PmTiles.TileRow,
+      south: PmTiles.TileRow
+  )
+
+  def tileRange(bounds: Region, zoom: PmTiles.Zoom): TileRange =
+    val side = 1L << PmTiles.Zoom.rawOf(zoom)
+    def x(longitude: Double): PmTiles.TileColumn =
+      PmTiles.TileColumn.lifted(floor((longitude + 180.0) / 360.0 * side.toDouble).toLong.max(0L).min(side - 1L))
+    def y(latitude: Double): PmTiles.TileRow =
+      val radians = toRadians(latitude.max(-85.05112878).min(85.05112878))
+      PmTiles.TileRow.lifted(
+        floor((1.0 - log(tan(radians) + 1.0 / cos(radians)) / Pi) / 2.0 * side.toDouble).toLong.max(0L).min(side - 1L)
+      )
+    TileRange(
+      west = x(PmTiles.Header.E7.rawOf(bounds.west)),
+      east = x(PmTiles.Header.E7.rawOf(bounds.east)),
+      north = y(PmTiles.Header.E7.rawOf(bounds.north)),
+      south = y(PmTiles.Header.E7.rawOf(bounds.south))
+    )
+
   private def makeRegion(west: Double, south: Double, east: Double, north: Double): Region =
     Region(
       west = PmTiles.Header.E7.lifted(west),
@@ -265,13 +288,6 @@ private[basemap] object PmTilesExtract:
       row += step * ry
       distance /= 4L
       step *= 2L
-    def x(longitude: Double): Long =
-      floor((longitude + 180.0) / 360.0 * side.toDouble).toLong.max(0L).min(side - 1L)
-    def y(latitude: Double): Long =
-      val radians = toRadians(latitude.max(-85.05112878).min(85.05112878))
-      floor((1.0 - log(tan(radians) + 1.0 / cos(radians)) / Pi) / 2.0 * side.toDouble).toLong
-        .max(0L)
-        .min(side - 1L)
-    column >= x(PmTiles.Header.E7.rawOf(bounds.west)) && column <= x(PmTiles.Header.E7.rawOf(bounds.east)) && row >= y(
-      PmTiles.Header.E7.rawOf(bounds.north)
-    ) && row <= y(PmTiles.Header.E7.rawOf(bounds.south))
+    val range = tileRange(bounds, PmTiles.Zoom.lifted(zoom))
+    column >= PmTiles.TileColumn.rawOf(range.west) && column <= PmTiles.TileColumn.rawOf(range.east) &&
+    row >= PmTiles.TileRow.rawOf(range.north) && row <= PmTiles.TileRow.rawOf(range.south)

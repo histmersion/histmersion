@@ -348,6 +348,7 @@ object Basemap:
     case FetchRefused(url: Url, at: Text)
     case FetchFailed(url: Url, at: Text, damage: Text)
     case UnreadablePath(at: Text, damage: Text)
+    case Space(need: BasemapStore.Bytes, free: BasemapStore.Bytes, minimum: BasemapStore.Bytes)
 
     def outcome: Outcome = this match
       case UnknownLayer(_, _)   => Outcome.NotFound
@@ -359,6 +360,7 @@ object Basemap:
       case FetchRefused(_, _)   => Outcome.Refused
       case FetchFailed(_, _, _) => Outcome.Unreachable
       case UnreadablePath(_, _) => Outcome.Usage
+      case Space(_, _, _)       => Outcome.Refused
 
   private def one(problem: Problem): Problems = NonEmptyVector.one(problem)
 

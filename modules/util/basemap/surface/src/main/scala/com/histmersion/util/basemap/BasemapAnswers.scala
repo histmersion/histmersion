@@ -34,6 +34,13 @@ object BasemapAnswers:
       entry(WireProblem.Case("FetchFailed"), Basemap.Text("the basemap source could not be fetched"))
     case Basemap.Problem.UnreadablePath(_, damage) =>
       entry(WireProblem.Case("UnreadablePath"), damage)
+    case Basemap.Problem.Space(need, free, minimum) =>
+      entry(
+        WireProblem.Case("Space"),
+        Basemap.Text.lifted(
+          s"the basemap needs ${need.shown} bytes and must leave ${minimum.shown} free; ${free.shown} bytes are available"
+        )
+      )
 
   private def entry(problemCase: WireProblem.Case, text: Basemap.Text): WireProblem =
     WireProblem(WireProblem.Group("basemap"), problemCase, WireProblem.Text.lift.carried(text))

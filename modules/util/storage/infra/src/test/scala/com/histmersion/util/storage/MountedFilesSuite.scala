@@ -7,6 +7,18 @@ final class MountedFilesSuite extends FilesContractSuite("mounted"):
     val directory = Disk.createTempDirectory("files-contract")
     Files.mount(Location.Scratch, Root.of(directory.toString)).fold(problems => fail(problems.toString), identity)
 
+  test("a mounted store reports its filesystem's usable bytes"):
+    val directory = Disk.createTempDirectory("files-usable")
+    val store =
+      Files.mount(Location.Scratch, Root.of(directory.toString)).fold(problems => fail(problems.toString), identity)
+    try
+      val available =
+        store.usable.fold(problems => fail(problems.toString), identity).getOrElse(fail("no disk measurement"))
+      assert(Files.Count.rawOf(available) > 0L)
+      assert(Files.Count.rawOf(available) <= Disk.getFileStore(directory).getTotalSpace)
+    finally
+      val _ = Disk.deleteIfExists(directory)
+
   test("an existing directory opens as it is; a missing one is refused and not made"):
     val directory = Disk.createTempDirectory("files-existing")
     val present = Root.of(directory.toString)

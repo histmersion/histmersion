@@ -117,7 +117,10 @@ final class NaturalEarthFetchSuite extends FunSuite:
     assertEquals(found.addressedTiles, PmTiles.Header.AddressedTiles(4L))
     assertEquals(found.tileEntries, PmTiles.Header.TileEntries(3L))
     assertEquals(found.tileContents, PmTiles.Header.TileContents(2L))
-    assertEquals(plan.contents, Vector(Vector[Byte](1), Vector[Byte](2)))
+    assertEquals(
+      plan.contents,
+      Vector(GeneratedArchive.Part.Inline(Vector[Byte](1)), GeneratedArchive.Part.Inline(Vector[Byte](2)))
+    )
     val root: Vector[Byte] = obtained(PmTiles.slice(plan.head, found.rootOffset, found.rootLength))
     val entries: Vector[PmTiles.Entry] = obtained(PmTiles.gunzip(root).flatMap(PmTiles.decodeDirectory))
     assertEquals(

@@ -126,6 +126,9 @@ final class StorageBasemapStore(
 
   def where: BasemapStore.Where = BasemapStore.Where.lifted(files.location.productPrefix)
 
+  def usable: Either[Problems, Option[BasemapStore.Bytes]] =
+    files.usable.map(_.map(BasemapStore.Bytes.lift.carried(_)))
+
   private def directory(problems: Problems): Boolean = problems.head match
     case StorageProblem.NotAFile(_, _) => true
     case _                             => false

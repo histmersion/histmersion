@@ -23,6 +23,7 @@ sealed trait Files extends Io:
   def readable(key: Key): Either[Problems, Unit]
   def touch(key: Key, at: Instant): Either[Problems, Unit]
   def stat(key: Key): Either[Problems, Option[Files.Stat]]
+  def usable: Either[Problems, Option[Files.Count]]
   def readRange(key: Key, offset: Files.Offset, count: Files.Count): Either[Problems, Content]
   def writeChunks(key: Key, chunks: Files.Chunks^): Either[Problems, Unit]
   def writeStreaming(key: Key, producer: Files.Producer^): Either[Problems, Unit]
@@ -86,6 +87,9 @@ object Files:
 
   final private class Mounted(val location: Location, root: Path) extends Files:
     def path(key: Key): Root = Root.of(at(key).toString)
+
+    def usable: Either[Problems, Option[Count]] = guarded(Key.Root):
+      Right(Some(Count.of(Disk.getFileStore(root).getUsableSpace)))
 
     def directory[A](key: Key)(work: Directory^ ?=> A): Either[Problems, A] = attempted(key):
       val path = at(key)
@@ -295,6 +299,8 @@ object Files:
       refused(StorageProblem.NotADirectory(location, key))
 
     private def at(key: Key): Key = base / key
+
+    def usable: Either[Problems, Option[Count]] = Right(None)
 
     private def isDirectory(key: Key): Boolean =
       val full = at(key)

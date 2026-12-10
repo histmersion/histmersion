@@ -12,6 +12,7 @@ trait BasemapStore extends SharedCapability:
   def where: BasemapStore.Where
   def keyOf(layer: Basemap.Layer): Key
   def statKey(key: Key): Either[Problems, Option[BasemapStore.Stat]]
+  def usable: Either[Problems, Option[BasemapStore.Bytes]]
   def touch(key: Key, at: BasemapStore.Touched): Either[Problems, Unit]
   def deleteTree(key: Key): Either[Problems, BasemapStore.Bytes]
   def at(key: Key): BasemapStore^

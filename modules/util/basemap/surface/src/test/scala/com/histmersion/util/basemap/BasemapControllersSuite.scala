@@ -114,6 +114,7 @@ final class BasemapControllersSuite extends FunSuite:
   final class FakeStore extends BasemapStore:
     private val files: AtomicReference[Map[Basemap.Layer, Vector[Byte]]] = AtomicReference(Map.empty)
     def where: BasemapStore.Where = BasemapStore.Where.lifted("Basemap")
+    def usable: Either[Problems, Option[BasemapStore.Bytes]] = Right(None)
     def keyOf(layer: Basemap.Layer): Key = Key.lift.parsed(layer.file).getOrElse(Key.Root)
     def list: Either[Problems, Vector[Key]] = Right(files.get().keys.toVector.map(keyOf))
     def read(layer: Basemap.Layer): Either[Problems, Option[Vector[Byte]]] = Right(files.get().get(layer))
