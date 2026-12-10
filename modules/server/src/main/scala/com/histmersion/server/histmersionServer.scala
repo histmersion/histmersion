@@ -349,7 +349,19 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 Basemap.Layer.Labels,
                                 basemapConf.labels.url,
                                 Basemap.Text.lift.carried(basemapConf.labels.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.labels.maxZoom))
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.labels.maxZoom)),
+                                acquisition = BasemapService.Acquisition.PhysicalNames(
+                                  BasemapService.Names(
+                                    files = basemapConf.labels.files.map(BasemapService.Names.File.lift.carried(_)),
+                                    features =
+                                      BasemapService.Names.Features.lift.carried(basemapConf.labels.maxFeatures),
+                                    tiles = BasemapService.Names.Tiles.lift.carried(basemapConf.labels.maxTiles),
+                                    bytes =
+                                      BasemapService.Names.Bytes.lift.carried(basemapConf.labels.maxGeneratedMb.bytes),
+                                    estimate =
+                                      BasemapService.Names.Bytes.lift.carried(basemapConf.labels.estimatedBytes)
+                                  )
+                                )
                               ),
                               BasemapService.LayerSource(
                                 Basemap.Layer.Bathymetry,

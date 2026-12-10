@@ -67,7 +67,7 @@ The other generic oracle lines and a complete master cache tree are **not replay
 `BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
 The master-derived label tile keeps SHA-256
 `4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
-keep-all extraction. This is not proof of Natural Earth generation.
+keep-all extraction. Generation has its own complete-archive proof below.
 
 A minimal compile reproducer established an **E-CONST blocker** for fixed format values:
 MVT label extent `4096`, VP8L color-cache multiplier `506832829` (`0x1e35a7bd`), and GeoTIFF
@@ -82,7 +82,7 @@ there. The 34 codec tests include byte-level MVT fixtures, every PNG filter, hos
 and allocation limits, ranged TIFF metadata, PixelIsPoint and no-data handling. #466 adds
 the basemap-infra dependency as a separate enforcement-only edge. No suppression or new
 deferral was added. PNG, WebP and Terrarium are integrated with the terrain tile service below;
-the other codecs still await their generators.
+the signed GeoTIFF reader still awaits its generator.
 E-SERVICE still requires the existing Implementation wrapper, which remains.
 
 The next format helper, `Terrarium.resample`, interpolates decoded elevations rather than
@@ -109,7 +109,23 @@ Zero cache limits disable retention and zero ancestor levels disable fallback. F
 bounded-gzip tests and ten ancestor tests cover pixels, budgets, source priority, offline fallback,
 depth ceilings, corrupt nearest parents, changed base contents and removed focus archives.
 
-Still required in S5b: Natural Earth generation; ETOPO1 template acquisition and GEBCO
+Natural Earth generation is now wired from configured files through the existing checked HTTP
+client, the typed feature parser, sparse vector-tile generator and atomic archive writer. Feature,
+tile and byte limits are configured; dry runs report the configured estimate without contacting
+the source. Source failures, budget exhaustion and cancellation preserve the previous archive.
+The writer retains the padded prefix, payload order, deduplication, run lengths, metadata and
+leaf-directory layout of the pinned implementation. The raster boundary owns its format sizes.
+
+`NaturalEarthOracleSuite` compares the complete generated file against master
+`097d9e7d49180b4add395f3e21a9276f6ea7ffd6`. Its committed synthetic fixture covers 165 tiles and
+39,342 bytes. A manual run with all five pinned public Natural Earth 5.1.2 files also passed:
+3,574 names, 11,174 tiles and all 6,460,482 archive bytes identical, including three leaf pages.
+It reuses the reference's actual fetched-at instant through the injected clock; no byte or JSON
+normalization is applied. The source hashes and reproduction command are in
+[`naturalearth-proof.md`](naturalearth-proof.md). Parser (8), tile generator (6), acquisition and
+atomic publication (6), and canonical MVT/runtime-coordinate tests cover the constituent behavior.
+
+Still required in S5b: ETOPO1 template acquisition and GEBCO
 creation; demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format

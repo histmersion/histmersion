@@ -1,6 +1,6 @@
 package com.histmersion.kernel.boundary.raster
 
-import com.histmersion.kernel.Newtype
+import com.histmersion.kernel.{Newtype, Refusal}
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Interval
 import java.nio.charset.StandardCharsets
@@ -21,14 +21,17 @@ object Mvt:
 
   type Number = Number.T
   object Number extends Newtype[Long, Pure]:
+    def signed(raw: Long): Number = carry(raw)
     private[raster] def long(value: Number): Long = unwrap(value)
 
   type X = X.T
   object X extends Newtype[Int, Interval.Closed[-1073741824, 1073741823]]:
+    def coordinate(raw: Int): Either[Refusal[X], X] = refine(raw)
     private[raster] def int(value: X): Int = unwrap(value)
 
   type Y = Y.T
   object Y extends Newtype[Int, Interval.Closed[-1073741824, 1073741823]]:
+    def coordinate(raw: Int): Either[Refusal[Y], Y] = refine(raw)
     private[raster] def int(value: Y): Int = unwrap(value)
 
   type Command = Command.T
@@ -37,7 +40,8 @@ object Mvt:
     private[raster] def long(value: Command): Long = unwrap(value)
 
   type Extent = Extent.T
-  object Extent extends Newtype[Int, Pure]
+  object Extent extends Newtype[Int, Pure]:
+    def int(value: Extent): Int = unwrap(value)
 
   def extent: Extent = Extent(4096)
 

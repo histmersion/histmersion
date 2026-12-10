@@ -46,8 +46,31 @@ object BasemapService:
       destination: Option[Key] = None,
       keepAll: Basemap.KeepAll = Basemap.KeepAll.Trim,
       demand: Option[Demand] = None,
-      drop: Option[Basemap.VectorDrop] = None
+      drop: Option[Basemap.VectorDrop] = None,
+      acquisition: Acquisition = Acquisition.Archive
   )
+
+  enum Acquisition:
+    case Archive
+    case PhysicalNames(settings: Names)
+
+  final case class Names(
+      files: Vector[Names.File],
+      features: Names.Features,
+      tiles: Names.Tiles,
+      bytes: Names.Bytes,
+      estimate: Names.Bytes
+  )
+  object Names:
+    type File = File.T
+    object File extends Newtype[String, Pure]:
+      private[basemap] def rawOf(file: File): String = unwrap(file)
+    type Features = Features.T
+    object Features extends Newtype[Int, Pure]
+    type Tiles = Tiles.T
+    object Tiles extends Newtype[Int, Pure]
+    type Bytes = Bytes.T
+    object Bytes extends Newtype[Long, Pure]
   final case class Demand(
       enabled: Demand.Enabled,
       maximum: PmTiles.Zoom,

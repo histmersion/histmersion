@@ -17,11 +17,35 @@ final case class BasemapConfig(
     sampling: BasemapConfig.Sampling,
     vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,
-    labels: BasemapConfig.Layer,
+    labels: BasemapConfig.LabelLayer,
     bathymetry: BasemapConfig.Layer
 ) derives ConfigReader
 
 object BasemapConfig:
+  final case class LabelLayer(
+      url: Url,
+      maxZoom: Layer.MaxZoom,
+      attribution: Layer.Attribution,
+      files: Vector[LabelLayer.File],
+      maxFeatures: LabelLayer.MaxFeatures,
+      maxTiles: LabelLayer.MaxTiles,
+      maxGeneratedMb: LabelLayer.MaxGeneratedMb,
+      estimatedBytes: LabelLayer.EstimatedBytes
+  ) derives ConfigReader
+
+  object LabelLayer:
+    type File = File.T
+    object File extends Newtype[String, Pure]
+    type MaxFeatures = MaxFeatures.T
+    object MaxFeatures extends Newtype[Int, Pure]
+    type MaxTiles = MaxTiles.T
+    object MaxTiles extends Newtype[Int, Pure]
+    type MaxGeneratedMb = MaxGeneratedMb.T
+    object MaxGeneratedMb extends Newtype[Long, Pure]:
+      extension (size: MaxGeneratedMb) def bytes: ByteLimit = ByteLimit.of(unwrap(size) * 1024L * 1024L)
+    type EstimatedBytes = EstimatedBytes.T
+    object EstimatedBytes extends Newtype[Long, Pure]
+
   final case class Sampling(
       maxPixels: Sampling.MaxPixels,
       decodedCacheEntries: Sampling.DecodedCacheEntries,

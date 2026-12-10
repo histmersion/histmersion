@@ -14,7 +14,7 @@ private[basemap] object PmTilesExtract:
       bytes: PmTiles.ByteCount,
       entries: Vector[PmTiles.Entry]
   )
-  final private case class Region(
+  final case class Region(
       west: PmTiles.Header.E7,
       south: PmTiles.Header.E7,
       east: PmTiles.Header.E7,
@@ -219,6 +219,8 @@ private[basemap] object PmTilesExtract:
     else Coverage.Outside
 
   def validate(bbox: Basemap.Status.Bbox): Either[Problems, Basemap.Status.Bbox] = region(bbox).map(_ => bbox)
+
+  def bounds(bbox: Basemap.Status.Bbox): Either[Problems, Region] = region(bbox)
 
   private def region(bbox: Basemap.Status.Bbox): Either[Problems, Region] =
     val raw = Basemap.Status.Bbox.rawOf(bbox).trim

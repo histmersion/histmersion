@@ -18,7 +18,7 @@ final class BasemapConfigSuite extends FunSuite:
       |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
-      |labels { $layer },
+      |labels { $layer, files = [synthetic], max-features = 100000, max-tiles = 262144, max-generated-mb = 64, estimated-bytes = 1400000 },
       |bathymetry { $layer }""".stripMargin
 
   test("histmersion.basemap.* reads as the typed settings, ignoring the master-only keys"):

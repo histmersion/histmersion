@@ -301,6 +301,129 @@ final class HttpBasemapFetch(
       store: BasemapStore^,
       dryRun: Basemap.DryRun,
       cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] = source.acquisition match
+    case BasemapService.Acquisition.Archive                 => archive(source, store, dryRun, cancellation)
+    case BasemapService.Acquisition.PhysicalNames(settings) =>
+      physicalNames(source, store, settings, dryRun, cancellation)
+
+  private def physicalNames(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      settings: BasemapService.Names,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    PmTilesExtract.bounds(source.bbox).flatMap { region =>
+      if cancellation.state == Basemap.Cancellation.State.Cancelled then
+        Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+      else if dryRun == Basemap.DryRun.DryRun then
+        Right(
+          Basemap.LayerFetch(
+            layer = source.layer,
+            bytes = Basemap.LayerFetch.Bytes.lift.carried(settings.estimate),
+            sha256 = None,
+            written = Basemap.LayerFetch.Written.lifted(raw = false)
+          )
+        )
+      else
+        val labels = Vector.newBuilder[NaturalEarth.Label]
+        val files = settings.files.iterator
+        var result: Either[Problems, Unit] = Right(())
+        while files.hasNext && result.isRight do
+          val file = files.next()
+          val name = BasemapService.Names.File.rawOf(file)
+          val url = Url.lift.carried(
+            Basemap.Text.lifted(
+              Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url)).replace("{file}", name)
+            )
+          )
+          result =
+            if cancellation.state == Basemap.Cancellation.State.Cancelled then
+              Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+            else
+              followed(source, url, 0).flatMap { response =>
+                if response.status != Status(200) then failed(source, url, "the Natural Earth file was not available")
+                else
+                  Try(readFromString[Json](response.body.text)).toEither.left
+                    .map(_ =>
+                      NonEmptyVector.one(
+                        Basemap.Problem.UnreadablePath(
+                          at = Basemap.Text.lifted(name),
+                          damage = Basemap.Text("the Natural Earth file is not valid JSON")
+                        )
+                      )
+                    )
+                    .flatMap(document =>
+                      NaturalEarth
+                        .parse(
+                          file = Basemap.Text.lifted(name),
+                          document = document,
+                          maximum = NaturalEarth.FeatureLimit.lift.carried(settings.features)
+                        )
+                        .left
+                        .map(NonEmptyVector.one(_))
+                    )
+                    .map { parsed =>
+                      labels ++= parsed
+                      ()
+                    }
+              }
+        result.flatMap { _ =>
+          val kept = labels.result().filter(NaturalEarth.within(_, region))
+          val limits = NaturalEarthTiles.Limits(
+            tiles = NaturalEarthTiles.Limits.Tiles.lift.carried(settings.tiles),
+            bytes = NaturalEarthTiles.Limits.Bytes.lift.carried(settings.bytes)
+          )
+          for
+            tiles <- NaturalEarthTiles
+              .generate(kept, source.maximum.getOrElse(PmTiles.Zoom(0)), limits, cancellation)
+              .left
+              .map(NonEmptyVector.one(_))
+            plan <- NaturalEarthArchive
+              .plan(source = source, region = region, labels = kept, tiles = tiles, fetched = clock.instant())
+              .left
+              .map(NonEmptyVector.one(_))
+            written <- publishNames(source = source, store = store, plan = plan, cancellation = cancellation)
+          yield written
+        }
+    }
+
+  private def publishNames(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      plan: NaturalEarthArchive.Plan,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    val digest = MessageDigest.getInstance("SHA-256")
+    val producer = new BasemapStore.Producer:
+      def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] =
+        val parts = (Vector(plan.head) ++ plan.contents ++ Vector(plan.metadata, plan.leaves)).iterator
+        var result: Either[Problems, Unit] = Right(())
+        while parts.hasNext && result.isRight do
+          if cancellation.state == Basemap.Cancellation.State.Cancelled then
+            result = Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+          else
+            val bytes = parts.next()
+            bytes.foreach(byte => digest.update(byte))
+            result = writer.append(bytes)
+        result
+    val written = source.destination match
+      case None      => store.writeStreaming(source.layer, producer)
+      case Some(key) => store.at(key).writeStreaming(source.layer, producer)
+    written.map { _ =>
+      Basemap.LayerFetch(
+        layer = source.layer,
+        bytes = plan.bytes,
+        sha256 = Some(Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)),
+        written = Basemap.LayerFetch.Written.lifted(raw = true)
+      )
+    }
+
+  private def archive(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^
   ): Either[Problems, Basemap.LayerFetch] =
     resolved(source).flatMap { chosen =>
       ranged(chosen, start = 0L, length = 127L, expected = None, cancellation = cancellation).flatMap { first =>

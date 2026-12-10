@@ -4,6 +4,14 @@ import java.util.HexFormat
 import munit.FunSuite
 
 final class MvtSuite extends FunSuite:
+  test("runtime coordinates are checked before geometry deltas can overflow") {
+    assertEquals(Mvt.X.coordinate(-1073741824).map(Mvt.X.int), Right(-1073741824))
+    assertEquals(Mvt.Y.coordinate(1073741823).map(Mvt.Y.int), Right(1073741823))
+    assert(Mvt.X.coordinate(Int.MinValue).isLeft)
+    assert(Mvt.Y.coordinate(Int.MaxValue).isLeft)
+    assertEquals(Mvt.Number.long(Mvt.Number.signed(Long.MinValue)), Long.MinValue)
+  }
+
   test("point geometry uses signed zigzag coordinates") {
     val commands = Mvt.point(Mvt.Position(Mvt.X(5), Mvt.Y(-3)))
     assertEquals(commands.map(Mvt.Command.long), Vector(9L, 10L, 5L))
