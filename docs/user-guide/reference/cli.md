@@ -39,6 +39,10 @@ first problem's code.
 
 ## Every command
 
+On the `next` server, `histmersion data credits` lists dataset sources, uses, licences and
+attribution. `--json` retains the source URL, optional licence URL and `onMap` flag for each
+record. The command is discovered from the server and requires instance-read permission.
+
 The table below is **generated** from the CLI's own `--help` (`just cli-docs`); do not edit it by
 hand.
 

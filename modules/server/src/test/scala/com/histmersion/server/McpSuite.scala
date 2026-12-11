@@ -88,6 +88,7 @@ final class McpSuite extends FunSuite:
         "job_pause",
         "job_resume",
         "job_cancel",
+        "data_credits",
         "get_source",
         "passages",
         "export_source",
@@ -151,7 +152,8 @@ final class McpSuite extends FunSuite:
         "place_footprints",
         "place_links",
         "places_sources",
-        "job"
+        "job",
+        "data_credits"
       )
     )
     assertEquals(found(1)._1, 200, found(1)._2)

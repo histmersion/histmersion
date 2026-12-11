@@ -1,6 +1,7 @@
 package com.histmersion.cli
 
 import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.data.credits.CreditOperations
 import com.histmersion.api.kernel.operation.Command
 import com.histmersion.api.library.LibraryOperations
 import com.histmersion.api.personal.PersonalOperations
@@ -68,6 +69,16 @@ final class CatalogueRenderingSuite extends FunSuite:
           "rebuilt: personal.list-limit"
       )
     )
+
+  test("the discovered data credits command renders its server answer as Markdown"):
+    val answer = """{"values":[{"name":"Dataset","usedFor":"Physical names","licence":"Attribution",""" +
+      """"licenceUrl":null,"credit":"The contributor","url":"source","onMap":true}]}"""
+    val rendered = shown(rendering.markdown(plain(CreditOperations.command(CreditOperations.List)), 200, answer))
+      .getOrElse(fail("the CLI did not render dataset credits"))
+    assert(rendered.contains("[Dataset](source)"))
+    assert(rendered.contains("Physical names"))
+    assert(rendered.contains("Attribution"))
+    assert(rendered.contains("The contributor"))
 
   private def note: String =
     """{"id":"0190a2b4-0000-7000-8000-000000000002","target":{"kind":"period","from":-1600,"to":-1200},""" +

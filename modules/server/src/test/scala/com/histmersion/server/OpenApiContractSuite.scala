@@ -93,6 +93,7 @@ object OpenApiContractSuite:
       "/api/places/{id}/rename",
       "/api/site-types/refine",
       "/api/article-slugs",
+      "/api/data/credits",
       "/api/jobs/{id}/pause",
       "/api/jobs/{id}/resume",
       "/api/jobs/{id}/cancel",
@@ -103,7 +104,11 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it") ++ basemap ++ jobControls
+      periods ++ places ++ placeWrites ++
+      Vector(
+        "/api/article-slugs: only next serves it",
+        "/api/data/credits: only next serves it"
+      ) ++ basemap ++ jobControls
 
   def jobControls: Vector[String] = Vector(
     "/api/jobs/{id}/pause: only next serves it",

@@ -53,6 +53,8 @@ import com.histmersion.util.basemap.{
 import com.histmersion.util.http.{Http, HttpProblem, Url}
 import com.histmersion.util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.config.data.DataConfig
+import com.histmersion.util.data.credits.Credits
 import com.histmersion.util.plugins.Grants
 import com.histmersion.util.storage.{Content, Files, Key, Location}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -246,6 +248,11 @@ final case class TestComposition(
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
         .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
+    val creditConfig = DataConfig
+      .settings(
+        layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+      )
+      .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     val jobs = jobService.getOrElse(
       JobService.InMemory(
@@ -328,6 +335,7 @@ final case class TestComposition(
       gazetteerSettings = gazetteerSettings,
       basemap = basemap,
       basemapSite = basemapSite,
+      credits = Credits(creditConfig.credits.map(_.defined)),
       clock = TestComposition.clock,
       listLimit = Live.fixed(Paging.Size(200)),
       noteLength = Live.fixed(Note.Length(50000)),

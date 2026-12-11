@@ -69,8 +69,11 @@ including all file bytes, sizes, hashes and directory entries
 every committed basemap tree line; a second original run supplies HTTPS source URLs for the
 new outbound policy. `BasemapJobKindsOracleSuite` compares the registered kind and every
 subject against the unchanged original basemap section. The combined replay also compares
-the three actual queued descriptions. The registry, storage and dataset-credit lines still
-require their own integration and comparison.
+the three actual queued descriptions. `BasemapCreditsOracleSuite` compares all seven fields
+of all seventeen original dataset records through the shared handler and REST, checks the
+generated CLI catalogue, and compares MCP with the same Markdown. The CLI rendering suite
+checks dispatch of the discovered credits command. The registry and storage lines still
+require their own integration and comparison (ADR 0064).
 `BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
 The master-derived label tile keeps SHA-256
 `4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
@@ -216,8 +219,9 @@ metadata, zoom clipping, duplicate payloads and an alias across a request gap. T
 requests match the original trace. The existing overfetch setting is wired through, with four
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
-also matches every surviving file and directory. Still required in S5b: the registry, storage
-and dataset-credit comparisons.
+also matches every surviving file and directory. Dataset credits retain every original row
+and field in stock configuration, served by one operation on REST, MCP and the CLI.
+Still required in S5b: the registry and storage comparisons.
 The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.

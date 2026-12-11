@@ -234,7 +234,9 @@ object McpContractSuite:
       "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)",
     "job_pause: only next offers it" -> "request a cooperative pause through the same job controller as REST and the CLI (S5b)",
     "job_resume: only next offers it" -> "resume an acknowledged pause through the same job controller as REST and the CLI (S5b)",
-    "job_cancel: only next offers it" -> "cancel through the same job controller as REST and the CLI (S5b)"
+    "job_cancel: only next offers it" -> "cancel through the same job controller as REST and the CLI (S5b)",
+    "data_credits: only next offers it" ->
+      "the original client's dataset-credit table is supplied by the server's configured read operation on REST, MCP and the CLI (ADR 0064)"
   )
 
   private def body: String =

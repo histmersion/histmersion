@@ -16,6 +16,11 @@ that still do are listed in `architecture/get-writes.tsv`). See [Who can reach y
 From [`modules/api/src/main/scala/com/histmersion/api/Api.scala`](https://github.com/histmersion/histmersion/blob/master/modules/api/src/main/scala/com/histmersion/api/Api.scala) —
 the single definition the server interprets and the CLI derives its client from.
 
+On the `next` server, `GET /api/data/credits` requires instance-read permission and returns
+`{values: [{name, usedFor, licence, licenceUrl, credit, url, onMap}]}` in configured order.
+`licenceUrl` may be null. The matching MCP tool is `data_credits` and the CLI command is
+`histmersion data credits`.
+
 **Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
 one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format

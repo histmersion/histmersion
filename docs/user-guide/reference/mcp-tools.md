@@ -4,6 +4,10 @@ The MCP endpoint is `<public-url>/mcp` (by default `http://localhost:8000/mcp`).
 assistant: [Using your AI assistant](../ai-assistant.md). Every tool runs the same handler as the
 matching REST endpoint and CLI command, and returns Markdown.
 
+On the `next` server, `data_credits` takes no arguments and returns a table of dataset
+sources, uses, linked licences and attribution. It requires instance-read permission and
+uses the same configured records as `GET /api/data/credits` and `histmersion data credits`.
+
 **83 tools**, wired for Claude Code through `.mcp.json` (`type: http`, `<public-url>/mcp`, written
 by `just mcp-json`, which `just install` runs). Every tool returns Markdown. The table below is refreshed from the server's own
 `tools/list` — that endpoint, not this file, is the authority on what exists.

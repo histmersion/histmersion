@@ -3,6 +3,7 @@ package com.histmersion.cli
 import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
+import com.histmersion.api.data.credits.CreditOperations
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
 import com.histmersion.api.library.LibraryOperations
@@ -38,5 +39,5 @@ object CatalogueRendering:
     CatalogueRendering(
       of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
         PlacesOperations
-      ) ++ of(LibraryOperations) ++ of(AcquisitionOperations) ++ of(BasemapOperations)
+      ) ++ of(CreditOperations) ++ of(LibraryOperations) ++ of(AcquisitionOperations) ++ of(BasemapOperations)
     )

@@ -121,6 +121,7 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["jobs","pause"],"""), listing)
     assert(listing.contains(""""words":["jobs","resume"],"""), listing)
     assert(listing.contains(""""words":["jobs","cancel"],"""), listing)
+    assert(listing.contains(""""words":["data","credits"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
   test("a reader is listed the commands its permissions allow, and no other"):

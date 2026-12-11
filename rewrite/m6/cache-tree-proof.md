@@ -38,8 +38,9 @@ Crete and the automatic bbox focus. The controller stores the same pure descript
 job's purpose. Focus downloads take their default zoom from the existing terrain on-demand
 setting, as the original does.
 
-This establishes the combined cache-tree and queued-description comparisons. The remaining
-registry, storage and dataset-credit records still require their own implementation and
-evidence. Download controls and the separate job-kind subject comparison are recorded in
+This establishes the combined cache-tree and queued-description comparisons. Dataset credits
+are checked separately against all seventeen original records through the shared handler,
+REST, MCP and the generated CLI catalogue (ADR 0064). The remaining registry and storage
+records still require their own implementation and evidence. Download controls and the separate job-kind subject comparison are recorded in
 [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
 S5b remains not met.

@@ -5,6 +5,9 @@ import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations
 import com.histmersion.api.catalogue.places.PlacesOperations
 import com.histmersion.api.jobs.JobsOperations
+import com.histmersion.api.data.credits.CreditOperations
+import com.histmersion.util.data.credits.{CreditControllers, Credits}
+import com.histmersion.util.data.credits.handlers.CreditHandlers
 import com.histmersion.api.kernel.BuildId
 import com.histmersion.api.kernel.operation.{Command, Operation}
 import com.histmersion.api.library.ingest.IngestOperations
@@ -132,6 +135,7 @@ final class Composition(
     val gazetteerSettings: CatalogueJobs.Settings,
     val basemap: BasemapService,
     val basemapSite: BasemapService.Site,
+    val credits: Credits,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
@@ -250,6 +254,7 @@ final class Composition(
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
+      registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
@@ -261,6 +266,7 @@ final class Composition(
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
       JobsOperations.requirements ++
+      CreditOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       ArticleOperations.requirements ++
       AcquisitionOperations.requirements ++ BasemapOperations.requirements
@@ -280,6 +286,8 @@ final class Composition(
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
+  lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
+  lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
@@ -344,6 +352,7 @@ final class Composition(
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
+      registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
@@ -358,6 +367,7 @@ final class Composition(
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
+      registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
@@ -375,6 +385,7 @@ final class Composition(
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
+      registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
 

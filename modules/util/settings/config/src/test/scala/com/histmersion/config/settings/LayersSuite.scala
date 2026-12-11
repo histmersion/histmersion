@@ -100,6 +100,51 @@ final class LayersSuite extends FunSuite:
       reading(layers(None, Map("HISTMERSION_BIND" -> "127.0.0.1, 100.101.102.103")), "histmersion.server.host")
     assertEquals(found.effective, value("[\"127.0.0.1\",\"100.101.102.103\"]"))
 
+  test("a multiline list retains its documentation and following environment variable"):
+    val text = """histmersion {
+      |  data {
+      |    # Dataset attribution.
+      |    credits = [
+      |      { name = "One", credit = "A ] bracket" }
+      |    ]
+      |    credits = ${?HISTMERSION_DATA_CREDITS}
+      |  }
+      |}
+      |""".stripMargin
+    val setting = ReferenceConf
+      .of(text)
+      .catalogue
+      .settings
+      .find(_.key == key("histmersion.data.credits"))
+      .getOrElse(fail("no credits setting"))
+    assertEquals(setting.doc, Some(ReferenceConf.read[Setting.Doc]("Dataset attribution.")))
+    assertEquals(setting.variable, Some(ReferenceConf.read[Setting.Variable]("HISTMERSION_DATA_CREDITS")))
+
+  test("a list environment variable accepts structured HOCON and refuses a malformed list"):
+    val text = """histmersion {
+      |  data {
+      |    credits = []
+      |    credits = ${?HISTMERSION_DATA_CREDITS}
+      |  }
+      |}
+      |""".stripMargin
+    val overridden = Layers
+      .of(
+        text,
+        Layers.UserFile.none,
+        Map("HISTMERSION_DATA_CREDITS" -> "[{name = Dataset, credit = \"Contributor, team\", on-map = false}]")
+      )
+      .getOrElse(fail("credits did not parse"))
+    val entry = overridden.resolved.getConfigList("histmersion.data.credits").get(0)
+    assertEquals(entry.getString("credit"), "Contributor, team")
+    assertEquals(entry.getBoolean("on-map"), false)
+    assertEquals(
+      Layers.of(text, Layers.UserFile.none, Map("HISTMERSION_DATA_CREDITS" -> "[broken")),
+      Left(
+        Setting.Problem.Mistyped(ReferenceConf.read[Setting.Variable]("HISTMERSION_DATA_CREDITS"), Setting.Kind.Items)
+      )
+    )
+
   test("a variable no setting names is not read, and system properties never are"):
     val found = layers(None, Map("HISTMERSION_UNKNOWN" -> "x"))
     assertEquals(found.resolved.hasPath("histmersion.unknown"), false)

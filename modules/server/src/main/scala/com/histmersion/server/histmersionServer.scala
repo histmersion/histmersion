@@ -85,6 +85,8 @@ import com.histmersion.util.identity.{
   RecordService
 }
 import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
+import com.histmersion.config.data.DataConfig
+import com.histmersion.util.data.credits.Credits
 import com.histmersion.domain.library.acquisition.{
   AttemptService,
   CandidateService,
@@ -177,6 +179,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
       periodsConf <- PeriodsConfig.settings(layers.resolved).left.map(_.toString)
       basemapConf <- BasemapConfig.settings(layers.resolved).left.map(_.toString)
+      dataConf <- DataConfig.settings(layers.resolved).left.map(_.toString)
       placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
       maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
@@ -485,6 +488,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             ),
                             schema = schema,
                             jobs = jobs,
+                            credits = Credits(dataConf.credits.map(_.defined)),
                             ui = ui,
                             webBuild = build,
                             sessions = SessionKey.random(SecureRandom()),

@@ -1,5 +1,12 @@
 # Configuration
 
+On the `next` server, `histmersion.data.credits` is the ordered list returned by
+`histmersion data credits`, `GET /api/data/credits` and MCP `data_credits`. Each entry has
+`name`, `used-for`, `licence`, nullable `licence-url`, `credit`, `url` and Boolean `on-map`.
+The bundled list retains the original seventeen dataset credits. `HISTMERSION_DATA_CREDITS`
+can replace the list with a HOCON or JSON array of records. Changes apply when the server
+restarts.
+
 !!! tip "In short"
     Put the settings you change in `~/.config/histmersion/histmersion.conf`, under `histmersion { … }`,
     and run `histmersion config reload`. `histmersion config path` says where the file is;

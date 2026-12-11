@@ -232,3 +232,4 @@ object SettingsControllers:
     case Setting.Restart.LlmCalls       => Field.Restart("the LLM-call semaphore, sized once")
     case Setting.Restart.BundledRuntime => Field.Restart("the bundled PostgreSQL and converter are started once")
     case Setting.Restart.Outbound       => Field.Restart("the outbound HTTP client is opened once")
+    case Setting.Restart.DatasetCredits => Field.Restart("the dataset credits are read at startup")

@@ -235,7 +235,10 @@ object Layers:
 
   private[settings] def value(kind: Setting.Kind, text: String): Option[ConfigValue] = kind match
     case Setting.Kind.Items =>
-      Some(ConfigValueFactory.fromIterable(text.split(',').toList.map(_.trim).filter(_.nonEmpty).asJava))
+      if text.trim.startsWith("[") then
+        try Some(ConfigFactory.parseString(s"items = $text").getList("items"))
+        catch case _: ConfigException => None
+      else Some(ConfigValueFactory.fromIterable(text.split(',').toList.map(_.trim).filter(_.nonEmpty).asJava))
     case Setting.Kind.Number =>
       text.trim.toLongOption
         .map(whole => ConfigValueFactory.fromAnyRef(Whole.valueOf(whole)))
