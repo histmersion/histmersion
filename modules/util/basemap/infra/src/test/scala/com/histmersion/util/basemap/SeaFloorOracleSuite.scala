@@ -22,7 +22,8 @@ final class SeaFloorOracleSuite extends FunSuite:
     val reference = resource(if gebco then "gebco.pmtiles" else "etopo1.pmtiles")
     val header = obtained(PmTiles.parseHeader(reference.take(127)))
     val metadata = obtained(PmTiles.slice(reference, header.metadataOffset, header.metadataLength))
-    val document = readFromString[Json](Content.ofVector(obtained(PmTiles.decompress(metadata, header.internalCompression))).text)
+    val document =
+      readFromString[Json](Content.ofVector(obtained(PmTiles.decompress(metadata, header.internalCompression))).text)
     val root = document.asObject.getOrElse(fail("master metadata object"))
     val mine = root("histmersion").flatMap(_.asObject).getOrElse(fail("master metadata"))
     def field(name: String): String = mine(name).flatMap(_.asString).getOrElse(fail(name))
@@ -38,16 +39,20 @@ final class SeaFloorOracleSuite extends FunSuite:
       attribution = Basemap.Text.lifted(root("attribution").flatMap(_.asString).getOrElse(fail("attribution"))),
       maximum = Some(header.maxZoom),
       bbox = Basemap.Status.Bbox.lifted(field("bbox")),
-      acquisition = if gebco then BasemapService.Acquisition.Gebco(BasemapService.Gebco(
-        url = Url.lift.carried(Basemap.Text.lifted(field("source"))),
-        degrees = BasemapService.Gebco.Degrees(90),
-        headers = PmTiles.ByteCount(262144L),
-        rows = BasemapService.Gebco.Rows(16),
-        grids = BasemapService.Gebco.Grids(8),
-        pixels = BasemapService.Gebco.Pixels(65536),
-        cacheBytes = BasemapService.Etopo.Bytes(1024L),
-        download = download
-      )) else BasemapService.Acquisition.Etopo(download)
+      acquisition = if gebco then
+        BasemapService.Acquisition.Gebco(
+          BasemapService.Gebco(
+            url = Url.lift.carried(Basemap.Text.lifted(field("source"))),
+            degrees = BasemapService.Gebco.Degrees(90),
+            headers = PmTiles.ByteCount(262144L),
+            rows = BasemapService.Gebco.Rows(16),
+            grids = BasemapService.Gebco.Grids(8),
+            pixels = BasemapService.Gebco.Pixels(65536),
+            cacheBytes = BasemapService.Etopo.Bytes(1024L),
+            download = download
+          )
+        )
+      else BasemapService.Acquisition.Etopo(download)
     )
     val grid = obtained(PmTiles.gunzip(resource("grid.tif.gz"), PmTiles.ByteCount(1048576L)))
     val pngs = Vector("0-0-0.png", "1-0-0.png", "1-0-1.png", "1-1-1.png").map(name => name -> resource(name)).toMap
@@ -71,7 +76,11 @@ final class SeaFloorOracleSuite extends FunSuite:
     val generated: Vector[Byte] = obtained(store.read(source.layer)).getOrElse(fail("generated archive"))
     val difference = generated.zip(reference).indexWhere((actual, expected) => actual != expected)
     assertEquals(generated.size, reference.size, s"first differing byte: $difference")
-    assertEquals(BasemapService.sha256(generated), BasemapService.sha256(reference), s"first differing byte: $difference")
+    assertEquals(
+      BasemapService.sha256(generated),
+      BasemapService.sha256(reference),
+      s"first differing byte: $difference"
+    )
     assert(generated == reference)
     assertEquals(written.sha256, Some(BasemapService.sha256(reference)))
 
