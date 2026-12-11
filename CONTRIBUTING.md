@@ -6,12 +6,14 @@ fails the build for each rule is in `rewrite/enforcement.md`.
 
 ## Agents
 
-- **Claude Code** finds these skills through `.claude/skills/<name>`, which links to `docs/contributing/<name>`.
-- **Another harness** links the same folders into its own skills directory. For example, from the repository root:
-  ```bash
-  for d in docs/contributing/*/; do ln -s "../../$d" ".agents/skills/$(basename "$d")"; done
-  ```
+Each skill lives once, in `docs/contributing/<name>`, and the harnesses' skill folders hold symlinks to it:
+
+- **Claude Code** reads `.claude/skills/<name>`.
+- **Codex** and other harnesses following the `.agents` convention read `.agents/skills/<name>`.
+- **A harness that reads another folder** gets the same symlinks added there, in the PR that adopts it.
 - **A harness without skills** gets the names of the relevant skills in its brief.
+
+A new skill gets its links in every folder above, in the same PR.
 
 Hooks guard some rules in Claude Code only. Every other harness follows them by hand.
 
