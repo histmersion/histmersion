@@ -36,7 +36,16 @@ final case class Article(
 
 object Article:
   type Title = Title.T
-  object Title extends Newtype[String, Pure]
+  object Title extends Newtype[String, Pure]:
+    def listed: Ordering[Title] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
+
+    private def before(one: String, other: String): Boolean =
+      @tailrec
+      def from(at: Int): Boolean =
+        if at >= one.length || at >= other.length then one.length - at < other.length - at
+        else if one.charAt(at) == other.charAt(at) then from(at + 1)
+        else one.codePointAt(at) < other.codePointAt(at)
+      from(0)
 
   type Body = Body.T
   object Body extends Newtype[String, Pure]:

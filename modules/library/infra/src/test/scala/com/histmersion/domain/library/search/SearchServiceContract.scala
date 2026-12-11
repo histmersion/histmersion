@@ -12,6 +12,7 @@ import domain.library.findings.Finding
 import domain.library.sources.{Samples, Source}
 import util.identity.Record
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.Instant
@@ -175,7 +176,7 @@ abstract class SearchServiceContract extends FunSuite:
       assertEquals(sorted(Filter.Sort.PeriodStart), Right(Vector(tell, cove, bare)))
     }
 
-  test("a selection counts every selected source exactly and reads at most the first few in byte order"):
+  test("a selection counts every selected source exactly and reads at most the first few in citekey order"):
     withService(library, placed) { search =>
       def selected(filter: Filter, most: Search.Selection.Most) =
         search.selection(filter, most).map(found => (found.total, found.sources.map(_.citekey)))
@@ -197,6 +198,46 @@ abstract class SearchServiceContract extends FunSuite:
       assertEquals(
         selected(asked(title = Some(Filter.TitlePart("absent"))), five),
         Right((Paging.Total(0), Vector.empty))
+      )
+    }
+
+  private def punctuated: Vector[Source] =
+    Vector(
+      Citekey("zqb2000_x"),
+      Citekey("zq_a2000_x"),
+      Citekey("zq.a2000_x"),
+      Citekey("zqa2000_x"),
+      Citekey("zq-b2000_x"),
+      Citekey("zq0a2000_x")
+    ).zipWithIndex.map { (citekey, index) =>
+      Samples.bare
+        .modify(_.citekey)
+        .setTo(citekey)
+        .modify(_.uid)
+        .setTo(Id.v7[Record](Instant.parse("2026-12-05T09:30:00Z"), Id.Random(high = 31L, low = 40L + index)))
+        .modify(_.calibre)
+        .setTo(None)
+    }
+
+  test("a capped selection reads its sources in the twin's citekey order, wherever a collation would differ"):
+    val seeded = LibraryState.empty.modify(_.sources).setTo(punctuated.map(source => source.citekey -> source).toMap)
+    withService(seeded, Vector.empty) { search =>
+      assertEquals(
+        search.selection(Filter.everything, Search.Selection.Most(4)).map(_.sources.map(_.citekey)),
+        Right(punctuated.map(_.citekey).sorted.take(4))
+      )
+      assertEquals(
+        search.selection(Filter.everything, Search.Selection.Most(10)).map(_.sources.map(_.citekey)),
+        Right(
+          Vector(
+            Citekey("zq-b2000_x"),
+            Citekey("zq.a2000_x"),
+            Citekey("zq0a2000_x"),
+            Citekey("zq_a2000_x"),
+            Citekey("zqa2000_x"),
+            Citekey("zqb2000_x")
+          )
+        )
       )
     }
 

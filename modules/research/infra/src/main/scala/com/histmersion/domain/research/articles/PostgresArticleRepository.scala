@@ -51,7 +51,8 @@ final class PostgresArticleRepository extends Article.Repository:
                ORDER BY a.slug COLLATE "C""""
       case Article.Link.Kind.Source =>
         sql"""SELECT a.slug, a.title FROM article_links l JOIN articles a ON a.slug = l.src_slug
-               WHERE l.target_kind = 'source' AND l.target = $target ORDER BY a.title, a.slug"""
+               WHERE l.target_kind = 'source' AND l.target = $target
+               ORDER BY a.title COLLATE "C", a.slug COLLATE "C""""
     found.query[(Slug, Article.Title)].rows.map(_.map(Article.Backlink.apply))
 
   def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Article.Target]] =
@@ -73,11 +74,13 @@ final class PostgresArticleRepository extends Article.Repository:
       val names = slugs.toVector
       val identified = uids.foldLeft(sql"FALSE")((found, uid) => sql"($found OR uid = $uid)")
       for
-        aliases <- sql"SELECT alias, slug FROM article_aliases WHERE alias = ANY($names::text[])"
+        aliases <- sql"""SELECT alias, slug FROM article_aliases WHERE alias = ANY($names::text[])
+                          ORDER BY alias COLLATE "C""""
           .query[(Slug, Slug)]
           .rows
         found <- sql"""SELECT slug, uid, title FROM articles WHERE slug = ANY($names::text[]) OR $identified
-                       OR slug IN (SELECT slug FROM article_aliases WHERE alias = ANY($names::text[])) ORDER BY slug"""
+                       OR slug IN (SELECT slug FROM article_aliases WHERE alias = ANY($names::text[]))
+                       ORDER BY slug COLLATE "C""""
           .query[(Slug, Id[Record], Article.Title)]
           .rows
           .map(_.map(Article.Identity.apply))

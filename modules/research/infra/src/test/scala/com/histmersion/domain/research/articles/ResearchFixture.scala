@@ -54,7 +54,7 @@ final case class ResearchFixture(state: ResearchState):
 
 object ResearchFixture:
   def database[A](suite: String)(use: Database => A): A =
-    TestDatabase.scratch(suite) { settings =>
+    TestDatabase.scratch(suite, collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("research-r1")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         use(database)
@@ -124,6 +124,38 @@ object ResearchFixture:
         Article.Link(article.slug, Article.Link.Kind.Article, Article.Target("walls"))
       ),
       critiques = Vector(walled, gated, indexed)
+    )
+  )
+
+  private def titledAs(slug: Slug, title: Article.Title, low: Long): Article =
+    other
+      .modify(_.slug)
+      .setTo(slug)
+      .modify(_.title)
+      .setTo(title)
+      .modify(_.uid)
+      .setTo(Id.v7[Record](at, Id.Random(high = 10L, low = low)))
+
+  def titles: Vector[Article] = Vector(
+    titledAs(Slug("t-emoji"), Article.Title("😀 a face"), 1L),
+    titledAs(Slug("t-wide"), Article.Title("！ a wide mark"), 2L),
+    titledAs(Slug("t-accent"), Article.Title("Éclair"), 3L),
+    titledAs(Slug("t-plain"), Article.Title("eclair"), 4L),
+    titledAs(Slug("t-lower"), Article.Title("apple"), 5L),
+    titledAs(Slug("t-upper"), Article.Title("Apple"), 6L),
+    titledAs(Slug("t-dash"), Article.Title("a-b"), 7L),
+    titledAs(Slug("t-tie2"), Article.Title("ab"), 8L),
+    titledAs(Slug("t-tie1"), Article.Title("ab"), 9L)
+  )
+
+  def titled: ResearchFixture = ResearchFixture(
+    ResearchState(
+      articles = titles.map(article => article.slug -> article).toMap,
+      aliases = Map.empty,
+      links = titles
+        .map(article => Article.Link(article.slug, Article.Link.Kind.Source, Article.Target("alpha1990_walls")))
+        .toSet,
+      critiques = Vector.empty
     )
   )
 

@@ -88,10 +88,18 @@ object TestDatabase:
     try scratch(suite, query)(use)
     finally execute(s"DROP ROLE IF EXISTS $login")
 
-  def scratch[A](suite: String, query: DatabaseSettings.Query = queryRole)(use: DatabaseSettings => A): A =
+  enum Collation derives CanEqual:
+    case Cluster, Linguistic
+
+  def scratch[A](suite: String, query: DatabaseSettings.Query = queryRole, collation: Collation = Collation.Cluster)(
+      use: DatabaseSettings => A
+  ): A =
     val name = scratchName(suite)
     execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
-    execute(s"CREATE DATABASE $name")
+    collation match
+      case Collation.Cluster    => execute(s"CREATE DATABASE $name")
+      case Collation.Linguistic =>
+        execute(s"CREATE DATABASE $name TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'en' LOCALE 'C'")
     try
       use(
         DatabaseSettings(

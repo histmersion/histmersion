@@ -59,7 +59,8 @@ object ArticleService:
         .toVector
       val ordered = kind match
         case Article.Link.Kind.Article => found.sortBy(_.slug)
-        case Article.Link.Kind.Source  => found.sortBy(a => (a.title, a.slug))
+        case Article.Link.Kind.Source  =>
+          found.sortBy(_.slug).sortBy(_.title)(using Article.Title.listed)
       Right(ordered.map(a => Article.Backlink(a.slug, a.title)))
     def cites(slug: Slug): Either[Problems, Vector[Article.Target]] =
       Right(

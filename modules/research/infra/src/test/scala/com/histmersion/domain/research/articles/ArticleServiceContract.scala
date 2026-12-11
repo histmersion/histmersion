@@ -45,7 +45,27 @@ abstract class ArticleServiceContract extends FunSuite:
       assertEquals(service.backlinks(Article.Target("unknown"), Article.Link.Kind.Source), Right(Vector.empty))
     }
 
-  test("cites lists only an article's source targets, dangling ones included, in byte order"):
+  test("source backlinks follow the twin's title order where collations differ: case, accents, punctuation, non-BMP"):
+    withService(ResearchFixture.titled) { service =>
+      assertEquals(
+        service.backlinks(Article.Target("alpha1990_walls"), Article.Link.Kind.Source).map(_.map(_.slug)),
+        Right(
+          Vector(
+            Slug("t-upper"),
+            Slug("t-dash"),
+            Slug("t-tie1"),
+            Slug("t-tie2"),
+            Slug("t-lower"),
+            Slug("t-plain"),
+            Slug("t-accent"),
+            Slug("t-wide"),
+            Slug("t-emoji")
+          )
+        )
+      )
+    }
+
+  test("cites lists only an article's source targets, dangling ones included, in the twin's order"):
     withService(ResearchFixture.kept) { service =>
       assertEquals(
         service.cites(Slug("index")),

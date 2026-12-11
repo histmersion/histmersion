@@ -16,7 +16,7 @@ final class PostgresSearchServiceSuite extends SearchServiceContract:
       s"SET session_replication_role = replica; INSERT INTO finding_places (finding_id, place_id) VALUES ${rows.mkString(", ")}"
 
   protected def withService[A](seeded: LibraryState, placed: Vector[Search.Placed])(use: SearchService => A): A =
-    TestDatabase.scratch("search") { settings =>
+    TestDatabase.scratch("search", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor
