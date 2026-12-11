@@ -9,7 +9,7 @@ import tempfile
 
 
 REFERENCE = "097d9e7d49180b4add395f3e21a9276f6ea7ffd6"
-CASES = ("vector-trim", "vector-keep-all", "vector-numeric", "terrain", "focus")
+CASES = ("vector-trim", "vector-keep-all", "vector-numeric", "terrain", "focus", "contract")
 
 
 ADAPTER = '''package com.histmersion.util.basemap
@@ -35,7 +35,7 @@ object RangeExtractFixture:
     val input = Files.readAllBytes(Path.of(args(0)))
     val root = Path.of(args(1))
     val mode = args(2)
-    val vector = mode.startsWith("vector-")
+    val vector = mode.startsWith("vector-") || mode == "contract"
     val focus = mode == "focus"
     val box = if focus then "0,0,90,90" else if mode == "vector-numeric" then "-180,-90,180,90" else "world"
     val environment = Map(
@@ -53,7 +53,8 @@ object RangeExtractFixture:
     )
     val config = AppConfig.load(ConfigFactory.parseMap(environment.asJava)).basemap
     val requests = ListBuffer.empty[String]
-    val remote = RemoteFile(RemoteFile.Size(input.length.toLong), Some(RemoteFile.Etag("fixture-archive")))
+    val remote = RemoteFile(RemoteFile.Size(input.length.toLong),
+      Some(RemoteFile.Etag(if mode == "contract" then "\\\"recorded\\\"" else "fixture-archive")))
     val http = new RangeHttp:
       def text(url: RangeHttp.Url): Either[Problem, RangeHttp.ResponseText] =
         requests += s"text\\t${url.value}"
@@ -86,7 +87,25 @@ object RangeExtractFixture:
     given Creator.New = Creator.New.Manual(Creator.Surface.Cli)
     val storage = Storage(_ => Some(root), () => root.resolve("scratch"))
     val service = BasemapService(() => config, storage, () => SeaFloorGrid.Etopo1, jobs, () => http)
-    service.fetch(Basemap.FetchQuery(
+    if mode == "contract" then
+      def obtained[E, A](result: Either[E, A]): A = result.fold(error => throw IllegalStateException(error.toString), identity)
+      val source = BasemapFetch.Source(RangeHttp.Url("https://pmtiles.test/vector.pmtiles"),
+        BasemapFetch.Source.Label("https://pmtiles.test/vector.pmtiles"))
+      val pace = BasemapFetch.Pace(BasemapFetch.Pace.GapMs(0L), ByteCount(1048576L), BasemapFetch.Pace.Overfetch(0.05))
+      val plan = obtained(BasemapFetch.plan(http, source, Basemap.World, BasemapFetch.Plan.MaxZoom(1), pace, _ => ()))
+      val files = service.files
+      obtained(files.makeDirectory())
+      val workKey = service.work(Basemap.Layer.Vector)
+      val work = files.sub(workKey)
+      BasemapFetch.prepare(work, BasemapFetch.stateOf(plan, BasemapFetch.Note("")))
+      obtained(BasemapFetch.download(http, plan, work, pace, _ => (), _ => Right(())))
+      val metadata = BasemapFetch.localMetadata(plan, Set.empty, BasemapFetch.Attribution("test attribution"),
+        BasemapFetch.FetchedAt(Instant.EPOCH.toString), Basemap.Layer.Vector,
+        Some((BasemapFetch.Filtered.Whole, BasemapFetch.FilterSpec(""))))
+      obtained(BasemapFetch.assemble(plan, work, files, service.key(Basemap.Layer.Vector),
+        tile => Right(Some(tile)), BasemapFetch.localHeader(plan), metadata, _ => ()))
+      obtained(files.deleteTree(workKey))
+    else service.fetch(Basemap.FetchQuery(
       layer = Basemap.FetchQuery.Layer(if vector then "vector" else "terrain"),
       maxZoom = Some(Basemap.FetchQuery.MaxZoom(5)),
       bbox = Some(Basemap.FetchQuery.Bbox(box)),
@@ -145,6 +164,15 @@ def archive(seed, tile, vector):
     return bytes(output) + data
 
 
+def contract_archive(seed):
+    directory = gzip.compress(b"".join(varint(value) for value in (2, 0, 4, 1, 1, 4, 3, 1, 0)), mtime=0)
+    output = bytearray(seed[:127])
+    struct.pack_into("<11Q", output, 8, 127, len(directory), 0, 0, 0, 0, 127 + len(directory), 7, 2, 2, 2)
+    output[96:102] = bytes((0, 2, 2, 1, 0, 1))
+    struct.pack_into("<4iB2i", output, 102, -1800000000, -850000000, 1800000000, 850000000, 0, 0, 0)
+    return bytes(output) + directory + bytes((1, 2, 3, 4, 5, 6, 7))
+
+
 def record(reference, output):
     revision = subprocess.check_output(["git", "-C", str(reference), "rev-parse", "HEAD"], text=True).strip()
     if revision != REFERENCE:
@@ -156,7 +184,8 @@ def record(reference, output):
     seed = (resources / "master-label-tile.pmtiles").read_bytes()
     offset, length = struct.unpack_from("<QQ", seed, 56)
     inputs = {"vector": archive(seed, seed[offset:offset + length], True),
-              "terrain": archive(seed, (resources / "seafloor/1-0-0.png").read_bytes(), False)}
+              "terrain": archive(seed, (resources / "seafloor/1-0-0.png").read_bytes(), False),
+              "contract": contract_archive(seed)}
     output.mkdir(parents=True, exist_ok=True)
     for name, content in inputs.items():
         (output / f"{name}-input.pmtiles").write_bytes(content)
@@ -169,7 +198,7 @@ def record(reference, output):
         for mode in CASES:
             root = directory / mode
             root.mkdir()
-            kind = "vector" if mode.startswith("vector-") else "terrain"
+            kind = "contract" if mode == "contract" else "vector" if mode.startswith("vector-") else "terrain"
             arguments = " ".join(json.dumps(str(value)) for value in (output / f"{kind}-input.pmtiles", root, mode))
             commands.append(f"server/Test/runMain com.histmersion.util.basemap.RangeExtractFixture {arguments}")
         try:
@@ -182,7 +211,7 @@ def record(reference, output):
         for mode in CASES:
             root = directory / mode
             name = "terrain-focus/oracle.pmtiles" if mode == "focus" else (
-                "vector.pmtiles" if mode.startswith("vector-") else "terrain.pmtiles")
+                "vector.pmtiles" if mode.startswith("vector-") or mode == "contract" else "terrain.pmtiles")
             content = (root / name).read_bytes()
             (output / f"{mode}.pmtiles").write_bytes(content)
             (output / f"{mode}.requests.tsv").write_bytes((root / "requests.tsv").read_bytes())
@@ -199,13 +228,17 @@ def record(reference, output):
         (output / "cache-tree.tsv").write_text("\n".join(manifest) + "\n", encoding="utf-8")
     (output / "README.md").write_text(
         "# Pinned range-extract fixtures\n\n"
-        f"The unmodified BasemapService at master `{REFERENCE}` produced every output archive.\n"
+        f"The unmodified BasemapService at master `{REFERENCE}` produced the five extraction cases.\n"
         "The scheduler runs inline, HTTP serves the two synthetic inputs, and the clock is the Unix epoch.\n"
         "No network service or database is used. Each input has three adjacent tile IDs: two equal tile\n"
         "contents separated by a 257-byte gap, and a third entry aliasing the first content. The vector\n"
         "payload is the pinned Natural Earth label tile; the terrain payload is the sea-floor PNG fixture.\n"
         "Inputs cover zoom 3; requests ask for zoom 5 to record clipping. Vector cases drop physical,\n"
         "keep every layer, and distinguish world from numeric world bounds. Focus starts above zoom 1.\n"
+        "The contract case uses the same revision's range planner, metadata builder and archive writer\n"
+        "with an identity tile transform. Its two opaque payloads reproduce the service contract's\n"
+        "synthetic input; they are not valid vector tiles. This case records the output layout without\n"
+        "asking a vector decoder to interpret those opaque bytes.\n"
         "The request records include the original range coalescing; cache-tree.tsv records every surviving\n"
         "relative directory and file with its size and SHA-256. Output bytes are never normalized.\n"
         "Regenerate with `python3 tools/refactor/MakeRangeExtractFixtures.py --reference-checkout <pinned-checkout>`\n"
