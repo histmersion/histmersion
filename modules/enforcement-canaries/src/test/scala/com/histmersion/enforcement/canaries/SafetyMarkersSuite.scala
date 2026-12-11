@@ -30,10 +30,10 @@ final class SafetyMarkersSuite extends FunSuite:
   )
   private val root = Path.of(input("canaries")).resolve("safety-markers")
 
-  test("safe compiler markers are admitted on an annotation-free class"):
+  test("safety-markers: safe compiler markers are admitted on an annotation-free class"):
     assertEquals(probe.errors(List(root.resolve("Generated.scala"))), Nil)
 
-  test("a written assumption of safety is refused in a plugin"):
+  test("safety-markers: a written assumption of safety is refused in a plugin"):
     val source = List(root.resolve("Written.scala"))
     val errors = Probe(probe.options.filterNot(_ == "-language:experimental.safe"), probe.classpath).errors(source)
     assert(errors.nonEmpty)
