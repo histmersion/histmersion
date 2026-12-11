@@ -28,7 +28,8 @@ final class HttpBasemapFetch(
     grants: Grants,
     largest: Response.Largest,
     clock: Clock,
-    block: PmTiles.ByteCount
+    block: PmTiles.ByteCount,
+    minimumFree: BasemapStore.Bytes = BasemapStore.Bytes(0L)
 ) extends Basemap.Fetch,
       SharedCapability:
   final private case class Cached(bytes: Long, order: Long)
@@ -52,6 +53,49 @@ final class HttpBasemapFetch(
     val offlineUntil = AtomicLong(0L)
 
   private val demands = ConcurrentHashMap[Basemap.Layer, DemandState]()
+
+  private def room(store: BasemapStore^, required: Vector[BasemapStore.Bytes]): Either[Problems, Unit] =
+    val need = required.iterator.map(bytes => BigInt(BasemapStore.Bytes.rawOf(bytes))).sum
+    val minimum = BigInt(BasemapStore.Bytes.rawOf(minimumFree))
+    store.usable.left
+      .map(_ =>
+        NonEmptyVector.one(
+          Basemap.Problem.UnreadablePath(
+            Basemap.Text("download budget"),
+            Basemap.Text("free disk space could not be read")
+          )
+        )
+      )
+      .flatMap {
+        case Some(free) if BigInt(BasemapStore.Bytes.rawOf(free)) - need < minimum =>
+          Left(
+            NonEmptyVector.one(
+              Basemap.Problem.Space(
+                need = BasemapStore.Bytes.lifted(need.min(BigInt(Long.MaxValue)).toLong),
+                free = free,
+                minimum = minimumFree
+              )
+            )
+          )
+        case _ => Right(())
+      }
+
+  private def partsRoom(
+      store: BasemapStore^,
+      parts: Vector[(Key, PmTiles.ByteCount)],
+      output: Vector[BasemapStore.Bytes]
+  ): Either[Problems, Unit] =
+    val required = Vector.newBuilder[BasemapStore.Bytes]
+    val pending = parts.iterator
+    var failure: Option[Problems] = None
+    while pending.hasNext && failure.isEmpty do
+      val (key, count) = pending.next()
+      store.statKey(key) match
+        case Left(problems) => failure = Some(problems)
+        case Right(found)   =>
+          if !found.exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(count)) then
+            required += BasemapStore.Bytes.lift.carried(count)
+    failure.toLeft(()).flatMap(_ => room(store, required.result() ++ output))
 
   private def cacheRoot(layer: Basemap.Layer): Key = layer match
     case Basemap.Layer.Terrain    => Key("terrain-cache")
@@ -734,7 +778,7 @@ final class HttpBasemapFetch(
       else
         val labels = Vector.newBuilder[NaturalEarth.Label]
         val files = settings.files.iterator
-        var result: Either[Problems, Unit] = Right(())
+        var result: Either[Problems, Unit] = room(store, Vector(BasemapStore.Bytes.lift.carried(settings.bytes)))
         while files.hasNext && result.isRight do
           val file = files.next()
           val name = BasemapService.Names.File.rawOf(file)
@@ -847,9 +891,11 @@ final class HttpBasemapFetch(
                   )
                 }
         result
-    val written = source.destination match
-      case None      => store.writeStreaming(source.layer, producer)
-      case Some(key) => store.at(key).writeStreaming(source.layer, producer)
+    val written = room(store, Vector(BasemapStore.Bytes.lift.carried(plan.bytes))).flatMap { _ =>
+      source.destination match
+        case None      => store.writeStreaming(source.layer, producer)
+        case Some(key) => store.at(key).writeStreaming(source.layer, producer)
+    }
     written.map { _ =>
       Basemap.LayerFetch(
         layer = source.layer,
@@ -975,6 +1021,28 @@ final class HttpBasemapFetch(
     BasemapService.sha256(writeToString(identity).getBytes(StandardCharsets.UTF_8).toVector)
 
   final private case class Thinned(chunk: PmTilesExtract.Chunk, key: Key, length: PmTiles.ByteCount)
+  final private case class Thinning(chunk: PmTilesExtract.Chunk, raw: Key, cut: Key)
+
+  private def thinningRoom(
+      store: BasemapStore^,
+      parts: Vector[Thinning],
+      output: BasemapStore.Bytes
+  ): Either[Problems, Unit] =
+    val raw = Vector.newBuilder[(Key, PmTiles.ByteCount)]
+    val cuts = Vector.newBuilder[BasemapStore.Bytes]
+    val pending = parts.iterator
+    var failure: Option[Problems] = None
+    while pending.hasNext && failure.isEmpty do
+      val part = pending.next()
+      store.statKey(part.cut) match
+        case Left(problems) => failure = Some(problems)
+        case Right(None)    =>
+          raw += ((part.raw, part.chunk.count))
+          cuts += BasemapStore.Bytes.lift.carried(part.chunk.count)
+        case Right(Some(_)) => ()
+    failure.toLeft(()).flatMap { _ =>
+      partsRoom(store, raw.result(), cuts.result() :+ output)
+    }
 
   private def thinned(
       source: BasemapService.LayerSource,
@@ -995,47 +1063,73 @@ final class HttpBasemapFetch(
       )
       .distinct
       .sortBy(chunk => PmTiles.ByteOffset.rawOf(chunk.offset))
-    val processed = contents.foldLeft[Either[Problems, Vector[Thinned]]](Right(Vector.empty)) { (done, chunk) =>
-      done.flatMap { held =>
-        val name =
-          Key.lift.parsed(Basemap.Text.lifted(PmTiles.ByteOffset.rawOf(chunk.offset).toString)).getOrElse(Key.Root)
-        val rawKey = root / Key("raw") / name
-        val cutKey = root / Key("cut") / name
-        val producer = new BasemapStore.Producer:
-          def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
-            source,
-            start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
-            length = PmTiles.ByteCount.rawOf(chunk.count),
-            expected = first,
-            cancellation = cancellation,
-            writer = writer,
-            digest = None
-          )
-        if cancellation.state == Basemap.Cancellation.State.Cancelled then
-          Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
-        else
-          store.statKey(cutKey).flatMap {
-            case Some(stat) => Right(held :+ Thinned(chunk, cutKey, PmTiles.ByteCount.lift.carried(stat.bytes)))
-            case None       =>
-              store.statKey(rawKey).flatMap { existing =>
-                val downloaded =
-                  if existing
-                      .exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
-                  then Right(())
-                  else store.at(rawKey).writeStreaming(source.layer, producer)
-                downloaded.flatMap(_ => store.at(rawKey).read(source.layer)).flatMap {
-                  case None        => failed(source, source.url, "a completed tile part is missing")
-                  case Some(bytes) =>
-                    VectorTiles.drop(bytes, index.header.tileCompression, drop).flatMap { filtered =>
-                      store
-                        .at(cutKey)
-                        .write(source.layer, filtered)
-                        .map(_ => held :+ Thinned(chunk, cutKey, PmTiles.ByteCount.lifted(filtered.length.toLong)))
-                    }
+    val pending = contents.map { chunk =>
+      val name =
+        Key.lift.parsed(Basemap.Text.lifted(PmTiles.ByteOffset.rawOf(chunk.offset).toString)).getOrElse(Key.Root)
+      Thinning(chunk, root / Key("raw") / name, root / Key("cut") / name)
+    }
+    val output = BasemapStore.Bytes.lift.carried(plan.bytes)
+    val processed = thinningRoom(store, pending, output).flatMap { _ =>
+      val completed = Vector.newBuilder[Thinned]
+      val remaining = pending.iterator
+      var result: Either[Problems, Unit] = Right(())
+      while remaining.hasNext && result.isRight do
+        val part = remaining.next()
+        val next = locally {
+          val chunk = part.chunk
+          val rawKey = part.raw
+          val cutKey = part.cut
+          val producer = new BasemapStore.Producer:
+            def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
+              source,
+              start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
+              length = PmTiles.ByteCount.rawOf(chunk.count),
+              expected = first,
+              cancellation = cancellation,
+              writer = writer,
+              digest = None
+            )
+          if cancellation.state == Basemap.Cancellation.State.Cancelled then
+            Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+          else
+            store.statKey(cutKey).flatMap {
+              case Some(stat) => Right(Thinned(chunk, cutKey, PmTiles.ByteCount.lift.carried(stat.bytes)))
+              case None       =>
+                store.statKey(rawKey).flatMap { existing =>
+                  val downloaded =
+                    if existing
+                        .exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
+                    then Right(())
+                    else
+                      room(
+                        store,
+                        Vector(
+                          BasemapStore.Bytes.lift.carried(chunk.count),
+                          BasemapStore.Bytes.lift.carried(chunk.count),
+                          output
+                        )
+                      )
+                        .flatMap(_ => store.at(rawKey).writeStreaming(source.layer, producer))
+                  downloaded.flatMap(_ => store.at(rawKey).read(source.layer)).flatMap {
+                    case None        => failed(source, source.url, "a completed tile part is missing")
+                    case Some(bytes) =>
+                      VectorTiles.drop(bytes, index.header.tileCompression, drop).flatMap { filtered =>
+                        room(store, Vector(BasemapStore.Bytes.lifted(filtered.size.toLong), output)).flatMap { _ =>
+                          store
+                            .at(cutKey)
+                            .write(source.layer, filtered)
+                            .map(_ => Thinned(chunk, cutKey, PmTiles.ByteCount.lifted(filtered.length.toLong)))
+                        }
+                      }
+                  }
                 }
-              }
-          }
-      }
+            }
+        }
+        result = next.map { value =>
+          completed += value
+          ()
+        }
+      result.map(_ => completed.result())
     }
     processed.flatMap { parts =>
       var position = 0L
@@ -1086,27 +1180,31 @@ final class HttpBasemapFetch(
       )
       (chunk, root / Key.lift.parsed(name).getOrElse(Key.Root))
     }
-    val downloaded = parts.foldLeft[Either[Problems, Unit]](Right(())) { case (done, (chunk, key)) =>
-      done.flatMap { _ =>
-        if cancellation.state == Basemap.Cancellation.State.Cancelled then
-          Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
-        else
-          store.statKey(key).flatMap { existing =>
-            if existing.exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
-            then Right(())
-            else
-              val producer = new BasemapStore.Producer:
-                def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
-                  source,
-                  start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
-                  length = PmTiles.ByteCount.rawOf(chunk.count),
-                  expected = first,
-                  cancellation = cancellation,
-                  writer = writer,
-                  digest = None
-                )
-              store.at(key).writeStreaming(source.layer, producer)
-          }
+    val output = BasemapStore.Bytes.lift.carried(plan.bytes)
+    val downloaded = partsRoom(store, parts.map((chunk, key) => (key, chunk.count)), Vector(output)).flatMap { _ =>
+      parts.foldLeft[Either[Problems, Unit]](Right(())) { case (done, (chunk, key)) =>
+        done.flatMap { _ =>
+          if cancellation.state == Basemap.Cancellation.State.Cancelled then
+            Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+          else
+            store.statKey(key).flatMap { existing =>
+              if existing.exists(stat => BasemapStore.Bytes.rawOf(stat.bytes) == PmTiles.ByteCount.rawOf(chunk.count))
+              then Right(())
+              else
+                val producer = new BasemapStore.Producer:
+                  def produce(writer: BasemapStore.Writer^): Either[Problems, Unit] = streamRange(
+                    source,
+                    start = PmTiles.ByteOffset.rawOf(index.header.dataOffset) + PmTiles.ByteOffset.rawOf(chunk.offset),
+                    length = PmTiles.ByteCount.rawOf(chunk.count),
+                    expected = first,
+                    cancellation = cancellation,
+                    writer = writer,
+                    digest = None
+                  )
+                room(store, Vector(BasemapStore.Bytes.lift.carried(chunk.count), output))
+                  .flatMap(_ => store.at(key).writeStreaming(source.layer, producer))
+            }
+        }
       }
     }
     downloaded.flatMap(_ => publish(source, store, plan, parts.map(_._2), work, cancellation))
@@ -1134,16 +1232,18 @@ final class HttpBasemapFetch(
             done.flatMap(_ => store.at(key).copyTo(source.layer, hashing, block))
           }
         }
-    store.writeStreaming(source.layer, producer).flatMap { _ =>
-      store.deleteTree(work).map { _ =>
-        Basemap.LayerFetch(
-          source.layer,
-          Basemap.LayerFetch.Bytes.lift.carried(plan.bytes),
-          Some(Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)),
-          Basemap.LayerFetch.Written.lifted(raw = true)
-        )
+    room(store, Vector(BasemapStore.Bytes.lift.carried(plan.bytes)))
+      .flatMap(_ => store.writeStreaming(source.layer, producer))
+      .flatMap { _ =>
+        store.deleteTree(work).map { _ =>
+          Basemap.LayerFetch(
+            source.layer,
+            Basemap.LayerFetch.Bytes.lift.carried(plan.bytes),
+            Some(Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)),
+            Basemap.LayerFetch.Written.lifted(raw = true)
+          )
+        }
       }
-    }
   final private case class RangeAnswer(bytes: Vector[Byte], total: Long, etag: Header.Value)
 
   private def ranged(

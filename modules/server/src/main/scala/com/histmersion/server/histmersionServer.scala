@@ -66,6 +66,7 @@ import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.basemap.{
   Basemap,
   BasemapService,
+  BasemapStore,
   HttpBasemapFetch,
   PmTiles,
   RasterTerrainSampler,
@@ -563,7 +564,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 basemapGrants,
                                 Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
                                 clock,
-                                PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes)
+                                PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
+                                minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes)
                               ),
                               basemapSite,
                               RasterTerrainSampler(

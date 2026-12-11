@@ -182,7 +182,14 @@ storage-backed cases cover blank/equal credits, disabled policies, replacement, 
 archives and provenance. The two complete sea-floor replays also check retained archive credit
 after a configuration change. Complete generic metadata and cache-tree comparisons remain required.
 
-Still required in S5b: extraction retry/pacing/space budgets and complete generic-oracle,
+Ordinary and focus range extracts now reserve unfinished parts plus the complete replacement,
+with another check before each missing part and publication. Vector trimming includes raw and
+filtered work. Natural Earth checks its generation budget before HTTP and its exact output before
+publication; the sea-floor paths share that final check. Fourteen space cases cover reserve and
+64-bit boundaries, changing free space, completed/incomplete resume parts, focus, vector reuse,
+labels, dry runs, memory stores and safe failures. No reference archives or schema answers change.
+
+Still required in S5b: extraction retries, pacing, overfetch and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
 later milestone or accepted as a behavioral difference.
