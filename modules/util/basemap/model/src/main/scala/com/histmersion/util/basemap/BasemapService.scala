@@ -47,7 +47,8 @@ object BasemapService:
       keepAll: Basemap.KeepAll = Basemap.KeepAll.Trim,
       demand: Option[Demand] = None,
       drop: Option[Basemap.VectorDrop] = None,
-      acquisition: Acquisition = Acquisition.Archive
+      acquisition: Acquisition = Acquisition.Archive,
+      outsideAttribution: Option[Basemap.Text] = None
   )
 
   enum Acquisition:
@@ -315,7 +316,7 @@ object BasemapService:
                 header.map(h => Basemap.LayerInfo.Tiles.lifted(PmTiles.Header.AddressedTiles.rawOf(h.addressedTiles))),
               tileType =
                 header.map(h => Basemap.LayerInfo.TileType.lifted(PmTiles.TileType.Mime.rawOf(h.tileType.mime))),
-              attribution = attributionOf(layer),
+              attribution = attributionOf(layer, Some(metadata)),
               version = Some(
                 Basemap.LayerInfo.Version.lifted(
                   Basemap.Text.rawOf(metadata.version) + (if layer == Basemap.Layer.Terrain && focuses.nonEmpty then
@@ -425,9 +426,24 @@ object BasemapService:
         }
       }
 
-    private def attributionOf(layer: Basemap.Layer): Basemap.LayerInfo.Attribution =
+    private def attributionOf(
+        layer: Basemap.Layer,
+        metadata: Option[BasemapStore.Metadata] = None
+    ): Basemap.LayerInfo.Attribution =
       Basemap.LayerInfo.Attribution.lifted(
-        site.sourceOf(layer).fold("")(source => Basemap.Text.rawOf(source.attribution))
+        site.sourceOf(layer).fold("") { source =>
+          val credit = if layer != Basemap.Layer.Bathymetry then source.attribution
+          else
+            val fallback = source.outsideAttribution.getOrElse(source.attribution)
+            if metadata.exists(_.header.isDefined) then
+              BathymetryCredit.attribution(
+                metadata.flatMap(_.attribution),
+                fallback,
+                source.demand.fold(Demand.Enabled.Disabled)(_.enabled)
+              )
+            else fallback
+          Basemap.Text.rawOf(credit)
+        }
       )
 
     def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed] =

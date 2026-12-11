@@ -174,6 +174,14 @@ bounds (±90°). ETOPO1's full archive comparison now uses the keyword directly;
 the previous four-byte length difference and passes without changing the original reference.
 The four missing-field schema differences are removed; requiredness differences remain explicit.
 
+Bathymetry status now keeps the extract's recorded top-level attribution independently of the
+source configured for the next fetch. It adds ETOPO1's outside credit only with enabled
+on-demand fetching and different credits, matching the original wording. Metadata is parsed
+once per indexed version, including external archives without a Histmersion block. Pure and
+storage-backed cases cover blank/equal credits, disabled policies, replacement, absent/corrupt
+archives and provenance. The two complete sea-floor replays also check retained archive credit
+after a configuration change. Complete generic metadata and cache-tree comparisons remain required.
+
 Still required in S5b: extraction retry/pacing/space budgets and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a

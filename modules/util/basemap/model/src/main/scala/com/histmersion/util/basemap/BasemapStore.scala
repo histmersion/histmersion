@@ -66,7 +66,8 @@ object BasemapStore:
       version: Basemap.Text,
       header: Option[PmTiles.Header],
       error: Option[Basemap.Text],
-      provenance: Option[Provenance] = None
+      provenance: Option[Provenance] = None,
+      attribution: Option[Basemap.Text] = None
   )
   type Where = Where.T
   object Where extends Newtype[String, Pure]:

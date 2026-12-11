@@ -51,6 +51,7 @@ final class StorageBasemapStore(
                     )
                   )
                 else
+                  val document = opened.toOption.flatMap(index => metadataDocument(index.header, reader))
                   val cached = StorageBasemapStore.Indexed(
                     stamp,
                     BasemapStore.Metadata(
@@ -58,7 +59,10 @@ final class StorageBasemapStore(
                       version,
                       opened.toOption.map(_.header),
                       opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString)),
-                      opened.toOption.flatMap(index => provenance(index.header, reader))
+                      opened.toOption.flatMap(index => document.flatMap(provenance(index.header, _))),
+                      document
+                        .flatMap(_.asObject.flatMap(_("attribution")).flatMap(_.asString))
+                        .map(Basemap.Text.lifted)
                     ),
                     opened
                   )
@@ -68,30 +72,31 @@ final class StorageBasemapStore(
             }
     }
 
-  private def provenance(header: PmTiles.Header, reader: PmTiles.Reader^): Option[BasemapStore.Provenance] =
+  private def metadataDocument(header: PmTiles.Header, reader: PmTiles.Reader^): Option[Json] =
     if PmTiles.ByteCount.rawOf(header.metadataLength) == 0L then None
     else
-      val document = for
+      for
         bytes <- reader.read(header.metadataOffset, header.metadataLength).toOption
         plain <- PmTiles.decompress(bytes, header.internalCompression).toOption
         json <- Try(readFromString[Json](Content.ofVector(plain).text)).toOption
-        mine <- json.asObject.flatMap(_("histmersion")).flatMap(_.asObject)
-      yield mine
-      document.map { mine =>
-        val policy = Option.when(header.tileType == PmTiles.TileType.Mvt)(
-          BasemapStore.VectorPolicy(
-            if mine("keepAll").flatMap(_.asBoolean).contains(true) then Basemap.KeepAll.KeepAll
-            else Basemap.KeepAll.Trim,
-            mine("drop").flatMap(_.asString).map(Basemap.VectorDrop.lifted),
-            mine("source").flatMap(_.asString).map(value => Url.lift.carried(Basemap.Text.lifted(value)))
-          )
+      yield json
+
+  private def provenance(header: PmTiles.Header, document: Json): Option[BasemapStore.Provenance] =
+    document.asObject.flatMap(_("histmersion")).flatMap(_.asObject).map { mine =>
+      val policy = Option.when(header.tileType == PmTiles.TileType.Mvt)(
+        BasemapStore.VectorPolicy(
+          if mine("keepAll").flatMap(_.asBoolean).contains(true) then Basemap.KeepAll.KeepAll
+          else Basemap.KeepAll.Trim,
+          mine("drop").flatMap(_.asString).map(Basemap.VectorDrop.lifted),
+          mine("source").flatMap(_.asString).map(value => Url.lift.carried(Basemap.Text.lifted(value)))
         )
-        BasemapStore.Provenance(
-          mine("build").flatMap(_.asString).orElse(mine("source").flatMap(_.asString)).map(Basemap.Text.lifted),
-          mine("fetchedAt").flatMap(_.asString).map(Basemap.Text.lifted),
-          policy
-        )
-      }
+      )
+      BasemapStore.Provenance(
+        mine("build").flatMap(_.asString).orElse(mine("source").flatMap(_.asString)).map(Basemap.Text.lifted),
+        mine("fetchedAt").flatMap(_.asString).map(Basemap.Text.lifted),
+        policy
+      )
+    }
 
   def metadata(layer: Basemap.Layer): Either[Problems, Option[BasemapStore.Metadata]] =
     indexedLayer(layer).map(_.map(_.metadata))

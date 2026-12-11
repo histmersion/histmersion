@@ -5,6 +5,7 @@ import com.histmersion.util.http.{Http, Request, Response, Status, Url}
 import com.histmersion.util.storage.Content
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
 
@@ -83,6 +84,11 @@ final class SeaFloorOracleSuite extends FunSuite:
     )
     assert(generated == reference)
     assertEquals(written.sha256, Some(BasemapService.sha256(reference)))
+    val selected = source.modify(_.attribution).setTo(Basemap.Text("a different configured source"))
+    val site = BasemapServiceContract.site.modify(_.sources).setTo(Vector(selected))
+    val status = obtained(BasemapService(store, fetch, site, BasemapServiceContract.sampler).status(running = None))
+    val bathymetry = status.layers.find(_.layer == Basemap.Layer.Bathymetry.wire).getOrElse(fail("bathymetry"))
+    assertEquals(bathymetry.attribution, Basemap.LayerInfo.Attribution.lift.carried(source.attribution))
 
   test("ETOPO1 generation matches every archive byte from the pinned original service"):
     replay(gebco = false)

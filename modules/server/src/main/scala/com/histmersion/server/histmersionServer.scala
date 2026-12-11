@@ -338,6 +338,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 Basemap.Layer.Bathymetry,
                                 basemapConf.bathymetry.url,
                                 Basemap.Text.lift.carried(basemapConf.bathymetry.gebco.attribution),
+                                outsideAttribution =
+                                  Some(Basemap.Text.lift.carried(basemapConf.bathymetry.attribution)),
                                 maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.gebco.maxZoom)),
                                 demand = basemapDemand(basemapConf.bathymetry.onDemand),
                                 acquisition = BasemapService.Acquisition.Gebco(
