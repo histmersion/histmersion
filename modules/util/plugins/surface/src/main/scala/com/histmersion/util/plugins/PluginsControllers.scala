@@ -22,11 +22,11 @@ final class PluginsControllers(plugins: Live[PluginSet], answers: Answers):
       set.plugins.map { entry =>
         val (enabled, state, errors) = entry.status match
           case PluginSet.Status.Registered =>
-            (PluginsReport.Enabled(literal = true), PluginsReport.State.registered, Vector.empty)
+            (PluginsReport.Enabled(literal = true), PluginsReport.State.Registered, Vector.empty)
           case PluginSet.Status.Disabled =>
-            (PluginsReport.Enabled(literal = false), PluginsReport.State.disabled, Vector.empty)
+            (PluginsReport.Enabled(literal = false), PluginsReport.State.Disabled, Vector.empty)
           case PluginSet.Status.Failed(problems) =>
-            (PluginsReport.Enabled(literal = true), PluginsReport.State.failed, problems.toVector.map(answers.wire))
+            (PluginsReport.Enabled(literal = true), PluginsReport.State.Failed, problems.toVector.map(answers.wire))
         val provides = entries(set.vaults, entry.info.id, PluginsReport.Kind.Vault) ++
           entries(set.fetchers, entry.info.id, PluginsReport.Kind.Fetcher) ++
           entries(set.collections, entry.info.id, PluginsReport.Kind.Collection) ++

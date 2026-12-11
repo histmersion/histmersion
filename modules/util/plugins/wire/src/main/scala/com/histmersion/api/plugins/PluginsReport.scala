@@ -8,6 +8,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -27,11 +28,19 @@ object PluginsReport:
   object Version extends Newtype[String, Pure]
   type Enabled = Enabled.T
   object Enabled extends Newtype[Boolean, Pure]
-  type State = State.T
-  object State extends Newtype[String, Pure]:
-    val registered: State = State("registered")
-    val disabled: State = State("disabled")
-    val failed: State = State("failed")
+  enum State derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    @named("registered") case Registered
+    @named("disabled") case Disabled
+    @named("failed") case Failed
+
+    def wire: State.Wire = this match
+      case Registered => State.Wire("registered")
+      case Disabled   => State.Wire("disabled")
+      case Failed     => State.Wire("failed")
+
+  object State:
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]
   type Provides = Provides.T
   object Provides extends Newtype[String, Pure]:
     def contribution(kind: Kind, id: Id): Provides =

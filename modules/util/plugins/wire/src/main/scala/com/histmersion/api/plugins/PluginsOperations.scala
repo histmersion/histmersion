@@ -25,6 +25,6 @@ object PluginsOperations extends Catalogue[PluginsOperations], Rendered[PluginsO
     case List =>
       Markdown.lines(
         Vector(s"SPI ${answer.spiVersion.shown}") ++ answer.plugins.map(entry =>
-          s"${entry.id.shown}: ${entry.state.shown} · ${entry.provides.map(_.shown).mkString(", ")}"
+          s"${entry.id.shown}: ${entry.state.wire.shown} · ${entry.provides.map(_.shown).mkString(", ")}"
         )
       )
