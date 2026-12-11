@@ -22,8 +22,7 @@ final case class AttestationRow(
     note: Option[String]
 ):
   def attestation: Option[Attestation] =
-    for
-      parsed <- Attestation.TargetType.parse(Attestation.TargetType.Raw.lifted(targetType))
+    for parsed <- Attestation.TargetType.parse(Attestation.TargetType.Raw.lifted(targetType))
     yield Attestation(
       id = id,
       citekey = citekey,

@@ -39,7 +39,10 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
     val from = AttestationService.Offset.rawOf(offset).max(0)
     val size = AttestationService.Limit.rawOf(limit).max(1)
     for
-      total <- sql"SELECT count(*)::int FROM attestations a WHERE $condition".query[Int].rows.map(_.headOption.getOrElse(0))
+      total <- sql"SELECT count(*)::int FROM attestations a WHERE $condition"
+        .query[Int]
+        .rows
+        .map(_.headOption.getOrElse(0))
       found <-
         sql"SELECT $cols FROM attestations a WHERE $condition ORDER BY a.id LIMIT $size OFFSET $from"
           .query[AttestationRow.Tuple]
@@ -69,7 +72,9 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
                 chunk_ord, page, canvas, xywh, cts_urn, note, creator)
               VALUES (${att.citekey}, ${Attestation.TargetType.wireOf(att.targetType)}::text, ${att.targetId},
                 ${att.quote}, ${att.prefix}, ${att.suffix}, ${att.charStart}, ${att.charEnd}, ${att.chunkOrd},
-                ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.written(creator)}::jsonb)
+                ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.written(
+            creator
+          )}::jsonb)
               RETURNING id"""
           .query[Attestation.Id]
           .rows

@@ -87,10 +87,9 @@ final class PostgresEventLinkRepository(
       val _ =
         sql"""INSERT INTO event_link_candidates (event_id, citekey, score, findings, passages, reasons, creator)
               VALUES ($id, ${c.citekey}, ${c.score}, ${c.findings}::text[], ${CandidatePassageJson
-           .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.written(creator)}::jsonb)
+            .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.written(creator)}::jsonb)
               ON CONFLICT (event_id, citekey) DO UPDATE SET score = EXCLUDED.score, findings = EXCLUDED.findings,
-                passages = EXCLUDED.passages, reasons = EXCLUDED.reasons, computed_at = now()"""
-          .update.written
+                passages = EXCLUDED.passages, reasons = EXCLUDED.reasons, computed_at = now()""".update.written
     }
     val _ =
       sql"""INSERT INTO event_link_checks (event_id) VALUES ($id)
@@ -101,9 +100,7 @@ final class PostgresEventLinkRepository(
       WriteTx
   ): Either[Problems, Boolean] =
     Right(
-      sql"UPDATE event_link_candidates SET status = ${statusWire(status)} WHERE event_id = $id AND citekey = $citekey"
-        .update
-        .written > 0
+      sql"UPDATE event_link_candidates SET status = ${statusWire(status)} WHERE event_id = $id AND citekey = $citekey".update.written > 0
     )
 
   def isChecked(id: Event.Id)(using ReadTx): Either[Problems, Boolean] =
