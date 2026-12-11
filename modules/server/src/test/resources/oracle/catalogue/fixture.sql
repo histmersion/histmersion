@@ -380,3 +380,7 @@ INSERT INTO public.place_relations (child_id, parent_id, kind, period) VALUES ('
 INSERT INTO public.place_relations (child_id, parent_id, kind, period) VALUES ('zz_camp_north', 'zz_land', 'spatial_containment', '[-2000,-999)') ON CONFLICT DO NOTHING;
 INSERT INTO public.place_removals (id, label, reason) VALUES ('zz_lonely', 'Zzlonely', 'a phantom') ON CONFLICT DO NOTHING;
 INSERT INTO public.seed_versions (name, version) VALUES ('periods', 2) ON CONFLICT DO NOTHING;
+INSERT INTO public.source_chunks (citekey, ord, heading, body) VALUES ('zzhill1990_battle', 0, 'Zzhill > The battle', 'The battle of Zzhill was fought below the walls of Zzhill around 1300 BC; Zzport sent ships.
+Zzhill burned soon after, and the battle of Zzhill was remembered in the songs of Zzland.') ON CONFLICT DO NOTHING;
+INSERT INTO public.source_chunks (citekey, ord, heading, body) VALUES ('zzhill1990_battle', 1, 'Zzhill > The well', 'The Zzwell was dug in the time of the Zzmarch kings.') ON CONFLICT DO NOTHING;
+INSERT INTO public.source_chunks (citekey, ord, heading, body) VALUES ('zzvolc2004_ash', 0, 'Eruptions', 'The eruption of Mount Zzvolc buried the fields east of Zzport in ash. Pumice from the eruption reached Zzhill.') ON CONFLICT DO NOTHING;
