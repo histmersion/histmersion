@@ -15,7 +15,8 @@ missing and why. "CI" is the `next` workflow.
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6/S7** the plugins | not started; the site-types refine is deferred here | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
-| **S8**–**S11** events, attestations, tiles | not started | — |
+| **S8** events: model, store, reads | **not met** (review of branch `m6-s8`) | Fifteen shared cases run on both twins, plus the Postgres filter-failure regression and controller pagination case. Map anchors, envelopes, size annotations, undated ordering, related-entry ordering, nearby findings and clipped/simplified outlines agree in those checks. Direct PostGIS comparisons cover 80 anchors/envelopes, 246 distances within one millimetre and 36 exact outline JSON answers. Review and read equivalence on the restored corpus remain gates. |
+| **S9**–**S11** events writes/import, attestations, tiles | not started | — |
 
 ## 2. Deferred items
 
@@ -304,3 +305,52 @@ and OpenApiContractSuite (2); server compile; uncached architecture ConceptSuite
 format-check script. All passed at the checkpoint. Some unchanged suites used sbt's result
 cache; changed suites and the architecture suite were executed. The handoff records exact
 commands and the intentionally failing E-CONST reproduction.
+
+## 5. S8 review and remaining proof
+
+
+The 2026-12-10 integration preserves the library composition and migrates all six event
+operations to typed `Input`/`Output` exchanges. List, map and lead reads now propagate
+source-filter failures. Optional dating rows remain `Option` throughout the repository.
+Lead requests preserve their page size and offset, and event pagination computes the
+next offset without integer overflow. Lead eligibility is applied before counting and paging
+on both twins. The replay rounds only `km` fields, as the pinned
+master harness does; a regression preserves the exact other numeric fields and array values.
+
+The event reads restore the checkpoint before the evidence link-list: the master harness
+records `events(url)` before `evidence(url)`, whose `event_links` period tool adds the proposed
+`zz_war` candidate found in the final dump. The replay removes exactly that later candidate
+before the read phase and asserts that one row was removed. The original fixture and answer
+bytes remain unchanged. The event detail and both lead reads are compared as `Same`, so
+fixture timing no longer counts as a product difference.
+
+The next review fixes undated ordering on both list and lead pages. A shared undated
+fixture first reproduced the in-memory failure while Postgres passed, then passed on both
+after the ordering correction. GeoJSON crosses `Event.Geometry.Codec` as typed points,
+lines and rings (ADR 0048). The in-memory map now uses their actual anchors and catalogue
+size annotations; area filtering compares their envelopes, including edge contact and
+inherited-place geometry. Shared service cases check the resulting coordinates, and
+`PostgresGeometrySuite` compares ten geometry examples and four windows directly with
+PostGIS. Seven format tests cover parsing, holes, mixed and empty collections and refusals.
+
+Regional outlines now simplify at the requested tolerance while preserving rings and their
+topology. Thirty-six exact JSON comparisons with PostGIS cover holes, multiple polygons,
+extra coordinate ordinates and six tolerances. The shared outline case checks inherited
+clipped geometry, the original anchor, explicit event geometry and the requested tolerance.
+
+Nearby findings now use a typed local projection, bounded periods, the repository's envelope
+predicate and WGS84 distances. The shared case checks inherited geometry, year boundaries,
+missing coordinates, unbounded periods, stable ordering and configured limits. Its lead checks
+exercise both default and requested distance/year margins. The plan's separately named M5/M7
+article and media joins retain their existing prerequisites.
+
+The entry's related records now follow the repository's ordering on both twins: datings by
+citekey, edges by kind and endpoints, participants by role and actor, conflict corrections first
+then target/field/id, catalogue records by provider/id, and proposed candidates by descending
+score then citekey. The fifteenth shared case seeds these records in another order. It passed
+on PostgreSQL and failed on the in-memory service before the fix, then passed on both. The
+same case checks a correction page with offset one and the largest integer limit; restoring
+the old integer-addition pagination independently reproduced its empty-page failure.
+
+S8 remains held while its review and the plan's read-equivalence run on the restored corpus
+are completed. This proof is required by the slice; it is not transferred to a later slice.
