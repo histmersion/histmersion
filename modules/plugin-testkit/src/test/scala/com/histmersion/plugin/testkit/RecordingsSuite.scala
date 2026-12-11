@@ -3,7 +3,7 @@ package plugin.testkit
 
 import domain.kernel.problem.Problems
 import kernel.Secret
-import plugin.api.{Plugin, Registry, SecretVault}
+import plugin.api.{CatalogueQuery, Plugin, Registry, SecretVault, Year}
 import plugin.testkit.recorded.Exchange
 import util.http.{Client, Header, Http, Method, Request, Response, Status, Url}
 import util.nonempty.NonEmptyVector
@@ -114,6 +114,28 @@ final class RecordingsSuite extends FunSuite:
       _.resolve(Registry.Id("probe"), SecretVault.Reference("entry")).isLeft
     )
     assertEquals(beyond.left.map(_.head), Left(TestkitProblem.Unrecorded(Vector(entry))))
+
+  test("catalogue pagination and gazetteer reads replay the shared recorded transport"):
+    val directory = Root("target/testkit/catalogues")
+    val recordings = Recordings.mounted(directory).fold(p => fail(p.toString), identity)
+    assertEquals(recordings.cleared, Right(()))
+    val outbound = Http.scripted(_ => Right(Response(Status(200), Vector.empty, Content.utf8("{}"))))
+    val wire = Wire.recording(outbound, recordings)
+    val events = Url("https://zq.example/events")
+    val places = Url("https://zq.example/places")
+    Vector(events, events, places).foreach(url => assert(wire.outbound.send(Request.get(url)).isRight))
+    assertEquals(wire.problems, None)
+    val answer =
+      PluginHarness.run(Plugin.Info.Id("testkit-probe"), PluginHarness.Block(""), HttpMode.Replay(directory), site) {
+        harness =>
+          val catalogue = harness.readCatalogue(Registry.Id("probe-catalogue"), CatalogueQuery(None, Year(2026)))
+          val gazetteer = harness.readGazetteer(Registry.Id("probe-gazetteer"))
+          assertEquals(catalogue.accepted.size, 2)
+          assertEquals(catalogue.pages.size, 2)
+          assertEquals(gazetteer.accepted.size, 1)
+          assertEquals(harness.requests.map(_.url), Vector(events, events, places))
+      }
+    assertEquals(answer, Right(()))
 
   test("the mode follows the environment, else replays a recording, else goes live only when asked, else skips"):
     val held = Root("target/testkit/chosen")

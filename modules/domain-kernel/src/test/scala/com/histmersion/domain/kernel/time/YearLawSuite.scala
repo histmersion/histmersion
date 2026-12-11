@@ -1,6 +1,8 @@
-package com.histmersion.domain.kernel.time
+package com.histmersion
+package domain.kernel.time
 
-import com.histmersion.kernel.verified.time.AstronomicalYear
+import kernel.verified.time.AstronomicalYear
+
 import io.github.iltotore.iron.RuntimeConstraint
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -20,6 +22,11 @@ final class YearLawSuite extends FunSuite:
   test("the run-time constraint is the predicate kernel-verified proves"):
     val runTime = summon[RuntimeConstraint[Long, Historical]]
     holds(Prop.forAll(anyYear)(year => runTime.test(year) == AstronomicalYear.isHistorical(year)))
+
+  test("runtime years are parsed with the proved historical bounds"):
+    holds(Prop.forAll(anyYear)(year => Year.fromLong(year).isRight == AstronomicalYear.isHistorical(year)))
+    assertEquals(Year.fromLong(-1L), Right(Year(-1L)))
+    assertEquals(Year.fromLong(1L), Right(Year(1L)))
 
   test("the compile-time constraint agrees with the proved predicate on every year"):
     holds(Prop.forAll(anyYear)(year => Historical.compileTime.test(year) == AstronomicalYear.isHistorical(year)))

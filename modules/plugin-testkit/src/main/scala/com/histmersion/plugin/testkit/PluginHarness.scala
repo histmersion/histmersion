@@ -115,6 +115,41 @@ final class PluginHarness private (
       case Some(contribution) => guarded.gazetteer(contribution).fetch(client(contribution.plugin))
       case None               => Left(NonEmptyVector.one(TestkitProblem.NoGazetteer(id)))
 
+  def readCatalogue(id: Registry.Id, query: CatalogueQuery): CatalogueReport =
+    val beforeLog = log.size
+    val beforeRequests = requests.size
+    val report = set.catalogues.find(_.id == id) match
+      case Some(contribution) =>
+        guarded.catalogue(contribution).imported(query, client(contribution.plugin), guarded.present)
+      case None =>
+        CatalogueCall.Report(
+          Vector.empty,
+          Vector.empty,
+          Vector.empty,
+          Vector.empty,
+          Vector.empty,
+          Some(NonEmptyVector.one(TestkitProblem.NoCatalogue(id)))
+        )
+    CatalogueReport(
+      report.parts,
+      report.pages,
+      report.accepted,
+      report.refused,
+      report.leftOut,
+      report.failure,
+      log.drop(beforeLog),
+      requests.drop(beforeRequests)
+    )
+
+  def readGazetteer(id: Registry.Id): GazetteerReport =
+    val beforeLog = log.size
+    val beforeRequests = requests.size
+    val report = set.gazetteers.find(_.id == id) match
+      case Some(contribution) => guarded.gazetteer(contribution).read(client(contribution.plugin))
+      case None               =>
+        GazetteerCall.Report(Vector.empty, Vector.empty, Some(NonEmptyVector.one(TestkitProblem.NoGazetteer(id))))
+    GazetteerReport(report.accepted, report.refused, report.failure, log.drop(beforeLog), requests.drop(beforeRequests))
+
   private def client(owner: Plugin.Info.Id): ApiHttp =
     val keyring = Keyring(owner)
     keyring.settle(set)

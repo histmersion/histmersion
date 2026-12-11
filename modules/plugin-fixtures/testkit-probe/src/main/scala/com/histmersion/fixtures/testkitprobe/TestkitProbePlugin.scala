@@ -18,6 +18,7 @@ final class TestkitProbePlugin extends Plugin:
       catalogueUrl <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-url"))
       catalogueOther <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-ungranted-url"))
       gazetteerUrl <- TestkitProbePlugin.url(settings, Settings.Key("gazetteer-url"))
+      credential <- settings.credential(Settings.Key("api-key"))
       _ = context.log.info(if loud.contains(Settings.Flag(literal = true)) then Log.Line("LOUD") else Log.Line("quiet"))
       _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(entry, other, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
@@ -36,9 +37,9 @@ final class TestkitProbePlugin extends Plugin:
       )
       _ <- context.eventCatalogues.add(
         Registry.Id("probe-catalogue"),
-        CatalogueProbe(entry = catalogueUrl, other = catalogueOther, retained = context.http)
+        CatalogueProbe(entry = catalogueUrl, other = catalogueOther, credential = credential)
       )
-      _ <- context.gazetteerSources.add(Registry.Id("probe-gazetteer"), GazetteerProbe(gazetteerUrl, context.http))
+      _ <- context.gazetteerSources.add(Registry.Id("probe-gazetteer"), GazetteerProbe(gazetteerUrl, credential))
     yield ()
 
 object TestkitProbePlugin:

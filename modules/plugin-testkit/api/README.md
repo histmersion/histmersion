@@ -11,6 +11,12 @@ compile to public JVM members. It conservatively records these rather than infer
 It does not replace a Scala source compatibility check or record TASTy-only information such as opaque aliases
 and inline method bodies. Changes in the compiler's generated public surface require deliberate review too.
 
+`readCatalogue(id, query)` runs an import through the host's catalogue adapter: distinct parts, pagination with
+cycle detection, record checks, optional-value warnings and dating against the harness clock and catalogue floor.
+`readGazetteer(id)` uses the host's place checks and dataset-credit fallback. Their reports include accepted and
+refused records, page or dataset failures, and the log lines and requests made during that run. The overload taking
+an explicit catalogue part and `fetchGazetteer` remain raw guarded calls.
+
 Every `plugin-testkit/compile` reads the record again, even when compilation is cached. A missing record, addition,
 removal or signature change fails with E-TESTKITAPI and a diff. The same check runs through `test` and any downstream
 compilation of the testkit. Reader regression checks run with compilation; `plugin-testkit/testkitApiTest` also

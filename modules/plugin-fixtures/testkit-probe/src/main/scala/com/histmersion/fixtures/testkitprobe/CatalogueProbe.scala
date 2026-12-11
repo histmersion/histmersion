@@ -1,11 +1,21 @@
 package com.histmersion
 package fixtures.testkitprobe
 
-import plugin.api.{CatalogueEvent, CataloguePage, CatalogueQuery, EventCatalogue, Http, Licence, Plugin}
+import plugin.api.{
+  CatalogueEvent,
+  CataloguePage,
+  CatalogueQuery,
+  Credential,
+  EventCatalogue,
+  Http,
+  Licence,
+  Plugin,
+  Year
+}
 
 import scala.language.experimental.captureChecking
 
-final class CatalogueProbe(entry: Http.Url, other: Http.Url, retained: Http^) extends EventCatalogue:
+final class CatalogueProbe(entry: Http.Url, other: Http.Url, credential: Option[Credential]) extends EventCatalogue:
   def title: EventCatalogue.Title = EventCatalogue.Title("Crafted events")
   def licence: Licence = Licence("CC0-1.0")
   def citation: EventCatalogue.Citation = EventCatalogue.Citation("Crafted fixture")
@@ -13,19 +23,38 @@ final class CatalogueProbe(entry: Http.Url, other: Http.Url, retained: Http^) ex
   def parts(query: CatalogueQuery): Vector[EventCatalogue.ReadPart] = Vector(EventCatalogue.ReadPart("one"))
   def read(part: EventCatalogue.ReadPart, query: CatalogueQuery, http: Http^): Either[Plugin.Failure, CataloguePage] =
     val path = if part == EventCatalogue.ReadPart("ungranted") then other else entry
-    retained
-      .get(path, Vector.empty)
-      .flatMap(_ => http.get(path, Vector.empty))
-      .map(_ => CataloguePage(Vector(CatalogueProbe.event(entry)), Some(CataloguePage.Next("two"))))
+    http
+      .get(
+        path,
+        credential.toVector.map(key => Http.Header(Http.Header.Name("authorization"), Http.Header.Value.Bearer(key)))
+      )
+      .map(_ =>
+        if part == EventCatalogue.ReadPart("two") then
+          CataloguePage(
+            Vector(CatalogueProbe.event(entry, CatalogueEvent.Id("dated"), Some(Year(79)))),
+            Some(CataloguePage.Next("one"))
+          )
+        else
+          CataloguePage(
+            Vector(CatalogueProbe.event(entry), CatalogueProbe.event(entry, CatalogueEvent.Id(" "))),
+            Some(CataloguePage.Next("two"))
+          )
+      )
   override def reread(stored: CatalogueEvent): Option[CatalogueEvent] = Some(stored)
 
 object CatalogueProbe:
-  def event(url: Http.Url): CatalogueEvent = CatalogueEvent(
-    CatalogueEvent.Id("fixture"),
+  def event(
+      url: Http.Url,
+      id: CatalogueEvent.Id = CatalogueEvent.Id("fixture"),
+      central: Option[Year] = None
+  ): CatalogueEvent = CatalogueEvent(
+    id,
     CatalogueEvent.Url.of(url.plain),
     CatalogueEvent.Label("Crafted event"),
     CatalogueEvent.Kind("eruption"),
     notBefore = None,
     notAfter = None,
-    raw = Some(CatalogueEvent.Raw("{}"))
+    raw = Some(CatalogueEvent.Raw("{}")),
+    central = central,
+    plusMinus = central.map(_ => CatalogueEvent.PlusMinus(2L))
   )

@@ -76,6 +76,34 @@ final class PluginsListingSuite extends FunSuite:
       writeToString(fixture)(using JsonCodec.jsonValueCodec)
     )
 
+  test("the plugins MCP tool executes the listing and includes both contribution kinds"):
+    val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
+    val composition = TestComposition(
+      "histmersion.server.port = 8000",
+      Vector(loopback),
+      TestComposition.owner,
+      plugins = Live.fixed(set)
+    ).composition
+    val body = Scope.supervised {
+      val binding = summon[Scope].lending(
+        NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList).start()
+      )
+      val backend = DefaultSyncBackend()
+      try
+        val response = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/mcp")
+          .header("Content-Type", "application/json")
+          .header("Accept", "application/json, text/event-stream")
+          .body("""{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"plugins","arguments":{}}}""")
+          .send(backend)
+        assertEquals(response.code.code, 200)
+        response.body.fold(identity, identity)
+      finally backend.close()
+    }
+    assert(body.contains("event-catalogue:fixture-events"), body)
+    assert(body.contains("gazetteer-source:fixture-places"), body)
+    assert(!body.contains("\"isError\":true"), body)
+
 object PluginsListingSuite:
   final class Events extends EventCatalogue:
     def title: EventCatalogue.Title = EventCatalogue.Title("Crafted")
