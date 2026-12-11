@@ -635,7 +635,7 @@ import scala.jdk.CollectionConverters.*
                               listLimit = listLimit,
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               events = eventComponents.current.service,
-                              eventsLimits = eventComponents.current.limits(listLimit.current),
+                              eventsLimits = eventComponents.current.limits,
                               liveEvents = Some(eventComponents),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,

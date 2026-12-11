@@ -1,5 +1,14 @@
 # Configuration
 
+Event lists and research leads use `histmersion.limits.search` as their default page size.
+Correction lists use `histmersion.events.corrections-limit` (50 by default), overridden by
+`HISTMERSION_EVENTS_CORRECTIONS_LIMIT`. All three respect `histmersion.limits.max-page`.
+These settings apply after configuration reload; `histmersion.personal.list-limit` controls
+personal lists independently.
+MCP event pages include continuation hints and offer a full-set request up to
+`histmersion.events.full-set-max` (500 by default, `HISTMERSION_EVENTS_FULL_SET_MAX`).
+This hint setting also applies after reload.
+
 On the `next` server, `histmersion.data.credits` is the ordered list returned by
 `histmersion data credits`, `GET /api/data/credits` and MCP `data_credits`. Each entry has
 `name`, `used-for`, `licence`, nullable `licence-url`, `credit`, `url` and Boolean `on-map`.

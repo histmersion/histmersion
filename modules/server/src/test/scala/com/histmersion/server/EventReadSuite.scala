@@ -5,6 +5,7 @@ import config.catalogue.EventsConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
 import domain.catalogue.events.{Event, EventService, GeometryCodec}
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.kernel.creator.Creator
 import domain.kernel.database.Transactor
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
@@ -54,7 +55,14 @@ final class EventReadSuite extends FunSuite:
     catalogue = None,
     wikidata = None,
     geometry = Some(Event.Geometry("""{"type":"Point","coordinates":[25.4,36.4]}""")),
-    creator = None,
+    creator = Some(
+      Creator.Automated(
+        Creator.Part.Unrecorded,
+        Creator.Part.Unrecorded,
+        Creator.Part.Known(Creator.Agent.Code),
+        Creator.Part.Unrecorded
+      )
+    ),
     createdAt = None
   )
 
@@ -214,10 +222,10 @@ final class EventReadSuite extends FunSuite:
         else if event.id == Event.Id("review_war") then Some("POLYGON ((25 36,25.5 36.001,26 36,26 37,25 37,25 36))")
         else None
         val _ =
-          sql"""INSERT INTO events (id, label, kind, not_before, not_after, historicity, scale, central, plus_minus, dating_method, geom, creator)
+          sql"""INSERT INTO events (id, label, kind, not_before, not_after, historicity, scale, central, plus_minus, dating_method, geom, creator, created_at)
           VALUES (${event.id}, ${event.label}, ${event.kind}, ${event.timeSpan.notBefore}, ${event.timeSpan.notAfter},
             ${event.historicity}, ${event.scale}, ${event.central}, ${event.plusMinus}, ${event.datingMethod}, ST_GeomFromText($geometry, 4326),
-            '{"kind":"unattributed","surface":"rest"}')""".update.written
+            '{"kind":"automated","agent":{"kind":"code"}}', NULL)""".update.written
       }
       val _ = sql"""INSERT INTO sources (citekey, title, tags, creator) VALUES
         ('review_a', 'Review source', '{oracle}', '{"kind":"unattributed","surface":"rest"}'),
@@ -342,6 +350,10 @@ final class EventReadSuite extends FunSuite:
             assert(ids(get("/api/events?from=-1700&to=-1200"), "events", "id").contains("review_undated"))
             assert(ids(get("/api/events/leads?from=-1700&to=-1200"), "leads", "eventId").contains("review_undated"))
             val entry = get("/api/events/review_eruption")
+            assertEquals(text(field(field(field(entry, "creator"), "agent"), "kind")), "code")
+            val markdown = tool("event", Json.obj("id" -> Json.fromString("review_eruption")))
+            assert(markdown.contains("_Created by code_"), markdown)
+            assert(!markdown.contains("at ?"), markdown)
             assertEquals(ids(entry, "corrections", "status"), Vector("conflict", "active", "agreed"))
             assertEquals(array(field(entry, "findings")).size, 2)
             val sources = array(field(get("/api/events/review_fire"), "sources"))
@@ -375,10 +387,20 @@ final class EventReadSuite extends FunSuite:
               assert(array(field(report, "rebuilt")).map(text).contains("catalogue.events"), reloadBody)
             reloadConfig("histmersion.events.links.near-findings = 1")
             assertEquals(array(field(get("/api/events/review_eruption"), "findings")).size, 1)
+            reloadConfig("histmersion.limits.search = 2")
+            assertEquals(array(field(get("/api/events"), "events")).size, 2)
+            assertEquals(array(field(get("/api/events/leads"), "leads")).size, 2)
+            assertEquals(array(field(get("/api/events/corrections"), "corrections")).size, 2)
+            assertEquals(array(field(get("/api/events?limit=2147483647"), "events")).size, 6)
+            assert(tool("events", Json.obj()).contains("_showing 1–2 of 6 — next: offset=2 — full set: limit=6_"))
+            assert(
+              tool("events", Json.obj("offset" -> Json.fromInt(7))).contains("_offset=7 is past the end: there are 6_")
+            )
             val changed = """histmersion {
-              events { links { km = 1, years = 0, near-findings = 1 }, leads { km = 1, years = 0 }, catalogues = [] }
+              events { links { km = 1, years = 0, near-findings = 1 }, leads { km = 1, years = 0 }, catalogues = [], corrections-limit = 1, full-set-max = 1 }
               ui.events { map-limit = 1, outline-tolerance-deg = 1 }
-              personal.list-limit = 1
+              limits { search = 1, max-page = 2 }
+              personal.list-limit = 3
             }"""
             reloadConfig(changed)
             assertEquals(array(field(get("/api/events/review_eruption"), "findings")).size, 0)
@@ -387,6 +409,11 @@ final class EventReadSuite extends FunSuite:
             assertEquals(writeToString(field(lead, "findingsNear")), "0")
             assertEquals(array(get("/api/events/catalogues")), Vector.empty)
             assertEquals(array(field(get("/api/events"), "events")).size, 1)
+            assertEquals(array(field(get("/api/events?limit=2147483647"), "events")).size, 2)
+            assertEquals(array(field(get("/api/events/leads?limit=2147483647"), "leads")).size, 2)
+            assertEquals(array(field(get("/api/events/corrections"), "corrections")).size, 1)
+            assertEquals(array(field(get("/api/events/corrections?limit=2147483647"), "corrections")).size, 2)
+            assert(!tool("events", Json.obj()).contains("full set:"))
             assertEquals(array(field(get("/api/events/geo"), "events")).size, 1)
             val afterOutline =
               array(field(get("/api/events/geo?title=Zzmarch"), "events")).headOption.map(row => field(row, "outline"))

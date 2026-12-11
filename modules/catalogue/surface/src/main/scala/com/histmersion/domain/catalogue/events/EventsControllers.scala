@@ -3,6 +3,8 @@ package domain.catalogue.events
 
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.catalogue.places.Place as WirePlace
+import api.kernel.Markdown
+import api.kernel.creator.Creation
 import api.kernel.time.Year as WireYear
 import domain.catalogue.places.{Place, PlaceScopeService}
 import domain.kernel.creator.Creator
@@ -24,6 +26,13 @@ final class EventsControllers(
 ):
   import EventsControllers.*
 
+  def markdown[I, O](operation: EventsOperations[I, O], input: I, answer: O): Markdown = operation match
+    case EventsOperations.Events =>
+      answer.markdownList(Some(WireEvent.Page.FullSetMax.lift.carried(limits.fullSetMax)))
+    case EventsOperations.Geo | EventsOperations.Show | EventsOperations.Corrections | EventsOperations.Catalogues |
+        EventsOperations.Leads =>
+      EventsOperations.markdown(operation, input, answer)
+
   private def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =
     val (q, tags, places, from, to, limit, offset, title, text, kind, historicity, placeId, tier, context, area) =
       input
@@ -39,7 +48,7 @@ final class EventsControllers(
             from = fromYear,
             to = toYear,
             title = title.map(t => Event.Query.Filter.Title.lifted(t.shown)),
-            limit = Some(Event.Query.Filter.Limit.lifted(page(limits, limit.map(l => l.shown.toInt)))),
+            limit = Some(Event.Query.Filter.Limit.lifted(page(limits, limit.map(l => l.shown.toInt), limits.pageSize))),
             offset = Some(Event.Query.Filter.Offset.lifted(offset.map(o => o.shown.toInt).getOrElse(0)))
           ),
           text = text.map(t => Event.Query.Text.lifted(t.shown)),
@@ -111,7 +120,7 @@ final class EventsControllers(
       found <- events.corrections(
         status = parsed,
         event = event.map(e => Event.Id.lift.carried(e)),
-        limit = EventService.Limit.lifted(page(limits, limit.map(l => l.shown.toInt))),
+        limit = EventService.Limit.lifted(page(limits, limit.map(l => l.shown.toInt), limits.correctionsPageSize)),
         offset = EventService.Offset.counted(offset.map(o => o.shown.toInt).getOrElse(0))
       )
     yield wireCorrectionPage(found)
@@ -128,7 +137,7 @@ final class EventsControllers(
         asked,
         km = EventService.Tolerance.Km.lift.carried(limits.leadsKm),
         years = EventService.Tolerance.Years.lift.carried(limits.leadsYears),
-        limit = asked.filter.limit.fold(EventService.Limit.lifted(page(limits, None)))(value =>
+        limit = asked.filter.limit.fold(EventService.Limit.lifted(page(limits, None, limits.pageSize)))(value =>
           EventService.Limit.lift.carried(value)
         ),
         offset =
@@ -139,6 +148,9 @@ final class EventsControllers(
 object EventsControllers:
   final case class Limits(
       pageSize: Limits.PageSize,
+      correctionsPageSize: Limits.PageSize,
+      maxPage: Limits.MaxPage,
+      fullSetMax: Limits.FullSetMax,
       mapLimit: Limits.MapLimit,
       outlineTolerance: Limits.OutlineTolerance,
       leadsKm: Limits.LeadsKm,
@@ -149,6 +161,13 @@ object EventsControllers:
     type PageSize = PageSize.T
     object PageSize extends Newtype[Int, Pure]:
       private[events] def rawOf(value: PageSize): Int = unwrap(value)
+
+    type MaxPage = MaxPage.T
+    object MaxPage extends Newtype[Int, Pure]:
+      private[events] def rawOf(value: MaxPage): Int = unwrap(value)
+
+    type FullSetMax = FullSetMax.T
+    object FullSetMax extends Newtype[Int, Pure]
 
     type MapLimit = MapLimit.T
     object MapLimit extends Newtype[Int, Pure]
@@ -163,8 +182,11 @@ object EventsControllers:
     type LeadsYears = LeadsYears.T
     object LeadsYears extends Newtype[Long, Pure]
 
-  private def page(limits: Limits, asked: Option[Int]): Int =
-    asked.filter(_ > 0).getOrElse(Limits.PageSize.rawOf(limits.pageSize).max(1))
+  private def page(limits: Limits, asked: Option[Int], defaultSize: Limits.PageSize): Int =
+    asked
+      .filter(_ > 0)
+      .getOrElse(Limits.PageSize.rawOf(defaultSize).max(1))
+      .min(Limits.MaxPage.rawOf(limits.maxPage).max(1))
 
   private def yearOf(value: Option[WireYear]): Either[Problems, Option[Year]] =
     value match
@@ -280,9 +302,18 @@ object EventsControllers:
         case Event.Candidate.Status.Confirmed => WireEvent.CandidateStatus("confirmed")
         case Event.Candidate.Status.Rejected  => WireEvent.CandidateStatus("rejected"),
       findings = c.findings.map(WireEvent.Finding.lift.carried(_)),
-      passages = c.passages.map(WireEvent.Passage.lift.carried(_)),
+      passages = c.passages.map(wirePassage),
       reasons = c.reasons.map(WireEvent.Reason.lift.carried(_)),
       title = c.title.map(WireEvent.CandidateTitle.lift.carried(_))
+    )
+
+  private def wirePassage(passage: Event.Candidate.Passage): WireEvent.Passage =
+    WireEvent.Passage(
+      name = WireEvent.Passage.Name.lift.carried(passage.name),
+      quote = WireEvent.Passage.Quote.lift.carried(passage.quote),
+      start = WireEvent.Passage.Start.lift.carried(passage.start),
+      end = WireEvent.Passage.End.lift.carried(passage.end),
+      context = WireEvent.Passage.Context.lift.carried(passage.context)
     )
 
   def wireCorrection(c: Event.Correction): WireEvent.Correction =
@@ -410,11 +441,11 @@ object EventsControllers:
       createdAt = e.createdAt.map(WireEvent.CreatedAt.lift.carried(_))
     )
 
-  private def wireCreator(creator: Creator): WirePlace.Creator =
+  private def wireCreator(creator: Creator): Creation =
     creator match
       case Creator.Unattributed(surface) =>
-        WirePlace.Creator(
-          kind = WirePlace.CreatorKind("unattributed"),
+        Creation(
+          kind = Creation.Kind.Unattributed,
           surface = Some(wireSurface(surface)),
           plugin = None,
           workflow = None,
@@ -422,8 +453,8 @@ object EventsControllers:
           job = None
         )
       case Creator.Manual(surface) =>
-        WirePlace.Creator(
-          kind = WirePlace.CreatorKind("manual"),
+        Creation(
+          kind = Creation.Kind.Manual,
           surface = wireSurfacePart(surface),
           plugin = None,
           workflow = None,
@@ -431,52 +462,65 @@ object EventsControllers:
           job = None
         )
       case Creator.Automated(plugin, workflow, agent, surface) =>
-        WirePlace.Creator(
-          kind = WirePlace.CreatorKind("automated"),
+        Creation(
+          kind = Creation.Kind.Automated,
           surface = wireSurfacePart(surface),
-          plugin = wirePart(plugin),
-          workflow = wirePart(workflow),
+          plugin = known(plugin).map(Creation.Plugin.lift.carried(_)),
+          workflow = known(workflow).map(Creation.Workflow.lift.carried(_)),
           agent = wireAgentPart(agent),
           job = None
         )
       case Creator.Unknown(job) =>
-        WirePlace.Creator(
-          kind = WirePlace.CreatorKind("unknown"),
+        Creation(
+          kind = Creation.Kind.Unknown,
           surface = None,
           plugin = None,
           workflow = None,
           agent = None,
-          job = job.map(part => WirePlace.CreatorPart.lift.carried(part))
+          job = job.map(part => Creation.Job.lift.carried(part))
         )
 
-  private def wireSurface(surface: Creator.Surface): WirePlace.CreatorSurface =
+  private def wireSurface(surface: Creator.Surface): Creation.Surface =
     surface match
-      case Creator.Surface.Rest     => WirePlace.CreatorSurface("rest")
-      case Creator.Surface.Mcp      => WirePlace.CreatorSurface("mcp")
-      case Creator.Surface.Cli      => WirePlace.CreatorSurface("cli")
-      case Creator.Surface.Web      => WirePlace.CreatorSurface("web")
-      case Creator.Surface.Internal => WirePlace.CreatorSurface("internal")
+      case Creator.Surface.Rest     => Creation.Surface.Rest
+      case Creator.Surface.Mcp      => Creation.Surface.Mcp
+      case Creator.Surface.Cli      => Creation.Surface.Cli
+      case Creator.Surface.Web      => Creation.Surface.Web
+      case Creator.Surface.Internal => Creation.Surface.Internal
 
-  private def wireSurfacePart(part: Creator.Part[Creator.Surface]): Option[WirePlace.CreatorSurface] =
+  private def wireSurfacePart(part: Creator.Part[Creator.Surface]): Option[Creation.Surface] =
     part match
       case Creator.Part.Known(surface) => Some(wireSurface(surface))
       case Creator.Part.Unrecorded     => None
 
-  private def wirePart[A](part: Creator.Part[A])(using
-      lift: Newtype.Lift[A, String, ?]
-  ): Option[WirePlace.CreatorPart] =
+  private def known[A](part: Creator.Part[A]): Option[A] =
     part match
-      case Creator.Part.Known(name) => Some(WirePlace.CreatorPart.lift.carried(name))
+      case Creator.Part.Known(name) => Some(name)
       case Creator.Part.Unrecorded  => None
 
-  private def wireAgentPart(part: Creator.Part[Creator.Agent]): Option[WirePlace.CreatorPart] =
+  private def wireAgentPart(part: Creator.Part[Creator.Agent]): Option[Creation.Agent] =
     part match
       case Creator.Part.Known(agent) =>
         agent match
-          case Creator.Agent.Model(definition, _, _)     => Some(WirePlace.CreatorPart.lift.carried(definition))
-          case Creator.Agent.RunModels(Some(definition)) => Some(WirePlace.CreatorPart.lift.carried(definition))
-          case Creator.Agent.RunModels(None)             => Some(WirePlace.CreatorPart("run-models"))
-          case Creator.Agent.Code                        => Some(WirePlace.CreatorPart("code"))
+          case Creator.Agent.Model(definition, provider, model) =>
+            Some(
+              Creation.Agent(
+                Creation.Agent.Runner.Model,
+                Some(Creation.Definition.lift.carried(definition)),
+                Some(Creation.Provider.lift.carried(provider)),
+                Some(Creation.Model.lift.carried(model))
+              )
+            )
+          case Creator.Agent.RunModels(definition) =>
+            Some(
+              Creation.Agent(
+                Creation.Agent.Runner.Model,
+                definition.map(Creation.Definition.lift.carried(_)),
+                None,
+                None
+              )
+            )
+          case Creator.Agent.Code => Some(Creation.Agent(Creation.Agent.Runner.Code, None, None, None))
       case Creator.Part.Unrecorded => None
 
   private def statusWire(status: Event.Correction.Status): WireEvent.StatusValue =

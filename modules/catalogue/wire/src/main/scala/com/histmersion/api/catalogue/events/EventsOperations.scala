@@ -76,7 +76,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     Vector(events, geo, corrections, catalogues, leads, show)
 
   def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O): Markdown = declared match
-    case Events => answer.markdownList
+    case Events => answer.markdownList()
     case Show   => answer.markdown
     case Geo    =>
       Markdown.lines(

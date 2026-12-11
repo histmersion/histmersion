@@ -58,6 +58,9 @@ final class EventsControllersSuite extends FunSuite:
       placeScope = PlaceScopeService.InMemory(state),
       limits = EventsControllers.Limits(
         pageSize = EventsControllers.Limits.PageSize(50),
+        correctionsPageSize = EventsControllers.Limits.PageSize(50),
+        maxPage = EventsControllers.Limits.MaxPage(500),
+        fullSetMax = EventsControllers.Limits.FullSetMax(500),
         mapLimit = EventsControllers.Limits.MapLimit(50),
         outlineTolerance = EventsControllers.Limits.OutlineTolerance(0.01),
         leadsKm = EventsControllers.Limits.LeadsKm(300.0),

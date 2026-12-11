@@ -4,6 +4,7 @@ package api.catalogue.events
 import api.catalogue.places.Place
 import api.kernel.Markdown
 import api.kernel.WireConfig.given
+import api.kernel.creator.Creation
 import api.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -12,8 +13,6 @@ import kernel.boundary.text.Show.shown
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
-
-import java.util.Locale
 
 object Event:
   type Id = Id.T
@@ -149,8 +148,26 @@ object Event:
   type Reason = Reason.T
   object Reason extends Newtype[String, Pure]
 
-  type Passage = Passage.T
-  object Passage extends Newtype[String, Pure]
+  final case class Passage(
+      name: Passage.Name,
+      quote: Passage.Quote,
+      start: Passage.Start,
+      end: Passage.End,
+      context: Passage.Context
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Passage:
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
+    type Quote = Quote.T
+    object Quote extends Newtype[String, Pure]
+    type Start = Start.T
+    object Start extends Newtype[Long, Pure]
+    type End = End.T
+    object End extends Newtype[Long, Pure]
+    type Context = Context.T
+    object Context extends Newtype[String, Pure]
 
   type CandidateTitle = CandidateTitle.T
   object CandidateTitle extends Newtype[String, Pure]
@@ -308,7 +325,7 @@ object Event:
       e.central match
         case Some(central) =>
           val number = central.shown.toLong
-          val date = if number < 0 then s"${-number} BCE" else s"$number CE"
+          val date = if number < 0 then s"${-number} BCE" else if number == 0 then "1 BCE" else s"$number CE"
           Some(
             date + e.plusMinus.filter(_.shown.toLong > 0).fold("")(pm => s" ± ${pm.shown}") + method.fold("")(m =>
               s" ($m)"
@@ -325,6 +342,10 @@ object Event:
         KindlingsSchema
 
   object Page:
+    type FullSetMax = FullSetMax.T
+    object FullSetMax extends Newtype[Int, Pure]:
+      private[events] def rawOf(value: FullSetMax): Int = unwrap(value)
+
     type Total = Total.T
     object Total extends Newtype[Int, Pure]:
       private[events] def rawOf(value: Total): Int = unwrap(value)
@@ -333,13 +354,24 @@ object Event:
       private[events] def rawOf(value: Offset): Int = unwrap(value)
 
     extension (page: Page)
-      def markdownList: Markdown =
-        if page.events.isEmpty then Markdown("_No matching events._")
+      def markdownList(fullSetMax: Option[FullSetMax] = None): Markdown =
+        val offset = Page.Offset.rawOf(page.offset)
+        val total = Page.Total.rawOf(page.total)
+        if page.events.isEmpty then
+          val past = if offset == 0 then "" else s"\n\n_offset=$offset is past the end: there are ${total}_"
+          Markdown.lines(Vector(s"_No matching events._$past"))
         else
+          val all = offset == 0 && page.events.size >= total
           val header =
-            if Page.Offset.rawOf(page.offset) == 0 && page.next.isEmpty then s"### ${page.events.size} event(s)"
-            else s"### ${page.events.size} of ${Page.Total.rawOf(page.total)} event(s)"
-          Markdown.lines(Vector(header, "") ++ page.events.map(Summary.eventLine(_)))
+            if all then s"### ${page.events.size} event(s)" else s"### ${page.events.size} of $total event(s)"
+          val footer = if all then Vector.empty
+          else
+            val next = page.next.fold("")(value => s" — next: offset=${Page.Offset.rawOf(value)}")
+            val full = fullSetMax
+              .filter(maximum => total <= FullSetMax.rawOf(maximum))
+              .fold("")(_ => s" — full set: limit=$total")
+            Vector("", s"_showing ${offset.toLong + 1}–${offset.toLong + page.events.size} of $total$next$full" + "_")
+          Markdown.lines(Vector(header, "") ++ page.events.map(Summary.eventLine(_)) ++ footer)
 
   final case class Dating(
       eventId: Id,
@@ -574,7 +606,7 @@ object Event:
       candidates: Vector[Candidate],
       leads: Vector[Lead],
       corrections: Vector[Correction],
-      creator: Option[Place.Creator],
+      creator: Option[Creation],
       createdAt: Option[CreatedAt]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
@@ -605,9 +637,7 @@ object Event:
         }).mkString(" · ") match
           case ""     => ""
           case dating => s"  \n**Dating:** $dating"
-        val creatorLine = entry.creator.toList.flatMap(c =>
-          Vector(s"_Created by ${creatorText(c)} at ${entry.createdAt.fold("?")(_.shown)}_")
-        )
+        val creatorLine = entry.creator.toList.flatMap(c => Vector(s"_${c.line(entry.createdAt.map(_.shown))}_"))
         val geom = entry.geometry.fold("")(g => s"  \n**Geometry:** ${g.shown.take(40).takeWhile(_ != ',')}… (GeoJSON)")
         val parent = entry.parent.fold("")(p => s"\n\n**Part of:** ${p.label.shown} `${p.id.shown}`")
         val children =
@@ -716,25 +746,3 @@ object Event:
               .mkString + wd + geom + parent + children + datings + edges + parts + corrections + tier + names + cat + srcs + arts + near + cands + leads
           )
         )
-
-    private def creatorText(c: Place.Creator): String =
-      val who = c.kind.shown.toLowerCase(Locale.ROOT) match
-        case "manual"       => "a person"
-        case "unattributed" => "an unnamed caller"
-        case "automated"    =>
-          val agent = c.agent.fold("an automated caller")(_.shown)
-          val workflow = c.workflow.fold("")(w => s" in workflow ${w.shown}")
-          val plugin = c.plugin.fold("")(p => s" of ${p.shown}")
-          agent + workflow + plugin
-        case _ => "someone not recorded"
-      val surface = c.surface.fold("")(s =>
-        s" via ${s.shown.toLowerCase(Locale.ROOT) match
-            case "rest"     => "the REST API"
-            case "cli"      => "the CLI"
-            case "mcp"      => "MCP"
-            case "web"      => "the web UI"
-            case "internal" => "the server itself"
-            case other      => other
-          }"
-      )
-      who + surface

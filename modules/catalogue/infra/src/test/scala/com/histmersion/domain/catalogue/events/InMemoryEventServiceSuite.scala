@@ -23,6 +23,9 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
 
   protected def withRelations[A](use: EventService => A): A = use(seeded(relationState))
 
+  protected def withLiteral[A](use: EventService => A): A =
+    use(seeded(seededState.modify(_.events).using(_.updated(literal.id, literal))))
+
   protected def withUndated[A](use: EventService => A): A =
     use(seeded(seededState.modify(_.events).using(_.updated(undated.id, undated))))
 

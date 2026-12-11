@@ -2,11 +2,11 @@ package com.histmersion
 package server
 
 import config.catalogue.EventsConfig
+import config.library.LibraryConfig
 import config.settings.{Layers, Ui}
 import domain.catalogue.events.{EventsControllers, EventService, PostgresEventRepository}
 import domain.catalogue.places.PlaceScopeService
 import domain.kernel.database.Transactor
-import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.search.PostgresEventSourceFilter
 import util.http.Http
@@ -16,13 +16,16 @@ import util.settings.Setting
 
 import hearth.kindlings.sconfigderivation.ConfigReader
 
-final case class EventComponents(service: EventService, settings: EventsConfig, map: Ui.Events):
-  def controllers(scope: PlaceScopeService, pageSize: Paging.Size): EventsControllers =
-    EventsControllers(service, scope, limits(pageSize))
+final case class EventComponents(service: EventService, settings: EventsConfig, map: Ui.Events, paging: LibraryConfig):
+  def controllers(scope: PlaceScopeService): EventsControllers =
+    EventsControllers(service, scope, limits)
 
-  def limits(pageSize: Paging.Size): EventsControllers.Limits =
+  def limits: EventsControllers.Limits =
     EventsControllers.Limits(
-      pageSize = EventsControllers.Limits.PageSize.lift.carried(pageSize),
+      pageSize = EventsControllers.Limits.PageSize.lift.carried(paging.search),
+      correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(settings.correctionsLimit),
+      maxPage = EventsControllers.Limits.MaxPage.lift.carried(paging.maxPage),
+      fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(settings.fullSetMax),
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(map.mapLimit),
       outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(map.outlineToleranceDeg),
       leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(settings.leads.km),
@@ -37,7 +40,7 @@ object EventComponents:
       .node[EventComponents](
         Plan.Name("catalogue.events"),
         Vector.empty,
-        Vector(Plan.Key("histmersion.events"), Plan.Key("histmersion.ui.events"))
+        Vector(Plan.Key("histmersion.events"), Plan.Key("histmersion.ui.events"), Plan.Key("histmersion.limits"))
       ) { building =>
         for
           events <- EventsConfig
@@ -48,7 +51,11 @@ object EventComponents:
             .from(building.config.resolved.getValue("histmersion.ui.events"))
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.ui.events"))))
-        yield EventComponents(service(events), events, map)
+          paging <- LibraryConfig
+            .settings(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.limits"))))
+        yield EventComponents(service(events), events, map, paging)
       }(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

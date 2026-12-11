@@ -300,13 +300,17 @@ final class Composition(
   private lazy val eventControllers: Live[EventsControllers] =
     val running = liveEvents
     val scope = placeScope
-    val pageSize = listLimit
     val fixed = EventsControllers(events, scope, eventsLimits)
     new Live[EventsControllers]:
       def current: EventsControllers = running match
-        case Some(live) => live.current.controllers(scope, pageSize.current)
+        case Some(live) => live.current.controllers(scope)
         case None       => fixed
   def eventsControllers: EventsControllers = eventControllers.current
+  private lazy val eventRendering: Tool.Rendering[EventsOperations] =
+    val controllers = eventControllers
+    new Tool.Rendering[EventsOperations]:
+      def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O) =
+        Some(controllers.current.markdown(declared, asked, answer))
   lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
@@ -422,7 +426,7 @@ final class Composition(
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
-      registry.tools[EventsOperations](EventsOperations, Tool.Rendering.of(EventsOperations)) ++
+      registry.tools[EventsOperations](EventsOperations, eventRendering) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++

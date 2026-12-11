@@ -45,7 +45,7 @@ final class PostgresEventRepository(
     val periodTitle = List.newBuilder[Frag]
     periodClause(query).foreach(periodTitle += _)
     query.filter.title.foreach(t =>
-      periodTitle += sql"e.label ILIKE ${contains(Event.Query.Filter.Title.rawOf(t))} ESCAPE '\'"
+      periodTitle += sql"e.label ILIKE ${contains(Event.Query.Filter.Title.rawOf(t))} ESCAPE '\\'"
     )
     val inPeriod = periodTitle.result()
     keys match
@@ -65,7 +65,7 @@ final class PostgresEventRepository(
     }
     query.text.foreach { t =>
       val c = contains(Event.Query.Text.rawOf(t))
-      ps += sql"(e.label ILIKE $c ESCAPE '\' OR e.description ILIKE $c ESCAPE '\')"
+      ps += sql"(e.label ILIKE $c ESCAPE '\\' OR e.description ILIKE $c ESCAPE '\\')"
     }
     EventTaxonomy.condition(query.kind).foreach { cond =>
       if EventTaxonomy.Condition.Negated.rawOf(cond.negate) then ps += sql"NOT (e.kind = ANY(${cond.kinds}::text[]))"
@@ -397,8 +397,13 @@ final class PostgresEventRepository(
           .query[(String, String)]
           .rows
       passages <-
-        sql"SELECT c.citekey, p::text FROM event_link_candidates c, jsonb_array_elements(c.passages) p WHERE c.event_id = $id AND c.status = 'proposed'"
-          .query[(String, String)]
+        sql"SELECT c.citekey, p->>'name', p->>'quote', (p->>'start')::bigint, (p->>'end')::bigint, p->>'context' FROM event_link_candidates c, jsonb_array_elements(c.passages) p WHERE c.event_id = $id AND c.status = 'proposed'"
+          .query[
+            (
+                (Event.Citekey, Event.Candidate.Passage.Name, Event.Candidate.Passage.Quote),
+                (Event.Candidate.Passage.Start, Event.Candidate.Passage.End, Event.Candidate.Passage.Context)
+            )
+          ]
           .rows
       reasons <-
         sql"SELECT c.citekey, r FROM event_link_candidates c, unnest(c.reasons) r WHERE c.event_id = $id AND c.status = 'proposed'"
@@ -406,7 +411,9 @@ final class PostgresEventRepository(
           .rows
     yield
       val findingsBy = findings.groupMap(_._1)(_._2)
-      val passagesBy = passages.groupMap(_._1)(_._2)
+      val passagesBy = passages.groupMap(_._1._1) { case ((_, name, quote), (start, end, context)) =>
+        Event.Candidate.Passage(name = name, quote = quote, start = start, end = end, context = context)
+      }
       val reasonsBy = reasons.groupMap(_._1)(_._2)
       rows.map { case ((eventId, citekey, score, _), title) =>
         val key = Event.Citekey.rawOf(citekey)
@@ -416,7 +423,7 @@ final class PostgresEventRepository(
           score = Event.Candidate.Score.lifted(score),
           status = Event.Candidate.Status.Proposed,
           findings = findingsBy.getOrElse(key, Vector.empty).map(Event.Candidate.Finding.lifted(_)),
-          passages = passagesBy.getOrElse(key, Vector.empty).map(Event.Candidate.Passage.lifted(_)),
+          passages = passagesBy.getOrElse(citekey, Vector.empty),
           reasons = reasonsBy.getOrElse(key, Vector.empty).map(Event.Candidate.Reason.lifted(_)),
           title = title.map(Event.Candidate.Title.lifted(_))
         )

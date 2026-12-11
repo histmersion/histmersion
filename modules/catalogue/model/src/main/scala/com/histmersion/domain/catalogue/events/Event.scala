@@ -111,6 +111,10 @@ object Event:
     private[catalogue] def lifted(raw: Long): Central = carry(raw)
     private[catalogue] def rawOf(value: Central): Long = unwrap(value)
 
+    private[catalogue] def yearText(value: Central): String =
+      val year = unwrap(value)
+      if year < 0 then s"${-year} BCE" else if year == 0 then "1 BCE" else s"$year CE"
+
   type PlusMinus = PlusMinus.T
   object PlusMinus extends Newtype[Long, Pure]:
     private[catalogue] def lifted(raw: Long): PlusMinus = carry(raw)
@@ -487,10 +491,25 @@ object Event:
       private[catalogue] def lifted(raw: String): Finding = carry(raw)
       private[catalogue] def rawOf(value: Finding): String = unwrap(value)
 
-    type Passage = Passage.T
-    object Passage extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Passage = carry(raw)
-      private[catalogue] def rawOf(value: Passage): String = unwrap(value)
+    final case class Passage(
+        name: Passage.Name,
+        quote: Passage.Quote,
+        start: Passage.Start,
+        end: Passage.End,
+        context: Passage.Context
+    )
+
+    object Passage:
+      type Name = Name.T
+      object Name extends Newtype[String, Pure]
+      type Quote = Quote.T
+      object Quote extends Newtype[String, Pure]
+      type Start = Start.T
+      object Start extends Newtype[Long, Pure]
+      type End = End.T
+      object End extends Newtype[Long, Pure]
+      type Context = Context.T
+      object Context extends Newtype[String, Pure]
 
     type Reason = Reason.T
     object Reason extends Newtype[String, Pure]:

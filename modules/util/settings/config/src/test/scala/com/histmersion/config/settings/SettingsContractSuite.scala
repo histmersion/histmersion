@@ -20,6 +20,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
     "histmersion.ui.doi-resolver",
+    "histmersion.events.corrections-limit",
+    "histmersion.events.full-set-max",
     "histmersion.events.catalogues",
     "histmersion.acquire.landing.max-head-bytes",
     "histmersion.acquire.download.max-bytes",
