@@ -19,7 +19,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import operations.registry.{Answers, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
-import util.database.DatabaseProblem
+import util.database.{DatabaseProblem, Statement}
 import util.jobs.{Job, JobsAnswers}
 import util.runtime.Graph
 import util.settings.{Access, Restarter, Setting, Write}
@@ -72,6 +72,7 @@ final class ServerAnswers extends Answers:
     case stored: Originals.Problem                 => IngestWording.original(stored)
     case request: IngestControllers.Problem        => IngestWording.request(request)
     case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
+    case statement: Statement.Problem              => ServerAnswers.statement(statement)
     case DatabaseProblem.Unreadable(table, column) =>
       ServerAnswers.entry(
         WireProblem.Group("database"),
@@ -295,6 +296,14 @@ object ServerAnswers:
             "the pattern ran longer over the source than the setting histmersion.limits.passages.regex-timeout-ms allows"
           )
         )
+
+  private def statement(problem: Statement.Problem): WireProblem =
+    val problemCase = problem match
+      case Statement.Problem.Empty       => WireProblem.Case("Empty")
+      case Statement.Problem.Several(_)  => WireProblem.Case("Several")
+      case Statement.Problem.Controls(_) => WireProblem.Case("Controls")
+      case Statement.Problem.Failed(_)   => WireProblem.Case("Failed")
+    entry(WireProblem.Group("query"), problemCase, WireProblem.Text.lift.carried(problem.sentence))
 
   private def library(problem: LibraryControllers.Problem): WireProblem = problem match
     case LibraryControllers.Problem.Malformed(_) =>

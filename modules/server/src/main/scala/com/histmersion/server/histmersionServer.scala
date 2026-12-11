@@ -29,6 +29,7 @@ import domain.catalogue.places.{
   PostgresPlaceSourceReferrer,
   Referrers
 }
+import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -46,6 +47,8 @@ import domain.library.citations.{Articles, CitationService, PostgresEdgeReposito
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
+import domain.library.query.QueryService
+import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{
@@ -184,6 +187,7 @@ import scala.jdk.CollectionConverters.*
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
       ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
       ocr <- OcrConfig.settings(layers.resolved).left.map(_.toString)
       fallbackSpool <- ConfigReader[Root]
@@ -253,481 +257,519 @@ import scala.jdk.CollectionConverters.*
             )
             ServerExit.Failed
           case Right((schema, origin, owners, sources, articles)) =>
-            val held = summon[Database.Held]
-            Http.open(client) {
-              val hot =
-                for
-                  listLimit <- Composition.listLimit(graph)
-                  noteLength <- Composition.noteLength(graph)
-                  mcpLimits <- Composition.mcpLimits(graph)
-                  storageLimits <- Composition.storageLimits(graph)
-                  plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
-                  coreLimits <- CoreBudgetBoot.limits(graph)
-                  verdicts <- Composition.verdictSettings(graph)
-                  candidateLimits <- Composition.candidateLimits(graph)
-                yield (listLimit, noteLength, mcpLimits, storageLimits, plugins, coreLimits, verdicts, candidateLimits)
-              hot match
-                case Left(problems) =>
-                  Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
-                  ServerExit.Failed
-                case Right(
-                      (listLimit, noteLength, mcpLimits, storageLimits, plugins, coreLimits, verdicts, candidateLimits)
-                    ) =>
-                  GazetteerMounts.of(
-                    environment,
-                    System.getProperty("user.home"),
-                    dataRoot,
-                    layers.resolved.getString("histmersion.init.data-dir"),
-                    placesConf
-                  ) match
-                    case Left(problems) =>
-                      Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
-                      ServerExit.Failed
-                    case Right(gazetteerFiles) => {
-                      BasemapMounts.at(basemapRoot) match
-                        case Left(problems) =>
-                          Logger.root.error(s"the basemap's cache dir cannot be mounted: ${problems.toString}")
-                          ServerExit.Failed
-                        case Right(basemapStore) => {
-                          val basemapDir =
-                            BasemapMounts.dirOf(environment, System.getProperty("user.home"), basemapConf)
-                          val basemapGrants = Grants(
-                            hosts = basemapConf.fetchHosts.map(host => Url.Host.lift.carried(host)),
-                            roots = Vector.empty,
-                            tools = Vector.empty,
-                            extensions = Vector.empty
-                          )
-                          def basemapDemand(conf: Option[BasemapConfig.OnDemand]): Option[BasemapService.Demand] =
-                            conf.map(value =>
-                              BasemapService.Demand(
-                                if value.enabled.enabled then BasemapService.Demand.Enabled.Enabled
-                                else BasemapService.Demand.Enabled.Disabled,
-                                Basemap.Zoom.lift.carried(value.maxZoom),
-                                BasemapService.Demand.Bytes.lift.carried(value.cacheGb.bytes),
-                                BasemapService.Demand.Seconds.lift.carried(value.retryAfterSeconds),
-                                BasemapService.Demand.Rate.lift.carried(value.requestsPerSecond),
-                                BasemapService.Demand.Concurrency.lift.carried(value.concurrency)
-                              )
+            opened.queryAccess { reader =>
+              val held = summon[Database.Held]
+              Http.open(client) {
+                val hot =
+                  for
+                    listLimit <- Composition.listLimit(graph)
+                    noteLength <- Composition.noteLength(graph)
+                    mcpLimits <- Composition.mcpLimits(graph)
+                    storageLimits <- Composition.storageLimits(graph)
+                    plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
+                    coreLimits <- CoreBudgetBoot.limits(graph)
+                    verdicts <- Composition.verdictSettings(graph)
+                    candidateLimits <- Composition.candidateLimits(graph)
+                  yield (
+                    listLimit,
+                    noteLength,
+                    mcpLimits,
+                    storageLimits,
+                    plugins,
+                    coreLimits,
+                    verdicts,
+                    candidateLimits
+                  )
+                hot match
+                  case Left(problems) =>
+                    Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
+                    ServerExit.Failed
+                  case Right(
+                        (
+                          listLimit,
+                          noteLength,
+                          mcpLimits,
+                          storageLimits,
+                          plugins,
+                          coreLimits,
+                          verdicts,
+                          candidateLimits
+                        )
+                      ) =>
+                    GazetteerMounts.of(
+                      environment,
+                      System.getProperty("user.home"),
+                      dataRoot,
+                      layers.resolved.getString("histmersion.init.data-dir"),
+                      placesConf
+                    ) match
+                      case Left(problems) =>
+                        Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
+                        ServerExit.Failed
+                      case Right(gazetteerFiles) => {
+                        BasemapMounts.at(basemapRoot) match
+                          case Left(problems) =>
+                            Logger.root.error(s"the basemap's cache dir cannot be mounted: ${problems.toString}")
+                            ServerExit.Failed
+                          case Right(basemapStore) => {
+                            val basemapDir =
+                              BasemapMounts.dirOf(environment, System.getProperty("user.home"), basemapConf)
+                            val basemapGrants = Grants(
+                              hosts = basemapConf.fetchHosts.map(host => Url.Host.lift.carried(host)),
+                              roots = Vector.empty,
+                              tools = Vector.empty,
+                              extensions = Vector.empty
                             )
-                          def seaDownload(gap: BasemapService.Etopo.Gap): BasemapService.Etopo = BasemapService.Etopo(
-                            gap = gap,
-                            tiles = BasemapService.Etopo.Tiles.lift.carried(basemapConf.bathymetry.maxTiles),
-                            estimate =
-                              BasemapService.Etopo.Bytes.lift.carried(basemapConf.bathymetry.estimatedTileBytes),
-                            minimumFree = BasemapService.Etopo.Bytes.lift.carried(basemapConf.minFreeGb.bytes)
-                          )
-                          val sea = basemapConf.bathymetry.source match
-                            case BasemapConfig.BathymetryLayer.Source.Etopo1 =>
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Bathymetry,
-                                basemapConf.bathymetry.url,
-                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.maxZoom)),
-                                demand = basemapDemand(basemapConf.bathymetry.onDemand),
-                                acquisition = BasemapService.Acquisition.Etopo(
-                                  seaDownload(
-                                    BasemapService.Etopo.Gap.lift.carried(basemapConf.bathymetry.requestGapMs)
-                                  )
+                            def basemapDemand(conf: Option[BasemapConfig.OnDemand]): Option[BasemapService.Demand] =
+                              conf.map(value =>
+                                BasemapService.Demand(
+                                  if value.enabled.enabled then BasemapService.Demand.Enabled.Enabled
+                                  else BasemapService.Demand.Enabled.Disabled,
+                                  Basemap.Zoom.lift.carried(value.maxZoom),
+                                  BasemapService.Demand.Bytes.lift.carried(value.cacheGb.bytes),
+                                  BasemapService.Demand.Seconds.lift.carried(value.retryAfterSeconds),
+                                  BasemapService.Demand.Rate.lift.carried(value.requestsPerSecond),
+                                  BasemapService.Demand.Concurrency.lift.carried(value.concurrency)
                                 )
                               )
-                            case BasemapConfig.BathymetryLayer.Source.Gebco =>
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Bathymetry,
-                                basemapConf.bathymetry.url,
-                                Basemap.Text.lift.carried(basemapConf.bathymetry.gebco.attribution),
-                                outsideAttribution =
-                                  Some(Basemap.Text.lift.carried(basemapConf.bathymetry.attribution)),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.gebco.maxZoom)),
-                                demand = basemapDemand(basemapConf.bathymetry.onDemand),
-                                acquisition = BasemapService.Acquisition.Gebco(
-                                  BasemapService.Gebco(
-                                    url = basemapConf.bathymetry.gebco.url,
-                                    degrees = BasemapService.Gebco.Degrees.lift
-                                      .carried(basemapConf.bathymetry.gebco.tileDegrees),
-                                    headers = PmTiles.ByteCount.lift.carried(basemapConf.bathymetry.gebco.headerBytes),
-                                    rows = BasemapService.Gebco.Rows.lift.carried(basemapConf.bathymetry.gebco.maxRows),
-                                    grids =
-                                      BasemapService.Gebco.Grids.lift.carried(basemapConf.bathymetry.gebco.maxGrids),
-                                    pixels = BasemapService.Gebco.Pixels.lift.carried(basemapConf.sampling.maxPixels),
-                                    cacheBytes = BasemapService.Etopo.Bytes.lift
-                                      .carried(basemapConf.bathymetry.gebco.rowCacheMb.bytes),
-                                    download =
-                                      seaDownload(BasemapService.Etopo.Gap.lift.carried(basemapConf.requestGapMs))
+                            def seaDownload(gap: BasemapService.Etopo.Gap): BasemapService.Etopo = BasemapService.Etopo(
+                              gap = gap,
+                              tiles = BasemapService.Etopo.Tiles.lift.carried(basemapConf.bathymetry.maxTiles),
+                              estimate =
+                                BasemapService.Etopo.Bytes.lift.carried(basemapConf.bathymetry.estimatedTileBytes),
+                              minimumFree = BasemapService.Etopo.Bytes.lift.carried(basemapConf.minFreeGb.bytes)
+                            )
+                            val sea = basemapConf.bathymetry.source match
+                              case BasemapConfig.BathymetryLayer.Source.Etopo1 =>
+                                BasemapService.LayerSource(
+                                  Basemap.Layer.Bathymetry,
+                                  basemapConf.bathymetry.url,
+                                  Basemap.Text.lift.carried(basemapConf.bathymetry.attribution),
+                                  maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.maxZoom)),
+                                  demand = basemapDemand(basemapConf.bathymetry.onDemand),
+                                  acquisition = BasemapService.Acquisition.Etopo(
+                                    seaDownload(
+                                      BasemapService.Etopo.Gap.lift.carried(basemapConf.bathymetry.requestGapMs)
+                                    )
                                   )
                                 )
-                              )
-                          val basemapSite = BasemapService.Site(
-                            dir = Basemap.Status.Dir.lift.carried(ServerText.lifted(basemapDir)),
-                            bbox = Basemap.Status.Bbox.lift.carried(basemapConf.bbox),
-                            fetchCommand =
-                              Basemap.Status.FetchCommand.lift.carried(ServerText.lifted("histmersion basemap fetch")),
-                            mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
-                            tileCacheSeconds =
-                              BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
-                            terrainDetailZoom = basemapConf.terrain.onDemand
-                              .map(settings => Basemap.Zoom.lift.carried(settings.maxZoom))
-                              .getOrElse(Basemap.Zoom(12)),
-                            focusRegions = basemapConf.terrain.focusRegions.flatMap(spec =>
-                              Basemap.Focus.region(Basemap.Text.lift.carried(spec)).toOption
-                            ),
-                            sources = Vector(
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Vector,
-                                basemapConf.vector.url,
-                                Basemap.Text.lift.carried(basemapConf.vector.attribution),
-                                Some(
-                                  BasemapService.Listing(
-                                    basemapConf.vector.buildsUrl,
-                                    Basemap.Text.lift.carried(basemapConf.vector.build)
+                              case BasemapConfig.BathymetryLayer.Source.Gebco =>
+                                BasemapService.LayerSource(
+                                  Basemap.Layer.Bathymetry,
+                                  basemapConf.bathymetry.url,
+                                  Basemap.Text.lift.carried(basemapConf.bathymetry.gebco.attribution),
+                                  outsideAttribution =
+                                    Some(Basemap.Text.lift.carried(basemapConf.bathymetry.attribution)),
+                                  maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.gebco.maxZoom)),
+                                  demand = basemapDemand(basemapConf.bathymetry.onDemand),
+                                  acquisition = BasemapService.Acquisition.Gebco(
+                                    BasemapService.Gebco(
+                                      url = basemapConf.bathymetry.gebco.url,
+                                      degrees = BasemapService.Gebco.Degrees.lift
+                                        .carried(basemapConf.bathymetry.gebco.tileDegrees),
+                                      headers =
+                                        PmTiles.ByteCount.lift.carried(basemapConf.bathymetry.gebco.headerBytes),
+                                      rows =
+                                        BasemapService.Gebco.Rows.lift.carried(basemapConf.bathymetry.gebco.maxRows),
+                                      grids =
+                                        BasemapService.Gebco.Grids.lift.carried(basemapConf.bathymetry.gebco.maxGrids),
+                                      pixels = BasemapService.Gebco.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                      cacheBytes = BasemapService.Etopo.Bytes.lift
+                                        .carried(basemapConf.bathymetry.gebco.rowCacheMb.bytes),
+                                      download =
+                                        seaDownload(BasemapService.Etopo.Gap.lift.carried(basemapConf.requestGapMs))
+                                    )
+                                  )
+                                )
+                            val basemapSite = BasemapService.Site(
+                              dir = Basemap.Status.Dir.lift.carried(ServerText.lifted(basemapDir)),
+                              bbox = Basemap.Status.Bbox.lift.carried(basemapConf.bbox),
+                              fetchCommand = Basemap.Status.FetchCommand.lift
+                                .carried(ServerText.lifted("histmersion basemap fetch")),
+                              mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
+                              tileCacheSeconds =
+                                BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
+                              terrainDetailZoom = basemapConf.terrain.onDemand
+                                .map(settings => Basemap.Zoom.lift.carried(settings.maxZoom))
+                                .getOrElse(Basemap.Zoom(12)),
+                              focusRegions = basemapConf.terrain.focusRegions.flatMap(spec =>
+                                Basemap.Focus.region(Basemap.Text.lift.carried(spec)).toOption
+                              ),
+                              sources = Vector(
+                                BasemapService.LayerSource(
+                                  Basemap.Layer.Vector,
+                                  basemapConf.vector.url,
+                                  Basemap.Text.lift.carried(basemapConf.vector.attribution),
+                                  Some(
+                                    BasemapService.Listing(
+                                      basemapConf.vector.buildsUrl,
+                                      Basemap.Text.lift.carried(basemapConf.vector.build)
+                                    )
+                                  ),
+                                  maximum = Some(Basemap.Zoom.lift.carried(basemapConf.vector.maxZoom)),
+                                  demand = basemapDemand(basemapConf.vector.onDemand),
+                                  drop = Some(Basemap.VectorDrop.lift.carried(basemapConf.vector.drop))
+                                ),
+                                BasemapService.LayerSource(
+                                  Basemap.Layer.Terrain,
+                                  basemapConf.terrain.url,
+                                  Basemap.Text.lift.carried(basemapConf.terrain.attribution),
+                                  maximum = Some(Basemap.Zoom.lift.carried(basemapConf.terrain.maxZoom)),
+                                  demand = basemapDemand(basemapConf.terrain.onDemand)
+                                ),
+                                BasemapService.LayerSource(
+                                  Basemap.Layer.Labels,
+                                  basemapConf.labels.url,
+                                  Basemap.Text.lift.carried(basemapConf.labels.attribution),
+                                  maximum = Some(Basemap.Zoom.lift.carried(basemapConf.labels.maxZoom)),
+                                  acquisition = BasemapService.Acquisition.PhysicalNames(
+                                    BasemapService.Names(
+                                      files = basemapConf.labels.files.map(BasemapService.Names.File.lift.carried(_)),
+                                      features =
+                                        BasemapService.Names.Features.lift.carried(basemapConf.labels.maxFeatures),
+                                      tiles = BasemapService.Names.Tiles.lift.carried(basemapConf.labels.maxTiles),
+                                      bytes = BasemapService.Names.Bytes.lift
+                                        .carried(basemapConf.labels.maxGeneratedMb.bytes),
+                                      estimate =
+                                        BasemapService.Names.Bytes.lift.carried(basemapConf.labels.estimatedBytes)
+                                    )
                                   )
                                 ),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.vector.maxZoom)),
-                                demand = basemapDemand(basemapConf.vector.onDemand),
-                                drop = Some(Basemap.VectorDrop.lift.carried(basemapConf.vector.drop))
-                              ),
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Terrain,
-                                basemapConf.terrain.url,
-                                Basemap.Text.lift.carried(basemapConf.terrain.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.terrain.maxZoom)),
-                                demand = basemapDemand(basemapConf.terrain.onDemand)
-                              ),
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Labels,
-                                basemapConf.labels.url,
-                                Basemap.Text.lift.carried(basemapConf.labels.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.labels.maxZoom)),
-                                acquisition = BasemapService.Acquisition.PhysicalNames(
-                                  BasemapService.Names(
-                                    files = basemapConf.labels.files.map(BasemapService.Names.File.lift.carried(_)),
-                                    features =
-                                      BasemapService.Names.Features.lift.carried(basemapConf.labels.maxFeatures),
-                                    tiles = BasemapService.Names.Tiles.lift.carried(basemapConf.labels.maxTiles),
-                                    bytes =
-                                      BasemapService.Names.Bytes.lift.carried(basemapConf.labels.maxGeneratedMb.bytes),
-                                    estimate =
-                                      BasemapService.Names.Bytes.lift.carried(basemapConf.labels.estimatedBytes)
-                                  )
-                                )
-                              ),
-                              sea
+                                sea
+                              )
                             )
-                          )
-                          val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
-                          val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
-                          val jobs =
-                            JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
-                          val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
-                          val ingestQueue =
-                            Ingest.Queue(
-                              sources,
-                              originals,
-                              jobs,
-                              AcquisitionItems(opened.transactor),
-                              ingest.limits.uploadBytes,
-                              details = StoredIngest
-                            )
-                          val worker = Worker(ingestQueue, sources, originals, jobs, converter)
-                          val supervisor: ConverterSupervisor = runtime match
-                            case None        => ConverterSupervisor.none
-                            case Some(local) =>
-                              ConverterSupervisor
-                                .create(
-                                  local,
-                                  processes,
-                                  new ConverterSupervisor.Probe:
-                                    def health: Either[Problems, Unit] = converter.health
-                                  ,
-                                  new ConverterSupervisor.Reporter:
-                                    def record(event: ConverterSupervisor.Event): Unit = event match
-                                      case ConverterSupervisor.Event.Missing =>
-                                        Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
-                                      case ConverterSupervisor.Event.Health(Right(_)) => ()
-                                      case other => Logger.root.info(s"converter: ${other.toString}"),
-                                  Duration.ofMillis(
-                                    math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
-                                  )
-                                )
-                                .fold(
-                                  problems =>
-                                    throw IllegalStateException(
-                                      s"converter supervision unavailable: ${problems.toString}"
-                                    ),
-                                  identity
-                                )
-                          val settings = LayeredSettings(layers, catalogue, stored)
-                          val underService =
-                            environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
-                              environment.contains("INVOCATION_ID")
-                          val stop =
-                            ServerStop(
-                              if underService then Page.Restart.Restartable else Page.Restart.Manual,
-                              restartCode
-                            )
-                          val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
-                          val composition = Composition(
-                            settings = settings,
-                            access = access,
-                            roles = roles,
-                            info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                            build = About.Build(
-                              version = Info.Version("next"),
-                              gitCommit = None,
-                              commitDate = None,
-                              dirty = About.Build.Dirty(literal = false),
-                              licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                              sourceUrl = Some(source)
-                            ),
-                            schema = schema,
-                            jobs = jobs,
-                            credits = Credits(dataConf.credits.map(_.defined)),
-                            storageReports = FileStorageReports(
-                              Composition.dataRegistry,
-                              Vector(StorageReports.Target(Location.Basemap, basemapRoot)),
-                              storageLimits,
-                              clock
-                            ),
-                            ui = ui,
-                            webBuild = build,
-                            sessions = SessionKey.random(SecureRandom()),
-                            articles = articles,
-                            bookmarks = BookmarkService(
-                              transactor = opened.transactor,
-                              repository = PostgresBookmarkRepository(),
-                              site = BookmarkService.Site(
-                                clock = clock,
-                                ids = Ids(clock, SecureRandom()),
-                                origin = origin.id,
-                                referables = owners.referables
+                            val quotas =
+                              UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                            val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
+                            val jobs =
+                              JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                            val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
+                            val ingestQueue =
+                              Ingest.Queue(
+                                sources,
+                                originals,
+                                jobs,
+                                AcquisitionItems(opened.transactor),
+                                ingest.limits.uploadBytes,
+                                details = StoredIngest
                               )
-                            ),
-                            notes = NoteService(
-                              transactor = opened.transactor,
-                              repository = PostgresNoteRepository(),
-                              site = NoteService.Site(
-                                clock = clock,
-                                ids = Ids(clock, SecureRandom()),
-                                origin = origin.id,
-                                referables = owners.referables
-                              )
-                            ),
-                            reading = ReadingService(
-                              transactor = opened.transactor,
-                              repository = PostgresReadMarkRepository(),
-                              site = ReadingService.Site(
-                                clock = clock,
-                                ids = Ids(clock, SecureRandom()),
-                                origin = origin.id,
-                                referables = owners.referables,
-                                readables = owners.readables
-                              )
-                            ),
-                            periods =
-                              PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
-                            periodsSources = PeriodsSources(
-                              seedDocument = () =>
-                                Files
-                                  .mount(Location.DataDirectory, dataRoot)
-                                  .flatMap(_.read(periodsConf.seedFile))
-                                  .flatMap(content => document(content.text)),
-                              download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
-                              collections =
-                                periodsConf.periodoCollections.map(id => PeriodsOperations.Collection.lift.carried(id))
-                            ),
-                            periodsBounds =
-                              PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
-                            places = PlaceService(
-                              opened.transactor,
-                              PostgresPlaceRepository(),
-                              PlaceService.Site(modernFrom = placesConf.modernFrom),
-                              referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
-                            ),
-                            gazetteer = GazetteerService(
-                              opened.transactor,
-                              PostgresGazetteerRepository(),
-                              GazetteerService.Site(
-                                placeholderMin = Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
-                                openStartWindowYears =
-                                  Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
-                                pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
-                                batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
-                              )
-                            ),
-                            gazetteerFiles = gazetteerFiles,
-                            gazetteerLimits = GazetteerControllers.Limits(
-                              importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
-                              toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
-                            ),
-                            gazetteerSettings = CatalogueJobs.Settings(
-                              batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
-                              toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
-                              pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
-                            ),
-                            basemap = BasemapService(
-                              basemapStore,
-                              new HttpBasemapFetch(
-                                summon[Http^],
-                                basemapGrants,
-                                Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
-                                clock,
-                                PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
-                                minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
-                                timeout = Some(basemapConf.timeoutSeconds),
-                                retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
-                                gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
-                                overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
-                              ),
-                              basemapSite,
-                              RasterTerrainSampler(
-                                TerrainSampler.Limits(
-                                  bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
-                                  pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
-                                  decoded =
-                                    TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
-                                  rendered =
-                                    TerrainSampler.Rendered.lift.carried(basemapConf.sampling.renderedCacheEntries),
-                                  maximumDepth = TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
-                                )
-                              )
-                            ),
-                            basemapSite = basemapSite,
-                            clock = clock,
-                            placesLimits = PlacesControllers.Limits(
-                              search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
-                              children = PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
-                              tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
-                              treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
-                              geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
-                              maxPage = maxPage
-                            ),
-                            listLimit = listLimit,
-                            noteLength = noteLength,
-                            mcpLimits = mcpLimits,
-                            sources = sources,
-                            originals = originals,
-                            ingestQueue = worker,
-                            uploadLimit = ingest.limits.uploadBytes,
-                            findings = FindingService(
-                              transactor = opened.transactor,
-                              repository = PostgresFindingRepository(),
-                              sources = sources
-                            ),
-                            citations = CitationService(
-                              transactor = opened.transactor,
-                              repository = PostgresEdgeRepository(),
-                              site = CitationService.Site(
-                                sources = sources,
-                                articles = Articles.none,
-                                depth = library.graph.depth,
-                                deepest = library.graph.maxDepth
-                              )
-                            ),
-                            sourceNotes = NoteYaml(),
-                            doiResolver = shown.doiResolver,
-                            reloading = Reloading(graph, settings, reload.drain),
-                            restarter = stop,
-                            plugins = plugins,
-                            upstreamQuotas = quotas,
-                            upstreamBudgets = budgets,
-                            worklist = worklist,
-                            candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
-                            attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
-                            acquisitionClock = clock,
-                            verdictSettings = verdicts,
-                            acquisitionGeneration = Live.fixed(None),
-                            candidateLimits = candidateLimits,
-                            converterSupervisor = supervisor,
-                            ocrParallelism = ocr.converter.parallelism
-                          )
-                          Scope.supervisedWith(composition) {
-                            composition
-                              .startWorkers()
-                              .fold(
-                                problems => {
-                                  Logger.root.error(s"the background jobs could not be recovered: ${problems.toString}")
-                                  ServerExit.Failed
-                                },
-                                _ => {
-                                  val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-                                  val port = layers.resolved.getInt("histmersion.server.port")
-                                  Logger.root
-                                    .info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-                                  Scope.every(database.lockCheck.every)(
-                                    held
-                                      .check()
-                                      .left
-                                      .foreach(problems =>
-                                        Logger.root.error(s"the database is no longer held: ${problems.toString}")
-                                      )
-                                  )
-                                  Scope.every(java.time.Duration.ofSeconds(1))(
-                                    composition.authorizer
-                                      .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
-                                      .left
-                                      .foreach(problems =>
-                                        Logger.root.error(s"a background job failed: ${problems.toString}")
-                                      )
-                                  )
-                                  Scope.every(java.time.Duration.ofSeconds(1))(
-                                    composition.authorizer
-                                      .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
-                                      .flatMap(identity)
-                                      .left
-                                      .foreach(problems =>
-                                        Logger.root.error(s"a basemap job failed: ${problems.toString}")
-                                      )
-                                  )
-                                  reload.watching match
-                                    case Reload.Watching.Off          => ()
-                                    case Reload.Watching.On(debounce) =>
-                                      Files.mount(Location.UserConfig, root) match
-                                        case Left(problems) =>
-                                          Logger.root
-                                            .error(s"the settings file cannot be watched: ${problems.toString}")
-                                        case Right(watched) =>
-                                          Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
-                                            val reloaded = composition.reloading.reload()
-                                            reloaded.result match
-                                              case Reload.Result.Refused(problems) =>
-                                                Logger.root.error(
-                                                  s"the changed settings were not applied: ${problems.toString}"
-                                                )
-                                              case Reload.Result.Unchanged =>
-                                                Logger.root.info(
-                                                  s"the settings file changed; nothing applies in place, " +
-                                                    s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
-                                                )
-                                              case Reload.Result.Published(rebuilt, _, _) =>
-                                                Logger.root.info(
-                                                  s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                                    s"rebuilt ${rebuilt.mkString(", ")}"
-                                                )
-                                          }
-                                  val options = composition.options
-                                  val endpoints =
-                                    composition.served.toList ++ composition.pages.endpoints ++
-                                      WebPage(index, loader, build, composition.authentication).endpoints
-                                  val binding = summon[Scope].lendingWith(composition)(
-                                    NettySyncServer(
-                                      options,
-                                      NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                            val worker = Worker(ingestQueue, sources, originals, jobs, converter)
+                            val supervisor: ConverterSupervisor = runtime match
+                              case None        => ConverterSupervisor.none
+                              case Some(local) =>
+                                ConverterSupervisor
+                                  .create(
+                                    local,
+                                    processes,
+                                    new ConverterSupervisor.Probe:
+                                      def health: Either[Problems, Unit] = converter.health
+                                    ,
+                                    new ConverterSupervisor.Reporter:
+                                      def record(event: ConverterSupervisor.Event): Unit = event match
+                                        case ConverterSupervisor.Event.Missing =>
+                                          Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
+                                        case ConverterSupervisor.Event.Health(Right(_)) => ()
+                                        case other => Logger.root.info(s"converter: ${other.toString}"),
+                                    Duration.ofMillis(
+                                      math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
                                     )
-                                      .host(hosts.headOption.getOrElse("127.0.0.1"))
-                                      .port(port)
-                                      .addEndpoints(endpoints)
-                                      .start()
                                   )
-                                  val asked = stop.awaited()
-                                  Logger.root.info(
-                                    s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                                  .fold(
+                                    problems =>
+                                      throw IllegalStateException(
+                                        s"converter supervision unavailable: ${problems.toString}"
+                                      ),
+                                    identity
                                   )
-                                  binding.stop()
-                                  asked
-                                }
+                            val settings = LayeredSettings(layers, catalogue, stored)
+                            val underService =
+                              environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
+                                environment.contains("INVOCATION_ID")
+                            val stop =
+                              ServerStop(
+                                if underService then Page.Restart.Restartable else Page.Restart.Manual,
+                                restartCode
                               )
+                            val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
+                            val composition = Composition(
+                              settings = settings,
+                              access = access,
+                              roles = roles,
+                              info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                              build = About.Build(
+                                version = Info.Version("next"),
+                                gitCommit = None,
+                                commitDate = None,
+                                dirty = About.Build.Dirty(literal = false),
+                                licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                                sourceUrl = Some(source)
+                              ),
+                              schema = schema,
+                              jobs = jobs,
+                              credits = Credits(dataConf.credits.map(_.defined)),
+                              storageReports = FileStorageReports(
+                                Composition.dataRegistry,
+                                Vector(StorageReports.Target(Location.Basemap, basemapRoot)),
+                                storageLimits,
+                                clock
+                              ),
+                              ui = ui,
+                              webBuild = build,
+                              sessions = SessionKey.random(SecureRandom()),
+                              articles = articles,
+                              bookmarks = BookmarkService(
+                                transactor = opened.transactor,
+                                repository = PostgresBookmarkRepository(),
+                                site = BookmarkService.Site(
+                                  clock = clock,
+                                  ids = Ids(clock, SecureRandom()),
+                                  origin = origin.id,
+                                  referables = owners.referables
+                                )
+                              ),
+                              notes = NoteService(
+                                transactor = opened.transactor,
+                                repository = PostgresNoteRepository(),
+                                site = NoteService.Site(
+                                  clock = clock,
+                                  ids = Ids(clock, SecureRandom()),
+                                  origin = origin.id,
+                                  referables = owners.referables
+                                )
+                              ),
+                              reading = ReadingService(
+                                transactor = opened.transactor,
+                                repository = PostgresReadMarkRepository(),
+                                site = ReadingService.Site(
+                                  clock = clock,
+                                  ids = Ids(clock, SecureRandom()),
+                                  origin = origin.id,
+                                  referables = owners.referables,
+                                  readables = owners.readables
+                                )
+                              ),
+                              periods =
+                                PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
+                              periodsSources = PeriodsSources(
+                                seedDocument = () =>
+                                  Files
+                                    .mount(Location.DataDirectory, dataRoot)
+                                    .flatMap(_.read(periodsConf.seedFile))
+                                    .flatMap(content => document(content.text)),
+                                download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
+                                collections = periodsConf.periodoCollections.map(id =>
+                                  PeriodsOperations.Collection.lift.carried(id)
+                                )
+                              ),
+                              periodsBounds =
+                                PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
+                              places = PlaceService(
+                                opened.transactor,
+                                PostgresPlaceRepository(),
+                                PlaceService.Site(modernFrom = placesConf.modernFrom),
+                                referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
+                              ),
+                              gazetteer = GazetteerService(
+                                opened.transactor,
+                                PostgresGazetteerRepository(),
+                                GazetteerService.Site(
+                                  placeholderMin =
+                                    Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
+                                  openStartWindowYears =
+                                    Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
+                                  pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+                                  batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
+                                )
+                              ),
+                              gazetteerFiles = gazetteerFiles,
+                              gazetteerLimits = GazetteerControllers.Limits(
+                                importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
+                                toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                              ),
+                              gazetteerSettings = CatalogueJobs.Settings(
+                                batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
+                                toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
+                                pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
+                              ),
+                              basemap = BasemapService(
+                                basemapStore,
+                                new HttpBasemapFetch(
+                                  summon[Http^],
+                                  basemapGrants,
+                                  Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                  clock,
+                                  PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
+                                  minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
+                                  timeout = Some(basemapConf.timeoutSeconds),
+                                  retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
+                                  gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
+                                  overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                ),
+                                basemapSite,
+                                RasterTerrainSampler(
+                                  TerrainSampler.Limits(
+                                    bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
+                                    pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                    decoded =
+                                      TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
+                                    rendered =
+                                      TerrainSampler.Rendered.lift.carried(basemapConf.sampling.renderedCacheEntries),
+                                    maximumDepth =
+                                      TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                  )
+                                )
+                              ),
+                              basemapSite = basemapSite,
+                              clock = clock,
+                              placesLimits = PlacesControllers.Limits(
+                                search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
+                                children = PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
+                                tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
+                                treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
+                                geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
+                                maxPage = maxPage
+                              ),
+                              listLimit = listLimit,
+                              noteLength = noteLength,
+                              mcpLimits = mcpLimits,
+                              sources = sources,
+                              search = SearchService(
+                                transactor = opened.transactor,
+                                repository = PostgresSearchRepository(),
+                                site = SearchService.Site(
+                                  places = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                                  snippet = library.searching.snippet.words
+                                )
+                              ),
+                              searchLimits = library.searching,
+                              timeline = timeline,
+                              query = QueryService(reader, clock),
+                              originals = originals,
+                              ingestQueue = worker,
+                              uploadLimit = ingest.limits.uploadBytes,
+                              findings = FindingService(
+                                transactor = opened.transactor,
+                                repository = PostgresFindingRepository(),
+                                sources = sources
+                              ),
+                              citations = CitationService(
+                                transactor = opened.transactor,
+                                repository = PostgresEdgeRepository(),
+                                site = CitationService.Site(
+                                  sources = sources,
+                                  articles = Articles.none,
+                                  depth = library.graph.depth,
+                                  deepest = library.graph.maxDepth
+                                )
+                              ),
+                              sourceNotes = NoteYaml(),
+                              doiResolver = shown.doiResolver,
+                              reloading = Reloading(graph, settings, reload.drain),
+                              restarter = stop,
+                              plugins = plugins,
+                              upstreamQuotas = quotas,
+                              upstreamBudgets = budgets,
+                              worklist = worklist,
+                              candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
+                              attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
+                              acquisitionClock = clock,
+                              verdictSettings = verdicts,
+                              acquisitionGeneration = Live.fixed(None),
+                              candidateLimits = candidateLimits,
+                              converterSupervisor = supervisor,
+                              ocrParallelism = ocr.converter.parallelism
+                            )
+                            Scope.supervisedWith(composition) {
+                              composition
+                                .startWorkers()
+                                .fold(
+                                  problems => {
+                                    Logger.root
+                                      .error(s"the background jobs could not be recovered: ${problems.toString}")
+                                    ServerExit.Failed
+                                  },
+                                  _ => {
+                                    val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+                                    val port = layers.resolved.getInt("histmersion.server.port")
+                                    Logger.root
+                                      .info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+                                    Scope.every(database.lockCheck.every)(
+                                      held
+                                        .check()
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.error(s"a background job failed: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
+                                        .flatMap(identity)
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.error(s"a basemap job failed: ${problems.toString}")
+                                        )
+                                    )
+                                    reload.watching match
+                                      case Reload.Watching.Off          => ()
+                                      case Reload.Watching.On(debounce) =>
+                                        Files.mount(Location.UserConfig, root) match
+                                          case Left(problems) =>
+                                            Logger.root
+                                              .error(s"the settings file cannot be watched: ${problems.toString}")
+                                          case Right(watched) =>
+                                            Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                                              val reloaded = composition.reloading.reload()
+                                              reloaded.result match
+                                                case Reload.Result.Refused(problems) =>
+                                                  Logger.root.error(
+                                                    s"the changed settings were not applied: ${problems.toString}"
+                                                  )
+                                                case Reload.Result.Unchanged =>
+                                                  Logger.root.info(
+                                                    s"the settings file changed; nothing applies in place, " +
+                                                      s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                                                  )
+                                                case Reload.Result.Published(rebuilt, _, _) =>
+                                                  Logger.root.info(
+                                                    s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                                      s"rebuilt ${rebuilt.mkString(", ")}"
+                                                  )
+                                            }
+                                    val options = composition.options
+                                    val endpoints =
+                                      composition.served.toList ++ composition.pages.endpoints ++
+                                        WebPage(index, loader, build, composition.authentication).endpoints
+                                    val binding = summon[Scope].lendingWith(composition)(
+                                      NettySyncServer(
+                                        options,
+                                        NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                      )
+                                        .host(hosts.headOption.getOrElse("127.0.0.1"))
+                                        .port(port)
+                                        .addEndpoints(endpoints)
+                                        .start()
+                                    )
+                                    val asked = stop.awaited()
+                                    Logger.root.info(
+                                      s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                                    )
+                                    binding.stop()
+                                    asked
+                                  }
+                                )
+                            }
                           }
-                        }
-                    }
+                      }
+              }
             }
       }
     } match

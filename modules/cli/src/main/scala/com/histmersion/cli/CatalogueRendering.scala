@@ -10,6 +10,8 @@ import api.kernel.Markdown
 import api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
 import api.library.LibraryOperations
 import api.library.acquisition.AcquisitionOperations
+import api.library.query.QueryOperations
+import api.library.search.SearchOperations
 import api.personal.PersonalOperations
 import api.settings.SettingsOperations
 import api.settings.instance.InstanceOperations
@@ -41,7 +43,11 @@ object CatalogueRendering:
     CatalogueRendering(
       of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
         PlacesOperations
-      ) ++ of(CreditOperations) ++ of(StorageOperations) ++ of(LibraryOperations) ++ of(AcquisitionOperations) ++ of(
+      ) ++ of(CreditOperations) ++ of(StorageOperations) ++ of(LibraryOperations) ++ of(SearchOperations) ++ of(
+        QueryOperations
+      ) ++ of(
+        AcquisitionOperations
+      ) ++ of(
         BasemapOperations
       )
     )

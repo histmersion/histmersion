@@ -2932,10 +2932,92 @@
           }
         }
       }
+    },
+    "/api/query": {
+      "post": {
+        "operationId": "postApiQuery",
+        "requestBody": {
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QueryRequest" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QueryResult" } } }
+          },
+          "400": {
+            "description": "Invalid value for: body",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          },
+          "default": {
+            "description": "",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
+    },
+    "/api/schema/tables": {
+      "get": {
+        "operationId": "getApiSchemaTables",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SchemaTables" } } }
+          },
+          "default": {
+            "description": "",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "QueryRequest": {
+        "title": "QueryRequest",
+        "type": "object",
+        "required": ["sql"],
+        "properties": { "sql": { "type": "string" } }
+      },
+      "QueryResult": {
+        "title": "QueryResult",
+        "type": "object",
+        "required": ["columns", "rows", "rowCount", "truncated", "elapsedMs"],
+        "properties": {
+          "columns": { "type": "array", "items": { "type": "string" } },
+          "rows": { "type": "array", "items": { "type": "array", "items": { "type": ["string", "null"] } } },
+          "rowCount": { "type": "integer", "format": "int32" },
+          "truncated": { "type": "boolean" },
+          "elapsedMs": { "type": "integer", "format": "int64" }
+        }
+      },
+      "SchemaColumn": {
+        "title": "SchemaColumn",
+        "type": "object",
+        "required": ["name", "dataType", "nullable"],
+        "properties": {
+          "name": { "type": "string" },
+          "dataType": { "type": "string" },
+          "nullable": { "type": "boolean" }
+        }
+      },
+      "SchemaTable": {
+        "title": "SchemaTable",
+        "type": "object",
+        "required": ["name", "kind", "columns"],
+        "properties": {
+          "name": { "type": "string" },
+          "kind": { "type": "string" },
+          "columns": { "type": "array", "items": { "$ref": "#/components/schemas/SchemaColumn" } }
+        }
+      },
+      "SchemaTables": {
+        "title": "SchemaTables",
+        "type": "object",
+        "required": ["tables"],
+        "properties": { "tables": { "type": "array", "items": { "$ref": "#/components/schemas/SchemaTable" } } }
+      },
       "Alias": {
         "title": "Alias",
         "type": "object",

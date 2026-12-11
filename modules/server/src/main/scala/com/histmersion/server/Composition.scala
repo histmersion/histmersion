@@ -14,6 +14,8 @@ import api.kernel.time.Year
 import api.library.LibraryOperations
 import api.library.acquisition.AcquisitionOperations
 import api.library.ingest.IngestOperations
+import api.library.query.QueryOperations
+import api.library.search.SearchOperations
 import api.personal.PersonalOperations
 import api.research.articles.ArticleOperations
 import api.settings.SettingsOperations
@@ -32,6 +34,8 @@ import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
+import domain.library.{QueryControllers, QueryHandlers}
+import domain.library.{SearchControllers, SearchHandlers}
 import domain.library.acquisition.UpstreamQuotaService
 import domain.library.acquisition.{
   AcquisitionControllers,
@@ -48,6 +52,8 @@ import domain.library.ingest.Worker
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Originals, Upload}
 import domain.library.notes.SourceNote
 import domain.library.page.SourcePages
+import domain.library.query.QueryService
+import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
 import domain.personal.{BookmarkService, MarksControllers, MarksHandlers, Note, NoteService, ReadingService}
 import domain.research.articles.{ArticleService, ArticlesHandlers}
@@ -127,6 +133,10 @@ final class Composition(
     val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
+    val search: SearchService,
+    val searchLimits: Search.Limits,
+    val timeline: Histogram.Limits,
+    val query: QueryService,
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
@@ -243,6 +253,8 @@ final class Composition(
       registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
+      registry.commands[SearchOperations](SearchOperations) ++
+      registry.commands[QueryOperations](QueryOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
@@ -256,6 +268,8 @@ final class Composition(
       CreditOperations.requirements ++
       StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
+      SearchOperations.requirements ++
+      QueryOperations.requirements ++
       ArticleOperations.requirements ++
       AcquisitionOperations.requirements ++
       BasemapOperations.requirements
@@ -298,6 +312,10 @@ final class Composition(
   lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
   lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
   lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
+  lazy val searchControllers: SearchControllers = DI.wire[SearchControllers]
+  lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
+  lazy val queryControllers: QueryControllers = DI.wire[QueryControllers]
+  lazy val queryHandlers: QueryHandlers = DI.wire[QueryHandlers]
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,
     findings = findings,
@@ -345,6 +363,8 @@ final class Composition(
       registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
+      registry.documented[SearchOperations](SearchOperations) ++
+      registry.documented[QueryOperations](QueryOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
       registry.documented[AcquisitionOperations](AcquisitionOperations) ++
@@ -361,6 +381,8 @@ final class Composition(
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      registry.rest[SearchOperations](SearchOperations, searchHandlers) ++
+      registry.rest[QueryOperations](QueryOperations, queryHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
         Composition.BodyLimit.bounded(limit, endpoint)
@@ -380,6 +402,8 @@ final class Composition(
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
+      registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
+      registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =

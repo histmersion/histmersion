@@ -218,6 +218,14 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | A4 draft queue additions record `Manual(Unrecorded)` until transport-origin provenance is lent by the registry; master accepted `createdBy` / `via` and recorded the REST surface. The shared catalogue exposes the acquire operations with body inputs as in M2 | REST, MCP, CLI | current handler API lacks transport provenance; `rewrite/m4/a4-worklist.md` lists the unfinished input port | proposed, incomplete (lane 2, 2026-12-06); owner review required |
 | A4 draft candidate-watch `lastError`, when present, is a non-empty vector of wire problems instead of master's single collapsed problem; every stored problem and its structured data remains retained. Production research-state/history reads are Unavailable until the actual fetch generation and the remaining state ports are connected | REST, MCP, CLI | keep every problem; do not invent a generation or report a complete research state before its ports exist | proposed, incomplete (lane 2, 2026-12-06); owner review required |
 
+The search/query chain port serves the following additional library operations:
+
+| change | surfaces | reason | status |
+|---|---|---|---|
+| Search filters use `q`, repeated `tag`, `author`, `place` and `topic`; invalid status, sort, historical year or box values are refused. `verbose=false` renders the brief listing. The search-box read is REST only. | REST, MCP, CLI | one parse boundary and one implementation | proposed |
+| The map findings feed is REST only; `geo_when` pages the same findings with a total. Facets name their requested field. `histogram` serves bars and time/region trees through `by`, `depth`, `asOf` and `samples`, rather than the old search tool's grouping arguments. | REST, MCP, CLI | one operation per endpoint | proposed |
+| `query` takes `body: {"sql": …}` on MCP and `--body` on the CLI. `schema` lists readable relations. The query role excludes the write log and personal tables; an unavailable or incompletely provisioned role refuses access. Refusals use the shared problem format. | REST, MCP, CLI | dedicated least-privilege access and bounded read-only statements | proposed |
+
 The `openapi.json` comparison (`server/OpenApiContractSuite`, against an excerpt of master's file at the pinned commit,
 `contract/master-4bbd94b98/openapi.json`: the compared paths and their schemas) lists every difference as one line: those
 above, those of G64 (`statedFields`), and the ones still to close (`notYet`: `Problem.data` until a Kindlings release gives its JSON AST a schema (kubuszok/kindlings#415), and About's parts whose areas are not on `next` yet: `counts`, `lastBackup`, `lastBackupAgeSeconds`, `agentLease`, `plugins`, `storage`, `upstreams`, `acquireRecheck`, whose schemas the excerpt adds when they are served). Closing one deletes its

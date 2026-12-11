@@ -1,15 +1,19 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
-import com.histmersion.util.database.{Instance, TestDatabase}
+import domain.library.oracle.LibraryOracle
+import domain.library.oracle.LibraryOracle.{Planned, Snapshot}
+import util.database.{Instance, TestDatabase}
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
-import java.util.Locale
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.Uri
+
+import java.util.Locale
+
+import scala.concurrent.duration.Duration
 
 final class LibraryOracleReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -38,12 +42,16 @@ final class LibraryOracleReplaySuite extends FunSuite:
         }
       }
 
-  private def post(backend: SyncBackend, port: Int, path: String): String =
-    val answer = basicRequest.post(Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
-    answers.of(answer.code.code, answer.body.merge)
-
   private def get(backend: SyncBackend, port: Int, path: String): String =
     val answer = basicRequest.get(Uri.unsafeParse(s"http://127.0.0.1:$port$path")).send(backend)
+    answers.of(answer.code.code, answer.body.merge)
+
+  private def posted(backend: SyncBackend, port: Int, post: LibraryOracleReplay.Post): String =
+    val answer = basicRequest
+      .post(Uri.unsafeParse(s"http://127.0.0.1:$port${post.path}"))
+      .header("Content-Type", "application/json")
+      .body(post.body)
+      .send(backend)
     answers.of(answer.code.code, answer.body.merge)
 
   private def called(backend: SyncBackend, port: Int, call: LibraryOracleReplay.Call): (Boolean, String) =
@@ -96,8 +104,14 @@ final class LibraryOracleReplaySuite extends FunSuite:
                   case None if !refused => Some(s"$file: ${block.name}: master refused, next answered\n$actual")
                   case _                => None
               case expected =>
-                val path = LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
-                val actual = get(client, port, path)
+                val actual = LibraryOracleReplay.posted(block.name) match
+                  case Some(post) => posted(client, port, post)
+                  case None       =>
+                    get(
+                      client,
+                      port,
+                      LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
+                    )
                 expected match
                   case LibraryOracleReplay.Expected.Same if actual != block.answer =>
                     Some(s"$file: ${block.name}\n--- master\n${block.answer}\n--- next\n$actual")
@@ -110,7 +124,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
                   case _ => None
           } ++ written(snapshot).flatMap { (file, block) =>
             val path = LibraryOracleReplay.posted(block.name).getOrElse(fail(s"no request for ${block.name}"))
-            val actual = post(client, port, path)
+            val actual = posted(client, port, path)
             Option.when(actual != block.answer)(
               s"$file: ${block.name} (written)\n--- master\n${block.answer}\n--- next\n$actual"
             )

@@ -59,8 +59,11 @@ final class McpContractSuite extends FunSuite:
         "bookmarks",
         "contradictions",
         "export_source",
+        "facets",
+        "geo_when",
         "get_source",
         "graph",
+        "histogram",
         "neighbors",
         "notes",
         "passages",
@@ -69,7 +72,10 @@ final class McpContractSuite extends FunSuite:
         "place_names",
         "place_override",
         "places",
-        "put_source"
+        "put_source",
+        "query",
+        "schema",
+        "search"
       )
     )
     common.filterNot(name => reworded.contains(name) || name == "periods" || name == "places").foreach { name =>
@@ -78,6 +84,10 @@ final class McpContractSuite extends FunSuite:
     }
 
 object McpContractSuite:
+  private def grouping: String = "Grouping is served by histogram with by, depth, asOf and samples"
+
+  private def statementBody: String = "The statement is the JSON body argument with one sql field"
+
   final case class Inputs(properties: Vector[String], required: Vector[String])
 
   private def at(document: Json, keys: String*): Option[Json] =
@@ -119,6 +129,73 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "search: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "search: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "search: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument groupBy only on master" -> grouping,
+    "search: argument depth only on master" -> grouping,
+    "search: argument asOf only on master" -> grouping,
+    "search: argument samples only on master" -> grouping,
+    "geo_when: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "geo_when: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "geo_when: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "geo_when: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "geo_when: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "geo_when: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "facets: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "facets: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "facets: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "facets: argument authors only on master" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "facets: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "facets: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "facets: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "facets: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "facets: argument sort only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "facets: argument offset only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "facets: argument title only on next" -> "the tool takes the REST filter whole, as master's /api/facets did",
+    "histogram: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
+    "histogram: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument tag only on next" -> "the REST query parameter's name, tag (repeated), is the argument's",
+    "histogram: argument authors only on master" ->
+      "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument author only on next" -> "the REST query parameter's name, author (repeated), is the argument's",
+    "histogram: argument places only on master" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
+    "histogram: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "histogram: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "histogram: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "histogram: argument region only on master" -> "a deprecated alias of a place entry, dropped",
+    "histogram: argument offset only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument title only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument by only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument depth only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument asOf only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument samples only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "histogram: argument size only on next" -> "the tool takes master's /api/aggregate parameters whole",
+    "geo_when: argument periodStart only on master" -> "a deprecated alias of from, dropped",
+    "geo_when: argument periodEnd only on master" -> "a deprecated alias of to, dropped",
+    "geo_when: argument title only on next" -> "master's REST feed read title too; the tool takes the feed's parameters",
+    "query: argument sql only on master" -> statementBody,
+    "query: sql required only on master" -> statementBody,
+    "query: argument body only on next" -> statementBody,
+    "query: body required only on next" -> statementBody,
+    "geo_when: argument sort only on next" ->
+      "the feed's parameters are search's; the findings come earliest first whatever the sort, as on master's REST",
     "acquire_list: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_edit: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
@@ -252,5 +329,9 @@ object McpContractSuite:
   private def attribution: String = "an agent's attribution arrives with automation's runs (M9)"
 
   def reworded: Map[String, String] = Map(
+    "facets" -> "the inputs are the REST parameters",
+    "histogram" -> "the inputs are the REST parameters",
+    "search" -> "the inputs are the REST parameters",
+    "geo_when" -> "the inputs are the REST parameters",
     "neighbors" -> "master's description named two sections, Sources and Topics, its answer never had"
   )

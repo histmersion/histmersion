@@ -1,5 +1,13 @@
 # MCP tools
 
+On `next`, `search`, `geo_when`, `facets`, `histogram`, `query` and `schema` require
+`library.read` and share the REST implementation. Search filters use `q`, `tag`,
+`author`, `place` and `topic`; list filters are arrays. `search` accepts `verbose: false`
+for a brief listing. Use `histogram` with `by` for grouped counts, and `facets` with
+`field` for the values still available under a filter. `query` takes
+`body: {"sql":"SELECT …"}`; `schema` lists its readable relations. The acquisition
+tools documented below retain their own operations and permissions.
+
 The MCP endpoint is `<public-url>/mcp` (by default `http://localhost:8000/mcp`). How to connect an
 assistant: [Using your AI assistant](../ai-assistant.md). Every tool runs the same handler as the
 matching REST endpoint and CLI command, and returns Markdown.

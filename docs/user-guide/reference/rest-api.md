@@ -1,5 +1,17 @@
 # REST API
 
+On `next`, library reads require `library.read`. `GET /api/sources` accepts the search
+filter (`q`, repeated `tag`, `author`, `place`, `topic`, `status`, publication years,
+deep-time years and a bounding box), paging and sorting. `GET /api/search` serves the
+search box. `GET /api/findings` returns map points; `/api/findings/page` includes paging
+and a total. `/api/facets` counts field values and `/api/aggregate` returns histogram
+bars or a tree grouped by time, region, or both.
+
+`POST /api/query` takes `{"sql":"SELECT …"}` and runs one read-only statement with
+the configured timeout, row cap and cell cap. `GET /api/schema/tables` lists the
+relations that its dedicated role may read. Personal tables and the write log are
+excluded. Query access is refused if the dedicated role cannot be provisioned or reached.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

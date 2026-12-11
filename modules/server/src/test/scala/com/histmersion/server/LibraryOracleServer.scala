@@ -1,20 +1,26 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.library.LibraryConfig
-import com.histmersion.config.settings.Layers
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
-import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
-import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
-import com.histmersion.util.database.Database
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
-import java.nio.charset.StandardCharsets.UTF_8
-import java.util.Random
+import config.library.LibraryConfig
+import config.settings.Layers
+import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.library.Citekey
+import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.query.QueryService
+import domain.library.search.{PostgresSearchRepository, SearchService}
+import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
+import util.database.Database
+import util.identity.Ids
+import util.runtime.Scope
+import util.settings.Access
+
 import munit.Assertions
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Random
 
 object LibraryOracleServer:
   def bundled: String =
@@ -57,19 +63,34 @@ object LibraryOracleServer:
       sources = sources
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
-    val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
-      .serving(sources = sources, findings = findings, citations = citations)
-    Scope.supervisedWith(composition) {
-      val binding = summon[Scope].lendingWith(composition)(
-        NettySyncServer(composition.options)
-          .host("127.0.0.1")
-          .port(0)
-          .addEndpoints(composition.served.toList)
-          .start()
-      )
-      val client = DefaultSyncBackend()
-      try use(client, binding.port)
-      finally client.close()
+    database.queryAccess { reader =>
+      val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
+        .serving(
+          sources = sources,
+          findings = findings,
+          citations = citations,
+          query = QueryService(reader, TestComposition.clock),
+          search = SearchService(
+            transactor = database.transactor,
+            repository = PostgresSearchRepository(),
+            site = SearchService.Site(
+              places = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
+              snippet = library.searching.snippet.words
+            )
+          )
+        )
+      Scope.supervisedWith(composition) {
+        val binding = summon[Scope].lendingWith(composition)(
+          NettySyncServer(composition.options)
+            .host("127.0.0.1")
+            .port(0)
+            .addEndpoints(composition.served.toList)
+            .start()
+        )
+        val client = DefaultSyncBackend()
+        try use(client, binding.port)
+        finally client.close()
+      }
     }
 
   def stored(database: Database): SourceService =

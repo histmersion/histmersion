@@ -1,8 +1,17 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import munit.FunSuite
 
 final class OracleAnswerSuite extends FunSuite:
+  test("a schema listing omits only the named tables"):
+    val answer = OracleAnswer(Map.empty)
+    assertEquals(
+      OracleAnswer.withoutTables(Set("log_events"))(
+        answer.of(200, """{"tables":[{"name":"log_events"},{"name":"sources"}]}""")
+      ),
+      "200 {\n  \"tables\" : [\n    {\n      \"name\" : \"sources\"\n    }\n  ]\n}"
+    )
   private def answer = OracleAnswer(Map("01a2440b-6554-7db1-b191-59a2ab5799f8" -> "place:zq_land"))
 
   test("a JSON answer is laid out as master's oracle files are: keys sorted, two spaces, empty collections opened"):

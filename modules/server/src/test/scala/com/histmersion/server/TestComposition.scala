@@ -17,6 +17,7 @@ import domain.catalogue.gazetteer.{
   StorageGazetteerFiles
 }
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
@@ -36,6 +37,8 @@ import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.findings.FindingService
 import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
+import domain.library.query.QueryService
+import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
@@ -189,6 +192,14 @@ final case class TestComposition(
     )
     serving(
       sources = sources,
+      search = SearchService.InMemory(
+        state = library,
+        placed = AtomicReference(Vector.empty),
+        site = SearchService.Site(
+          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          snippet = TestComposition.searching.snippet.words
+        )
+      ),
       findings = FindingService.InMemory(library, sources),
       citations = CitationService.InMemory(
         library,
@@ -219,6 +230,15 @@ final case class TestComposition(
       sources: SourceService,
       findings: FindingService,
       citations: CitationService,
+      query: QueryService = TestComposition.query,
+      search: SearchService = SearchService.InMemory(
+        state = AtomicReference(LibraryState.empty),
+        placed = AtomicReference(Vector.empty),
+        site = SearchService.Site(
+          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          snippet = TestComposition.searching.snippet.words
+        )
+      ),
       originals: Originals = StoredOriginals(
         originals = Files.inMemory(Location.IngestOriginals),
         acquired = Files.inMemory(Location.Spool)
@@ -348,6 +368,10 @@ final case class TestComposition(
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
       originals = originals,
+      search = search,
+      searchLimits = TestComposition.searching,
+      timeline = TestComposition.timeline,
+      query = query,
       ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
       findings = findings,
@@ -390,6 +414,21 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
+
+  def timeline: Histogram.Limits = Histogram.Limits(
+    window =
+      Histogram.Window(earliest = Year(-5000000L), latest = Year(1000000L), from = Year(-2000L), to = Year(500L)),
+    most = Histogram.Count(200),
+    depth = Histogram.Depth(3),
+    samples = Histogram.Samples(3)
+  )
+  def searching: Search.Limits = Search.Limits(
+    page = Paging.Size(20),
+    most = Paging.Size(500),
+    snippet = Search.SnippetChars(240),
+    points = Search.Points(4000)
+  )
   def noConverter: Converter = new Converter:
     def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
       Left(NonEmptyVector.one(Converter.Problem.Refused))

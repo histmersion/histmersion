@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 object LibraryOracleReplay:
   enum Expected:
@@ -11,15 +12,50 @@ object LibraryOracleReplay:
 
   final case class Call(tool: String, arguments: String)
 
+  final case class Post(path: String, body: String)
+
+  def posted(step: String): Option[Post] = step match
+    case "edges resolve"                               => Some(Post(path = "/api/edges/resolve", body = ""))
+    case query if query.startsWith("POST /api/query ") =>
+      Some(Post(path = "/api/query", body = statement(query.stripPrefix("POST /api/query "))))
+    case _ => None
+
+  private def statement(sql: String): String =
+    s"""{"sql":"${sql.replace("\\", "\\\\").replace("\"", "\\\"")}"}"""
+
   def call(step: String): Option[Call] = step.split(" ", 3).toVector match
+    case Vector("tool", "query") =>
+      Some(
+        Call(
+          tool = "query",
+          arguments = s"""{"body":${statement("SELECT citekey FROM sources ORDER BY citekey LIMIT 2")}}"""
+        )
+      )
+    case Vector("tool", "query", "refused") =>
+      Some(Call(tool = "query", arguments = s"""{"body":${statement("DROP TABLE sources")}}"""))
+    case Vector("tool", "search", arguments) if arguments.contains("\"groupBy\":") =>
+      Some(Call(tool = "histogram", arguments = grouped(arguments)))
     case Vector("tool", tool, arguments) if arguments.startsWith("{") =>
       Some(
         Call(
           tool = tool,
-          arguments = arguments.replace("\"query\":", "\"q\":").replace("\"kinds\":", "\"kind\":")
+          arguments = arguments
+            .replace("\"query\":", "\"q\":")
+            .replace("\"kinds\":", "\"kind\":")
+            .replace("\"tags\":", "\"tag\":")
+            .replace("\"places\":", "\"place\":")
+            .replace("\"periodStart\":", "\"from\":")
         )
       )
     case _ => None
+
+  private def grouped(arguments: String): String =
+    val defaults =
+      Vector("\"depth\":" -> "\"depth\":1", "\"samples\":" -> "\"samples\":0").collect {
+        case (name, default) if !arguments.contains(name) => default
+      }
+    val renamed = arguments.replace("\"groupBy\":", "\"by\":").stripSuffix("}")
+    (renamed +: defaults).mkString(",") + "}"
 
   private def unnamed(header: String): String -> String = text =>
     text.linesIterator
@@ -41,18 +77,17 @@ object LibraryOracleReplay:
     case "get_source"                                         => Expected.Same
     case "export_source" if call.arguments.contains("zqnone") =>
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
-    case "export_source" => Expected.Same
-    case _               => Expected.NotYet("the writes and the checks: M4")
+    case "export_source"                                                     => Expected.Same
+    case "search" | "facets" | "geo_when" | "histogram" | "query" | "schema" => Expected.Same
+    case _ => Expected.NotYet("the writes and the checks: M4")
 
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 41, "without" -> 2, "status" -> 5, "reworded" -> 6, "refused" -> 4, "not yet" -> 120)
+    Map("same" -> 138, "without" -> 2, "status" -> 16, "reworded" -> 7, "refused" -> 8, "not yet" -> 7)
 
-  def posted(step: String): Option[String] = step match
-    case "edges resolve" => Some("/api/edges/resolve")
-    case _               => None
+  private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
   def path(step: String): Option[String] = step match
     case "neighbors after resolve"      => Some("/api/neighbors/zqalpha1990_tell")
@@ -84,9 +119,56 @@ object LibraryOracleReplay:
 
   def deferred: Set[String] = Set("formatting", "illustration")
 
+  private def search(step: String): Expected = step match
+    case sources if sources.startsWith("GET /api/sources")               => Expected.Same
+    case quick if quick.startsWith("GET /api/search")                    => Expected.Same
+    case spots if spots.startsWith("GET /api/findings")                  => Expected.Same
+    case geo if geo.startsWith("tool geo_when")                          => Expected.Same
+    case unknown if unknown.startsWith("GET /api/facets?field=nonsense") =>
+      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+    case facets if facets.startsWith("GET /api/facets")                       => Expected.Same
+    case unknown if unknown.startsWith("tool facets {\"field\":\"nonsense\"") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case facets if facets.startsWith("tool facets") => Expected.Same
+    case refused
+        if refused.startsWith("GET /api/aggregate") &&
+          (refused.contains("nonsense") || refused.endsWith("&size=1")) =>
+      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+    case bars if bars.startsWith("GET /api/aggregate")                          => Expected.Same
+    case unknown if unknown.startsWith("tool histogram {\"unit\":\"nonsense\"") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case bars if bars.startsWith("tool histogram")                              => Expected.Same
+    case unknown if unknown.startsWith("tool search {\"groupBy\":\"nonsense\"") =>
+      Expected.Refused("a refusal's text is next's problem (migration.md §6)")
+    case grouped if grouped.startsWith("tool search") && grouped.contains("groupBy") => Expected.Same
+    case brief if brief.startsWith("tool search") && brief.contains("verbose")       => Expected.Same
+    case tool if tool.startsWith("tool search")                                      => Expected.Same
+    case "tool query refused"                                                        =>
+      Expected.Refused(
+        "a refusal's text is next's problem, and master's appended the schema listing: the tool schema has it " +
+          "(migration.md §6)"
+      )
+    case "tool query"                                                                => Expected.Same
+    case query if answeredStatements.contains(query.stripPrefix("POST /api/query ")) => Expected.Same
+    case query if query.startsWith("POST /api/query ")                               =>
+      Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+    case schema if schema.startsWith("GET /api/schema") =>
+      Expected.Reworded(
+        OracleAnswer.withoutTables(unlisted),
+        "the query role may not read the write log (log_counts, log_events, log_writes), and information_schema " +
+          "lists only what it may read; master listed them as the application's role (migration.md §6)"
+      )
+    case _ => Expected.NotYet("facets, findings, the histogram and aggregate: S7")
+
+  private def answeredStatements: Set[String] = Set(
+    "SELECT citekey, year, status FROM sources ORDER BY citekey",
+    "SELECT count(*) AS n, status FROM sources GROUP BY status ORDER BY status",
+    "SELECT id, claim FROM findings ORDER BY id LIMIT 3"
+  )
+
   def expected(file: String, step: String): Expected =
     (file, path(step)) match
-      case ("search", _) => Expected.NotYet("search and its aggregates: lane 2, S5–S7")
+      case ("search", _) => search(step)
       case (_, None)     => call(step).fold(Expected.NotYet("the writes and the checks: M4"))(tool)
       case (_, Some(source)) if source.startsWith("/api/sources/")   => sourceRead(source)
       case (_, Some(resolve)) if resolve.startsWith("/api/resolve/") =>

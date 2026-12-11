@@ -73,6 +73,8 @@ object OpenApiContractSuite:
       "/api/neighbors/{citekey}",
       "/api/graph/{citekey}",
       "/api/contradictions",
+      "/api/query",
+      "/api/schema/tables",
       "/api/periods",
       "/api/periods/{id}",
       "/api/periods/seed",
@@ -107,12 +109,20 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      periods ++ places ++ placeWrites ++
+      query ++ periods ++ places ++ placeWrites ++
       Vector(
         "/api/article-slugs: only next serves it",
         "/api/data/credits: only next serves it",
         "/api/data/storage: only next serves it"
       ) ++ basemap ++ jobControls
+
+  def query: Vector[String] = Vector(
+    retitled(master = "QueryRequest", next = "Asked"),
+    retitled(master = "QueryResult", next = "Query"),
+    "schema SchemaColumn (next: Field2).title: master SchemaColumn, next Field",
+    retitled(master = "SchemaTable", next = "Table"),
+    retitled(master = "SchemaTables", next = "Tables")
+  )
 
   def jobControls: Vector[String] = Vector(
     "/api/jobs/{id}/pause: only next serves it",

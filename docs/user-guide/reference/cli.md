@@ -1,5 +1,12 @@
 # Command line (CLI)
 
+On `next`, `histmersion search`, `geo when`, `facets`, `histogram`, `query` and `schema`
+use the library's shared operations. The filter options use the REST names (`--q`,
+`--tag`, `--author`, `--place`, `--topic`); repeat list options. Use
+`histmersion query --body '{"sql":"SELECT citekey FROM sources ORDER BY citekey LIMIT 10"}'`
+for a statement, and `histmersion schema` for the relations it may read. Each command
+supports `--json` and otherwise prints the same Markdown as MCP.
+
 `histmersion` is the command-line front door. It is a **pure HTTP client** of the server: it holds
 no database password, and everything it does goes through the same handlers as the web page and the
 MCP tools. Every command prints the **same Markdown** the matching MCP tool returns. Every command

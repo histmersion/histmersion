@@ -1,5 +1,14 @@
 # M3 acceptance (started 2026-12-05, lane 1)
 
+The port of #337 and #347 onto current `next` retains the proved filter and catalogue
+scope already landed, and adds their production bridge, histogram bins, name lookup,
+search/findings/facet/aggregate operations and the dedicated query role with query/schema
+operations. The current renderer input also supplies brief search output and facet headings.
+The database query role refuses access when unavailable; personal tables and write logs
+are excluded. The dated copy checks below remain historical evidence for their original
+slices. Verification of this port is recorded separately by the coordinator from the
+actual build and suite results.
+
 The M3 row of `../roadmap.md`, slice by slice as `plan.md` splits it: the evidence that a slice holds on `next`, what
 is in flight, and what is missing and why.
 
