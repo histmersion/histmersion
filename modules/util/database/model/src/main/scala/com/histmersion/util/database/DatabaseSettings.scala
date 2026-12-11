@@ -1,8 +1,11 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
 
-import com.histmersion.kernel.{Newtype, Secret}
+import kernel.{Newtype, Secret}
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
+
 import java.time.Duration
 
 final case class DatabaseSettings(
@@ -11,7 +14,8 @@ final case class DatabaseSettings(
     password: Secret[DatabaseSettings.Password],
     poolSize: DatabaseSettings.PoolSize,
     instance: Instance.Key,
-    lockCheck: DatabaseSettings.LockCheck
+    lockCheck: DatabaseSettings.LockCheck,
+    query: DatabaseSettings.Query
 )
 
 object DatabaseSettings:
@@ -28,6 +32,8 @@ object DatabaseSettings:
 
   type PoolSize = PoolSize.T
   object PoolSize extends Newtype[Int, Positive]
+
+  final case class Query(login: Login, password: Secret[Password], limits: Statement.Limits)
 
   type LockCheck = LockCheck.T
   object LockCheck extends Newtype[Int, Positive]:

@@ -1,22 +1,34 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
+
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+import kernel.boundary.db.JdbcSource
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.faults.Faults
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{connect, sql, DbCon}
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.JdbcSource
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.util.nonempty.NonEmptyVector
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
+
 import java.sql.Connection
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
+
 import scala.util.Using
 import scala.util.control.NonFatal
 
-final class Database private (pool: HikariDataSource, session: HikariDataSource, gate: WriteGate, key: Instance.Key):
+final class Database private (
+    pool: HikariDataSource,
+    session: HikariDataSource,
+    gate: WriteGate,
+    settings: DatabaseSettings,
+    application: Instance.Holder
+):
+  private val key: Instance.Key = settings.instance
+
   val transactor: Transactor = PostgresTransactor(pool, Some(gate))
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
@@ -25,6 +37,8 @@ final class Database private (pool: HikariDataSource, session: HikariDataSource,
   def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool)
 
   private[database] def dataSource: DataSource = pool
+
+  def queryAccess[A](use: QueryAccess => A): A = QueryAccess.opened(pool, settings, application)(use)
 
   def holding[A](work: Database.Held ?=> A): Either[Problems, A] =
     val held = Database.Held(session, key)
@@ -48,7 +62,16 @@ object Database:
     pooled(settings.poolSize).flatMap { pool =>
       try
         pooled(DatabaseSettings.PoolSize(1)).map { session =>
-          try use(Database(pool = pool, session = session, gate = WriteGate(), key = settings.instance))
+          try
+            use(
+              Database(
+                pool = pool,
+                session = session,
+                gate = WriteGate(),
+                settings = settings,
+                application = application
+              )
+            )
           finally session.close()
         }
       finally pool.close()

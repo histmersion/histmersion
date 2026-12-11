@@ -1,13 +1,16 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
+
+import domain.kernel.database.Transactor
+import domain.kernel.problem.{Outcome, Problems}
+import kernel.Secret
+import util.database.Sql.{rows, streamed, written}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.kernel.Secret
-import com.histmersion.util.database.Sql.{rows, streamed, written}
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.Duration
 import munit.FunSuite
+
+import java.time.Duration
 
 final class DatabaseSuite extends FunSuite:
   private val application = Instance.Holder("database-suite")
@@ -34,7 +37,8 @@ final class DatabaseSuite extends FunSuite:
       password = Secret(DatabaseSettings.Password("")),
       poolSize = DatabaseSettings.PoolSize(1),
       instance = Instance.Key(Instance.Key.Space(4242), Instance.Key.Server(1)),
-      lockCheck = DatabaseSettings.LockCheck(30)
+      lockCheck = DatabaseSettings.LockCheck(30),
+      query = TestDatabase.queryRole
     )
     val opened = Database.open(unreachable, application)(_ => fail("an unreachable database was used"))
     assertEquals(refusals(opened).collect { case DatabaseProblem.Unreachable(named, _) => named }, Vector(url))

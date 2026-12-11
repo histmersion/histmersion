@@ -1,16 +1,20 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
+
+import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{connect, sql}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.nio.charset.StandardCharsets
-import java.util.Collection
-import javax.sql.DataSource
 import org.flywaydb.core.Flyway
 import org.flywaydb.core.api.{ClassProvider, Location, MigrationVersion, ResourceProvider}
 import org.flywaydb.core.api.migration.JavaMigration
 import org.flywaydb.core.api.resource.LoadableResource
 import org.flywaydb.core.internal.resource.classpath.ClassPathResource
+
+import java.nio.charset.StandardCharsets
+import java.util.Collection
+import javax.sql.DataSource
+
 import scala.io.Source
 import scala.jdk.CollectionConverters.*
 
@@ -38,6 +42,19 @@ object Migrator:
                         CREATE ROLE histmersion_query LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION;
                       END IF;
                     EXCEPTION WHEN duplicate_object OR unique_violation OR insufficient_privilege THEN
+                      NULL;
+                    END
+                    $$$$""".update.run()
+      val _ = sql"""DO $$$$
+                    BEGIN
+                      IF NOT EXISTS (SELECT 1 FROM pg_db_role_setting s JOIN pg_roles r ON r.oid = s.setrole
+                                     WHERE r.rolname = 'histmersion_query' AND s.setdatabase = 0
+                                       AND 'default_transaction_read_only=on' = ANY (s.setconfig)
+                                       AND 'search_path=public' = ANY (s.setconfig)) THEN
+                        ALTER ROLE histmersion_query SET default_transaction_read_only = on;
+                        ALTER ROLE histmersion_query SET search_path = public;
+                      END IF;
+                    EXCEPTION WHEN undefined_object OR unique_violation OR insufficient_privilege OR internal_error THEN
                       NULL;
                     END
                     $$$$""".update.run()

@@ -1,9 +1,12 @@
-package com.histmersion.config.database
+package com.histmersion
+package config.database
 
-import com.histmersion.util.database.{DatabaseSettings, Instance}
-import java.time.Duration
+import util.database.{DatabaseSettings, Instance, Statement}
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
+
+import java.time.Duration
 
 final class DatabaseConfigSuite extends FunSuite:
   private def url = "url = \"jdbc:postgresql://localhost/histmersion\""
@@ -20,6 +23,8 @@ final class DatabaseConfigSuite extends FunSuite:
        |    instance-lock-space = 1213420621
        |    instance-lock-server = 1
        |  }
+       |  query { user = "histmersion_query", password = "query-password",
+       |    timeout-ms = 5000, max-rows = 2000, max-cell-chars = 4000 }
        |}""".stripMargin
 
   private def read(text: String): Either[DatabaseConfig.Refusal, DatabaseSettings] =
@@ -35,6 +40,16 @@ final class DatabaseConfigSuite extends FunSuite:
         assertEquals(settings.lockCheck, DatabaseSettings.LockCheck(30))
         assertEquals(settings.lockCheck.every, Duration.ofSeconds(30))
         assertEquals(settings.password.toString, "Secret(hidden)")
+        assertEquals(settings.query.login, DatabaseSettings.Login("histmersion_query"))
+        assertEquals(settings.query.password.toString, "Secret(hidden)")
+        assertEquals(
+          settings.query.limits,
+          Statement.Limits(
+            timeout = Statement.Timeout(5000),
+            rows = Statement.Rows(2000),
+            cellChars = Statement.CellChars(4000)
+          )
+        )
       case Left(refused) => fail(refused.sentence)
 
   test("a pool of no connections is refused under its key"):
