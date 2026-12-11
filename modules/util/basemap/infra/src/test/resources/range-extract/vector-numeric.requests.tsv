@@ -1,0 +1,4 @@
+text	https://pmtiles.test/builds.json
+bytes	https://pmtiles.test/fixture.pmtiles	0	16384
+bytes	https://pmtiles.test/fixture.pmtiles	159	119
+download	https://pmtiles.test/fixture.pmtiles	16384	1507
