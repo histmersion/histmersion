@@ -280,7 +280,8 @@ final class GebcoSeaFloorSuite extends FunSuite:
     assertEquals(calls.get(), 1)
 
   test("uncovered interior pixels remain sea level without a fallback request"):
-    val plan = renderPlan.modify(_.region).setTo(obtained(PmTilesExtract.bounds(Basemap.Status.Bbox("world"))))
+    val plan =
+      renderPlan.modify(_.region).setTo(obtained(PmTilesExtract.bounds(Basemap.Status.Bbox("-180,-90,180,90"))))
     val store = StorageBasemapStore.inMemory
     val root = Key(".bathymetry.part/render")
     seedRows(plan, store, root)

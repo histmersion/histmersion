@@ -36,7 +36,7 @@ abstract class BasemapServiceContract extends FunSuite:
     }
 
   test("an empty store answers an unavailable status with every layer absent"):
-    withService { (service, _) =>
+    withService { (service, store) =>
       val status = service.status(running = None)
       assert(status.isRight, status)
       val found = obtained(status)
@@ -45,6 +45,13 @@ abstract class BasemapServiceContract extends FunSuite:
       assert(found.layers.forall(_.present == Basemap.LayerInfo.Present.Absent))
       assertEquals(Basemap.Status.Dir.rawOf(found.dir), "Basemap")
       assertEquals(Basemap.Status.MapMaxZoom.rawOf(found.mapMaxZoom), 16)
+      assertEquals(found.styles.map(_.id), Vector(Basemap.StyleState.Id("readable"), Basemap.StyleState.Id("physical")))
+      assert(found.styles.forall(_.missing.isEmpty))
+      assertEquals(found.hints, Vector.empty)
+      assertEquals(found.regions, site.focusRegions.map((name, bbox) => Basemap.Region(name, bbox)))
+      obtained(store.usable) match
+        case None    => assertEquals(found.freeBytes, Basemap.Status.FreeBytes(0L))
+        case Some(_) => assert(Basemap.Status.FreeBytes.rawOf(found.freeBytes) >= 0L)
     }
 
   test("a written layer shows present with its header's fields and a version"):

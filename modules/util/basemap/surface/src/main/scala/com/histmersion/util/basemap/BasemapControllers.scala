@@ -179,7 +179,22 @@ final class BasemapControllers(
       layers = status.layers.map(wireLayerInfo),
       fetchCommand = WireBasemap.Status.FetchCommand.lift.carried(status.fetchCommand),
       running = status.running.map(running => WireBasemap.Status.Running.lift.carried(running)),
-      mapMaxZoom = WireBasemap.Status.MapMaxZoom.lift.carried(status.mapMaxZoom)
+      mapMaxZoom = WireBasemap.Status.MapMaxZoom.lift.carried(status.mapMaxZoom),
+      freeBytes = WireBasemap.Status.FreeBytes.lift.carried(status.freeBytes),
+      hints = status.hints.map(WireBasemap.Status.Hints.lift.carried(_)),
+      styles = status.styles.map(style =>
+        WireBasemap.StyleState(
+          WireBasemap.StyleState.Id.lift.carried(style.id),
+          WireBasemap.StyleState.Name.lift.carried(style.name),
+          style.missing.map(WireBasemap.LayerInfo.Dropped.lift.carried(_))
+        )
+      ),
+      regions = status.regions.map(region =>
+        WireBasemap.Region(
+          WireBasemap.FocusName.lift.carried(region.name),
+          WireBasemap.Status.Bbox.lift.carried(region.bbox)
+        )
+      )
     )
 
   private def wireLayerInfo(info: Basemap.LayerInfo): WireBasemap.LayerInfo =

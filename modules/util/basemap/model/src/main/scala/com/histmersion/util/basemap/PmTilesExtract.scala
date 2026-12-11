@@ -19,7 +19,10 @@ private[basemap] object PmTilesExtract:
       south: PmTiles.Header.E7,
       east: PmTiles.Header.E7,
       north: PmTiles.Header.E7
-  )
+  ):
+    def bbox: Basemap.Status.Bbox = Basemap.Status.Bbox.lifted(
+      s"${PmTiles.Header.E7.rawOf(west)},${PmTiles.Header.E7.rawOf(south)},${PmTiles.Header.E7.rawOf(east)},${PmTiles.Header.E7.rawOf(north)}"
+    )
 
   final case class TileRange(
       west: PmTiles.TileColumn,
@@ -248,7 +251,7 @@ private[basemap] object PmTilesExtract:
   private def region(bbox: Basemap.Status.Bbox): Either[Problems, Region] =
     val raw = Basemap.Status.Bbox.rawOf(bbox).trim
     val parts = raw.split(',').toVector.flatMap(_.trim.toDoubleOption)
-    if raw.equalsIgnoreCase("world") then Right(makeRegion(west = -180.0, south = -90.0, east = 180.0, north = 90.0))
+    if raw.equalsIgnoreCase("world") then Right(makeRegion(west = -180.0, south = -85.05, east = 180.0, north = 85.05))
     else
       parts match
         case Vector(west, south, east, north)

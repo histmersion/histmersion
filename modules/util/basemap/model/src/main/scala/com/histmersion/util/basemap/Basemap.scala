@@ -135,8 +135,8 @@ object Basemap:
         case Vector(name, bounds) =>
           for
             validName <- Name.validated(Name.lifted(name))
-            box <- PmTilesExtract.validate(Status.Bbox.lifted(bounds.replace(" ", "")))
-          yield validName -> box
+            box <- PmTilesExtract.bounds(Status.Bbox.lifted(bounds.replace(" ", "")))
+          yield validName -> box.bbox
         case _ =>
           Left(
             one(
@@ -178,8 +178,27 @@ object Basemap:
       layers: Vector[LayerInfo],
       fetchCommand: Status.FetchCommand,
       running: Option[Status.Running],
-      mapMaxZoom: Status.MapMaxZoom
+      mapMaxZoom: Status.MapMaxZoom,
+      freeBytes: Status.FreeBytes,
+      hints: Vector[Status.Hints],
+      styles: Vector[StyleState],
+      regions: Vector[Region]
   )
+
+  final case class Region(name: Focus.Name, bbox: Status.Bbox)
+
+  final case class StyleState(id: StyleState.Id, name: StyleState.Name, missing: Vector[Text])
+
+  object StyleState:
+    type Id = Id.T
+    object Id extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Id = carry(raw)
+      private[basemap] def rawOf(value: Id): String = unwrap(value)
+
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Name = carry(raw)
+      private[basemap] def rawOf(value: Name): String = unwrap(value)
 
   object Status:
     enum Available derives CanEqual:
@@ -209,6 +228,16 @@ object Basemap:
     object MapMaxZoom extends Newtype[Int, Pure]:
       private[basemap] def lifted(raw: Int): MapMaxZoom = carry(raw)
       private[basemap] def rawOf(value: MapMaxZoom): Int = unwrap(value)
+
+    type FreeBytes = FreeBytes.T
+    object FreeBytes extends Newtype[Long, Pure]:
+      private[basemap] def lifted(raw: Long): FreeBytes = carry(raw)
+      private[basemap] def rawOf(value: FreeBytes): Long = unwrap(value)
+
+    type Hints = Hints.T
+    object Hints extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): Hints = carry(raw)
+      private[basemap] def rawOf(value: Hints): String = unwrap(value)
 
   final case class LayerInfo(
       layer: Layer.Wire,

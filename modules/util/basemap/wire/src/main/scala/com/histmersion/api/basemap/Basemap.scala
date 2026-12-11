@@ -175,10 +175,27 @@ object Basemap:
       layers: Vector[LayerInfo],
       fetchCommand: Status.FetchCommand,
       running: Option[Status.Running],
-      mapMaxZoom: Status.MapMaxZoom
+      mapMaxZoom: Status.MapMaxZoom,
+      freeBytes: Status.FreeBytes,
+      hints: Vector[Status.Hints],
+      styles: Vector[StyleState],
+      regions: Vector[Region]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema,
         CanEqual
+
+  final case class Region(name: FocusName, bbox: Status.Bbox) derives KindlingsJsonValueCodec, KindlingsSchema, CanEqual
+
+  final case class StyleState(id: StyleState.Id, name: StyleState.Name, missing: Vector[LayerInfo.Dropped])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+
+  object StyleState:
+    type Id = Id.T
+    object Id extends Newtype[String, Pure]
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
 
   object Status:
     type Available = Available.T
@@ -200,6 +217,12 @@ object Basemap:
 
     type MapMaxZoom = MapMaxZoom.T
     object MapMaxZoom extends Newtype[Int, Pure]
+
+    type FreeBytes = FreeBytes.T
+    object FreeBytes extends Newtype[Long, Pure]
+
+    type Hints = Hints.T
+    object Hints extends Newtype[String, Pure]
 
   final case class Removed(removed: Vector[Removed.Value], bytes: Removed.Bytes)
       derives KindlingsJsonValueCodec,

@@ -16,6 +16,10 @@ rows and fractional cell width. Outside-region fallback requests return 404. Bot
 use an injected Unix-epoch clock. Replay reads the recorded metadata and injects its instant;
 it compares the entire file without stripping timestamps, rewriting JSON or normalizing bytes.
 
+ETOPO1 replay supplies the literal `world`, independently checking the original default bounds
+`-180.0,-85.05,180.0,85.05`. It does not inject the resolved bbox from the reference metadata.
+That stronger check caught a wrong ±90° default without changing the recorded archive.
+
 Regenerate under the pinned JDK, with a detached checkout at the exact reference revision:
 
 ```sh

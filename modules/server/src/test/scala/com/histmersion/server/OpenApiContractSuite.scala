@@ -221,11 +221,8 @@ object OpenApiContractSuite:
     "schema LayerInfo.properties.error: only next has type = [\"string\",\"null\"]",
     "schema LayerInfo.required: only next lists bytes, attribution, focus, dropped",
     "schema SkippedPeriod (next: SkippedPeriod1).properties.reason: only master has enum = [\"no_span\",\"ends_before_start\",\"out_of_range\",\"implausible_span\"]",
-    "schema Status2.properties: only master has freeBytes = {\"type\":\"integer\",\"format\":\"int64\"}",
-    "schema Status2.properties: only master has hints = {\"type\":\"array\",\"items\":{\"type\":\"string\"}}",
-    "schema Status2.properties: only master has regions = {\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/Region\"}}",
-    "schema Status2.properties: only master has styles = {\"type\":\"array\",\"items\":{\"$ref\":\"#/components/schemas/StyleState\"}}",
-    "schema Status2.required: only next lists mapMaxZoom"
+    "schema Status2.required: only next lists mapMaxZoom, freeBytes, hints, styles, regions",
+    "schema StyleState.required: only next lists missing"
   )
 
   def places: Vector[String] = Vector(

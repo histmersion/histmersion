@@ -373,17 +373,35 @@ object BasemapService:
         demand match
           case Left(problems) => failure = Some(problems)
           case Right(value)   => described += info.modify(_.onDemand).setTo(value)
-      failure.toLeft(
-        Basemap.Status(
-          available = if available then Basemap.Status.Available.Available else Basemap.Status.Available.Unavailable,
-          dir = Basemap.Status.Dir.lifted("Basemap"),
-          bbox = site.bbox,
-          layers = described.result(),
-          fetchCommand = site.fetchCommand,
-          running = running,
-          mapMaxZoom = site.mapMaxZoom
-        )
-      )
+      failure.toLeft(()).flatMap { _ =>
+        store.usable.left
+          .map(_ =>
+            NonEmptyVector.one(
+              Basemap.Problem.UnreadablePath(
+                Basemap.Text("basemap"),
+                Basemap.Text("the basemap's free disk space could not be read")
+              )
+            )
+          )
+          .map { free =>
+            val complete = described.result()
+            val styles = StatusHints.styles(complete)
+            Basemap.Status(
+              available =
+                if available then Basemap.Status.Available.Available else Basemap.Status.Available.Unavailable,
+              dir = Basemap.Status.Dir.lifted("Basemap"),
+              bbox = site.bbox,
+              layers = complete,
+              fetchCommand = site.fetchCommand,
+              running = running,
+              mapMaxZoom = site.mapMaxZoom,
+              freeBytes = free.fold(Basemap.Status.FreeBytes(0L))(Basemap.Status.FreeBytes.lift.carried(_)),
+              styles = styles,
+              hints = StatusHints.hints(complete, styles, site.fetchCommand),
+              regions = site.focusRegions.map((name, bbox) => Basemap.Region(name, bbox))
+            )
+          }
+      }
 
     private def focusInfo: Either[Problems, Vector[Basemap.Focus]] =
       store.children(Key("terrain-focus")).map { keys =>

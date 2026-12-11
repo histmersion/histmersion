@@ -61,6 +61,11 @@ After a provider failure, `offlineUntil` gives the end of the retry pause. It di
 the pause expires; the next map request can then try the provider again. Reading status
 does not contact the provider.
 
+Status also reports free bytes on the cache volume, configured focus regions and the layers
+each style needs from the current download. Its hints distinguish an older narrow download,
+missing physical names and omitted vector layers. `world` uses latitude limits ±85.05°, as in
+the original application; explicit numeric bounds can include the poles.
+
 When a detailed relief tile is unavailable, the server can enlarge the nearest stored parent tile,
 up to `basemap.sampling.ancestor-levels` levels away (six by default). It tries detailed tiles from
 focus regions and the on-demand source first. The fallback stays within the deepest level offered

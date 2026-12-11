@@ -114,10 +114,10 @@ final class BasemapControllersSuite extends FunSuite:
     )
   )
 
-  final class FakeStore extends BasemapStore:
+  final class FakeStore(freeBytes: Option[BasemapStore.Bytes] = None) extends BasemapStore:
     private val files: AtomicReference[Map[Basemap.Layer, Vector[Byte]]] = AtomicReference(Map.empty)
     def where: BasemapStore.Where = BasemapStore.Where.lifted("Basemap")
-    def usable: Either[Problems, Option[BasemapStore.Bytes]] = Right(None)
+    def usable: Either[Problems, Option[BasemapStore.Bytes]] = Right(freeBytes)
     def keyOf(layer: Basemap.Layer): Key = Key.lift.parsed(layer.file).getOrElse(Key.Root)
     def list: Either[Problems, Vector[Key]] = Right(files.get().keys.toVector.map(keyOf))
     def read(layer: Basemap.Layer): Either[Problems, Option[Vector[Byte]]] = Right(files.get().get(layer))
@@ -270,8 +270,12 @@ final class BasemapControllersSuite extends FunSuite:
           case Basemap.DryRun.Apply  => store.write(source.layer, archive).map(_ => result)
       else Left(NonEmptyVector.one(Basemap.Problem.MissingSource(source.layer.wire)))
 
-  final private class Rig(sourceSite: BasemapService.Site = site, reported: Option[Basemap.OnDemand] = None):
-    val store: FakeStore = new FakeStore
+  final private class Rig(
+      sourceSite: BasemapService.Site = site,
+      reported: Option[Basemap.OnDemand] = None,
+      freeBytes: Option[BasemapStore.Bytes] = None
+  ):
+    val store: FakeStore = new FakeStore(freeBytes)
     val jobs0: JobService = JobService.InMemory(
       AtomicReference(Map.empty[Id[Job], Job]),
       clock,
@@ -371,7 +375,14 @@ final class BasemapControllersSuite extends FunSuite:
           if source.layer == Basemap.Layer.Vector then source.modify(_.demand).setTo(Some(policy)) else source
         )
       )
-    val rig = new Rig(setup, Some(demand))
+    val configured = setup
+      .modify(_.focusRegions)
+      .setTo(
+        Vector(
+          obtained(Basemap.Focus.region(Basemap.Text("aegean 20,34,30,42")))
+        )
+      )
+    val rig = new Rig(configured, Some(demand), Some(BasemapStore.Bytes(5000000000L)))
     assertEquals(rig.store.write(Basemap.Layer.Vector, archive), Right(()))
     val status = obtained(rig.handlers.answer(BasemapOperations.Status, (), Principal.Local))
     val vector = present(status.layers.find(_.layer.shown == "vector"))
@@ -383,6 +394,18 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(description.bytes.shown, "3")
     assertEquals(description.maxBytes.shown, "5000000000")
     assertEquals(description.offlineUntil.map(_.shown), Some("2026-12-05T10:16:00Z"))
+    assertEquals(status.freeBytes.shown, "5000000000")
+    assertEquals(
+      status.regions,
+      Vector(
+        WireBasemap.Region(
+          WireBasemap.FocusName("aegean"),
+          WireBasemap.Status.Bbox("20.0,34.0,30.0,42.0")
+        )
+      )
+    )
+    assertEquals(status.styles.map(_.id.shown), Vector("readable", "physical"))
+    assert(status.hints.nonEmpty)
     val codec = summon[KindlingsJsonValueCodec[WireBasemap.Status]]
     val json = writeToString(status)(using codec)
     assert(json.contains("\"enabled\":false"))

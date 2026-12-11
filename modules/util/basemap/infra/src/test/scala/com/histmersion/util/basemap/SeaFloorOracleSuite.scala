@@ -38,7 +38,7 @@ final class SeaFloorOracleSuite extends FunSuite:
       url = Url("https://pmtiles.test/terrarium/{z}/{x}/{y}.png"),
       attribution = Basemap.Text.lifted(root("attribution").flatMap(_.asString).getOrElse(fail("attribution"))),
       maximum = Some(header.maxZoom),
-      bbox = Basemap.Status.Bbox.lifted(field("bbox")),
+      bbox = if gebco then Basemap.Status.Bbox.lifted(field("bbox")) else Basemap.Status.Bbox("world"),
       acquisition = if gebco then
         BasemapService.Acquisition.Gebco(
           BasemapService.Gebco(

@@ -165,8 +165,16 @@ expiry, availability gating and safe wording for unreadable caches. A handler an
 the Boolean and 64-bit byte ceiling. OpenAPI comparison confirms the original `onDemand` shape
 exactly; the corresponding missing-field difference has been removed from the contract list.
 
-Still required in S5b: extraction retry/pacing/space budgets;
-remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
+The remaining status fields are restored: actual usable bytes, configured canonical regions,
+Readable/Physical style omissions and the original hints. Seven pure wording tests preserve
+the legacy three-hint answer exactly; four status tests cover space, regions and safe failures.
+Shared mounted/memory contracts and the handler/JSON round trip cover the complete fields.
+Four bounds tests distinguish the original `world` keyword (±85.05°) from explicit numeric polar
+bounds (±90°). ETOPO1's full archive comparison now uses the keyword directly; it reproduced
+the previous four-byte length difference and passes without changing the original reference.
+The four missing-field schema differences are removed; requiredness differences remain explicit.
+
+Still required in S5b: extraction retry/pacing/space budgets and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
 later milestone or accepted as a behavioral difference.
