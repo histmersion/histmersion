@@ -1,7 +1,7 @@
 package com.histmersion.util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.raster.Raster
+import com.histmersion.kernel.boundary.raster.{PmTilesLayout, Raster}
 import com.histmersion.util.http.{Address, Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.Grants
@@ -146,7 +146,7 @@ final class HttpBasemapFetch(
       if clock.millis() < state.offlineUntil.get() then
         failed(source, source.url, "the provider is in its offline retry pause")
       else
-        remoteTile(source, state, zoom, x, y) match
+        remoteTile(source, store, state, zoom, x, y) match
           case Left(problems) =>
             val until = clock.millis() + BasemapService.Demand.Seconds.rawOf(policy.retrySeconds) * 1000L
             val _ = state.offlineUntil.accumulateAndGet(until, (previous, next) => previous.max(next))
@@ -236,6 +236,7 @@ final class HttpBasemapFetch(
 
   private def remoteTile(
       source: BasemapService.LayerSource,
+      store: BasemapStore^,
       state: DemandState,
       zoom: Basemap.Zoom,
       x: Basemap.Tile.Column,
@@ -254,38 +255,76 @@ final class HttpBasemapFetch(
         }
       finally state.requests.release()
     case BasemapService.Acquisition.Archive | BasemapService.Acquisition.PhysicalNames(_) =>
-      archiveTile(source, state, zoom, x, y)
+      archiveTile(source, store, state, zoom, x, y)
 
   private def archiveTile(
       source: BasemapService.LayerSource,
+      store: BasemapStore^,
       state: DemandState,
       zoom: Basemap.Zoom,
       x: Basemap.Tile.Column,
       y: Basemap.Tile.Row
   ): Either[Problems, Option[Vector[Byte]]] =
     def readRemote(remote: Remote): Either[Problems, Option[Vector[Byte]]] =
-      val reader = remoteReader(remote.source, remote.first, Some(state))
+      val reader = remoteReader(remote.source, remote.first, Some(state), store)
       remote.index.tile(zoom, x, y, reader).left.map(NonEmptyVector.one(_))
-    def opened: Either[Problems, Remote] =
+    def opened(cache: Basemap.Cache): Either[Problems, Remote] =
       resolved(source).flatMap { chosen =>
-        ranged(
-          chosen,
-          start = 0L,
-          length = 127L,
-          expected = None,
-          cancellation = Basemap.Cancellation.never,
-          pacing = Some(state)
-        ).flatMap { first =>
-          PmTiles.Index.open(remoteReader(chosen, first, Some(state))).left.map(NonEmptyVector.one(_)).map { index =>
-            val remote = Remote(chosen, source.url, first, index)
+        def indexed(first: RangeAnswer): Either[Problems, Remote] =
+          PmTiles.Index.open(remoteReader(chosen, first, Some(state), store)).left.map(NonEmptyVector.one(_)).map {
+            index =>
+              Remote(chosen, source.url, first, index)
+          }
+        def fresh: Either[Problems, Remote] =
+          for
+            _ <- store.deleteTree(DemandArchiveCache.root(source.layer))
+            first <- ranged(
+              chosen,
+              start = 0L,
+              length = 127L,
+              expected = None,
+              cancellation = Basemap.Cancellation.never,
+              pacing = Some(state)
+            )
+            wanted = first.total
+              .min(PmTilesLayout.Bytes.long(PmTilesLayout.prefix))
+              .min(PmTiles.ByteCount.rawOf(PmTiles.ByteCount.lift.carried(largest)))
+            prefix <-
+              if wanted <= first.bytes.size.toLong then Right(first)
+              else
+                ranged(
+                  chosen,
+                  start = first.bytes.size.toLong,
+                  length = wanted - first.bytes.size.toLong,
+                  expected = Some(first),
+                  cancellation = Basemap.Cancellation.never,
+                  pacing = Some(state)
+                )
+                  .map(rest => RangeAnswer(first.bytes ++ rest.bytes, first.total, first.etag))
+            remote <- indexed(prefix)
+            _ <- DemandArchiveCache.save(
+              chosen,
+              store,
+              DemandArchiveCache.Saved(prefix.bytes, PmTiles.ByteCount.lifted(prefix.total), prefix.etag)
+            )
+          yield remote
+        val saved = cache match
+          case Basemap.Cache.Clear => Right(None)
+          case Basemap.Cache.Keep  => DemandArchiveCache.load(chosen, store, PmTiles.ByteCount.lift.carried(largest))
+        saved
+          .flatMap {
+            case Some(saved) =>
+              indexed(RangeAnswer(saved.head, PmTiles.ByteCount.rawOf(saved.total), saved.etag)).orElse(fresh)
+            case None => fresh
+          }
+          .map { remote =>
             state.remote.set(Some(remote))
             remote
           }
-        }
       }
     def described: Either[Problems, Remote] =
       state.remoteLock.lockInterruptibly()
-      try state.remote.get().filter(_.requested == source.url).fold(opened)(Right(_))
+      try state.remote.get().filter(_.requested == source.url).fold(opened(Basemap.Cache.Keep))(Right(_))
       finally state.remoteLock.unlock()
     described.flatMap(readRemote) match
       case Left(problems) if changedArchive(problems) =>
@@ -293,7 +332,7 @@ final class HttpBasemapFetch(
         val refreshed =
           try
             state.remote.set(None)
-            opened
+            opened(Basemap.Cache.Clear)
           finally state.remoteLock.unlock()
         refreshed.flatMap(readRemote)
       case other => other
@@ -305,19 +344,47 @@ final class HttpBasemapFetch(
   private def remoteReader(
       source: BasemapService.LayerSource,
       first: RangeAnswer,
-      pacing: Option[DemandState]
-  ): PmTiles.Reader^{this} = new PmTiles.Reader:
+      pacing: Option[DemandState],
+      store: BasemapStore^
+  ): PmTiles.Reader^ = new PmTiles.Reader:
     def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
-      if PmTiles.ByteOffset.rawOf(offset) == 0L && PmTiles.ByteCount.rawOf(count) == 127L then Right(first.bytes)
-      else
+      val start = PmTiles.ByteOffset.rawOf(offset)
+      val length = PmTiles.ByteCount.rawOf(count)
+      val header = PmTiles.parseHeader(first.bytes.take(127))
+      def requested: Either[Problems, Vector[Byte]] =
         ranged(
           source,
-          PmTiles.ByteOffset.rawOf(offset),
-          PmTiles.ByteCount.rawOf(count),
+          start,
+          length,
           Some(first),
           Basemap.Cancellation.never,
           pacing
-        ).map(_.bytes).left.map(problems => PmTiles.Problem.Read(PmTiles.Damage.lifted(problems.head.toString)))
+        ).map(_.bytes)
+      header.flatMap { header =>
+        val leafStart = PmTiles.ByteOffset.rawOf(header.leafOffset)
+        val leafEnd = leafStart + PmTiles.ByteCount.rawOf(header.leafLength)
+        if start >= leafStart && start < leafEnd && length <= leafEnd - start then
+          val key = DemandArchiveCache.root(source.layer) / Key.lift
+            .parsed(
+              Basemap.Text.lifted(
+                s"leaf-${start - leafStart}-$length.bin"
+              )
+            )
+            .getOrElse(Key.Root)
+          DemandArchiveCache
+            .bounded(store, key, count)
+            .flatMap {
+              case Some(bytes) if bytes.size.toLong == length => Right(bytes)
+              case _                                          =>
+                requested.flatMap(bytes => DemandArchiveCache.write(store, key, source.layer, bytes).map(_ => bytes))
+            }
+            .left
+            .map(problems => PmTiles.Problem.Read(PmTiles.Damage.lifted(problems.head.toString)))
+        else if start >= 0L && length >= 0L && start <= first.bytes.size.toLong &&
+          length <= first.bytes.size.toLong - start && start < PmTiles.ByteOffset.rawOf(header.dataOffset)
+        then Right(first.bytes.slice(start.toInt, (start + length).toInt))
+        else requested.left.map(problems => PmTiles.Problem.Read(PmTiles.Damage.lifted(problems.head.toString)))
+      }
 
   def transfer(
       source: BasemapService.LayerSource,

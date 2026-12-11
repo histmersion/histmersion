@@ -1,7 +1,8 @@
 package com.histmersion.util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Http, Request, Response}
+import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.http.{Header, Http, Request, Response, Url}
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.storage.Key
 import hearth.kindlings.optics.syntax.*
@@ -83,6 +84,132 @@ final class BasemapDemandSuite extends FunSuite:
       Right(Some(Vector[Byte](1, 2, 3, 4)))
     )
 
+  test("a restart reuses the saved archive prefix while reading a different uncached tile"):
+    assertRestartReuses(archive)
+
+  private def assertRestartReuses(bytes: Vector[Byte]): Unit =
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(Http.scripted(request => Right(BasemapServiceContract.rangeResponse(request, bytes))))
+    assertEquals(
+      found(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L))),
+      Vector[Byte](5, 6, 7)
+    )
+    val header = PmTiles.parseHeader(bytes.take(127)).getOrElse(fail("fixture header"))
+    val calls = AtomicInteger(0)
+    val restarted = fetch(Http.scripted { request =>
+      val _ = calls.incrementAndGet()
+      val expected = "bytes=" + PmTiles.ByteOffset.rawOf(header.dataOffset).toString + "-" +
+        (PmTiles.ByteOffset.rawOf(header.dataOffset) + 3L).toString
+      assert(
+        request.headers.exists(header =>
+          header.name == Header.Name("Range") && header.value == Header.Value.lift.carried(
+            Basemap.Text.lifted(expected)
+          )
+        )
+      )
+      assert(request.headers.exists(_.name == Header.Name("If-Match")))
+      Right(BasemapServiceContract.rangeResponse(request, bytes))
+    })
+    assertEquals(
+      found(restarted.tile(source, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+    assertEquals(calls.get(), 1)
+    assert(store.at(Key("vector-cache/remote/head.bin")).read(source.layer).exists(_.isDefined))
+    assert(store.at(Key("vector-cache/remote/remote.json")).read(source.layer).exists(_.isDefined))
+    if PmTiles.ByteCount.rawOf(header.leafLength) > 0L then
+      val leaf = Key.lift
+        .parsed(
+          Basemap.Text.lifted(
+            s"vector-cache/remote/leaf-0-${PmTiles.ByteCount.rawOf(header.leafLength)}.bin"
+          )
+        )
+        .getOrElse(fail("leaf key"))
+      assertEquals(
+        store.at(leaf).read(source.layer).getOrElse(fail("saved leaf")),
+        Some(PmTiles.slice(bytes, header.leafOffset, header.leafLength).getOrElse(fail("reference leaf")))
+      )
+
+  private def leafArchive: Vector[Byte] =
+    val original = PmTiles.parseHeader(archive.take(127)).getOrElse(fail("fixture header"))
+    val leaf: Vector[Byte] = PmTiles.slice(archive, original.rootOffset, original.rootLength).getOrElse(fail("root"))
+    val root = PmTiles.gzip(
+      PmTiles.encodeDirectory(
+        Vector(
+          PmTiles.Entry(
+            tileId = PmTiles.Entry.TileId(0L),
+            offset = PmTiles.ByteOffset(0L),
+            length = PmTiles.Entry.Length.lifted(leaf.size),
+            runLength = PmTiles.Entry.RunLength(0)
+          )
+        )
+      )
+    )
+    val header = original
+      .modify(_.rootLength)
+      .setTo(PmTiles.ByteCount.lifted(root.size.toLong))
+      .modify(_.metadataLength)
+      .setTo(PmTiles.ByteCount(0L))
+      .modify(_.leafOffset)
+      .setTo(PmTiles.ByteOffset.lifted(127L + root.size.toLong))
+      .modify(_.leafLength)
+      .setTo(PmTiles.ByteCount.lifted(leaf.size.toLong))
+      .modify(_.dataOffset)
+      .setTo(PmTiles.ByteOffset.lifted(127L + root.size.toLong + leaf.size.toLong))
+    PmTiles.encodeHeader(header) ++ root ++ leaf ++
+      PmTiles.slice(archive, original.dataOffset, original.dataLength).getOrElse(fail("data"))
+
+  test("a restart reuses the saved leaf directory for a different tile"):
+    assertRestartReuses(leafArchive)
+
+  test("a damaged prefix or oversized metadata is discarded before reading an uncached tile"):
+    Vector(Key("vector-cache/remote/head.bin"), Key("vector-cache/remote/remote.json")).foreach { broken =>
+      val store = StorageBasemapStore.inMemory
+      val provider = fetch(BasemapServiceContract.recordedFetch(granted = true))
+      assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isRight)
+      val damaged = if broken == Key("vector-cache/remote/head.bin") then Vector[Byte](1, 2, 3)
+      else Vector.fill(2048)(0.toByte)
+      assertEquals(store.at(broken).write(source.layer, damaged), Right(()))
+      val calls = AtomicInteger(0)
+      val restarted = fetch(Http.scripted { request =>
+        val _ = calls.incrementAndGet()
+        Right(BasemapServiceContract.rangeResponse(request, archive))
+      })
+      assertEquals(
+        found(restarted.tile(source, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+        Vector[Byte](1, 2, 3, 4)
+      )
+      assertEquals(calls.get(), 3)
+    }
+
+  test("a changed pinned version clears saved directories and opens the new version"):
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(BasemapServiceContract.recordedFetch(granted = true))
+    assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isRight)
+    val calls = AtomicInteger(0)
+    val changed = Http.scripted { request =>
+      val _ = calls.incrementAndGet()
+      val response = BasemapServiceContract.rangeResponse(request, archive)
+      Right(
+        response
+          .modify(_.headers)
+          .using(
+            _.filterNot(_.name == Header.Name("ETag")) :+
+              Header(Header.Name("ETag"), Header.Value("changed"))
+          )
+      )
+    }
+    assertEquals(
+      found(fetch(changed).tile(source, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+    assertEquals(calls.get(), 4)
+    val next = fetch(Http.scripted(_ => fail("the new tile stays cached after the version refresh")))
+    assertEquals(
+      found(next.tile(source, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+
   test("an absent tile is persisted as a negative cache entry"):
     val store = StorageBasemapStore.inMemory
     val provider = fetch(BasemapServiceContract.recordedFetch(granted = true))
@@ -90,6 +217,77 @@ final class BasemapDemandSuite extends FunSuite:
     val offline = fetch(Http.scripted(_ => fail("a negative cache entry must not ask the provider")))
     assert(offline.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(0L), PmTiles.TileRow(0L)).isRight)
     assertEquals(store.at(Key("vector-cache/tiles/1/0/0.none")).read(Basemap.Layer.Vector), Right(Some(Vector.empty)))
+
+  test("changing the archive URL replaces saved remote metadata before fetching another tile"):
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(BasemapServiceContract.recordedFetch(granted = true))
+    assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isRight)
+    val changed = source.modify(_.url).setTo(Url("https://pmtiles.test/other.pmtiles"))
+    val calls = AtomicInteger(0)
+    val restarted = fetch(Http.scripted { request =>
+      assertEquals(request.url, changed.url)
+      val _ = calls.incrementAndGet()
+      Right(BasemapServiceContract.rangeResponse(request, archive))
+    })
+    assertEquals(
+      found(restarted.tile(changed, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+    assertEquals(calls.get(), 3)
+    assertEquals(DemandArchiveCache.load(source, store, PmTiles.ByteCount(1024L)), Right(None))
+    assert(DemandArchiveCache.load(changed, store, PmTiles.ByteCount(1024L)).exists(_.isDefined))
+
+  test("saved prefixes obey the HTTP byte ceiling even when the archive is larger"):
+    val bytes: Vector[Byte] = archive ++ Vector.fill(2048)(0.toByte)
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(Http.scripted { request =>
+      val response = BasemapServiceContract.rangeResponse(request, bytes)
+      assert(response.body.size <= 1024L)
+      Right(response)
+    })
+    assertEquals(
+      found(provider.tile(source, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+    val saved = DemandArchiveCache
+      .load(source, store, PmTiles.ByteCount(1024L))
+      .getOrElse(fail("saved prefix"))
+      .getOrElse(fail("no prefix"))
+    assertEquals(saved.head.size, 1024)
+    assertEquals(saved.total, PmTiles.ByteCount.lifted(bytes.size.toLong))
+
+  final private class RejectMetadata(store: BasemapStore^, fail: AtomicBoolean) extends BasemapStore:
+    export store.{at as _, *}
+    def at(key: Key): BasemapStore^ =
+      val selected = store.at(key)
+      if key == Key("vector-cache/remote/remote.json") then new RejectWrite(selected, fail) else selected
+
+  final private class RejectWrite(store: BasemapStore^, fail: AtomicBoolean) extends BasemapStore:
+    export store.{write as _, *}
+    def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit] =
+      if fail.compareAndSet(true, false) then
+        Left(
+          NonEmptyVector.one(
+            Basemap.Problem.UnreadablePath(Basemap.Text("remote.json"), Basemap.Text("saved metadata write failed"))
+          )
+        )
+      else store.write(layer, bytes)
+
+  test("a failed metadata write keeps the remote reader unpublished so a retry opens it again"):
+    val calls = AtomicInteger(0)
+    val provider = fetch(Http.scripted { request =>
+      val _ = calls.incrementAndGet()
+      Right(BasemapServiceContract.rangeResponse(request, archive))
+    })
+    val sourceNow =
+      source.modify(_.demand).using(_.map(_.modify(_.retrySeconds).setTo(BasemapService.Demand.Seconds(0L))))
+    val store = new RejectMetadata(StorageBasemapStore.inMemory, AtomicBoolean(true))
+    assert(provider.tile(sourceNow, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L)).isLeft)
+    assertEquals(
+      found(provider.tile(sourceNow, store, PmTiles.Zoom(0), PmTiles.TileColumn(0L), PmTiles.TileRow(0L))),
+      Vector[Byte](1, 2, 3, 4)
+    )
+    assertEquals(calls.get(), 5)
 
   private def repeatedArchive: Vector[Byte] =
     val root = PmTiles.gzip(

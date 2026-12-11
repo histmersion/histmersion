@@ -152,7 +152,13 @@ the pinned master: ETOPO1's 16,922 bytes and GEBCO's 19,467 bytes match without 
 The committed fixture tool replaces only HTTP and job scheduling and reads no database.
 Hashes, input geometry and reproduction commands are in [`seafloor-proof.md`](seafloor-proof.md).
 
-Still required in S5b: demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
+Demanded archive reads now retain the original remote-directory layout across restarts. Saved
+prefixes and compressed leaves are size-checked before bounded disk reads. Uncached data ranges
+still use the saved ETag and total size; a changed version or URL rebuilds remote metadata.
+Thirteen demand tests cover root and leaf reuse, malformed files, byte ceilings, version changes,
+failed metadata writes and concurrent readers. Full cache-tree oracle comparison remains required.
+
+Still required in S5b: demand status; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
