@@ -17,7 +17,7 @@ export -f scalafix
 "$root/.claude/skills/scalafix/scripts/run-rule.sh" class:ImportConventions "$fixture/input" "$fixture/expected"
 scala-cli compile --server=false "$fixture/expected"
 set +e
-scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$fixture/input/Sample.scala" "$fixture/input/Shadowed.scala"
+scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$fixture/input/Sample.scala" "$fixture/input/Shadowed.scala" "$fixture/input/SingleClause.scala" "$fixture/input/Plain.scala"
 rejected=$?
 set -e
 if [ "$rejected" -ne 1 ]; then
@@ -25,11 +25,13 @@ if [ "$rejected" -ne 1 ]; then
   exit 1
 fi
 cp -R "$fixture/input" "$temporary/actual"
-scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- "$temporary/actual/Sample.scala" "$temporary/actual/Shadowed.scala"
+scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- "$temporary/actual/Sample.scala" "$temporary/actual/Shadowed.scala" "$temporary/actual/SingleClause.scala" "$temporary/actual/Plain.scala"
 diff -u "$fixture/expected/Sample.scala" "$temporary/actual/Sample.scala"
 diff -u "$fixture/expected/Shadowed.scala" "$temporary/actual/Shadowed.scala"
+diff -u "$fixture/expected/SingleClause.scala" "$temporary/actual/SingleClause.scala"
+diff -u "$fixture/expected/Plain.scala" "$temporary/actual/Plain.scala"
 scalafmt --config "$root/.scalafmt.conf" --mode any --non-interactive "$temporary/actual"
-scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$temporary/actual/Sample.scala" "$temporary/actual/Shadowed.scala"
+scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$temporary/actual/Sample.scala" "$temporary/actual/Shadowed.scala" "$temporary/actual/SingleClause.scala" "$temporary/actual/Plain.scala"
 scala-cli compile --server=false "$temporary/actual"
 scala-cli compile --server=false "$fixture/input/project.scala" "$fixture/input/RootKernel.scala" "$fixture/input/SampleKernel.scala" "$root/tools/refactor/import-conventions-conflict/Shadowed.scala"
 cp "$root/tools/refactor/import-conventions-conflict/Shadowed.scala" "$temporary/conflict.scala"

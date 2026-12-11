@@ -40,21 +40,20 @@ object ImportConventions:
     case Term.Select(qualifier: Term.Ref, name) => segments(qualifier) :+ name.value
     case _                                      => Nil
 
-  private def rooted(tree: Tree): Boolean =
-    Iterator.iterate(Option(tree))(_.flatMap(_.parent)).takeWhile(_.nonEmpty).flatten.exists {
-      case Pkg(reference, _) => segments(reference) == List("com", "histmersion")
-      case _                 => false
-    }
+  private def namespace(tree: Tree): List[String] =
+    val parent = tree.parent.toList.flatMap(namespace)
+    tree match
+      case pkg: Pkg => parent ++ segments(pkg.ref)
+      case _        => parent
+
+  private def rooted(tree: Tree): Boolean = namespace(tree).take(2) == List("com", "histmersion")
 
   private def relative(reference: List[String]): List[String] =
     if reference.take(3) == List("_root_", "com", "histmersion") then reference.drop(3)
     else if reference.take(2) == List("com", "histmersion") then reference.drop(2)
     else reference
 
-  private def scope(tree: Tree): List[String] = tree match
-    case pkg: Pkg if segments(pkg.ref) == List("com", "histmersion") => Nil
-    case pkg: Pkg => pkg.parent.toList.flatMap(scope) ++ segments(pkg.ref)
-    case _        => tree.parent.toList.flatMap(scope)
+  private def scope(tree: Tree): List[String] = namespace(tree).drop(2)
 
   private def block(stats: List[Stat]): List[List[Import]] =
     @tailrec def loop(rest: List[Stat], current: List[Import], found: List[List[Import]]): List[List[Import]] =
@@ -66,7 +65,18 @@ object ImportConventions:
     loop(stats, Nil, Nil)
 
   private def edits(tree: Tree, source: String): List[Edit] =
-    blocks(tree)
+    val packages = tree.collect {
+      case pkg: Pkg if pkg.parent.exists {
+            case _: Source => true
+            case _         => false
+          } && segments(pkg.ref).take(2) == List("com", "histmersion") && segments(pkg.ref).size > 2 =>
+        Edit(
+          pkg.ref.pos.start,
+          pkg.ref.pos.end,
+          "com.histmersion\npackage " + relative(segments(pkg.ref)).mkString(".")
+        )
+    }
+    packages ++ blocks(tree)
       .filter(imports => collisions(imports).isEmpty)
       .flatMap { imports =>
         val enclosing = scope(imports.head)
@@ -166,7 +176,7 @@ object ImportConventions:
       val changes = edits(tree, before)
       if changes.nonEmpty && ambiguous.isEmpty then
         changed += 1
-        if check then println(s"${path.toString}: import convention mismatch")
+        if check then println(s"${path.toString}: package/import convention mismatch")
         else
           val after = new TextBuilder(before)
           changes.sortBy(_.start).reverse.foreach { edit =>
@@ -174,5 +184,5 @@ object ImportConventions:
           }
           val _ = Files.writeString(path, after.toString, UTF_8)
     }
-    println(s"${paths.length} files inspected; $changed require import changes")
+    println(s"${paths.length} files inspected; $changed require package/import changes")
     if unresolved != 0 || check && changed != 0 then exit(1)
