@@ -1,6 +1,14 @@
 # R1 handoff — article records and storage reads
 
-R1 remains **partially implemented, not accepted**, in PR #450, stacked on #447 and the separate
+**Status 2026-12-11: R1 is met** on branch `m5-r1-finish`: source backlinks with the library's existence check,
+`resolve` in `server.views`, cited-source records, the source-enriched view, and the library's `ArticleMentions`
+and `citations.Articles` ports implemented by research. Six R1 answers are `same` and the unknown-citekey 404
+`intended`; the evidence is [acceptance.md](acceptance.md) "R1 completion". The sections below are the earlier
+checkpoints.
+
+## Continuation of PR #450
+
+R1 was **partially implemented, not accepted**, in PR #450, stacked on #447 and the separate
 test-database edge #449. This continuation is rebased onto the merged library and universal E-CAST.
 
 The article adapters now use `util.identity`, including `Referable.Recorded` for shared record fates.

@@ -155,9 +155,10 @@ validated master run. Re-run the normal oracle replay checks separately; neither
 master re-capture proves next's research writes or completes M5 acceptance.
 
 
-## R1: independent records, storage reads and slugs (partial)
+## R1: independent records, storage reads and slugs (met)
 
-R1 remains partial in PR #450. The branch includes the merged library interfaces, separation checking and
+R1 is met on branch `m5-r1-finish` (2026-12-11); the completion is recorded under "R1 completion" at the end of
+this section. The first part landed in PR #450. That branch included the merged library interfaces, separation checking and
 universal E-CAST. Its generated test-database resource and shared `TestDatabase` fixture are supplied by
 the separate #449 edge. No restored-copy, density, cross-read or write-equivalence claim is made.
 
@@ -192,7 +193,45 @@ Validation on 2026-12-10, with E-CAST enabled:
 - The repository format check and both CLI/server native builds and self-checks pass.
 - All four answer-file hashes still match R0. No checkpoint, oracle answer or fixture-producing write changed.
 
-Full source-enriched article views, cited-source records, source existence checks, source resolution and
-source-note backlinks remain to be integrated through the available library services. The other six R1 HTTP
-answers still require complete replay evidence. These are implementation tasks, not missing library or
-test-database prerequisites; see [r1-handoff.md](r1-handoff.md).
+### R1 completion (2026-12-11)
+
+Every R1 item now has a test that fails if it breaks:
+
+| item | implementation | proof |
+|---|---|---|
+| cited-source records | `ArticleService.cites` (both twins: source targets only, dangling included, byte order); `Article.Cited.of` pairs each target with the library record of exactly that citekey (master's `LEFT JOIN sources`), through `SourceService.known` in one batched read | `ArticleServiceContract` +1 case on both twins (`InMemory` 6, Postgres 6); `ArticlesControllersSuite` (stored, dangling and non-citekey targets; a renamed source no longer matches its old target) |
+| source existence check | `ArticlesControllers.sourceArticles`: the citekey is parsed (400 `research.Malformed`), checked by `SourceService.get` (404 `source.Missing`; a former citekey names its source), then research's backlinks of the current citekey | `ArticlesControllersSuite`; `ArticleSourcesSuite` (title order, empty, 404, 400, 403 without `research.read`) |
+| source backlinks over HTTP | `source_articles`, `GET /api/sources/{citekey}/articles`, REST only (the reading pane; `get_source`'s view lists them for agents) | R0 replay: `articles.txt:5633`, `:5651` `same`; `:5654` `intended` (status 404 equal; the body is next's `Error{outcome, problems}`, migration.md §6's wire-Error line; the suite admits `intended` only for a refusal and checks the outcome) |
+| source resolution | `resolve`, `GET /api/resolve/{id}`, a `server.views` operation (`ResolveControllers`): a source by citekey or former citekey (`SourceService.known`) first, else an article by slug or old slug, else neither | R0 replay: `:5669`, `:5678`, `:5694` `same`; `ArticleSourcesSuite` (former citekey after a rename, old slug, a slug that is also a source's citekey resolves to the source, an upper-case id names nothing) |
+| the library naming articles | `server.views.ArticleTitles` implements `citations.Articles` (neighbors' article edges, source formatting's resolved wikilinks), wired in production and the test composition | `ArticleSourcesSuite`: a neighbor edge to `zr_walls` is `target: article` with its title; a source note's `[[zr_walls]]` is not unresolved while `[[zr_absent]]` is |
+| bounded source-note backlinks | `server.views.ArticleMentioning` implements the library's `ArticleMentions` port (one backlinks read per source view) | `ArticleSourcesSuite`: the source view's "Mentioned in articles (3)" in title order |
+| source-enriched article view | `ArticlesControllers.view`: the asked slug trimmed and lower-cased, a former slug followed, the article with its article backlinks (self links excluded) and cited records; unknown is `Article.Problem.Missing` | `ArticlesControllersSuite` (case, former slug, missing, malformed) |
+
+Ledger: 6 entries `same`, 1 `intended`, 420 `notYet`. No answer file, checkpoint or capture changed (all four
+answer hashes match). `resolve` is declared in research-wire (`api.research.resolve`) and implemented in
+`server.views`, because no views wire part exists yet; moving the declaration there is an architecture change
+for the coordinator. The OpenAPI comparison lists both new paths as only next's (master's snapshot omits them,
+as it omits the slugs route). `docs/user-guide/reference/rest-api.md` names both. No restored-copy, density or
+write-equivalence claim is made.
+
+Validation on 2026-12-11: see the final report of this lane (compile of every part, main and test;
+`research-*`, `library-surface`, `server` and `architecture` suites; the format check).
+
+## R2: list and get surfaces (not started: dependencies)
+
+No R2 surface is landed. Every R2 answer carries a field another slice owns, so none could be compared whole
+and an interim answer would serve a wrong field:
+
+- `GET /api/articles/{slug}` (full and `brief=true`) carries `coverage` (`null` or master's record): its wire
+  type and computation are R3's. The full view's `formatting` is R12's (the shared `Format` rules already take
+  `Purpose.Article`, so R12 can compute it without new rules).
+- `get_article` (`all`, `coverage`) needs R3; its `body`, `summary`, `cited`, `backlinks` parts need only R1's
+  view and master's Markdown, but the tool's schema and default part (`all`) are one declaration with them.
+- Every `list_articles`/`GET /api/articles` row carries `review` (R10b). The list's `q`, `tag`, `topic`,
+  `status`, `from`/`to` select articles citing the library's filtered sources: the library has no unbounded
+  filter-membership read (`SearchService.sources` is paged), so a library-owned port with exact totals is a
+  prerequisite (plan §1.1).
+
+Recommended order: R3 (coverage wire and service, including the empty-filter `null`) and R10a/R10b before
+R2's surfaces, with the library's filter-membership port; then R2 lands GET, `get_article` and the list on
+R1's `ArticlesControllers.view` and replays 844–2969 whole.
