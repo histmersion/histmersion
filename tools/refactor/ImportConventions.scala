@@ -114,10 +114,10 @@ object ImportConventions:
           case head :: tail => aliases.get(head).fold(declaration.reference)(_ ++ tail)
           case Nil          => Nil
         def group(reference: List[String]): Int = reference.headOption match
-          case Some(name) if projectRoots(name) => 0
-          case Some("java" | "javax")           => 2
-          case Some("scala")                    => 3
-          case _                                => 1
+          case Some(name) if projectRoots(name) || enclosing.headOption.contains(name) => 0
+          case Some("java" | "javax")                                                  => 2
+          case Some("scala")                                                           => 3
+          case _                                                                       => 1
         val ordered = declarations
           .sortBy(declaration => (group(resolved(declaration)), resolved(declaration).mkString("."), declaration.text))
         val start = imports.head.pos.start
