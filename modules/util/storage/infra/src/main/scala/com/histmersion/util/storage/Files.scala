@@ -1,19 +1,23 @@
-package com.histmersion.util.storage
+package com.histmersion
+package util.storage
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.capability.Io
+import domain.kernel.problem.{Problem, Problems}
+import kernel.Newtype
+import kernel.boundary.faults.Faults
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
 import java.nio.file.attribute.{BasicFileAttributes, FileTime}
 import java.time.Instant
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
-import scala.jdk.CollectionConverters.*
+
 import scala.caps.SharedCapability
+import scala.jdk.CollectionConverters.*
 
 sealed trait Files extends Io:
   def location: Location
@@ -82,6 +86,20 @@ object Files:
 
   def inMemory(location: Location): Files =
     Remembered(location, AtomicReference(Map.empty), AtomicLong(0L), Key.Root)
+
+  def temporary[A](location: Location)(work: Files^ ?=> A): Either[Problems, A] =
+    try
+      val directory = Disk.createTempDirectory("histmersion-")
+      try Right(work(using Mounted(location, directory)))
+      finally erase(directory)
+    catch case Faults.Caught(fault) => refused(StorageProblem.Failed(location, Key.Root, fault))
+
+  private def erase(path: Path): Unit =
+    if Disk.isDirectory(path, LinkOption.NOFOLLOW_LINKS) then
+      val children = Disk.list(path)
+      try children.iterator.asScala.foreach(erase)
+      finally children.close()
+    val _ = Disk.deleteIfExists(path)
 
   private def refused[A](problem: Problem): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
@@ -264,13 +282,6 @@ object Files:
 
     def delete(key: Key): Either[Problems, Unit] = guarded(key):
       Right(erase(at(key)))
-
-    private def erase(path: Path): Unit =
-      if Disk.isDirectory(path, LinkOption.NOFOLLOW_LINKS) then
-        val children = Disk.list(path)
-        try children.iterator.asScala.toVector.foreach(erase)
-        finally children.close()
-      val _ = Disk.deleteIfExists(path)
 
     def move(from: Key, to: Key): Either[Problems, Unit] = guarded(from):
       guarded(to):

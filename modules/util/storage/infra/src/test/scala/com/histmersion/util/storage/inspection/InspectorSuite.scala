@@ -1,15 +1,21 @@
 package com.histmersion
 package util.storage.inspection
 
-import com.histmersion.util.storage.{Files, Key, Location, Root, StorageProblem}
-import java.nio.file.{Files as Disk, Path}
+import util.storage.{Files, Key, Location, Root, StorageProblem}
+
 import munit.FunSuite
+
+import java.nio.file.{Files as Disk, Path}
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
+import java.util.concurrent.atomic.AtomicLong
 
 final class InspectorSuite extends FunSuite:
   private def generous: Measurement.Limits = Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))
 
   private def opened(root: Path, limits: Measurement.Limits = generous): Inspector =
-    Inspector.at(Location.Basemap, Root.of(root.toString), limits).getOrElse(fail("no inspector"))
+    Inspector
+      .at(Location.Basemap, Root.of(root.toString), limits, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+      .getOrElse(fail("no inspector"))
 
   private def removed(root: Path): Unit =
     val files: Files = Files.existing(Location.Scratch, Root.of(root.toString)).getOrElse(fail("no cleanup root"))
@@ -104,3 +110,24 @@ final class InspectorSuite extends FunSuite:
     finally
       removed(root)
       removed(outside)
+
+  test("the injected clock ends the traversal at its configured time budget"):
+    val root = Disk.createTempDirectory("inspect-clock")
+    try
+      val _ = Disk.write(root.resolve("a"), Array.fill[Byte](10)(1))
+      val ticks = AtomicLong(0L)
+      val clock = new Clock:
+        def getZone(): ZoneId = ZoneOffset.UTC
+        override def withZone(zone: ZoneId): Clock = Clock.fixed(Instant.EPOCH, zone)
+        def instant(): Instant = Instant.EPOCH.plusMillis(ticks.getAndIncrement())
+      val limits = Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(1L))
+      val inspector: Inspector = Inspector.at(Location.Basemap, Root.of(root.toString), limits, clock) match
+        case Right(opened) => opened
+        case Left(_)       => fail("no clock-bound inspector")
+      val expired = inspector.measure(Key.Root).getOrElse(fail("no timed measurement"))
+      assertEquals(expired.partial, Measurement.Partial.Partial)
+      assertEquals(expired.bytes, Measurement.Bytes(0L))
+      val fixed = opened(root, limits).measure(Key.Root).getOrElse(fail("no fixed-clock measurement"))
+      assertEquals(fixed.partial, Measurement.Partial.Whole)
+      assertEquals(fixed.bytes, Measurement.Bytes(10L))
+    finally removed(root)

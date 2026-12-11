@@ -237,8 +237,12 @@ The vector `{build}` template is resolved from the separately granted build-list
 `BasemapOracleSuite` is a crafted-answer test, not a master endpoint-answer replay. Master
 has no dedicated basemap endpoint-answer file, but its route, data registry, storage,
 data-tree, job-kind and licence oracle lines do include basemap records. The four route requests now replay from unchanged master lines. Full replay of the other
-registry, storage and licence records and the remaining S5b behavior is still required; none is accepted as a
-behavioral difference. See `m6/acceptance.md` §4 for the exact checkpoint.
+registry, storage and licence records and the remaining S5b behavior is required; none is
+accepted as a behavioral difference. Dataset credits now compare every original record and
+field. The catalogue registry projection and basemap storage entry compare against the
+actual contribution and read-only report (ADR 0065). The separate `GET /api/data/storage`,
+MCP `data_storage` and CLI `data storage` operation requires settings-read permission;
+broader About storage remains incomplete. See `m6/acceptance.md` §4 for the exact checkpoint.
 
 S5b download controls (2026-12-11): the original concrete pause/resume/cancel URLs are served
 as separate POST operations, documented as `/api/jobs/{id}/pause`, `/resume` and `/cancel`

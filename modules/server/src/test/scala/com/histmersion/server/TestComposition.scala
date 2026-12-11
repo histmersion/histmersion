@@ -1,14 +1,14 @@
 package com.histmersion
 package server
 
-import com.histmersion.domain.library.stored.StoredIngest
-import com.histmersion.util.http.Response
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.settings.instance.{About, Info}
-import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
-import com.histmersion.config.library.IngestConfig
-import com.histmersion.domain.catalogue.gazetteer.{
+import api.catalogue.periods.PeriodsOperations
+import api.kernel.BuildId
+import api.settings.instance.{About, Info}
+import config.data.DataConfig
+import config.library.IngestConfig
+import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
+import config.storage.StorageConfig
+import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
   GazetteerControllers,
@@ -16,53 +16,14 @@ import com.histmersion.domain.catalogue.gazetteer.{
   Geocode,
   StorageGazetteerFiles
 }
-import com.histmersion.domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
-import com.histmersion.domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
-import com.histmersion.domain.library.LibraryState
-import com.histmersion.domain.library.citations.{Articles, CitationService, Cited}
-import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.notes.stored.NoteYaml
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
-import com.histmersion.domain.personal.{
-  Bookmark,
-  BookmarkService,
-  Note,
-  NoteService,
-  Personal,
-  ReadingService,
-  ReadMark,
-  Target
-}
-import com.histmersion.domain.research.articles.{ArticleService, ResearchState}
-import com.histmersion.kernel.Secret
-import com.histmersion.operations.registry.Mcp
-import com.histmersion.util.database.Schema
-import com.histmersion.util.basemap.{
-  Basemap,
-  BasemapService,
-  HttpBasemapFetch,
-  PmTiles,
-  RasterTerrainSampler,
-  StorageBasemapStore,
-  TerrainSampler
-}
-import com.histmersion.util.http.{Http, HttpProblem, Url}
-import com.histmersion.util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.config.data.DataConfig
-import com.histmersion.util.data.credits.Credits
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Content, Files, Key, Location}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.{Graph, Live}
-import com.histmersion.util.ocr.ConverterSupervisor
-import com.histmersion.util.plugins.PluginSet
-import com.histmersion.domain.library.acquisition.{
+import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.LibraryState
+import domain.library.acquisition.{
   Attempt,
   AttemptService,
   CandidateService,
@@ -71,10 +32,44 @@ import com.histmersion.domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import com.histmersion.plugin.api.UpstreamBudget
-import com.histmersion.util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import domain.library.citations.{Articles, CitationService, Cited}
+import domain.library.findings.FindingService
+import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
+import domain.library.notes.stored.NoteYaml
+import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
+import domain.library.stored.StoredIngest
+import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
+import domain.research.articles.{ArticleService, ResearchState}
+import kernel.Secret
+import operations.registry.Mcp
+import plugin.api.UpstreamBudget
+import util.basemap.{
+  Basemap,
+  BasemapService,
+  HttpBasemapFetch,
+  PmTiles,
+  RasterTerrainSampler,
+  StorageBasemapStore,
+  TerrainSampler
+}
+import util.data.credits.Credits
+import util.data.storage.{FileStorageReports, StorageReports}
+import util.database.Schema
+import util.http.Response
+import util.http.{Http, HttpProblem, Url}
+import util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
+import util.jobs.{Job, JobService}
+import util.nonempty.NonEmptyVector
+import util.ocr.ConverterSupervisor
+import util.plugins.Grants
+import util.plugins.PluginSet
+import util.runtime.{Graph, Live}
+import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
+import util.storage.{Content, Files, Key, Location}
+
 import org.ekrich.config.ConfigFactory
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
@@ -87,7 +82,8 @@ final case class TestComposition(
     ingestItems: Ingest.Queue.Items = TestComposition.noItems,
     articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
-    jobService: Option[JobService] = None
+    jobService: Option[JobService] = None,
+    dataRoots: Vector[StorageReports.Target] = Vector.empty
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -254,6 +250,9 @@ final case class TestComposition(
         layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
       )
       .fold(problem => throw AssertionError(problem.toString), identity)
+    val storageConfig = StorageConfig
+      .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+      .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     val jobs = jobService.getOrElse(
       JobService.InMemory(
@@ -337,6 +336,12 @@ final case class TestComposition(
       basemap = basemap,
       basemapSite = basemapSite,
       credits = Credits(creditConfig.credits.map(_.defined)),
+      storageReports = FileStorageReports(
+        Composition.dataRegistry,
+        dataRoots,
+        Live.fixed(storageConfig.limits),
+        TestComposition.clock
+      ),
       clock = TestComposition.clock,
       listLimit = Live.fixed(Paging.Size(200)),
       noteLength = Live.fixed(Note.Length(50000)),

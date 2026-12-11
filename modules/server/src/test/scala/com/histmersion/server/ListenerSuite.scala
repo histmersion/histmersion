@@ -1,14 +1,15 @@
 package com.histmersion
 package server
 
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.kernel.operation.Operation
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.{Access, Roles}
+import api.kernel.BuildId
+import api.kernel.operation.Operation
+import util.runtime.Scope
+import util.settings.{Access, Roles}
+
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
-import sttp.tapir.server.netty.sync.NettySyncServer
 import sttp.tapir.{query, stringToPath}
+import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class ListenerSuite extends FunSuite:
   private val reference =
@@ -123,6 +124,7 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["jobs","resume"],"""), listing)
     assert(listing.contains(""""words":["jobs","cancel"],"""), listing)
     assert(listing.contains(""""words":["data","credits"],"""), listing)
+    assert(listing.contains(""""words":["data","storage"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
   test("a reader is listed the commands its permissions allow, and no other"):

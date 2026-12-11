@@ -27,6 +27,25 @@ The basemap layer owns its archive, work-directory and demanded-cache keys. Acqu
 removal and the mounted store use these helpers so diagnostics can consume the same
 locations rather than reconstructing another set of paths.
 
+The entry point supplies the inspector's clock. Its elapsed-time budget uses that clock;
+tests advance it deterministically and never sleep to expire a walk.
+
+Entry and time limits are a node of the live settings graph. Each report reads its current
+limits once, so a reload changes the next report without replacing its consumer or changing
+an inspection already in progress. A regression reloads the actual node to a zero entry
+budget and checks that the same consumer returns a partial lower bound instead of its old
+complete size.
+
+The catalogue contributes its four original store descriptions and three basemap cache
+descriptions. The composition builds the registry from that contribution. The file-report
+adapter consumes the registered archive, unfinished-directory and cache keys, labels and
+shrink advice. The basemap producer and report use the same configured root.
+
+One settings-read operation exposes the report through `GET /api/data/storage`, MCP
+`data_storage` and CLI `data storage`. Missing roots remain absent; volume information
+comes from their nearest existing ancestor. Entries retain their structured metadata and
+measurement problems; the wire record retains the original thirteen entry fields.
+
 ## Evidence and remaining work
 
 `InspectorSuite` exercises an absent root without creating it, the original 6,000-byte
@@ -34,6 +53,15 @@ archive/unfinished-download/cache scenario, a shared entry budget, a zero time b
 escaping and cyclic child symlinks. `RegistrySuite` checks ownership, ordering and duplicate
 refusals.
 
-These are foundations for the original basemap storage comparison. The actual catalogue
-contribution, report consumer and original-record comparison remain required. These types
-and tests alone do not establish registry or storage-report parity; S5b remains not met.
+`BasemapStorageOracleSuite` compares the actual catalogue contribution with the unchanged
+original registry, and every field of the original missing-basemap entry with the actual
+report. The only original value normalizations are its temporary path and volume identity;
+JSON object member order has no meaning. The populated original scenario retains its
+6,000 bytes, three files and archive/unfinished-download/cache detail. Further cases check
+all three demanded-cache labels, a custom registered cache's label and holding key, and the
+shared REST/MCP/CLI catalogue with permission refusal.
+
+This operation currently measures the configured basemap root. The broader About report,
+database tables, backups, nested-store accounting and its background measurement cache are
+not supplied by this operation. Their existing incomplete status is retained; this evidence
+establishes the basemap registry and entry comparison, not whole-report parity.

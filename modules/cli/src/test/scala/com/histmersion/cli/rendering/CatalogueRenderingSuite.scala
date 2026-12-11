@@ -1,15 +1,18 @@
 package com.histmersion
-package cli
+package cli.rendering
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.data.credits.CreditOperations
-import com.histmersion.api.kernel.operation.Command
-import com.histmersion.api.library.LibraryOperations
-import com.histmersion.api.personal.PersonalOperations
-import com.histmersion.api.settings.SettingsOperations
-import com.histmersion.api.settings.instance.InstanceOperations
-import com.histmersion.cli.kernel.Invocation
-import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
+import api.data.credits.CreditOperations
+import api.data.storage.StorageOperations
+import api.kernel.Markdown
+import api.kernel.operation.Command
+import api.library.LibraryOperations
+import api.personal.PersonalOperations
+import api.settings.SettingsOperations
+import api.settings.instance.InstanceOperations
+import cli.CatalogueRendering
+import cli.kernel.Invocation
+import kernel.boundary.cli.NewtypeCli.spelled
+
 import munit.FunSuite
 
 final class CatalogueRenderingSuite extends FunSuite:
@@ -80,6 +83,17 @@ final class CatalogueRenderingSuite extends FunSuite:
     assert(rendered.contains("Physical names"))
     assert(rendered.contains("Attribution"))
     assert(rendered.contains("The contributor"))
+
+  test("the discovered data storage command renders sizes, cache details and volume information"):
+    val answer = """{"entries":[{"key":"basemap","label":"Terrain cache","group":"caches","path":"cache/basemap",""" +
+      """"bytes":2000,"files":1,"exists":true,"partial":false,"within":null,"detail":"map cache 2.0 kB",""" +
+      """"shrink":"histmersion basemap rm","volume":"disk","host":"server"}],""" +
+      """"volumes":[{"id":"disk","totalBytes":2000,"freeBytes":1000}],"problems":[]}"""
+    val rendered = shown(rendering.markdown(plain(StorageOperations.command(StorageOperations.Read)), 200, answer))
+      .getOrElse(fail("the CLI did not render storage"))
+    assert(rendered.contains("Terrain cache"))
+    assert(rendered.contains("map cache 2.0 kB"))
+    assert(rendered.contains("1.0 kB free of 2.0 kB"))
 
   private def note: String =
     """{"id":"0190a2b4-0000-7000-8000-000000000002","target":{"kind":"period","from":-1600,"to":-1200},""" +

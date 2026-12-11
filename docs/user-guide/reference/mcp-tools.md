@@ -8,6 +8,12 @@ On the `next` server, `data_credits` takes no arguments and returns a table of d
 sources, uses, linked licences and attribution. It requires instance-read permission and
 uses the same configured records as `GET /api/data/credits` and `histmersion data credits`.
 
+On the `next` server, `data_storage` takes no arguments and requires settings-read permission.
+It reports the configured basemap directory's size, file count, unfinished downloads,
+demanded-tile caches, volume space and shrink advice. A partial size is a lower bound;
+measurement problems appear in the report. It shares the implementation of
+`GET /api/data/storage` and `histmersion data storage`.
+
 **83 tools**, wired for Claude Code through `.mcp.json` (`type: http`, `<public-url>/mcp`, written
 by `just mcp-json`, which `just install` runs). Every tool returns Markdown. The table below is refreshed from the server's own
 `tools/list` — that endpoint, not this file, is the authority on what exists.

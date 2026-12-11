@@ -1,11 +1,35 @@
-package com.histmersion.util.storage
+package com.histmersion
+package util.storage
 
+import java.io.IOException
 import java.nio.file.{Files as Disk, Path}
+import java.util.concurrent.atomic.AtomicReference
 
 final class MountedFilesSuite extends FilesContractSuite("mounted"):
   def files(): Files =
     val directory = Disk.createTempDirectory("files-contract")
     Files.mount(Location.Scratch, Root.of(directory.toString)).fold(problems => fail(problems.toString), identity)
+
+  test("a temporary store removes its contents and root after the loan returns"):
+    val result = Files.temporary(Location.Scratch) {
+      val store = summon[Files]
+      val written = store.write(Key("nested/file"), Content.utf8("fixture"))
+      assertEquals(written, Right(()))
+      store.path(Key.Root)
+    }
+    val root = result.getOrElse(fail("no temporary store"))
+    assert(!Disk.exists(Path.of(root.text)))
+
+  test("a temporary store removes its root when the loan encounters an I/O failure"):
+    val reached = AtomicReference[Option[Root]](None)
+    val result = Files.temporary(Location.Scratch) {
+      val store = summon[Files]
+      reached.set(Some(store.path(Key.Root)))
+      throw IOException("fixture I/O failure")
+    }
+    assert(result.isLeft)
+    val root = reached.get().getOrElse(fail("temporary store was never reached"))
+    assert(!Disk.exists(Path.of(root.text)))
 
   test("a mounted store reports its filesystem's usable bytes"):
     val directory = Disk.createTempDirectory("files-usable")

@@ -40,7 +40,10 @@ setting, as the original does.
 
 This establishes the combined cache-tree and queued-description comparisons. Dataset credits
 are checked separately against all seventeen original records through the shared handler,
-REST, MCP and the generated CLI catalogue (ADR 0064). The remaining registry and storage
-records still require their own implementation and evidence. Download controls and the separate job-kind subject comparison are recorded in
+REST, MCP and the generated CLI catalogue (ADR 0064). The actual catalogue contribution and
+basemap storage entry now have separate original-record comparisons, including populated
+archive, unfinished-download and cache details, all three demanded-cache labels and the
+shared settings-read operation (ADR 0065). The broader About storage report remains
+incomplete. Download controls and the separate job-kind subject comparison are recorded in
 [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
 S5b remains not met.

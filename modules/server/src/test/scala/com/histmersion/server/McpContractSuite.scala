@@ -1,9 +1,10 @@
 package com.histmersion
 package server
 
+import util.runtime.Scope
+import util.settings.Access
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
@@ -237,7 +238,9 @@ object McpContractSuite:
     "job_resume: only next offers it" -> "resume an acknowledged pause through the same job controller as REST and the CLI (S5b)",
     "job_cancel: only next offers it" -> "cancel through the same job controller as REST and the CLI (S5b)",
     "data_credits: only next offers it" ->
-      "the original client's dataset-credit table is supplied by the server's configured read operation on REST, MCP and the CLI (ADR 0064)"
+      "the original client's dataset-credit table is supplied by the server's configured read operation on REST, MCP and the CLI (ADR 0064)",
+    "data_storage: only next offers it" ->
+      "the registered basemap file-store report is an authorized data operation on REST, MCP and the CLI; the whole About storage view remains separate (ADR 0065)"
   )
 
   private def body: String =

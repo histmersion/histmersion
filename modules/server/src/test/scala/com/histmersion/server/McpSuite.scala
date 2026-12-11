@@ -1,9 +1,10 @@
 package com.histmersion
 package server
 
-import com.histmersion.operations.registry.Mcp
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.{Access, Roles}
+import operations.registry.Mcp
+import util.runtime.Scope
+import util.settings.{Access, Roles}
+
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -90,6 +91,7 @@ final class McpSuite extends FunSuite:
         "job_resume",
         "job_cancel",
         "data_credits",
+        "data_storage",
         "get_source",
         "passages",
         "export_source",
@@ -154,7 +156,8 @@ final class McpSuite extends FunSuite:
         "place_links",
         "places_sources",
         "job",
-        "data_credits"
+        "data_credits",
+        "data_storage"
       )
     )
     assertEquals(found(1)._1, 200, found(1)._2)

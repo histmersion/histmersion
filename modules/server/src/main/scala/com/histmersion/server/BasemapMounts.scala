@@ -1,13 +1,15 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.basemap.BasemapConfig
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.basemap.{BasemapStore, StorageBasemapStore}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.Setting
-import com.histmersion.util.storage.{Location, Root}
+import config.basemap.BasemapConfig
+import domain.kernel.problem.Problems
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.text.Show.shown
+import util.basemap.{BasemapStore, StorageBasemapStore}
+import util.nonempty.NonEmptyVector
+import util.settings.Setting
+import util.storage.{Location, Root}
+
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigValueFactory
 
@@ -19,7 +21,7 @@ object BasemapMounts:
       .getOrElse(s"$userHome/.cache")
     if conf.dir.shown.isEmpty then s"$cacheHome/histmersion/basemap" else conf.dir.shown
 
-  def of(environment: Map[String, String], userHome: String, conf: BasemapConfig): Either[Problems, BasemapStore] =
+  def rootOf(environment: Map[String, String], userHome: String, conf: BasemapConfig): Either[Problems, Root] =
     val dir = dirOf(environment, userHome, conf)
     ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(dir)) match
       case Left(_) =>
@@ -28,7 +30,14 @@ object BasemapMounts:
             Setting.Problem.Malformed(Setting.Key.lift.carried(ServerText.lifted("histmersion.basemap.dir")))
           )
         )
-      case Right(root) =>
-        StorageBasemapStore.mount(Location.Basemap, root) match
+      case Right(root) => Right(root)
+
+  def at(root: Root): Either[Problems, BasemapStore] = StorageBasemapStore.mount(Location.Basemap, root)
+
+  def of(environment: Map[String, String], userHome: String, conf: BasemapConfig): Either[Problems, BasemapStore] =
+    rootOf(environment, userHome, conf) match
+      case Left(problems) => Left(problems)
+      case Right(root)    =>
+        at(root) match
           case Right(store)   => Right(store)
           case Left(problems) => Left(problems)

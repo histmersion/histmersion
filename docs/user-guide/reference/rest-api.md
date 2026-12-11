@@ -21,6 +21,14 @@ On the `next` server, `GET /api/data/credits` requires instance-read permission 
 `licenceUrl` may be null. The matching MCP tool is `data_credits` and the CLI command is
 `histmersion data credits`.
 
+On the `next` server, `GET /api/data/storage` requires settings-read permission and returns
+`{entries, volumes, problems}` for configured storage locations. The basemap entry includes
+bytes, file count, existence, partial-measurement status, archive and cache details, shrink
+advice and its volume. Volumes report total and free bytes. Measurements are bounded by
+`histmersion.storage.max-entries` and `histmersion.storage.max-millis`; partial counts are
+lower bounds. The matching MCP tool is `data_storage` and the CLI command is
+`histmersion data storage`. This report currently measures the configured basemap directory.
+
 **Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
 one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format

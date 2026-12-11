@@ -1,29 +1,34 @@
 package com.histmersion
 package util.storage.inspection
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.{Key, Location, Root, StorageProblem}
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import kernel.boundary.faults.Faults
+import util.nonempty.NonEmptyVector
+import util.storage.{Key, Location, Root, StorageProblem}
+
 import java.io.IOException
 import java.nio.file.{Files as Disk, FileVisitResult, LinkOption, Path, SimpleFileVisitor}
 import java.nio.file.attribute.BasicFileAttributes
-import java.util.concurrent.TimeUnit
+import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.atomic.AtomicLong
+
 import scala.annotation.tailrec
 
 final class Inspector private (
     location: Location,
     root: Path,
     limits: Measurement.Limits,
-    started: Long
+    clock: Clock,
+    started: Instant
 ) extends Io:
   private val spent = AtomicLong(0L)
 
+  def where: Root = Root.of(root.toString)
+
   private def take(): Boolean =
     spent.incrementAndGet() <= Measurement.Entries.rawOf(limits.entries) &&
-      TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) < Measurement.Millis.rawOf(limits.millis)
+      Duration.between(started, clock.instant()).toMillis < Measurement.Millis.rawOf(limits.millis)
 
   private def guarded[A](key: Key)(body: => Either[Problems, A]): Either[Problems, A] =
     try body
@@ -95,11 +100,11 @@ final class Inspector private (
     }
 
 object Inspector:
-  def at(location: Location, root: Root, limits: Measurement.Limits): Either[Problems, Inspector] =
+  def at(location: Location, root: Root, limits: Measurement.Limits, clock: Clock): Either[Problems, Inspector] =
     try
       val path = Path.of(root.text).toAbsolutePath.normalize
       val canonical = if Disk.exists(path) then path.toRealPath() else path
-      Right(new Inspector(location, canonical, limits, System.nanoTime()))
+      Right(new Inspector(location, canonical, limits, clock, clock.instant()))
     catch case Faults.Caught(fault) => Left(NonEmptyVector.one(StorageProblem.Unmounted(location, root, fault)))
 
   @tailrec private def nearest(path: Path): Option[Path] =

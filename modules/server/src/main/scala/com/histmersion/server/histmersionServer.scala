@@ -1,33 +1,19 @@
 package com.histmersion
 package server
 
-import com.histmersion.domain.library.stored.StoredIngest
-import com.histmersion.util.http.Response
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.settings.instance.{About, Info}
-import com.histmersion.config.basemap.BasemapConfig
-import com.histmersion.config.catalogue.{PeriodsConfig, PlacesConfig}
-import com.histmersion.config.database.DatabaseConfig
-import com.histmersion.config.http.HttpConfig
-import com.histmersion.config.ocr.OcrRuntimeConfig
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
-import com.histmersion.util.ocr.ConverterSupervisor
-import com.histmersion.util.process.Processes
-import com.histmersion.config.library.{IngestConfig, LibraryConfig, OcrConfig}
-import com.histmersion.domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
-import com.histmersion.config.plugins.PluginHostConfig
-import com.histmersion.config.settings.{
-  AccessConfig,
-  LayeredSettings,
-  Layers,
-  ReferenceConf,
-  ReloadConfig,
-  RolesConfig,
-  Ui
-}
-import com.histmersion.domain.catalogue.gazetteer.{
+import api.catalogue.periods.PeriodsOperations
+import api.kernel.BuildId
+import api.settings.instance.{About, Info}
+import config.basemap.BasemapConfig
+import config.catalogue.{PeriodsConfig, PlacesConfig}
+import config.data.DataConfig
+import config.database.DatabaseConfig
+import config.http.HttpConfig
+import config.library.{IngestConfig, LibraryConfig, OcrConfig}
+import config.ocr.OcrRuntimeConfig
+import config.plugins.PluginHostConfig
+import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
   GazetteerControllers,
@@ -35,60 +21,18 @@ import com.histmersion.domain.catalogue.gazetteer.{
   Geocode,
   PostgresGazetteerRepository
 }
-import com.histmersion.domain.catalogue.periods.{
-  PeriodoDataset,
-  PeriodService,
-  PeriodsSources,
-  PostgresPeriodRepository
-}
-import com.histmersion.domain.catalogue.places.{
+import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, PostgresPeriodRepository}
+import domain.catalogue.places.{
   PlacesControllers,
   PlaceService,
   PostgresPlaceRepository,
   PostgresPlaceSourceReferrer,
   Referrers
 }
-import com.histmersion.domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
-import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
-import com.histmersion.domain.library.notes.stored.NoteYaml
-import com.histmersion.domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
-import com.histmersion.domain.personal.{
-  BookmarkService,
-  NoteService,
-  PostgresBookmarkRepository,
-  PostgresNoteRepository,
-  PostgresReadMarkRepository,
-  ReadingService
-}
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.operations.registry.Undecodable
-import com.histmersion.util.database.{Database, Instance}
-import com.histmersion.util.basemap.{
-  Basemap,
-  BasemapRetry,
-  BasemapService,
-  BasemapStore,
-  HttpBasemapFetch,
-  PmTiles,
-  RasterTerrainSampler,
-  TerrainSampler
-}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.util.http.{Http, Request, Url}
-import com.histmersion.util.identity.{
-  Ids,
-  Origin,
-  OriginService,
-  PostgresOriginRepository,
-  PostgresRecordRepository,
-  RecordService
-}
-import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.config.data.DataConfig
-import com.histmersion.util.data.credits.Credits
-import com.histmersion.domain.library.acquisition.{
+import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.acquisition.{
   AttemptService,
   CandidateService,
   PostgresAttemptRepository,
@@ -98,20 +42,60 @@ import com.histmersion.domain.library.acquisition.{
   UpstreamQuotaService,
   WorklistService
 }
-import com.histmersion.util.runtime.{Graph, Live, Scope, Serial}
-import com.histmersion.util.settings.{Page, Reload, Setting}
-import com.histmersion.util.storage.{Files, Key, Location, Root, Watcher}
-import com.histmersion.operations.grant.Grant
-import com.histmersion.domain.kernel.principal.Principal
+import domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
+import domain.library.notes.stored.NoteYaml
+import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
+import domain.library.stored.StoredIngest
+import domain.personal.{
+  BookmarkService,
+  NoteService,
+  PostgresBookmarkRepository,
+  PostgresNoteRepository,
+  PostgresReadMarkRepository,
+  ReadingService
+}
+import domain.research.articles.{ArticleService, PostgresArticleRepository}
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.json.NewtypeJson.given
+import operations.grant.Grant
+import operations.registry.Undecodable
+import util.basemap.{
+  Basemap,
+  BasemapRetry,
+  BasemapService,
+  BasemapStore,
+  HttpBasemapFetch,
+  PmTiles,
+  RasterTerrainSampler,
+  TerrainSampler
+}
+import util.data.credits.Credits
+import util.data.storage.{FileStorageReports, StorageReports}
+import util.database.{Database, Instance}
+import util.http.Response
+import util.http.{Http, Request, Url}
+import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
+import util.jobs.{JobService, PostgresJobRepository}
+import util.ocr.ConverterSupervisor
+import util.plugins.Grants
+import util.process.Processes
+import util.runtime.{Graph, Live, Scope, Serial}
+import util.settings.{Page, Reload, Setting}
+import util.storage.{Files, Key, Location, Root, Watcher}
+
 import hearth.kindlings.sconfigderivation.ConfigReader
-import java.security.SecureRandom
-import java.time.{Clock, Duration}
 import org.ekrich.config.ConfigValueFactory
-import scala.jdk.CollectionConverters.*
 import scribe.Logger
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.security.SecureRandom
+import java.time.{Clock, Duration}
+
+import scala.jdk.CollectionConverters.*
 
 @main def histmersionServer(arguments: String*): Unit =
   val loader = classOf[Composition].getClassLoader
@@ -180,6 +164,10 @@ import sttp.tapir.server.netty.sync.NettySyncServer
       reload <- ReloadConfig.settings(layers.resolved).left.map(_.toString)
       periodsConf <- PeriodsConfig.settings(layers.resolved).left.map(_.toString)
       basemapConf <- BasemapConfig.settings(layers.resolved).left.map(_.toString)
+      basemapRoot <- BasemapMounts
+        .rootOf(environment, System.getProperty("user.home"), basemapConf)
+        .left
+        .map(_.toString)
       dataConf <- DataConfig.settings(layers.resolved).left.map(_.toString)
       placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
       maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
@@ -272,16 +260,19 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                   listLimit <- Composition.listLimit(graph)
                   noteLength <- Composition.noteLength(graph)
                   mcpLimits <- Composition.mcpLimits(graph)
+                  storageLimits <- Composition.storageLimits(graph)
                   plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
                   coreLimits <- CoreBudgetBoot.limits(graph)
                   verdicts <- Composition.verdictSettings(graph)
                   candidateLimits <- Composition.candidateLimits(graph)
-                yield (listLimit, noteLength, mcpLimits, plugins, coreLimits, verdicts, candidateLimits)
+                yield (listLimit, noteLength, mcpLimits, storageLimits, plugins, coreLimits, verdicts, candidateLimits)
               hot match
                 case Left(problems) =>
                   Logger.root.error(s"the hot settings could not be built: ${problems.toString}")
                   ServerExit.Failed
-                case Right((listLimit, noteLength, mcpLimits, plugins, coreLimits, verdicts, candidateLimits)) =>
+                case Right(
+                      (listLimit, noteLength, mcpLimits, storageLimits, plugins, coreLimits, verdicts, candidateLimits)
+                    ) =>
                   GazetteerMounts.of(
                     environment,
                     System.getProperty("user.home"),
@@ -293,7 +284,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                       Logger.root.error(s"the gazetteer's folders cannot be mounted: ${problems.toString}")
                       ServerExit.Failed
                     case Right(gazetteerFiles) => {
-                      BasemapMounts.of(environment, System.getProperty("user.home"), basemapConf) match
+                      BasemapMounts.at(basemapRoot) match
                         case Left(problems) =>
                           Logger.root.error(s"the basemap's cache dir cannot be mounted: ${problems.toString}")
                           ServerExit.Failed
@@ -490,6 +481,12 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             schema = schema,
                             jobs = jobs,
                             credits = Credits(dataConf.credits.map(_.defined)),
+                            storageReports = FileStorageReports(
+                              Composition.dataRegistry,
+                              Vector(StorageReports.Target(Location.Basemap, basemapRoot)),
+                              storageLimits,
+                              clock
+                            ),
                             ui = ui,
                             webBuild = build,
                             sessions = SessionKey.random(SecureRandom()),
@@ -568,7 +565,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             ),
                             basemap = BasemapService(
                               basemapStore,
-                              HttpBasemapFetch(
+                              new HttpBasemapFetch(
                                 summon[Http^],
                                 basemapGrants,
                                 Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),

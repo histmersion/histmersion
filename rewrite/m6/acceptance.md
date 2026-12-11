@@ -72,8 +72,13 @@ subject against the unchanged original basemap section. The combined replay also
 the three actual queued descriptions. `BasemapCreditsOracleSuite` compares all seven fields
 of all seventeen original dataset records through the shared handler and REST, checks the
 generated CLI catalogue, and compares MCP with the same Markdown. The CLI rendering suite
-checks dispatch of the discovered credits command. The registry and storage lines still
-require their own integration and comparison (ADR 0064).
+checks dispatch of the discovered credits command. `BasemapStorageOracleSuite` compares
+the actual catalogue owner, its four stores and three basemap caches with the unchanged
+original registry. It compares all thirteen fields of the actual missing-basemap entry,
+the populated 6,000-byte archive/unfinished-download/cache scenario, all three cache labels
+and a custom registered cache's label and holding key. REST, MCP and the generated CLI
+catalogue expose the same settings-read report; callers without that grant are refused
+(ADR 0065). The wider About storage report remains incomplete.
 `BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
 The master-derived label tile keeps SHA-256
 `4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
@@ -221,7 +226,10 @@ pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/00
 records the shared writer, staged slices and original-service evidence. The combined workload
 also matches every surviving file and directory. Dataset credits retain every original row
 and field in stock configuration, served by one operation on REST, MCP and the CLI.
-Still required in S5b: the registry and storage comparisons.
+The basemap registry and storage-entry comparisons now run against the actual contribution
+and report. This does not establish parity for the broader About report, its database and
+backup measurements or its background cache. Final S5b acceptance still requires the
+current full test and native-build proof.
 The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.

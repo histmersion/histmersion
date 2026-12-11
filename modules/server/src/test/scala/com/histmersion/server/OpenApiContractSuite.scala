@@ -1,17 +1,18 @@
 package com.histmersion
 package server
 
+import api.kernel.operation.Operation
+import api.kernel.problem.Error
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.kernel.operation.Operation
-import com.histmersion.api.kernel.problem.Error
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.tapiropenapijsoniter.OpenApiJsoniter
 import munit.FunSuite
 import sttp.model.StatusCode
+import sttp.tapir.{statusCode, EndpointIO, EndpointOutput}
 import sttp.tapir.docs.openapi.{OpenAPIDocsInterpreter, OpenAPIDocsOptions}
 import sttp.tapir.internal.RichEndpointOutput
-import sttp.tapir.{statusCode, EndpointIO, EndpointOutput}
 
 final class OpenApiContractSuite extends FunSuite:
   import OpenApiContractSuite.*
@@ -95,6 +96,7 @@ object OpenApiContractSuite:
       "/api/site-types/refine",
       "/api/article-slugs",
       "/api/data/credits",
+      "/api/data/storage",
       "/api/jobs/{id}/pause",
       "/api/jobs/{id}/resume",
       "/api/jobs/{id}/cancel",
@@ -108,7 +110,8 @@ object OpenApiContractSuite:
       periods ++ places ++ placeWrites ++
       Vector(
         "/api/article-slugs: only next serves it",
-        "/api/data/credits: only next serves it"
+        "/api/data/credits: only next serves it",
+        "/api/data/storage: only next serves it"
       ) ++ basemap ++ jobControls
 
   def jobControls: Vector[String] = Vector(

@@ -43,6 +43,11 @@ On the `next` server, `histmersion data credits` lists dataset sources, uses, li
 attribution. `--json` retains the source URL, optional licence URL and `onMap` flag for each
 record. The command is discovered from the server and requires instance-read permission.
 
+On the `next` server, `histmersion data storage` reports the configured basemap directory's
+size, file count, archive and cache details, volume space and shrink advice. It requires
+settings-read permission. `--json` returns entries, volumes and measurement problems;
+partial byte and file counts are lower bounds.
+
 The table below is **generated** from the CLI's own `--help` (`just cli-docs`); do not edit it by
 hand.
 

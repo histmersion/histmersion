@@ -1,42 +1,39 @@
 package com.histmersion
 package server
 
-import com.histmersion.api.basemap.BasemapOperations
-import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.api.catalogue.places.PlacesOperations
-import com.histmersion.api.jobs.JobsOperations
-import com.histmersion.api.data.credits.CreditOperations
-import com.histmersion.util.data.credits.{CreditControllers, Credits}
-import com.histmersion.util.data.credits.handlers.CreditHandlers
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.kernel.operation.{Command, Operation}
-import com.histmersion.api.library.ingest.IngestOperations
-import com.histmersion.domain.library.ingest.{
-  Controllers as IngestControllers,
-  Handlers as IngestHandlers,
-  Originals,
-  Upload
-}
-import com.histmersion.api.library.LibraryOperations
-import sttp.model.Header
-import sttp.tapir.model.ServerRequest
-import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
-import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
-import com.histmersion.api.library.acquisition.AcquisitionOperations
-import com.histmersion.api.personal.PersonalOperations
-import com.histmersion.domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
-import com.histmersion.domain.library.citations.CitationService
-import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.page.SourcePages
-import com.histmersion.domain.library.sources.{Source, SourceService}
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.api.research.articles.ArticleOperations
-import com.histmersion.domain.research.articles.{ArticleService, ArticlesHandlers}
-import com.histmersion.domain.library.acquisition.{
+import api.basemap.BasemapOperations
+import api.catalogue.gazetteer.GazetteerOperations
+import api.catalogue.periods.PeriodsOperations
+import api.catalogue.places.PlacesOperations
+import api.data.credits.CreditOperations
+import api.data.storage.StorageOperations
+import api.jobs.JobsOperations
+import api.kernel.BuildId
+import api.kernel.operation.{Command, Operation}
+import api.kernel.time.Year
+import api.library.LibraryOperations
+import api.library.acquisition.AcquisitionOperations
+import api.library.ingest.IngestOperations
+import api.personal.PersonalOperations
+import api.research.articles.ArticleOperations
+import api.settings.SettingsOperations
+import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import config.library.OcrConfig
+import config.library.{AcquisitionConfig, CandidateLimitsConfig}
+import config.personal.PersonalConfig
+import config.settings.Ui
+import config.settings.{Layers, McpConfig}
+import config.storage.StorageConfig
+import domain.catalogue.data.CatalogueData
+import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
+import domain.catalogue.gazetteer.handlers.GazetteerHandlers
+import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
+import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
+import domain.library.acquisition.UpstreamQuotaService
+import domain.library.acquisition.{
   AcquisitionControllers,
   AcquisitionHandlers,
   Attempt,
@@ -45,70 +42,57 @@ import com.histmersion.domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import com.histmersion.config.library.{AcquisitionConfig, CandidateLimitsConfig}
-import com.histmersion.api.settings.SettingsOperations
-import com.histmersion.api.settings.instance.{About, Info, InstanceOperations, UiConfig}
-import com.histmersion.config.settings.Ui
-import com.histmersion.domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
-import com.histmersion.domain.catalogue.gazetteer.handlers.GazetteerHandlers
-import com.histmersion.domain.catalogue.periods.{
-  PeriodoDataset,
-  PeriodsControllers,
-  PeriodService,
-  PeriodsHandlers,
-  PeriodsSources
-}
-import com.histmersion.domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{
-  BookmarkService,
-  MarksControllers,
-  MarksHandlers,
-  Note,
-  NoteService,
-  ReadingService
-}
-import com.histmersion.operations.grant.Authorizer
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.registry.{Mcp, Registry, Tool}
-import com.histmersion.util.database.Schema
-import com.histmersion.util.http.Http
-import com.histmersion.util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
-import com.histmersion.util.basemap.handlers.BasemapHandlers
-import com.histmersion.util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
-import java.time.Clock
-import com.histmersion.config.personal.PersonalConfig
-import com.histmersion.config.settings.{Layers, McpConfig}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.{Graph, Hot, Live, Plan, Scope}
-import com.histmersion.util.ocr.ConverterSupervisor
-import com.histmersion.domain.library.ingest.Worker
-import com.histmersion.config.library.OcrConfig
-import scribe.Logger
-import scala.annotation.tailrec
-import com.histmersion.domain.library.acquisition.UpstreamQuotaService
-import com.histmersion.plugin.api.UpstreamBudget
-import com.histmersion.util.plugins.{FetchChain, PluginSet}
-import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
-import com.histmersion.util.settings.Setting
-import com.histmersion.util.settings.instance.{InstanceControllers, InstanceHandlers}
-import com.histmersion.util.settings.{
-  Access,
-  Restarter,
-  Roles,
-  SettingsControllers,
-  SettingsHandlers,
-  SettingsService,
-  SettingsSource
-}
-import com.histmersion.api.kernel.time.Year
+import domain.library.citations.CitationService
+import domain.library.findings.FindingService
+import domain.library.ingest.Worker
+import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Originals, Upload}
+import domain.library.notes.SourceNote
+import domain.library.page.SourcePages
+import domain.library.sources.{Source, SourceService}
+import domain.personal.{BookmarkService, MarksControllers, MarksHandlers, Note, NoteService, ReadingService}
+import domain.research.articles.{ArticleService, ArticlesHandlers}
+import kernel.Newtype
+import kernel.boundary.markdown.MarkdownHtml
+import kernel.boundary.text.Show.shown
+import operations.grant.Authorizer
+import operations.registry.{Mcp, Registry, Tool}
+import plugin.api.UpstreamBudget
+import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
+import util.basemap.handlers.BasemapHandlers
+import util.data.credits.{CreditControllers, Credits}
+import util.data.credits.handlers.CreditHandlers
+import util.data.registry.Registry as DataRegistry
+import util.data.storage.{StorageControllers, StorageReports}
+import util.data.storage.handlers.StorageHandlers
+import util.database.Schema
+import util.http.Http
+import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
+import util.nonempty.NonEmptyVector
+import util.ocr.ConverterSupervisor
+import util.plugins.{FetchChain, PluginSet}
+import util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import util.runtime.{Graph, Hot, Live, Plan, Scope}
+import util.settings.Setting
+import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
+import util.settings.instance.{InstanceControllers, InstanceHandlers}
+import util.storage.inspection.Measurement
+
 import hearth.kindlings.di.DI
-import scala.caps.SharedCapability
+import io.github.iltotore.iron.constraint.any.Pure
+import scribe.Logger
+import sttp.model.Header
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
+import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
+import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
+import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
+
+import java.time.Clock
+
+import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final class Composition(
     val settings: SettingsSource,
@@ -137,6 +121,7 @@ final class Composition(
     val basemap: BasemapService,
     val basemapSite: BasemapService.Site,
     val credits: Credits,
+    val storageReports: StorageReports,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
@@ -256,6 +241,7 @@ final class Composition(
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
+      registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
@@ -268,9 +254,11 @@ final class Composition(
       GazetteerOperations.requirements ++
       JobsOperations.requirements ++
       CreditOperations.requirements ++
+      StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       ArticleOperations.requirements ++
-      AcquisitionOperations.requirements ++ BasemapOperations.requirements
+      AcquisitionOperations.requirements ++
+      BasemapOperations.requirements
   )
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
@@ -289,6 +277,8 @@ final class Composition(
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
   lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
+  lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
+  lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
@@ -327,16 +317,15 @@ final class Composition(
     new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
   lazy val basemapHandlers: BasemapHandlers = new BasemapHandlers(basemapControllers, authorizer)
 
-  lazy val acquisitionControllers: AcquisitionControllers =
-    AcquisitionControllers(
-      worklist,
-      candidates,
-      attempts,
-      acquisitionClock,
-      verdictSettings,
-      acquisitionGeneration,
-      candidateLimits
-    )
+  lazy val acquisitionControllers: AcquisitionControllers = AcquisitionControllers(
+    worklist,
+    candidates,
+    attempts,
+    acquisitionClock,
+    verdictSettings,
+    acquisitionGeneration,
+    candidateLimits
+  )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
 
   private[server] def options: NettySyncServerOptions =
@@ -354,6 +343,7 @@ final class Composition(
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
+      registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
@@ -369,6 +359,7 @@ final class Composition(
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
+      registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
@@ -387,6 +378,7 @@ final class Composition(
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
+      registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
 
@@ -400,6 +392,10 @@ final class Composition(
     )
 
 object Composition:
+  def dataRegistry: DataRegistry = DataRegistry
+    .from(Vector(CatalogueData.contribution))
+    .fold(conflict => throw IllegalStateException(conflict.toString), identity)
+
   private[server] type BodyLimit = BodyLimit.T
   private[server] object BodyLimit extends Newtype[Long, Pure]:
     def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
@@ -448,6 +444,21 @@ object Composition:
           )
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def storageLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Measurement.Limits]] =
+    graph
+      .node[Measurement.Limits](
+        Plan.Name("storage.limits"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.storage.max-entries"), Plan.Key("histmersion.storage.max-millis"))
+      )(building =>
+        StorageConfig
+          .settings(building.config.resolved)
+          .map(_.limits)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

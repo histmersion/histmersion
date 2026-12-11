@@ -1,18 +1,19 @@
 package com.histmersion
 package cli
 
-import com.histmersion.api.basemap.BasemapOperations
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.api.catalogue.places.PlacesOperations
-import com.histmersion.api.data.credits.CreditOperations
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
-import com.histmersion.api.library.LibraryOperations
-import com.histmersion.api.library.acquisition.AcquisitionOperations
-import com.histmersion.api.personal.PersonalOperations
-import com.histmersion.api.settings.SettingsOperations
-import com.histmersion.api.settings.instance.InstanceOperations
-import com.histmersion.cli.kernel.{Invocation, Shell}
+import api.basemap.BasemapOperations
+import api.catalogue.periods.PeriodsOperations
+import api.catalogue.places.PlacesOperations
+import api.data.credits.CreditOperations
+import api.data.storage.StorageOperations
+import api.kernel.Markdown
+import api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
+import api.library.LibraryOperations
+import api.library.acquisition.AcquisitionOperations
+import api.personal.PersonalOperations
+import api.settings.SettingsOperations
+import api.settings.instance.InstanceOperations
+import cli.kernel.{Invocation, Shell}
 
 final class CatalogueRendering private (entries: Vector[CatalogueRendering.Entry]) extends Shell.Rendering:
   def markdown(invocation: Invocation, status: Int, body: String): Option[Markdown] =
@@ -40,5 +41,7 @@ object CatalogueRendering:
     CatalogueRendering(
       of(InstanceOperations) ++ of(SettingsOperations) ++ of(PersonalOperations) ++ of(PeriodsOperations) ++ of(
         PlacesOperations
-      ) ++ of(CreditOperations) ++ of(LibraryOperations) ++ of(AcquisitionOperations) ++ of(BasemapOperations)
+      ) ++ of(CreditOperations) ++ of(StorageOperations) ++ of(LibraryOperations) ++ of(AcquisitionOperations) ++ of(
+        BasemapOperations
+      )
     )

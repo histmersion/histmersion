@@ -7,6 +7,13 @@ The bundled list retains the original seventeen dataset credits. `HISTMERSION_DA
 can replace the list with a HOCON or JSON array of records. Changes apply when the server
 restarts.
 
+The `next` server's `data storage` report uses the configured basemap directory and the
+existing `histmersion.storage.max-entries` and `histmersion.storage.max-millis` limits.
+Changes to these limits apply to the next report after configuration reload.
+The report walks metadata on request, preserving an
+absent directory; it does not read file contents. About's background storage cache and
+database-table statistics remain separate from this report.
+
 !!! tip "In short"
     Put the settings you change in `~/.config/histmersion/histmersion.conf`, under `histmersion { … }`,
     and run `histmersion config reload`. `histmersion config path` says where the file is;
