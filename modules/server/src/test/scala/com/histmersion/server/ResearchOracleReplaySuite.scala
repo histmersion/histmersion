@@ -172,7 +172,20 @@ final class ResearchOracleReplaySuite extends FunSuite:
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
   private def refusal(entry: ResearchOracle.Entry): Boolean =
-    entry.block.body.take(3).toIntOption.exists(_ >= 400)
+    entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
+
+  private def toolRefusal(entry: ResearchOracle.Entry): Boolean =
+    val text = entry.block.body.trim
+    entry.path == "/mcp" && text.length > 2 && text.startsWith("_") && text.endsWith("_")
+
+  private def toolError(body: String): Option[String] =
+    val payload = body.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(body)
+    val result = readFromString(payload)(using JsonCodec.jsonValueCodec).asObject
+      .flatMap(_("result"))
+      .flatMap(_.asObject)
+    Option
+      .when(result.flatMap(_("isError")).flatMap(_.asBoolean).contains(true))(toolText(body))
+      .filter(_.trim.nonEmpty)
 
   private def toolText(body: String): String =
     val payload = body.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(body)
@@ -281,6 +294,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
               else if capture.path == "/articles" then s"$status $location"
               else answers.of(status, body)
               assertNoDiff(actual, entry.block.body)
+            case "intended" if toolRefusal(entry) =>
+              assertEquals(status, 200, entry.block.heading)
+              assert(toolError(body).nonEmpty, s"${entry.block.heading}: no refusal in $body")
             case "intended" =>
               assertEquals(status.toString, entry.block.body.take(3), entry.block.heading)
               val error = readFromString(body)(using JsonCodec.jsonValueCodec).asObject
