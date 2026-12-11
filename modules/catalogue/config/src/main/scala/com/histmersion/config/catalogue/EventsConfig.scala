@@ -17,6 +17,8 @@ final case class EventsConfig(
     mergeKm: EventsConfig.MergeKm,
     mergeYears: EventsConfig.MergeYears,
     defaultLimit: EventsConfig.DefaultLimit,
+    correctionsLimit: EventsConfig.CorrectionsLimit,
+    fullSetMax: EventsConfig.FullSetMax,
     rederiveBatch: EventsConfig.RederiveBatch,
     gvp: EventsConfig.Gvp,
     noaa: EventsConfig.Noaa,
@@ -203,5 +205,9 @@ object EventsConfig:
   object MergeYears extends Newtype[Long, Pure]
   type DefaultLimit = DefaultLimit.T
   object DefaultLimit extends Newtype[Int, Pure]
+  type CorrectionsLimit = CorrectionsLimit.T
+  object CorrectionsLimit extends Newtype[Int, Pure]
+  type FullSetMax = FullSetMax.T
+  object FullSetMax extends Newtype[Int, Pure]
   type RederiveBatch = RederiveBatch.T
   object RederiveBatch extends Newtype[Int, Pure]

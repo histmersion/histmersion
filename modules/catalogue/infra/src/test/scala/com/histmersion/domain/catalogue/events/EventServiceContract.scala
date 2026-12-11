@@ -20,6 +20,25 @@ abstract class EventServiceContract extends FunSuite:
   protected def withFindings[A](use: EventService => A): A
   protected def withOutlines[A](use: EventService => A): A
   protected def withRelations[A](use: EventService => A): A
+  protected def withLiteral[A](use: EventService => A): A
+
+  protected def literal: Event = zzWar
+    .modify(_.label)
+    .setTo(Event.Label("100% complete_phase"))
+    .modify(_.central)
+    .setTo(Some(Event.Central(0L)))
+    .modify(_.plusMinus)
+    .setTo(Some(Event.PlusMinus(150L)))
+    .modify(_.precision)
+    .setTo(Event.Precision.Approximate)
+
+  protected def passage: Event.Candidate.Passage = Event.Candidate.Passage(
+    name = Event.Candidate.Passage.Name("Eruption"),
+    quote = Event.Candidate.Passage.Quote("eruption"),
+    start = Event.Candidate.Passage.Start(7L),
+    end = Event.Candidate.Passage.End(15L),
+    context = Event.Candidate.Passage.Context("Sample eruption nearby.")
+  )
 
   protected def outlinePlace: Place = Place(
     id = Place.Id("zz_area"),
@@ -266,7 +285,7 @@ abstract class EventServiceContract extends FunSuite:
               score = Event.Candidate.Score(0.4),
               status = Event.Candidate.Status.Proposed,
               findings = Vector(Event.Candidate.Finding("zzvolc2004_ash#0")),
-              passages = Vector.empty,
+              passages = Vector(passage),
               reasons = Vector(Event.Candidate.Reason("near")),
               title = Some(Event.Candidate.Title("Ash over Zzport"))
             )
@@ -684,6 +703,34 @@ abstract class EventServiceContract extends FunSuite:
       assertEquals(ids(tier), Vector("gvp_13879", "zz_war"))
       val attested = events.list(Event.Query(historicity = Some(Event.Query.Historicity("attested")))).toOption.get
       assertEquals(attested.events.size, 4)
+    }
+
+  test("text and title treat SQL wildcard characters literally on lists and maps"):
+    withLiteral { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      Vector("%", "_").foreach { value =>
+        val text = Event.Query(text = Some(Event.Query.Text.lifted(value)))
+        val title = Event.Query(filter = Event.Query.Filter(title = Some(Event.Query.Filter.Title.lifted(value))))
+        Vector(text, title).foreach { query =>
+          assertEquals(events.list(query).map(page => page.events.map(_.id)), Right(Vector(literal.id)))
+          assertEquals(
+            events.geo(query, Event.Geo.Limit(10), EventService.GeoTolerance(0.01)).map(_.events.map(_.event.id)),
+            Right(Vector(literal.id))
+          )
+          assertEquals(
+            events
+              .geo(query, Event.Geo.Limit(10), EventService.GeoTolerance(0.01))
+              .map(_.events.flatMap(_.dating).map(Event.Geo.Dating.rawOf)),
+            Right(Vector("1 BCE ± 150"))
+          )
+        }
+      }
+    }
+
+  test("candidate passages retain their structured fields"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      assertEquals(events.get(gvp.id).map(_.toVector.flatMap(_.candidates.flatMap(_.passages))), Right(Vector(passage)))
     }
 
   test("list narrows by the source set's citekeys"):

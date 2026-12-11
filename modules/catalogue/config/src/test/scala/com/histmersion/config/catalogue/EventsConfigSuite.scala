@@ -20,6 +20,8 @@ final class EventsConfigSuite extends FunSuite:
     merge-km = 60
     merge-years = 30
     default-limit = 100000
+    corrections-limit = 50
+    full-set-max = 500
     rederive-batch = 500
     gvp {
       url = "https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows"
@@ -95,6 +97,8 @@ final class EventsConfigSuite extends FunSuite:
     assertEquals(config.mergeKm, EventsConfig.MergeKm(60.0))
     assertEquals(config.mergeYears, EventsConfig.MergeYears(30L))
     assertEquals(config.defaultLimit, EventsConfig.DefaultLimit(100000))
+    assertEquals(config.correctionsLimit, EventsConfig.CorrectionsLimit(50))
+    assertEquals(config.fullSetMax, EventsConfig.FullSetMax(500))
     assertEquals(config.rederiveBatch, EventsConfig.RederiveBatch(500))
     assertEquals(config.gvp.url, Url("https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows"))
     assertEquals(config.gvp.windowYears, EventsConfig.Gvp.WindowYears(1000))
@@ -151,7 +155,7 @@ final class EventsConfigSuite extends FunSuite:
   test("a minimal block reads with only the required keys overridden"):
     val config = read(
       """timeout-seconds = 90, min-year = -12000, max-year = 499, region = "-180,-90,180,90",
-        |merge-km = 60, merge-years = 30, default-limit = 100000, rederive-batch = 500,
+        |merge-km = 60, merge-years = 30, default-limit = 100000, corrections-limit = 50, full-set-max = 500, rederive-batch = 500,
         |gvp { url = "https://example.test/gvp", window-years = 1000, page-size = 5000, request-interval-ms = 1000, region-min-vei = 0, outside-min-vei = 4, floor-year = -9700 },
         |noaa { url = "https://example.test/noaa", page-size = 200, request-interval-ms = 1000, datasets = "earthquakes", region-min-magnitude = 0, outside-min-magnitude = 6.5 },
         |wikidata { sparql-url = "https://example.test/sparql", api-url = "https://example.test/api", request-interval-ms = 60000, api-interval-ms = 1000, classes = "", languages = "en", batch = 50 },

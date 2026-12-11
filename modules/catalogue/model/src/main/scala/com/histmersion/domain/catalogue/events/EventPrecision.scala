@@ -46,7 +46,7 @@ object EventPrecision:
       case Some(c) =>
         Some(
           Event.Geo.Dating.lifted(
-            yearText(Year.lift.parsed(Event.RawYear.lifted(Event.Central.rawOf(c))).getOrElse(Year(1L))) +
+            Event.Central.yearText(c) +
               plusMinus.filter(p => Event.PlusMinus.rawOf(p) > 0).fold("")(u => s" ± ${Event.PlusMinus.rawOf(u)}") +
               m.fold("")(x => s" ($x)")
           )

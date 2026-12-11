@@ -6,6 +6,7 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
 import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.written
 import util.nonempty.NonEmptyVector
@@ -77,6 +78,23 @@ final class PostgresEventServiceSuite extends EventServiceContract:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seed(database.transactor)
+        use(service(database))
+      }
+    }
+
+  protected def withLiteral[A](use: EventService => A): A =
+    TestDatabase.scratch("catalogue_events_literal") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("migration"))
+        seed(database.transactor)
+        assertEquals(
+          database.transactor.write(
+            Right(
+              sql"UPDATE events SET label = ${literal.label}, central = ${literal.central}, plus_minus = ${literal.plusMinus} WHERE id = ${literal.id}".update.written
+            )
+          ),
+          Right(1)
+        )
         use(service(database))
       }
     }
@@ -217,9 +235,9 @@ final class PostgresEventServiceSuite extends EventServiceContract:
                 (1, 'event', 'gvp_13879', 'description', '"edited"', 'gvp', '"original"', 'active', $creator::jsonb),
                 (2, 'event', 'gvp_13879', 'label', '"agreed label"', 'gvp', '"original"', 'agreed', $creator::jsonb),
                 (3, 'event', 'gvp_13879', 'central', '"conflicting"', 'gvp', '"original"', 'conflict', $creator::jsonb)""".update.written,
-          sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, findings, reasons, creator) VALUES
-                ('gvp_13879', 'zzvolc2004_ash', 0.4, 'proposed', '{zzvolc2004_ash#0}', '{near}', $creator::jsonb),
-                ('zz_battle', 'zzhill1990_battle', 0.9, 'confirmed', '{}', '{}', $creator::jsonb)""".update.written,
+          sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, findings, passages, reasons, creator) VALUES
+                ('gvp_13879', 'zzvolc2004_ash', 0.4, 'proposed', '{zzvolc2004_ash#0}', '[{"name":"Eruption","quote":"eruption","start":7,"end":15,"context":"Sample eruption nearby."}]', '{near}', $creator::jsonb),
+                ('zz_battle', 'zzhill1990_battle', 0.9, 'confirmed', '{}', '[]', '{}', $creator::jsonb)""".update.written,
           sql"""INSERT INTO event_catalogue (provider, provider_id, event_id, url, label, kind, vei, record)
                 VALUES ('gvp', '13879', 'gvp_13879', 'gvp-url', 'An eruption', 'eruption', 7, '{}')""".update.written
         ).sum
