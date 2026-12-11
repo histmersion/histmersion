@@ -40,13 +40,13 @@ final class PutControllers(
     yield wire(view, issues, covered)
 
 object PutControllers:
-  private def refused[T](refusal: Refusal[T]): Problems =
+  private[articles] def refused[T](refusal: Refusal[T]): Problems =
     NonEmptyVector.one(ArticlesControllers.Problem.Malformed(refusal.newtype))
 
-  private def gate(strict: WireArticle.Strict): WritingService.Gate =
+  private[articles] def gate(strict: WireArticle.Strict): WritingService.Gate =
     if strict == WireArticle.Strict(literal = true) then WritingService.Gate.Strict else WritingService.Gate.Lenient
 
-  private def year(asked: Option[WireYear]): Either[Problems, Option[Year]] =
+  private[articles] def year(asked: Option[WireYear]): Either[Problems, Option[Year]] =
     asked.fold[Either[Problems, Option[Year]]](Right(None))(written =>
       Year.lift.parsed(written).map(Some(_)).left.map(refused)
     )
@@ -76,7 +76,7 @@ object PutControllers:
         )
     )
 
-  private def domain(asked: WireArticle.Put.Filter): Either[Problems, Article.Filter] =
+  private[articles] def domain(asked: WireArticle.Put.Filter): Either[Problems, Article.Filter] =
     for
       from <- year(asked.from)
       to <- year(asked.to)

@@ -180,7 +180,7 @@ object Article:
     private def word[E](value: E)(using codec: JsonValueCodec[E]): String =
       writeToString(value).stripPrefix("\"").stripSuffix("\"")
 
-  export Asked.Put
+  export Asked.{Patch, Put}
 
   object Asked:
     import api.kernel.WireConfig.Strict.given
@@ -214,5 +214,39 @@ object Article:
             KindlingsSchema
 
       final case class Reason(citekey: Citekey, reason: Coverage.Rationale)
+          derives KindlingsJsonValueCodec,
+            KindlingsSchema
+
+    final case class Patch(
+        title: Option[Title],
+        summary: Option[Summary],
+        body: Option[Body],
+        append: Option[Patch.Append],
+        section: Option[Patch.Section],
+        tags: Option[Patch.Tags],
+        regions: Option[Vector[Region]],
+        period: Option[Patch.Span],
+        kind: Option[Kind],
+        ifUpdatedAt: Option[At],
+        filter: Option[Put.Filter],
+        reasons: Option[Vector[Put.Reason]],
+        critiqueReasons: Option[Vector[Patch.Critique]]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    object Patch:
+      type Append = Append.T
+      object Append extends Newtype[String, Pure]
+
+      type Section = Section.T
+      object Section extends Newtype[String, Pure]
+
+      final case class Tags(add: Option[Vector[Tag]], remove: Option[Vector[Tag]], replace: Option[Vector[Tag]])
+          derives KindlingsJsonValueCodec,
+            KindlingsSchema
+
+      final case class Span(start: Year, end: Year) derives KindlingsJsonValueCodec, KindlingsSchema
+
+      final case class Critique(src: Citekey, dst: Citekey, reason: Coverage.Rationale, by: Option[Coverage.Setter])
           derives KindlingsJsonValueCodec,
             KindlingsSchema

@@ -109,6 +109,7 @@ final class McpSuite extends FunSuite:
         "query",
         "schema",
         "put_article",
+        "patch_article",
         "article_coverage",
         "acquire_list",
         "acquire_add",

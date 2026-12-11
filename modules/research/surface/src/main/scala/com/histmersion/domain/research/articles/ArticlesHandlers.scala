@@ -12,6 +12,7 @@ final class ArticlesHandlers(
     coverage: CoverageControllers,
     formatting: FormattingControllers,
     puts: PutControllers,
+    patches: PatchControllers,
     authorizer: Authorizer
 ) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -27,3 +28,5 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchWrite, principal)(formatting.fix(input)).flatten
       case ArticleOperations.PutArticle =>
         authorizer.lend(Grant.ResearchWrite, principal)(puts.put(input._1, input._2, input._3)).flatten
+      case ArticleOperations.PatchArticle =>
+        authorizer.lend(Grant.ResearchWrite, principal)(patches.patch(input._1, input._2, input._3)).flatten

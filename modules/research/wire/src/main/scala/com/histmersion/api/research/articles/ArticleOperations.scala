@@ -38,9 +38,13 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object PutArticle
       extends ArticleOperations[(Slug, Article.Put, Article.Strict), Article.Shown]
       with Requires[Permission.ResearchWrite]
+  case object PatchArticle
+      extends ArticleOperations[(Slug, Article.Patch, Article.Strict), Article.Shown]
+      with Requires[Permission.ResearchWrite]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
-    case PutArticle => Vector(Command.Word("article"), Command.Word("put"))
+    case PutArticle   => Vector(Command.Word("article"), Command.Word("put"))
+    case PatchArticle => Vector(Command.Word("article"), Command.Word("patch"))
     case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat => Command.Word.of(operation(declared).id)
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
@@ -50,6 +54,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
     case PutArticle       => Article.Shown.markdown(answer)
+    case PatchArticle     => Article.Shown.markdown(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -62,7 +67,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val lint: Catalogue.Declared[ArticleOperations, ?, ?] = declare(LintArticle)
     val fixed: Catalogue.Declared[ArticleOperations, ?, ?] = declare(FixArticleFormat)
     val put: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PutArticle)
-    Vector(slugs, citing, put, coverage, lint, fixed)
+    val patch: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PatchArticle)
+    Vector(slugs, citing, put, patch, coverage, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
     case CoverageOf =>
@@ -89,6 +95,24 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "search the article is compiled from and `reasons` say why it leaves a source of that filter out. An old " +
             "slug writes the article it was renamed to. With strict, a formatting error refuses the write. An " +
             "unknown key is refused, naming it."
+        )
+      )
+    case PatchArticle =>
+      Some(
+        Operation.Guidance(
+          "Extend or correct an existing article: send ONLY what changes, everything else is left exactly as it " +
+            "is. `append` adds Markdown — at the end by default, or under a named `section` heading (e.g. " +
+            "`section:\"## Disagreements\"`; a section the body lacks is refused) so the new content lands in the " +
+            "right place without a full body rewrite. `body` rewrites the prose, `title`, `summary`, `kind`, " +
+            "`regions`, `period{start,end}` and `tags{add,remove,replace}` touch just themselves. `filter` replaces " +
+            "the filter the article is compiled from ({} clears it); `reasons` [{citekey, reason}] sets why each " +
+            "named source of that filter is left out (an empty reason removes one). `critiqueReasons` " +
+            "[{src, dst, reason}] sets why one disagreement of the critique checklist (an edge src→dst of kind " +
+            "challenges/refutes/updates/superseded_by) does not bear on the article (empty removes; stored beside " +
+            "the article, it leaves updatedAt as it is). Pass ifUpdatedAt with the updatedAt you last read to be " +
+            "told — instead of silently clobbering — when someone else changed the article meanwhile. A changed " +
+            "article keeps its replaced body and summary as a version. With strict, a formatting error in the " +
+            "patched article refuses the write. An unknown key is refused, naming it."
         )
       )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
@@ -167,6 +191,20 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
           Input.triple(
             Input.capture(path[Slug]("slug").description("The article's slug")).at("api", "articles"),
             Input.body(Operation.json[Article.Put]),
+            Input.query(query[Article.Strict]("strict").default(Article.Strict(literal = false)))
+          ),
+          Output.body(Operation.json[Article.Shown])
+        )
+      )
+    case PatchArticle =>
+      Operation(
+        id = Operation.Id("patch_article"),
+        summary = Operation.Summary("change only the named parts of an article"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.patch(
+          Input.triple(
+            Input.capture(path[Slug]("slug").description("The article's slug")).at("api", "articles"),
+            Input.body(Operation.json[Article.Patch]),
             Input.query(query[Article.Strict]("strict").default(Article.Strict(literal = false)))
           ),
           Output.body(Operation.json[Article.Shown])

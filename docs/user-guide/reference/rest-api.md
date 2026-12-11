@@ -48,6 +48,24 @@ formatting error and writes nothing. The answer is the article's full view. An u
 refused; `createdBy` and `via` are not accepted yet, and the MCP tool takes the article as its
 `body` argument.
 
+On `next`, `PATCH /api/articles/{slug}` (MCP `patch_article`, CLI `article patch <slug>`)
+requires `research.write` and changes only the parts it names: `title` and `summary` (a blank
+one keeps the stored one, a stand-in summary is refused), `body`, `append` (at the end, or under
+the heading `section` names; a section the body lacks is refused with 404), `tags`
+`{add, remove, replace}`, `regions`, `period{start, end}`, `kind`, `filter` (`{}` clears it),
+`reasons` (merged into the stored ones under each source's current citekey; an empty one removes
+it) and `critiqueReasons` `[{src, dst, reason, by}]` (both sources must exist; the reason is kept
+under the direction of the challenges/refutes/updates/superseded_by edge joining them, refused
+without one; an empty reason removes the pair's; `by` defaults to `person`). The article as
+patched is written only if it is unchanged since it was read: with `ifUpdatedAt` a changed
+article is refused with 409 (`article`, `Stale`) and nothing is written; without it the patch
+is applied again to the newer article. A changed article keeps its replaced body and summary as
+a version, its links are derived again and its `updatedAt` moves on; a patch of critique reasons
+alone leaves the article, its versions and its `updatedAt` as they are. `strict=true` refuses a
+formatting error in the article as patched. The answer is the article's full view; an old slug
+patches the article it was renamed to. An unknown key is refused; the MCP tool takes the patch
+as its `body` argument.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except
