@@ -217,7 +217,7 @@ requests match the original trace. The existing overfetch setting is wired throu
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
 also matches every surviving file and directory. Still required in S5b: the registry, storage
-and dataset-credit comparisons and reporting exhausted ending writes.
+and dataset-credit comparisons.
 The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
@@ -260,6 +260,12 @@ and final rows remain unchanged. Four startup cases also cover recovery refusal 
 converter starts and retain the existing OCR startup/processing checks. The shared recovery
 contract checks paused-row preservation on both job stores. Startup failures return typed
 problems to the process entry point.
+
+The worker now returns typed claim and exhausted ending-write problems to the process entry
+point's existing logger. Twenty-six worker cases observe success for normal/recovered work,
+the retained failure cause, a clean later drain, and claim-time database/cancellation races.
+The queue-to-worker handoff reserves its slot before removing the queued entry and releases
+it on every claim outcome. The REST/MCP replay and listener cases also check drain results.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

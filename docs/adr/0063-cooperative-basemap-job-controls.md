@@ -24,6 +24,11 @@ belong to the new attempt. A lifecycle lock serializes request changes, acknowle
 resumption and final completion. The drain admits only one worker, including across concurrent
 drain calls. Cancellation dominates a pending pause.
 
+The queue-to-worker handoff publishes its starting marker before removing the pending entry
+under the lifecycle lock. Busy reads recheck that marker after reading the queue, so a
+concurrent reader cannot mistake the handoff for an idle slot. Cleanup releases the marker
+even when the claim write fails or cancellation has already won the claim race.
+
 Ending writes retain the original five-attempt limit and one-second delay. A disconnected or
 unreachable database is retried; expected state conflicts are not retried. Each
 attempt reacquires the lifecycle lock, releasing it during the delay and checking the latest
@@ -35,6 +40,12 @@ Resume still requires a persisted paused row and an available worker. If the pau
 but its response was lost, observing that paused row confirms the stop. Retaining the plan
 also covers a connection outage that consumes every subsequent read attempt. A later resume
 can then verify the row and consume the continuation normally.
+
+The worker returns typed problems from claiming work and from ending writes after retry
+exhaustion. A drain collects these failures while releasing its worker slot. The server
+entry point flattens the authorized result before passing problems to its existing logger.
+Expected cancellation or removal before a claim is skipped without reporting a worker
+failure. A later empty drain has no stale failure to report.
 
 Resume consumes a continuation once. It refuses while another fetch is queued or running,
 retaining the continuation for another attempt. Starting or resuming reserves the worker
@@ -94,3 +105,8 @@ all five ignored-write failures and both lost-continuation cases before correcti
 paused/final rows, refusal on recovery failure, converter startup and OCR processing. Its
 baseline left the old basemap job queued. The shared job-service recovery contract also
 checks paused-row preservation on both memory and PostgreSQL.
+
+The worker suite observes successful results for normal and recovered work and the original
+typed cause after exhaustion or an ending conflict. Claim cases check a disconnected
+database and cancellation winning the claim, including slot cleanup and no acquisition.
+The REST/MCP replay and listener tests also observe successful drain results.

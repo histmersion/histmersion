@@ -22,6 +22,10 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 
 final class BasemapOracleSuite extends FunSuite:
+  private def drain(composition: Composition^): Unit =
+    val outcome = composition.basemapRunner.drain()
+    assertEquals(outcome, Right(()))
+
   private val reference =
     """histmersion {
       |  server {
@@ -148,7 +152,7 @@ final class BasemapOracleSuite extends FunSuite:
         assertEquals(fetched.code.code, 200)
         assert(fetched.body.fold(identity, identity).contains("\"kind\":\"basemap-fetch\""), fetched.body)
 
-        composition.basemapRunner.drain()
+        drain(composition)
 
         val after = get("basemap")
         assertEquals(after.code.code, 200)
@@ -217,7 +221,7 @@ final class BasemapOracleSuite extends FunSuite:
           assertEquals(cancelled.code.code, 200)
           assert(cancelled.body.fold(identity, identity).contains("cancelled"))
           assert(get("jobs", id).body.fold(identity, identity).contains("\"status\":\"cancelled\""))
-          composition.basemapRunner.drain()
+          drain(composition)
           assert(files.list(Key.Root).fold(problems => fail(problems.toString), identity).isEmpty)
           val ended = basicRequest.post(host.addPath("api", "jobs", id, "resume")).send(backend)
           assertEquals(ended.code.code, 409)
@@ -230,7 +234,7 @@ final class BasemapOracleSuite extends FunSuite:
           .flatMap(_.asString)
           .getOrElse(fail("the resumable job has no id"))
         armed.set(true)
-        val worker = Scope.fork(composition.basemapRunner.drain())
+        val worker = Scope.fork(drain(composition))
         try
           val workerEntered = entered.await(10L, TimeUnit.SECONDS)
           assert(workerEntered)
@@ -256,7 +260,7 @@ final class BasemapOracleSuite extends FunSuite:
           .send(backend)
         assertEquals(resumed.code.code, 200)
         assert(resumed.body.fold(identity, identity).contains("running"))
-        composition.basemapRunner.drain()
+        drain(composition)
         assert(get("jobs", resumableId).body.fold(identity, identity).contains("\"status\":\"done\""))
         val resumedArchive = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
         assert(resumedArchive.toBytes.toVector == expectedExtract)

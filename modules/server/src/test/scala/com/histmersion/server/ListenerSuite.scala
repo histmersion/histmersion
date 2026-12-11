@@ -389,7 +389,8 @@ final class ListenerSuite extends FunSuite:
         val fetched =
           basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend)
         val busy = basicRequest.delete(host.addPath("api", "basemap").addParam("layer", "vector")).send(backend)
-        composition.basemapRunner.drain()
+        val drained = composition.basemapRunner.drain()
+        assertEquals(drained, Right(()))
         Vector(
           status,
           fetched,

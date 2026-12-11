@@ -669,6 +669,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                   Scope.every(java.time.Duration.ofSeconds(1))(
                                     composition.authorizer
                                       .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
+                                      .flatMap(identity)
                                       .left
                                       .foreach(problems =>
                                         Logger.root.error(s"a basemap job failed: ${problems.toString}")

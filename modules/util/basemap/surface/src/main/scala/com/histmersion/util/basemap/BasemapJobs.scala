@@ -109,31 +109,59 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
       .orElse(
         Option(pending.peek()).map(item => Basemap.Status.Running.lifted(s"queued basemap-fetch ${item.job.shown}"))
       )
+      .orElse(current.get())
 
-  def drain(): Unit =
+  def drain(): Either[Problems, Unit] =
+    val failed = Vector.newBuilder[KernelProblem]
+    @tailrec
     def loop(): Unit =
-      Option(pending.poll()) match
+      val next = locked {
+        Option(pending.peek()).flatMap { _ =>
+          current.set(Some(Basemap.Status.Running("starting a basemap fetch")))
+          val claimed = Option(pending.poll())
+          if claimed.isEmpty then current.set(None)
+          claimed
+        }
+      }
+      next match
         case None      => ()
         case Some(job) =>
-          run(job)
+          run(job).left.foreach(problems =>
+            val _ = failed ++= problems.toVector
+          )
           loop()
     if draining.compareAndSet(false, true) then
-      try loop()
+      try
+        loop()
+        NonEmptyVector.from(failed.result()).toLeft(())
       finally draining.set(false)
+    else Right(())
 
-  private def run(item: Pending): Unit =
-    val ready = locked {
-      val chosen = item.resumed match
-        case None       => jobs.transition(item.job, expected = Stage.Queued, to = Stage.Running).toOption.map(workOf)
-        case Some(work) =>
-          jobs.find(item.job).toOption.filter(job => Stage.same(one = job.stage, other = Stage.Running)).map(_ => work)
-      chosen.foreach(work => current.set(Some(Basemap.Status.Running.lifted(s"basemap-fetch ${work.job.id.shown}"))))
-      chosen
-    }
-    ready.foreach { work =>
-      try runPlan(work)
-      finally locked(current.set(None))
-    }
+  private def run(item: Pending): Either[Problems, Unit] =
+    try
+      val ready = locked {
+        val found = item.resumed match
+          case None    => jobs.transition(item.job, expected = Stage.Queued, to = Stage.Running)
+          case Some(_) => jobs.find(item.job)
+        val chosen: Either[Problems, Option[Work]] = found match
+          case Right(job) =>
+            Right(Option.when(Stage.same(one = job.stage, other = Stage.Running))(item.resumed.getOrElse(workOf(job))))
+          case Left(problems) if problems.toVector.forall {
+                case Job.Problem.Moved(_) | Job.Problem.Missing(_) => true
+                case _                                             => false
+              } =>
+            Right(None)
+          case Left(problems) => Left(problems)
+        chosen.foreach(
+          _.foreach(work => current.set(Some(Basemap.Status.Running.lifted(s"basemap-fetch ${work.job.id.shown}"))))
+        )
+        chosen
+      }
+      ready.flatMap {
+        case None       => Right(())
+        case Some(work) => runPlan(work)
+      }
+    finally locked(current.set(None))
 
   private def workOf(job: Job): Work =
     val plan = job.detail
@@ -143,8 +171,8 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
       .getOrElse(WireBasemap.FetchPlan(layers = Vector.empty, dryRun = WireBasemap.DryRun.Apply, query = None))
     Work(job, plan, plan.layers, Vector.empty, Vector.empty)
 
-  private def stopped(work: Work): Boolean =
-    recorded(locked(acknowledge(work))).getOrElse(true)
+  private def stopped(work: Work): Either[Problems, Boolean] =
+    recorded(locked(acknowledge(work)))
 
   private def acknowledge(work: Work): Either[Problems, Boolean] =
     if Option(requested.get(work.job.id)).contains(Job.Stop.Pause) then preserve(work)
@@ -170,10 +198,10 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
   private def preserve(work: Work): Unit =
     val _ = resumable.putIfAbsent(work.job.id, Work(work.job, work.plan, work.plan.layers, Vector.empty, Vector.empty))
 
-  private def recorded[A](write: => Either[Problems, A]): Option[A] =
-    @tailrec def attempt(left: Int): Option[A] =
+  private def recorded[A](write: => Either[Problems, A]): Either[Problems, A] =
+    @tailrec def attempt(left: Int): Either[Problems, A] =
       write match
-        case Right(value)   => Some(value)
+        case Right(value)   => Right(value)
         case Left(problems) =>
           val retry = problems.toVector.exists {
             case DatabaseProblem.Disconnected(_) | DatabaseProblem.Unreachable(_, _) => true
@@ -182,71 +210,77 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
           if retry && left > 1 then
             Scope.sleep(Duration.ofSeconds(1L))
             attempt(left - 1)
-          else None
+          else Left(problems)
     attempt(5)
 
-  private def runPlan(work: Work): Unit =
+  private def runPlan(work: Work): Either[Problems, Unit] =
     val plan = work.plan
     val job = work.job
     val dryRun =
       if plan.dryRun == WireBasemap.DryRun.DryRun then Basemap.DryRun.DryRun else Basemap.DryRun.Apply
 
-    def loop(work: Work): Unit =
-      if !stopped(work) then
-        work.remaining.headOption match
-          case None =>
-            conclude(work)
-          case Some(wire) =>
-            val layerWire = Basemap.Layer.Wire.lifted(wire.shown)
-            val name = Basemap.Layer.Wire.rawOf(layerWire)
-            Basemap.Layer.parse(layerWire) match
-              case None =>
-                loop(
-                  Work(
-                    job,
-                    plan,
-                    work.remaining.tail,
-                    work.done,
-                    work.failed :+ (name -> Basemap.unknownLayer(layerWire).head)
+    def loop(work: Work): Either[Problems, Unit] =
+      stopped(work).flatMap { halted =>
+        if halted then Right(())
+        else
+          work.remaining.headOption match
+            case None =>
+              conclude(work)
+            case Some(wire) =>
+              val layerWire = Basemap.Layer.Wire.lifted(wire.shown)
+              val name = Basemap.Layer.Wire.rawOf(layerWire)
+              Basemap.Layer.parse(layerWire) match
+                case None =>
+                  loop(
+                    Work(
+                      job,
+                      plan,
+                      work.remaining.tail,
+                      work.done,
+                      work.failed :+ (name -> Basemap.unknownLayer(layerWire).head)
+                    )
                   )
-                )
-              case Some(layer) =>
-                val _ = jobs.progress(job = job.id, note = Job.Progress.lift.carried(Note.lifted(s"fetch $name")))
-                val _ = current.set(Some(Basemap.Status.Running.lifted(s"fetching $name")))
-                val cancellation = new Basemap.Cancellation:
-                  def state: Basemap.Cancellation.State =
-                    if requested.containsKey(job.id) || jobs
-                        .find(job.id)
-                        .toOption
-                        .exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled))
-                    then Basemap.Cancellation.State.Cancelled
-                    else Basemap.Cancellation.State.Active
-                val fetched = plan.query match
-                  case None        => basemap.fetchLayer(layer, dryRun, cancellation)
-                  case Some(query) =>
-                    basemap.plan(BasemapControllers.queryOf(query)).flatMap { sources =>
-                      sources
-                        .find(_.layer == layer)
-                        .toRight(Basemap.unknownLayer(layerWire))
-                        .flatMap(source => basemap.fetchSource(source, dryRun, cancellation))
-                    }
-                fetched match
-                  case Left(problems) =>
-                    if !stopped(work) then
-                      loop(Work(job, plan, work.remaining.tail, work.done, work.failed :+ (name -> problems.head)))
-                  case Right(result) =>
-                    val dryNote = if Basemap.LayerFetch.Written.rawOf(result.written) then "" else " (dry run)"
-                    val summary =
-                      s"$name: ${Basemap.LayerFetch.Bytes.rawOf(result.bytes).toString} bytes" +
-                        result.sha256.fold(dryNote)(hash => s", sha256 ${Basemap.Text.rawOf(hash)}$dryNote")
-                    loop(Work(job, plan, work.remaining.tail, work.done :+ summary, work.failed))
+                case Some(layer) =>
+                  val _ = jobs.progress(job = job.id, note = Job.Progress.lift.carried(Note.lifted(s"fetch $name")))
+                  val _ = current.set(Some(Basemap.Status.Running.lifted(s"fetching $name")))
+                  val cancellation = new Basemap.Cancellation:
+                    def state: Basemap.Cancellation.State =
+                      if requested.containsKey(job.id) || jobs
+                          .find(job.id)
+                          .toOption
+                          .exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled))
+                      then Basemap.Cancellation.State.Cancelled
+                      else Basemap.Cancellation.State.Active
+                  val fetched = plan.query match
+                    case None        => basemap.fetchLayer(layer, dryRun, cancellation)
+                    case Some(query) =>
+                      basemap.plan(BasemapControllers.queryOf(query)).flatMap { sources =>
+                        sources
+                          .find(_.layer == layer)
+                          .toRight(Basemap.unknownLayer(layerWire))
+                          .flatMap(source => basemap.fetchSource(source, dryRun, cancellation))
+                      }
+                  fetched match
+                    case Left(problems) =>
+                      stopped(work).flatMap { halted =>
+                        if halted then Right(())
+                        else
+                          loop(Work(job, plan, work.remaining.tail, work.done, work.failed :+ (name -> problems.head)))
+                      }
+                    case Right(result) =>
+                      val dryNote = if Basemap.LayerFetch.Written.rawOf(result.written) then "" else " (dry run)"
+                      val summary =
+                        s"$name: ${Basemap.LayerFetch.Bytes.rawOf(result.bytes).toString} bytes" +
+                          result.sha256.fold(dryNote)(hash => s", sha256 ${Basemap.Text.rawOf(hash)}$dryNote")
+                      loop(Work(job, plan, work.remaining.tail, work.done :+ summary, work.failed))
+      }
     loop(work)
 
-  private def conclude(work: Work): Unit =
+  private def conclude(work: Work): Either[Problems, Unit] =
     val summary = if work.done.isEmpty then "nothing to do" else work.done.mkString("; ")
     val note = Job.Progress.lift.carried(Note.lifted(summary))
     val entries = NonEmptyVector.from(work.failed.map((name, problem) => entryOf(name, problem)))
-    val _ = recorded {
+    recorded {
       locked {
         acknowledge(work).flatMap { stopped =>
           if stopped then Right(())

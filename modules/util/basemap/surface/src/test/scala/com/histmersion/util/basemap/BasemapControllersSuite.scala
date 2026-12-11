@@ -287,7 +287,8 @@ final class BasemapControllersSuite extends FunSuite:
     case Done, Failed, Paused, Cancelled
 
   private enum Failure derives CanEqual:
-    case Disconnected, DisconnectedAfterWrite, DisconnectedAfterWriteAndReads, Moved
+    case Disconnected, DisconnectedAfterWrite, DisconnectedAfterWriteAndReads, Moved, DisconnectedOnStart,
+      CancelledOnStart
 
   final private class FailingJobs(
       delegate: JobService,
@@ -298,7 +299,7 @@ final class BasemapControllersSuite extends FunSuite:
   ) extends JobService:
     val attempts = AtomicInteger(0)
     private val unreadable = AtomicInteger(0)
-    export delegate.{counts, create, detail, interrupted, progress, transition}
+    export delegate.{counts, create, detail, interrupted, progress}
 
     private def disconnected: Problems =
       NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("temporary ending failure"), None)))
@@ -306,6 +307,15 @@ final class BasemapControllersSuite extends FunSuite:
     def find(job: Id[Job]): Either[Problems, Job] =
       if unreadable.getAndUpdate(left => (left - 1).max(0)) > 0 then Left(disconnected)
       else delegate.find(job)
+
+    def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
+      val claiming = Stage.same(one = expected, other = Stage.Queued) && Stage.same(one = to, other = Stage.Running)
+      if claiming && failure == Failure.DisconnectedOnStart then Left(disconnected)
+      else if claiming && failure == Failure.CancelledOnStart then
+        delegate
+          .stop(job, expected = Stage.Queued, Job.Stop.Cancel)
+          .flatMap(_ => delegate.transition(job, expected = expected, to = to))
+      else delegate.transition(job, expected = expected, to = to)
 
     private def write(chosen: Ending, job: Id[Job])(body: => Either[Problems, Job]): Either[Problems, Job] =
       if ending.contains(chosen) && attempts.incrementAndGet() <= failures then
@@ -319,6 +329,7 @@ final class BasemapControllersSuite extends FunSuite:
               Left(disconnected)
             }
           case Failure.Moved => Left(NonEmptyVector.one(Job.Problem.Moved(job)))
+          case Failure.DisconnectedOnStart | Failure.CancelledOnStart => body
       else body
 
     def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job] =
@@ -409,7 +420,7 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(job.status.shown, "queued")
     assertEquals(job.detail.flatMap(_.basemap).isDefined, true)
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val after = obtained(rig.jobs.find(Id.of[Job](UUID.fromString(job.id.shown))))
     assertEquals(after.stage, Stage.Done)
     assertEquals(rig.fetch.calledLayers, Vector("vector"))
@@ -501,7 +512,7 @@ final class BasemapControllersSuite extends FunSuite:
         case _                       => false),
       busy
     )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val again = rig.handlers.answer(
       BasemapOperations.Fetch,
       query(layerWire(Basemap.Layer.Vector), WireBasemap.DryRun.Apply),
@@ -518,7 +529,7 @@ final class BasemapControllersSuite extends FunSuite:
     )
     val jobId = Id.of[Job](UUID.fromString(obtained(fetched).id.shown))
     rig.fetch.cancelWith(jobId)
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val after = obtained(rig.jobs.find(jobId))
     assertEquals(after.stage, Stage.Cancelled)
     assertEquals(rig.fetch.calledLayers, Vector("vector"))
@@ -555,7 +566,7 @@ final class BasemapControllersSuite extends FunSuite:
           def run(owner: Job.Control^, jobs: JobService): Unit =
             val _ = obtained(requested(owner, jobs, job, action))
       )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val expected = ending match
       case Ending.Done      => Stage.Done
       case Ending.Failed    => Stage.Failed
@@ -566,7 +577,7 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(rig.runner.inFlight, None)
     if ending == Ending.Paused then
       val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
-      rig.runner.drain()
+      val _ = obtained(rig.runner.drain())
       assertEquals(recorded(rig, job).stage, Stage.Done)
       assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
 
@@ -585,15 +596,39 @@ final class BasemapControllersSuite extends FunSuite:
   test("persistent ending failure is bounded to the original five attempts"):
     val rig = new Rig(ending = Some(Ending.Done), endingFailures = 9)
     val job = submitted(rig, layerWire(Basemap.Layer.Vector))
-    rig.runner.drain()
+    val outcome = rig.runner.drain()
+    assert(outcome.left.toOption.exists(_.head match
+      case DatabaseProblem.Disconnected(_) => true
+      case _                               => false))
     assertEquals(rig.jobs.attempts.get(), 5)
     assertEquals(recorded(rig, job).stage, Stage.Running)
+    assertEquals(rig.runner.inFlight, None)
+    val _ = obtained(rig.runner.drain())
+
+  test("a database failure while claiming work is reported without starting acquisition"):
+    val rig = new Rig(endingFailure = Failure.DisconnectedOnStart)
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    val outcome = rig.runner.drain()
+    assert(outcome.left.toOption.exists(_.head match
+      case DatabaseProblem.Disconnected(_) => true
+      case _                               => false))
+    assertEquals(recorded(rig, job).stage, Stage.Queued)
+    assertEquals(rig.fetch.calledLayers, Vector.empty)
+    assertEquals(rig.runner.inFlight, None)
+
+  test("cancellation winning the claim race is not reported as a worker failure"):
+    val rig = new Rig(endingFailure = Failure.CancelledOnStart)
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    val _ = obtained(rig.runner.drain())
+    assertEquals(recorded(rig, job).stage, Stage.Cancelled)
+    assertEquals(rig.fetch.calledLayers, Vector.empty)
     assertEquals(rig.runner.inFlight, None)
 
   test("an expected ending race is not retried"):
     val rig = new Rig(ending = Some(Ending.Done), endingFailures = 9, endingFailure = Failure.Moved)
     val job = submitted(rig, layerWire(Basemap.Layer.Vector))
-    rig.runner.drain()
+    val outcome = rig.runner.drain()
+    assertEquals(outcome.left.toOption.map(_.head), Some(Job.Problem.Moved(recorded(rig, job).id)))
     assertEquals(rig.jobs.attempts.get(), 1)
     assertEquals(recorded(rig, job).stage, Stage.Running)
     assertEquals(rig.runner.inFlight, None)
@@ -610,7 +645,7 @@ final class BasemapControllersSuite extends FunSuite:
             val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
       )
     Scope.supervisedWith(rig) {
-      val draining = Scope.fork(rig.runner.drain())
+      val draining = Scope.fork(obtained(rig.runner.drain()))
       val failed = attempted.await(5L, TimeUnit.SECONDS)
       assert(failed)
       val cancelled = obtained(controlled(rig, job, Job.Control.Action.Cancel))
@@ -636,11 +671,16 @@ final class BasemapControllersSuite extends FunSuite:
         def run(owner: Job.Control^, jobs: JobService): Unit =
           val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
     )
-    rig.runner.drain()
+    val outcome = rig.runner.drain()
+    if failure == Failure.DisconnectedAfterWriteAndReads then
+      assert(outcome.left.toOption.exists(_.head match
+        case DatabaseProblem.Disconnected(_) => true
+        case _                               => false))
+    else assertEquals(outcome, Right(()))
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     assertEquals(rig.jobs.attempts.get(), 1)
     val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Done)
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
 
@@ -662,7 +702,7 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(cancelled.stage, Stage.Cancelled)
     assertEquals(cancelled.progress, Some(Job.Progress("cancelled")))
     assertEquals(rig.runner.inFlight, None)
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(rig.fetch.calledLayers, Vector.empty)
     assertEquals(
       refusal(controlled(rig, job, Job.Control.Action.Resume)),
@@ -685,7 +725,7 @@ final class BasemapControllersSuite extends FunSuite:
             Some(Job.Control.Refusal.NotPaused)
           )
     )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     assertEquals(recorded(rig, job).progress, Some(Job.Progress("paused after: fetch vector")))
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
@@ -702,7 +742,7 @@ final class BasemapControllersSuite extends FunSuite:
       refusal(controlled(rig, job, Job.Control.Action.Resume)),
       Some(Job.Control.Refusal.NotPaused)
     )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Done)
     assertEquals(rig.fetch.calledLayers, Vector("vector", "vector"))
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
@@ -716,10 +756,10 @@ final class BasemapControllersSuite extends FunSuite:
         def run(owner: Job.Control^, jobs: JobService): Unit =
           val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
     )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val completed = recorded(rig, job)
     assertEquals(completed.stage, Stage.Failed)
     assert(completed.progress.exists(_.shown.startsWith("vector:")))
@@ -735,14 +775,14 @@ final class BasemapControllersSuite extends FunSuite:
         def run(owner: Job.Control^, jobs: JobService): Unit =
           val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
     )
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     val other = submitted(rig, layerWire(Basemap.Layer.Vector))
     assertEquals(refusal(controlled(rig, job, Job.Control.Action.Resume)), Some(Job.Control.Refusal.Busy))
     assertEquals(recorded(rig, job).stage, Stage.Paused)
     val _ = obtained(controlled(rig, other, Job.Control.Action.Cancel))
     assert(controlled(rig, job, Job.Control.Action.Resume).isRight)
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     assertEquals(recorded(rig, job).stage, Stage.Done)
 
   test("concurrent starts reserve the worker before a job can finish being created"):
@@ -787,7 +827,7 @@ final class BasemapControllersSuite extends FunSuite:
           assert(released)
     )
     Scope.supervisedWith(rig) {
-      val worker = Scope.fork(rig.runner.drain())
+      val worker = Scope.fork(obtained(rig.runner.drain()))
       try
         val workerEntered = entered.await(5L, TimeUnit.SECONDS)
         assert(workerEntered)
@@ -797,7 +837,7 @@ final class BasemapControllersSuite extends FunSuite:
           refusal(controlled(rig, job, Job.Control.Action.Pause)),
           Some(Job.Control.Refusal.Stopping)
         )
-        rig.runner.drain()
+        val _ = obtained(rig.runner.drain())
         assertEquals(rig.fetch.calledLayers, Vector("vector"))
       finally release.countDown()
       worker.join()
@@ -825,7 +865,7 @@ final class BasemapControllersSuite extends FunSuite:
       Principal.Local
     )
     assert(fetched.isRight, fetched)
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val found = rig.handlers.answer(
       BasemapOperations.Tile,
       (
@@ -921,7 +961,7 @@ final class BasemapControllersSuite extends FunSuite:
       Principal.Local
     )
     assert(fetched.isRight, fetched)
-    rig.runner.drain()
+    val _ = obtained(rig.runner.drain())
     val removed = rig.handlers.answer(
       BasemapOperations.Remove,
       WireBasemap.RemoveQuery(layerWire(Basemap.Layer.Vector), None, WireBasemap.Cache.Keep),
