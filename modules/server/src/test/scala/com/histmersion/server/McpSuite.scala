@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.histmersion.operations.registry.Mcp
 import com.histmersion.util.runtime.Scope

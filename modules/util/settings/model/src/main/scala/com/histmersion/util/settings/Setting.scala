@@ -1,4 +1,5 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
 import com.histmersion.kernel.Newtype

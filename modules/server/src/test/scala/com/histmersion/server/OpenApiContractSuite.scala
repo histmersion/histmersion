@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.histmersion.api.kernel.operation.Operation

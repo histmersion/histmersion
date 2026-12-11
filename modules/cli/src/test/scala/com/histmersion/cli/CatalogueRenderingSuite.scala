@@ -1,4 +1,5 @@
-package com.histmersion.cli
+package com.histmersion
+package cli
 
 import com.histmersion.api.kernel.Markdown
 import com.histmersion.api.data.credits.CreditOperations

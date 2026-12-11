@@ -1,4 +1,5 @@
-package com.histmersion.config.data
+package com.histmersion
+package config.data
 
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given

@@ -1,4 +1,5 @@
-package com.histmersion.cli
+package com.histmersion
+package cli
 
 import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.periods.PeriodsOperations

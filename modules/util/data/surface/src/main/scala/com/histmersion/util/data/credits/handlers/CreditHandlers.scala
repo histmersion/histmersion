@@ -1,4 +1,5 @@
-package com.histmersion.util.data.credits.handlers
+package com.histmersion
+package util.data.credits.handlers
 
 import com.histmersion.api.data.credits.CreditOperations
 import com.histmersion.domain.kernel.principal.Principal

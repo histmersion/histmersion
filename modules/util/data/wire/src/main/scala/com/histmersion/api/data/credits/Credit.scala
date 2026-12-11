@@ -1,4 +1,5 @@
-package com.histmersion.api.data.credits
+package com.histmersion
+package api.data.credits
 
 import com.histmersion.api.kernel.{Markdown, WireConfig}
 import WireConfig.given

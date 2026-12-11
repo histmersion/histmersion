@@ -1,4 +1,5 @@
-package com.histmersion.api.data.credits
+package com.histmersion
+package api.data.credits
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.histmersion.kernel.boundary.text.Show.shown

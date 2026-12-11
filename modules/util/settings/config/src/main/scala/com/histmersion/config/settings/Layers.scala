@@ -1,4 +1,5 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.nonempty.NonEmptyVector

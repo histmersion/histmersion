@@ -1,4 +1,5 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
 import scala.annotation.tailrec
 

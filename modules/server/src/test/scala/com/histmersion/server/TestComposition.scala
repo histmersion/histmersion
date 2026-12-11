@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.histmersion.domain.library.stored.StoredIngest
 import com.histmersion.util.http.Response

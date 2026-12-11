@@ -1,4 +1,5 @@
-package com.histmersion.util.data.credits
+package com.histmersion
+package util.data.credits
 
 import com.histmersion.api.data.credits.{Credit as WireCredit, Credits as WireCredits}
 import com.histmersion.domain.kernel.grant.Granted

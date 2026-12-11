@@ -42,6 +42,9 @@ into `master`: one snapshot commit of `next`'s tree (`rewrite/m0/integrity.md`, 
 
 ## Working in lanes
 
+- Scala sources start with `package com.histmersion`, followed by a separate relative package clause,
+  for example `package util.data.credits`.
+
 - `.claude/settings.json` enables the agent plugins: `cellar`, `direct-style-scala`, and from `kubuszok/agent-skills`
   `hearth`, `kindlings`, `sbt-kubuszok`, `sbt` and `metals`. Drive sbt through its server (`sbt --client "a; b"`;
   the `sbt` plugin's guard refuses bare and batch sbt) and use the Metals 2 MCP server (`METALS_VERSION` in the same

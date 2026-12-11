@@ -1,4 +1,5 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
 final case class Catalogue(settings: Vector[Setting], docs: Map[Setting.Section, Setting.Doc]) derives CanEqual:
   def sections: Vector[Catalogue.Section] =

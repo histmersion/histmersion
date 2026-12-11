@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.histmersion.api.basemap.BasemapOperations
 import com.histmersion.api.catalogue.gazetteer.GazetteerOperations
