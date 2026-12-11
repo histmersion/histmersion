@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"featurecla":"River","name":"Aliákmon","name_en":"Haliacmon","min_label":5},
+ "geometry":{"type":"LineString","coordinates":[[20.9,40.4],[21.6,40.2],[22.6,40.5]]}},
+{"type":"Feature","properties":{"featurecla":"Canal","name":"Corinth Canal"},
+ "geometry":{"type":"LineString","coordinates":[[22.95,37.93],[23.0,37.9]]}}]}

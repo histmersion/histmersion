@@ -63,7 +63,12 @@ file, but has basemap lines in `registries/routes.txt`, `registries/data.txt`, `
 `data/storage.txt`, `job-kinds.txt` and `acquisition/licence.txt`. `BasemapMasterRoutesSuite`
 replays the four request descriptions from the unchanged route lines in
 `oracle/basemap/master-routes.txt`. Response shapes are compared by `OpenApiContractSuite`.
-The other generic oracle lines and a complete master cache tree are **not replayed yet**.
+The complete combined cache tree is now replayed in memory and on a mounted directory,
+including all file bytes, sizes, hashes and directory entries
+([recording and comparison](cache-tree-proof.md)). The original fake-URL run first matches
+every committed basemap tree line; a second original run supplies HTTPS source URLs for the
+new outbound policy. The registry, storage, job-kind and dataset-credit lines still require
+their own integration and comparison.
 `BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
 The master-derived label tile keeps SHA-256
 `4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
@@ -156,7 +161,8 @@ Demanded archive reads now retain the original remote-directory layout across re
 prefixes and compressed leaves are size-checked before bounded disk reads. Uncached data ranges
 still use the saved ETag and total size; a changed version or URL rebuilds remote metadata.
 Thirteen demand tests cover root and leaf reuse, malformed files, byte ceilings, version changes,
-failed metadata writes and concurrent readers. Full cache-tree oracle comparison remains required.
+failed metadata writes and concurrent readers. The complete workload comparison is recorded in
+[`cache-tree-proof.md`](cache-tree-proof.md).
 
 Available layers now report their on-demand settings, persisted tile count and bytes, relative
 cache directory and active offline retry instant. Status performs no HTTP requests. Four
@@ -180,7 +186,8 @@ on-demand fetching and different credits, matching the original wording. Metadat
 once per indexed version, including external archives without a Histmersion block. Pure and
 storage-backed cases cover blank/equal credits, disabled policies, replacement, absent/corrupt
 archives and provenance. The two complete sea-floor replays also check retained archive credit
-after a configuration change. Complete generic metadata and cache-tree comparisons remain required.
+after a configuration change. Generic extracts and the combined cache-tree replay also compare
+every metadata byte against original-service recordings.
 
 Ordinary and focus range extracts now reserve unfinished parts plus the complete replacement,
 with another check before each missing part and publication. Vector trimming includes raw and
@@ -202,10 +209,15 @@ failures, cancellation, interruption and independent demanded-tile pacing. The e
 starts after response completion; an injected-clock regression reproduced the shorter interval
 before the fix, and two runtime cases cover the gate's entry and completion deadlines.
 
-Still required in S5b: overfetch and complete generic-oracle,
-metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
-boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
-later milestone or accepted as a behavioral difference.
+Generic vector, terrain and focus extracts now match five complete original archives, including
+metadata, zoom clipping, duplicate payloads and an alias across a request gap. Their coalesced
+requests match the original trace. The existing overfetch setting is wired through, with four
+pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
+records the shared writer, staged slices and original-service evidence. The combined workload
+also matches every surviving file and directory. Still required in S5b: the registry, storage,
+job-kind and dataset-credit comparisons and public download controls. The earlier E-CONST
+result is resolved by the format boundary. No remaining requirement is transferred to a later
+milestone or accepted as a behavioral difference.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

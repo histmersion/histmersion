@@ -238,6 +238,9 @@ object BasemapService:
                   )
                 )
               else
+                val drop = if layer != Basemap.Layer.Terrain then source.drop
+                else if focused.isDefined then None
+                else site.sourceOf(Basemap.Layer.Vector).flatMap(_.drop).orElse(source.drop)
                 val chosen = source
                   .modify(_.bbox)
                   .setTo(focused.fold(box)(_._2))
@@ -245,6 +248,8 @@ object BasemapService:
                   .setTo(zoom)
                   .modify(_.keepAll)
                   .setTo(query.keepAll)
+                  .modify(_.drop)
+                  .setTo(drop)
                 Right(held :+ focused.fold(chosen) { (region, _) =>
                   chosen
                     .modify(_.minimum)

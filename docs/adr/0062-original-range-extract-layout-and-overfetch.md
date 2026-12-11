@@ -34,6 +34,9 @@ build or full terrain source URL, ETag, clipped bounds and zoom, fetch time, and
 Keep-all records an empty drop specification. Focus headers clip their minimum to the source.
 An empty configured drop specification still decodes vector fields and rewrites their gzip
 container, as the original service does. Keep-all preserves the supplied tile container.
+The base terrain plan also carries the vector settings' whole-layer omissions for metadata,
+as the original shared range acquisition does. Focus plans clear those omissions. Terrain
+tile content is never passed through the vector filter.
 
 ## Evidence
 

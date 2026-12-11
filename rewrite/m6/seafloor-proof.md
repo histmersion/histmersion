@@ -35,5 +35,6 @@ revision before recording. It reloads sbt after the temporary fixture source dir
 Separate `GebcoSeaFloorSuite` cases check valid quarter-pixel averages, no-data handling,
 nonzero ETOPO1 fallback, interior gaps, bounded row-cache eviction, staged row resumption,
 incomplete responses, version changes, disk refusal and cancellation during publication.
-These are compact generation proofs; the remaining generic-oracle and cache-tree comparisons
-in the S5b acceptance list remain required.
+These are compact generation proofs. The separate [combined cache-tree comparison](cache-tree-proof.md)
+covers the full fetch/focus/demand/remove workload. The remaining registry and download-control
+requirements in the S5b acceptance list still apply.

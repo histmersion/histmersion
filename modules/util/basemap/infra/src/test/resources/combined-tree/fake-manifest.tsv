@@ -1,0 +1,25 @@
+directory	basemap
+file	basemap/bathymetry.pmtiles	16742	eb0540b6f0bd27a96a2ed7fefd22e09d54530b96a0fac3ebfe4ae66c1fa5ce0c
+file	basemap/labels.pmtiles	17525	7f3db49ba7a01f16421b764b8e496f9cc5610994ad0f4113ff621560e13713bc
+directory	basemap/terrain-cache
+directory	basemap/terrain-cache/remote
+file	basemap/terrain-cache/remote/head.bin	16384	e03d97db2f3ee5f50a4191c3fc4fabecd4d168a03dde734710856d51a2f6e58e
+file	basemap/terrain-cache/remote/remote.json	47	4990fe5bb8b6abf874822d9622e84b5ada685b4fb87def7dcaac5bf1d110a34e
+directory	basemap/terrain-cache/tiles
+directory	basemap/terrain-cache/tiles/5
+directory	basemap/terrain-cache/tiles/5/0
+file	basemap/terrain-cache/tiles/5/0/0.webp	9	944898ae9aa78b17d69a205f465727b4e59f1e582e29e8ba172b5b3f3c78f615
+directory	basemap/terrain-cache/tiles/5/1
+file	basemap/terrain-cache/tiles/5/1/1.webp	9	3dded7ecb7693e1953ca88f551863729398caccdc492e2a16afdc5c195a0fcf8
+directory	basemap/terrain-focus
+file	basemap/terrain-focus/bbox-22p5-37p4-23p2-37p9.pmtiles	16705	16cea362305fd80ad4cf42368a478a6ecc82771ba7f1652c3e78a1292589910a
+file	basemap/terrain.pmtiles	16730	69cbb485a04744ec366a14d43b748625df7b42580a2f1ba91b905967a1246971
+directory	basemap/vector-cache
+directory	basemap/vector-cache/remote
+file	basemap/vector-cache/remote/head.bin	16384	9c98ce050e2d069a57a998adddf028e4f85d6eb540166a5fcdffa006112d6bac
+file	basemap/vector-cache/remote/remote.json	65	e5eced68e89e52fc700a0770f7dca084202f5264f7aef424f52128e093dfbe13
+directory	basemap/vector-cache/tiles
+directory	basemap/vector-cache/tiles/4
+directory	basemap/vector-cache/tiles/4/0
+file	basemap/vector-cache/tiles/4/0/0.mvt	321	a3f68c417fbe34d9743ac286ecccdccdb6bd8fb38bb4cea0e957d0263f66d865
+file	basemap/vector.pmtiles	17149	7b5a061abf097f20f8ea1f8b046554ea4723d3dba5df104b24792be8374c1678

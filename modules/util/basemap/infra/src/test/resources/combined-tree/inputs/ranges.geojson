@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","properties":{"FEATURECLA":"Range/mtn","NAME":"Pindus Mts.","NAME_EN":"Pindus","MIN_LABEL":6},
+ "geometry":{"type":"Polygon","coordinates":[[[20.6,39.4],[21.4,39.4],[21.4,40.6],[20.6,40.6],[20.6,39.4]]]}},
+{"type":"Feature","properties":{"FEATURECLA":"Range/mtn","NAME":"Andes"},
+ "geometry":{"type":"Point","coordinates":[-70,-30]}}]}
