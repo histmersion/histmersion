@@ -4,10 +4,12 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
+import config.catalogue.EventsConfig
 import config.data.DataConfig
 import config.library.{IngestConfig, LibraryConfig}
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
+import domain.catalogue.events.{EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -142,7 +144,10 @@ final case class TestComposition(
       gazetteerLimits: GazetteerControllers.Limits,
       gazetteerSettings: CatalogueJobs.Settings,
       basemap: BasemapService = TestComposition.basemap,
-      basemapSite: BasemapService.Site = TestComposition.basemapSite
+      basemapSite: BasemapService.Site = TestComposition.basemapSite,
+      events: EventService = TestComposition.events,
+      placeScope: PlaceScopeService = TestComposition.placeScope,
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
   ): Composition^ =
     memory(
       TestComposition.noConverter,
@@ -155,7 +160,10 @@ final case class TestComposition(
       gazetteerLimits = gazetteerLimits,
       gazetteerSettings = gazetteerSettings,
       basemap = basemap,
-      basemapSite = basemapSite
+      basemapSite = basemapSite,
+      events = events,
+      placeScope = placeScope,
+      eventsLimits = eventsLimits
     )
 
   def converting(converter: Converter): Composition^ = memory(converter)
@@ -174,7 +182,10 @@ final case class TestComposition(
       gazetteerLimits: GazetteerControllers.Limits = TestComposition.gazetteerLimits,
       gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings,
       basemap: BasemapService = TestComposition.basemap,
-      basemapSite: BasemapService.Site = TestComposition.basemapSite
+      basemapSite: BasemapService.Site = TestComposition.basemapSite,
+      events: EventService = TestComposition.events,
+      placeScope: PlaceScopeService = TestComposition.placeScope,
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
   ): Composition^ =
     val originals =
       StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
@@ -223,7 +234,10 @@ final case class TestComposition(
       gazetteerLimits = gazetteerLimits,
       gazetteerSettings = gazetteerSettings,
       basemap = basemap,
-      basemapSite = basemapSite
+      basemapSite = basemapSite,
+      events = events,
+      placeScope = placeScope,
+      eventsLimits = eventsLimits
     )
 
   def serving(
@@ -256,7 +270,10 @@ final case class TestComposition(
       gazetteerLimits: GazetteerControllers.Limits = TestComposition.gazetteerLimits,
       gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings,
       basemap: BasemapService = TestComposition.basemap,
-      basemapSite: BasemapService.Site = TestComposition.basemapSite
+      basemapSite: BasemapService.Site = TestComposition.basemapSite,
+      events: EventService = TestComposition.events,
+      placeScope: PlaceScopeService = TestComposition.placeScope,
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -350,6 +367,9 @@ final case class TestComposition(
       periodsBounds = TestComposition.periodsBounds,
       places = places,
       placesLimits = placesLimits,
+      placeScope = placeScope,
+      events = events,
+      eventsLimits = eventsLimits,
       gazetteer = gazetteer,
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
@@ -441,6 +461,59 @@ object TestComposition:
       seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
       download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
       collections = Vector.empty
+    )
+
+  def bundledEvents: EventsConfig =
+    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
+    val bundled =
+      try String(stream.readAllBytes(), "UTF-8")
+      finally stream.close()
+    Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .left
+      .map(_.toString)
+      .flatMap(layers => EventsConfig.settings(layers.resolved).left.map(_.toString))
+      .fold(problem => throw AssertionError(problem), identity)
+
+  def events: EventService =
+    EventService.InMemory(
+      AtomicReference(CatalogueState.empty),
+      geometry = GeometryCodec(),
+      proximity = EventService.Proximity(
+        linksKm = EventService.Tolerance.Km(150.0),
+        linksYears = EventService.Tolerance.Years(100L),
+        findingsLimit = EventService.Limit(12),
+        leadsKm = EventService.Tolerance.Km(300.0),
+        leadsYears = EventService.Tolerance.Years(100L)
+      ),
+      catalogues = Composition.catalogueInfos(bundledEvents)
+    )
+
+  def placeScope: PlaceScopeService =
+    PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty))
+
+  def eventsLimits: EventsControllers.Limits =
+    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
+    val bundled =
+      try String(stream.readAllBytes(), "UTF-8")
+      finally stream.close()
+    val layers = Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .left
+      .map(_.toString)
+      .fold(problem => throw AssertionError(problem), identity)
+    val ui = Ui.of(layers.resolved).left.map(_.toString).fold(problem => throw AssertionError(problem), identity)
+    val conf = EventsConfig
+      .settings(layers.resolved)
+      .left
+      .map(_.toString)
+      .fold(problem => throw AssertionError(problem), identity)
+    EventsControllers.Limits(
+      pageSize = EventsControllers.Limits.PageSize.lift.carried(Paging.Size(200)),
+      mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
+      outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
+      leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(conf.leads.km),
+      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(conf.leads.years)
     )
 
   def periodsBounds: PeriodoDataset.Bounds =

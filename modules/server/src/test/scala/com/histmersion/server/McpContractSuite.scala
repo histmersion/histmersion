@@ -44,7 +44,7 @@ final class McpContractSuite extends FunSuite:
     finally stream.close()
 
   test(
-    "tools/list differs from master's for the instance, settings, personal, library, periods, places, gazetteer and jobs tools only where named"
+    "tools/list differs from master's for the instance, settings, personal, library, periods, places, events, gazetteer and jobs tools only where named"
   ):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
@@ -262,6 +262,11 @@ object McpContractSuite:
     "place_names: argument place only on next" -> "the REST query parameter place is the place's id (master's placeId)",
     "place_names: argument name only on master" -> "adding a name is the tool place_name_add, on REST, MCP and the CLI",
     "place_names: argument lang only on master" -> "place_name_add takes the lang in its JSON body",
+    "events: only next offers it" ->
+      "the events list (GET /api/events), an operation of its own on REST, MCP and the CLI (S8)",
+    "event: only next offers it" -> "one event by id (GET /api/events/{id}), an operation of its own (S8)",
+    "event_corrections: only next offers it" ->
+      "the corrections made by hand over catalogue events (GET /api/events/corrections) (S8)",
     "place_names: argument remove only on master" -> "removing a hand-added name is the tool place_name_remove",
     "place_name_add: only next offers it" ->
       "master's place_names tool with name added a name; next serves the write as its own operation on REST, MCP and the CLI",

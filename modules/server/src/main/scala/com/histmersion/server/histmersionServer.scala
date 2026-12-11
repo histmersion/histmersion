@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.basemap.BasemapConfig
-import config.catalogue.{PeriodsConfig, PlacesConfig}
+import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
 import config.data.DataConfig
 import config.database.DatabaseConfig
 import config.http.HttpConfig
@@ -13,6 +13,7 @@ import config.library.{IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
 import config.plugins.PluginHostConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import domain.catalogue.events.{EventsControllers, EventService, PostgresEventRepository, PostgresEventSourceFilter}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -173,6 +174,7 @@ import scala.jdk.CollectionConverters.*
         .map(_.toString)
       dataConf <- DataConfig.settings(layers.resolved).left.map(_.toString)
       placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
+      eventsConf <- EventsConfig.settings(layers.resolved).left.map(_.toString)
       maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
         .left
@@ -630,6 +632,28 @@ import scala.jdk.CollectionConverters.*
                                 maxPage = maxPage
                               ),
                               listLimit = listLimit,
+                              placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                              events = EventService(
+                                opened.transactor,
+                                PostgresEventRepository(
+                                  catalogues = Composition.catalogueInfos(eventsConf),
+                                  linksKm = EventService.Tolerance.Km.lift.carried(eventsConf.links.km),
+                                  linksYears = EventService.Tolerance.Years.lift.carried(eventsConf.links.years),
+                                  nearFindingsLimit = EventService.Limit.lift.carried(eventsConf.links.nearFindings),
+                                  leadsKm = EventService.Tolerance.Km.lift.carried(eventsConf.leads.km),
+                                  leadsYears = EventService.Tolerance.Years.lift.carried(eventsConf.leads.years)
+                                ),
+                                PostgresEventSourceFilter(),
+                                Composition.catalogueInfos(eventsConf)
+                              ),
+                              eventsLimits = EventsControllers.Limits(
+                                pageSize = EventsControllers.Limits.PageSize.lift.carried(listLimit.current),
+                                mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
+                                outlineTolerance =
+                                  EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
+                                leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(eventsConf.leads.km),
+                                leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(eventsConf.leads.years)
+                              ),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,
                               sources = sources,
