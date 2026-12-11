@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.data.DataConfig
-import config.library.IngestConfig
+import config.library.{IngestConfig, LibraryConfig}
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.catalogue.gazetteer.{
@@ -38,7 +38,7 @@ import domain.library.findings.FindingService
 import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
-import domain.library.search.{Histogram, Search, SearchService}
+import domain.library.search.{Search, SearchService}
 import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
@@ -370,7 +370,9 @@ final case class TestComposition(
       originals = originals,
       search = search,
       searchLimits = TestComposition.searching,
-      timeline = TestComposition.timeline,
+      timeline = LibraryConfig
+        .timeline(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+        .fold(problem => throw AssertionError(problem.toString), identity),
       query = query,
       ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
@@ -416,13 +418,6 @@ final case class TestComposition(
 object TestComposition:
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
-  def timeline: Histogram.Limits = Histogram.Limits(
-    window =
-      Histogram.Window(earliest = Year(-5000000L), latest = Year(1000000L), from = Year(-2000L), to = Year(500L)),
-    most = Histogram.Count(200),
-    depth = Histogram.Depth(3),
-    samples = Histogram.Samples(3)
-  )
   def searching: Search.Limits = Search.Limits(
     page = Paging.Size(20),
     most = Paging.Size(500),
