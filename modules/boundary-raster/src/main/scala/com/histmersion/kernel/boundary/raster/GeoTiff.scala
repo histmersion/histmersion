@@ -14,7 +14,7 @@ object GeoTiff:
 
   type Length = Length.T
   object Length extends Newtype[Int, Pure]:
-    private[raster] def of(value: Int): Length = carry(value)
+    def of(value: Int): Length = carry(value)
     def int(value: Length): Int = unwrap(value)
 
   type Rows = Rows.T

@@ -3,9 +3,10 @@ package com.histmersion.config.basemap
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.http.Url
-import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
+import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader, CoproductHint}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.{Config, ConfigValue, ConfigValueFactory}
+import java.util.Locale
 
 final case class BasemapConfig(
     dir: BasemapConfig.Dir,
@@ -14,14 +15,65 @@ final case class BasemapConfig(
     mapMaxZoom: BasemapConfig.MapMaxZoom,
     fetchHosts: Vector[BasemapConfig.FetchHost],
     maxRequestMb: BasemapConfig.MaxRequestMb,
+    minFreeGb: BasemapConfig.MinFreeGb,
+    requestGapMs: BasemapConfig.RequestGapMs,
     sampling: BasemapConfig.Sampling,
     vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,
     labels: BasemapConfig.LabelLayer,
-    bathymetry: BasemapConfig.Layer
+    bathymetry: BasemapConfig.BathymetryLayer
 ) derives ConfigReader
 
 object BasemapConfig:
+  final case class BathymetryLayer(
+      source: BathymetryLayer.Source,
+      url: Url,
+      maxZoom: Layer.MaxZoom,
+      attribution: Layer.Attribution,
+      requestGapMs: BathymetryLayer.RequestGapMs,
+      maxTiles: BathymetryLayer.MaxTiles,
+      estimatedTileBytes: BathymetryLayer.EstimatedTileBytes,
+      gebco: GebcoLayer,
+      onDemand: Option[OnDemand] = None
+  ) derives ConfigReader
+
+  object BathymetryLayer:
+    enum Source derives CanEqual, ConfigReader:
+      case Etopo1, Gebco
+    object Source:
+      given CoproductHint.Wrapped[Source] =
+        CoproductHint.Wrapped(transformConstructorNames = _.toLowerCase(Locale.ROOT))
+    type RequestGapMs = RequestGapMs.T
+    object RequestGapMs extends Newtype[Long, Pure]
+    type MaxTiles = MaxTiles.T
+    object MaxTiles extends Newtype[Int, Pure]
+    type EstimatedTileBytes = EstimatedTileBytes.T
+    object EstimatedTileBytes extends Newtype[Long, Pure]
+
+  final case class GebcoLayer(
+      url: Url,
+      tileDegrees: GebcoLayer.TileDegrees,
+      maxZoom: Layer.MaxZoom,
+      attribution: Layer.Attribution,
+      headerBytes: GebcoLayer.HeaderBytes,
+      maxRows: GebcoLayer.MaxRows,
+      maxGrids: GebcoLayer.MaxGrids,
+      rowCacheMb: GebcoLayer.RowCacheMb
+  ) derives ConfigReader
+
+  object GebcoLayer:
+    type TileDegrees = TileDegrees.T
+    object TileDegrees extends Newtype[Int, Pure]
+    type HeaderBytes = HeaderBytes.T
+    object HeaderBytes extends Newtype[Long, Pure]
+    type MaxRows = MaxRows.T
+    object MaxRows extends Newtype[Int, Pure]
+    type MaxGrids = MaxGrids.T
+    object MaxGrids extends Newtype[Int, Pure]
+    type RowCacheMb = RowCacheMb.T
+    object RowCacheMb extends Newtype[Long, Pure]:
+      extension (size: RowCacheMb) def bytes: ByteLimit = ByteLimit.of(unwrap(size) * 1024L * 1024L)
+
   final case class LabelLayer(
       url: Url,
       maxZoom: Layer.MaxZoom,
@@ -141,6 +193,13 @@ object BasemapConfig:
   type MaxRequestMb = MaxRequestMb.T
   object MaxRequestMb extends Newtype[Long, Pure]:
     extension (size: MaxRequestMb) def bytes: ByteLimit = ByteLimit.of(unwrap(size) * 1024L * 1024L)
+
+  type MinFreeGb = MinFreeGb.T
+  object MinFreeGb extends Newtype[Double, Pure]:
+    extension (size: MinFreeGb) def bytes: ByteLimit = ByteLimit.of((unwrap(size) * 1e9).toLong)
+
+  type RequestGapMs = RequestGapMs.T
+  object RequestGapMs extends Newtype[Long, Pure]
 
   type ByteLimit = ByteLimit.T
   object ByteLimit extends Newtype[Long, Pure]:

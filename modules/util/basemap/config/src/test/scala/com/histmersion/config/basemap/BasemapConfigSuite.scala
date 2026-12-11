@@ -14,12 +14,13 @@ final class BasemapConfigSuite extends FunSuite:
 
   private val all =
     s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16,
-      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64,
+      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250,
       |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
       |labels { $layer, files = [synthetic], max-features = 100000, max-tiles = 262144, max-generated-mb = 64, estimated-bytes = 1400000 },
-      |bathymetry { $layer }""".stripMargin
+      |bathymetry { $layer, source = etopo1, request-gap-ms = 100, max-tiles = 262144, estimated-tile-bytes = 81920,
+      |gebco { $layer, tile-degrees = 90, header-bytes = 262144, max-rows = 65536, max-grids = 8, row-cache-mb = 64 } }""".stripMargin
 
   test("histmersion.basemap.* reads as the typed settings, ignoring the master-only keys"):
     assertEquals(
@@ -76,7 +77,7 @@ final class BasemapConfigSuite extends FunSuite:
 
   test("a missing layer is refused under the basemap block"):
     val refused = read(
-      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64,
+      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250,
         |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" }""".stripMargin
     )
     refused match
@@ -86,3 +87,16 @@ final class BasemapConfigSuite extends FunSuite:
           error.getMessage
         )
       case Right(read) => fail(read.toString)
+
+  test("sea-floor sources are a closed configured choice and retain their acquisition budgets"):
+    assertEquals(read(all).map(_.bathymetry.source), Right(BasemapConfig.BathymetryLayer.Source.Etopo1))
+    assertEquals(
+      read(all.replace("source = etopo1", "source = gebco")).map(_.bathymetry.source),
+      Right(BasemapConfig.BathymetryLayer.Source.Gebco)
+    )
+    assert(read(all.replace("source = etopo1", "source = unknown")).isLeft)
+    assertEquals(
+      read(all).map(_.bathymetry.estimatedTileBytes),
+      Right(BasemapConfig.BathymetryLayer.EstimatedTileBytes(81920L))
+    )
+    assertEquals(read(all).map(_.bathymetry.gebco.maxRows), Right(BasemapConfig.GebcoLayer.MaxRows(65536)))

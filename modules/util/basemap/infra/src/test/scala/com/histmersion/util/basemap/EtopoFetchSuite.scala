@@ -116,12 +116,12 @@ final class EtopoFetchSuite extends FunSuite:
 
   test("world coverage includes all zooms in Hilbert order and enforces the tile budget before allocation"):
     val region = obtained(PmTilesExtract.bounds(Basemap.Status.Bbox("world")))
-    val tiles = obtained(EtopoTiles.plan(region, PmTiles.Zoom(7), settings.tiles))
+    val tiles = obtained(SeaFloorTiles.plan(region, PmTiles.Zoom(7), settings.tiles))
     assertEquals(tiles.size, 21845)
     assertEquals(tiles.map(tile => PmTiles.Entry.TileId.rawOf(tile.id)), (0L until 21845L).toVector)
-    assert(EtopoTiles.plan(region, PmTiles.Zoom(14), BasemapService.Etopo.Tiles(16)).isLeft)
-    assert(EtopoTiles.plan(region, PmTiles.Zoom(-1), settings.tiles).isLeft)
-    assert(EtopoTiles.plan(region, PmTiles.Zoom(15), settings.tiles).isLeft)
+    assert(SeaFloorTiles.plan(region, PmTiles.Zoom(14), BasemapService.Etopo.Tiles(16)).isLeft)
+    assert(SeaFloorTiles.plan(region, PmTiles.Zoom(-1), settings.tiles).isLeft)
+    assert(SeaFloorTiles.plan(region, PmTiles.Zoom(15), settings.tiles).isLeft)
 
   test("dry runs report the 80-KiB-per-tile estimate without reading a source or writing work files"):
     val store = StorageBasemapStore.inMemory

@@ -19,6 +19,7 @@ trait BasemapStore extends SharedCapability:
   def children(prefix: Key): Either[Problems, Vector[Key]]
   def list: Either[Problems, Vector[Key]]
   def read(layer: Basemap.Layer): Either[Problems, Option[Vector[Byte]]]
+  def range(key: Key, offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[Problems, Vector[Byte]]
   def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit]
   def delete(layer: Basemap.Layer): Either[Problems, BasemapStore.Bytes]
   def open(layer: Basemap.Layer): Either[Problems, Option[PmTiles.File]]

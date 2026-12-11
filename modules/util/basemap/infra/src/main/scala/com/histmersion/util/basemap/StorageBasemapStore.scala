@@ -190,6 +190,9 @@ final class StorageBasemapStore(
   def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit] =
     files.write(keyOf(layer), Content.ofVector(bytes))
 
+  def range(key: Key, offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[Problems, Vector[Byte]] =
+    files.readRange(key, Files.Offset.lift.carried(offset), Files.Count.lift.carried(count)).map(_.toBytes.toVector)
+
   def copyTo(layer: Basemap.Layer, writer: BasemapStore.Writer^, block: PmTiles.ByteCount): Either[Problems, Unit] =
     files.stat(keyOf(layer)).flatMap {
       case None       => Left(NonEmptyVector.one(StorageProblem.Missing(files.location, keyOf(layer))))

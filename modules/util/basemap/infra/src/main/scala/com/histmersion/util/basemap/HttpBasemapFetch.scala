@@ -1,6 +1,7 @@
 package com.histmersion.util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.raster.Raster
 import com.histmersion.util.http.{Address, Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.Grants
@@ -240,8 +241,8 @@ final class HttpBasemapFetch(
       x: Basemap.Tile.Column,
       y: Basemap.Tile.Row
   ): Either[Problems, Option[Vector[Byte]]] = source.acquisition match
-    case BasemapService.Acquisition.Etopo(_) =>
-      val url = EtopoTiles.Tile(zoom, x, y).url(source.url)
+    case BasemapService.Acquisition.Etopo(_) | BasemapService.Acquisition.Gebco(_) =>
+      val url = SeaFloorTiles.Tile(zoom, x, y).url(source.url)
       state.requests.acquire()
       try
         state.gate.enter()
@@ -328,6 +329,141 @@ final class HttpBasemapFetch(
     case BasemapService.Acquisition.PhysicalNames(settings) =>
       physicalNames(source, store, settings, dryRun, cancellation)
     case BasemapService.Acquisition.Etopo(settings) => etopo(source, store, settings, dryRun, cancellation)
+    case BasemapService.Acquisition.Gebco(settings) => gebco(source, store, settings, dryRun, cancellation)
+
+  private def gebco(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^,
+      settings: BasemapService.Gebco,
+      dryRun: Basemap.DryRun,
+      cancellation: Basemap.Cancellation^
+  ): Either[Problems, Basemap.LayerFetch] =
+    val gap = BasemapService.Etopo.Gap.rawOf(settings.download.gap)
+    val minimum = BasemapService.Etopo.Bytes.rawOf(settings.download.minimumFree)
+    val each = BasemapService.Etopo.Bytes.rawOf(settings.download.estimate)
+    val budget = Raster.Budget.lift.carried(settings.pixels)
+    if gap < 0L || minimum < 0L || each <= 0L || BasemapService.Etopo.Bytes.rawOf(
+        settings.cacheBytes
+      ) <= 0L || !Raster.Budget.admits(width = 256, height = 256, budget = budget)
+    then
+      Left(
+        NonEmptyVector.one(
+          Basemap.Problem.UnreadablePath(
+            at = Basemap.Text("GEBCO"),
+            damage = Basemap.Text("the acquisition or rendering budget is invalid")
+          )
+        )
+      )
+    else
+      val pins = ConcurrentHashMap[Url, RangeAnswer]()
+      val gate = ReentrantLock()
+      val pacing = RateGate(clock, Duration.ofMillis(gap))
+      val remote = new GebcoSeaFloor.Remote:
+        def range(url: Url, offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[Problems, Vector[Byte]] =
+          gate.lockInterruptibly()
+          try
+            pacing.enter()
+            ranged(
+              source.modify(_.url).setTo(url),
+              start = PmTiles.ByteOffset.rawOf(offset),
+              length = PmTiles.ByteCount.rawOf(count),
+              expected = Option(pins.get(url)),
+              cancellation = cancellation
+            ).map { answer =>
+              val _ = pins.putIfAbsent(url, RangeAnswer(Vector.empty, answer.total, answer.etag))
+              answer.bytes
+            }
+          finally gate.unlock()
+      val fallback = new GebcoSeaFloor.Fallback:
+        def tile(coordinate: SeaFloorTiles.Tile): Either[Problems, Option[Vector[Byte]]] =
+          gate.lockInterruptibly()
+          try
+            pacing.enter()
+            val url = coordinate.url(source.url)
+            if cancellation.state == Basemap.Cancellation.State.Cancelled then
+              Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+            else
+              followed(source, url, 0).flatMap { response =>
+                if response.status == Status(404) then Right(None)
+                else if response.status == Status(200) && response.body.size > 0L then
+                  Right(Some(response.body.toBytes.toVector))
+                else failed(source, url, "the bathymetry edge tile was not available")
+              }
+          finally gate.unlock()
+      for
+        plan <- GebcoSeaFloor.plan(source, settings, PmTiles.ByteCount.lift.carried(largest), remote, cancellation)
+        need <-
+          val read = PmTiles.ByteCount.rawOf(plan.readBytes)
+          val count = plan.tiles.size.toLong.max(1L)
+          if read < 0L || each > (Long.MaxValue - read) / count / 2L then
+            Left(
+              NonEmptyVector.one(
+                Basemap.Problem.UnreadablePath(
+                  at = Basemap.Text("GEBCO"),
+                  damage = Basemap.Text("the acquisition estimate exceeds the byte budget")
+                )
+              )
+            )
+          else Right(read + each * plan.tiles.size.toLong * 2L)
+        result <-
+          if dryRun == Basemap.DryRun.DryRun then
+            Right(
+              Basemap.LayerFetch(
+                source.layer,
+                Basemap.LayerFetch.Bytes.lift.carried(plan.readBytes),
+                None,
+                Basemap.LayerFetch.Written.lifted(raw = false)
+              )
+            )
+          else
+            store.usable.flatMap { available =>
+              available match
+                case Some(free) if BasemapStore.Bytes.rawOf(free) - need < minimum =>
+                  Left(
+                    NonEmptyVector.one(
+                      Basemap.Problem.Space(BasemapStore.Bytes.lifted(need), free, BasemapStore.Bytes.lifted(minimum))
+                    )
+                  )
+                case _ =>
+                  val versions = plan.parts.map { part =>
+                    val held = pins.get(part.url)
+                    Json.obj(
+                      "url" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(part.url))),
+                      "etag" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(held.etag))),
+                      "total" -> Json.fromLong(held.total)
+                    )
+                  }
+                  val identity = Json.obj(
+                    "grid" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(settings.url))),
+                    "fallback" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url))),
+                    "versions" -> Json.arr(versions*)
+                  )
+                  val work = workKey(source)
+                  val root = work / Key.lift
+                    .parsed(BasemapService.sha256(writeToString(identity).getBytes(StandardCharsets.UTF_8).toVector))
+                    .getOrElse(Key.Root)
+                  for
+                    _ <- GebcoSeaFloor.download(plan, store, root, remote, cancellation)
+                    tiles <- GebcoSeaFloor.build(plan, store, root, settings, budget, fallback, cancellation)
+                    archive <- GeneratedArchive
+                      .plan(
+                        GeneratedArchive.header(
+                          plan.region,
+                          source.maximum.getOrElse(PmTiles.Zoom(0)),
+                          PmTiles.TileType.Png,
+                          PmTiles.Compression.None
+                        ),
+                        tiles,
+                        SeaFloorTiles
+                          .metadata(source, plan.region, clock.instant(), settings.url, Basemap.Text("GEBCO grid"))
+                      )
+                      .left
+                      .map(NonEmptyVector.one(_))
+                    written <- publishGenerated(source, store, archive, cancellation)
+                    _ <- store.deleteTree(work)
+                  yield written
+            }
+      yield result
 
   private def etopo(
       source: BasemapService.LayerSource,
@@ -338,7 +474,7 @@ final class HttpBasemapFetch(
   ): Either[Problems, Basemap.LayerFetch] =
     for
       region <- PmTilesExtract.bounds(source.bbox)
-      coordinates <- EtopoTiles
+      coordinates <- SeaFloorTiles
         .plan(region, source.maximum.getOrElse(PmTiles.Zoom(0)), settings.tiles)
         .left
         .map(NonEmptyVector.one(_))
@@ -396,7 +532,13 @@ final class HttpBasemapFetch(
                         PmTiles.Compression.None
                       ),
                       tiles = tiles.result(),
-                      metadata = EtopoTiles.metadata(source, region, clock.instant())
+                      metadata = SeaFloorTiles.metadata(
+                        source,
+                        region,
+                        clock.instant(),
+                        source.url,
+                        Basemap.Text("ETOPO1 (Mapzen terrain tiles)")
+                      )
                     )
                     .left
                     .map(NonEmptyVector.one(_))
@@ -412,7 +554,7 @@ final class HttpBasemapFetch(
       source: BasemapService.LayerSource,
       store: BasemapStore^,
       root: Key,
-      coordinate: EtopoTiles.Tile,
+      coordinate: SeaFloorTiles.Tile,
       gate: RateGate,
       cancellation: Basemap.Cancellation^
   ): Either[Problems, Option[GeneratedArchive.Tile]] =

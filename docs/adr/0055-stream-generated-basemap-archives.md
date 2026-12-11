@@ -32,3 +32,18 @@ the requested region cannot wrap an integer index. Row runs stop at physical dis
 and at the caller's byte limit; a window from a larger grid is refused. Signed elevations and
 finite Terrarium rendering are bounded separately. Acquisition and sampling remain in basemap
 infrastructure, which supplies the budgets and storage capability.
+
+GEBCO acquisition pins each grid's size and ETag across metadata and row reads. Its work-tree
+identity includes those versions, the source settings and the selected region. Matching staged
+row runs survive retry; generated PNGs are recreated so a failed outside-region fallback does
+not become a permanent zero tile. The row reader uses a byte-bounded LRU cache behind the
+storage range port. Four quarter-pixel grid samples are averaged, ignoring no-data values;
+edge tiles use one lazy ETOPO1 fallback and interior gaps remain zero, matching master.
+
+Disk planning counts the grid runs, staged PNG estimate and output PNG estimate together.
+Only a completed, verified archive replaces the current file. ETOPO1 and GEBCO settings choose
+the acquisition path in the composition root; demanded tiles continue to use ETOPO1.
+
+`MakeSeaFloorFixtures.py` invokes the pinned original service with synthetic HTTP and an inline
+job adapter. The recorded complete archives compare byte for byte in `SeaFloorOracleSuite`,
+including the actual metadata from the original service and its Unix-epoch clock.

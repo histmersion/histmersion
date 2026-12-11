@@ -5,7 +5,7 @@ import com.histmersion.util.storage.Key
 import hearth.kindlings.jsoniterjson.Json
 import java.time.Instant
 
-object EtopoTiles:
+object SeaFloorTiles:
   final case class Tile(zoom: PmTiles.Zoom, column: PmTiles.TileColumn, row: PmTiles.TileRow):
     def id: PmTiles.Entry.TileId = PmTiles.tileId(zoom, column, row)
     def key: Key = Key.lift
@@ -65,14 +65,20 @@ object EtopoTiles:
           .sortBy(tile => PmTiles.Entry.TileId.rawOf(tile.id))
       )
 
-  def metadata(source: BasemapService.LayerSource, region: PmTilesExtract.Region, fetched: Instant): Json =
+  def metadata(
+      source: BasemapService.LayerSource,
+      region: PmTilesExtract.Region,
+      fetched: Instant,
+      origin: Url,
+      build: Basemap.Text
+  ): Json =
     Json.obj(
       "name" -> Json.fromString("histmersion sea floor"),
       "attribution" -> Json.fromString(Basemap.Text.rawOf(source.attribution)),
       "histmersion" -> Json.obj(
         "layer" -> Json.fromString(Basemap.Layer.Wire.rawOf(source.layer.wire)),
-        "source" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(source.url))),
-        "build" -> Json.fromString("ETOPO1 (Mapzen terrain tiles)"),
+        "source" -> Json.fromString(Basemap.Text.rawOf(Basemap.Text.lift.carried(origin))),
+        "build" -> Json.fromString(Basemap.Text.rawOf(build)),
         "bbox" -> Json.fromString(
           s"${PmTiles.Header.E7.rawOf(region.west)},${PmTiles.Header.E7.rawOf(region.south)},${PmTiles.Header.E7.rawOf(region.east)},${PmTiles.Header.E7.rawOf(region.north)}"
         ),

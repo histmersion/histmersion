@@ -118,6 +118,15 @@ final class BasemapControllersSuite extends FunSuite:
     def keyOf(layer: Basemap.Layer): Key = Key.lift.parsed(layer.file).getOrElse(Key.Root)
     def list: Either[Problems, Vector[Key]] = Right(files.get().keys.toVector.map(keyOf))
     def read(layer: Basemap.Layer): Either[Problems, Option[Vector[Byte]]] = Right(files.get().get(layer))
+    def range(key: Key, offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[Problems, Vector[Byte]] =
+      files.get().collectFirst { case (layer, bytes) if keyOf(layer) == key => bytes } match
+        case Some(bytes) => PmTiles.slice(bytes, offset, count).left.map(NonEmptyVector.one(_))
+        case None        =>
+          Left(
+            NonEmptyVector.one(
+              Basemap.Problem.UnreadablePath(Basemap.Text.lift.carried(key), Basemap.Text("missing file"))
+            )
+          )
     def write(layer: Basemap.Layer, bytes: Vector[Byte]): Either[Problems, Unit] =
       val _ = files.updateAndGet(current => current.updated(layer, bytes))
       Right(())

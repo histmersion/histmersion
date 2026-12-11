@@ -312,6 +312,51 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 BasemapService.Demand.Concurrency.lift.carried(value.concurrency)
                               )
                             )
+                          def seaDownload(gap: BasemapService.Etopo.Gap): BasemapService.Etopo = BasemapService.Etopo(
+                            gap = gap,
+                            tiles = BasemapService.Etopo.Tiles.lift.carried(basemapConf.bathymetry.maxTiles),
+                            estimate =
+                              BasemapService.Etopo.Bytes.lift.carried(basemapConf.bathymetry.estimatedTileBytes),
+                            minimumFree = BasemapService.Etopo.Bytes.lift.carried(basemapConf.minFreeGb.bytes)
+                          )
+                          val sea = basemapConf.bathymetry.source match
+                            case BasemapConfig.BathymetryLayer.Source.Etopo1 =>
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Bathymetry,
+                                basemapConf.bathymetry.url,
+                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.maxZoom)),
+                                demand = basemapDemand(basemapConf.bathymetry.onDemand),
+                                acquisition = BasemapService.Acquisition.Etopo(
+                                  seaDownload(
+                                    BasemapService.Etopo.Gap.lift.carried(basemapConf.bathymetry.requestGapMs)
+                                  )
+                                )
+                              )
+                            case BasemapConfig.BathymetryLayer.Source.Gebco =>
+                              BasemapService.LayerSource(
+                                Basemap.Layer.Bathymetry,
+                                basemapConf.bathymetry.url,
+                                Basemap.Text.lift.carried(basemapConf.bathymetry.gebco.attribution),
+                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.gebco.maxZoom)),
+                                demand = basemapDemand(basemapConf.bathymetry.onDemand),
+                                acquisition = BasemapService.Acquisition.Gebco(
+                                  BasemapService.Gebco(
+                                    url = basemapConf.bathymetry.gebco.url,
+                                    degrees = BasemapService.Gebco.Degrees.lift
+                                      .carried(basemapConf.bathymetry.gebco.tileDegrees),
+                                    headers = PmTiles.ByteCount.lift.carried(basemapConf.bathymetry.gebco.headerBytes),
+                                    rows = BasemapService.Gebco.Rows.lift.carried(basemapConf.bathymetry.gebco.maxRows),
+                                    grids =
+                                      BasemapService.Gebco.Grids.lift.carried(basemapConf.bathymetry.gebco.maxGrids),
+                                    pixels = BasemapService.Gebco.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                    cacheBytes = BasemapService.Etopo.Bytes.lift
+                                      .carried(basemapConf.bathymetry.gebco.rowCacheMb.bytes),
+                                    download =
+                                      seaDownload(BasemapService.Etopo.Gap.lift.carried(basemapConf.requestGapMs))
+                                  )
+                                )
+                              )
                           val basemapSite = BasemapService.Site(
                             dir = Basemap.Status.Dir.lift.carried(ServerText.lifted(basemapDir)),
                             bbox = Basemap.Status.Bbox.lift.carried(basemapConf.bbox),
@@ -363,12 +408,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                   )
                                 )
                               ),
-                              BasemapService.LayerSource(
-                                Basemap.Layer.Bathymetry,
-                                basemapConf.bathymetry.url,
-                                Basemap.Text.lift.carried(basemapConf.bathymetry.attribution),
-                                maximum = Some(Basemap.Zoom.lift.carried(basemapConf.bathymetry.maxZoom))
-                              )
+                              sea
                             )
                           )
                           val quotas = UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)

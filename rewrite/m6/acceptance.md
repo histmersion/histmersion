@@ -134,15 +134,25 @@ parts and cancellation. The compact and full-world Natural Earth byte comparison
 Demanded template tiles now share the bounded persistent sea cache, request pacing, concurrency,
 duplicate-request coalescing and offline retry pause. Three additional acquisition tests prove
 plain template GETs, offline restart, saved 404s, response limits, host grants and the zoom ceiling.
-Configuration wiring remains, together with the GEBCO acquisition and generator.
+The composition root now selects ETOPO1 or GEBCO from the typed source setting and supplies
+the download, sampling and disk budgets; demanded sea tiles continue to use ETOPO1.
 
 The raster boundary can now plan geographic grid windows and contiguous row runs within the
 request budget, decode bounded signed samples, and render finite elevations as Terrarium pixels.
 Fifteen GeoTIFF and ten Terrarium tests cover these helpers, including far-away windows that
-must not wrap integer bounds and windows reused against a smaller grid. GEBCO is not yet wired.
+must not wrap integer bounds and windows reused against a smaller grid.
 
-Still required in S5b: ETOPO1 configuration wiring and GEBCO
-creation; demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
+GEBCO acquisition now plans bounded metadata and intersecting row runs, pins remote ETags and
+sizes, resumes staged runs, caches bounded rows and averages four valid quarter-pixel samples.
+Outside-region edge gaps use a lazy ETOPO1 fallback; no-data interior gaps stay zero. Fifteen
+tests cover planning, row caching, rendering, HTTP pinning, dry runs, disk refusal and atomic
+publication cancellation. Both mounted and in-memory stores exercise bounded row reads.
+`SeaFloorOracleSuite` compares complete archives made by the unmodified original service at
+the pinned master: ETOPO1's 16,922 bytes and GEBCO's 19,467 bytes match without normalization.
+The committed fixture tool replaces only HTTP and job scheduling and reads no database.
+Hashes, input geometry and reproduction commands are in [`seafloor-proof.md`](seafloor-proof.md).
+
+Still required in S5b: demand status and persisted remote-directory behavior; extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a

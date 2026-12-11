@@ -54,6 +54,7 @@ object BasemapService:
     case Archive
     case PhysicalNames(settings: Names)
     case Etopo(settings: BasemapService.Etopo)
+    case Gebco(settings: BasemapService.Gebco)
 
   final case class Etopo(gap: Etopo.Gap, tiles: Etopo.Tiles, estimate: Etopo.Bytes, minimumFree: Etopo.Bytes)
   object Etopo:
@@ -66,6 +67,29 @@ object BasemapService:
     type Bytes = Bytes.T
     object Bytes extends Newtype[Long, Pure]:
       private[basemap] def rawOf(bytes: Bytes): Long = unwrap(bytes)
+
+  final case class Gebco(
+      url: Url,
+      degrees: Gebco.Degrees,
+      headers: PmTiles.ByteCount,
+      rows: Gebco.Rows,
+      grids: Gebco.Grids,
+      pixels: Gebco.Pixels,
+      cacheBytes: Etopo.Bytes,
+      download: Etopo
+  )
+  object Gebco:
+    type Degrees = Degrees.T
+    object Degrees extends Newtype[Int, Pure]:
+      private[basemap] def rawOf(degrees: Degrees): Int = unwrap(degrees)
+    type Rows = Rows.T
+    object Rows extends Newtype[Int, Pure]:
+      private[basemap] def rawOf(rows: Rows): Int = unwrap(rows)
+    type Grids = Grids.T
+    object Grids extends Newtype[Int, Pure]:
+      private[basemap] def rawOf(grids: Grids): Int = unwrap(grids)
+    type Pixels = Pixels.T
+    object Pixels extends Newtype[Int, Pure]
 
   final case class Names(
       files: Vector[Names.File],

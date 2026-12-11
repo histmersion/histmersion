@@ -2,7 +2,7 @@ package com.histmersion.util.basemap
 
 import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.Content
+import com.histmersion.util.storage.{Content, Key}
 import munit.FunSuite
 
 abstract class BasemapServiceContract extends FunSuite:
@@ -21,6 +21,19 @@ abstract class BasemapServiceContract extends FunSuite:
   protected def site: BasemapService.Site = BasemapServiceContract.site
 
   protected def archive: Vector[Byte] = BasemapServiceContract.archive
+
+  test("staged grid ranges read only their named bytes and refuse missing or incomplete rows"):
+    withService { (_, store) =>
+      val key = Key(".bathymetry.part/grid/rows")
+      assertEquals(store.at(key).write(Basemap.Layer.Bathymetry, Vector[Byte](10, 20, 30, 40)), Right(()))
+      assertEquals(store.range(key, PmTiles.ByteOffset(1L), PmTiles.ByteCount(2L)), Right(Vector[Byte](20, 30)))
+      assertEquals(store.range(key, PmTiles.ByteOffset(4L), PmTiles.ByteCount(0L)), Right(Vector.empty))
+      assert(store.range(key, PmTiles.ByteOffset(3L), PmTiles.ByteCount(2L)).isLeft)
+      assert(store.range(key, PmTiles.ByteOffset(-1L), PmTiles.ByteCount(1L)).isLeft)
+      assert(store.range(key, PmTiles.ByteOffset(0L), PmTiles.ByteCount(-1L)).isLeft)
+      assert(store.range(Key("absent"), PmTiles.ByteOffset(0L), PmTiles.ByteCount(1L)).isLeft)
+      assertEquals(store.read(Basemap.Layer.Bathymetry), Right(None))
+    }
 
   test("an empty store answers an unavailable status with every layer absent"):
     withService { (service, _) =>
