@@ -75,8 +75,10 @@ object QueryAccess:
       catch
         case Faults.Caught(fault) =>
           pool.close()
-          Left(NonEmptyVector.one(DatabaseProblem.Unreachable(settings.url, fault)))
-    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Unreachable(settings.url, fault)))
+          Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(settings.query.login, fault)))
+    catch
+      case Faults.Caught(fault) =>
+        Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(settings.query.login, fault)))
 
   private def provisioned(application: DataSource, query: DatabaseSettings.Query): Either[Problems, Unit] =
     try
@@ -86,7 +88,8 @@ object QueryAccess:
         granted(query)
       }
       Right(())
-    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+    catch
+      case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(query.login, fault)))
 
   private def created(login: DatabaseSettings.Login)(using DbCon): Unit =
     sql"""SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION', $login)

@@ -10,7 +10,8 @@ bars or a tree grouped by time, region, or both.
 `POST /api/query` takes `{"sql":"SELECT …"}` and runs one read-only statement with
 the configured timeout, row cap and cell cap. `GET /api/schema/tables` lists the
 relations that its dedicated role may read. Personal tables and the write log are
-excluded. Query access is refused if the dedicated role cannot be provisioned or reached.
+excluded. If the dedicated role cannot be provisioned or reached, both operations
+answer 503 with group `query`, case `RoleUnavailable`.
 
 On `next`, `GET /api/sources/{citekey}/lint` requires `library.read` and reports
 formatting issues in the source's summary and notes. `POST /api/sources/{citekey}/lint/fix`

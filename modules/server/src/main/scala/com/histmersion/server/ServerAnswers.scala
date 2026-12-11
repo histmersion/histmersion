@@ -69,17 +69,23 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Strict"),
         WireProblem.Text.lift.carried(FormatWording.refused(refused))
       )
-    case noted: SourceNote.Problem                 => ServerAnswers.note(noted)
-    case patched: Patch.Problem                    => ServerAnswers.patched(patched)
-    case linked: Edge.Problem                      => ServerAnswers.edge(linked)
-    case renamed: Rename.Problem                   => ServerAnswers.renamed(renamed)
-    case deletion: Deletion.Problem                => ServerAnswers.deleted(deletion)
-    case found: Passages.Problem                   => ServerAnswers.passages(found)
-    case upload: Ingest.Problem                    => IngestWording.problem(upload)
-    case stored: Originals.Problem                 => IngestWording.original(stored)
-    case request: IngestControllers.Problem        => IngestWording.request(request)
-    case asked: LibraryControllers.Problem         => ServerAnswers.library(asked)
-    case statement: Statement.Problem              => ServerAnswers.statement(statement)
+    case noted: SourceNote.Problem                  => ServerAnswers.note(noted)
+    case patched: Patch.Problem                     => ServerAnswers.patched(patched)
+    case linked: Edge.Problem                       => ServerAnswers.edge(linked)
+    case renamed: Rename.Problem                    => ServerAnswers.renamed(renamed)
+    case deletion: Deletion.Problem                 => ServerAnswers.deleted(deletion)
+    case found: Passages.Problem                    => ServerAnswers.passages(found)
+    case upload: Ingest.Problem                     => IngestWording.problem(upload)
+    case stored: Originals.Problem                  => IngestWording.original(stored)
+    case request: IngestControllers.Problem         => IngestWording.request(request)
+    case asked: LibraryControllers.Problem          => ServerAnswers.library(asked)
+    case statement: Statement.Problem               => ServerAnswers.statement(statement)
+    case DatabaseProblem.QueryRoleUnavailable(_, _) =>
+      ServerAnswers.entry(
+        WireProblem.Group("query"),
+        WireProblem.Case("RoleUnavailable"),
+        WireProblem.Text("the read-only query role is unavailable or incompletely provisioned")
+      )
     case DatabaseProblem.Unreadable(table, column) =>
       ServerAnswers.entry(
         WireProblem.Group("database"),

@@ -68,6 +68,26 @@ object TestDatabase:
       val _ = connection.createStatement().execute(script)
     finally connection.close()
 
+  def scratchQuery[A](suite: String)(use: DatabaseSettings => A): A =
+    val login = s"histmersion_query_${suite.toLowerCase(Locale.ROOT)}"
+    val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
+    try
+      val statement = connection.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")
+      try
+        statement.setString(1, login)
+        val result = statement.executeQuery()
+        try if result.next() then fail(s"the query fixture needs an absent role: $login")
+        finally result.close()
+      finally statement.close()
+    finally connection.close()
+    val query = DatabaseSettings.Query(
+      login = DatabaseSettings.Login.written(login),
+      password = queryRole.password,
+      limits = queryRole.limits
+    )
+    try scratch(suite, query)(use)
+    finally execute(s"DROP ROLE IF EXISTS $login")
+
   def scratch[A](suite: String, query: DatabaseSettings.Query = queryRole)(use: DatabaseSettings => A): A =
     val name = scratchName(suite)
     execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")

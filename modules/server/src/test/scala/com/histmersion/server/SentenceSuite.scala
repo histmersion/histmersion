@@ -1,8 +1,11 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.operations.registry.Undecodable
-import com.histmersion.util.database.{DatabaseProblem, Schema}
+import api.kernel.problem.Problem as WireProblem
+import domain.kernel.problem.{Fault, Outcome}
+import operations.registry.Undecodable
+import util.database.{DatabaseProblem, DatabaseSettings, Schema}
+
 import munit.FunSuite
 
 final class SentenceSuite extends FunSuite:
@@ -28,6 +31,21 @@ final class SentenceSuite extends FunSuite:
         WireProblem.Group("database"),
         WireProblem.Case("Unreadable"),
         WireProblem.Text("a value stored in sources.period cannot be read; the data needs a repair")
+      )
+    )
+
+  test("an unavailable query role is classified without exposing its internal fault"):
+    val problem = DatabaseProblem.QueryRoleUnavailable(
+      DatabaseSettings.Login("histmersion_query"),
+      Fault(Fault.Failure("SQLException"), Some(Fault.Detail("internal provisioning failure")))
+    )
+    assertEquals(problem.outcome, Outcome.Unavailable)
+    assertEquals(
+      ServerAnswers().wire(problem),
+      WireProblem(
+        WireProblem.Group("query"),
+        WireProblem.Case("RoleUnavailable"),
+        WireProblem.Text("the read-only query role is unavailable or incompletely provisioned")
       )
     )
 

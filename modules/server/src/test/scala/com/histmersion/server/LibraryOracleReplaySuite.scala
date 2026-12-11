@@ -78,7 +78,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
 
   private def replay(snapshot: Snapshot): Vector[String] =
     val suite = s"replay${snapshot.toString.toLowerCase(Locale.ROOT)}"
-    TestDatabase.scratch(suite) { settings =>
+    TestDatabase.scratchQuery(suite) { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-oracle-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted(

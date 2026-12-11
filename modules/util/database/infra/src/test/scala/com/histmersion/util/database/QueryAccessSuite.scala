@@ -2,7 +2,10 @@ package com.histmersion
 package util.database
 
 import domain.kernel.problem.Problem
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Sql.{rows, written}
 
+import com.augustnagro.magnum.sql
 import munit.FunSuite
 
 final class QueryAccessSuite extends FunSuite:
@@ -66,8 +69,60 @@ final class QueryAccessSuite extends FunSuite:
     )
     within(unprovisionable) { access =>
       access.role match
-        case QueryAccess.Role.Application(_) => ()
-        case other                           => fail("expected the fallback", clues(other))
+        case QueryAccess.Role.Application(problems) =>
+          problems.toVector match
+            case Vector(DatabaseProblem.QueryRoleUnavailable(login, _)) => assertEquals(login, unprovisionable.login)
+            case other => fail("expected the query-role problem", clues(other))
+        case other => fail("expected the fallback", clues(other))
       assert(asked(access, "SELECT current_user").isLeft)
       assert(access.relations().isLeft)
+    }
+
+  test("startup provisions a previously absent configured role after migration"):
+    TestDatabase.scratchQuery("queryfresh") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT count(*) FROM pg_roles WHERE rolname = ${settings.query.login}".query[Long].rows
+          ),
+          Right(Vector(0L))
+        )
+        database.queryAccess { access =>
+          access.role match
+            case QueryAccess.Role.Dedicated(provisioning) => assertEquals(provisioning, None)
+            case other                                    => fail("expected a provisioned dedicated role", clues(other))
+          assertEquals(
+            single(asked(access, "SELECT current_user")),
+            Some(Statement.Cell.lift.carried(settings.query.login))
+          )
+          assertEquals(
+            single(asked(access, "SELECT current_setting('default_transaction_read_only')")),
+            Some(Statement.Cell("on"))
+          )
+          assertEquals(single(asked(access, "SELECT current_setting('statement_timeout')")), Some(Statement.Cell("2s")))
+          assert(access.relations().isRight)
+          assert(asked(access, "SELECT count(*) FROM log_events").isLeft)
+        }
+      }
+    }
+
+  test("a reachable role whose provisioning fails refuses both queries and schema reads"):
+    TestDatabase.scratchQuery("querypartial") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val _ = database.transactor
+          .write(Right(sql"DROP TABLE public.log_counts".update.written))
+          .getOrElse(fail("the fixture did not apply"))
+        database.queryAccess { access =>
+          val refused = access.role match
+            case QueryAccess.Role.Dedicated(Some(problems)) => problems
+            case other                                      => fail("expected incomplete provisioning", clues(other))
+          refused.toVector match
+            case Vector(DatabaseProblem.QueryRoleUnavailable(login, _)) => assertEquals(login, settings.query.login)
+            case other => fail("expected the query-role problem", clues(other))
+          assertEquals(asked(access, "SELECT current_user"), Left(refused.toVector))
+          assertEquals(access.relations(), Left(refused))
+        }
+      }
     }
