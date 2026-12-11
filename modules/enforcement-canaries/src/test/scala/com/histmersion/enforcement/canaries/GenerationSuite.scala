@@ -74,27 +74,27 @@ final class GenerationSuite extends FunSuite:
       .withClasspath(output)
 
   for name <- List("GrantReturn", "UnrelatedGrant", "FallbackEscape") do
-    test(s"the checked SPI refuses $name"):
+    test(s"plugin-safety/$name: the checked SPI refuses $name"):
       val errors = spi.errors(List(root.resolve(name).resolve(s"$name.scala")))
       assert(errors.nonEmpty, s"$name compiled")
       assert(errors.forall(error => !error.contains("[E-")), errors.mkString("\n"))
       assert(errors.exists(_.contains("capture set")), errors.mkString("\n"))
 
-  test("the checked SPI permits retention of the registering generation's grant"):
+  test("plugin-safety/RetainedGrant: the checked SPI permits retention of the registering generation's grant"):
     assertEquals(spi.errors(List(root.resolve("RetainedGrant/RetainedGrant.scala"))), Nil)
 
-  test("an ordinary external consumer needs no experimental compiler flag"):
+  test("plugin-safety/PlainConsumer: an ordinary external consumer needs no experimental compiler flag"):
     val ordinary = spi.options.filterNot(option =>
       option == safe || option == separation || option == "-language:experimental.captureChecking"
     )
     assert(!ordinary.contains("-experimental"))
     assertEquals(Probe(ordinary, spi.classpath).errors(List(root.resolve("PlainConsumer/PlainConsumer.scala"))), Nil)
 
-  test("the real generation bracket lends a retained contribution for a data result"):
+  test("plugin-safety/GenerationCall: the real generation bracket lends a retained contribution for a data result"):
     assertEquals(generation.errors(List(root.resolve("GenerationCall/GenerationCall.scala"))), Nil)
 
   for name <- List("GenerationReturn", "GenerationClosure", "ValueEscape") do
-    test(s"the real generation bracket refuses $name"):
+    test(s"plugin-safety/$name: the real generation bracket refuses $name"):
       val errors = generation.errors(List(root.resolve(name).resolve(s"$name.scala")))
       assert(errors.nonEmpty, s"$name compiled")
       assert(errors.forall(error => !error.contains("[E-")), errors.mkString("\n"))

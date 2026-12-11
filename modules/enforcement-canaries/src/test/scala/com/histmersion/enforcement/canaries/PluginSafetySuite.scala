@@ -46,7 +46,7 @@ final class PluginSafetySuite extends FunSuite:
       assertEquals(options.contains(safe), !part.endsWith("-test"), part)
 
   for (name, expected) <- refusals do
-    test(s"the generated plugin policy refuses $name"):
+    test(s"plugin-safety/$name: the generated plugin policy refuses $name"):
       val source = root.resolve(name).resolve(s"$name.scala")
       val errors = Probe
         .withPlugin(pluginJar = input("plugin"), classpath = classpath, flags = flags("plugins-fetchers"))
@@ -54,7 +54,7 @@ final class PluginSafetySuite extends FunSuite:
       assert(errors.nonEmpty, s"$name compiled")
       assert(errors.exists(_.contains(expected)), errors.mkString("\n"))
 
-  test("the generated plugin policy permits an ordinary pure class"):
+  test("plugin-safety/ScopedCall: the generated plugin policy permits an ordinary pure class"):
     val source = root.resolve("ScopedCall").resolve("ScopedCall.scala")
     assertEquals(
       Probe
