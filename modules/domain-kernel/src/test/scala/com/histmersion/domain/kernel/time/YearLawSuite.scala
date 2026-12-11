@@ -11,8 +11,8 @@ final class YearLawSuite extends FunSuite:
   private val anyYear: Gen[Long] =
     Gen.oneOf(
       Gen.choose(Long.MinValue, Long.MaxValue),
-      Gen.choose(-5_000_002L, 1_000_002L),
-      Gen.oneOf(0L, -1L, 1L, -5_000_000L, 1_000_000L, -5_000_001L, 1_000_001L)
+      Gen.choose(-10_000_002L, 1_000_002L),
+      Gen.oneOf(0L, -1L, 1L, -10_000_000L, 1_000_000L, -10_000_001L, 1_000_001L)
     )
 
   private def holds(property: Prop): Unit =
@@ -36,8 +36,18 @@ final class YearLawSuite extends FunSuite:
     assert(!Year(1990L).isBeforeCommonEra)
     assert(compileErrors("Year(0L)").contains("a historical year"))
     assert(compileErrors("Year(1_000_001L)").contains("a historical year"))
-    assert(compileErrors("Year(-5_000_001L)").contains("a historical year"))
+    assert(compileErrors("Year(-10_000_001L)").contains("a historical year"))
+    assert(Year(-10_000_000L).isBeforeCommonEra)
+    assert(Year(-5_340_001L).isBeforeCommonEra)
+    assert(Year(-5_310_002L).isBeforeCommonEra)
     assert(Year(-2_800_000L).isBeforeCommonEra)
+
+  test("the run-time predicate accepts the earliest and Zanclean years and refuses the preceding year"):
+    val runTime = summon[RuntimeConstraint[Long, Historical]]
+    assert(runTime.test(-10_000_000L))
+    assert(runTime.test(-5_340_001L))
+    assert(runTime.test(-5_310_002L))
+    assert(!runTime.test(-10_000_001L))
 
   test("years order as their numbers, 1 BCE before 1 CE"):
     assert(Year(1L).follows(Year(-1L)))

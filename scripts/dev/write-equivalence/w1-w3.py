@@ -15,7 +15,7 @@ for citekey in live:
     call(f"tag remove {citekey}", "PATCH", f"/api/sources/{citekey}", {"tags": {"remove": ["zq-equiv"]}})
 
 statuses = ["foundational", "current", "contested", "superseded", "debunked", "retracted", "unassessed"]
-periods = [(-5000000, -4999000), (-3300, -1200), (-1, 1), (1990, 2026), (10, 5)]
+periods = [(-10000000, -9999000), (-5340001, -5310002), (-3300, -1200), (-1, 1), (1990, 2026), (10, 5)]
 for index, citekey in enumerate(live[:10]):
     path = f"/api/sources/{citekey}"
     call(f"metadata set {citekey}", "PATCH", path, {"metadata": {

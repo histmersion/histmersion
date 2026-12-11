@@ -6,7 +6,7 @@ import org.scalacheck.{Gen, Prop, Test}
 
 final class BinsLawSuite extends FunSuite:
   private def years: Gen[BigInt] =
-    Gen.oneOf(Gen.choose(-5_000_000L, 1_000_000L), Gen.choose(-3_000L, 3_000L), Gen.oneOf(-1L, 0L, 1L)).map(BigInt(_))
+    Gen.oneOf(Gen.choose(-10_000_000L, 1_000_000L), Gen.choose(-3_000L, 3_000L), Gen.oneOf(-1L, 0L, 1L)).map(BigInt(_))
   private def widths: Gen[BigInt] =
     Gen.oneOf(Gen.choose(1L, 7_000L), Gen.oneOf(1L, 10L, 100L, 1_000L, 5_000L)).map(BigInt(_))
   private def spans: Gen[BigInt] = Gen.choose(-20_000L, 20_000L).map(BigInt(_))

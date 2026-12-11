@@ -1,6 +1,8 @@
-package com.histmersion.kernel.boundary.db
+package com.histmersion
+package kernel.boundary.db
 
-import com.histmersion.domain.kernel.time.{Period, Year}
+import domain.kernel.time.{Period, Year}
+
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
@@ -10,7 +12,7 @@ final class PeriodDbSuite extends FunSuite:
     assert(result.passed, result.status.toString)
 
   private val historical: Gen[Long] =
-    Gen.oneOf(Gen.choose(-5_000_000L, -1L), Gen.choose(1L, 1_000_000L), Gen.oneOf(-1L, 1L, -5_000_000L, 1_000_000L))
+    Gen.oneOf(Gen.choose(-10_000_000L, -1L), Gen.choose(1L, 1_000_000L), Gen.oneOf(-1L, 1L, -10_000_000L, 1_000_000L))
 
   private val periods: Gen[Period] =
     for
@@ -38,7 +40,13 @@ final class PeriodDbSuite extends FunSuite:
     holds(Prop.forAll(periods)(stored => PeriodDb.period(PeriodDb.text(stored)).contains(stored)))
     assertEquals(PeriodDb.period("[-1274,-1199)"), Some(period(start = -1274L, end = -1200L)))
     assertEquals(PeriodDb.period("[-2800000,2027)"), Some(period(start = -2_800_000L, end = 2026L)))
-    assertEquals(PeriodDb.period("[-5000001,-4000000)"), None)
+    assertEquals(PeriodDb.period("[-10000000,-9999999)"), Some(period(start = -10_000_000L, end = -10_000_000L)))
+    assertEquals(PeriodDb.period("[-10000001,-9999999)"), None)
+
+  test("the Zanclean flood reads its inclusive end from the exclusive stored upper bound"):
+    val zanclean = period(start = -5_340_001L, end = -5_310_002L)
+    assertEquals(PeriodDb.period("[-5340001,-5310001)"), Some(zanclean))
+    assertEquals(PeriodDb.text(zanclean), "[-5340001,-5310001)")
 
   test("an empty, unbounded, year-0 or reversed range is no period, never a default"):
     List("empty", "(,5)", "[3,)", "[0,3)", "[5,3)", "[1,1)", "[-1,1)", "[1,2]", "[99999999999999999999,1)")

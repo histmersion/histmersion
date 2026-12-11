@@ -48,6 +48,8 @@ No status outside the seven words was found (master read an unknown one as `unas
 - The five Pleistocene spans: the kernel's earliest year widens to −5,000,000 (`AstronomicalYear.Earliest` in
   `kernel-verified`, re-proved: 138 verification conditions valid; `YearSpan` reaches ±6,000,000), PR #283.
   `PeriodDbSuite` reads `[-2800000,2027)`. Expected on the next copy: these five read.
+  The owner superseded this lower bound on 2026-12-11: the earliest year is now −10,000,000 and `YearSpan` reaches
+  ±11,000,000, admitting the live Zanclean flood's inclusive years −5,340,001..−5,310,002 (D5).
 - The two spans ending in year 0, and 11 findings like them: the kernel **keeps refusing year 0** (D5 (a)). An end of 0
   was master's era-boundary shorthand (an int8range upper bound of 1); another agent corrects those 2 sources and 11
   findings in the live data, so the next backup holds none. If a later copy still holds one, it is refused as

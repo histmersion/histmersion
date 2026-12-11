@@ -1,4 +1,5 @@
-package com.histmersion.kernel.verified.time
+package com.histmersion
+package kernel.verified.time
 
 import stainless.lang.{None, Option, Some}
 import stainless.lang.StaticChecks.*
@@ -43,7 +44,7 @@ object Period:
     val end = AstronomicalYear.shift(year = period.end, span = span)
     if start.isEmpty || end.isEmpty then None[Period]() else from(start = start.get, end = end.get)
   }.ensuring(result =>
-    result.isDefined == (period.start.value + span.years >= -4_999_999L && period.end.value + span.years <= 1_000_000L) &&
+    result.isDefined == (period.start.value + span.years >= -9_999_999L && period.end.value + span.years <= 1_000_000L) &&
       (result.isEmpty || (
         result.get.start.value == period.start.value + span.years &&
           result.get.end.value == period.end.value + span.years
