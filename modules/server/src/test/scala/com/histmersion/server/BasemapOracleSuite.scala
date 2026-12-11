@@ -35,7 +35,7 @@ final class BasemapOracleSuite extends FunSuite:
     finally stream.close()
 
   private val expectedExtract: Vector[Byte] =
-    val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/vector-extract.pmtiles")
+    val stream = getClass.getClassLoader.getResourceAsStream("oracle/basemap/original-vector-extract.pmtiles")
     try stream.readAllBytes().toVector
     finally stream.close()
 
@@ -169,7 +169,7 @@ final class BasemapOracleSuite extends FunSuite:
         val stored = files.list(Key.Root).fold(problems => fail(problems.toString), identity)
         assert(stored.map(_.shown) == Vector("vector.pmtiles"), stored)
         val written = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
-        assert(written.toBytes.toVector == expectedExtract, "the stored file differs from the crafted extract answer")
+        assert(written.toBytes.toVector == expectedExtract, "the stored file differs from the original writer's answer")
 
         val removed = basicRequest
           .delete(host.addPath("api", "basemap").addParam("layer", "vector"))

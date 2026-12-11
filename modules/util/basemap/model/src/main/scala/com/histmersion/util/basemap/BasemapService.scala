@@ -35,6 +35,10 @@ trait BasemapService extends SharedCapability:
   ): Either[Problems, Basemap.LayerFetch]
 
 object BasemapService:
+  type Overfetch = Overfetch.T
+  object Overfetch extends Newtype[Double, Pure]:
+    private[basemap] def rawOf(overfetch: Overfetch): Double = unwrap(overfetch)
+
   final case class LayerSource(
       layer: Basemap.Layer,
       url: Url,

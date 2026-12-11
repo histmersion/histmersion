@@ -209,34 +209,36 @@ private[basemap] object VectorTiles:
       spec: Basemap.VectorDrop
   ): Either[Problems, Vector[Byte]] =
     dropRules(spec).flatMap { selected =>
-      if selected.isEmpty then Right(bytes)
-      else
-        val raw = if compression == PmTiles.Compression.Gzip || PmTiles.isGzip(bytes) then
-          PmTiles.gunzip(bytes).left.map(NonEmptyVector.one(_))
-        else Right(bytes)
-        raw.flatMap(fields).flatMap { layers =>
-          layers
-            .filter(f => Number.rawOf(f.number) == 3 && Wire.rawOf(f.wire) == 2)
-            .foldLeft[Either[Problems, Vector[Byte]]](Right(Vector.empty)) { (done, layer) =>
-              done.flatMap { held =>
-                fields(layer.payload).flatMap { fs =>
-                  val name =
-                    fs.find(f => Number.rawOf(f.number) == 1 && Wire.rawOf(f.wire) == 2).fold("")(f => text(f.payload))
-                  selected.get(name) match
-                    case None             => Right(held ++ layer.encoded)
-                    case Some(None)       => Right(held)
-                    case Some(Some(rule)) =>
-                      thin(fs, rule, None)
-                        .map(output => held ++ output.map(value => field(3, value)).getOrElse(Vector.empty))
-                }
-              }
+      val raw = if compression == PmTiles.Compression.Gzip || PmTiles.isGzip(bytes) then
+        PmTiles.gunzip(bytes).left.map(NonEmptyVector.one(_))
+      else Right(bytes)
+      raw.flatMap(fields).flatMap { layers =>
+        val output = Vector.newBuilder[Byte]
+        val pending = layers.iterator.filter(f => Number.rawOf(f.number) == 3 && Wire.rawOf(f.wire) == 2)
+        var answer: Either[Problems, Unit] = Right(())
+        while pending.hasNext && answer.isRight do
+          val layer = pending.next()
+          answer = fields(layer.payload).flatMap { fs =>
+            val name = fs
+              .find(f => Number.rawOf(f.number) == 1 && Wire.rawOf(f.wire) == 2)
+              .fold("")(f => text(f.payload))
+            val kept = selected.get(name) match
+              case None             => Right(layer.encoded)
+              case Some(None)       => Right(Vector.empty)
+              case Some(Some(rule)) =>
+                thin(fs, rule, None).map(_.map(value => field(3, value)).getOrElse(Vector.empty))
+            kept.map { bytes =>
+              output ++= bytes
+              ()
             }
-            .map(output =>
-              if output.isEmpty then output
-              else if compression == PmTiles.Compression.Gzip then PmTiles.gzip(output)
-              else output
-            )
+          }
+        answer.map { _ =>
+          val bytes: Vector[Byte] = output.result()
+          if bytes.isEmpty then bytes
+          else if compression == PmTiles.Compression.Gzip then PmTiles.gzip(bytes)
+          else bytes
         }
+      }
     }
 
   private def thin(fs: Vector[Field], rule: Rule, wanted: Option[Set[String]]): Either[Problems, Option[Vector[Byte]]] =

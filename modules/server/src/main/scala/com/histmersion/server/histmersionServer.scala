@@ -569,7 +569,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
                                 timeout = Some(basemapConf.timeoutSeconds),
                                 retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
-                                gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs)
+                                gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
+                                overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
                               ),
                               basemapSite,
                               RasterTerrainSampler(

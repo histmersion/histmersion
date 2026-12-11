@@ -22,6 +22,12 @@ abstract class BasemapServiceContract extends FunSuite:
 
   protected def archive: Vector[Byte] = BasemapServiceContract.archive
 
+  private def originalExtract: Vector[Byte] =
+    val input = Option(getClass.getResourceAsStream("/range-extract/contract.pmtiles"))
+      .getOrElse(fail("original contract extract"))
+    try input.readAllBytes().toVector
+    finally input.close()
+
   test("staged grid ranges read only their named bytes and refuse missing or incomplete rows"):
     withService { (_, store) =>
       val key = Key(".bathymetry.part/grid/rows")
@@ -166,7 +172,7 @@ abstract class BasemapServiceContract extends FunSuite:
       val fetched = service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply)
       assert(fetched.isRight, fetched)
       assertEquals(Basemap.LayerFetch.Written.rawOf(obtained(fetched).written), true)
-      assertEquals(store.read(Basemap.Layer.Vector), Right(Some(archive)))
+      assertEquals(store.read(Basemap.Layer.Vector), Right(Some(originalExtract)))
       val status = obtained(service.status(running = None))
       assertEquals(status.available, Basemap.Status.Available.Available)
     }

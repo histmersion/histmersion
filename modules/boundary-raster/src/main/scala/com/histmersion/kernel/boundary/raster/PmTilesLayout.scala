@@ -15,3 +15,4 @@ object PmTilesLayout:
   def header: Bytes = Bytes(127L)
   def prefix: Bytes = Bytes(16384L)
   def leaf: Entries = Entries(4096)
+  def maximumEntry: Bytes = Bytes(64L)

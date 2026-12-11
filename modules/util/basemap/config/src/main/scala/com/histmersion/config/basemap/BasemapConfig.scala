@@ -17,6 +17,7 @@ final case class BasemapConfig(
     maxRequestMb: BasemapConfig.MaxRequestMb,
     minFreeGb: BasemapConfig.MinFreeGb,
     requestGapMs: BasemapConfig.RequestGapMs,
+    overfetch: BasemapConfig.Overfetch,
     timeoutSeconds: Client.Seconds,
     retries: BasemapConfig.Retries,
     sampling: BasemapConfig.Sampling,
@@ -205,6 +206,9 @@ object BasemapConfig:
 
   type Retries = Retries.T
   object Retries extends Newtype[Int, Pure]
+
+  type Overfetch = Overfetch.T
+  object Overfetch extends Newtype[Double, Pure]
 
   type ByteLimit = ByteLimit.T
   object ByteLimit extends Newtype[Long, Pure]:

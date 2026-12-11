@@ -77,3 +77,7 @@ final class VectorTilesSuite extends FunSuite:
   test("drop rules reject duplicate layers and mixed spare and drop kinds"):
     assert(VectorTiles.validateDrop(Basemap.VectorDrop("water; water sea")).isLeft)
     assert(VectorTiles.validateDrop(Basemap.VectorDrop("water sea +river")).isLeft)
+
+  test("an empty drop rule still rejects malformed vector bytes"):
+    assert(VectorTiles.drop(Vector[Byte](26, 127), PmTiles.Compression.None, Basemap.VectorDrop("")).isLeft)
+    assert(VectorTiles.drop(Vector[Byte](26, 127), PmTiles.Compression.Gzip, Basemap.VectorDrop("")).isLeft)

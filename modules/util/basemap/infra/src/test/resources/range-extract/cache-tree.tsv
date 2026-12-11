@@ -4,3 +4,4 @@ vector-numeric	file	vector.pmtiles	16731	0cc2ed4955be0accf1a99507e95833be450275e
 terrain	file	terrain.pmtiles	16744	4564bb5567a610fbb8479f7961f20cad498e8243f36baf324de8219fbf7cec69
 focus	directory	terrain-focus
 focus	file	terrain-focus/oracle.pmtiles	16744	94b171a2df663e3fe7b1fb11cc39dfd4caf9f670d95a3fe684124bd8329a0ea1
+contract	file	vector.pmtiles	16586	ea5a185d18502c61b3910b7f4b0981502bf98b0d89eba2d5ec55f752ed4cfce7

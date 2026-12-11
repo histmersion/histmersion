@@ -14,7 +14,7 @@ import scala.collection.mutable.{ArrayBuffer, HashMap}
 object GeneratedArchive:
   enum Part:
     case Inline(bytes: Vector[Byte])
-    case Staged(key: Key, length: PmTiles.Entry.Length, sha256: Tile.Sha256)
+    case Staged(key: Key, length: PmTiles.Entry.Length, sha256: Tile.Sha256, offset: Option[PmTiles.ByteOffset] = None)
 
   final case class Tile private (
       id: PmTiles.Entry.TileId,
@@ -34,6 +34,13 @@ object GeneratedArchive:
       val length = PmTiles.Entry.Length.lifted(bytes.size)
       val digest = Sha256.of(bytes)
       new Tile(id, length, digest, Part.Staged(key = key, length = length, sha256 = digest))
+
+    def sliced(id: PmTiles.Entry.TileId, key: Key, offset: PmTiles.ByteOffset, bytes: Vector[Byte]): Tile =
+      val length = PmTiles.Entry.Length.lifted(bytes.size)
+      val digest = Sha256.of(bytes)
+      new Tile(id, length, digest, Part.Staged(key = key, length = length, sha256 = digest, offset = Some(offset)))
+
+    def at(tile: Tile, id: PmTiles.Entry.TileId): Tile = new Tile(id, tile.length, tile.sha256, tile.part)
 
   final case class Plan(
       head: Vector[Byte],

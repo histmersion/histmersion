@@ -3,15 +3,15 @@ package com.histmersion.util.basemap
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
-import scala.collection.mutable.{ArrayBuffer, Map as MutableMap}
+import scala.collection.mutable.ArrayBuffer
 import scala.math.{cos, floor, log, tan, toRadians, Pi}
 
 private[basemap] object PmTilesExtract:
   final case class Chunk(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount)
   final case class Plan(
-      prefix: Vector[Byte],
+      header: PmTiles.Header,
       chunks: Vector[Chunk],
-      bytes: PmTiles.ByteCount,
+      contentBytes: PmTiles.ByteCount,
       entries: Vector[PmTiles.Entry]
   )
   final case class Region(
@@ -58,11 +58,11 @@ private[basemap] object PmTilesExtract:
   def plan(
       index: PmTiles.Index,
       entries: Vector[PmTiles.Entry],
-      metadata: Vector[Byte],
       bbox: Basemap.Status.Bbox,
       maximum: PmTiles.Zoom,
       largest: PmTiles.ByteCount,
-      minimum: Option[PmTiles.Zoom] = None
+      minimum: Option[PmTiles.Zoom] = None,
+      overfetch: BasemapService.Overfetch = BasemapService.Overfetch(0.05)
   ): Either[Problems, Plan] =
     region(bbox).map { asked =>
       val bounds = makeRegion(
@@ -96,137 +96,65 @@ private[basemap] object PmTilesExtract:
         .map(entry => Chunk(entry.offset, PmTiles.ByteCount.lifted(PmTiles.Entry.Length.rawOf(entry.length).toLong)))
         .distinct
         .sortBy(chunk => PmTiles.ByteOffset.rawOf(chunk.offset))
-      val chunks = ArrayBuffer.empty[Chunk]
-      contents.foreach { chunk =>
-        chunks.lastOption match
-          case Some(previous)
-              if PmTiles.ByteOffset.rawOf(previous.offset) + PmTiles.ByteCount.rawOf(
-                previous.count
-              ) == PmTiles.ByteOffset.rawOf(chunk.offset) && PmTiles.ByteCount.rawOf(previous.count) + PmTiles.ByteCount
-                .rawOf(chunk.count) <= PmTiles.ByteCount.rawOf(largest) =>
-            chunks(chunks.size - 1) = previous
-              .modify(_.count)
-              .setTo(
-                PmTiles.ByteCount.lifted(PmTiles.ByteCount.rawOf(previous.count) + PmTiles.ByteCount.rawOf(chunk.count))
-              )
-          case _ =>
-            val _ = chunks.addOne(chunk)
-      }
-      val offsets = MutableMap.empty[PmTiles.ByteOffset, PmTiles.ByteOffset]
-      var base = 0L
-      var contentIndex = 0
-      chunks.foreach { chunk =>
-        val start = PmTiles.ByteOffset.rawOf(chunk.offset)
-        val end = start + PmTiles.ByteCount.rawOf(chunk.count)
-        while contentIndex < contents.size && PmTiles.ByteOffset.rawOf(contents(contentIndex).offset) < end do
-          val content = contents(contentIndex)
-          offsets(content.offset) = PmTiles.ByteOffset.lifted(base + PmTiles.ByteOffset.rawOf(content.offset) - start)
-          contentIndex += 1
-        base += PmTiles.ByteCount.rawOf(chunk.count)
-      }
-      val remapped = selected.map(entry => entry.modify(_.offset).setTo(offsets(entry.offset)))
-      val direct = PmTiles.compress(PmTiles.encodeDirectory(remapped), index.header.internalCompression)
-      val (root, leaves) = if direct.length <= 16 * 1024 - 127 then (direct, Vector.empty[Byte])
-      else
-        var pageSize = 1024
-        var pages = remapped
-          .grouped(pageSize)
-          .toVector
-          .map(page => PmTiles.compress(PmTiles.encodeDirectory(page), index.header.internalCompression))
-        def pointers: Vector[PmTiles.Entry] =
-          var position = 0L
-          pages.zipWithIndex.map { (page, number) =>
-            val entry = PmTiles.Entry(
-              remapped(number * pageSize).tileId,
-              PmTiles.ByteOffset.lifted(position),
-              PmTiles.Entry.Length.lifted(page.length),
-              PmTiles.Entry.RunLength.lifted(0)
-            )
-            position += page.length.toLong
-            entry
-          }
-        var root = PmTiles.compress(PmTiles.encodeDirectory(pointers), index.header.internalCompression)
-        while root.length > 16 * 1024 - 127 && pageSize < remapped.size do
-          pageSize *= 2
-          pages = remapped
-            .grouped(pageSize)
-            .toVector
-            .map(page => PmTiles.compress(PmTiles.encodeDirectory(page), index.header.internalCompression))
-          root = PmTiles.compress(PmTiles.encodeDirectory(pointers), index.header.internalCompression)
-        (root, pages.flatten)
+      val chunks = coalesce(contents, largest, overfetch)
+      val low = PmTiles.Zoom
+        .rawOf(minimum.getOrElse(index.header.minZoom))
+        .max(PmTiles.Zoom.rawOf(index.header.minZoom))
+        .min(top)
       val header = index.header
         .modify(_.minZoom)
-        .setTo(minimum.getOrElse(index.header.minZoom))
-        .modify(_.rootOffset)
-        .setTo(PmTiles.ByteOffset.lifted(127L))
-        .modify(_.rootLength)
-        .setTo(PmTiles.ByteCount.lifted(root.length.toLong))
-        .modify(_.metadataOffset)
-        .setTo(PmTiles.ByteOffset.lifted(if metadata.isEmpty then 0L else 127L + root.length.toLong))
-        .modify(_.metadataLength)
-        .setTo(PmTiles.ByteCount.lifted(metadata.length.toLong))
-        .modify(_.leafOffset)
-        .setTo(PmTiles.ByteOffset.lifted(if leaves.isEmpty then 0L
-        else 127L + root.length.toLong + metadata.length.toLong))
-        .modify(_.leafLength)
-        .setTo(PmTiles.ByteCount.lifted(leaves.length.toLong))
-        .modify(_.dataOffset)
-        .setTo(PmTiles.ByteOffset.lifted(127L + root.length.toLong + metadata.length.toLong + leaves.length.toLong))
-        .modify(_.dataLength)
-        .setTo(PmTiles.ByteCount.lifted(base))
-        .modify(_.addressedTiles)
-        .setTo(PmTiles.Header.AddressedTiles.lifted(selected.size.toLong))
-        .modify(_.tileEntries)
-        .setTo(PmTiles.Header.TileEntries.lifted(remapped.size.toLong))
-        .modify(_.tileContents)
-        .setTo(PmTiles.Header.TileContents.lifted(contents.size.toLong))
+        .setTo(PmTiles.Zoom.lifted(low))
         .modify(_.maxZoom)
         .setTo(PmTiles.Zoom.lifted(top))
         .modify(_.minLon)
-        .setTo(PmTiles.Header.E7.lifted(PmTiles.Header.E7.rawOf(bounds.west)))
+        .setTo(bounds.west)
         .modify(_.minLat)
-        .setTo(PmTiles.Header.E7.lifted(PmTiles.Header.E7.rawOf(bounds.south)))
+        .setTo(bounds.south)
         .modify(_.maxLon)
-        .setTo(PmTiles.Header.E7.lifted(PmTiles.Header.E7.rawOf(bounds.east)))
+        .setTo(bounds.east)
         .modify(_.maxLat)
-        .setTo(PmTiles.Header.E7.lifted(PmTiles.Header.E7.rawOf(bounds.north)))
-      val prefix = PmTiles.encodeHeader(header) ++ root ++ metadata ++ leaves
-      Plan(prefix, chunks.toVector, PmTiles.ByteCount.lifted(prefix.length.toLong + base), selected)
+        .setTo(bounds.north)
+        .modify(_.centerZoom)
+        .setTo(PmTiles.Zoom.lifted(low.max(top.min(5))))
+        .modify(_.centerLon)
+        .setTo(
+          PmTiles.Header.E7.lifted(
+            (PmTiles.Header.E7.rawOf(bounds.west) + PmTiles.Header.E7.rawOf(bounds.east)) / 2.0
+          )
+        )
+        .modify(_.centerLat)
+        .setTo(
+          PmTiles.Header.E7.lifted(
+            (PmTiles.Header.E7.rawOf(bounds.south) + PmTiles.Header.E7.rawOf(bounds.north)) / 2.0
+          )
+        )
+      val payload = contents.iterator.map(chunk => PmTiles.ByteCount.rawOf(chunk.count)).sum
+      Plan(header, chunks, PmTiles.ByteCount.lifted(payload), selected)
     }
 
-  def repack(
-      header: PmTiles.Header,
-      entries: Vector[PmTiles.Entry],
-      metadata: Vector[Byte],
-      source: BasemapService.LayerSource,
-      largest: PmTiles.ByteCount
-  ): Either[Problems, Plan] =
-    val root = PmTiles.compress(PmTiles.encodeDirectory(entries), header.internalCompression)
-    val length = entries
-      .map(entry => PmTiles.ByteOffset.rawOf(entry.offset) + PmTiles.Entry.Length.rawOf(entry.length).toLong)
-      .maxOption
-      .getOrElse(0L)
-    val temporary = header
-      .modify(_.rootOffset)
-      .setTo(PmTiles.ByteOffset.lifted(127L))
-      .modify(_.rootLength)
-      .setTo(PmTiles.ByteCount.lifted(root.length.toLong))
-      .modify(_.dataLength)
-      .setTo(PmTiles.ByteCount.lifted(length))
-    val reader = new PmTiles.Reader:
-      def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
-        if PmTiles.ByteOffset.rawOf(offset) == 0L && PmTiles.ByteCount.rawOf(count) == 127L then
-          Right(PmTiles.encodeHeader(temporary))
-        else if PmTiles.ByteOffset.rawOf(offset) == 127L && PmTiles.ByteCount.rawOf(count) == root.length.toLong then
-          Right(root)
-        else Left(PmTiles.Problem.Read(PmTiles.Damage.lifted("unexpected archive layout read")))
-    PmTiles.Index
-      .open(reader)
-      .left
-      .map(NonEmptyVector.one(_))
-      .flatMap(index =>
-        plan(index, entries, metadata, source.bbox, source.maximum.getOrElse(header.maxZoom), largest, source.minimum)
-      )
+  def coalesce(
+      contents: Vector[Chunk],
+      largest: PmTiles.ByteCount,
+      overfetch: BasemapService.Overfetch
+  ): Vector[Chunk] =
+    val chunks = ArrayBuffer.empty[Chunk]
+    contents.foreach { chunk =>
+      val offset = PmTiles.ByteOffset.rawOf(chunk.offset)
+      val length = PmTiles.ByteCount.rawOf(chunk.count)
+      chunks.lastOption match
+        case Some(previous) =>
+          val start = PmTiles.ByteOffset.rawOf(previous.offset)
+          val end = start + PmTiles.ByteCount.rawOf(previous.count)
+          val gap = offset - end
+          val allowed = (64L * 1024L).max((BasemapService.Overfetch.rawOf(overfetch) * (end - start).toDouble).toLong)
+          if gap >= 0L && gap <= allowed && offset + length - start <= PmTiles.ByteCount.rawOf(largest) then
+            chunks(chunks.size - 1) = previous.modify(_.count).setTo(PmTiles.ByteCount.lifted(offset + length - start))
+          else
+            val _ = chunks.addOne(chunk)
+        case None =>
+          val _ = chunks.addOne(chunk)
+    }
+    chunks.toVector
 
   enum Coverage derives CanEqual:
     case Inside, Outside
