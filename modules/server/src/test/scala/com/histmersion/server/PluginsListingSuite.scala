@@ -84,8 +84,8 @@ final class PluginsListingSuite extends FunSuite:
       TestComposition.owner,
       plugins = Live.fixed(set)
     ).composition
-    val body = Scope.supervised {
-      val binding = summon[Scope].lending(
+    val body = Scope.supervisedWith(composition) {
+      val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList).start()
       )
       val backend = DefaultSyncBackend()
