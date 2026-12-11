@@ -12,6 +12,9 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant}
+import java.util.Locale
+import scala.annotation.tailrec
+import scala.util.matching.Regex
 
 final case class Article(
     slug: Slug,
@@ -36,7 +39,63 @@ object Article:
   object Title extends Newtype[String, Pure]
 
   type Body = Body.T
-  object Body extends Newtype[String, Pure]
+  object Body extends Newtype[String, Pure]:
+    private def link: Regex = """(!?)\\?\[\\?\[([^\[\]\n]+?)\\?\]\\?\]""".r
+    private def slugShaped: Regex = "[a-z0-9][a-z0-9_.-]*".r
+    private def listItem: Regex = "([-*+]|\\d+[.)])\\s+.*".r
+    private def fence: String = "```"
+
+    extension (body: Body)
+      def targets: Vector[Target] =
+        link
+          .findAllMatchIn(unwrap(body))
+          .filter(found => Option(found.group(1)).forall(_.isEmpty))
+          .flatMap(found => Option(found.group(2)).flatMap(normalised))
+          .toVector
+          .distinct
+
+      def withoutNotUsed: Body =
+        val lines = unwrap(body).split("\n", -1).toVector
+        notUsed(lines) match
+          case None             => body
+          case Some((from, to)) => carry((lines.take(from) ++ lines.drop(to)).mkString("\n"))
+
+      def units: Vector[Body] =
+        val lines = unwrap(body).replace("\r\n", "\n").split("\n", -1).toVector
+        val skipped = notUsed(lines).fold(Set.empty[Int])((from, to) => (from until to).toSet)
+        @tailrec
+        def loop(index: Int, fenced: Boolean, open: Vector[String], done: Vector[Body]): Vector[Body] =
+          def closed: Vector[Body] =
+            val text = open.mkString(" ").trim
+            if text.isEmpty then done else done :+ carry(text)
+          if index >= lines.size then closed
+          else
+            val line = lines(index).trim
+            if skipped.contains(index) then loop(index + 1, fenced, Vector.empty, closed)
+            else if line.startsWith(fence) then loop(index + 1, !fenced, Vector.empty, closed)
+            else if fenced then loop(index + 1, fenced, open, done)
+            else if line.isEmpty || line.startsWith("#") then loop(index + 1, fenced, Vector.empty, closed)
+            else if line.startsWith("|") then loop(index + 1, fenced, Vector.empty, closed :+ carry(line))
+            else if listItem.matches(line) then loop(index + 1, fenced, Vector(line), closed)
+            else loop(index + 1, fenced, open :+ line, done)
+        loop(index = 0, fenced = false, open = Vector.empty, done = Vector.empty)
+
+    private def normalised(raw: String): Option[Target] =
+      val name = raw.takeWhile(_ != '|').takeWhile(_ != '#').trim.toLowerCase(Locale.ROOT)
+      Option.when(name.nonEmpty && slugShaped.matches(name))(Target.lift.carried(carry(name)))
+
+    private def heading(line: String): Boolean = line.trim.startsWith("#")
+    private def level(line: String): Int = line.trim.takeWhile(_ == '#').length
+
+    private def notUsed(lines: Vector[String]): Option[(Int, Int)] =
+      lines.indexWhere(line =>
+        heading(line) && line.trim.replaceAll("^#+\\s*", "").trim.toLowerCase(Locale.ROOT).startsWith("not used")
+      ) match
+        case -1    => None
+        case start =>
+          val depth = level(lines(start))
+          val end = lines.indexWhere(line => heading(line) && level(line) <= depth, start + 1)
+          Some((start, if end < 0 then lines.size else end))
 
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]
@@ -52,7 +111,8 @@ object Article:
     extension (target: Target) def citekey: Option[Citekey] = Citekey.lift.parsed(target).toOption
 
   type Rationale = Rationale.T
-  object Rationale extends Newtype[String, Pure]
+  object Rationale extends Newtype[String, Pure]:
+    private[articles] def stated(rationale: Rationale): Boolean = unwrap(rationale).trim.nonEmpty
 
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
@@ -60,6 +120,22 @@ object Article:
 
   enum Kind derives CanEqual:
     case Concept, Myth, Culture, Region, Timeline, Report, Index
+    case Other(word: Kind.Word)
+
+  object Kind:
+    type Word = Word.T
+    object Word extends Newtype[String, Pure]:
+      private[articles] def blank(word: Word): Boolean = unwrap(word).trim.isEmpty
+      private[articles] def named(kind: Kind): Word = carry(kind.toString.toLowerCase(Locale.ROOT))
+
+    def known: Vector[Kind] = Vector(Concept, Myth, Culture, Region, Timeline, Report, Index)
+
+    def of(word: Word): Option[Kind] =
+      known.find(kind => Word.named(kind) == word).orElse(Option.unless(Word.blank(word))(Other(word)))
+
+    def word(kind: Kind): Word = kind match
+      case Other(word)                                                   => word
+      case Concept | Myth | Culture | Region | Timeline | Report | Index => Word.named(kind)
 
   final case class Filter(
       query: Option[Filter.Query],
@@ -129,5 +205,6 @@ object Article:
     def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Ref]]
     def backlinks(target: Target, kind: Link.Kind)(using ReadTx): Either[Problems, Vector[Backlink]]
     def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Target]]
+    def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]]
     def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]

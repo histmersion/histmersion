@@ -59,7 +59,13 @@ import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
 import domain.personal.{BookmarkService, MarksControllers, MarksHandlers, Note, NoteService, ReadingService}
-import domain.research.articles.{ArticlesControllers, ArticleService, ArticlesHandlers}
+import domain.research.articles.{
+  ArticlesControllers,
+  ArticleService,
+  ArticlesHandlers,
+  CoverageControllers,
+  CoverageService
+}
 import server.views.{ResolveControllers, ResolveHandlers}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
@@ -161,6 +167,7 @@ final class Composition(
     val verdictSettings: Live[Verdict.Settings],
     val acquisitionGeneration: Live[Option[Attempt.Generation]],
     val candidateLimits: Live[CandidateService.Limits],
+    val coverageMost: Search.Selection.Most,
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
@@ -290,6 +297,9 @@ final class Composition(
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
+  lazy val coverage: CoverageService =
+    CoverageService(CoverageService.Site(articles, sources, search, citations, coverageMost))
+  lazy val coverageControllers: CoverageControllers = CoverageControllers(articles, coverage)
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]
@@ -423,6 +433,7 @@ final class Composition(
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
+      registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =

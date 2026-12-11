@@ -56,6 +56,13 @@ abstract class ArticleServiceContract extends FunSuite:
       assertEquals(service.cites(Slug("absent")), Right(Vector.empty))
     }
 
+  test("critique reasons are an article's own, by critic then criticised, with who set them"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(service.critiques(Slug("walls")), Right(Vector(ResearchFixture.gated, ResearchFixture.walled)))
+      assertEquals(service.critiques(Slug("index")), Right(Vector(ResearchFixture.indexed)))
+      assertEquals(service.critiques(Slug("former-walls")), Right(Vector.empty))
+    }
+
   test("known resolves current names and stable UIDs in a batch"):
     withService(ResearchFixture.kept) { service =>
       assertEquals(

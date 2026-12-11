@@ -2,7 +2,9 @@ package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
@@ -94,7 +96,15 @@ final class ResearchOracleReplaySuite extends FunSuite:
               deepest = library.graph.maxDepth
             )
           ),
-          sourceArticles = ArticleTitles(articles)
+          sourceArticles = ArticleTitles(articles),
+          search = SearchService(
+            transactor = database.transactor,
+            repository = PostgresSearchRepository(),
+            site = SearchService.Site(
+              places = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
+              snippet = library.searching.snippet.words
+            )
+          )
         )
         val options = composition.options
         val served = composition.served.toList
@@ -251,6 +261,33 @@ final class ResearchOracleReplaySuite extends FunSuite:
         }
       }
   }
+
+  test("notYet R3: zr_walls coverage is master's but for the free-text search whose chunks R0 did not capture"):
+    val captures = checkedCaptures
+    val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    def entry(heading: String): ResearchOracle.Entry =
+      ResearchOracle.ledger
+        .find(found => found.block.file == "articles" && found.block.heading == heading)
+        .getOrElse(fail(s"no ledger entry $heading"))
+    val walls = entry("== GET coverage of zr_walls")
+    val tool = entry("== tool article_coverage")
+    def unmethodical(text: String): String = text.linesIterator.filterNot(_.startsWith("_Method:")).mkString("\n")
+    withServer("coverage") { (connection, port, client) =>
+      val read = ResearchOracle.captured(walls, captures).getOrElse(fail("no walls checkpoint"))
+      restore(connection, read, tables(captures))
+      val (status, body, _) = request(client, port, read.method, read.path, read.body)
+      assertNoDiff(
+        OracleAnswer.without(answers.of(status, body), Set("searches")),
+        OracleAnswer.without(walls.block.body, Set("searches"))
+      )
+      val called = ResearchOracle.captured(tool, captures).getOrElse(fail("no tool checkpoint"))
+      restore(connection, called, tables(captures))
+      val (toolStatus, toolBody, _) = request(client, port, called.method, called.path, called.body)
+      assertNoDiff(
+        unmethodical(answers.of(toolStatus, toolText(toolBody)).stripPrefix(s"$toolStatus ")),
+        unmethodical(tool.block.body)
+      )
+    }
 
   test("notYet R10b: populated review reads over REST, MCP, list and page await the automation read adapter"):
     val captures = checkedCaptures

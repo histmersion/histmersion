@@ -10,13 +10,12 @@ import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.Locale
 
 final private[research] case class ArticleRow(
     slug: Slug,
     uid: Id[Record],
     title: Article.Title,
-    kind: String,
+    kind: Article.Kind.Word,
     body: Article.Body,
     summary: Option[Article.Summary],
     tags: Vector[Article.Tag],
@@ -31,7 +30,7 @@ final private[research] case class ArticleRow(
 ):
   def article: Either[ArticleRow.Malformed, Article] =
     for
-      classified <- ArticleRow.kind(kind).toRight(ArticleRow.Malformed.Kind)
+      classified <- Article.Kind.of(kind).toRight(ArticleRow.Malformed.Kind)
       span <- period.fold[Either[ArticleRow.Malformed, Option[Period]]](Right(None))(value =>
         PeriodDb.period(value).map(Some(_)).toRight(ArticleRow.Malformed.Period)
       )
@@ -60,7 +59,7 @@ final private[research] case class ArticleRow(
 
 private[research] object ArticleRow:
   type Tuple = (
-      (Slug, Id[Record], Article.Title, String),
+      (Slug, Id[Record], Article.Title, Article.Kind.Word),
       (Article.Body, Option[Article.Summary], Vector[Article.Tag], Vector[Article.Region]),
       (Option[String], Option[String], String, String),
       (Id[Origin], Option[Article.Time], Article.Time)
@@ -95,9 +94,7 @@ private[research] object ArticleRow:
       case Reasons => Schema.Column("coverage_reasons")
       case Creator => Schema.Column("creator")
 
-  def kind(value: String): Option[Article.Kind] = Article.Kind.values.find(word(_) == value)
-
-  def word(kind: Article.Kind): String = kind.toString.toLowerCase(Locale.ROOT)
+  def word(kind: Article.Kind): Article.Kind.Word = Article.Kind.word(kind)
 
   def selected: Frag =
     sql"""SELECT slug, uid, title, kind, body, summary, tags, regions, period::text, coverage_filter::text,

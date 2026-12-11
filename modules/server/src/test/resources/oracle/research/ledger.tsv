@@ -83,12 +83,12 @@ articles	4809	== GET an unknown version	step	R8	R1+R6+R7	notYet	GET	/api/article
 articles	4824	== GET versions of an unknown article	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_nothing/versions	before named request
 articles	4839	== tool article_versions	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
 articles	4857	== tool article_version	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
-articles	4870	== GET coverage of zr_walls	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_walls/coverage	before named request
-articles	5070	== GET coverage of zr_harbour	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_harbour/coverage	before named request
-articles	5091	== GET coverage of zr_kings	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_kings/coverage	before named request
-articles	5112	== GET coverage of zr_nothing	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	GET	/api/articles/zr_nothing/coverage	before named request
-articles	5127	== tool article_coverage	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	POST	/mcp	before named request
-articles	5157	== tool article_coverage (no filter)	step	R3	R1+R4+library-filter/edge-reads+M6-event-leads	notYet	POST	/mcp	before named request
+articles	4870	== GET coverage of zr_walls	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-capture-source_chunks+M6-event-leads-open	notYet	GET	/api/articles/zr_walls/coverage	before named request
+articles	5070	== GET coverage of zr_harbour	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_harbour/coverage	before named request
+articles	5091	== GET coverage of zr_kings	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_kings/coverage	before named request
+articles	5112	== GET coverage of zr_nothing	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/coverage	before named request
+articles	5127	== tool article_coverage	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-capture-source_chunks+M6-event-leads-open	notYet	POST	/mcp	before named request
+articles	5157	== tool article_coverage (no filter)	step	R3	R3-CoverageService+MCP-refusal-text-migration-6-decision	notYet	POST	/mcp	before named request
 articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_walls/review	before named request
 articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_nothing/review	before named request
 articles	5196	== tool article_review	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	POST	/mcp	before named request

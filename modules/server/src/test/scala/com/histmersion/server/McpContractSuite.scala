@@ -198,6 +198,8 @@ object McpContractSuite:
       "the feed's parameters are search's; the findings come earliest first whatever the sort, as on master's REST",
     "plugins: only next offers it" -> "S6 exposes registered plugin kinds through the shared plugins operation",
     "acquire_list: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "article_coverage: only next offers it" ->
+      "M5 R3 adds this operation; the frozen M2 master contract contains no research tools",
     "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_edit: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_remove: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",

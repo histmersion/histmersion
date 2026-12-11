@@ -12,6 +12,7 @@ import config.http.HttpConfig
 import config.library.{IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
 import config.plugins.PluginHostConfig
+import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
@@ -189,6 +190,7 @@ import scala.jdk.CollectionConverters.*
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
       timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
+      research <- ResearchConfig.settings(layers.resolved).left.map(_.toString)
       ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
       ocr <- OcrConfig.settings(layers.resolved).left.map(_.toString)
       fallbackSpool <- ConfigReader[Root]
@@ -678,6 +680,7 @@ import scala.jdk.CollectionConverters.*
                               verdictSettings = verdicts,
                               acquisitionGeneration = Live.fixed(None),
                               candidateLimits = candidateLimits,
+                              coverageMost = research.coverageSources,
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
                             )

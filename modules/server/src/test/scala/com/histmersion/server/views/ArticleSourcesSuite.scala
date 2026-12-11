@@ -54,7 +54,8 @@ final class ArticleSourcesSuite extends FunSuite:
         Article.Link(Slug("zr_culture"), Article.Link.Kind.Source, Article.Target("zralpha1990_walls")),
         Article.Link(Slug("zr_messy"), Article.Link.Kind.Source, Article.Target("zralpha1990_walls")),
         Article.Link(Slug("zr_messy"), Article.Link.Kind.Article, Article.Target("zr_walls"))
-      )
+      ),
+      critiques = Vector.empty
     )
 
   private def served[A](role: Roles.Name)(work: ((Method, String, String) => String) -> A): A =
@@ -190,4 +191,17 @@ final class ArticleSourcesSuite extends FunSuite:
     served(TestComposition.reader) { send =>
       assert(send(Method.GET, "/api/sources/zralpha1990_walls/articles", "").startsWith("403 "))
       assert(send(Method.GET, "/api/resolve/zr_walls", "").startsWith("403 "))
+      assert(send(Method.GET, "/api/articles/zr_walls/coverage", "").startsWith("403 "))
+    }
+
+  test("coverage refuses an article that records no filter, an unknown one and a malformed slug, each by outcome"):
+    served(TestComposition.owner) { send =>
+      val unrecorded = send(Method.GET, "/api/articles/zr_walls/coverage", "")
+      assert(unrecorded.startsWith("404 ") && unrecorded.contains("\"Unrecorded\""), unrecorded)
+      val former = send(Method.GET, "/api/articles/zr_city_walls/coverage", "")
+      assert(former.startsWith("404 ") && former.contains("\"Unrecorded\""), former)
+      val missing = send(Method.GET, "/api/articles/zr_nothing/coverage", "")
+      assert(missing.startsWith("404 ") && missing.contains("\"Missing\""), missing)
+      val malformed = send(Method.GET, "/api/articles/bad%20slug!/coverage", "")
+      assert(malformed.startsWith("400 ") && malformed.contains("\"Malformed\""), malformed)
     }

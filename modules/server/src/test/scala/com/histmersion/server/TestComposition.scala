@@ -406,7 +406,8 @@ final case class TestComposition(
         )
       ),
       acquisitionGeneration = Live.fixed(Some(Attempt.Generation("fixture"))),
-      candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500)))
+      candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
+      coverageMost = Search.Selection.Most(1000)
     )
 
   def bundledUi: Ui =

@@ -15,7 +15,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
-import domain.research.articles.{Article, ArticlesControllers}
+import domain.research.articles.{Article, ArticlesControllers, Coverage}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
@@ -82,6 +82,7 @@ final class ServerAnswers extends Answers:
     case asked: LibraryControllers.Problem          => ServerAnswers.library(asked)
     case asked: ArticlesControllers.Problem         => ServerAnswers.research(asked)
     case missing: Article.Problem                   => ServerAnswers.article(missing)
+    case covered: Coverage.Problem                  => ServerAnswers.coverage(covered)
     case statement: Statement.Problem               => ServerAnswers.statement(statement)
     case DatabaseProblem.QueryRoleUnavailable(_, _) =>
       ServerAnswers.entry(
@@ -324,6 +325,24 @@ object ServerAnswers:
   private def article(problem: Article.Problem): WireProblem = problem match
     case Article.Problem.Missing(_) =>
       entry(WireProblem.Group("article"), WireProblem.Case("Missing"), WireProblem.Text("no article has this slug"))
+
+  private def coverage(problem: Coverage.Problem): WireProblem = problem match
+    case Coverage.Problem.Unrecorded(_) =>
+      entry(
+        WireProblem.Group("coverage"),
+        WireProblem.Case("Unrecorded"),
+        WireProblem.Text(
+          "the article records no filter, so it has no generated coverage — set the filter it is compiled from: " +
+            "histmersion article patch <slug> --filter-query … (or --filter-topics/--filter-tags), or patch_article " +
+            "with `filter`"
+        )
+      )
+    case Coverage.Problem.UnknownStatus(_, _) =>
+      entry(
+        WireProblem.Group("coverage"),
+        WireProblem.Case("UnknownStatus"),
+        WireProblem.Text("the article's stored filter names a status no source can have")
+      )
 
   private def research(problem: ArticlesControllers.Problem): WireProblem = problem match
     case ArticlesControllers.Problem.Malformed(_) =>

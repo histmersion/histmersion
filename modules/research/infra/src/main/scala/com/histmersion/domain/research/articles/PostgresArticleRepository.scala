@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.stored.ReadingRow
 import com.histmersion.domain.research.stored.ArticleRow
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
@@ -58,6 +59,13 @@ final class PostgresArticleRepository extends Article.Repository:
            ORDER BY target COLLATE "C""""
       .query[Article.Target]
       .rows
+
+  def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]] =
+    sql"""SELECT src, dst, reason, set_by FROM article_critique_reasons WHERE slug = $slug
+           ORDER BY src COLLATE "C", dst COLLATE "C""""
+      .query[(Citekey, Citekey, Article.Rationale, Critique.Setter)]
+      .rows
+      .map(_.map((src, dst, text, by) => Critique.Reason(slug, src, dst, text, by)))
 
   def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Article.Known] =
     if slugs.isEmpty && uids.isEmpty then Right(Article.Known(Vector.empty, Map.empty))

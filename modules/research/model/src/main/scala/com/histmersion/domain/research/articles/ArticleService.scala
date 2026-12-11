@@ -15,6 +15,7 @@ trait ArticleService:
   def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]]
   def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]]
   def cites(slug: Slug): Either[Problems, Vector[Article.Target]]
+  def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]]
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
 
@@ -30,6 +31,8 @@ object ArticleService:
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       transactor.read(repository.backlinks(target, kind))
     def cites(slug: Slug): Either[Problems, Vector[Article.Target]] = transactor.read(repository.cites(slug))
+    def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] =
+      transactor.read(repository.critiques(slug))
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] =
       transactor.read(repository.known(slugs, uids))
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
@@ -67,6 +70,8 @@ object ArticleService:
           .toVector
           .sorted
       )
+    def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] =
+      Right(state.get().critiques.filter(_.slug == slug).sortBy(reason => (reason.src, reason.dst)))
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = Right(
       state.get().known(slugs, uids)
     )

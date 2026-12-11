@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.database.WriteTx
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb
@@ -42,6 +43,12 @@ final case class ResearchFixture(state: ResearchState):
         case Article.Link.Kind.Source  => "source"
       val _ =
         sql"INSERT INTO article_links (src_slug, target_kind, target) VALUES (${link.from}, $kind, ${link.target})".update.written
+    }
+    if state.critiques.nonEmpty then
+      val _ = sql"SET LOCAL session_replication_role = replica".update.written
+    state.critiques.foreach { reason =>
+      val _ = sql"""INSERT INTO article_critique_reasons (slug, src, dst, reason, set_by)
+                    VALUES (${reason.slug}, ${reason.src}, ${reason.dst}, ${reason.text}, ${reason.by})""".update.written
     }
     Right(())
 
@@ -115,6 +122,31 @@ object ResearchFixture:
         Article.Link(other.slug, Article.Link.Kind.Source, Article.Target("dangling2000_source")),
         Article.Link(other.slug, Article.Link.Kind.Article, Article.Target("walls")),
         Article.Link(article.slug, Article.Link.Kind.Article, Article.Target("walls"))
-      )
+      ),
+      critiques = Vector(walled, gated, indexed)
     )
+  )
+
+  def walled: Critique.Reason = Critique.Reason(
+    slug = article.slug,
+    src = Citekey("gamma1975_kings"),
+    dst = Citekey("alpha1990_walls"),
+    text = Article.Rationale("About trade, not the walls; see [[alpha1990_walls]]."),
+    by = Critique.Setter("person")
+  )
+
+  def gated: Critique.Reason = Critique.Reason(
+    slug = article.slug,
+    src = Citekey("beta2000_gates"),
+    dst = Citekey("alpha1990_walls"),
+    text = Article.Rationale("Gates, not walls"),
+    by = Critique.Setter("agent")
+  )
+
+  def indexed: Critique.Reason = Critique.Reason(
+    slug = other.slug,
+    src = Citekey("beta2000_gates"),
+    dst = Citekey("alpha1990_walls"),
+    text = Article.Rationale("Listed only"),
+    by = Critique.Setter("person")
   )

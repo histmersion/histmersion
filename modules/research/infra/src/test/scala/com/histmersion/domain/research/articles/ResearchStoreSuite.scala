@@ -67,8 +67,15 @@ final class ResearchStoreSuite extends FunSuite:
     Vector("empty", "(,)", "[0,2)", "[-1100,-1200)").foreach(value =>
       assertEquals(row.modify(_.period).setTo(Some(value)).article, Left(ArticleRow.Malformed.Period))
     )
-    assertEquals(row.modify(_.kind).setTo("unknown").article, Left(ArticleRow.Malformed.Kind))
+    assertEquals(row.modify(_.kind).setTo(Article.Kind.Word(" ")).article, Left(ArticleRow.Malformed.Kind))
     assertEquals(row.modify(_.creator).setTo("{}").article, Left(ArticleRow.Malformed.Creator))
+
+  test("a stored kind outside the seven named ones is kept as written, as master's open vocabulary stores it"):
+    val other = row.modify(_.kind).setTo(Article.Kind.Word("myths")).article.map(_.kind)
+    assertEquals(other, Right(Article.Kind.Other(Article.Kind.Word("myths"))))
+    assertEquals(other.map(ArticleRow.word), Right(Article.Kind.Word("myths")))
+    assertEquals(row.modify(_.kind).setTo(Article.Kind.Word("index")).article.map(_.kind), Right(Article.Kind.Index))
+    assertEquals(Article.Kind.known.map(ArticleRow.word).flatMap(Article.Kind.of), Article.Kind.known)
 
   test("slug requests normalize while stored slugs refuse noncanonical values"):
     assertEquals(Slug.parsed(Slug.Asked("  WALLS  ")), Right(Slug("walls")))

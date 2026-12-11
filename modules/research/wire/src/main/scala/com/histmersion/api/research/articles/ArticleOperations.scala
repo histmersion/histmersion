@@ -30,10 +30,12 @@ sealed trait ArticleOperations[I, O]
 object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleOperations]:
   case object Slugs extends ArticleOperations[Unit, Vector[Slug]] with Requires[Permission.ResearchRead]
   case object SourceArticles extends ArticleOperations[Citekey, Vector[Backlink]] with Requires[Permission.ResearchRead]
+  case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Slugs          => Markdown.lines(answer.map(_.shown))
     case SourceArticles => citing(asked, answer)
+    case CoverageOf     => Coverage.markdown(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -42,7 +44,24 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   def operations: Vector[Catalogue.Declared[ArticleOperations, ?, ?]] =
     val slugs: Catalogue.Declared[ArticleOperations, ?, ?] = declare(Slugs)
     val citing: Catalogue.Declared[ArticleOperations, ?, ?] = declare(SourceArticles)
-    Vector(slugs, citing)
+    val coverage: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CoverageOf)
+    Vector(slugs, citing, coverage)
+
+  override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
+    case CoverageOf =>
+      Some(
+        Operation.Guidance(
+          "The coverage of one article, computed by code from the filter it records: how many sources the filter " +
+            "returns, which of them the body cites, every other one with its stored reason (or 'not yet assessed'), " +
+            "the status breakdown, the disagreement edges (challenges, refutes, updates, superseded_by) touching the " +
+            "cited sources, the further searches, and the DRIFT — sources neither cited nor given a reason, reasons " +
+            "that went stale; the CRITIQUE CHECKLIST (Disagreements checked: each edge touching a cited source, " +
+            "addressed when both sources are cited in one paragraph, reasoned when a critique reason is stored, else " +
+            "open). Then the Not used list and Method note exactly as the page generates them. An article that " +
+            "records no filter has none (set it with patch_article `filter`)."
+        )
+      )
+    case Slugs | SourceArticles => None
 
   private def listed: KindlingsJsonValueCodec[Vector[Slug]] = summon[KindlingsJsonValueCodec[Vector[Slug]]]
   private def shape: KindlingsSchema[Vector[Slug]] = summon[KindlingsSchema[Vector[Slug]]]
@@ -73,5 +92,21 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
         exchange = Exchange.get(
           Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("articles"),
           Output.body(Operation.json[Vector[Backlink]](using backlinksListed, backlinksShape))
+        )
+      )
+    case CoverageOf =>
+      Operation(
+        id = Operation.Id("article_coverage"),
+        summary = Operation.Summary(
+          "the article's filter against the corpus: sources cited, not used (with reasons), statuses, edges, " +
+            "drift, the critique checklist (disagreements checked), and the generated sections"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input
+            .capture(path[Slug]("slug").description("The article's slug"))
+            .at("api", "articles")
+            .followedBy("coverage"),
+          Output.body(Operation.json[Coverage])
         )
       )

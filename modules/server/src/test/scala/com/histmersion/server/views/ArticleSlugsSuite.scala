@@ -46,7 +46,12 @@ final class ArticleSlugsSuite extends FunSuite:
 
   private def answer(role: Roles.Name, trusted: Vector[Access.Network]): (Int, String) =
     val state =
-      ResearchState(slugs.zipWithIndex.map((slug, index) => slug -> article(slug, index)).toMap, Map.empty, Set.empty)
+      ResearchState(
+        slugs.zipWithIndex.map((slug, index) => slug -> article(slug, index)).toMap,
+        Map.empty,
+        Set.empty,
+        Vector.empty
+      )
     val composition = TestComposition(
       "histmersion { server { port = 8000 } }",
       trusted,

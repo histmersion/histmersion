@@ -108,6 +108,7 @@ final class McpSuite extends FunSuite:
         "histogram",
         "query",
         "schema",
+        "article_coverage",
         "acquire_list",
         "acquire_add",
         "acquire_edit",
