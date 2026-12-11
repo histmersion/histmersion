@@ -2,7 +2,7 @@ package com.histmersion.config.basemap
 
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.http.Url
+import com.histmersion.util.http.{Client, Url}
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader, CoproductHint}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.{Config, ConfigValue, ConfigValueFactory}
@@ -17,6 +17,7 @@ final case class BasemapConfig(
     maxRequestMb: BasemapConfig.MaxRequestMb,
     minFreeGb: BasemapConfig.MinFreeGb,
     requestGapMs: BasemapConfig.RequestGapMs,
+    timeoutSeconds: Client.Seconds,
     sampling: BasemapConfig.Sampling,
     vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,

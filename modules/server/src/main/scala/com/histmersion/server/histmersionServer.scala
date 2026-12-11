@@ -565,7 +565,8 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
                                 clock,
                                 PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
-                                minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes)
+                                minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
+                                timeout = Some(basemapConf.timeoutSeconds)
                               ),
                               basemapSite,
                               RasterTerrainSampler(

@@ -189,6 +189,12 @@ publication; the sea-floor paths share that final check. Fourteen space cases co
 64-bit boundaries, changing free space, completed/incomplete resume parts, focus, vector reuse,
 labels, dry runs, memory stores and safe failures. No reference archives or schema answers change.
 
+The existing basemap request timeout now overrides the shared HTTP default throughout listings,
+redirects, ranges and streamed parts. Pinned downloads and streams honor the override; real
+delayed-header/body regressions reproduced both omissions before the adapter fix. Default and
+large-timeout controls still succeed, configuration rejects nonpositive values, and the basemap
+range suite traces the override through a complete redirected acquisition.
+
 Still required in S5b: extraction retries, pacing, overfetch and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a

@@ -1,7 +1,7 @@
 package com.histmersion.util.basemap
 
 import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.util.http.{Address, Header, Http, HttpProblem, Request, Response, Status, Url}
+import com.histmersion.util.http.{Address, Client, Header, Http, HttpProblem, Request, Response, Status, Url}
 import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
@@ -251,6 +251,56 @@ final class BasemapRangeSuite extends FunSuite:
       )
     assert(service.fetchLayer(Basemap.Layer.Vector, Basemap.DryRun.Apply).isRight)
     assertEquals(urls.get().distinct, Vector(listing, Url("https://pmtiles.test/20260102.pmtiles")))
+
+  test("the configured timeout reaches build listings, redirects, ranges and streamed parts"):
+    val observed = AtomicReference(Vector.empty[Request])
+    val listing = Url("https://pmtiles.test/builds.json")
+    val release = Url("https://pmtiles.test/release.pmtiles")
+    val target = Url("https://pmtiles.test/archive.pmtiles")
+    val http = Http.scripted { request =>
+      val _ = observed.updateAndGet(_ :+ request)
+      if request.url == listing then
+        Right(Response(Status(200), Vector.empty, Content.utf8("[{\"key\":\"release.pmtiles\"}]")))
+      else if request.url == release then
+        Right(
+          Response(
+            Status(302),
+            Vector(Header(Header.Name("Location"), Header.Value("https://pmtiles.test/archive.pmtiles"))),
+            Content.utf8("")
+          )
+        )
+      else Right(BasemapServiceContract.rangeResponse(request, archive))
+    }
+    val source = site.sources.head
+      .modify(_.url)
+      .setTo(Url("https://pmtiles.test/{build}"))
+      .modify(_.listing)
+      .setTo(Some(BasemapService.Listing(listing, Basemap.Text("latest"))))
+    val fetch = HttpBasemapFetch(
+      http,
+      grants,
+      Response.Largest(1024L),
+      Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+      PmTiles.ByteCount(1024L),
+      timeout = Some(Client.Seconds(7L))
+    )
+    val store = StorageBasemapStore.inMemory
+    assert(fetch.transfer(source, store, Basemap.DryRun.Apply, Basemap.Cancellation.never).isRight)
+    val requests = observed.get()
+    assertEquals(requests.map(_.url).distinct, Vector(listing, release, target))
+    assert(requests.forall(_.timeout.contains(Client.Seconds(7L))))
+    assert(store.read(source.layer).toOption.flatten.isDefined)
+    val header = PmTiles.parseHeader(archive.take(127)).toOption.getOrElse(fail("archive header"))
+    val dataRange = Header.Value.lift.carried(
+      Basemap.Text.lifted(
+        s"bytes=${PmTiles.ByteOffset.rawOf(header.dataOffset)}-${PmTiles.ByteOffset.rawOf(header.dataOffset) + PmTiles.ByteCount.rawOf(header.dataLength) - 1L}"
+      )
+    )
+    assert(
+      requests.exists(request =>
+        request.url == target && request.headers.contains(Header(Header.Name("Range"), dataRange))
+      )
+    )
 
   test("cancellation between ranges prevents publishing the staged archive"):
     val stage = AtomicReference(Basemap.Cancellation.State.Active)

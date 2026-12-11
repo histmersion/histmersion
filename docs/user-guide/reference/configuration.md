@@ -464,7 +464,8 @@ The settings of backups and portable bundles are listed with them, in
 | `basemap.min-free-gb` | `HISTMERSION_BASEMAP_MIN_FREE_GB` | `5` | a fetch is refused when unfinished parts and the complete replacement would leave less free disk than this. Completed parts are reused without charging their space twice; vector trimming also reserves its filtered work. Checks run before bulk downloads, before missing parts and before publication, including focus archives. Natural Earth checks its generated-byte budget before source requests. Refusal preserves the previous archive and completed work |
 | `basemap.request-gap-ms` | `HISTMERSION_BASEMAP_REQUEST_GAP_MS` | `250` | the pause between two range requests to a provider |
 | `basemap.max-request-mb` · `.overfetch` | — | `64` · `0.05` | the largest single range request; a gap between two tiles up to this share of a request is read rather than split into two requests |
-| `basemap.timeout-seconds` · `.retries` | — | `900` · `4` | one range request; how often a slow-down answer or a dropped connection is asked again |
+| `basemap.timeout-seconds` | — | `900` | positive read timeout for one basemap HTTP request, including build listings, redirects, ranges and streamed parts; overrides the shared HTTP client's read timeout |
+| `basemap.retries` | — | `4` | how often a slow-down answer or a dropped connection is asked again |
 | `basemap.tile-cache-seconds` | — | `86400` | how long the browser keeps a served tile (its URL changes with each fetch) |
 | `basemap.sampling.max-pixels` | `HISTMERSION_BASEMAP_SAMPLING_MAX_PIXELS` | `1048576` | largest decoded parent image used to fill a missing detailed relief tile, in pixels; compressed and expanded input also obeys `basemap.max-request-mb` |
 | `basemap.sampling.decoded-cache-entries` | `HISTMERSION_BASEMAP_SAMPLING_DECODED_CACHE_ENTRIES` | `8` | maximum decoded parent images retained in memory; `0` disables retention |

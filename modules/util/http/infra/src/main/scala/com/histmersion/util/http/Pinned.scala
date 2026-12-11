@@ -31,7 +31,7 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
               InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
               Pinned.millis(client.connectTimeout)
             )
-            plain.setSoTimeout(Pinned.millis(client.readTimeout))
+            plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
             def receive(socket: Socket): Either[Problems, Unit] =
               val output = socket.getOutputStream
               output.write(head)
@@ -60,7 +60,7 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
               InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
               Pinned.millis(client.connectTimeout)
             )
-            plain.setSoTimeout(Pinned.millis(client.readTimeout))
+            plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
             val answer = target.transport match
               case Url.Transport.Http  => Pinned.exchanged(plain, head, request, largest.bytes)
               case Url.Transport.Https =>
@@ -222,7 +222,7 @@ object Pinned:
 
   private def literal(host: String): Boolean = host.contains(':') || host.forall(c => c.isDigit || c == '.')
 
-  private def millis(seconds: Client.Seconds): Int = (seconds.count * 1000L).min(Int.MaxValue.toLong).toInt
+  private def millis(seconds: Client.Seconds): Int = (BigInt(seconds.count) * 1000L).min(BigInt(Int.MaxValue)).toInt
 
   private def exchanged(socket: Socket, head: Array[Byte], request: Request, room: Long): Option[Response] =
     val output = socket.getOutputStream

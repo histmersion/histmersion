@@ -2,7 +2,7 @@ package com.histmersion.util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.raster.{PmTilesLayout, Raster}
-import com.histmersion.util.http.{Address, Header, Http, Request, Response, Status, Url}
+import com.histmersion.util.http.{Address, Client, Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.plugins.Grants
 import scala.annotation.tailrec
@@ -29,7 +29,8 @@ final class HttpBasemapFetch(
     largest: Response.Largest,
     clock: Clock,
     block: PmTiles.ByteCount,
-    minimumFree: BasemapStore.Bytes = BasemapStore.Bytes(0L)
+    minimumFree: BasemapStore.Bytes = BasemapStore.Bytes(0L),
+    timeout: Option[Client.Seconds] = None
 ) extends Basemap.Fetch,
       SharedCapability:
   final private case class Cached(bytes: Long, order: Long)
@@ -1345,7 +1346,7 @@ final class HttpBasemapFetch(
                       if count.get() == length then Right(())
                       else failed(source, url, "the range body ended before its length")
                     }
-          http.stream(Request.get(url).modify(_.headers).setTo(headers), at, largest, consumer)
+          http.stream(request(url, headers), at, largest, consumer)
         }
     follow(source.url, 0)
 
@@ -1381,6 +1382,9 @@ final class HttpBasemapFetch(
                 )
         }
 
+  private def request(url: Url, headers: Vector[Header]): Request =
+    Request.get(url).modify(_.headers).setTo(headers).modify(_.timeout).setTo(timeout)
+
   @tailrec private def followed(
       source: BasemapService.LayerSource,
       url: Url,
@@ -1390,7 +1394,7 @@ final class HttpBasemapFetch(
     admitted(source, url) match
       case Left(problems) => Left(problems)
       case Right(at)      =>
-        http.download(Request.get(url).modify(_.headers).setTo(headers), at, largest) match
+        http.download(request(url, headers), at, largest) match
           case Left(problems)  => Left(problems)
           case Right(response) =>
             response.redirect(url) match

@@ -1,6 +1,6 @@
 package com.histmersion.config.basemap
 
-import com.histmersion.util.http.Url
+import com.histmersion.util.http.{Client, Url}
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
@@ -14,7 +14,7 @@ final class BasemapConfigSuite extends FunSuite:
 
   private val all =
     s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16,
-      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250,
+      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900,
       |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
@@ -62,6 +62,15 @@ final class BasemapConfigSuite extends FunSuite:
       Right(Vector.empty)
     )
 
+  test("the configured request timeout remains positive and independent of the shared HTTP default"):
+    assertEquals(read(all).map(_.timeoutSeconds), Right(Client.Seconds(900L)))
+    assertEquals(
+      read(all.replace("timeout-seconds = 900", "timeout-seconds = 7")).map(_.timeoutSeconds),
+      Right(Client.Seconds(7L))
+    )
+    assert(read(all.replace("timeout-seconds = 900", "timeout-seconds = 0")).isLeft)
+    assert(read(all.replace("timeout-seconds = 900", "timeout-seconds = -1")).isLeft)
+
   test("terrain sampling budgets remain typed configuration values"):
     assertEquals(
       read(all).map(_.sampling),
@@ -77,7 +86,7 @@ final class BasemapConfigSuite extends FunSuite:
 
   test("a missing layer is refused under the basemap block"):
     val refused = read(
-      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250,
+      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900,
         |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" }""".stripMargin
     )
     refused match
