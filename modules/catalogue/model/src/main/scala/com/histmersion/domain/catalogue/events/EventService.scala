@@ -109,12 +109,12 @@ object EventService:
       catalogues: Vector[Event.CatalogueInfo]
   ) extends EventService:
     def list(query: Event.Query)(using grant: Granted.CatalogueRead): Either[Problems, Event.Page] =
-      transactor.read(repository.list(query, sources))
+      transactor.read(repository.list(query.normalized, sources))
 
     def geo(query: Event.Query, limit: Event.Geo.Limit, tolerance: GeoTolerance)(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Event.Geo.List] =
-      transactor.read(repository.geo(query, sources, limit, tolerance))
+      transactor.read(repository.geo(query.normalized, sources, limit, tolerance))
 
     def get(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Event.Entry]] =
       transactor.read(repository.renamedTo(id).flatMap(current => repository.get(current.getOrElse(id))))
@@ -137,7 +137,7 @@ object EventService:
         limit: Limit,
         offset: Offset
     )(using grant: Granted.CatalogueRead): Either[Problems, Event.Lead.Page] =
-      transactor.read(repository.leads(query, sources, km, years, limit, offset))
+      transactor.read(repository.leads(query.normalized, sources, km, years, limit, offset))
 
   final class InMemory(
       state: AtomicReference[CatalogueState],
@@ -160,7 +160,7 @@ object EventService:
           case _            =>
             val from = filter.from.getOrElse(Year(-5000000L))
             val to = filter.to.getOrElse(Year(1000000L))
-            event.timeSpan.outer.exists((a, b) => a.rawValue <= to.rawValue && b.rawValue >= from.rawValue)
+            event.timeSpan.outer.forall((a, b) => a.rawValue <= to.rawValue && b.rawValue >= from.rawValue)
         val titleOk = filter.title.forall(t =>
           Event.Label
             .rawOf(event.label)
@@ -191,9 +191,7 @@ object EventService:
           case Some(found) =>
             val inSources =
               event.citekey.exists(ck => found.contains(ck)) ||
-                catalogue.attestations.exists(a =>
-                  a._2 == Event.Id.rawOf(event.id) && found.contains(Event.Citekey.lifted(a._1))
-                )
+                catalogue.attestations.exists(a => a.target == event.id && found.contains(a.citekey))
             val selectedClause = inSources && inPeriod && titleOk
             val clause =
               if query.context == Event.Query.Context.On then
@@ -214,7 +212,7 @@ object EventService:
 
     private def prepared(query: Event.Query): Either[Problems, Vector[(Event, Option[Event.Geometry.Shape])]] =
       val result = Vector.newBuilder[(Event, Option[Event.Geometry.Shape])]
-      val rows = selected(query).iterator
+      val rows = selected(query.normalized).iterator
       var problems: Option[Problems] = None
       while rows.hasNext && problems.isEmpty do
         val event = rows.next()
@@ -309,7 +307,7 @@ object EventService:
       val total = rows.size
       val size = limit.map(Event.Query.Filter.Limit.rawOf(_)).filter(_ > 0).getOrElse(50).max(1)
       val from = offset.max(0)
-      val page = ordered(rows).slice(from, from + size)
+      val page = ordered(rows).drop(from).take(size)
       val nextFrom = from.toLong + size
       val next = Option.when(nextFrom < total)(nextFrom.toInt)
       Event.Page(
@@ -392,13 +390,12 @@ object EventService:
                   .filter(e => e.srcId == current || e.dstId == current)
                   .sortBy(e => (e.kind, e.srcId, e.dstId)),
                 participants = catalogue.eventParticipants.filter(_.eventId == current).sortBy(p => (p.role, p.actor)),
-                corrections = orderedCorrections(
-                  catalogue.corrections.filter(c =>
+                corrections = catalogue.corrections
+                  .filter(c =>
                     Event.Correction.TargetKind.rawOf(c.targetKind) == "event" &&
-                      Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(current) &&
-                      c.status != Event.Correction.Status.Agreed
+                      Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(current)
                   )
-                ).take(1000),
+                  .sortBy(c => (c.field, c.id)),
                 catalogueRefs = catalogue.catalogueRefs
                   .getOrElse(current, Vector.empty)
                   .sortBy(row => (row.provider, row.providerId)),
@@ -434,27 +431,19 @@ object EventService:
           )
         }
         val att =
-          catalogue.attestations.collect { case (ck, target) if target == Event.Id.rawOf(id) => ck }.map { raw =>
-            val ck = Event.Citekey.lifted(raw)
-            source(ck)
-              .map((title, year) =>
-                Event.SourceRef(
-                  citekey = ck,
-                  title = title,
-                  year = year,
-                  via = Event.SourceRef.Via.lifted("attestation"),
-                  quote = None
+          catalogue.attestations.filter(_.target == id).sortBy(a => (a.citekey, a.id)).distinctBy(_.citekey).flatMap {
+            attestation =>
+              val ck = attestation.citekey
+              source(ck)
+                .map((title, year) =>
+                  Event.SourceRef(
+                    citekey = ck,
+                    title = title,
+                    year = year,
+                    via = Event.SourceRef.Via.lifted("attestation"),
+                    quote = attestation.quote
+                  )
                 )
-              )
-              .getOrElse(
-                Event.SourceRef(
-                  citekey = ck,
-                  title = None,
-                  year = None,
-                  via = Event.SourceRef.Via.lifted("attestation"),
-                  quote = None
-                )
-              )
           }
         own ++ att.filterNot(a => own.exists(_.citekey == a.citekey))
       }
@@ -521,6 +510,6 @@ object EventService:
       )
       val total = sorted.size
       val from = Offset.rawOf(offset).max(0)
-      val page = sorted.slice(from, from + Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
+      val page = sorted.drop(from).take(Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
       Event.Lead.Page(Event.Lead.Page.Total.counted(total), page)
     }

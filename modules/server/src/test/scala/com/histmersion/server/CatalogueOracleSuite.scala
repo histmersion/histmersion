@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
-import domain.catalogue.events.{EventService, PostgresEventRepository, PostgresEventSourceFilter}
+import domain.catalogue.events.{EventService, PostgresEventRepository}
 import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerService,
@@ -21,6 +21,7 @@ import domain.catalogue.places.{
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import domain.library.search.PostgresEventSourceFilter
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown

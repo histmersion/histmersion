@@ -45,7 +45,11 @@ object Event:
   object Tier extends Newtype[String, Pure]
 
   type Precision = Precision.T
-  object Precision extends Newtype[String, Pure]
+  object Precision extends Newtype[String, Pure]:
+    private[events] def label(value: Precision): Option[String] = unwrap(value) match
+      case "imprecise"   => Some("imprecise date")
+      case "approximate" => Some("approximate date")
+      case _             => None
 
   type Central = Central.T
   object Central extends Newtype[Long, Pure]
@@ -285,7 +289,32 @@ object Event:
     private[events] def eventLine(e: Summary): String =
       val ts = spanLong(e.timeSpan)
       val ck = e.citekey.fold("")(c => s" [[${c.shown}]]")
-      s"- **${e.label.shown}** `${e.id.shown}` _(${e.kind.shown} · ${e.scale.shown} · ${e.historicity.shown} · $ts)_$ck"
+      val precision = Precision.label(e.precision).fold("")(label => s" · $label")
+      s"- **${e.label.shown}** `${e.id.shown}` _(${e.kind.shown} · ${e.scale.shown} · ${e.historicity.shown} · $ts$precision)_$ck"
+
+    private[events] def datingNote(e: Summary): Option[String] =
+      val method = e.datingMethod
+        .map(_.shown.trim)
+        .filter(_.nonEmpty)
+        .map(
+          _.split(" ", -1)
+            .map { word =>
+              if word.length >= 2 && word.charAt(0).isUpper && word.charAt(1).isLower then
+                s"${word.charAt(0).toLower}${word.substring(1)}"
+              else word
+            }
+            .mkString(" ")
+        )
+      e.central match
+        case Some(central) =>
+          val number = central.shown.toLong
+          val date = if number < 0 then s"${-number} BCE" else s"$number CE"
+          Some(
+            date + e.plusMinus.filter(_.shown.toLong > 0).fold("")(pm => s" ± ${pm.shown}") + method.fold("")(m =>
+              s" ($m)"
+            )
+          )
+        case None => method.map(m => s"dated by $m")
 
   final case class Page(
       total: Page.Total,
@@ -571,8 +600,9 @@ object Event:
         val place = e.placeId.fold("")(p => s"  \n**Place:** `${p.shown}`")
         val scale =
           s"  \n**Scale:** ${e.scale.shown} (${if ScaleStated.rawOf(e.scaleStated) then "stated" else "derived"})"
-        val datingLine = (e.datingMethod.toList.map(_.shown) ++
-          Vector.empty[String]).mkString(" · ") match
+        val datingLine = (Summary.datingNote(e).toList ++ Precision.label(e.precision).map { label =>
+          if e.precision.shown == "imprecise" then s"$label — listed, not drawn on the map at a year" else label
+        }).mkString(" · ") match
           case ""     => ""
           case dating => s"  \n**Dating:** $dating"
         val creatorLine = entry.creator.toList.flatMap(c =>

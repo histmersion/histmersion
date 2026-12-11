@@ -27,7 +27,7 @@ final case class CatalogueState(
     eventEdges: Vector[Event.Edge] = Vector.empty,
     eventParticipants: Vector[Event.Participant] = Vector.empty,
     eventAliases: Map[String, Event.Id] = Map.empty,
-    attestations: Vector[(String, String)] = Vector.empty,
+    attestations: Vector[Event.Attestation] = Vector.empty,
     corrections: Vector[Event.Correction] = Vector.empty,
     catalogueRefs: Map[Event.Id, Vector[Event.CatalogueRef]] = Map.empty,
     eventFindings: Vector[Event.FindingRef.Located] = Vector.empty,

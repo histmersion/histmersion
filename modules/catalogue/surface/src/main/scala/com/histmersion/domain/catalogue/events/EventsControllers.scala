@@ -13,7 +13,9 @@ import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 final class EventsControllers(
     events: EventService,
@@ -28,31 +30,37 @@ final class EventsControllers(
     for
       fromYear <- yearOf(from)
       toYear <- yearOf(to)
+      asked = Event
+        .Query(
+          filter = Event.Query.Filter(
+            q = q.map(v => Event.Query.Filter.Q.lifted(v.shown)),
+            tags = tags.map(t => Event.Query.Filter.Tags.lifted(t.shown)),
+            places = places.map(p => Event.Query.Filter.Places.lifted(p.shown)),
+            from = fromYear,
+            to = toYear,
+            title = title.map(t => Event.Query.Filter.Title.lifted(t.shown)),
+            limit = Some(Event.Query.Filter.Limit.lifted(page(limits, limit.map(l => l.shown.toInt)))),
+            offset = Some(Event.Query.Filter.Offset.lifted(offset.map(o => o.shown.toInt).getOrElse(0)))
+          ),
+          text = text.map(t => Event.Query.Text.lifted(t.shown)),
+          kind = kind.map(k => Event.Query.Kind.lifted(k.shown)),
+          historicity = historicity.map(h => Event.Query.Historicity.lifted(h.shown)),
+          placeId = placeId.map(p => Place.Id.lift.carried(p)),
+          tier = tier.map(t => Event.Query.Tier.lifted(t.shown)),
+          context = if context.contains(true) then Event.Query.Context.On else Event.Query.Context.Off,
+          area = area.flatMap(a => Event.Query.Area.parse(Event.Query.Area.Raw.lifted(a.shown)))
+        )
+        .normalized
       scope <- placeScope.scopeOf(
-        places.map(p => Place.Id.lifted(p.shown.trim)).toVector,
-        periodOf(fromYear, toYear)
+        asked.filter.places.map(p => Place.Id.lift.carried(p)),
+        periodOf(asked.filter.from, asked.filter.to)
       )
-      asked = Event.Query(
-        filter = Event.Query.Filter(
-          q = q.map(v => Event.Query.Filter.Q.lifted(v.shown)),
-          tags = tags.map(t => Event.Query.Filter.Tags.lifted(t.shown)),
-          places = places.map(p => Event.Query.Filter.Places.lifted(p.shown)),
-          from = fromYear,
-          to = toYear,
-          title = title.map(t => Event.Query.Filter.Title.lifted(t.shown)),
-          limit = Some(Event.Query.Filter.Limit.lifted(page(limits, limit.map(l => l.shown.toInt)))),
-          offset = Some(Event.Query.Filter.Offset.lifted(offset.map(o => o.shown.toInt).getOrElse(0)))
-        ),
-        scope = scope,
-        text = text.map(t => Event.Query.Text.lifted(t.shown)),
-        kind = kind.map(k => Event.Query.Kind.lifted(k.shown)),
-        historicity = historicity.map(h => Event.Query.Historicity.lifted(h.shown)),
-        placeId = placeId.map(p => Place.Id.lift.carried(p)),
-        tier = tier.map(t => Event.Query.Tier.lifted(t.shown)),
-        context = if context.contains(true) then Event.Query.Context.On else Event.Query.Context.Off,
-        area = area.flatMap(a => Event.Query.Area.parse(Event.Query.Area.Raw.lifted(a.shown)))
-      )
+      named <- placeScope.named(asked.filter.places.map(p => Place.Name.Value.lift.carried(p)))
     yield asked
+      .modify(_.scope)
+      .setTo(scope)
+      .modify(_.filter.namedPlaces)
+      .setTo(named)
 
   def list(input: EventsOperations.ListInput)(using granted: Granted.CatalogueRead): Either[Problems, WireEvent.Page] =
     for
@@ -199,9 +207,8 @@ object EventsControllers:
       description = e.description.map(WireEvent.Description.lift.carried(_)),
       citekey = e.citekey.map(WireEvent.Citekey.lift.carried(_)),
       scale = WireEvent.Scale.lift.carried(e.scale),
-      scaleStated =
-        if e.scaleStated == Event.ScaleStated.Stated then WireEvent.ScaleStated(literal = true)
-        else WireEvent.ScaleStated(literal = false),
+      scaleStated = if e.scaleStated == Event.ScaleStated.Stated then WireEvent.ScaleStated(literal = true)
+      else WireEvent.ScaleStated(literal = false),
       tier = WireEvent.Tier.lift.carried(e.tier),
       precision = WireEvent.Precision.lift.carried(e.precision),
       central = e.central.map(WireEvent.Central.lift.carried(_)),
@@ -336,7 +343,7 @@ object EventsControllers:
       eventId = WireEvent.Id.lift.carried(l.eventId),
       label = WireEvent.Label.lift.carried(l.label),
       kind = WireEvent.Kind.lift.carried(l.kind),
-      tier = WireEvent.Tier.lift.carried(l.tier),
+      tier = l.tier.transformInto[WireEvent.Tier],
       years = WireEvent.Years.lift.carried(l.years),
       text = WireEvent.LeadText.lift.carried(l.text),
       actions = l.actions.map(wireAction),
@@ -355,7 +362,7 @@ object EventsControllers:
       id = WireEvent.Id.lift.carried(g.event.id),
       label = WireEvent.Label.lift.carried(g.event.label),
       kind = WireEvent.Kind.lift.carried(g.event.kind),
-      scale = WireEvent.Scale.lift.carried(g.event.scale),
+      scale = g.event.scale.transformInto[WireEvent.Scale],
       historicity = WireEvent.Historicity.lift.carried(g.event.historicity),
       timeSpan = wireTimeSpan(g.event.timeSpan),
       lat = WireEvent.Lat.lift.carried(g.lat),
@@ -365,9 +372,9 @@ object EventsControllers:
       placeLabel = g.placeLabel.map(WireEvent.PlaceLabel.lift.carried(_)),
       parentId = g.event.parentId.map(WireEvent.Id.lift.carried(_)),
       outline = g.outline.map(WireEvent.Outline.lift.carried(_)),
-      tier = WireEvent.Tier.lift.carried(g.event.tier),
+      tier = g.event.tier.transformInto[WireEvent.Tier],
       size = g.size.map(WireEvent.Size.lift.carried(_)),
-      precision = WireEvent.Precision.lift.carried(g.event.precision),
+      precision = g.event.precision.transformInto[WireEvent.Precision],
       dating = g.dating.map(WireEvent.GeoDating.lift.carried(_))
     )
 
@@ -390,7 +397,7 @@ object EventsControllers:
       participants = entry.participants.map(wireParticipant),
       wikidata = e.wikidata.map(WireEvent.Wikidata.lift.carried(_)),
       media = Vector.empty,
-      tier = WireEvent.Tier.lift.carried(e.tier),
+      tier = e.tier.transformInto[WireEvent.Tier],
       names = e.names.map(WireEvent.Names.lift.carried(_)),
       catalogue = entry.catalogueRefs.map(wireCatalogueRef),
       sources = entry.sources.map(wireSourceRef),

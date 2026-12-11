@@ -10,6 +10,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.Sql.rows
 import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 import hearth.kindlings.optics.syntax.*
@@ -27,9 +28,9 @@ final class PostgresEventRepository(
   private val fromEvents = sql"events e LEFT JOIN places ep ON ep.id = e.place_id"
 
   private val tierSql =
-    sql"CASE WHEN e.citekey IS NOT NULL OR EXISTS (SELECT 1 FROM attestations ta WHERE ta.target_type = 'event' AND ta.target_id = e.id) THEN 'attested' ELSE 'catalogue' END"
+    sql"CASE WHEN e.citekey IS NOT NULL OR EXISTS (SELECT 1 FROM attestations ta WHERE ta.target_type = 'event' AND ta.target_id = e.id) THEN ${Event.Tier.Attested} ELSE ${Event.Tier.Catalogue} END"
 
-  private val catalogueOnly = sql"($tierSql) = 'catalogue'"
+  private val catalogueOnly = sql"($tierSql) = ${Event.Tier.Catalogue}"
 
   private val anchorSql =
     sql"(SELECT CASE WHEN GeometryType(g) = 'POINT' THEN g ELSE ST_PointOnSurface(g) END FROM (SELECT coalesce(e.geom, ep.geom) AS g) x)"
@@ -88,10 +89,11 @@ final class PostgresEventRepository(
   private def datingByIds(ids: Vector[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, EventDatingRow]] =
     if ids.isEmpty then Right(Map.empty)
     else
-      sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsGeoJSON(e.geom) FROM events e WHERE e.id = ANY($ids::text[])"
+      sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsText(e.geom) FROM events e WHERE e.id = ANY($ids::text[])"
         .query[EventDatingRow.Tuple]
         .rows
-        .map(_.map(EventDatingRow.fromTuple).map(r => r.id -> r).toMap)
+        .flatMap(EventDatingRow.decoded)
+        .map(_.map(r => r.id -> r).toMap)
 
   private def summaryRows(where: Frag, limit: Option[Int], offset: Int)(using
       ReadTx
@@ -171,12 +173,19 @@ final class PostgresEventRepository(
           EventRow.idOf(t)
       }
       outlines <-
-        if wanted.isEmpty then Right(Map.empty[Event.Id, String])
+        if wanted.isEmpty then Right(Map.empty[Event.Id, Event.Geo.Outline])
         else
-          sql"SELECT e.id, ST_AsGeoJSON(ST_SimplifyPreserveTopology(coalesce(e.geom, ep.geom_clipped, ep.geom), $tol), 4) FROM $fromEvents WHERE e.id = ANY($wanted::text[])"
-            .query[(Event.Id, Option[String])]
+          sql"SELECT e.id, ST_AsText(ST_SimplifyPreserveTopology(coalesce(e.geom, ep.geom_clipped, ep.geom), $tol), 4) FROM $fromEvents WHERE e.id = ANY($wanted::text[])"
+            .query[(Event.Id, Option[GeometryCodec.Wkt])]
             .rows
-            .map(_.collect { case (id, Some(g)) => id -> g }.toMap)
+            .flatMap { rows =>
+              val parsed = rows.collect { case (id, Some(wkt)) =>
+                GeometryCodec().fromWkt(wkt).map(g => id -> Event.Geo.Outline.lift.carried(g))
+              }
+              NonEmptyVector
+                .from(parsed.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
+                .toLeft(parsed.collect { case Right(row) => row }.toMap)
+            }
     yield Event.Geo.List(
       events = tuples.map { t =>
         val row = EventRow.fromTuple(t, dating.get(EventRow.idOf(t)))
@@ -187,7 +196,7 @@ final class PostgresEventRepository(
           lon = Place.Lon.lifted(x.lon),
           anchor = Event.Geo.Anchor.lifted(x.src),
           placeLabel = x.placeLabel.map(Place.Label.lifted(_)),
-          outline = outlines.get(row.id).map(Event.Geo.Outline.lifted(_)),
+          outline = outlines.get(row.id),
           size = EventLeads.size(x.vei, x.magnitude),
           dating = EventPrecision.note(row.central, row.plusMinus, row.datingMethod)
         )
@@ -208,10 +217,11 @@ final class PostgresEventRepository(
           val row = EventRow.fromTuple(tuple)
           for
             dating <-
-              sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsGeoJSON(e.geom) FROM events e WHERE e.id = $id"
+              sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsText(e.geom) FROM events e WHERE e.id = $id"
                 .query[EventDatingRow.Tuple]
                 .rows
-                .map(_.headOption.map(EventDatingRow.fromTuple))
+                .flatMap(EventDatingRow.decoded)
+                .map(_.headOption)
             parent <- row.parentId match
               case None      => Right(None)
               case Some(pid) =>
@@ -275,7 +285,7 @@ final class PostgresEventRepository(
               .query[(Option[String], Option[String])]
               .rows
               .map(_.headOption)
-            corrections <- correctionsOf(id, status = None, limit = 1000, offset = 0)
+            corrections <- correctionsOf(id)
             refs <- catalogueRefsOf(id)
             candidates <- candidatesOf(id)
             sources <- attestingSources(id)
@@ -297,7 +307,7 @@ final class PostgresEventRepository(
               .modify(_.wikidata)
               .setTo(wikidata)
               .modify(_.geometry)
-              .setTo(dating.flatMap(_.geometry).map(Event.Geometry.lifted(_)))
+              .setTo(dating.flatMap(_.geometry))
               .modify(_.creator)
               .setTo(creator.flatMap(StoredCreator.read(_)))
               .modify(_.createdAt)
@@ -322,11 +332,13 @@ final class PostgresEventRepository(
             )
     yield entry
 
-  private def correctionsOf(id: Event.Id, status: Option[Event.Correction.Status], limit: Int, offset: Int)(using
+  private def correctionsOf(id: Event.Id)(using
       ReadTx
   ): Either[Problems, Vector[Event.Correction]] =
-    correctionsQuery(status = status, event = Some(id), limit = limit, offset = offset)
-      .map(_.map(_.correction).collect { case Some(c) => c })
+    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, e.label FROM corrections c LEFT JOIN events e ON e.id = c.target_id WHERE c.target_kind = 'event' AND c.target_id = $id ORDER BY c.field, c.id"
+      .query[EventCorrectionRow.Tuple]
+      .rows
+      .map(_.map(EventCorrectionRow.fromTuple).flatMap(_.correction))
 
   private def correctionsQuery(
       status: Option[Event.Correction.Status],

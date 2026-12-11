@@ -3,15 +3,95 @@ package domain.catalogue.events
 
 import domain.catalogue.places.Place
 import domain.kernel.problem.Problems
+import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.Locale
 
 import scala.util.Try
 
 final class GeometryCodec extends Event.Geometry.Codec:
+  def fromWkt(document: GeometryCodec.Wkt): Either[Problems, Event.Geometry] =
+    val tokens = GeometryCodec.Wkt
+      .rawOf(document)
+      .trim
+      .replace("(", " ( ")
+      .replace(")", " ) ")
+      .replace(",", " , ")
+      .split("\\s+")
+      .toList
+    wktGeometry(tokens)
+      .collect { case (json, Nil) => Event.Geometry.lifted(writeToString(json)) }
+      .toRight(NonEmptyVector.one(Event.Problem.MalformedGeometry))
+
+  private def wktGeometry(tokens: List[String]): Option[(Json, List[String])] = tokens match
+    case kind :: tail =>
+      val rest = tail match
+        case ("Z" | "M" | "ZM") :: after => after
+        case _                           => tail
+      val upper = kind.toUpperCase(Locale.ROOT)
+      val name = upper match
+        case "POINT"              => Some("Point")
+        case "MULTIPOINT"         => Some("MultiPoint")
+        case "LINESTRING"         => Some("LineString")
+        case "MULTILINESTRING"    => Some("MultiLineString")
+        case "POLYGON"            => Some("Polygon")
+        case "MULTIPOLYGON"       => Some("MultiPolygon")
+        case "GEOMETRYCOLLECTION" => Some("GeometryCollection")
+        case _                    => None
+      name.flatMap { label =>
+        val body = rest match
+          case "EMPTY" :: after => Some((Vector.empty[Json], after))
+          case _                => wktGroup(rest, collection = upper == "GEOMETRYCOLLECTION")
+        body.flatMap { (values, after) =>
+          val coordinates = if upper == "POINT" then Some(values.headOption.getOrElse(Json.arr()))
+          else
+            Some(Json.fromValues(if upper == "MULTIPOINT" && rest.drop(1).headOption.contains("(") then
+              values.flatMap(_.asArray.toVector.flatten)
+            else values))
+          if upper == "GEOMETRYCOLLECTION" then
+            Some((Json.obj("type" -> Json.fromString(label), "geometries" -> Json.fromValues(values)), after))
+          else coordinates.map(value => (Json.obj("type" -> Json.fromString(label), "coordinates" -> value), after))
+        }
+      }
+    case Nil => None
+
+  private def wktGroup(tokens: List[String], collection: Boolean): Option[(Vector[Json], List[String])] = tokens match
+    case "(" :: rest =>
+      val values = Vector.newBuilder[Json]
+      var remaining = rest
+      var valid = true
+      while valid && remaining.nonEmpty && !remaining.headOption.contains(")") do
+        val next = if collection then wktGeometry(remaining)
+        else
+          remaining match
+            case "(" :: _ =>
+              wktGroup(remaining, collection = false) match
+                case Some((parts, after)) => Some((Json.fromValues(parts), after))
+                case None                 => None
+            case _ =>
+              val (numbers, after) = remaining.span(token => token != "," && token != ")")
+              val parsed = numbers.map(number => Try(BigDecimal(number)).toOption)
+              Option.when(parsed.nonEmpty && parsed.forall(_.isDefined))(
+                (Json.fromValues(parsed.flatten.map(Json.fromBigDecimal)), after)
+              )
+        next match
+          case Some((value, after)) =>
+            val _ = values += value
+            remaining = after match
+              case "," :: tail => tail
+              case _           => after
+          case None => valid = false
+      remaining match
+        case ")" :: after if valid => Some((values.result(), after))
+        case _                     => None
+    case _ => None
+
   def parse(document: Event.Geometry): Either[Problems, Event.Geometry.Shape] =
     Try(readFromString[Json](Event.Geometry.rawOf(document))).toOption
       .flatMap(shape)
@@ -133,3 +213,8 @@ final class GeometryCodec extends Event.Geometry.Codec:
         case _ => None
       }
     }
+
+object GeometryCodec:
+  type Wkt = Wkt.T
+  object Wkt extends Newtype[String, Pure]:
+    private[events] def rawOf(value: Wkt): String = unwrap(value)

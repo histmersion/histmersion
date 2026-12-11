@@ -2,12 +2,16 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.database.ReadTx
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.util.Locale
 
 abstract class EventServiceContract extends FunSuite:
   protected def withService[A](use: EventService => A): A
@@ -212,7 +216,9 @@ abstract class EventServiceContract extends FunSuite:
       .modify(_.eventAliases)
       .using(_ + ("zz_ash" -> gvp.id))
       .modify(_.attestations)
-      .using(_ :+ (("zzvolc2004_ash", "zz_fire")))
+      .using(
+        _ :+ Event.Attestation(Event.Attestation.Id(1L), Event.Citekey("zzvolc2004_ash"), Event.Id("zz_fire"), None)
+      )
       .modify(_.eventDatings)
       .using(
         _ :+ Event.Dating(
@@ -314,6 +320,37 @@ abstract class EventServiceContract extends FunSuite:
     )
 
   protected def relationState: CatalogueState = seededState
+    .modify(_.events)
+    .using(_.updatedWith(gvp.id)(_.map(_.modify(_.tier).setTo(Event.Tier.Attested))))
+    .modify(_.attestations)
+    .using(
+      _ ++ Vector(
+        Event.Attestation(
+          Event.Attestation.Id(30L),
+          Event.Citekey("zzvolc2004_ash"),
+          gvp.id,
+          Some(Event.SourceRef.Quote("Later quote"))
+        ),
+        Event.Attestation(
+          Event.Attestation.Id(20L),
+          Event.Citekey("zzvolc2004_ash"),
+          gvp.id,
+          Some(Event.SourceRef.Quote("First quote"))
+        ),
+        Event.Attestation(
+          Event.Attestation.Id(40L),
+          Event.Citekey("zzhill1990_battle"),
+          gvp.id,
+          Some(Event.SourceRef.Quote("Other source"))
+        ),
+        Event.Attestation(
+          Event.Attestation.Id(50L),
+          Event.Citekey("zzhill1990_battle"),
+          zzBattle.id,
+          Some(Event.SourceRef.Quote("Primary quote"))
+        )
+      )
+    )
     .modify(_.eventDatings)
     .using(_ :+ Event.Dating(gvp.id, Event.Citekey("zzhill1990_battle"), Event.TimeSpan(), None, None))
     .modify(_.eventEdges)
@@ -401,13 +438,27 @@ abstract class EventServiceContract extends FunSuite:
       def entry(id: Event.Id): Event.Entry =
         events.get(id).fold(problems => fail(problems.toString), identity).getOrElse(fail("entry"))
       val eruption = entry(gvp.id)
+      assertEquals(eruption.event.tier, Event.Tier.Attested)
+      assertEquals(
+        eruption.sources.map(s => (s.citekey, s.quote)),
+        Vector(
+          (Event.Citekey("zzhill1990_battle"), Some(Event.SourceRef.Quote("Other source"))),
+          (Event.Citekey("zzvolc2004_ash"), Some(Event.SourceRef.Quote("First quote")))
+        )
+      )
       assertEquals(
         eruption.datings.map(_.citekey),
         Vector(Event.Citekey("zzhill1990_battle"), Event.Citekey("zzvolc2004_ash"))
       )
       assertEquals(
         eruption.corrections.map(_.id),
-        Vector(Event.Correction.Id(3L), Event.Correction.Id(5L), Event.Correction.Id(4L), Event.Correction.Id(1L))
+        Vector(
+          Event.Correction.Id(3L),
+          Event.Correction.Id(4L),
+          Event.Correction.Id(1L),
+          Event.Correction.Id(5L),
+          Event.Correction.Id(2L)
+        )
       )
       assertEquals(
         eruption.candidates.map(_.citekey),
@@ -422,6 +473,12 @@ abstract class EventServiceContract extends FunSuite:
         )
       )
       val battle = entry(zzBattle.id)
+      assertEquals(
+        battle.sources.map(s => (s.citekey, s.via, s.quote)),
+        Vector(
+          (Event.Citekey("zzhill1990_battle"), Event.SourceRef.Via("citekey"), None)
+        )
+      )
       assertEquals(
         battle.edges.map(row => (row.kind, row.srcId, row.dstId)),
         Vector(
@@ -485,6 +542,80 @@ abstract class EventServiceContract extends FunSuite:
       assertEquals(Event.Page.Total.rawOf(page.total), 4)
     }
 
+  test("a maximum page size after a nonzero offset keeps the remaining list and leads"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val page = events
+        .list(
+          Event.Query(filter =
+            Event.Query.Filter(
+              limit = Some(Event.Query.Filter.Limit(Int.MaxValue)),
+              offset = Some(Event.Query.Filter.Offset(1))
+            )
+          )
+        )
+        .getOrElse(fail("large page"))
+      assertEquals(ids(page), Vector("zz_war", "zz_battle", "zz_fire"))
+      assertEquals(page.next, None)
+      val leads = events
+        .leads(
+          Event.Query(),
+          EventService.Tolerance.Km(300.0),
+          EventService.Tolerance.Years(100L),
+          EventService.Limit(Int.MaxValue),
+          EventService.Offset(1)
+        )
+        .getOrElse(fail("large leads"))
+      assertEquals(leads.leads.map(_.eventId), Vector(zzWar.id))
+      assertEquals(Event.Lead.Page.Total.rawOf(leads.total), 2)
+    }
+
+  test("title restricts event labels independently of source filters"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      def listed(title: String, tags: Vector[Event.Query.Filter.Tags]): Vector[String] =
+        ids(
+          events
+            .list(
+              Event
+                .Query(filter = Event.Query.Filter(title = Some(Event.Query.Filter.Title.lifted(title)), tags = tags))
+            )
+            .getOrElse(fail("title"))
+        )
+      assertEquals(listed("Zzmarch", Vector.empty), Vector("zz_war"))
+      assertEquals(listed("burns", Vector(Event.Query.Filter.Tags("oracle"))), Vector("zz_fire"))
+      assertEquals(listed("Zzmarch", Vector(Event.Query.Filter.Tags("oracle"))), Vector.empty)
+    }
+
+  test("bounds, blanks, whitespace and comma lists normalize before filtering"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val reversed = Event.Query(filter = Event.Query.Filter(from = Some(Year(-1200L)), to = Some(Year(-1400L))))
+      assertEquals(events.list(reversed).map(ids), Right(Vector("zz_war", "zz_battle", "zz_fire")))
+      val normalized = Event.Query(
+        filter = Event.Query.Filter(
+          q = Some(Event.Query.Filter.Q(" ")),
+          tags = Vector(Event.Query.Filter.Tags(" oracle, , ORACLE ")),
+          places = Vector(Event.Query.Filter.Places(" missing, Zzhill, ")),
+          title = Some(Event.Query.Filter.Title(" "))
+        ),
+        text = Some(Event.Query.Text(" ")),
+        kind = Some(Event.Query.Kind(" ")),
+        historicity = Some(Event.Query.Historicity(" ")),
+        placeId = Some(Place.Id(" ")),
+        tier = Some(Event.Query.Tier(" "))
+      )
+      assertEquals(events.list(normalized).map(ids), Right(Vector("zz_battle")))
+      assertEquals(
+        events.list(normalized.modify(_.filter.tags).setTo(Vector(Event.Query.Filter.Tags("missing")))).map(ids),
+        Right(Vector.empty)
+      )
+      assertEquals(
+        events.list(Event.Query(filter = Event.Query.Filter(q = Some(Event.Query.Filter.Q(" Ash "))))).map(ids),
+        Right(Vector("zz_fire"))
+      )
+    }
+
   test("undated events sort last in both list and lead pages"):
     withUndated { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
@@ -508,6 +639,22 @@ abstract class EventServiceContract extends FunSuite:
         .getOrElse(fail("last lead"))
       assertEquals(lead.leads.map(_.eventId), Vector(Event.Id("zz_undated")))
       assertEquals(Event.Lead.Page.Total.rawOf(lead.total), 3)
+      val filtered = Event.Query(filter = Event.Query.Filter(from = Some(Year(-1700L)), to = Some(Year(-1200L))))
+      assertEquals(
+        events.list(filtered).map(ids),
+        Right(Vector("gvp_13879", "zz_war", "zz_battle", "zz_fire", "zz_undated"))
+      )
+      val filteredLeads = events
+        .leads(
+          filtered,
+          EventService.Tolerance.Km(300.0),
+          EventService.Tolerance.Years(100L),
+          EventService.Limit(10),
+          EventService.Offset(0)
+        )
+        .getOrElse(fail("filtered leads"))
+      assertEquals(filteredLeads.leads.map(_.eventId), Vector(gvp.id, zzWar.id, undated.id))
+      assertEquals(Event.Lead.Page.Total.rawOf(filteredLeads.total), 3)
     }
 
   test("list filters by text, kind, period, place, tier and historicity"):
@@ -617,7 +764,10 @@ abstract class EventServiceContract extends FunSuite:
       val entry = events.get(Event.Id("zz_ash")).toOption.get.getOrElse(fail("entry"))
       assertEquals(Event.Id.rawOf(entry.event.id), "gvp_13879")
       assertEquals(entry.datings.size, 1)
-      assertEquals(entry.corrections.size, 2)
+      assertEquals(
+        entry.corrections.map(_.id),
+        Vector(Event.Correction.Id(3L), Event.Correction.Id(1L), Event.Correction.Id(2L))
+      )
       assertEquals(entry.candidates.size, 1)
       assertEquals(entry.catalogueRefs.size, 1)
       assert(entry.sources.isEmpty)
@@ -784,10 +934,34 @@ abstract class EventServiceContract extends FunSuite:
     }
 
 object EventServiceContract:
+  private[events] def sourceFilter: Event.Query.SourceFilter = new Event.Query.SourceFilter:
+    def sourceKeys(filter: Event.Query.Filter, scope: Place.Scope)(using
+        ReadTx
+    ): Either[Problems, Option[Vector[Event.Citekey]]] =
+      Right(sourceKeysOf(Event.Query(filter = filter, scope = scope)))
+
   private[events] def sourceKeysOf(query: Event.Query): Option[Vector[Event.Citekey]] =
-    val tags = query.filter.tags.map(Event.Query.Filter.Tags.rawOf(_))
-    if tags.contains("oracle") then Some(Vector(Event.Citekey("zzhill1990_battle"), Event.Citekey("zzvolc2004_ash")))
-    else None
+    val filter = query.filter
+    if filter.q.isEmpty && filter.tags.isEmpty && filter.places.isEmpty then None
+    else
+      Some(sourceTitles.toVector.sortBy(_._1).collect {
+        case (key, (title, _))
+            if filter.q.forall(q =>
+              title.exists(t =>
+                Event.SourceRef.Title
+                  .rawOf(t)
+                  .toLowerCase(Locale.ROOT)
+                  .contains(Event.Query.Filter.Q.rawOf(q).toLowerCase(Locale.ROOT))
+              )
+            ) &&
+              filter.tags.forall(t => Event.Query.Filter.Tags.rawOf(t).equalsIgnoreCase("oracle")) &&
+              (filter.places.isEmpty || filter.places.exists(p =>
+                val word = Event.Query.Filter.Places.rawOf(p).toLowerCase(Locale.ROOT)
+                (key == "zzhill1990_battle" && (word == "zz_hill" || word == "zzhill")) ||
+                (key == "zzvolc2004_ash" && word == "zzport")
+              )) =>
+          Event.Citekey.lifted(key)
+      })
 
   private[events] def sourceTitles: Map[String, (Option[Event.SourceRef.Title], Option[Year])] = Map(
     "zzhill1990_battle" -> (Some(Event.SourceRef.Title.lifted("Battle of Zzhill, 1290 BCE")), Some(Year(1990L))),

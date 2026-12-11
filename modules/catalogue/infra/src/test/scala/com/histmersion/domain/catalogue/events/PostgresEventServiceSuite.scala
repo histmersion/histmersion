@@ -17,7 +17,7 @@ final class PostgresEventServiceSuite extends EventServiceContract:
 
   private def service(
       database: Database,
-      sources: Event.Query.SourceFilter = PostgresEventSourceFilter()
+      sources: Event.Query.SourceFilter = EventServiceContract.sourceFilter
   ): EventService =
     EventService(
       transactor = database.transactor,
@@ -107,6 +107,11 @@ final class PostgresEventServiceSuite extends EventServiceContract:
           Right(
             Vector(
               sql"""INSERT INTO sources (citekey, title, creator) VALUES ('zzorder2026', 'Ordering source', '{"kind":"unattributed","surface":"rest"}')""".update.written,
+              sql"""INSERT INTO attestations (id, citekey, target_type, target_id, quote, creator) OVERRIDING SYSTEM VALUE VALUES
+                (30, 'zzvolc2004_ash', 'event', 'gvp_13879', 'Later quote', '{"kind":"unattributed","surface":"rest"}'),
+                (20, 'zzvolc2004_ash', 'event', 'gvp_13879', 'First quote', '{"kind":"unattributed","surface":"rest"}'),
+                (40, 'zzhill1990_battle', 'event', 'gvp_13879', 'Other source', '{"kind":"unattributed","surface":"rest"}'),
+                (50, 'zzhill1990_battle', 'event', 'zz_battle', 'Primary quote', '{"kind":"unattributed","surface":"rest"}')""".update.written,
               sql"INSERT INTO event_datings (event_id, citekey) VALUES ('gvp_13879', 'zzhill1990_battle')".update.written,
               sql"""INSERT INTO event_edges (src_id, dst_id, kind, citekey) VALUES
             ('zz_war', 'zz_battle', 'related', 'zzvolc2004_ash'),
@@ -127,7 +132,7 @@ final class PostgresEventServiceSuite extends EventServiceContract:
             ).sum
           )
         )
-        assertEquals(inserted, Right(14))
+        assertEquals(inserted, Right(18))
         use(service(database))
       }
     }
