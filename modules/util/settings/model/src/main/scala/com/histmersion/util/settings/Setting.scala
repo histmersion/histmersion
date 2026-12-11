@@ -1,9 +1,10 @@
 package com.histmersion
 package util.settings
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Setting(

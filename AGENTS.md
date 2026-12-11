@@ -44,6 +44,11 @@ into `master`: one snapshot commit of `next`'s tree (`rewrite/m0/integrity.md`, 
 
 - Scala sources start with `package com.histmersion`, followed by a separate relative package clause,
   for example `package util.data.credits`.
+- Under that root clause, project imports are relative, for example `import domain.kernel.grant.Granted`.
+  Group project imports, third-party imports, Java imports and Scala imports in that order, with blank lines
+  between groups and alphabetical ordering within them. Keep dependent imports after their providers.
+  `tools/refactor/ImportConventions.scala --check` audits these written declarations; a successful compile
+  does not establish import-style compliance.
 
 - `.claude/settings.json` enables the agent plugins: `cellar`, `direct-style-scala`, and from `kubuszok/agent-skills`
   `hearth`, `kindlings`, `sbt-kubuszok`, `sbt` and `metals`. Drive sbt through its server (`sbt --client "a; b"`;

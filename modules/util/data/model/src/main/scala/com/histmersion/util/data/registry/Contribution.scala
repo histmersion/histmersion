@@ -1,8 +1,9 @@
 package com.histmersion
 package util.data.registry
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.storage.{Key, Location}
+import kernel.Newtype
+import util.storage.{Key, Location}
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Contribution(owner: Contribution.Owner, stores: Vector[Contribution.Store]) derives CanEqual

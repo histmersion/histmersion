@@ -1,7 +1,8 @@
 package com.histmersion
 package util.data.registry
 
-import com.histmersion.util.storage.{Key, Location}
+import util.storage.{Key, Location}
+
 import munit.FunSuite
 
 final class RegistrySuite extends FunSuite:

@@ -1,9 +1,10 @@
 package com.histmersion
 package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.{Catalogue, Page, Setting}
+import kernel.boundary.config.NewtypeConfig.given
+import util.nonempty.NonEmptyVector
+import util.settings.{Catalogue, Page, Setting}
+
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{
   Config,
@@ -20,9 +21,11 @@ import org.ekrich.config.{
   ConfigValue,
   ConfigValueFactory
 }
+
 import java.lang.{Boolean as Flag, Double as Real, Long as Whole}
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 

@@ -1,7 +1,8 @@
 package com.histmersion
 package util.data.credits
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Credit(

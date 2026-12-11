@@ -1,14 +1,17 @@
 package com.histmersion
 package util.basemap
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.http.Url
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.storage.Key
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+import util.http.Url
+import util.jobs.Job
+import util.nonempty.NonEmptyVector
+import util.storage.Key
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
+
 import scala.caps.SharedCapability
 
 object Basemap:

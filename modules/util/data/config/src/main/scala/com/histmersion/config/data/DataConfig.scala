@@ -1,12 +1,13 @@
 package com.histmersion
 package config.data
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+import util.data.credits.Credit as ModelCredit
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.Config
-import com.histmersion.util.data.credits.Credit as ModelCredit
 
 final case class DataConfig(credits: Vector[DataConfig.Credit]) derives ConfigReader
 

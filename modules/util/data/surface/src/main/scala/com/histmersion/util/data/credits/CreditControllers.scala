@@ -1,8 +1,8 @@
 package com.histmersion
 package util.data.credits
 
-import com.histmersion.api.data.credits.{Credit as WireCredit, Credits as WireCredits}
-import com.histmersion.domain.kernel.grant.Granted
+import api.data.credits.{Credit as WireCredit, Credits as WireCredits}
+import domain.kernel.grant.Granted
 
 final class CreditControllers(credits: Credits):
   def list()(using granted: Granted.InstanceRead): WireCredits =

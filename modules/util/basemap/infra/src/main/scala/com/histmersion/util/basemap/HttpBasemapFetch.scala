@@ -1,30 +1,33 @@
 package com.histmersion
 package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.kernel.boundary.raster.{PmTilesLayout, Raster}
-import com.histmersion.util.http.{Address, Client, Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.Grants
-import scala.annotation.tailrec
-import scala.math.ceil
-import scala.caps.SharedCapability
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import kernel.boundary.raster.{PmTilesLayout, Raster}
+import util.http.{Address, Client, Header, Http, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.Grants
+import util.runtime.RateGate
+import util.storage.{Content, Files, Key}
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import scala.util.Try
-import java.security.MessageDigest
+import io.github.iltotore.iron.constraint.any.Pure
+
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
-import com.histmersion.util.storage.{Content, Files, Key}
-import com.histmersion.util.runtime.RateGate
+import java.security.MessageDigest
 import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, Semaphore}
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import java.util.concurrent.locks.ReentrantLock
+
+import scala.annotation.tailrec
+import scala.caps.SharedCapability
+import scala.math.ceil
+import scala.util.Try
 
 final class HttpBasemapFetch(
     http: Http^,

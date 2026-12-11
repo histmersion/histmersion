@@ -1,11 +1,12 @@
 package com.histmersion
 package api.data.credits
 
-import com.histmersion.api.kernel.{Markdown, WireConfig}
+import api.kernel.{Markdown, WireConfig}
 import WireConfig.given
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure

@@ -1,9 +1,11 @@
 package com.histmersion
 package config.settings
 
-import com.histmersion.util.settings.{Catalogue, Setting}
+import util.settings.{Catalogue, Setting}
+
 import munit.FunSuite
 import org.ekrich.config.{Config, ConfigFactory}
+
 import scala.jdk.CollectionConverters.*
 
 final class SettingsContractSuite extends FunSuite:

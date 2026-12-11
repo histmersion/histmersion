@@ -1,17 +1,20 @@
 package com.histmersion
 package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.Url
+import domain.kernel.problem.Problems
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Files, Key, Location, Root, StorageProblem}
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import scala.util.Try
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root, StorageProblem}
-import scala.caps.SharedCapability
+
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.caps.SharedCapability
+import scala.util.Try
 
 final class StorageBasemapStore(
     files: Files^,

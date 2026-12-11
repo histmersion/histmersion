@@ -1,19 +1,21 @@
 package com.histmersion
 package server
 
+import api.data.credits.{CreditOperations, Credits}
+import api.kernel.operation.Command
+import domain.kernel.principal.Principal
+import kernel.boundary.text.Show.shown
+import util.runtime.Scope
+import util.settings.Access
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.data.credits.{CreditOperations, Credits}
-import com.histmersion.api.kernel.operation.Command
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
-import java.nio.charset.StandardCharsets.UTF_8
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.nio.charset.StandardCharsets.UTF_8
 
 final class BasemapCreditsOracleSuite extends FunSuite:
   private def original: Vector[String] =

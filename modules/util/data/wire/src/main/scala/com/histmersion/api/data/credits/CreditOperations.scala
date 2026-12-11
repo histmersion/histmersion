@@ -1,8 +1,8 @@
 package com.histmersion
 package api.data.credits
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,

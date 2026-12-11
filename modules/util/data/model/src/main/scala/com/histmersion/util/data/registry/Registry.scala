@@ -1,7 +1,8 @@
 package com.histmersion
 package util.data.registry
 
-import com.histmersion.util.storage.Location
+import util.storage.Location
+
 import scala.annotation.tailrec
 
 final case class Registry private (contributions: Vector[Contribution]) derives CanEqual:

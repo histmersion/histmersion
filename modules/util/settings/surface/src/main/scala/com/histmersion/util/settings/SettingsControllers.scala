@@ -1,7 +1,7 @@
 package com.histmersion
 package util.settings
 
-import com.histmersion.api.settings.{
+import api.settings.{
   Change,
   Field,
   Page as WirePage,
@@ -9,11 +9,13 @@ import com.histmersion.api.settings.{
   Write as WireWrite,
   Written as WireWritten
 }
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
-import com.histmersion.operations.registry.Answers
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.grant.Granted
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import operations.registry.Answers
+import util.nonempty.NonEmptyVector
+
 import io.scalaland.chimney.dsl.*
+
 import scala.caps.SharedCapability
 
 final class SettingsControllers(settings: SettingsService^, answers: Answers) extends SharedCapability:

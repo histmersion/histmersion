@@ -1,8 +1,9 @@
 package com.histmersion
 package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Page, Setting}
+import kernel.boundary.config.NewtypeConfig.given
+import util.settings.{Page, Setting}
+
 import munit.FunSuite
 
 final class LayersSuite extends FunSuite:

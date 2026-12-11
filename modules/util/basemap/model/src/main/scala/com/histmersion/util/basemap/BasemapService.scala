@@ -1,16 +1,19 @@
 package com.histmersion
 package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.http.Url
-import com.histmersion.util.storage.Key
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.storage.Key
+
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-import scala.caps.SharedCapability
+
 import java.security.MessageDigest
 import java.util.Locale
-import hearth.kindlings.optics.syntax.*
+
+import scala.caps.SharedCapability
 
 trait BasemapService extends SharedCapability:
   def plan(query: Basemap.FetchQuery): Either[Problems, Vector[BasemapService.LayerSource]]

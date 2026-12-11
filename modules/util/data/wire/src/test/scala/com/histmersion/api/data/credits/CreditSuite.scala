@@ -1,8 +1,9 @@
 package com.histmersion
 package api.data.credits
 
+import kernel.boundary.text.Show.shown
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.kernel.boundary.text.Show.shown
 import munit.FunSuite
 
 final class CreditSuite extends FunSuite:
