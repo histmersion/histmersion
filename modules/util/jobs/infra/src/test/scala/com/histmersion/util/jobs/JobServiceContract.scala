@@ -299,6 +299,7 @@ abstract class JobServiceContract extends FunSuite:
       val running = walked(jobs, Stage.Running)
       val done = walked(jobs, Stage.Done)
       val cancelled = walked(jobs, Stage.Cancelled)
+      val paused = walked(jobs, Stage.Paused)
       val other = jobs.create(Job.Kind("other"), scheduler, detail = None).getOrElse(fail("no other job"))
       assertEquals(jobs.interrupted(ocr), Right(Job.Count(2)))
       Vector(queued, running).foreach { job =>
@@ -307,6 +308,6 @@ abstract class JobServiceContract extends FunSuite:
         assertEquals(recovered.problems, Some(NonEmptyVector.one(Job.Entry.interrupted)))
         assertEquals(recovered.progress, None)
       }
-      Vector(done, cancelled, other).foreach(job => assertEquals(jobs.find(job.id), Right(job)))
+      Vector(paused, done, cancelled, other).foreach(job => assertEquals(jobs.find(job.id), Right(job)))
       assertEquals(jobs.interrupted(ocr), Right(Job.Count(0)))
     }

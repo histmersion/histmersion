@@ -83,7 +83,8 @@ final case class TestComposition(
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
     ingestItems: Ingest.Queue.Items = TestComposition.noItems,
     articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
-    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty)
+    plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
+    jobService: Option[JobService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -246,10 +247,12 @@ final case class TestComposition(
         .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(AtomicReference(None))
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
-    val jobs = JobService.InMemory(
-      AtomicReference(Map.empty[Id[Job], Job]),
-      TestComposition.clock,
-      Ids(TestComposition.clock, Random(5))
+    val jobs = jobService.getOrElse(
+      JobService.InMemory(
+        AtomicReference(Map.empty[Id[Job], Job]),
+        TestComposition.clock,
+        Ids(TestComposition.clock, Random(5))
+      )
     )
     val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
     val queue = Worker(queued, sources, originals, jobs, converter)

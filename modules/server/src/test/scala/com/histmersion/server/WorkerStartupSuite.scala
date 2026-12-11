@@ -4,12 +4,14 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Fault, Problems}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.ingest.{Converter, Ingest, Originals, Upload}
 import com.histmersion.domain.library.sources.Body
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.basemap.Basemap
+import com.histmersion.util.database.DatabaseProblem
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.runtime.Scope
@@ -20,7 +22,62 @@ import java.util.concurrent.atomic.AtomicInteger
 import munit.FunSuite
 import scala.collection.immutable.ArraySeq
 
-final class OcrWorkerStartupSuite extends FunSuite:
+final class WorkerStartupSuite extends FunSuite:
+  test("a recovery failure returns its problems before starting the converter or workers"):
+    val delegate = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.jobs
+    val problems: Problems =
+      NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("recovery connection"), None)))
+    val jobs = new JobService:
+      export delegate.{counts, create, detail, done, failed, find, progress, stop, transition}
+      def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =
+        if kind == Basemap.jobKind.kind then Left(problems) else delegate.interrupted(kind)
+    val starts = AtomicInteger(0)
+    val supervisor = new ConverterSupervisor:
+      def start()(using Scope): Unit =
+        val _ = starts.incrementAndGet()
+    val composition = TestComposition(
+      LibraryOracleServer.bundled,
+      Vector.empty,
+      TestComposition.owner,
+      jobService = Some(jobs)
+    ).supervising(supervisor)
+    Scope.supervisedWith(composition) {
+      val started = composition.startWorkers()
+      assertEquals(started, Left(problems))
+      assertEquals(starts.get(), 0)
+    }
+
+  test("production startup reconciles old basemap work and retains paused and final jobs"):
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val creator = Creator.Manual(Creator.Part.Unrecorded)
+    def fresh(): Job = composition.jobs
+      .create(Basemap.jobKind.kind, creator, detail = None)
+      .getOrElse(fail("no basemap job"))
+    def started(): Job = composition.jobs
+      .transition(fresh().id, expected = Stage.Queued, to = Stage.Running)
+      .getOrElse(fail("no running basemap job"))
+    val queued = fresh()
+    val running = started()
+    val paused = composition.jobs
+      .stop(started().id, expected = Stage.Running, Job.Stop.Pause)
+      .getOrElse(fail("no paused basemap job"))
+    val done = composition.jobs
+      .done(started().id, Job.Progress("finished"))
+      .getOrElse(fail("no completed basemap job"))
+    val cancelled = composition.jobs
+      .stop(fresh().id, expected = Stage.Queued, Job.Stop.Cancel)
+      .getOrElse(fail("no cancelled basemap job"))
+    Scope.supervisedWith(composition) {
+      val started = composition.startWorkers()
+      assertEquals(started, Right(()))
+      Vector(queued, running).foreach { job =>
+        val recovered = composition.jobs.find(job.id).getOrElse(fail("no recovered basemap job"))
+        assertEquals(recovered.stage, Stage.Failed)
+        assertEquals(recovered.problems, Some(NonEmptyVector.one(Job.Entry.interrupted)))
+      }
+      Vector(paused, done, cancelled).foreach(job => assertEquals(composition.jobs.find(job.id), Right(job)))
+    }
+
   test("production startup starts the configured converter supervisor in the server scope"):
     val starts = AtomicInteger(0)
     val supervisor = new ConverterSupervisor:
@@ -29,7 +86,8 @@ final class OcrWorkerStartupSuite extends FunSuite:
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner)
       .supervising(supervisor)
     Scope.supervisedWith(composition) {
-      composition.startOcr()
+      val started = composition.startWorkers()
+      assertEquals(started, Right(()))
       assertEquals(starts.get(), 1)
     }
 
@@ -60,7 +118,8 @@ final class OcrWorkerStartupSuite extends FunSuite:
     val reocr = composition.jobs.create(Job.Kind("reocr"), creator, detail = None).getOrElse(fail("no old reocr"))
     val _ = composition.jobs.transition(reocr.id, expected = Stage.Queued, to = Stage.Running)
     Scope.supervisedWith(composition) {
-      composition.startOcr()
+      val started = composition.startWorkers()
+      assertEquals(started, Right(()))
       Vector(old, reocr).foreach { job =>
         val recovered = composition.jobs.find(job.id).getOrElse(fail("no recovery"))
         assert(Stage.same(one = recovered.stage, other = Stage.Failed))

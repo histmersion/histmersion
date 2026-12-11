@@ -638,77 +638,90 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             ocrParallelism = ocr.converter.parallelism
                           )
                           Scope.supervisedWith(composition) {
-                            val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
-                            val port = layers.resolved.getInt("histmersion.server.port")
-                            Logger.root.info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
-                            composition.startOcr()
-                            Scope.every(database.lockCheck.every)(
-                              held
-                                .check()
-                                .left
-                                .foreach(problems =>
-                                  Logger.root.error(s"the database is no longer held: ${problems.toString}")
-                                )
-                            )
-                            Scope.every(java.time.Duration.ofSeconds(1))(
-                              composition.authorizer
-                                .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
-                                .left
-                                .foreach(problems =>
-                                  Logger.root.error(s"a background job failed: ${problems.toString}")
-                                )
-                            )
-                            Scope.every(java.time.Duration.ofSeconds(1))(
-                              composition.authorizer
-                                .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
-                                .left
-                                .foreach(problems => Logger.root.error(s"a basemap job failed: ${problems.toString}"))
-                            )
-                            reload.watching match
-                              case Reload.Watching.Off          => ()
-                              case Reload.Watching.On(debounce) =>
-                                Files.mount(Location.UserConfig, root) match
-                                  case Left(problems) =>
-                                    Logger.root.error(s"the settings file cannot be watched: ${problems.toString}")
-                                  case Right(watched) =>
-                                    Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
-                                      val reloaded = composition.reloading.reload()
-                                      reloaded.result match
-                                        case Reload.Result.Refused(problems) =>
-                                          Logger.root.error(
-                                            s"the changed settings were not applied: ${problems.toString}"
-                                          )
-                                        case Reload.Result.Unchanged =>
-                                          Logger.root.info(
-                                            s"the settings file changed; nothing applies in place, " +
-                                              s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
-                                          )
-                                        case Reload.Result.Published(rebuilt, _, _) =>
-                                          Logger.root.info(
-                                            s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
-                                              s"rebuilt ${rebuilt.mkString(", ")}"
-                                          )
-                                    }
-                            val options = composition.options
-                            val endpoints =
-                              composition.served.toList ++ composition.pages.endpoints ++
-                                WebPage(index, loader, build, composition.authentication).endpoints
-                            val binding = summon[Scope].lendingWith(composition)(
-                              NettySyncServer(
-                                options,
-                                NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                            composition
+                              .startWorkers()
+                              .fold(
+                                problems => {
+                                  Logger.root.error(s"the background jobs could not be recovered: ${problems.toString}")
+                                  ServerExit.Failed
+                                },
+                                _ => {
+                                  val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
+                                  val port = layers.resolved.getInt("histmersion.server.port")
+                                  Logger.root
+                                    .info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
+                                  Scope.every(database.lockCheck.every)(
+                                    held
+                                      .check()
+                                      .left
+                                      .foreach(problems =>
+                                        Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                                      )
+                                  )
+                                  Scope.every(java.time.Duration.ofSeconds(1))(
+                                    composition.authorizer
+                                      .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+                                      .left
+                                      .foreach(problems =>
+                                        Logger.root.error(s"a background job failed: ${problems.toString}")
+                                      )
+                                  )
+                                  Scope.every(java.time.Duration.ofSeconds(1))(
+                                    composition.authorizer
+                                      .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
+                                      .left
+                                      .foreach(problems =>
+                                        Logger.root.error(s"a basemap job failed: ${problems.toString}")
+                                      )
+                                  )
+                                  reload.watching match
+                                    case Reload.Watching.Off          => ()
+                                    case Reload.Watching.On(debounce) =>
+                                      Files.mount(Location.UserConfig, root) match
+                                        case Left(problems) =>
+                                          Logger.root
+                                            .error(s"the settings file cannot be watched: ${problems.toString}")
+                                        case Right(watched) =>
+                                          Watcher(watched, Key("histmersion.conf")).watch(debounce.period) { () =>
+                                            val reloaded = composition.reloading.reload()
+                                            reloaded.result match
+                                              case Reload.Result.Refused(problems) =>
+                                                Logger.root.error(
+                                                  s"the changed settings were not applied: ${problems.toString}"
+                                                )
+                                              case Reload.Result.Unchanged =>
+                                                Logger.root.info(
+                                                  s"the settings file changed; nothing applies in place, " +
+                                                    s"restart for ${reloaded.changes.restartOnly.mkString(", ")}"
+                                                )
+                                              case Reload.Result.Published(rebuilt, _, _) =>
+                                                Logger.root.info(
+                                                  s"the settings were reloaded: generation ${reloaded.generation.toString}, " +
+                                                    s"rebuilt ${rebuilt.mkString(", ")}"
+                                                )
+                                          }
+                                  val options = composition.options
+                                  val endpoints =
+                                    composition.served.toList ++ composition.pages.endpoints ++
+                                      WebPage(index, loader, build, composition.authentication).endpoints
+                                  val binding = summon[Scope].lendingWith(composition)(
+                                    NettySyncServer(
+                                      options,
+                                      NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                    )
+                                      .host(hosts.headOption.getOrElse("127.0.0.1"))
+                                      .port(port)
+                                      .addEndpoints(endpoints)
+                                      .start()
+                                  )
+                                  val asked = stop.awaited()
+                                  Logger.root.info(
+                                    s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                                  )
+                                  binding.stop()
+                                  asked
+                                }
                               )
-                                .host(hosts.headOption.getOrElse("127.0.0.1"))
-                                .port(port)
-                                .addEndpoints(endpoints)
-                                .start()
-                            )
-                            val asked = stop.awaited()
-                            Logger.root.info(
-                              s"restarting: exit ${asked.code.toString}, for the service to start the server again"
-                            )
-                            binding.stop()
-                            asked
                           }
                         }
                     }

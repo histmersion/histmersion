@@ -90,6 +90,9 @@ the old worker is still running, after the server has restarted, or while anothe
 is queued or running. `histmersion jobs cancel <id>` cancels a queued or paused download immediately,
 or requests a cooperative stop of a running one. An ended job cannot be resumed or cancelled.
 
+When the server starts, queued or running downloads from the previous process are marked
+failed with an interrupted reason. Paused and ended jobs keep their status.
+
 The same actions are `POST /api/jobs/{id}/pause`, `/resume` and `/cancel`, and MCP tools
 `job_pause`, `job_resume` and `job_cancel`. They require permission to change settings,
 as fetching a base map does. The job response can still say `running` while a requested

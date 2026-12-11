@@ -217,7 +217,7 @@ requests match the original trace. The existing overfetch setting is wired throu
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
 also matches every surviving file and directory. Still required in S5b: the registry, storage
-and dataset-credit comparisons, startup reconciliation and reporting exhausted ending writes.
+and dataset-credit comparisons and reporting exhausted ending writes.
 The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
@@ -253,6 +253,13 @@ cases cover completion, failure, pause and cancellation, bounded exhaustion, can
 backoff and committed pauses whose responses were lost. A pause remains resumable even when the
 connection outage consumes every remaining read attempt. Each retry releases the lifecycle
 lock during its delay and checks the current stop request before writing completion.
+
+The production startup hook now reconciles queued and running jobs of the registered basemap
+kind through the existing job-service operation before starting workers or listening. Paused
+and final rows remain unchanged. Four startup cases also cover recovery refusal before the
+converter starts and retain the existing OCR startup/processing checks. The shared recovery
+contract checks paused-row preservation on both job stores. Startup failures return typed
+problems to the process entry point.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

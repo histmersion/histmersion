@@ -82,6 +82,7 @@ import com.histmersion.util.ocr.ConverterSupervisor
 import com.histmersion.domain.library.ingest.Worker
 import com.histmersion.config.library.OcrConfig
 import scribe.Logger
+import scala.annotation.tailrec
 import com.histmersion.domain.library.acquisition.UpstreamQuotaService
 import com.histmersion.plugin.api.UpstreamBudget
 import com.histmersion.util.plugins.{FetchChain, PluginSet}
@@ -158,17 +159,25 @@ final class Composition(
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
-  def startOcr()(using Scope): Unit =
-    converterSupervisor.start()
-    ingestQueue
-      .recover()
-      .fold(
-        problems => throw IllegalStateException(s"OCR recovery failed: ${problems.toString}"),
-        count => Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
-      )
-    OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
-      val _ = Scope.fork(ingestQueue.run())
-    }
+  def startWorkers()(using Scope): Either[Problems, Unit] =
+    for
+      _ <- recoverKinds(jobKinds.entries.toList)
+      count <- ingestQueue.recover()
+    yield
+      Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
+      converterSupervisor.start()
+      OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
+        val _ = Scope.fork(ingestQueue.run())
+      }
+
+  @tailrec private def recoverKinds(entries: List[Job.Kinds.Entry]): Either[Problems, Unit] = entries match
+    case Nil           => Right(())
+    case entry :: rest =>
+      jobs.interrupted(entry.kind) match
+        case Left(problems) => Left(problems)
+        case Right(count)   =>
+          Logger.root.info(s"${entry.kind} recovery: $count unfinished job(s) marked failed")
+          recoverKinds(rest)
 
   def fetchChain(
       guarded: Guarded,

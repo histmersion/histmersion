@@ -45,6 +45,12 @@ can be cancelled immediately; queued cancellation removes its pending work. Stop
 preserves the original `paused after: ...` or `cancelled after: ...` wording. Cancellation
 records a typed reason through the same job-service contract on memory and PostgreSQL.
 
+Startup reconciles queued and running jobs of every registered worker kind through
+`JobService.interrupted` before starting workers or binding the listener. Paused and final
+jobs retain their records. Recovery returns typed problems to the server entry point;
+a failure stops startup before the converter or worker pool starts. Reconciliation remains
+an explicit startup action, with no I/O in constructors.
+
 The three concrete POST paths end in `pause`, `resume` and `cancel`. They serve the original
 concrete control URLs. Each action is a separate operation and MCP tool in the new descriptor
 catalogue; this also yields a separate generated CLI command. No client implements job control.
@@ -83,3 +89,8 @@ bounded exhaustion, expected conflicts, cancellation during backoff, and committ
 with lost responses. One committed-pause case also fails every read in the remaining retry
 window before resuming and comparing the completed archive bytes. Baseline runs reproduced
 all five ignored-write failures and both lost-continuation cases before correction.
+
+`WorkerStartupSuite` drives the production startup hook, checking old basemap jobs, preserved
+paused/final rows, refusal on recovery failure, converter startup and OCR processing. Its
+baseline left the old basemap job queued. The shared job-service recovery contract also
+checks paused-row preservation on both memory and PostgreSQL.
