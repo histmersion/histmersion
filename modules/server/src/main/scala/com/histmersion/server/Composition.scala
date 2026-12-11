@@ -318,6 +318,7 @@ final class Composition(
       WritingService.Site(
         articles = articles,
         sources = sources,
+        citations = citations,
         formatting = articleFormatting,
         reasons = research.coverageReasonChars,
         ids = ids,

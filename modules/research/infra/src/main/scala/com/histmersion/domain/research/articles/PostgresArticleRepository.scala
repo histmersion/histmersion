@@ -142,24 +142,57 @@ final class PostgresArticleRepository extends Article.Repository:
                         ON CONFLICT (slug) DO NOTHING""".update.written
     val replaced =
       if created == 1 then Right(())
-      else
-        sql"SELECT updated_at FROM articles WHERE slug = ${article.slug} FOR UPDATE"
-          .query[Article.Time]
-          .rows
-          .flatMap(_.headOption.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(article.slug))))
-          .map { _ =>
-            val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
-                          SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb,
-                                 ${article.updated}
-                          FROM articles WHERE slug = ${article.slug}""".update.written
-            val _ = sql"""UPDATE articles SET title = ${article.title}, kind = ${ArticleRow.word(article.kind)},
-                            body = ${article.body}, summary = ${article.summary}, tags = ${article.tags},
-                            regions = ${article.regions}, period = ${article.period},
-                            coverage_filter = $filter::jsonb, coverage_reasons = $reasons::jsonb,
-                            updated_at = ${article.updated}
-                          WHERE slug = ${article.slug}""".update.written
-          }
+      else locked(article.slug).map(_ => replace(written, creator))
     replaced.map(_ => relinked(article.slug, written.links))
+
+  def patch(patched: Article.Patched, creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    locked(patched.slug)
+      .flatMap(stored =>
+        Either.cond(
+          stored == patched.expected,
+          (),
+          NonEmptyVector.one(Article.Problem.Stale(patched.slug, patched.expected))
+        )
+      )
+      .map { _ =>
+        patched.written.foreach { written =>
+          replace(written, creator)
+          relinked(patched.slug, written.links)
+        }
+        patched.changes.foreach(noted(patched.slug, _, patched.at))
+      }
+
+  private def locked(slug: Slug)(using WriteTx): Either[Problems, Article.Time] =
+    sql"SELECT updated_at FROM articles WHERE slug = $slug FOR UPDATE"
+      .query[Article.Time]
+      .rows
+      .flatMap(_.headOption.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug))))
+
+  private def replace(written: Article.Written, creator: Creator)(using WriteTx): Unit =
+    val article = written.article
+    val filter = article.filter.map(CoverageStored.written)
+    val reasons = CoverageStored.written(article.reasons)
+    val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
+                  SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb,
+                         ${article.updated}
+                  FROM articles WHERE slug = ${article.slug}""".update.written
+    val _ = sql"""UPDATE articles SET title = ${article.title}, kind = ${ArticleRow.word(article.kind)},
+                    body = ${article.body}, summary = ${article.summary}, tags = ${article.tags},
+                    regions = ${article.regions}, period = ${article.period},
+                    coverage_filter = $filter::jsonb, coverage_reasons = $reasons::jsonb,
+                    updated_at = ${article.updated}
+                  WHERE slug = ${article.slug}""".update.written
+
+  private def noted(slug: Slug, change: Critique.Change, at: Article.Time)(using WriteTx): Unit = change match
+    case Critique.Change.Cleared(one, other) =>
+      val _ = sql"""DELETE FROM article_critique_reasons
+                    WHERE slug = $slug AND ((src = $one AND dst = $other) OR (src = $other AND dst = $one))""".update.written
+    case Critique.Change.Stated(src, dst, text, by) =>
+      val _ = sql"DELETE FROM article_critique_reasons WHERE slug = $slug AND src = $dst AND dst = $src".update.written
+      val _ = sql"""INSERT INTO article_critique_reasons (slug, src, dst, reason, set_by, set_at)
+                    VALUES ($slug, $src, $dst, $text, $by, $at)
+                    ON CONFLICT (slug, src, dst) DO UPDATE SET reason = EXCLUDED.reason, set_by = EXCLUDED.set_by,
+                      set_at = EXCLUDED.set_at""".update.written
 
   private def relinked(slug: Slug, links: Set[Article.Link])(using WriteTx): Unit =
     val _ = sql"DELETE FROM article_links WHERE src_slug = $slug".update.written

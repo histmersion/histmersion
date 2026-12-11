@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.Source
 import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb
@@ -53,6 +54,13 @@ final case class ResearchFixture(state: ResearchState):
     Right(())
 
 object ResearchFixture:
+  def catalogued(sources: Vector[Source])(using WriteTx): Either[Problems, Unit] =
+    sources.foreach { source =>
+      val _ = sql"""INSERT INTO sources (citekey, title, creator)
+                    VALUES (${source.citekey}, ${source.title}, '{"kind": "unattributed", "surface": "rest"}'::jsonb)""".update.written
+    }
+    Right(())
+
   def database[A](suite: String)(use: Database => A): A =
     TestDatabase.scratch(suite, collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("research-r1")) { database =>

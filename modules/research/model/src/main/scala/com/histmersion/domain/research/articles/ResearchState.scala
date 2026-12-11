@@ -48,6 +48,25 @@ final case class ResearchState(
       article
     )
 
+  def patched(patched: Article.Patched, creator: Creator): Either[Problems, (ResearchState, Article)] =
+    articles
+      .get(patched.slug)
+      .toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(patched.slug)))
+      .flatMap(current =>
+        Either.cond(
+          current.updated == patched.expected,
+          current,
+          NonEmptyVector.one(Article.Problem.Stale(patched.slug, patched.expected))
+        )
+      )
+      .map { current =>
+        val (rewritten, article) = patched.written.fold((this, current))(written(_, creator))
+        val noted = rewritten
+          .modify(_.critiques)
+          .setTo(Critique.changed(rewritten.critiques, patched.slug, patched.changes))
+        (noted, article)
+      }
+
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Article.Known =
     val selected = slugs.map(canonical) ++ articles.values.filter(article => uids.contains(article.uid)).map(_.slug)
     Article.Known(

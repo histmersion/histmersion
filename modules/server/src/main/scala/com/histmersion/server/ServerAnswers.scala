@@ -384,6 +384,33 @@ object ServerAnswers:
         WireProblem.Case("Unanchored"),
         WireProblem.Text("filter: further searches need a query, topics or tags to belong to")
       )
+    case Article.Problem.Sectionless(section) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Sectionless"),
+        text(s"no article section '${section.shown}'")
+      )
+    case Article.Problem.Unsourced(name) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Unsourced"),
+        text(s"critiqueReasons: '${name.shown}' names no source")
+      )
+    case Article.Problem.OverlongCritique(src, dst, length, most) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("OverlongCritique"),
+        text(s"critiqueReasons.${src.shown}>${dst.shown}: critique reason ${length.shown} is above ${most.shown}")
+      )
+    case Article.Problem.Undisputed(one, other) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Undisputed"),
+        text(
+          s"critiqueReasons: no challenges/refutes/updates/superseded_by edge joins [[${one.shown}]] and " +
+            s"[[${other.shown}]] — a reason is for a recorded disagreement (add the edge first)"
+        )
+      )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
     case Coverage.Problem.Unrecorded(_) =>

@@ -25,6 +25,7 @@ trait ArticleService:
   def versions(slug: Slug): Either[Problems, Vector[Article.Version]]
   def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
+  def patched(patched: Article.Patched, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
 
 object ArticleService:
   def apply(transactor: Transactor, repository: Article.Repository): ArticleService =
@@ -62,6 +63,16 @@ object ArticleService:
           _ <- repository.put(write, creator)
           stored <- repository.load(slug)
           found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+        yield found
+      )
+    def patched(patched: Article.Patched, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      transactor.write(
+        for
+          _ <- repository.patch(patched, creator)
+          stored <- repository.load(patched.slug)
+          found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(patched.slug)))
         yield found
       )
 
@@ -132,3 +143,13 @@ object ArticleService:
         val (written, article) = kept.written(write, creator)
         if state.compareAndSet(kept, written) then article else attempt()
       Right(attempt())
+    def patched(patched: Article.Patched, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      @tailrec
+      def attempt(): Either[Problems, Article] =
+        val kept = state.get()
+        kept.patched(patched, creator) match
+          case Left(problems)            => Left(problems)
+          case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
+      attempt()

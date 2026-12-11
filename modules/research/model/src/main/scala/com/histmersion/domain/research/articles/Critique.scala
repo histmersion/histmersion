@@ -1,14 +1,17 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.citations.{Cited, Edge}
 import domain.library.sources.Source
 import kernel.Newtype
+import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.util.Locale
 import scala.annotation.tailrec
 
 final case class Critique(
@@ -48,7 +51,92 @@ object Critique:
     case Addressed, Reasoned, Open
 
   type Setter = Setter.T
-  object Setter extends Newtype[String, Pure]
+  object Setter extends Newtype[String, Pure]:
+    def person: Setter = Setter("person")
+
+    private[articles] def named(asked: Option[Setter], otherwise: Setter): Setter =
+      asked.map(by => unwrap(by).trim).filter(_.nonEmpty).map(by => carry(by.take(200))).getOrElse(otherwise)
+
+  type Name = Name.T
+  object Name extends Newtype[String, Pure]:
+    private[articles] def citekey(name: Name): Either[Problems, Citekey] =
+      Citekey.lift
+        .parsed(carry(unwrap(name).trim.toLowerCase(Locale.ROOT)))
+        .left
+        .map(_ => NonEmptyVector.one(Article.Problem.Unsourced(name)))
+
+  final case class Asked(src: Name, dst: Name, text: Article.Rationale, by: Option[Setter])
+
+  final case class Named(src: Citekey, dst: Citekey, text: Option[Article.Rationale], by: Option[Setter])
+
+  enum Change derives CanEqual:
+    case Stated(src: Citekey, dst: Citekey, text: Article.Rationale, by: Setter)
+    case Cleared(one: Citekey, other: Citekey)
+
+  def named(asked: Vector[Asked], most: Article.Rationale.Chars): Either[Problems, Vector[Named]] =
+    @tailrec
+    def loop(rest: List[Asked], kept: Vector[Named]): Either[Problems, Vector[Named]] = rest match
+      case Nil         => Right(kept)
+      case one :: tail =>
+        val text = Article.Rationale.collapsed(one.text)
+        val length = Article.Rationale.length(text)
+        if length.exceeds(most) then
+          Left(
+            NonEmptyVector.one(
+              Article.Problem.OverlongCritique(src = one.src, dst = one.dst, length = length, most = most)
+            )
+          )
+        else
+          Name.citekey(one.src).flatMap(src => Name.citekey(one.dst).map((src, _))) match
+            case Left(problems)    => Left(problems)
+            case Right((src, dst)) =>
+              val stated = Option.when(Article.Rationale.stated(text))(text)
+              loop(tail, kept :+ Named(src = src, dst = dst, text = stated, by = one.by))
+    loop(asked.toList, Vector.empty)
+
+  def changes(
+      named: Vector[Named],
+      canonical: Map[Citekey, Citekey],
+      edges: Vector[Cited.Graph.Link],
+      setter: Setter
+  ): Either[Problems, Vector[Change]] =
+    def known(citekey: Citekey): Either[Problems, Citekey] =
+      canonical.get(citekey).toRight(NonEmptyVector.one(Article.Problem.Unsourced(Name.lift.carried(citekey))))
+    def directed(one: Citekey, other: Citekey): Option[(Citekey, Citekey)] =
+      val joined = edges
+        .filter(edge => kinds.contains(edge.kind))
+        .map(edge => (edge.from, edge.to))
+        .filter(pair => pair == (one, other) || pair == (other, one))
+      joined.find(_ == (one, other)).orElse(joined.headOption)
+    @tailrec
+    def loop(rest: List[Named], kept: Vector[Change]): Either[Problems, Vector[Change]] = rest match
+      case Nil         => Right(kept)
+      case one :: tail =>
+        known(one.src).flatMap(src => known(one.dst).map((src, _))) match
+          case Left(problems)    => Left(problems)
+          case Right((src, dst)) =>
+            one.text match
+              case None       => loop(tail, kept :+ Change.Cleared(one = src, other = dst))
+              case Some(text) =>
+                directed(one = src, other = dst) match
+                  case None => Left(NonEmptyVector.one(Article.Problem.Undisputed(one = src, other = dst)))
+                  case Some((critic, criticised)) =>
+                    val by = Setter.named(one.by, setter)
+                    loop(tail, kept :+ Change.Stated(src = critic, dst = criticised, text = text, by = by))
+    loop(named.toList, Vector.empty)
+
+  def changed(reasons: Vector[Reason], slug: Slug, changes: Vector[Change]): Vector[Reason] =
+    @tailrec
+    def loop(rest: List[Change], kept: Vector[Reason]): Vector[Reason] = rest match
+      case Nil                                => kept
+      case Change.Cleared(one, other) :: tail =>
+        loop(tail, kept.filterNot(reason => reason.slug == slug && reason.pairs(one, other)))
+      case Change.Stated(src, dst, text, by) :: tail =>
+        val others = kept.filterNot(reason =>
+          reason.slug == slug && ((reason.src == dst && reason.dst == src) || (reason.src == src && reason.dst == dst))
+        )
+        loop(tail, others :+ Reason(slug = slug, src = src, dst = dst, text = text, by = by))
+    loop(changes.toList, reasons)
 
   final case class Reason(slug: Slug, src: Citekey, dst: Citekey, text: Article.Rationale, by: Setter):
     private[articles] def pairs(one: Citekey, other: Citekey): Boolean =

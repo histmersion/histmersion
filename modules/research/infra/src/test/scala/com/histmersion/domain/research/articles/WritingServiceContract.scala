@@ -11,6 +11,7 @@ import domain.library.Citekey
 import domain.library.formatting.Format
 import domain.library.search.Search
 import util.identity.{Ids, Origin, Record}
+import domain.kernel.paging.Paging
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -18,6 +19,7 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
+import java.util.concurrent.atomic.AtomicBoolean
 
 abstract class WritingServiceContract extends FunSuite:
   import CoverageWorld.walls
@@ -28,10 +30,12 @@ abstract class WritingServiceContract extends FunSuite:
   protected def writing(site: WritingService.Site): WritingService
 
   protected def site(articles: ArticleService): WritingService.Site =
-    val sources = CoverageWorld.coverageSite(articles, Search.Selection.Most(1000), renamed).sources
+    val world = CoverageWorld.coverageSite(articles, Search.Selection.Most(1000), renamed)
+    val sources = world.sources
     WritingService.Site(
       articles = articles,
       sources = sources,
+      citations = world.citations,
       formatting = FormattingService(
         FormattingService.Site(articles, sources, FormattingServiceContract.plain, putAt)
       ),
@@ -225,7 +229,272 @@ abstract class WritingServiceContract extends FunSuite:
       Right(Map(Article.Target("zrdelta2010_survey") -> Article.Rationale("Region-wide.")))
     )
 
+  private def patched(
+      made: WritingService.Site,
+      slug: Slug,
+      asked: Article.Patch.Asked,
+      gate: WritingService.Gate = WritingService.Gate.Lenient
+  ): Either[Problems, Article] =
+    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+    writing(made).patch(slug, asked, gate, manual)
+
+  private def critique(src: Critique.Name, dst: Critique.Name, text: Article.Rationale): Critique.Asked =
+    Critique.Asked(src = src, dst = dst, text = text, by = None)
+
+  private def unchanged(articles: ArticleService, clue: String): Unit =
+    assertEquals(articles.load(walls.slug), Right(Some(walls)), clue)
+    assertEquals(articles.versions(walls.slug), Right(Vector.empty), clue)
+    assertEquals(articles.critiques(walls.slug), Right(Vector.empty), clue)
+
+  test("a patch changes only the named parts, keeps the replaced text as a version and derives the links again"):
+    withServices(stored) { (articles, made) =>
+      val asked = untouched
+        .modify(_.title)
+        .setTo(Some(Article.Title(" Walls ")))
+        .modify(_.append)
+        .setTo(Some(Article.Body("Gates [[zrold1980_kings]].")))
+        .modify(_.section)
+        .setTo(Some(Article.Patch.Section("not used")))
+        .modify(_.reasons)
+        .setTo(Vector(reason(Article.Put.Reason.Name("zrold1980_kings"), Article.Rationale("Renamed."))))
+      val done = patched(made, Slug("zr_old"), asked)
+      val body = Article.Body(
+        "Walls [[zralpha1990_walls]] were challenged [[zrbeta2001_harbour]].\n\nKings [[zrgamma1975_kings]].\n\n" +
+          "Outside [[zreps2020]].\n\n## Not used\n\n- [[zrdelta2010_survey]] — written by hand\n\nGates [[zrold1980_kings]]."
+      )
+      val expected = walls
+        .modify(_.title)
+        .setTo(Article.Title("Walls"))
+        .modify(_.body)
+        .setTo(body)
+        .modify(_.reasons)
+        .setTo(walls.reasons.updated(Article.Target("zrgamma1975_kings"), Article.Rationale("Renamed.")))
+        .modify(_.updated)
+        .setTo(Article.Time.of(putAt))
+      assertEquals(done, Right(expected))
+      assertEquals(articles.load(walls.slug), Right(Some(expected)))
+      assertEquals(
+        articles.versions(walls.slug),
+        Right(
+          Vector(
+            Article.Version(
+              slug = walls.slug,
+              body = walls.body,
+              summary = walls.summary,
+              updated = walls.updated,
+              creator = manual,
+              replaced = Article.Time.of(putAt)
+            )
+          )
+        )
+      )
+      assertEquals(
+        articles.cites(walls.slug),
+        Right(
+          Vector(
+            Article.Target("zralpha1990_walls"),
+            Article.Target("zrbeta2001_harbour"),
+            Article.Target("zrdelta2010_survey"),
+            Article.Target("zrgamma1975_kings")
+          )
+        )
+      )
+    }
+
+  test("a patch of critique reasons alone keeps the article, its versions and its time; an empty reason clears"):
+    withServices(stored) { (articles, made) =>
+      val stated = untouched
+        .modify(_.critiques)
+        .setTo(
+          Vector(
+            critique(
+              Critique.Name("ZRBETA2001_HARBOUR"),
+              Critique.Name("zrold1980_kings"),
+              Article.Rationale(" About\n trade. ")
+            )
+          )
+        )
+        .modify(_.expected)
+        .setTo(Some(walls.updated))
+      assertEquals(patched(made, walls.slug, stated), Right(walls))
+      assertEquals(articles.load(walls.slug), Right(Some(walls)))
+      assertEquals(articles.versions(walls.slug), Right(Vector.empty))
+      assertEquals(
+        articles.critiques(walls.slug),
+        Right(
+          Vector(
+            Critique.Reason(
+              slug = walls.slug,
+              src = Citekey("zrgamma1975_kings"),
+              dst = Citekey("zrbeta2001_harbour"),
+              text = Article.Rationale("About trade."),
+              by = Critique.Setter.person
+            )
+          )
+        )
+      )
+      val cleared = untouched
+        .modify(_.critiques)
+        .setTo(
+          Vector(
+            critique(Critique.Name("zrgamma1975_kings"), Critique.Name("zrbeta2001_harbour"), Article.Rationale(""))
+          )
+        )
+      assertEquals(patched(made, walls.slug, cleared), Right(walls))
+      assertEquals(articles.critiques(walls.slug), Right(Vector.empty))
+    }
+
+  test("each refused patch names its problem and writes nothing: article, version, links and reasons"):
+    val older = Article.Time.of(Clock.fixed(Instant.parse("2000-01-01T00:00:00Z"), ZoneOffset.UTC))
+    val unknown =
+      critique(Critique.Name("zrnone2000_x"), Critique.Name("zrbeta2001_harbour"), Article.Rationale("x"))
+    val undisputed =
+      critique(Critique.Name("zralpha1990_walls"), Critique.Name("zrdelta2010_survey"), Article.Rationale("x"))
+    val retitled = untouched.modify(_.title).setTo(Some(Article.Title("Changed")))
+    val sectioned = retitled
+      .modify(_.append)
+      .setTo(Some(Article.Body("x")))
+      .modify(_.section)
+      .setTo(Some(Article.Patch.Section("No such")))
+    val refusals: Vector[(Slug, Article.Patch.Asked, Problem)] = Vector(
+      (walls.slug, retitled.modify(_.expected).setTo(Some(older)), Article.Problem.Stale(walls.slug, older)),
+      (walls.slug, sectioned, Article.Problem.Sectionless(Article.Patch.Section("No such"))),
+      (Slug("zr_nothing"), retitled, Article.Problem.Missing(Slug("zr_nothing"))),
+      (
+        walls.slug,
+        retitled.modify(_.kind).setTo(Some(Article.Kind.Word("Not A Kind!"))),
+        Article.Problem.Unkind(Article.Kind.Word("Not A Kind!"))
+      ),
+      (
+        walls.slug,
+        retitled.modify(_.critiques).setTo(Vector(unknown)),
+        Article.Problem.Unsourced(Critique.Name("zrnone2000_x"))
+      ),
+      (
+        walls.slug,
+        retitled.modify(_.critiques).setTo(Vector(undisputed)),
+        Article.Problem.Undisputed(one = Citekey("zralpha1990_walls"), other = Citekey("zrdelta2010_survey"))
+      )
+    )
+    withServices(stored) { (articles, made) =>
+      refusals.foreach { (slug, asked, problem) =>
+        assertEquals(patched(made, slug, asked).left.map(_.toVector), Left(Vector(problem)), problem.toString)
+        unchanged(articles, problem.toString)
+      }
+      val broken = retitled.modify(_.append).setTo(Some(Article.Body("Broken [[zr_walls] link.")))
+      assertEquals(
+        patched(made, walls.slug, broken, WritingService.Gate.Strict).left.map(
+          _.toVector.collect { case Format.Refused(errors) => errors.toVector.map(_.field) }
+        ),
+        Left(Vector(Vector(Format.Field.Body)))
+      )
+      unchanged(articles, "strict")
+    }
+
+  test("the current ifUpdatedAt writes; the same token again has moved on"):
+    withServices(stored) { (articles, made) =>
+      val asked = untouched
+        .modify(_.title)
+        .setTo(Some(Article.Title("Walls")))
+        .modify(_.expected)
+        .setTo(
+          Some(walls.updated)
+        )
+      assertEquals(patched(made, walls.slug, asked).map(_.title), Right(Article.Title("Walls")))
+      assertEquals(
+        patched(made, walls.slug, asked).left.map(_.toVector),
+        Left(Vector(Article.Problem.Stale(walls.slug, walls.updated)))
+      )
+      assertEquals(articles.versions(walls.slug).map(_.size), Right(1))
+    }
+
+  private def tagged(tag: Article.Tag): Article.Patch.Asked =
+    untouched.modify(_.tags).setTo(Some(Article.Patch.Tags(add = Vector(tag), remove = Vector.empty, replace = None)))
+
+  test("a rival write between the read and the write: without a token both land; with one, the later is stale"):
+    withServices(stored) { (articles, made) =>
+      val rival = () => patched(made, walls.slug, tagged(Article.Tag("rival")))
+      val racing = made.modify(_.articles).setTo(Racing(articles, rival))
+      assertEquals(
+        patched(racing, walls.slug, tagged(Article.Tag("mine"))).map(_.tags),
+        Right(Vector(Article.Tag("rival"), Article.Tag("mine")))
+      )
+      assertEquals(articles.versions(walls.slug).map(_.size), Right(2))
+    }
+    withServices(stored) { (articles, made) =>
+      val rival = () => patched(made, walls.slug, tagged(Article.Tag("rival")))
+      val racing = made.modify(_.articles).setTo(Racing(articles, rival))
+      val tokened = tagged(Article.Tag("mine")).modify(_.expected).setTo(Some(walls.updated))
+      assertEquals(
+        patched(racing, walls.slug, tokened).left.map(_.toVector),
+        Left(Vector(Article.Problem.Stale(walls.slug, walls.updated)))
+      )
+      assertEquals(articles.load(walls.slug).map(_.map(_.tags)), Right(Some(Vector(Article.Tag("rival")))))
+      assertEquals(articles.versions(walls.slug).map(_.size), Right(1))
+    }
+
+  test("after a rival write the retried patch writes its article and its critique reason together"):
+    withServices(stored) { (articles, made) =>
+      val rival = () => patched(made, walls.slug, tagged(Article.Tag("rival")))
+      val racing = made.modify(_.articles).setTo(Racing(articles, rival))
+      val asked = tagged(Article.Tag("mine"))
+        .modify(_.critiques)
+        .setTo(
+          Vector(
+            critique(Critique.Name("zrgamma1975_kings"), Critique.Name("zrbeta2001_harbour"), Article.Rationale("x"))
+          )
+        )
+      assertEquals(
+        patched(racing, walls.slug, asked).map(_.tags),
+        Right(Vector(Article.Tag("rival"), Article.Tag("mine")))
+      )
+      assertEquals(articles.critiques(walls.slug).map(_.size), Right(1))
+      assertEquals(articles.versions(walls.slug).map(_.size), Right(2))
+    }
+
 object WritingServiceContract:
+  final class Racing(articles: ArticleService, rival: () => Either[Problems, Article]) extends ArticleService:
+    private val raced = AtomicBoolean(false)
+    def load(slug: Slug): Either[Problems, Option[Article]] = articles.load(slug)
+    def canonical(slug: Slug): Either[Problems, Slug] = articles.canonical(slug)
+    def slugs: Either[Problems, Vector[Slug]] = articles.slugs
+    def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = articles.refs(slugs)
+    def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
+      articles.backlinks(target, kind)
+    def cites(slug: Slug): Either[Problems, Vector[Article.Target]] = articles.cites(slug)
+    def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] = articles.critiques(slug)
+    def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = articles.known(slugs, uids)
+    def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
+      articles.unread(read, page)
+    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] = articles.versions(slug)
+    def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] = articles.rewritten(rewrite, creator)
+    def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
+      articles.written(write, creator)
+    def patched(patched: Article.Patched, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      if raced.compareAndSet(false, true) then
+        val _ = rival()
+      articles.patched(patched, creator)
+
+  def untouched: Article.Patch.Asked = Article.Patch.Asked(
+    title = None,
+    summary = None,
+    body = None,
+    append = None,
+    section = None,
+    tags = None,
+    regions = None,
+    period = None,
+    kind = None,
+    expected = None,
+    filter = None,
+    reasons = Vector.empty,
+    critiques = Vector.empty
+  )
+
   def putAt: Clock = Clock.fixed(Instant.parse("2026-12-09T11:00:00.246813Z"), ZoneOffset.UTC)
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-09T08:00:00Z"), Id.Random(high = 6L, low = 6L))

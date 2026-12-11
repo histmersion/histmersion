@@ -6,13 +6,21 @@ import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.citations.{CitationService, Cited}
 import domain.library.sources.SourceService
 import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
+import scala.annotation.tailrec
 
 trait WritingService:
   def put(slug: Slug, asked: Article.Put.Asked, gate: WritingService.Gate, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article]
+  def patch(slug: Slug, asked: Article.Patch.Asked, gate: WritingService.Gate, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, Article]
 
@@ -23,6 +31,7 @@ object WritingService:
   final case class Site(
       articles: ArticleService,
       sources: SourceService,
+      citations: CitationService,
       formatting: FormattingService,
       reasons: Article.Rationale.Chars,
       ids: IdSource,
@@ -38,24 +47,89 @@ object WritingService:
     def put(slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = putting(site, slug, asked, gate, creator)
+    def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
 
   final class InMemory(site: Site) extends WritingService:
     def put(slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = putting(site, slug, asked, gate, creator)
+    def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
 
   private def putting(site: Site, slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, Article] =
     for
       put <- Article.Put.of(asked, site.reasons)
-      _ <- gate match
-        case Gate.Strict  => site.formatting.strict(put.body, put.summary)
-        case Gate.Lenient => Right(())
+      _ <- gated(site, gate, put.body, put.summary)
       current <- site.articles.canonical(slug)
       canonical <- canonical(site, put.named)
       written <- site.articles.written(put.written(current, canonical, site.made(creator)), creator)
     yield written
+
+  private def patching(site: Site, slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article] =
+    @tailrec
+    def attempt(): Either[Problems, Article] =
+      patchedOnce(site, slug, asked, gate, creator) match
+        case Left(problems) if asked.expected.isEmpty && lost(problems) => attempt()
+        case done                                                       => done
+    attempt()
+
+  private def lost(problems: Problems): Boolean =
+    problems.toVector.collectFirst { case Article.Problem.Stale(_, _) => () }.nonEmpty
+
+  private def patchedOnce(site: Site, slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article] =
+    for
+      current <- site.articles.canonical(slug)
+      loaded <- site.articles.load(current)
+      article <- loaded.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(current)))
+      expected <- Article.Patch.precondition(article, asked.expected)
+      patch <- Article.Patch.of(asked, site.reasons)
+      body <- patch.bodyOver(article)
+      canonical <- canonical(site, patch.named(body))
+      merged = patch.over(article, body, canonical)
+      _ <- gated(site, gate, merged.body, merged.summary)
+      edges <- disagreements(site, patch.critiques, canonical)
+      changes <- Critique.changes(patch.critiques, canonical, edges, Critique.Setter.person)
+      at = Article.Time.following(article.updated, site.clock)
+      written = patch.reach match
+        case Article.Patch.Reach.Article =>
+          Some(
+            Article.Written(
+              article = merged.modify(_.updated).setTo(at),
+              links = Article.Link.of(article.slug, body, canonical)
+            )
+          )
+        case Article.Patch.Reach.Critiques => None
+      patched <- site.articles.patched(
+        Article.Patched(slug = article.slug, expected = expected, written = written, changes = changes, at = at),
+        creator
+      )
+    yield patched
+
+  private def gated(
+      site: Site,
+      gate: Gate,
+      body: Article.Body,
+      summary: Option[Article.Summary]
+  ): Either[Problems, Unit] = gate match
+    case Gate.Strict  => site.formatting.strict(body, summary)
+    case Gate.Lenient => Right(())
+
+  private def disagreements(
+      site: Site,
+      critiques: Vector[Critique.Named],
+      canonical: Map[Citekey, Citekey]
+  ): Either[Problems, Vector[Cited.Graph.Link]] =
+    val stated = critiques.filter(_.text.nonEmpty).flatMap(named => Vector(named.src, named.dst)).flatMap(canonical.get)
+    if stated.isEmpty then Right(Vector.empty) else site.citations.disagreeing(stated.toSet)
 
   private def canonical(site: Site, named: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
     if named.isEmpty then Right(Map.empty)
