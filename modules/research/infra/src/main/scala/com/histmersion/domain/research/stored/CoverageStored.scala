@@ -5,6 +5,7 @@ import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.research.articles.Article
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 
 final private[research] case class CoverageStored(
@@ -34,7 +35,7 @@ private[research] object CoverageStored:
     catch case _: JsonReaderException => None
 
   def written(filter: Article.Filter): String =
-    writeToString(
+    val stored = writeToString(
       CoverageStored(
         filter.query,
         filter.topics,
@@ -47,6 +48,16 @@ private[research] object CoverageStored:
         extraQueries = filter.extraQueries
       )
     )
+    readFromString(stored)(using JsonCodec.jsonValueCodec) match
+      case Json.Obj(fields) =>
+        val present = fields.fields.filter {
+          case (_, Json.Null) => false
+          case _              => true
+        }
+        writeToString(Json.Obj(JsonObject(present)))(using
+          JsonCodec.jsonValueCodec
+        )
+      case _ => stored
 
   def written(reasons: Map[Article.Target, Article.Rationale]): String =
     KindlingsJsonValueCodec.writeToString(reasons)

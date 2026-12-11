@@ -35,6 +35,19 @@ final case class ResearchState(
         )
       )
 
+  def written(write: Article.Written, creator: Creator): (ResearchState, Article) =
+    val (article, version) = write.over(articles.get(write.article.slug), creator)
+    (
+      this
+        .modify(_.articles)
+        .setTo(articles.updated(article.slug, article))
+        .modify(_.links)
+        .setTo(links.filterNot(_.from == article.slug) ++ write.links)
+        .modify(_.versions)
+        .setTo(versions ++ version.toVector),
+      article
+    )
+
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Article.Known =
     val selected = slugs.map(canonical) ++ articles.values.filter(article => uids.contains(article.uid)).map(_.slug)
     Article.Known(

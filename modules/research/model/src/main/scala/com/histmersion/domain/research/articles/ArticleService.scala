@@ -24,6 +24,7 @@ trait ArticleService:
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
   def versions(slug: Slug): Either[Problems, Vector[Article.Version]]
   def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
+  def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
 
 object ArticleService:
   def apply(transactor: Transactor, repository: Article.Repository): ArticleService =
@@ -52,6 +53,15 @@ object ArticleService:
           _ <- repository.rewrite(rewrite, creator)
           stored <- repository.load(rewrite.slug)
           found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(rewrite.slug)))
+        yield found
+      )
+    def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
+      val slug = write.article.slug
+      transactor.write(
+        for
+          _ <- repository.put(write, creator)
+          stored <- repository.load(slug)
+          found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
         yield found
       )
 
@@ -115,3 +125,10 @@ object ArticleService:
           case Left(problems)            => Left(problems)
           case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
       attempt()
+    def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
+      @tailrec
+      def attempt(): Article =
+        val kept = state.get()
+        val (written, article) = kept.written(write, creator)
+        if state.compareAndSet(kept, written) then article else attempt()
+      Right(attempt())

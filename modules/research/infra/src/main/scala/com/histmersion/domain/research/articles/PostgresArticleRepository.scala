@@ -7,8 +7,9 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.stored.{ArticleRow, ReadingRow, VersionRow}
+import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, ReadingRow, VersionRow}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
@@ -124,11 +125,46 @@ final class PostgresArticleRepository extends Article.Repository:
                               WHERE slug = ${rewrite.slug} AND updated_at = ${rewrite.expected}""".update.written
         Either.cond(rewritten == 1, (), stale)
       }
-      .map { _ =>
-        val _ = sql"DELETE FROM article_links WHERE src_slug = ${rewrite.slug}".update.written
-        val _ = rewrite.links.toVector.map(link => sql"""INSERT INTO article_links (src_slug, target_kind, target)
-                VALUES (${link.from}, ${ArticleRow.word(link.kind)}, ${link.target})""".update.written)
-      }
+      .map(_ => relinked(rewrite.slug, rewrite.links))
+
+  def put(written: Article.Written, creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    val article = written.article
+    val filter = article.filter.map(CoverageStored.written)
+    val reasons = CoverageStored.written(article.reasons)
+    val created = sql"""INSERT INTO articles (slug, uid, title, kind, body, summary, tags, regions, period,
+                                               coverage_filter, coverage_reasons, creator, origin, created_at,
+                                               updated_at)
+                        VALUES (${article.slug}, ${article.uid}, ${article.title}, ${ArticleRow.word(article.kind)},
+                                ${article.body}, ${article.summary}, ${article.tags}, ${article.regions},
+                                ${article.period}, $filter::jsonb, $reasons::jsonb,
+                                ${StoredCreator.written(article.creator)}::jsonb, ${article.origin}, ${article.created},
+                                ${article.updated})
+                        ON CONFLICT (slug) DO NOTHING""".update.written
+    val replaced =
+      if created == 1 then Right(())
+      else
+        sql"SELECT updated_at FROM articles WHERE slug = ${article.slug} FOR UPDATE"
+          .query[Article.Time]
+          .rows
+          .flatMap(_.headOption.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(article.slug))))
+          .map { _ =>
+            val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
+                          SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb,
+                                 ${article.updated}
+                          FROM articles WHERE slug = ${article.slug}""".update.written
+            val _ = sql"""UPDATE articles SET title = ${article.title}, kind = ${ArticleRow.word(article.kind)},
+                            body = ${article.body}, summary = ${article.summary}, tags = ${article.tags},
+                            regions = ${article.regions}, period = ${article.period},
+                            coverage_filter = $filter::jsonb, coverage_reasons = $reasons::jsonb,
+                            updated_at = ${article.updated}
+                          WHERE slug = ${article.slug}""".update.written
+          }
+    replaced.map(_ => relinked(article.slug, written.links))
+
+  private def relinked(slug: Slug, links: Set[Article.Link])(using WriteTx): Unit =
+    val _ = sql"DELETE FROM article_links WHERE src_slug = $slug".update.written
+    val _ = links.toVector.map(link => sql"""INSERT INTO article_links (src_slug, target_kind, target)
+            VALUES (${link.from}, ${ArticleRow.word(link.kind)}, ${link.target})""".update.written)
 
   private def decoded(rows: Vector[ArticleRow]): Either[Problems, Vector[Article]] =
     ArticleRow.decoded(rows.map(_.article))

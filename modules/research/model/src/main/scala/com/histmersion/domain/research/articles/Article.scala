@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem,
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.search.Filter as SearchFilter
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
@@ -40,6 +41,10 @@ final case class Article(
 object Article:
   type Title = Title.T
   object Title extends Newtype[String, Pure]:
+    def stated(title: Title): Either[Problems, Title] =
+      val text = unwrap(title).trim
+      Either.cond(text.nonEmpty, carry(text), NonEmptyVector.one(Problem.Untitled))
+
     def listed: Ordering[Title] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
 
     private def before(one: String, other: String): Boolean =
@@ -56,10 +61,42 @@ object Article:
     private def slugShaped: Regex = "[a-z0-9][a-z0-9_.-]*".r
     private def listItem: Regex = "([-*+]|\\d+[.)])\\s+.*".r
     private def fence: String = "```"
+    private def generatedStart: String = "<!-- generated from the article's filter: edits here are not kept -->"
+    private def generatedEnd: String = "<!-- end of generated sections -->"
+    private def ledeHeadings: Set[String] = Set("## summary", "## lede", "## abstract")
+    private def emphasis: Vector[String] = Vector("**", "__", "*", "_")
 
     def joined(parts: Vector[Body]): Body = carry(parts.map(unwrap).mkString)
 
     extension (body: Body)
+      def withoutGenerated: Body =
+        val text = unwrap(body)
+        text.indexOf(generatedStart) match
+          case -1    => body
+          case start =>
+            val end = text.indexOf(generatedEnd, start)
+            val tail = if end < 0 then "" else text.substring(end + generatedEnd.length)
+            val kept = if tail.trim.isEmpty then "" else "\n\n" + tail.dropWhile(_.isWhitespace)
+            carry((text.substring(0, start).stripTrailing + kept).trim)
+
+      def lede: Option[Summary] =
+        val lines = unwrap(body).linesIterator.toVector.dropWhile(_.trim.isEmpty)
+        val titled = lines.headOption.exists(_.trim.startsWith("# "))
+        val opened = (if titled then lines.drop(1) else lines).dropWhile(_.trim.isEmpty)
+        val headed = opened.headOption.exists(line => ledeHeadings.contains(line.trim.toLowerCase(Locale.ROOT)))
+        val paragraph = (if headed then opened.drop(1) else opened).dropWhile(_.trim.isEmpty).takeWhile(_.trim.nonEmpty)
+        val text = paragraph.map(_.trim).mkString(" ").trim
+        val plain = emphasis
+          .foldLeft(text)((kept, mark) =>
+            if kept.length > 2 * mark.length && kept.startsWith(mark) && kept.endsWith(mark) then
+              kept.drop(mark.length).dropRight(mark.length)
+            else kept
+          )
+          .trim
+        Option
+          .when(plain.nonEmpty && !plain.startsWith("#") && !plain.startsWith("!"))(carry(plain))
+          .map(Summary.lift.carried(_))
+
       def targets: Vector[Target] =
         link
           .findAllMatchIn(unwrap(body))
@@ -148,13 +185,28 @@ object Article:
       private[articles] def index(line: Line): Int = unwrap(line)
 
   type Summary = Summary.T
-  object Summary extends Newtype[String, Pure]
+  object Summary extends Newtype[String, Pure]:
+    private def standIns: Set[String] =
+      Set("placeholder", "todo", "tbd", "tba", "fixme", "xxx", "summary", "tk", "na", "n a", "none", "wip")
+
+    def stated(summary: Summary): Either[Problems, Option[Summary]] =
+      val text = unwrap(summary).trim
+      val words = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").trim
+      if text.isEmpty then Right(None)
+      else if standIns.contains(words) || words.startsWith("lorem ipsum") then
+        Left(NonEmptyVector.one(Problem.StandIn(summary)))
+      else Right(Some(carry(text)))
 
   type Tag = Tag.T
-  object Tag extends Newtype[String, Pure]
+  object Tag extends Newtype[String, Pure]:
+    def kept(tags: Vector[Tag]): Vector[Tag] =
+      tags.map(tag => carry(unwrap(tag).trim)).filter(unwrap(_).nonEmpty).distinct
+    private[articles] def listed(tags: Vector[Tag]): Vector[Tag] = pieces(tags.map(unwrap)).map(carry)
 
   type Region = Region.T
-  object Region extends Newtype[String, Pure]
+  object Region extends Newtype[String, Pure]:
+    def kept(regions: Vector[Region]): Vector[Region] =
+      regions.map(region => carry(unwrap(region).trim)).filter(unwrap(_).nonEmpty).distinct
 
   type Target = Target.T
   object Target extends Newtype[String, Pure]:
@@ -163,6 +215,16 @@ object Article:
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]:
     private[articles] def stated(rationale: Rationale): Boolean = unwrap(rationale).trim.nonEmpty
+
+    private[articles] def collapsed(rationale: Rationale): Rationale =
+      carry(unwrap(rationale).trim.replaceAll("\\s+", " "))
+
+    private[articles] def length(rationale: Rationale): Chars = Chars.counted(unwrap(rationale).length)
+
+    type Chars = Chars.T
+    object Chars extends Newtype[Int, Pure]:
+      private[articles] def counted(length: Int): Chars = carry(length)
+      extension (chars: Chars) private[articles] def exceeds(most: Chars): Boolean = unwrap(chars) > unwrap(most)
 
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
@@ -177,8 +239,14 @@ object Article:
     object Word extends Newtype[String, Pure]:
       private[articles] def blank(word: Word): Boolean = unwrap(word).trim.isEmpty
       private[articles] def named(kind: Kind): Word = carry(kind.toString.toLowerCase(Locale.ROOT))
+      private[articles] def written(word: Word): Option[Word] =
+        Option(unwrap(word).trim.toLowerCase(Locale.ROOT)).filter(shaped.matches).map(carry)
+      private def shaped: Regex = "[a-z][a-z0-9_-]*".r
 
     def known: Vector[Kind] = Vector(Concept, Myth, Culture, Region, Timeline, Report, Index)
+
+    def written(word: Word): Either[Problems, Kind] =
+      Word.written(word).flatMap(of).toRight(NonEmptyVector.one(Problem.Unkind(word)))
 
     def of(word: Word): Option[Kind] =
       known.find(kind => Word.named(kind) == word).orElse(Option.unless(Word.blank(word))(Other(word)))
@@ -201,19 +269,53 @@ object Article:
 
   object Filter:
     type Query = Query.T
-    object Query extends Newtype[String, Pure]
+    object Query extends Newtype[String, Pure]:
+      private[articles] def trimmed(queries: Vector[Query]): Vector[Query] =
+        queries.map(query => carry(unwrap(query).trim)).filter(unwrap(_).nonEmpty).distinct
 
     type Topic = Topic.T
-    object Topic extends Newtype[String, Pure]
+    object Topic extends Newtype[String, Pure]:
+      private[articles] def cleaned(topics: Vector[Topic]): Vector[Topic] = pieces(topics.map(unwrap)).map(carry)
 
     type Status = Status.T
-    object Status extends Newtype[String, Pure]
+    object Status extends Newtype[String, Pure]:
+      private[articles] def cleaned(statuses: Vector[Status]): Vector[Status] =
+        pieces(statuses.map(unwrap)).map(word => carry(word.toLowerCase(Locale.ROOT))).distinct
+      private[articles] def known(status: Status): Boolean =
+        SearchFilter.StatusWord.status(SearchFilter.StatusWord.lift.carried(status)).nonEmpty
 
     type Place = Place.T
-    object Place extends Newtype[String, Pure]
+    object Place extends Newtype[String, Pure]:
+      private[articles] def cleaned(places: Vector[Place]): Vector[Place] = pieces(places.map(unwrap)).map(carry)
 
     type Author = Author.T
-    object Author extends Newtype[String, Pure]
+    object Author extends Newtype[String, Pure]:
+      private[articles] def cleaned(authors: Vector[Author]): Vector[Author] = pieces(authors.map(unwrap)).map(carry)
+
+    def normalised(filter: Filter): Either[Problems, Option[Filter]] =
+      val status = Status.cleaned(filter.status)
+      val tidy = Filter(
+        query = Query.trimmed(filter.query.toVector).headOption,
+        topics = Topic.cleaned(filter.topics),
+        tags = Tag.listed(filter.tags),
+        status = status,
+        places = Place.cleaned(filter.places),
+        authors = Author.cleaned(filter.authors),
+        from = filter.from,
+        to = filter.to,
+        extraQueries = Query.trimmed(filter.extraQueries)
+      )
+      val anchored = tidy.query.nonEmpty || tidy.topics.nonEmpty || tidy.tags.nonEmpty || tidy.status.nonEmpty ||
+        tidy.places.nonEmpty || tidy.authors.nonEmpty || tidy.from.nonEmpty || tidy.to.nonEmpty
+      val inverted =
+        tidy.from.zip(tidy.to).collect { case (from, to) if from.follows(to) => Problem.Inverted(from, to) }
+      NonEmptyVector.from(status.filterNot(Status.known)).map(Problem.UnknownStatus(_)).orElse(inverted) match
+        case Some(problem)                                   => Left(NonEmptyVector.one(problem))
+        case None if !anchored && tidy.extraQueries.nonEmpty => Left(NonEmptyVector.one(Problem.Unanchored))
+        case None                                            => Right(Option.when(anchored)(tidy))
+
+  private def pieces(values: Vector[String]): Vector[String] =
+    values.flatMap(_.split(",")).map(_.trim).filter(_.nonEmpty).distinct
 
   final case class Ref(slug: Slug, title: Title, summary: Option[Summary])
 
@@ -277,6 +379,133 @@ object Article:
           )
         )
 
+  final case class Put private (
+      title: Title,
+      kind: Kind,
+      body: Body,
+      summary: Option[Summary],
+      tags: Vector[Tag],
+      regions: Vector[Region],
+      period: Option[Period],
+      filter: Option[Filter],
+      reasons: Map[Citekey, Rationale]
+  ):
+    def named: Set[Citekey] = reasons.keySet ++ body.targets.flatMap(_.citekey)
+
+    def written(slug: Slug, canonical: Map[Citekey, Citekey], made: Made): Written =
+      Written(
+        article = Article(
+          slug = slug,
+          uid = made.uid,
+          title = title,
+          kind = kind,
+          body = body,
+          summary = summary,
+          tags = tags,
+          regions = regions,
+          period = period,
+          filter = filter,
+          reasons = reasons.map((citekey, text) => Target.lift.carried(canonical.getOrElse(citekey, citekey)) -> text),
+          creator = made.creator,
+          origin = made.origin,
+          created = Some(made.at),
+          updated = made.at
+        ),
+        links = Link.of(slug, body, canonical)
+      )
+
+  object Put:
+    final case class Asked(
+        title: Title,
+        kind: Kind.Word,
+        body: Body,
+        summary: Option[Summary],
+        tags: Vector[Tag],
+        regions: Vector[Region],
+        start: Option[Year],
+        end: Option[Year],
+        filter: Option[Filter],
+        reasons: Vector[Reason]
+    )
+
+    final case class Reason(name: Reason.Name, text: Rationale)
+
+    object Reason:
+      type Name = Name.T
+      object Name extends Newtype[String, Pure]:
+        private[articles] def citekey(name: Name): Either[Problems, Citekey] =
+          val cleaned = carry(unwrap(name).trim.stripPrefix("[[").stripSuffix("]]").trim.toLowerCase(Locale.ROOT))
+          Citekey.lift.parsed(cleaned).left.map(_ => NonEmptyVector.one(Problem.Unnamed(name)))
+
+    def of(asked: Asked, most: Rationale.Chars): Either[Problems, Put] =
+      for
+        title <- Title.stated(asked.title)
+        kind <- Kind.written(asked.kind)
+        period <- spanned(asked.start, asked.end)
+        stated <- asked.summary.fold[Either[Problems, Option[Summary]]](Right(None))(Summary.stated)
+        filter <- asked.filter.fold[Either[Problems, Option[Filter]]](Right(None))(Filter.normalised)
+        reasons <- explained(asked.reasons, most)
+      yield new Put(
+        title = title,
+        kind = kind,
+        body = asked.body.withoutGenerated,
+        summary = stated.orElse(asked.body.lede),
+        tags = Tag.kept(asked.tags),
+        regions = Region.kept(asked.regions),
+        period = period,
+        filter = filter,
+        reasons = reasons
+      )
+
+    private def spanned(start: Option[Year], end: Option[Year]): Either[Problems, Option[Period]] = (start, end) match
+      case (Some(first), Some(last)) => Period.from(start = first, end = last).map(Some(_))
+      case (None, None)              => Right(None)
+      case _                         => Left(NonEmptyVector.one(Problem.HalfPeriod))
+
+    private def explained(reasons: Vector[Reason], most: Rationale.Chars): Either[Problems, Map[Citekey, Rationale]] =
+      @tailrec
+      def loop(rest: List[Reason], kept: Map[Citekey, Rationale]): Either[Problems, Map[Citekey, Rationale]] =
+        rest match
+          case Nil            => Right(kept)
+          case reason :: tail =>
+            val text = Rationale.collapsed(reason.text)
+            val length = Rationale.length(text)
+            Reason.Name.citekey(reason.name) match
+              case Left(problems)                         => Left(problems)
+              case Right(citekey) if length.exceeds(most) =>
+                Left(NonEmptyVector.one(Problem.Overlong(citekey, length = length, most = most)))
+              case Right(citekey) if Rationale.stated(text) => loop(tail, kept.updated(citekey, text))
+              case Right(citekey)                           => loop(tail, kept - citekey)
+      loop(reasons.toList, Map.empty)
+
+  final case class Made(uid: Id[Record], origin: Id[Origin], creator: Creator, at: Time)
+
+  final case class Written(article: Article, links: Set[Link]):
+    def over(stored: Option[Article], creator: Creator): (Article, Option[Version]) = stored match
+      case None           => (article, None)
+      case Some(replaced) =>
+        (
+          article
+            .modify(_.uid)
+            .setTo(replaced.uid)
+            .modify(_.origin)
+            .setTo(replaced.origin)
+            .modify(_.creator)
+            .setTo(replaced.creator)
+            .modify(_.created)
+            .setTo(replaced.created),
+          Some(
+            Version(
+              slug = replaced.slug,
+              body = replaced.body,
+              summary = replaced.summary,
+              updated = replaced.updated,
+              creator = creator,
+              replaced = article.updated
+            )
+          )
+        )
+
   final case class Backlink(slug: Slug, title: Title)
 
   final case class Cited(target: Target, source: Option[Source])
@@ -299,10 +528,21 @@ object Article:
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(slug: Slug)
     case Stale(slug: Slug, expected: Time)
+    case Untitled
+    case Unkind(word: Kind.Word)
+    case HalfPeriod
+    case StandIn(summary: Summary)
+    case Unnamed(name: Put.Reason.Name)
+    case Overlong(citekey: Citekey, length: Rationale.Chars, most: Rationale.Chars)
+    case UnknownStatus(statuses: NonEmptyVector[Filter.Status])
+    case Inverted(from: Year, to: Year)
+    case Unanchored
 
     def outcome: Outcome = this match
-      case Missing(_)  => Outcome.NotFound
-      case Stale(_, _) => Outcome.Conflict
+      case Missing(_)                                                         => Outcome.NotFound
+      case Stale(_, _)                                                        => Outcome.Conflict
+      case Untitled | Unkind(_) | HalfPeriod | StandIn(_) | Unnamed(_)        => Outcome.Usage
+      case Overlong(_, _, _) | UnknownStatus(_) | Inverted(_, _) | Unanchored => Outcome.Usage
 
   private[articles] trait Repository:
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]
@@ -316,3 +556,4 @@ object Article:
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]
     def versions(slug: Slug)(using ReadTx): Either[Problems, Vector[Version]]
     def rewrite(rewrite: Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit]
+    def put(written: Written, creator: Creator)(using WriteTx): Either[Problems, Unit]
