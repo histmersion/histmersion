@@ -321,3 +321,37 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 0 ignored. `server/testOnly *`: 47 suites, 583 tests, 0 failed, 1 ignored (`RealConverterDbSuite`, which needs the
 real converter), `ResearchOracleReplaySuite` 437 passing. `scripts/enforcement/format-check.sh` passed. No answer
 file, checkpoint or capture changed.
+
+## R12: article formatting lint and repair (implemented; its put/patch answers belong to R6/R7)
+
+Branch `m5-r12` (2026-12-11), stacked on `m5-r4`. The rules are M4 W4's `library.formatting.Format`, unchanged.
+
+| item | implementation | proof |
+|---|---|---|
+| article context, page-equivalent resolution | `FormattingService.issues`: the body checked as `Purpose.Article`, the summary as master's "other" text (`Purpose.Source`); every `[[name]]` and citekey-shaped token looked up once: a source through `SourceService.linked` (citekey, former citekey, unique short form), an article through `ArticleService.known` (slug or old slug); the sources are also the bare-citekey set | `FormattingServiceContract` (escaped link, short form, article, old slug, unresolved in body and summary), on `InMemoryFormattingServiceSuite` and `PostgresFormattingServiceSuite` (7 cases each) |
+| full-view `formatting` field | `FormattingControllers.shown(article)` for R2's full GET | `ResearchOracleReplaySuite` "notYet R2/R6": the `formatting` of master's `GET zr_walls` (full, brief, `ZR_WALLS`), `zr_harbour`, `zr_index` (unresolved `[[zr_missing]]` in body and summary), `put messy` and lint.txt's four puts (escaped, dangling, markdown problems) equal next's on their checkpoints |
+| strict write gate | `FormattingService.strict(body, summary)`: `Format.Refused` with every error, warnings through | contract case (an error in the summary); `ArticleFormattingSuite`: `<div> never closed` in body and summary words as master's `put refused: strict` sentence (`FormatWording.refused`). R6/R7 call it; 807/4525 stay theirs |
+| guarded repair | `FormattingService.repaired`: `Format.Text.fixed` on body (article) and summary (other), then `ArticleService.rewritten` (`Article.Rewrite`): the row locked, `updated_at` compared with the one read, the replaced body/summary saved in `article_versions` (creator, the write time), body/summary/`updated_at` written, `article_links` derived again (`Article.Link.of`: a source by citekey or former citekey, any other name an article, no self link; master's `linkRows`), all in one transaction; the lint re-run on the stored result | contract: version and links after a repair, repeat repair writes nothing, no safe repair writes nothing, a concurrent edit wins (`Article.Problem.Stale`, 409) and the refused repair leaves no version, missing article; `ArticleBodySuite` (`Article.Link.of`) |
+| operations | `article_lint` (`GET /api/articles/{slug}/lint`, `research.read`) and `article_lint_fix` (`POST …/lint/fix`, new `research.write`), REST and CLI (`article lint <slug>`, `article lint fix <slug>`), no MCP tool (as `lint_source`); old slugs followed; `FormatReport` and its Markdown are the library's | `ArticleFormattingSuite`: master's three answers over the in-memory composition, 403 for a reader and for `research.read` without `research.write` (nothing written), 404 Missing, 400 Malformed |
+
+Oracle (`articles.txt`): `lint messy` (5442), `lint/fix messy` (5461) and `lint messy after` (5471) are `same`: the
+generic replay restores master's checkpoint and compares whole answers; `lint/fix messy` is next's own POST on the
+state before it. The separate "R12" replay test runs the repair on that state and compares every research table
+with master's state after it (articles with every column but zr_messy's `updated_at`; versions by slug, body,
+summary and replaced `updated_at`; links; aliases; critique reasons), then the lint after and a second fix (no
+change). `lint unknown` (5480) is `intended` (404 equal; next's `Error{outcome, problems}`, the §6 wire-Error line).
+Two row differences are named, not hidden: the version's `creator` is `manual` with the surface unrecorded where
+master wrote `unattributed`/`rest` (migration.md §6 line "a put or patch without `createdBy`", open for M9), and the
+version's `origin` is the restoring instance (asserted equal to `instance.id`), as master's was its own.
+
+Ledger: 9 `same`, 6 `intended`, 412 `notYet`. Still `notYet` and owned elsewhere: `put messy` (5387, R6), the
+strict refusals `put refused: strict` (807, R6) and `patch … refused: strict` (4525, R7), whose gate R12 supplies.
+The CLI differs from master's `article lint [--fix] <slug>` (two generated commands, as the library's `lint_source`
+and `fix_source_format`); `docs/user-guide/reference/cli.md` is generated and still shows master's line, for R17's
+CLI audit.
+
+Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified`, `library-surface`, `library-wire`, `domain-kernel`, `operations`, `wire-kernel` and `architecture`
+`testOnly *`: 61 suites, 329 tests, 0 failed, 0 ignored. `server/testOnly *`: 48 suites, 589 tests, 0 failed,
+1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 439 passing. `scripts/enforcement/format-check.sh`
+passed. No answer file, checkpoint or capture changed.

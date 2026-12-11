@@ -8,13 +8,16 @@ import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRe
 import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
+import com.histmersion.domain.library.formatting.MarkdownParser
 import com.histmersion.domain.research.articles.{
   ArticleService,
   CritiqueControllers,
   CritiqueService,
+  FormattingControllers,
+  FormattingService,
   PostgresArticleRepository
 }
-import com.histmersion.server.views.{ArticleMentioning, ArticleTitles}
+import com.histmersion.server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.runtime.Scope
@@ -68,6 +71,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
   final private case class Reads(articles: ArticleService, sources: SourceService, citations: CitationService):
     def critiques: CritiqueControllers =
       CritiqueControllers(articles, CritiqueService(CritiqueService.Site(articles, sources, citations)))
+    def formatting: FormattingControllers =
+      FormattingControllers(
+        articles,
+        FormattingService(FormattingService.Site(articles, sources, MarkdownParser.tables, TestComposition.clock)),
+        ArticleFormatWording()
+      )
 
   private def reads(database: Database): Reads =
     val library = LibraryOracleServer.settings
@@ -388,6 +397,109 @@ final class ResearchOracleReplaySuite extends FunSuite:
         assertNoDiff(
           OracleAnswer.laidOut(OracleAnswer.sorted(listed)),
           OracleAnswer.laidOut(OracleAnswer.sorted(critiques)),
+          heading
+        )
+      }
+    }
+
+  private def lines(connection: Connection, query: String): Vector[String] =
+    val statement = connection.createStatement()
+    try
+      val result = statement.executeQuery(query)
+      Iterator.continually(result.next()).takeWhile(identity).map(_ => result.getString(1)).toVector
+    finally statement.close()
+
+  private def researchRows(connection: Connection): Vector[Vector[String]] =
+    Vector(
+      """SELECT ROW(slug, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
+                    creator, uid, origin, created_at,
+                    CASE WHEN slug = 'zr_messy' THEN NULL ELSE updated_at END)::text
+         FROM public.articles ORDER BY slug COLLATE "C"""",
+      """SELECT ROW(slug, body, summary, updated_at, CASE WHEN slug = 'zr_messy' THEN NULL ELSE origin END)::text
+         FROM public.article_versions
+         ORDER BY slug COLLATE "C", updated_at, id""",
+      """SELECT ROW(src_slug, target_kind, target)::text FROM public.article_links
+         ORDER BY src_slug COLLATE "C", target_kind COLLATE "C", target COLLATE "C"""",
+      """SELECT ROW(alias, slug)::text FROM public.article_aliases ORDER BY alias COLLATE "C"""",
+      """SELECT ROW(slug, src, dst, reason, set_by)::text FROM public.article_critique_reasons
+         ORDER BY slug COLLATE "C", src COLLATE "C", dst COLLATE "C""""
+    ).map(lines(connection, _))
+
+  test("R12: next's own repair of zr_messy, on master's state before it, leaves master's research rows after it"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    val fixing = entry(file = "articles", heading = "== lint/fix messy")
+    val after = entry(file = "articles", heading = "== lint messy after")
+    withServer("repair") { (connection, port, client) =>
+      restore(connection, ResearchOracle.captured(after, captures).getOrElse(fail("no after checkpoint")), selected)
+      val master = researchRows(connection)
+      val creator = "SELECT creator::text FROM public.article_versions WHERE slug = 'zr_messy'"
+      assertEquals(lines(connection, creator), Vector("""{"kind": "unattributed", "surface": "rest"}"""))
+      restore(connection, ResearchOracle.captured(fixing, captures).getOrElse(fail("no fix checkpoint")), selected)
+      val unrepaired = researchRows(connection)
+      val (status, body, _) = request(client, port, "POST", "/api/articles/zr_messy/lint/fix", "")
+      assertNoDiff(answers.of(status, body), fixing.block.body)
+      assertEquals(researchRows(connection), master)
+      assertNotEquals(unrepaired, master)
+      assertEquals(lines(connection, creator).map(_.contains("\"manual\"")), Vector(true))
+      assertEquals(
+        lines(
+          connection,
+          """SELECT (origin = (SELECT id FROM public.instance LIMIT 1))::text FROM public.article_versions
+             WHERE slug = 'zr_messy'"""
+        ),
+        Vector("true")
+      )
+      val (afterStatus, afterBody, _) = request(client, port, "GET", "/api/articles/zr_messy/lint", "")
+      assertNoDiff(answers.of(afterStatus, afterBody), after.block.body)
+      val (againStatus, againBody, _) = request(client, port, "POST", "/api/articles/zr_messy/lint/fix", "")
+      assertNoDiff(answers.of(againStatus, againBody), after.block.body)
+      assertEquals(researchRows(connection), master)
+    }
+
+  test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
+    val captures = checkedCaptures
+    val cases = Vector(
+      ("articles", "== GET /api/articles/zr_walls", "== GET /api/articles/zr_walls", WireSlug("zr_walls")),
+      (
+        "articles",
+        "== GET /api/articles/zr_walls?brief=true",
+        "== GET /api/articles/zr_walls?brief=true",
+        WireSlug("zr_walls")
+      ),
+      ("articles", "== GET /api/articles/zr_harbour", "== GET /api/articles/zr_harbour", WireSlug("zr_harbour")),
+      ("articles", "== GET /api/articles/zr_index", "== GET /api/articles/zr_index", WireSlug("zr_index")),
+      ("articles", "== GET /api/articles/ZR_WALLS", "== GET /api/articles/ZR_WALLS", WireSlug("ZR_WALLS")),
+      ("articles", "== put messy (formatting to repair)", "== lint messy", WireSlug("zr_messy")),
+      ("lint", "== put filler", "== lint dangling-article-links", WireSlug("zr_filler")),
+      (
+        "lint",
+        "== put escaped (escaped links, a dangling one)",
+        "== lint dangling-article-links",
+        WireSlug("zr_escaped")
+      ),
+      (
+        "lint",
+        "== put unpaired (cites alpha without its critic beta)",
+        "== lint dangling-article-links",
+        WireSlug("zr_unpaired")
+      ),
+      ("lint", "== put format (markdown problems)", "== lint dangling-article-links", WireSlug("zr_format"))
+    )
+    withReads("formatting") { (connection, reads) =>
+      cases.foreach { (file, heading, read, slug) =>
+        val step = entry(file, heading)
+        val at =
+          ResearchOracle.captured(entry(file = file, heading = read), captures).getOrElse(fail(s"no checkpoint $read"))
+        restore(connection, at, tables(captures))
+        val found = reads.formatting.lint(slug).getOrElse(fail(heading))
+        val issues = Json.Arr(
+          found.issues.map(issue => readFromString(writeToString(issue))(using JsonCodec.jsonValueCodec))
+        )
+        assertNoDiff(
+          OracleAnswer.laidOut(OracleAnswer.sorted(issues)),
+          OracleAnswer.laidOut(OracleAnswer.sorted(field(answered(step), "formatting"))),
           heading
         )
       }

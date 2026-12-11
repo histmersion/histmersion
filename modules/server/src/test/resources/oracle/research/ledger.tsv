@@ -102,10 +102,10 @@ articles	5347	== check a new article's draft	step	R11	R1+R4+M4-W4	notYet	POST	/a
 articles	5360	== check an unknown article's edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_new/check	before named request
 articles	5375	== tool check_edits	step	R11	R1+R4+M4-W4	notYet	POST	/mcp	before named request
 articles	5387	== put messy (formatting to repair)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	5442	== lint messy	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_messy/lint	before named request
-articles	5461	== lint/fix messy	step	R12	R6+R7+M4-W4	notYet			scenario prerequisite
-articles	5471	== lint messy after	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_messy/lint	before named request
-articles	5480	== lint unknown	step	R12	R6+R7+M4-W4	notYet	GET	/api/articles/zr_nothing/lint	before named request
+articles	5442	== lint messy	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
+articles	5461	== lint/fix messy	step	R12	R12-FormattingService+R12-guarded-rewrite+M4-W4-Format+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_messy/lint/fix	before named request
+articles	5471	== lint messy after	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
+articles	5480	== lint unknown	step	R12	R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/lint	before named request
 articles	5495	== export zr_walls	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_walls/export	before named request
 articles	5543	== export zr_index	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_index/export	before named request
 articles	5560	== export zr_nothing	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_nothing/export	before named request
