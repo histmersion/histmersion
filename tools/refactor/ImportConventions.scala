@@ -2,11 +2,13 @@
 //> using dep ch.epfl.scala:scalafix-core_2.13:0.14.9
 //> using dep org.scalameta:scalameta_2.13:4.17.4
 
+import scala.meta.*
+import scalafix.v1.*
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 
-import scala.meta.*
-import scalafix.v1.*
+import scala.annotation.tailrec
 
 class ImportConventions extends SyntacticRule("ImportConventions"):
   override def fix(implicit doc: SyntacticDocument): Patch =
@@ -38,7 +40,7 @@ object ImportConventions:
     if reference.take(2) == List("com", "histmersion") then reference.drop(2) else reference
 
   private def block(stats: List[Stat]): List[List[Import]] =
-    @annotation.tailrec def loop(rest: List[Stat], current: List[Import], found: List[List[Import]]): List[List[Import]] =
+    @tailrec def loop(rest: List[Stat], current: List[Import], found: List[List[Import]]): List[List[Import]] =
       rest match
         case (statement: Import) :: tail => loop(tail, statement :: current, found)
         case _ :: tail if current.nonEmpty => loop(tail, Nil, current.reverse :: found)
@@ -62,16 +64,19 @@ object ImportConventions:
           else original.patch(offset, after.mkString("."), importer.ref.pos.end - importer.ref.pos.start)
         Declaration(importer, "import " + changed, after)
       }
-      val aliases = declarations.foldLeft(Map.empty[String, List[String]]) { (known, declaration) =>
-        val reference = declaration.reference match
-          case head :: tail => known.get(head).fold(declaration.reference)(_ ++ tail)
-          case Nil => Nil
-        declaration.importer.importees.foldLeft(known) {
-          case (all, Importee.Name(name)) => all.updated(name.value, reference :+ name.value)
-          case (all, Importee.Rename(name, rename)) => all.updated(rename.value, reference :+ name.value)
-          case (all, _) => all
-        }
-      }
+      @tailrec def names(remaining: List[Importee], reference: List[String], known: Map[String, List[String]]): Map[String, List[String]] = remaining match
+        case Importee.Name(name) :: tail => names(tail, reference, known.updated(name.value, reference :+ name.value))
+        case Importee.Rename(name, rename) :: tail => names(tail, reference, known.updated(rename.value, reference :+ name.value))
+        case _ :: tail => names(tail, reference, known)
+        case Nil => known
+      @tailrec def providers(remaining: List[Declaration], known: Map[String, List[String]]): Map[String, List[String]] = remaining match
+        case declaration :: tail =>
+          val reference = declaration.reference match
+            case head :: rest => known.get(head).fold(declaration.reference)(_ ++ rest)
+            case Nil => Nil
+          providers(tail, names(declaration.importer.importees, reference, known))
+        case Nil => known
+      val aliases = providers(declarations, Map.empty)
       def resolved(declaration: Declaration): List[String] = declaration.reference match
         case head :: tail => aliases.get(head).fold(declaration.reference)(_ ++ tail)
         case Nil => Nil
@@ -103,10 +108,11 @@ object ImportConventions:
         changed += 1
         if check then println(s"${path.toString}: import convention mismatch")
         else
-          val after = changes.sortBy(_.start).reverse.foldLeft(before) { (text, edit) =>
-            text.patch(edit.start, edit.text, edit.end - edit.start)
+          val after = new java.lang.StringBuilder(before)
+          changes.sortBy(_.start).reverse.foreach { edit =>
+            val _ = after.replace(edit.start, edit.end, edit.text)
           }
-          val _ = Files.writeString(path, after, UTF_8)
+          val _ = Files.writeString(path, after.toString, UTF_8)
     }
     println(s"${paths.length} files inspected; $changed require import changes")
     if check && changed != 0 then sys.exit(1)
