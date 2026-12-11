@@ -22,8 +22,8 @@ them appear and fade.
 </figure>
 
 ```bash
-histmersion events search "siege" --from -1300 --to -1100
-histmersion events search --kind eruption --place-id <place-id>
+histmersion events --text siege --from -1300 --to -1100
+histmersion events --kind eruption --place-id <place-id>
 histmersion events show <event-id>
 ```
 
