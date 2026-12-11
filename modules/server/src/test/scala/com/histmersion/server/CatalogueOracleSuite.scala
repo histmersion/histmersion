@@ -629,6 +629,7 @@ final class CatalogueOracleSuite extends FunSuite:
               batch = GazetteerService.BatchSize(1000)
             )
           )
+        val passageSource = PostgresPassageSource(PostgresSourceRepository(), TestComposition.clock)
         val composition =
           TestComposition(reference, Vector(loopback), TestComposition.owner)
             .composition(
@@ -639,7 +640,8 @@ final class CatalogueOracleSuite extends FunSuite:
               gazetteer,
               TestComposition.gazetteerFiles,
               TestComposition.gazetteerLimits,
-              TestComposition.gazetteerSettings
+              TestComposition.gazetteerSettings,
+              attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource)
             )
         def drainJobs(): Unit =
           val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
@@ -650,6 +652,7 @@ final class CatalogueOracleSuite extends FunSuite:
         val backend = DefaultSyncBackend()
         try
           var lastAnswer = ""
+          var renamedAnswer = ""
           CatalogueOracle.plan
             .collect { case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step }
             .foreach { step =>
@@ -659,11 +662,11 @@ final class CatalogueOracleSuite extends FunSuite:
                 else requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
               val effectivePath =
                 if step.header == "attestation patch" then
-                  val id = parsed(lastAnswer).asObject
+                  val id = parsed(renamedAnswer).asObject
                     .flatMap(_("id"))
                     .flatMap(_.asNumber)
-                    .map(_.toLong)
-                    .getOrElse(fail(s"no attestation id in $lastAnswer"))
+                    .flatMap(_.toLong)
+                    .getOrElse(fail(s"no attestation id in $renamedAnswer"))
                   s"/api/attestations/${id.toString}"
                 else path
               val target =
@@ -697,6 +700,7 @@ final class CatalogueOracleSuite extends FunSuite:
                     .send(backend)
               val actual = answer.body.fold(identity, identity)
               lastAnswer = actual
+              if step.header == "attestation renamed place" then renamedAnswer = actual
               val expectedStatus = step.body.takeWhile(_ != ' ')
               assertEquals(answer.code.code, expectedStatus.toInt, s"${step.header} answered $actual")
               val expectedBody = step.body.drop(expectedStatus.length).trim
