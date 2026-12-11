@@ -108,7 +108,18 @@ object CatalogueOracle:
   def plan: Vector[(Step, Verdict)] =
     val periods = steps("periods").map(_ -> Verdict.Same)
     val places = steps("places").map(_ -> Verdict.Same)
-    val events = reads(file = "events", back = "S8")
+    val events = steps("events").map { step =>
+      val verdict =
+        if step.header.startsWith("GET ") || step.header.startsWith("tool ") then
+          if step.header.contains("status=open") || step.header.contains("\"status\":\"open\"") then
+            Verdict.Intended(
+              "the refusal's wire shape differs: master's 400 carries {code, problems: [{case, data, group, text}]} and the tool " +
+                "renders the message in italics; next's Error is {outcome, problems: [{group, case, text}]} and the tool renders it plain"
+            )
+          else Verdict.Same
+        else Verdict.Written(back = "S9+S10")
+      step -> verdict
+    }
     val evidence = reads(file = "evidence", back = "S9+S10")
     val passages = reads(file = "passages", back = "S10")
     val map = steps("map").map { step =>

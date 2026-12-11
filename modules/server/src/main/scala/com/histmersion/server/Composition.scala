@@ -3,6 +3,7 @@ package server
 
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
+import api.catalogue.events.EventsOperations
 import api.catalogue.gazetteer.GazetteerOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
@@ -25,6 +26,7 @@ import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import config.catalogue.EventsConfig
 import config.library.OcrConfig
 import config.library.{
   AcquirePolicyConfig,
@@ -42,10 +44,11 @@ import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.catalogue.data.CatalogueData
+import domain.catalogue.events.{Event, EventsControllers, EventService, EventsHandlers}
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
-import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
+import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.catalogue.places.refinement.Service
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
@@ -200,6 +203,9 @@ final class Composition(
     val places: PlaceService,
     val siteTypes: Service,
     val placesLimits: PlacesControllers.Limits,
+    val placeScope: PlaceScopeService,
+    val events: EventService,
+    val eventsLimits: EventsControllers.Limits,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
@@ -346,6 +352,7 @@ final class Composition(
       registry.commands[PersonalOperations](PersonalOperations) ++
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
+      registry.commands[EventsOperations](EventsOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
@@ -368,6 +375,7 @@ final class Composition(
     InstanceOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
+      EventsOperations.requirements ++
       GazetteerOperations.requirements ++
       EventCataloguesOperations.requirements ++
       JobsOperations.requirements ++
@@ -462,6 +470,8 @@ final class Composition(
   lazy val refinement: RefineSites =
     new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
+  lazy val eventsControllers: EventsControllers = EventsControllers(events, placeScope, eventsLimits)
+  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventsControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
@@ -599,6 +609,7 @@ final class Composition(
       registry.documented[PersonalOperations](PersonalOperations) ++
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
+      registry.documented[EventsOperations](EventsOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
@@ -627,6 +638,7 @@ final class Composition(
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
+      registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
@@ -654,6 +666,7 @@ final class Composition(
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
+      registry.tools[EventsOperations](EventsOperations, Tool.Rendering.of(EventsOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry
         .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++
@@ -690,6 +703,17 @@ object Composition:
     def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
       import sttp.tapir.server.model.EndpointExtensions.*
       endpoint.maxRequestBodyLength(unwrap(limit))
+
+  def catalogueInfos(conf: EventsConfig): Vector[Event.CatalogueInfo] =
+    conf.catalogues.map(c =>
+      Event.CatalogueInfo(
+        id = Event.CatalogueInfo.Id.lift.carried(c.id),
+        title = Event.CatalogueInfo.Title.lift.carried(c.title),
+        licence = Event.CatalogueInfo.Licence.lift.carried(c.licence),
+        citation = Event.CatalogueInfo.Citation.lift.carried(c.citation),
+        home = Event.CatalogueInfo.Home.lift.carried(c.home)
+      )
+    )
 
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
