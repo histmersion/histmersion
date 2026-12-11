@@ -15,6 +15,9 @@ description: Use when writing SQL or a Magnum query in Histmersion.
 - **Geometry and arrays:** geometry crosses as WKT text. `text[]` columns are real arrays (`$list::text[]`), never
   joined strings.
 - **Queries:**
-  - `ORDER BY` ends with a unique key.
+  - Every query that returns rows is sorted: `ORDER BY` is a total order ending with a unique key.
+  - The order is exactly the one the `InMemory` twin gives by sorting the fetched rows: pick the collation and
+    expressions so Postgres sorts as the twin's Scala ordering, and rely on that order (caps, pages, "first n").
+    A contract case on both twins uses values where collations differ (case, accents, punctuation, non-BMP).
   - One fragment per projection.
   - No vocabulary literals.
