@@ -24,3 +24,8 @@ final class RateGate(clock: Clock, gap: Duration):
     lock.lock()
     try changed.signalAll()
     finally lock.unlock()
+
+  def completed(): Unit =
+    lock.lock()
+    try next.set(next.get().max(clock.millis() + gap.toMillis))
+    finally lock.unlock()

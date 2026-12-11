@@ -14,7 +14,7 @@ final class BasemapConfigSuite extends FunSuite:
 
   private val all =
     s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16,
-      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900,
+      |fetch-hosts = "build.protomaps.com, download.mapterhorn.com", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900, retries = 4,
       |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
@@ -84,9 +84,14 @@ final class BasemapConfigSuite extends FunSuite:
       )
     )
 
+  test("retry counts and extraction pacing remain independently configured"):
+    assertEquals(read(all).map(_.retries), Right(BasemapConfig.Retries(4)))
+    assertEquals(read(all.replace("retries = 4", "retries = 0")).map(_.retries), Right(BasemapConfig.Retries(0)))
+    assertEquals(read(all).map(_.requestGapMs), Right(BasemapConfig.RequestGapMs(250L)))
+
   test("a missing layer is refused under the basemap block"):
     val refused = read(
-      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900,
+      s"""dir = "", bbox = "world", tile-cache-seconds = 86400, map-max-zoom = 16, fetch-hosts = "", max-request-mb = 64, min-free-gb = 5, request-gap-ms = 250, timeout-seconds = 900, retries = 4,
         |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" }""".stripMargin
     )
     refused match

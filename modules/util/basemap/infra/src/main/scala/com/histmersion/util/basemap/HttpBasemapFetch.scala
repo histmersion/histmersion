@@ -1,6 +1,8 @@
 package com.histmersion.util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.Newtype
+import io.github.iltotore.iron.constraint.any.Pure
 import com.histmersion.kernel.boundary.raster.{PmTilesLayout, Raster}
 import com.histmersion.util.http.{Address, Client, Header, Http, Request, Response, Status, Url}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -15,7 +17,7 @@ import hearth.kindlings.optics.syntax.*
 import scala.util.Try
 import java.security.MessageDigest
 import java.nio.charset.StandardCharsets
-import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import com.histmersion.util.storage.{Content, Files, Key}
 import com.histmersion.util.runtime.RateGate
 import java.time.{Clock, Duration, Instant}
@@ -30,10 +32,15 @@ final class HttpBasemapFetch(
     clock: Clock,
     block: PmTiles.ByteCount,
     minimumFree: BasemapStore.Bytes = BasemapStore.Bytes(0L),
-    timeout: Option[Client.Seconds] = None
+    timeout: Option[Client.Seconds] = None,
+    retries: BasemapRetry.Retries = BasemapRetry.Retries(0),
+    gap: HttpBasemapFetch.Gap = HttpBasemapFetch.Gap(0L),
+    pause: HttpBasemapFetch.Wait = HttpBasemapFetch.Wait.thread
 ) extends Basemap.Fetch,
       SharedCapability:
   final private case class Cached(bytes: Long, order: Long)
+  private enum GapFrom derives CanEqual:
+    case Start, Completion
   final private case class Remote(
       source: BasemapService.LayerSource,
       requested: Url,
@@ -54,6 +61,34 @@ final class HttpBasemapFetch(
     val offlineUntil = AtomicLong(0L)
 
   private val demands = ConcurrentHashMap[Basemap.Layer, DemandState]()
+  private val extractionGate = RateGate(clock, Duration.ofMillis(HttpBasemapFetch.Gap.rawOf(gap)))
+
+  private def retried[A](
+      source: BasemapService.LayerSource,
+      cancellation: Basemap.Cancellation^,
+      received: AtomicReference[Option[Response]],
+      consumed: AtomicBoolean
+  )(send: => Either[Problems, A]): Either[Problems, A] =
+    def once(): Either[Problems, A] =
+      received.set(None)
+      if cancellation.state == Basemap.Cancellation.State.Cancelled then
+        Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+      else send
+    def delay(result: Either[Problems, A], attempt: BasemapRetry.Attempt): Option[Duration] =
+      if consumed.get() then None
+      else
+        received.get() match
+          case Some(head) => BasemapRetry.response(head, attempt, retries, clock.instant())
+          case None       => result.left.toOption.flatMap(BasemapRetry.network(_, attempt, retries))
+    var attempt = BasemapRetry.Attempt(0)
+    var result = once()
+    var pending = delay(result, attempt)
+    while pending.nonEmpty do
+      pending.foreach(pause.sleep)
+      attempt = BasemapRetry.Attempt.next(attempt)
+      result = once()
+      pending = delay(result, attempt)
+    result
 
   private def room(store: BasemapStore^, required: Vector[BasemapStore.Bytes]): Either[Problems, Unit] =
     val need = required.iterator.map(bytes => BigInt(BasemapStore.Bytes.rawOf(bytes))).sum
@@ -326,8 +361,7 @@ final class HttpBasemapFetch(
       val url = SeaFloorTiles.Tile(zoom, x, y).url(source.url)
       state.requests.acquire()
       try
-        state.gate.enter()
-        followed(source, url, 0).flatMap { response =>
+        followed(source, url, 0, pacing = Some(state.gate), gapFrom = GapFrom.Start).flatMap { response =>
           if response.status == Status(404) then Right(None)
           else if response.status == Status(200) && response.body.size > 0L then
             Right(Some(response.body.toBytes.toVector))
@@ -509,13 +543,13 @@ final class HttpBasemapFetch(
         def range(url: Url, offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[Problems, Vector[Byte]] =
           gate.lockInterruptibly()
           try
-            pacing.enter()
             ranged(
               source.modify(_.url).setTo(url),
               start = PmTiles.ByteOffset.rawOf(offset),
               length = PmTiles.ByteCount.rawOf(count),
               expected = Option(pins.get(url)),
-              cancellation = cancellation
+              cancellation = cancellation,
+              gate = Some(pacing)
             ).map { answer =>
               val _ = pins.putIfAbsent(url, RangeAnswer(Vector.empty, answer.total, answer.etag))
               answer.bytes
@@ -525,12 +559,11 @@ final class HttpBasemapFetch(
         def tile(coordinate: SeaFloorTiles.Tile): Either[Problems, Option[Vector[Byte]]] =
           gate.lockInterruptibly()
           try
-            pacing.enter()
             val url = coordinate.url(source.url)
             if cancellation.state == Basemap.Cancellation.State.Cancelled then
               Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
             else
-              followed(source, url, 0).flatMap { response =>
+              followed(source, url, 0, pacing = Some(pacing), cancellation = cancellation).flatMap { response =>
                 if response.status == Status(404) then Right(None)
                 else if response.status == Status(200) && response.body.size > 0L then
                   Right(Some(response.body.toBytes.toVector))
@@ -740,12 +773,11 @@ final class HttpBasemapFetch(
             case Some(stat) if BasemapStore.Bytes.rawOf(stat.bytes) == 0L => Right(None)
             case Some(_) => failed(source, coordinate.url(source.url), "the staged missing-tile marker is not empty")
             case None    =>
-              gate.enter()
               if cancellation.state == Basemap.Cancellation.State.Cancelled then
                 Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
               else
                 val url = coordinate.url(source.url)
-                followed(source, url, 0).flatMap { response =>
+                followed(source, url, 0, pacing = Some(gate), cancellation = cancellation).flatMap { response =>
                   if response.status == Status(404) then
                     store.at(missing).write(source.layer, Vector.empty).map(_ => None)
                   else if response.status != Status(200) || response.body.size == 0L then
@@ -792,7 +824,7 @@ final class HttpBasemapFetch(
             if cancellation.state == Basemap.Cancellation.State.Cancelled then
               Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
             else
-              followed(source, url, 0).flatMap { response =>
+              followed(source, url, 0, cancellation = cancellation).flatMap { response =>
                 if response.status != Status(200) then failed(source, url, "the Natural Earth file was not available")
                 else
                   Try(readFromString[Json](response.body.text)).toEither.left
@@ -912,7 +944,7 @@ final class HttpBasemapFetch(
       dryRun: Basemap.DryRun,
       cancellation: Basemap.Cancellation^
   ): Either[Problems, Basemap.LayerFetch] =
-    resolved(source).flatMap { chosen =>
+    resolved(source, cancellation).flatMap { chosen =>
       ranged(chosen, start = 0L, length = 127L, expected = None, cancellation = cancellation).flatMap { first =>
         val reader = new PmTiles.Reader:
           def read(offset: PmTiles.ByteOffset, count: PmTiles.ByteCount): Either[PmTiles.Problem, Vector[Byte]] =
@@ -1253,7 +1285,8 @@ final class HttpBasemapFetch(
       length: Long,
       expected: Option[RangeAnswer],
       cancellation: Basemap.Cancellation^,
-      pacing: Option[DemandState] = None
+      pacing: Option[DemandState] = None,
+      gate: Option[RateGate] = None
   ): Either[Problems, RangeAnswer] =
     val end = start + length - 1L
     val headers = Vector(
@@ -1266,12 +1299,19 @@ final class HttpBasemapFetch(
       Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
     else
       val response = pacing match
-        case None        => followed(source, source.url, 0, headers)
+        case None        => followed(source, source.url, 0, headers, pacing = gate, cancellation = cancellation)
         case Some(state) =>
           state.requests.acquire()
           try
-            state.gate.enter()
-            followed(source, source.url, 0, headers)
+            followed(
+              source,
+              source.url,
+              0,
+              headers,
+              pacing = Some(state.gate),
+              gapFrom = GapFrom.Start,
+              cancellation = cancellation
+            )
           finally state.requests.release()
       response.flatMap { response =>
         val contentRange =
@@ -1307,54 +1347,68 @@ final class HttpBasemapFetch(
       ),
       Header(Header.Name("If-Match"), expected.etag)
     )
+    val consumed = AtomicBoolean(false)
     def follow(url: Url, hops: Int): Either[Problems, Unit] =
       if cancellation.state == Basemap.Cancellation.State.Cancelled then
         Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
       else
-        admitted(source, url).flatMap { at =>
-          val consumer = new Response.Consumer:
-            def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit] =
-              head.redirect(url) match
-                case Some(_) if hops >= 5 => failed(source, url, "the redirect chain is too long")
-                case Some(next)           => follow(next, hops + 1)
-                case None                 =>
-                  val range = head
-                    .header(Header.Name("Content-Range"))
-                    .map(value => Basemap.Text.rawOf(Basemap.Text.lift.carried(value)))
-                  if head.status != Status(206) || !head.header(Header.Name("ETag")).contains(expected.etag) ||
-                    !range.contains(s"bytes ${start.toString}-${end.toString}/${expected.total.toString}")
-                  then failed(source, url, "the range answer has the wrong length, range or archive version")
-                  else
-                    val count = AtomicLong(0L)
-                    var done = false
-                    var result: Either[Problems, Unit] = Right(())
-                    while !done && result.isRight do
-                      if cancellation.state == Basemap.Cancellation.State.Cancelled then
-                        result = Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
-                      else
-                        chunks.next() match
-                          case Left(problems)       => result = Left(problems)
-                          case Right(None)          => done = true
-                          case Right(Some(content)) =>
-                            val size = count.addAndGet(content.size)
-                            if size > length then result = failed(source, url, "the range body exceeds its length")
-                            else
-                              val bytes = content.toBytes.toVector
-                              digest.foreach(value => bytes.foreach(byte => value.update(byte)))
-                              result = writer.append(bytes)
-                    result.flatMap { _ =>
-                      if count.get() == length then Right(())
-                      else failed(source, url, "the range body ended before its length")
-                    }
-          http.stream(request(url, headers), at, largest, consumer)
+        val received = AtomicReference[Option[Response]](None)
+        retried(source, cancellation, received, consumed) {
+          admitted(source, url).flatMap { at =>
+            val consumer = new Response.Consumer:
+              def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit] =
+                received.set(Some(head))
+                head.redirect(url) match
+                  case Some(_) if hops >= 5 => failed(source, url, "the redirect chain is too long")
+                  case Some(next)           => follow(next, hops + 1)
+                  case None                 =>
+                    val range = head
+                      .header(Header.Name("Content-Range"))
+                      .map(value => Basemap.Text.rawOf(Basemap.Text.lift.carried(value)))
+                    if head.status != Status(206) || !head.header(Header.Name("ETag")).contains(expected.etag) ||
+                      !range.contains(s"bytes ${start.toString}-${end.toString}/${expected.total.toString}")
+                    then failed(source, url, "the range answer has the wrong length, range or archive version")
+                    else
+                      consumed.set(true)
+                      val count = AtomicLong(0L)
+                      var done = false
+                      var result: Either[Problems, Unit] = Right(())
+                      while !done && result.isRight do
+                        if cancellation.state == Basemap.Cancellation.State.Cancelled then
+                          result = Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+                        else
+                          chunks.next() match
+                            case Left(problems)       => result = Left(problems)
+                            case Right(None)          => done = true
+                            case Right(Some(content)) =>
+                              val size = count.addAndGet(content.size)
+                              if size > length then result = failed(source, url, "the range body exceeds its length")
+                              else
+                                val bytes = content.toBytes.toVector
+                                digest.foreach(value => bytes.foreach(byte => value.update(byte)))
+                                result = writer.append(bytes)
+                      result.flatMap { _ =>
+                        if count.get() == length then Right(())
+                        else failed(source, url, "the range body ended before its length")
+                      }
+            extractionGate.enter()
+            try
+              if cancellation.state == Basemap.Cancellation.State.Cancelled then
+                Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+              else http.stream(request(url, headers), at, largest, consumer)
+            finally extractionGate.completed()
+          }
         }
     follow(source.url, 0)
 
-  private def resolved(source: BasemapService.LayerSource): Either[Problems, BasemapService.LayerSource] =
+  private def resolved(
+      source: BasemapService.LayerSource,
+      cancellation: Basemap.Cancellation^ = Basemap.Cancellation.never
+  ): Either[Problems, BasemapService.LayerSource] =
     source.listing match
       case None          => Right(source)
       case Some(listing) =>
-        followed(source, listing.url, 0).flatMap { answer =>
+        followed(source, listing.url, 0, cancellation = cancellation).flatMap { answer =>
           if answer.status.family != Status.Family.Success then failed(source, listing.url, "the build listing failed")
           else
             val builds = Try(readFromString[Json](answer.body.text)).toOption
@@ -1389,18 +1443,34 @@ final class HttpBasemapFetch(
       source: BasemapService.LayerSource,
       url: Url,
       hops: Int,
-      headers: Vector[Header] = Vector.empty
+      headers: Vector[Header] = Vector.empty,
+      pacing: Option[RateGate] = None,
+      gapFrom: GapFrom = GapFrom.Completion,
+      cancellation: Basemap.Cancellation^ = Basemap.Cancellation.never
   ): Either[Problems, Response] =
-    admitted(source, url) match
-      case Left(problems) => Left(problems)
-      case Right(at)      =>
-        http.download(request(url, headers), at, largest) match
-          case Left(problems)  => Left(problems)
-          case Right(response) =>
-            response.redirect(url) match
-              case Some(_) if hops >= 5 => failed(source, url, "the redirect chain is too long")
-              case Some(next)           => followed(source, next, hops + 1, headers)
-              case None                 => Right(response)
+    val received = AtomicReference[Option[Response]](None)
+    val consumed = AtomicBoolean(false)
+    val answer = retried(source, cancellation, received, consumed) {
+      admitted(source, url).flatMap { at =>
+        pacing.getOrElse(extractionGate).enter()
+        try
+          if cancellation.state == Basemap.Cancellation.State.Cancelled then
+            Left(NonEmptyVector.one(Basemap.Problem.Cancelled(source.layer.wire)))
+          else
+            http.download(request(url, headers), at, largest).map { response =>
+              received.set(Some(response))
+              response
+            }
+        finally if gapFrom == GapFrom.Completion then pacing.getOrElse(extractionGate).completed()
+      }
+    }
+    answer match
+      case Left(problems)  => Left(problems)
+      case Right(response) =>
+        response.redirect(url) match
+          case Some(_) if hops >= 5 => failed(source, url, "the redirect chain is too long")
+          case Some(next)           => followed(source, next, hops + 1, headers, pacing, gapFrom, cancellation)
+          case None                 => Right(response)
 
   private def admitted(source: BasemapService.LayerSource, url: Url): Either[Problems, Address] =
     if grants.reaches(url) != Url.Coverage.Within || url.transport != Some(Url.Transport.Https) then
@@ -1431,3 +1501,15 @@ final class HttpBasemapFetch(
         )
       )
     )
+
+object HttpBasemapFetch:
+  type Gap = Gap.T
+  object Gap extends Newtype[Long, Pure]:
+    private[basemap] def rawOf(gap: Gap): Long = unwrap(gap)
+
+  trait Wait extends SharedCapability:
+    def sleep(duration: Duration): Unit
+
+  object Wait:
+    def thread: Wait = new Wait:
+      def sleep(duration: Duration): Unit = Thread.sleep(duration)

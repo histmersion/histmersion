@@ -18,6 +18,7 @@ final case class BasemapConfig(
     minFreeGb: BasemapConfig.MinFreeGb,
     requestGapMs: BasemapConfig.RequestGapMs,
     timeoutSeconds: Client.Seconds,
+    retries: BasemapConfig.Retries,
     sampling: BasemapConfig.Sampling,
     vector: BasemapConfig.VectorLayer,
     terrain: BasemapConfig.Layer,
@@ -201,6 +202,9 @@ object BasemapConfig:
 
   type RequestGapMs = RequestGapMs.T
   object RequestGapMs extends Newtype[Long, Pure]
+
+  type Retries = Retries.T
+  object Retries extends Newtype[Int, Pure]
 
   type ByteLimit = ByteLimit.T
   object ByteLimit extends Newtype[Long, Pure]:

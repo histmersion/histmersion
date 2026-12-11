@@ -195,7 +195,14 @@ delayed-header/body regressions reproduced both omissions before the adapter fix
 large-timeout controls still succeed, configuration rejects nonpositive values, and the basemap
 range suite traces the override through a complete redirected acquisition.
 
-Still required in S5b: extraction retries, pacing, overfetch and complete generic-oracle,
+Configured retries and extraction pacing are restored. Six pure policy cases retain the original
+slowdown statuses, backoff and numeric/date retry headers. Twelve acquisition cases check bounded
+retries, streamed range/ETag retention, partial-body refusal and resumption, redirected append
+failures, cancellation, interruption and independent demanded-tile pacing. The extraction gap
+starts after response completion; an injected-clock regression reproduced the shorter interval
+before the fix, and two runtime cases cover the gate's entry and completion deadlines.
+
+Still required in S5b: overfetch and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a
 later milestone or accepted as a behavioral difference.

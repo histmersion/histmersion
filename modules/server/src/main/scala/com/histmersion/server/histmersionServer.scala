@@ -65,6 +65,7 @@ import com.histmersion.operations.registry.Undecodable
 import com.histmersion.util.database.{Database, Instance}
 import com.histmersion.util.basemap.{
   Basemap,
+  BasemapRetry,
   BasemapService,
   BasemapStore,
   HttpBasemapFetch,
@@ -566,7 +567,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                                 clock,
                                 PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
                                 minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
-                                timeout = Some(basemapConf.timeoutSeconds)
+                                timeout = Some(basemapConf.timeoutSeconds),
+                                retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
+                                gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs)
                               ),
                               basemapSite,
                               RasterTerrainSampler(
