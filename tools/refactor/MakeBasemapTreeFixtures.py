@@ -11,7 +11,7 @@ import tempfile
 REFERENCE = "097d9e7d49180b4add395f3e21a9276f6ea7ffd6"
 
 
-ADAPTER = '''package com.histmersion.util.basemap
+ADAPTER = r'''package com.histmersion.util.basemap
 
 import com.histmersion.{ByteCount, ByteOffset}
 import com.histmersion.api.Api
@@ -25,7 +25,7 @@ import com.histmersion.util.problem.Problem
 import com.histmersion.util.storage.{Reservation, Storage}
 import hearth.kindlings.optics.syntax.*
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.{Files, Path}
+import java.nio.file.{Files, Path, StandardOpenOption}
 import java.time.{Clock, Instant, ZoneOffset}
 import org.ekrich.config.ConfigFactory
 import scala.jdk.CollectionConverters.*
@@ -102,6 +102,8 @@ object BasemapTreeFixture:
           code: Option[Api.Error.Code])(
           body: (BasemapJobs.Target => Unit) => Either[Problem, BasemapJobs.Description]
       )(using WritePermit)(using Creator.New): Either[Api.Error, JobInfo] =
+        Files.writeString(input.resolve("job-descriptions.tsv"), s"${args(2)}\t${kind.value}\t${about.value}\n",
+          UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
         body(_ => ()).fold(problem => throw IllegalStateException(problem.toString), _ => ())
         Right(JobInfo(JobInfo.Id("fixture"), JobInfo.Kind("basemap-fetch"), JobInfo.Status("done")))
     given Clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
@@ -209,6 +211,7 @@ def record(reference, output):
         "no archive, metadata, tile or recorded answer is normalized. Both complete trees and every\n"
         "file's size and SHA-256 are retained. The tree text follows the original snapshot format,\n"
         "which omits PMTiles lengths; manifests and binary files preserve those too.\n\n"
+        "The inputs also retain the original queued job descriptions for both URL replays.\n\n"
         "Regenerate with `python3 tools/refactor/MakeBasemapTreeFixtures.py --reference-checkout <pinned-checkout>`\n"
         "under the repository's pinned JDK.\n", encoding="utf-8")
 
