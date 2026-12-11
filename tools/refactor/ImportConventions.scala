@@ -33,7 +33,24 @@ object ImportConventions:
   final private case class Declaration(importer: Importer, text: String, reference: List[String])
 
   private val projectRoots =
-    Set("api", "cli", "config", "domain", "kernel", "operations", "plugin", "server", "util", "web")
+    Set(
+      "api",
+      "architecture",
+      "canary",
+      "cli",
+      "config",
+      "domain",
+      "enforcement",
+      "fixtures",
+      "kernel",
+      "operations",
+      "plugin",
+      "plugins",
+      "server",
+      "upstreams",
+      "util",
+      "web"
+    )
 
   private def segments(reference: Term.Ref): List[String] = reference match
     case Term.Name(name)                        => List(name)
