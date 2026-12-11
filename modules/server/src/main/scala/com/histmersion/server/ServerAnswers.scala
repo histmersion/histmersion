@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
+import domain.catalogue.events.Event
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
 import domain.catalogue.periods.HistoricalPeriod
 import domain.catalogue.places.Place
@@ -60,6 +61,7 @@ final class ServerAnswers extends Answers:
     case period: Period.Problem              => ServerAnswers.period(period)
     case problem: HistoricalPeriod.Problem   => ServerAnswers.cataloguePeriod(problem)
     case place: Place.Problem                => ServerAnswers.cataloguePlace(place)
+    case event: Event.Problem                => ServerAnswers.catalogueEvent(event)
     case gazetteer: GazetteerService.Problem => GazetteerAnswers.wire(gazetteer)
     case loader: GazetteerLoader.Problem     => GazetteerAnswers.wire(loader)
     case source: Source.Problem              => ServerAnswers.source(source)
@@ -464,6 +466,34 @@ object ServerAnswers:
         WireProblem.Group("period"),
         WireProblem.Case("EndsBeforeStart"),
         WireProblem.Text("the period ends before it starts")
+      )
+
+  private def catalogueEvent(problem: Event.Problem): WireProblem = problem match
+    case Event.Problem.Missing(id) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no event has this id `${id.shown}`")
+      )
+    case Event.Problem.UnknownStatus(raw, known) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("UnknownStatus"),
+        ServerAnswers.text(
+          s"unknown status value '${raw.shown}' (one of: ${known.map(_.shown).mkString(", ")})"
+        )
+      )
+    case Event.Problem.MalformedYear(raw) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("MalformedYear"),
+        ServerAnswers.text(s"${raw.shown} is no historical year")
+      )
+    case Event.Problem.MalformedGeometry =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("MalformedGeometry"),
+        ServerAnswers.text("the event geometry is not readable GeoJSON")
       )
 
   private def cataloguePlace(problem: Place.Problem): WireProblem = problem match

@@ -270,6 +270,7 @@ import scala.jdk.CollectionConverters.*
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
                     candidateLimits <- Composition.candidateLimits(graph)
+                    eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor))
                   yield (
                     listLimit,
                     noteLength,
@@ -278,7 +279,8 @@ import scala.jdk.CollectionConverters.*
                     plugins,
                     coreLimits,
                     verdicts,
-                    candidateLimits
+                    candidateLimits,
+                    eventComponents
                   )
                 hot match
                   case Left(problems) =>
@@ -293,7 +295,8 @@ import scala.jdk.CollectionConverters.*
                           plugins,
                           coreLimits,
                           verdicts,
-                          candidateLimits
+                          candidateLimits,
+                          eventComponents
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -630,6 +633,10 @@ import scala.jdk.CollectionConverters.*
                                 maxPage = maxPage
                               ),
                               listLimit = listLimit,
+                              placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                              events = eventComponents.current.service,
+                              eventsLimits = eventComponents.current.limits,
+                              liveEvents = Some(eventComponents),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,
                               sources = sources,

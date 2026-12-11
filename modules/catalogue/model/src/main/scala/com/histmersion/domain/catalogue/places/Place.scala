@@ -39,6 +39,8 @@ object Place:
   object Id extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Id = carry(raw)
     private[catalogue] def rawOf(value: Id.T): String = unwrap(value)
+    private[catalogue] def normalized(value: Id): Option[Id] =
+      Option(unwrap(value).trim).filter(_.nonEmpty).map(carry)
 
   type Label = Label.T
   object Label extends Newtype[String, Pure]:

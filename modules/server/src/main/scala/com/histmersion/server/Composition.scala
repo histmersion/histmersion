@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.basemap.BasemapOperations
+import api.catalogue.events.EventsOperations
 import api.catalogue.gazetteer.GazetteerOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
@@ -20,6 +21,7 @@ import api.personal.PersonalOperations
 import api.research.articles.ArticleOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import config.catalogue.EventsConfig
 import config.library.OcrConfig
 import config.library.{AcquisitionConfig, CandidateLimitsConfig}
 import config.personal.PersonalConfig
@@ -27,10 +29,11 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.catalogue.data.CatalogueData
+import domain.catalogue.events.{Event, EventsControllers, EventService, EventsHandlers}
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
-import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
+import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
@@ -121,6 +124,9 @@ final class Composition(
     val periodsBounds: PeriodoDataset.Bounds,
     val places: PlaceService,
     val placesLimits: PlacesControllers.Limits,
+    val placeScope: PlaceScopeService,
+    val events: EventService,
+    val eventsLimits: EventsControllers.Limits,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
@@ -159,7 +165,8 @@ final class Composition(
     val acquisitionGeneration: Live[Option[Attempt.Generation]],
     val candidateLimits: Live[CandidateService.Limits],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
-    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
+    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
+    val liveEvents: Option[Live[EventComponents]] = None
 ) extends SharedCapability:
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
@@ -250,6 +257,7 @@ final class Composition(
       registry.commands[PersonalOperations](PersonalOperations) ++
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
+      registry.commands[EventsOperations](EventsOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
@@ -265,6 +273,7 @@ final class Composition(
     InstanceOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
+      EventsOperations.requirements ++
       GazetteerOperations.requirements ++
       JobsOperations.requirements ++
       CreditOperations.requirements ++
@@ -288,6 +297,21 @@ final class Composition(
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
   lazy val placesControllers: PlacesControllers = PlacesControllers(places, placesLimits)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
+  private lazy val eventControllers: Live[EventsControllers] =
+    val running = liveEvents
+    val scope = placeScope
+    val fixed = EventsControllers(events, scope, eventsLimits)
+    new Live[EventsControllers]:
+      def current: EventsControllers = running match
+        case Some(live) => live.current.controllers(scope)
+        case None       => fixed
+  def eventsControllers: EventsControllers = eventControllers.current
+  private lazy val eventRendering: Tool.Rendering[EventsOperations] =
+    val controllers = eventControllers
+    new Tool.Rendering[EventsOperations]:
+      def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O) =
+        Some(controllers.current.markdown(declared, asked, answer))
+  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
@@ -361,6 +385,7 @@ final class Composition(
       registry.documented[PersonalOperations](PersonalOperations) ++
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
+      registry.documented[EventsOperations](EventsOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
@@ -380,6 +405,7 @@ final class Composition(
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
+      registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
@@ -400,6 +426,7 @@ final class Composition(
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
+      registry.tools[EventsOperations](EventsOperations, eventRendering) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
@@ -428,6 +455,17 @@ object Composition:
     def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
       import sttp.tapir.server.model.EndpointExtensions.*
       endpoint.maxRequestBodyLength(unwrap(limit))
+
+  def catalogueInfos(conf: EventsConfig): Vector[Event.CatalogueInfo] =
+    conf.catalogues.map(c =>
+      Event.CatalogueInfo(
+        id = Event.CatalogueInfo.Id.lift.carried(c.id),
+        title = Event.CatalogueInfo.Title.lift.carried(c.title),
+        licence = Event.CatalogueInfo.Licence.lift.carried(c.licence),
+        citation = Event.CatalogueInfo.Citation.lift.carried(c.citation),
+        home = Event.CatalogueInfo.Home.lift.carried(c.home)
+      )
+    )
 
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:

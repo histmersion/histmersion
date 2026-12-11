@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
+import domain.catalogue.events.{EventService, PostgresEventRepository}
 import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerService,
@@ -10,10 +11,17 @@ import domain.catalogue.gazetteer.{
   StorageGazetteerFiles
 }
 import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources, PostgresPeriodRepository}
-import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
+import domain.catalogue.places.{
+  Place,
+  PlaceScopeService,
+  PlaceService,
+  PostgresPlaceRepository,
+  PostgresPlaceScopeRepository
+}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import domain.library.search.PostgresEventSourceFilter
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
@@ -75,8 +83,18 @@ final class CatalogueOracleSuite extends FunSuite:
           case None      =>
             value.asObject match
               case Some(obj) =>
-                Json.fromJsonObject(JsonObject(obj.fields.map((key, inner) => key -> normalised(inner))))
+                Json.fromJsonObject(JsonObject(obj.fields.map { (key, inner) =>
+                  key -> (if key == "km" && inner.isNumber then kilometres(inner) else normalised(inner))
+                }))
               case None => value
+
+  private val KmScale = 6
+
+  private def kilometres(value: Json): Json =
+    value.asNumber
+      .flatMap(_.toBigDecimal)
+      .filter(_.scale > KmScale)
+      .fold(value)(d => Json.fromBigDecimal(d.setScale(KmScale, BigDecimal.RoundingMode.HALF_UP)))
 
   private def normalisedText(text: String): String =
     UuidRe.replaceAllIn(TimeRe.replaceAllIn(text, "TS"), "UUID")
@@ -219,6 +237,15 @@ final class CatalogueOracleSuite extends FunSuite:
       }
     }
 
+  test("numeric normalization rounds only the master's kilometre fields"):
+    val actual = parsed(
+      """{"km":1.123456789,"lat":2.123456789,"nested":{"magnitude":3.123456789,"km":4.123456789},"values":[5.123456789]}"""
+    )
+    val expected = parsed(
+      """{"km":1.123457,"lat":2.123456789,"nested":{"magnitude":3.123456789,"km":4.123457},"values":[5.123456789]}"""
+    )
+    assertEquals(canonical(normalised(actual)), canonical(expected))
+
   test("the catalogue fixture loads into next's schema, and the plan names every step of the ten files"):
     withScratch("catalogue_oracle") { (_, _, connection) =>
       val statement = connection.createStatement()
@@ -251,13 +278,23 @@ final class CatalogueOracleSuite extends FunSuite:
         CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
         CatalogueOracle.steps("periods").size + CatalogueOracle.steps("places").size +
           CatalogueOracle.s3WriteHeaders.size + CatalogueOracle.s4WrittenHeaders.size +
-          CatalogueOracle.steps("gazetteer").count(step => CatalogueOracle.isGazetteerSame(step.header))
+          CatalogueOracle.steps("gazetteer").count(step => CatalogueOracle.isGazetteerSame(step.header)) +
+          CatalogueOracle.plan.count((step, verdict) =>
+            step.file == "events" && verdict == CatalogueOracle.Verdict.Same
+          )
       )
     }
 
   test("every read-only line next serves replays over HTTP on the fixture: the periods and places reads and tools"):
     withScratch("catalogue_oracle_reads") { (_, database, connection) =>
-      val _ = connection.createStatement().execute(CatalogueOracle.resource("fixture.sql"))
+      val statement = connection.createStatement()
+      try
+        val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
+        val laterCandidate = statement.executeUpdate(
+          "DELETE FROM event_link_candidates WHERE event_id = 'zz_war' AND citekey = 'zzhill1990_battle' AND status = 'proposed' AND score = 0.6"
+        )
+        assertEquals(laterCandidate, 1, "restore the event reads before the evidence link-list creates this candidate")
+      finally statement.close()
       val periods =
         PeriodService(
           database.transactor,
@@ -275,9 +312,37 @@ final class CatalogueOracleSuite extends FunSuite:
         download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
         collections = Vector.empty
       )
+      val eventsConf = TestComposition.bundledEvents
+      val events =
+        EventService(
+          database.transactor,
+          PostgresEventRepository(
+            catalogues = Composition.catalogueInfos(eventsConf),
+            linksKm = EventService.Tolerance.Km.lift.carried(eventsConf.links.km),
+            linksYears = EventService.Tolerance.Years.lift.carried(eventsConf.links.years),
+            nearFindingsLimit = EventService.Limit.lift.carried(eventsConf.links.nearFindings),
+            leadsKm = EventService.Tolerance.Km.lift.carried(eventsConf.leads.km),
+            leadsYears = EventService.Tolerance.Years.lift.carried(eventsConf.leads.years)
+          ),
+          PostgresEventSourceFilter(),
+          Composition.catalogueInfos(eventsConf)
+        )
+      val placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
       val composition =
         TestComposition(reference, Vector(loopback), TestComposition.owner)
-          .composition(places, TestComposition.placesLimits, periods, sources)
+          .composition(
+            places,
+            TestComposition.placesLimits,
+            periods,
+            sources,
+            TestComposition.gazetteer,
+            TestComposition.gazetteerFiles,
+            TestComposition.gazetteerLimits,
+            TestComposition.gazetteerSettings,
+            events = events,
+            placeScope = placeScope,
+            eventsLimits = TestComposition.eventsLimits
+          )
       val options = composition.options
       val served = composition.served.toList
       Scope.supervised {
@@ -317,8 +382,10 @@ final class CatalogueOracleSuite extends FunSuite:
                     assertEquals(problems.size, 1, actual)
                     val problem =
                       problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
-                    val group =
-                      if step.file == "places" then "place" else "period"
+                    val group = step.file match
+                      case "places" => "place"
+                      case "events" => "event"
+                      case _        => "period"
                     assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                     assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
                   else if expectedStatus == "400" then
@@ -329,8 +396,10 @@ final class CatalogueOracleSuite extends FunSuite:
                     assertEquals(problems.size, 1, actual)
                     val problem =
                       problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
-                    assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
-                    assertEquals(problem("case").flatMap(_.asString), Some("UnknownPick"), actual)
+                    val (group, problemCase) =
+                      if step.file == "events" then ("event", "UnknownStatus") else ("place", "UnknownPick")
+                    assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
+                    assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
                   else
                     assertEquals(
                       canonical(normalised(parsed(actual))),
@@ -377,6 +446,29 @@ final class CatalogueOracleSuite extends FunSuite:
                     mcp("place_names", arguments),
                     step.body.stripSuffix("\n"),
                     s"tool place_names $args"
+                  )
+                case s"tool events $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val (tool, arguments) =
+                    obj("id") match
+                      case Some(id) =>
+                        ("event", Json.fromJsonObject(JsonObject(Vector("id" -> id))))
+                      case None =>
+                        (
+                          "events",
+                          Json.fromJsonObject(JsonObject(obj.fields.map {
+                            case ("query", value) => "text" -> value
+                            case kv               => kv
+                          }))
+                        )
+                  assertEquals(mcp(tool, arguments), step.body.stripSuffix("\n"), s"tool $tool $args")
+                case s"tool event_corrections $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val arguments = Json.fromJsonObject(JsonObject(obj.fields.toVector))
+                  assertEquals(
+                    mcp("event_corrections", arguments),
+                    step.body.stripSuffix("\n"),
+                    s"tool event_corrections $args"
                   )
                 case other => fail(s"unknown same-planned block: $other")
             }

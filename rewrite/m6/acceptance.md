@@ -15,7 +15,8 @@ missing and why. "CI" is the `next` workflow.
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6/S7** the plugins | not started; the site-types refine is deferred here | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
-| **S8**–**S11** events, attestations, tiles | not started | — |
+| **S8** events: model, store, reads | **not met** (review of branch `m6-s8`) | Fifteen shared cases run on both twins, plus the Postgres filter-failure regression and controller pagination case. Map anchors, envelopes, size annotations, undated ordering, related-entry ordering, nearby findings and clipped/simplified outlines agree in those checks. Direct PostGIS comparisons cover 80 anchors/envelopes, 246 distances within one millimetre and 36 exact outline JSON answers. Review and read equivalence on the restored corpus remain gates. |
+| **S9**–**S11** events writes/import, attestations, tiles | not started | — |
 
 ## 2. Deferred items
 
@@ -304,3 +305,183 @@ and OpenApiContractSuite (2); server compile; uncached architecture ConceptSuite
 format-check script. All passed at the checkpoint. Some unchanged suites used sbt's result
 cache; changed suites and the architecture suite were executed. The handoff records exact
 commands and the intentionally failing E-CONST reproduction.
+
+## 5. S8 review and remaining proof
+
+
+The 2026-12-10 integration preserves the library composition and migrates all six event
+operations to typed `Input`/`Output` exchanges. List, map and lead reads now propagate
+source-filter failures. Optional dating rows remain `Option` throughout the repository.
+Lead requests preserve their page size and offset, and event pagination computes the
+next offset without integer overflow. Lead eligibility is applied before counting and paging
+on both twins. The replay rounds only `km` fields, as the pinned
+master harness does; a regression preserves the exact other numeric fields and array values.
+
+The event reads restore the checkpoint before the evidence link-list: the master harness
+records `events(url)` before `evidence(url)`, whose `event_links` period tool adds the proposed
+`zz_war` candidate found in the final dump. The replay removes exactly that later candidate
+before the read phase and asserts that one row was removed. The original fixture and answer
+bytes remain unchanged. The event detail and both lead reads are compared as `Same`, so
+fixture timing no longer counts as a product difference.
+
+The next review fixes undated ordering on both list and lead pages. A shared undated
+fixture first reproduced the in-memory failure while Postgres passed, then passed on both
+after the ordering correction. GeoJSON crosses `Event.Geometry.Codec` as typed points,
+lines and rings (ADR 0048). The in-memory map now uses their actual anchors and catalogue
+size annotations; area filtering compares their envelopes, including edge contact and
+inherited-place geometry. Shared service cases check the resulting coordinates, and
+`PostgresGeometrySuite` compares ten geometry examples and four windows directly with
+PostGIS. Seven format tests cover parsing, holes, mixed and empty collections and refusals.
+
+Regional outlines now simplify at the requested tolerance while preserving rings and their
+topology. Thirty-six exact JSON comparisons with PostGIS cover holes, multiple polygons,
+extra coordinate ordinates and six tolerances. The shared outline case checks inherited
+clipped geometry, the original anchor, explicit event geometry and the requested tolerance.
+
+Nearby findings now use a typed local projection, bounded periods, the repository's envelope
+predicate and WGS84 distances. The shared case checks inherited geometry, year boundaries,
+missing coordinates, unbounded periods, stable ordering and configured limits. Its lead checks
+exercise both default and requested distance/year margins. The plan's separately named M5/M7
+article and media joins retain their existing prerequisites.
+
+The entry's related records now follow the repository's ordering on both twins: datings by
+citekey, edges by kind and endpoints, participants by role and actor, conflict corrections first
+then target/field/id, catalogue records by provider/id, and proposed candidates by descending
+score then citekey. The fifteenth shared case seeds these records in another order. It passed
+on PostgreSQL and failed on the in-memory service before the fix, then passed on both. The
+same case checks a correction page with offset one and the largest integer limit; restoring
+the old integer-addition pagination independently reproduced its empty-page failure.
+
+S8 remains held while its review and the plan's read-equivalence run on the restored corpus
+are completed. This proof is required by the slice; it is not transferred to a later slice.
+
+### S8 restored-copy read equivalence (2026-12-11)
+
+The run used `histmersion-20261211T025333Z.dump`, the newest backup listed by the installed
+CLI. The preflight had 16.85 GB free, above the required 9 GB. Following the owner's read-only
+exception to plan §4's two-copy procedure, one partial restore served both servers:
+`histmersion_l3s8_test` on port 55473. The complete schema and data for every `event*` table,
+`places`, `sources`, `findings`, `finding_places`, `source_chunks`, `attestations`, `corrections`,
+`instance` and `flyway_schema_history` were restored. The schema remained V116; neither server
+applied a migration. No live database or backup file was changed.
+
+The copy held 4,247 events, 1,818,744 places, 1,371 sources, 16,554 findings, 1,807,470
+finding/place links, 138,459 source chunks, 127 attestations, 4,267 catalogue records and
+4,562 event link candidates. It had 4,057 dated/approximate events and 190 imprecise events,
+no fully undated event and no correction. Undated and populated-correction behavior therefore
+continues to be exercised by the unchanged oracle and shared synthetic twin fixtures, rather
+than being claimed as a populated live-copy sample. Twenty-five events had open date bounds.
+
+Master was the installed native server built on 2026-12-04, as in M3, on loopback port 18478.
+Next used this worktree's compiled runtime classpath and pinned JDK on 18479. Each had its
+own empty configuration, HOME, data, initialization, logs, spool and backup directories under
+`target/`; runtime management and agents were disabled, upstreams pointed at the isolated
+closed loopback port, and next used a separate instance-lock key. Reads were trusted local
+requests. Database statistics reported no updates or deletions in the restored read tables.
+
+The permanent tool is [`events-read-equivalence.py`](../../scripts/dev/events-read-equivalence.py),
+with seven focused Python tests beside it. It selects arguments from every stored kind,
+historicity, tier and all 1,508 source tags, the five densest event places and centuries,
+dated/imprecise records, open bounds and the stored central-zero date. It checks every S8
+filter, combinations with context/tier, repeated tags/places, literal SQL wildcard characters,
+empty/reversed bounds, paging and past-end offsets. Object member order is immaterial;
+arrays, geometry, timestamps, distances and numeric values are compared without rounding or
+field removal. Boolean/number differences are distinguished. HTTP 500 responses always fail.
+
+| Read | Full rerun requests | Remaining differences after fixes |
+|---|---:|---:|
+| REST event list | 1,643 | 24 |
+| REST event geo | 1,643 | 0 |
+| REST event detail | 45 | 0 |
+| REST missing event | 1 | 0 under §6 |
+| REST corrections | 20 | 0 under §6 |
+| REST catalogues | 1 | 0 |
+| REST leads | 28 | 0 under §6 |
+| MCP `events` list | 88 | 11 |
+| MCP `events` with id → `event` | 45 | 0 |
+| MCP `event_corrections` | 5 | 0 under §6 |
+| **Total** | **3,519** | **35, all one blocked record** |
+
+The first pass made 3,507 comparisons and reported 240 differences before the more precise
+error-projection allowances. The full rerun above added six detail/MCP pairs for open bounds
+and central zero. A 231-read focused pass exposed the remaining paging Markdown omission;
+the final 233-read focused pass repeated detail, missing, catalogues, corrections, leads and
+all MCP cases after that fix. Only the same eleven out-of-range MCP calls differed.
+
+The corpus found and the worktree fixes:
+
+- Event list and lead defaults came from `personal.list-limit` (200) rather than `limits.search`
+  (20), and requested limits lacked the `limits.max-page` cap. Corrections retain their separate
+  original default of 50. The event graph now rebuilds for the search/max-page settings.
+- SQL string escaping disabled the LIKE escape character, losing literal `%`/`_` matches.
+  A shared contract exercises both text and title on lists and maps on both twins.
+- Candidate passages were encoded JSON strings. They are now typed records with name, quote,
+  start, end and context, with stored JSON projected at the repository boundary. Both twins
+  check the structured passage; live-copy detail answers match the original objects.
+- Event creator metadata flattened an automated agent to a string. Events now use the existing
+  structured `Creation` wire record. Its existing wording also preserves missing timestamps
+  without adding `at ?`. Both twins check the JSON and Markdown over HTTP/MCP.
+- Central zero was rendered as 1 CE in geo dating. It retains the original 1 BCE display,
+  with a pure regression and a shared map case, without constructing a historical year zero.
+- MCP event pages omitted continuation/full-set and past-end hints. Pure Markdown tests cover
+  first, last, complete, empty and large-offset pages; both HTTP/MCP twins check live reload.
+
+The §6 allowances used were the existing new `Error`/area-problem rows (lines 155 and 159),
+the existing MCP registry-projection row (line 188), and the S8 operation/argument/error row
+(line 216): `query` → `text`, `events` with id → `event`, correction `id` → `event`, the missing
+event case, four unknown-status REST refusals, three empty-bound request refusals, and one MCP
+unknown-status projection. The comparison checks the expected classifications, statuses and
+remaining MCP fields. The nine refused answers are not counted as defects. The new §6 rows
+for `events.corrections-limit` and `events.full-set-max` document configurable versions of
+master's literals 50 and 500; they authorize no response-data exclusion.
+
+The remaining blocker is `wikidata_q3612703` (Zanclean flood), whose stored span is
+−5,340,001 to −5,310,002. `Year`'s current minimum is −5,000,000. Each of the 24 affected REST
+reads returns 500 `Fault`, `database/Unreadable`:
+
+```text
+a value stored in events.not_before cannot be read; the data needs a repair
+```
+
+The eleven affected MCP list calls return the same problem with `isError: true`. Master
+returns the event. No §6 row permits this event difference. The rule and data are unchanged;
+an owner decision on the historical range/data policy is required. **S8's live-copy gate
+remains open**, with this exact counterexample retained in the comparison procedure.
+
+On the full mixed-query geo run, master p50/p95 was 68.01/105.66 ms and next 16.80/30.21 ms.
+These are timings of the comparison's filter mix, including empty selections, rather than a
+separate controlled map benchmark. No performance-budget acceptance is inferred from them.
+
+Reproduction after compiling, using the installed PostgreSQL tools and server:
+
+```bash
+sbt --client 'server/compile; show server/Runtime/fullClasspath' > target/events-classpath.log 2>&1
+python3 scripts/dev/events-read-equivalence.py run \
+  --pg-bin "$HOME/Applications/Histmersion/pg/bin" \
+  --backup "$HOME/Library/Application Support/Histmersion/backups/histmersion-20261211T025333Z.dump" \
+  --java "$JAVA_HOME/bin/java" --classpath-file target/events-classpath.log
+python3 scripts/dev/test-events-read-equivalence.py
+```
+
+`run` owns both processes and drops the copy and scratch tree in its finalizer, including
+failure/interruption. For diagnosis the same tool exposes `restore`, `master`, `next`,
+`compare` and `drop`, and `compare --groups …` reruns selected endpoint groups. The staged
+procedure used here allowed fixes before cleanup. The local handoff records commands,
+intermediate failures, final verification and observed cleanup. No oracle or snapshot was
+re-recorded, no enforcement or dependency edge was changed, and all edits remain uncommitted.
+
+Final verification passed: server compile; all 45 server suites / 574 cases with the real
+converter enabled (zero failures, errors or skips); event twin contracts (20 in memory,
+21 PostgreSQL); the pure central-date case; all three wire suites / 11 cases; catalogue
+surface suites / 54 cases; catalogue config suites / 8 cases; the seven settings-contract
+cases; architecture's seven cases; and the seven Python harness tests. The unchanged
+catalogue oracle's five cases and the two HTTP/MCP twin cases are included in the server
+run. Both formatting checks and the package/import audits, including the two new Scala
+test files, passed. All listed test tasks executed without cached results.
+
+Cleanup was observed after the final comparison: both owned servers were stopped, the
+test copy was dropped, both comparison scratch trees and their raw answers were removed,
+and PostgreSQL returned zero databases named `histmersion_l3s8_test`. The final test run did
+not recreate it. Only aggregate counts and command/build logs remain under `target/`.
+Final free disk was 17.27 GB. These local checks pass; the 35 historical-range differences
+above still prevent claiming restored-copy acceptance.
