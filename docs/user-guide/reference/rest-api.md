@@ -26,6 +26,16 @@ are accepted, and the stored scan is excluded. Successful PUT and PATCH answers
 include `formatting` issues. Source GET answers carry an empty `formatting` vector;
 use the lint endpoint for a fresh report.
 
+On `next`, `GET /api/articles/{slug}/lint` requires `research.read` and reports the
+formatting issues of the article's body and summary, its wikilinks resolved as its page
+resolves them (a source by citekey, former citekey or unique short form; an article by slug
+or old slug). `POST /api/articles/{slug}/lint/fix` requires `research.write`: it applies the
+safe repairs, writes the body and summary only if the article is unchanged since it was read
+(the replaced text becomes a version and the article's links are derived again), and returns
+the remaining issues and the repairs made. A concurrent edit wins: the repair is refused with
+409 (`article`, `Stale`) and writes nothing. Both accept old slugs; the CLI commands are
+`article lint <slug>` and `article lint fix <slug>`.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

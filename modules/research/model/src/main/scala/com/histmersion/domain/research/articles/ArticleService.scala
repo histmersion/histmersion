@@ -1,12 +1,16 @@
 package com.histmersion.domain.research.articles
 
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.Transactor
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Record
+import com.histmersion.util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
+import scala.annotation.tailrec
 
 trait ArticleService:
   def load(slug: Slug): Either[Problems, Option[Article]]
@@ -18,6 +22,8 @@ trait ArticleService:
   def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]]
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
+  def versions(slug: Slug): Either[Problems, Vector[Article.Version]]
+  def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
 
 object ArticleService:
   def apply(transactor: Transactor, repository: Article.Repository): ArticleService =
@@ -37,6 +43,17 @@ object ArticleService:
       transactor.read(repository.known(slugs, uids))
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
       transactor.read(repository.unread(read, page))
+    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] = transactor.read(repository.versions(slug))
+    def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      transactor.write(
+        for
+          _ <- repository.rewrite(rewrite, creator)
+          stored <- repository.load(rewrite.slug)
+          found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(rewrite.slug)))
+        yield found
+      )
 
   final class InMemory(state: AtomicReference[ResearchState]) extends ArticleService:
     def load(slug: Slug): Either[Problems, Option[Article]] = Right(state.get().articles.get(slug))
@@ -86,3 +103,15 @@ object ArticleService:
         .sortBy(a => (Words.text(a.title), a.slug))
         .map(a => Article.Entry(a.slug, a.uid, a.title, a.period))
       Right(page.of(found))
+    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] =
+      Right(state.get().versions.filter(_.slug == slug).reverse)
+    def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      @tailrec
+      def attempt(): Either[Problems, Article] =
+        val kept = state.get()
+        kept.rewritten(rewrite, creator) match
+          case Left(problems)            => Left(problems)
+          case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
+      attempt()

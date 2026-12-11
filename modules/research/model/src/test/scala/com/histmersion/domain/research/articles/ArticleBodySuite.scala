@@ -14,6 +14,26 @@ final class ArticleBodySuite extends FunSuite:
       Vector(Article.Target("alpha1990_walls"), Article.Target("beta2001"))
     )
 
+  test("a body's stored links: a source by its citekey or a former one, any other name an article, no self link"):
+    assertEquals(
+      Article.Link.of(
+        Slug("zr_walls"),
+        Article.Body(
+          "[[alpha1990_walls]], [[old1980_walls]], [[alpha1990]], [[zr_index]], [[zr_walls]], \\[\\[beta\\]\\]"
+        ),
+        Map(
+          Citekey("alpha1990_walls") -> Citekey("alpha1990_walls"),
+          Citekey("old1980_walls") -> Citekey("alpha1990_walls")
+        )
+      ),
+      Set(
+        Article.Link(Slug("zr_walls"), Article.Link.Kind.Source, Article.Target("alpha1990_walls")),
+        Article.Link(Slug("zr_walls"), Article.Link.Kind.Article, Article.Target("alpha1990")),
+        Article.Link(Slug("zr_walls"), Article.Link.Kind.Article, Article.Target("zr_index")),
+        Article.Link(Slug("zr_walls"), Article.Link.Kind.Article, Article.Target("beta"))
+      )
+    )
+
   test("an escaped link still names its target; a name that is no slug or citekey names nothing"):
     assertEquals(
       Article.Body("\\[\\[zr_walls\\]\\] and [[#Heading]] and [[Two Words]] and [[a/b]]").targets,

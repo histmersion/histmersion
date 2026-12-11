@@ -64,9 +64,11 @@ import domain.research.articles.{
   ArticleService,
   ArticlesHandlers,
   CoverageControllers,
-  CoverageService
+  CoverageService,
+  FormattingControllers,
+  FormattingService
 }
-import server.views.{ResolveControllers, ResolveHandlers}
+import server.views.{ArticleFormatWording, ResolveControllers, ResolveHandlers}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -300,6 +302,10 @@ final class Composition(
   lazy val coverage: CoverageService =
     CoverageService(CoverageService.Site(articles, sources, search, citations, coverageMost))
   lazy val coverageControllers: CoverageControllers = CoverageControllers(articles, coverage)
+  lazy val articleFormatting: FormattingService =
+    FormattingService(FormattingService.Site(articles, sources, MarkdownParser.tables, clock))
+  lazy val articleFormattingControllers: FormattingControllers =
+    FormattingControllers(articles, articleFormatting, ArticleFormatWording())
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]

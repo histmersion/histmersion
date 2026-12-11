@@ -50,6 +50,7 @@ final class ArticleSlugsSuite extends FunSuite:
         slugs.zipWithIndex.map((slug, index) => slug -> article(slug, index)).toMap,
         Map.empty,
         Set.empty,
+        Vector.empty,
         Vector.empty
       )
     val composition = TestComposition(

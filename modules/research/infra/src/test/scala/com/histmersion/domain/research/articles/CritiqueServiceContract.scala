@@ -14,7 +14,13 @@ abstract class CritiqueServiceContract extends FunSuite:
   protected def withService[A](research: ResearchState, renamed: Map[Citekey, Citekey])(use: CritiqueService => A): A
 
   private def research(reasons: Vector[Critique.Reason]): ResearchState =
-    ResearchState(articles = Map(walls.slug -> walls), aliases = Map.empty, links = Set.empty, critiques = reasons)
+    ResearchState(
+      articles = Map(walls.slug -> walls),
+      aliases = Map.empty,
+      links = Set.empty,
+      critiques = reasons,
+      versions = Vector.empty
+    )
 
   private def cited(source: Source): Critique.Side =
     Critique.Side(source.citekey, Some(source.title), source.year, Critique.Citing.Cited, Critique.Mentions(1))

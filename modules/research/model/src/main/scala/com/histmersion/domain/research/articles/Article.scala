@@ -1,7 +1,7 @@
 package com.histmersion.domain.research.articles
 
 import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.paging.Paging
@@ -10,8 +10,11 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
+import com.histmersion.util.nonempty.NonEmptyVector
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant}
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import scala.annotation.tailrec
 import scala.util.matching.Regex
@@ -163,7 +166,7 @@ object Article:
 
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
-    def of(clock: Clock): Time = carry(clock.instant())
+    def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
 
   enum Kind derives CanEqual:
     case Concept, Myth, Culture, Region, Timeline, Report, Index
@@ -220,6 +223,60 @@ object Article:
     enum Kind derives CanEqual:
       case Article, Source
 
+    def of(slug: Slug, body: Body, canonical: Map[Citekey, Citekey]): Set[Link] =
+      val itself = Target.lift.carried(slug)
+      body.targets
+        .filterNot(_ == itself)
+        .map(target =>
+          target.citekey.flatMap(canonical.get) match
+            case Some(citekey) => Link(slug, Kind.Source, Target.lift.carried(citekey))
+            case None          => Link(slug, Kind.Article, target)
+        )
+        .toSet
+
+  final case class Version(
+      slug: Slug,
+      body: Body,
+      summary: Option[Summary],
+      updated: Time,
+      creator: Creator,
+      replaced: Time
+  ) derives CanEqual
+
+  final case class Rewrite(
+      slug: Slug,
+      body: Body,
+      summary: Option[Summary],
+      links: Set[Link],
+      expected: Time,
+      at: Time
+  )
+
+  object Rewrite:
+    def replaced(article: Article, rewrite: Rewrite, creator: Creator): Either[Problems, (Article, Version)] =
+      if article.updated != rewrite.expected then
+        Left(NonEmptyVector.one(Problem.Stale(article.slug, rewrite.expected)))
+      else
+        Right(
+          (
+            article
+              .modify(_.body)
+              .setTo(rewrite.body)
+              .modify(_.summary)
+              .setTo(rewrite.summary)
+              .modify(_.updated)
+              .setTo(rewrite.at),
+            Version(
+              slug = article.slug,
+              body = article.body,
+              summary = article.summary,
+              updated = article.updated,
+              creator = creator,
+              replaced = rewrite.at
+            )
+          )
+        )
+
   final case class Backlink(slug: Slug, title: Title)
 
   final case class Cited(target: Target, source: Option[Source])
@@ -241,9 +298,11 @@ object Article:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(slug: Slug)
+    case Stale(slug: Slug, expected: Time)
 
     def outcome: Outcome = this match
-      case Missing(_) => Outcome.NotFound
+      case Missing(_)  => Outcome.NotFound
+      case Stale(_, _) => Outcome.Conflict
 
   private[articles] trait Repository:
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]
@@ -255,3 +314,5 @@ object Article:
     def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]]
     def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]
+    def versions(slug: Slug)(using ReadTx): Either[Problems, Vector[Version]]
+    def rewrite(rewrite: Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit]

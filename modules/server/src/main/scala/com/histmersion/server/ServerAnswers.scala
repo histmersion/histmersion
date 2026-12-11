@@ -325,6 +325,12 @@ object ServerAnswers:
   private def article(problem: Article.Problem): WireProblem = problem match
     case Article.Problem.Missing(_) =>
       entry(WireProblem.Group("article"), WireProblem.Case("Missing"), WireProblem.Text("no article has this slug"))
+    case Article.Problem.Stale(_, _) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Stale"),
+        WireProblem.Text("the article changed since it was read; read it again")
+      )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
     case Coverage.Problem.Unrecorded(_) =>

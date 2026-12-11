@@ -24,7 +24,8 @@ abstract class CoverageServiceContract extends FunSuite:
       articles = Map(walls.slug -> walls),
       aliases = Map.empty,
       links = Set.empty,
-      critiques = Vector(reason)
+      critiques = Vector(reason),
+      versions = Vector.empty
     )
 
   private def cited(source: Source): Critique.Side =

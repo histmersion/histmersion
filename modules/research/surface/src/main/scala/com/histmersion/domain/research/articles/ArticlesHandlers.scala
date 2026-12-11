@@ -7,8 +7,12 @@ import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Handlers
 
-final class ArticlesHandlers(controllers: ArticlesControllers, coverage: CoverageControllers, authorizer: Authorizer)
-    extends Handlers[ArticleOperations]:
+final class ArticlesHandlers(
+    controllers: ArticlesControllers,
+    coverage: CoverageControllers,
+    formatting: FormattingControllers,
+    authorizer: Authorizer
+) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case ArticleOperations.Slugs          => authorizer.lend(Grant.ResearchRead, principal)(controllers.slugs).flatten
@@ -16,3 +20,7 @@ final class ArticlesHandlers(controllers: ArticlesControllers, coverage: Coverag
         authorizer.lend(Grant.ResearchRead, principal)(controllers.sourceArticles(input)).flatten
       case ArticleOperations.CoverageOf =>
         authorizer.lend(Grant.ResearchRead, principal)(coverage.coverage(input)).flatten
+      case ArticleOperations.LintArticle =>
+        authorizer.lend(Grant.ResearchRead, principal)(formatting.lint(input)).flatten
+      case ArticleOperations.FixArticleFormat =>
+        authorizer.lend(Grant.ResearchWrite, principal)(formatting.fix(input)).flatten

@@ -1,0 +1,58 @@
+package com.histmersion
+package domain.research.articles
+
+import api.library.formatting.{FormatIssue, FormatReport}
+import api.research.articles.Slug as WireSlug
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.library.formatting.Format
+import util.nonempty.NonEmptyVector
+
+final class FormattingControllers(
+    articles: ArticleService,
+    formatting: FormattingService,
+    wording: FormattingControllers.Wording
+):
+  def shown(article: Article): Either[Problems, Vector[FormatIssue]] =
+    formatting.issues(article.body, article.summary).map(_.map(wording.issue))
+
+  def lint(asked: WireSlug): Either[Problems, FormatReport] =
+    for
+      found <- stored(asked)
+      issues <- shown(found)
+    yield report(found, issues, Vector.empty)
+
+  def fix(asked: WireSlug)(using Granted.ResearchWrite): Either[Problems, FormatReport] =
+    for
+      found <- stored(asked)
+      repaired <- formatting.repaired(found, Creator.Manual(Creator.Part.Unrecorded))
+    yield report(
+      repaired.article,
+      repaired.issues.map(wording.issue),
+      repaired.done.map(done => wording.fixed(done.field, done.applied))
+    )
+
+  private def stored(asked: WireSlug): Either[Problems, Article] =
+    for
+      slug <- Slug
+        .parsed(Slug.Asked.lift.carried(asked))
+        .left
+        .map(refusal => NonEmptyVector.one(ArticlesControllers.Problem.Malformed(refusal.newtype)))
+      current <- articles.canonical(slug)
+      stored <- articles.load(current)
+      found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+    yield found
+
+  private def report(article: Article, issues: Vector[FormatIssue], fixed: Vector[FormatReport.Fixed]): FormatReport =
+    FormatReport(
+      subject = FormatReport.Subject.lift.carried(article.slug),
+      issues = issues,
+      fixed = fixed,
+      text = None
+    )
+
+object FormattingControllers:
+  trait Wording:
+    def issue(issue: Format.Issue): FormatIssue
+    def fixed(field: Format.Field, applied: Format.Applied): FormatReport.Fixed

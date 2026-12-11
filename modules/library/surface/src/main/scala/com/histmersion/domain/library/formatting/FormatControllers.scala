@@ -10,7 +10,6 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryControllers
 import domain.library.citations.{Articles, Edge}
 import domain.library.sources.{Patch, Source, SourceService}
-import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
 final class FormatControllers(sources: SourceService, articles: Articles, parser: Format.Parser):
@@ -88,15 +87,7 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
     yield FormatReport(report.subject, report.issues, done, None)
 
   private def lines(fixed: Option[Format.Fixed], field: Format.Field): Vector[FormatReport.Fixed] =
-    val name = field match
-      case Format.Field.Summary => "summary"
-      case Format.Field.Notes   => "notes"
-      case Format.Field.Body    => "body"
-    fixed.toVector
-      .flatMap(_.applied)
-      .map(done =>
-        FormatReport.Fixed.lift.carried(FormatWording.Line.of(s"$name: ${FormatWording.applied(done).shown}"))
-      )
+    fixed.toVector.flatMap(_.applied).map(FormatWording.fixed(field, _))
 
   private def patched(source: Source, summary: Option[Format.Fixed], notes: Option[Format.Fixed])(using
       Granted.LibraryWrite

@@ -55,7 +55,8 @@ final class ArticleSourcesSuite extends FunSuite:
         Article.Link(Slug("zr_messy"), Article.Link.Kind.Source, Article.Target("zralpha1990_walls")),
         Article.Link(Slug("zr_messy"), Article.Link.Kind.Article, Article.Target("zr_walls"))
       ),
-      critiques = Vector.empty
+      critiques = Vector.empty,
+      versions = Vector.empty
     )
 
   private def served[A](role: Roles.Name)(work: ((Method, String, String) => String) -> A): A =

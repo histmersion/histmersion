@@ -540,6 +540,7 @@ object TestComposition:
 
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
+  def researcher: Roles.Name = Roles.Name("researcher")
 
   def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
 
@@ -553,6 +554,7 @@ object TestComposition:
       Roles.Permission("settings.read"),
       Roles.Permission("catalogue.read")
     ),
+    researcher -> Vector(Roles.Permission("research.read"), Roles.Permission("library.read")),
     Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
   )
 

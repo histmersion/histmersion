@@ -17,6 +17,7 @@ import api.kernel.operation.{
   Surfaces
 }
 import api.library.Citekey
+import api.library.formatting.{FormatMarkdown, FormatReport}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
@@ -31,11 +32,15 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object Slugs extends ArticleOperations[Unit, Vector[Slug]] with Requires[Permission.ResearchRead]
   case object SourceArticles extends ArticleOperations[Citekey, Vector[Backlink]] with Requires[Permission.ResearchRead]
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
+  case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
+  case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
-    case Slugs          => Markdown.lines(answer.map(_.shown))
-    case SourceArticles => citing(asked, answer)
-    case CoverageOf     => Coverage.markdown(answer)
+    case Slugs            => Markdown.lines(answer.map(_.shown))
+    case SourceArticles   => citing(asked, answer)
+    case CoverageOf       => Coverage.markdown(answer)
+    case LintArticle      => FormatMarkdown.report(answer)
+    case FixArticleFormat => FormatMarkdown.report(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -45,7 +50,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val slugs: Catalogue.Declared[ArticleOperations, ?, ?] = declare(Slugs)
     val citing: Catalogue.Declared[ArticleOperations, ?, ?] = declare(SourceArticles)
     val coverage: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CoverageOf)
-    Vector(slugs, citing, coverage)
+    val lint: Catalogue.Declared[ArticleOperations, ?, ?] = declare(LintArticle)
+    val fixed: Catalogue.Declared[ArticleOperations, ?, ?] = declare(FixArticleFormat)
+    Vector(slugs, citing, coverage, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
     case CoverageOf =>
@@ -61,7 +68,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "records no filter has none (set it with patch_article `filter`)."
         )
       )
-    case Slugs | SourceArticles => None
+    case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
 
   private def listed: KindlingsJsonValueCodec[Vector[Slug]] = summon[KindlingsJsonValueCodec[Vector[Slug]]]
   private def shape: KindlingsSchema[Vector[Slug]] = summon[KindlingsSchema[Vector[Slug]]]
@@ -108,5 +115,41 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             .at("api", "articles")
             .followedBy("coverage"),
           Output.body(Operation.json[Coverage])
+        )
+      )
+    case LintArticle =>
+      Operation(
+        id = Operation.Id("article_lint"),
+        summary = Operation.Summary(
+          "formatting problems in an article's body and summary, its wikilinks resolved as its page resolves them"
+        ),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("master's lint tool combines subjects; its article endpoints serve scripts and the CLI")
+        ),
+        exchange = Exchange.get(
+          Input
+            .capture(path[Slug]("slug").description("The article's slug"))
+            .at("api", "articles")
+            .followedBy("lint"),
+          Output.body(Operation.json[FormatReport])
+        )
+      )
+    case FixArticleFormat =>
+      Operation(
+        id = Operation.Id("article_lint_fix"),
+        summary = Operation.Summary(
+          "apply wording-safe formatting repairs to an article's body and summary, written only if it is unchanged"
+        ),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("master's lint tool combines subjects; its article endpoints serve scripts and the CLI")
+        ),
+        exchange = Exchange.post(
+          Input
+            .capture(path[Slug]("slug").description("The article's slug"))
+            .at("api", "articles")
+            .followedBy("lint", "fix"),
+          Output.body(Operation.json[FormatReport])
         )
       )

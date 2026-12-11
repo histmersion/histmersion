@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.library.formatting
 
-import api.library.formatting.{FormatIssue, FormatRule}
+import api.library.formatting.{FormatIssue, FormatReport, FormatRule}
 import domain.library.formatting.Format.*
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -53,6 +53,13 @@ object FormatWording:
 
   def applied(done: Applied): Line =
     Line.of(s"${word(done.rule)} at line ${done.line.shown}: ${repaired(done.repair)}")
+
+  def fixed(field: Field, done: Applied): FormatReport.Fixed =
+    val name = field match
+      case Field.Summary => "summary"
+      case Field.Notes   => "notes"
+      case Field.Body    => "body"
+    FormatReport.Fixed.lift.carried(Line.of(s"$name: ${applied(done).shown}"))
 
   private def escapeName(letter: Text): String = letter.shown match
     case "n" => "newline"

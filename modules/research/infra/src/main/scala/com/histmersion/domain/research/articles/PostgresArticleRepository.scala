@@ -1,17 +1,19 @@
 package com.histmersion.domain.research.articles
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.stored.ReadingRow
-import com.histmersion.domain.research.stored.ArticleRow
+import com.histmersion.domain.research.stored.{ArticleRow, ReadingRow, VersionRow}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.rows
+import com.histmersion.util.database.Sql.{rows, written}
+import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.identity.Record
+import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresArticleRepository extends Article.Repository:
   def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]] =
@@ -99,6 +101,34 @@ final class PostgresArticleRepository extends Article.Repository:
         .map(_.map(ReadingRow.fromTuple))
       entries <- ReadingRow.decoded(found)
     yield Paging.Paged(entries, totals.headOption.getOrElse(Paging.Total(0)))
+
+  def versions(slug: Slug)(using ReadTx): Either[Problems, Vector[Article.Version]] =
+    sql"""${VersionRow.selected} WHERE slug = $slug ORDER BY created_at DESC, id DESC"""
+      .query[VersionRow.Tuple]
+      .rows
+      .flatMap(VersionRow.decoded)
+
+  def rewrite(rewrite: Article.Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    val stale: Problems = NonEmptyVector.one(Article.Problem.Stale(rewrite.slug, rewrite.expected))
+    sql"SELECT updated_at FROM articles WHERE slug = ${rewrite.slug} FOR UPDATE"
+      .query[Article.Time]
+      .rows
+      .flatMap(_.headOption.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(rewrite.slug))))
+      .flatMap(stored => Either.cond(stored == rewrite.expected, (), stale))
+      .flatMap { _ =>
+        val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
+                      SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb, ${rewrite.at}
+                      FROM articles WHERE slug = ${rewrite.slug}""".update.written
+        val rewritten = sql"""UPDATE articles SET body = ${rewrite.body}, summary = ${rewrite.summary},
+                                updated_at = ${rewrite.at}
+                              WHERE slug = ${rewrite.slug} AND updated_at = ${rewrite.expected}""".update.written
+        Either.cond(rewritten == 1, (), stale)
+      }
+      .map { _ =>
+        val _ = sql"DELETE FROM article_links WHERE src_slug = ${rewrite.slug}".update.written
+        val _ = rewrite.links.toVector.map(link => sql"""INSERT INTO article_links (src_slug, target_kind, target)
+                VALUES (${link.from}, ${ArticleRow.word(link.kind)}, ${link.target})""".update.written)
+      }
 
   private def decoded(rows: Vector[ArticleRow]): Either[Problems, Vector[Article]] =
     ArticleRow.decoded(rows.map(_.article))

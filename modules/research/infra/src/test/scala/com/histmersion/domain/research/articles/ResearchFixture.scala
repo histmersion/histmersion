@@ -123,7 +123,8 @@ object ResearchFixture:
         Article.Link(other.slug, Article.Link.Kind.Article, Article.Target("walls")),
         Article.Link(article.slug, Article.Link.Kind.Article, Article.Target("walls"))
       ),
-      critiques = Vector(walled, gated, indexed)
+      critiques = Vector(walled, gated, indexed),
+      versions = Vector.empty
     )
   )
 
@@ -155,7 +156,8 @@ object ResearchFixture:
       links = titles
         .map(article => Article.Link(article.slug, Article.Link.Kind.Source, Article.Target("alpha1990_walls")))
         .toSet,
-      critiques = Vector.empty
+      critiques = Vector.empty,
+      versions = Vector.empty
     )
   )
 

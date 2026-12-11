@@ -96,6 +96,10 @@ private[research] object ArticleRow:
 
   def word(kind: Article.Kind): Article.Kind.Word = Article.Kind.word(kind)
 
+  def word(kind: Article.Link.Kind): String = kind match
+    case Article.Link.Kind.Article => "article"
+    case Article.Link.Kind.Source  => "source"
+
   def selected: Frag =
     sql"""SELECT slug, uid, title, kind, body, summary, tags, regions, period::text, coverage_filter::text,
                  coverage_reasons::text, creator::text, origin, created_at, updated_at FROM articles"""
