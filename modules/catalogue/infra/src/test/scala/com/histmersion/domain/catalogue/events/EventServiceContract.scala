@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.events
 
+import domain.catalogue.evidence.Attestation
+
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.database.ReadTx
 import domain.kernel.grant.Granted
@@ -236,7 +238,13 @@ abstract class EventServiceContract extends FunSuite:
       .using(_ + ("zz_ash" -> gvp.id))
       .modify(_.attestations)
       .using(
-        _ :+ Event.Attestation(Event.Attestation.Id(1L), Event.Citekey("zzvolc2004_ash"), Event.Id("zz_fire"), None)
+        _ :+ Attestation(
+          id = Attestation.Id.lifted(1L),
+          citekey = Event.Citekey.lifted("zzvolc2004_ash"),
+          targetType = Attestation.TargetType.Event,
+          targetId = Attestation.TargetId.lifted("zz_fire"),
+          quote = None
+        )
       )
       .modify(_.eventDatings)
       .using(
@@ -344,29 +352,33 @@ abstract class EventServiceContract extends FunSuite:
     .modify(_.attestations)
     .using(
       _ ++ Vector(
-        Event.Attestation(
-          Event.Attestation.Id(30L),
-          Event.Citekey("zzvolc2004_ash"),
-          gvp.id,
-          Some(Event.SourceRef.Quote("Later quote"))
+        Attestation(
+          id = Attestation.Id.lifted(30L),
+          citekey = Event.Citekey.lifted("zzvolc2004_ash"),
+          targetType = Attestation.TargetType.Event,
+          targetId = Attestation.TargetId.lifted(Event.Id.rawOf(gvp.id)),
+          quote = Some(Attestation.Quote.lifted("Later quote"))
         ),
-        Event.Attestation(
-          Event.Attestation.Id(20L),
-          Event.Citekey("zzvolc2004_ash"),
-          gvp.id,
-          Some(Event.SourceRef.Quote("First quote"))
+        Attestation(
+          id = Attestation.Id.lifted(20L),
+          citekey = Event.Citekey.lifted("zzvolc2004_ash"),
+          targetType = Attestation.TargetType.Event,
+          targetId = Attestation.TargetId.lifted(Event.Id.rawOf(gvp.id)),
+          quote = Some(Attestation.Quote.lifted("First quote"))
         ),
-        Event.Attestation(
-          Event.Attestation.Id(40L),
-          Event.Citekey("zzhill1990_battle"),
-          gvp.id,
-          Some(Event.SourceRef.Quote("Other source"))
+        Attestation(
+          id = Attestation.Id.lifted(40L),
+          citekey = Event.Citekey.lifted("zzhill1990_battle"),
+          targetType = Attestation.TargetType.Event,
+          targetId = Attestation.TargetId.lifted(Event.Id.rawOf(gvp.id)),
+          quote = Some(Attestation.Quote.lifted("Other source"))
         ),
-        Event.Attestation(
-          Event.Attestation.Id(50L),
-          Event.Citekey("zzhill1990_battle"),
-          zzBattle.id,
-          Some(Event.SourceRef.Quote("Primary quote"))
+        Attestation(
+          id = Attestation.Id.lifted(50L),
+          citekey = Event.Citekey.lifted("zzhill1990_battle"),
+          targetType = Attestation.TargetType.Event,
+          targetId = Attestation.TargetId.lifted(Event.Id.rawOf(zzBattle.id)),
+          quote = Some(Attestation.Quote.lifted("Primary quote"))
         )
       )
     )

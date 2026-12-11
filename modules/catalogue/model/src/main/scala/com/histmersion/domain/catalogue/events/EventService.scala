@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.events
 
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
@@ -191,7 +192,10 @@ object EventService:
           case Some(found) =>
             val inSources =
               event.citekey.exists(ck => found.contains(ck)) ||
-                catalogue.attestations.exists(a => a.target == event.id && found.contains(a.citekey))
+                catalogue.attestations.exists(a =>
+                  a.targets(Attestation.TargetType.Event, Attestation.TargetId.lifted(Event.Id.rawOf(event.id))) &&
+                    found.contains(a.citekey)
+                )
             val selectedClause = inSources && inPeriod && titleOk
             val clause =
               if query.context == Event.Query.Context.On then
@@ -293,6 +297,21 @@ object EventService:
           Event.FindingRef.Id.rawOf(value.id)
         )
       )
+
+    private[catalogue] def nearFindingsOf(
+        id: Event.Id,
+        km: Tolerance.Km,
+        years: Tolerance.Years,
+        limit: Limit
+    ): Vector[Event.FindingRef] =
+      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+      catalogue.events
+        .get(current)
+        .toVector
+        .flatMap { event =>
+          shapeOf(event).toOption.flatten.toVector.flatMap(shape => nearby(event, Some(shape), km, years))
+        }
+        .take(Limit.rawOf(limit).max(1))
 
     private def ordered(rows: Vector[Event]): Vector[Event] =
       rows.sortBy(event =>
@@ -431,8 +450,11 @@ object EventService:
           )
         }
         val att =
-          catalogue.attestations.filter(_.target == id).sortBy(a => (a.citekey, a.id)).distinctBy(_.citekey).flatMap {
-            attestation =>
+          catalogue.attestations
+            .filter(_.targets(Attestation.TargetType.Event, Attestation.TargetId.lifted(Event.Id.rawOf(id))))
+            .sortBy(a => (a.citekey, Attestation.Id.rawOf(a.id)))
+            .distinctBy(_.citekey)
+            .flatMap { attestation =>
               val ck = attestation.citekey
               source(ck)
                 .map((title, year) =>
@@ -441,10 +463,10 @@ object EventService:
                     title = title,
                     year = year,
                     via = Event.SourceRef.Via.lifted("attestation"),
-                    quote = attestation.quote
+                    quote = attestation.quote.map(q => Event.SourceRef.Quote.lifted(Attestation.Quote.rawOf(q)))
                   )
                 )
-          }
+            }
         own ++ att.filterNot(a => own.exists(_.citekey == a.citekey))
       }
 

@@ -89,6 +89,8 @@ object EventTaxonomy:
   def label(kind: Event.Kind): Label =
     Label.lifted(Event.Kind.rawOf(canonical(kind)).replace('_', ' '))
 
+  private[catalogue] def known: Vector[Event.Kind] = pairs.map(_._1).distinct
+
   def condition(filter: Option[Event.Query.Kind]): Option[Condition] =
     filter
       .map(f => Event.Query.Kind.rawOf(f).trim.toLowerCase(Locale.ROOT))

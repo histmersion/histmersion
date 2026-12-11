@@ -1,0 +1,278 @@
+package com.histmersion
+package domain.catalogue.evidence
+
+import domain.catalogue.evidence.passages.Passage
+import domain.catalogue.events.Event
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.concurrent.atomic.AtomicReference
+
+trait AttestationService:
+  def list(
+      citekey: Option[Event.Citekey],
+      targetType: Option[Attestation.TargetType],
+      targetId: Option[Attestation.TargetId],
+      limit: AttestationService.Limit,
+      offset: AttestationService.Offset
+  )(using Granted.CatalogueRead): Either[Problems, Attestation.Page]
+  def get(id: Attestation.Id)(using Granted.CatalogueRead): Either[Problems, Attestation]
+  def add(att: Attestation.Add)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Attestation]
+  def patch(id: Attestation.Id, edit: Attestation.Patch)(using Creator)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Attestation]
+  def remove(id: Attestation.Id)(using Granted.CatalogueWrite): Either[Problems, Attestation]
+
+object AttestationService:
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Pure]:
+    private[catalogue] def lifted(raw: Int): Limit = carry(raw)
+    private[catalogue] def rawOf(value: Limit): Int = unwrap(value)
+
+  type Offset = Offset.T
+  object Offset extends Newtype[Int, Pure]:
+    private[catalogue] def counted(raw: Int): Offset = carry(raw)
+    private[catalogue] def rawOf(value: Offset): Int = unwrap(value)
+
+  trait Repository:
+    def list(
+        citekey: Option[Event.Citekey],
+        targetType: Option[Attestation.TargetType],
+        targetId: Option[Attestation.TargetId],
+        limit: Limit,
+        offset: Offset
+    )(using ReadTx): Either[Problems, Attestation.Page]
+    def get(id: Attestation.Id)(using ReadTx): Either[Problems, Option[Attestation]]
+    def create(att: Attestation)(using WriteTx, Creator): Either[Problems, Attestation]
+    def update(id: Attestation.Id, edit: Attestation.Patch)(using WriteTx): Either[Problems, Boolean]
+    def delete(id: Attestation.Id)(using WriteTx): Either[Problems, Boolean]
+    def placeAlias(alias: Place.Id)(using ReadTx): Either[Problems, Option[Place.Id]]
+    def eventAlias(alias: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]]
+
+  def apply(
+      transactor: Transactor,
+      repository: Repository,
+      sources: Passage.Source
+  ): AttestationService =
+    Implementation(transactor = transactor, repository = repository, sources = sources)
+
+  final private class Implementation(
+      transactor: Transactor,
+      repository: Repository,
+      sources: Passage.Source
+  ) extends AttestationService:
+    def list(
+        citekey: Option[Event.Citekey],
+        targetType: Option[Attestation.TargetType],
+        targetId: Option[Attestation.TargetId],
+        limit: Limit,
+        offset: Offset
+    )(using grant: Granted.CatalogueRead): Either[Problems, Attestation.Page] =
+      transactor.read {
+        for
+          canonical <- citekey match
+            case None     => Right(None)
+            case Some(ck) => sources.canonical(ck).map(_.orElse(Some(ck)))
+          page <- repository.list(canonical, targetType, targetId, limit, offset)
+        yield page
+      }
+
+    def get(id: Attestation.Id)(using grant: Granted.CatalogueRead): Either[Problems, Attestation] =
+      transactor.read(repository.get(id)).flatMap {
+        case Some(found) => Right(found)
+        case None        => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+      }
+
+    def add(att: Attestation.Add)(using creator: Creator)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Attestation] =
+      transactor.write {
+        for
+          canonical <- sources.canonical(att.citekey).flatMap {
+            case Some(ck) => Right(ck)
+            case None     => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
+          }
+          targetId <- att.targetType match
+            case Attestation.TargetType.Place =>
+              repository
+                .placeAlias(Place.Id.lifted(Attestation.TargetId.rawOf(att.targetId)))
+                .map(_.map(Place.Id.rawOf).getOrElse(Attestation.TargetId.rawOf(att.targetId)))
+            case Attestation.TargetType.Event =>
+              repository
+                .eventAlias(Event.Id.lifted(Attestation.TargetId.rawOf(att.targetId)))
+                .map(_.map(Event.Id.rawOf).getOrElse(Attestation.TargetId.rawOf(att.targetId)))
+            case Attestation.TargetType.Finding | Attestation.TargetType.EventDating | Attestation.TargetType.Edge =>
+              Right(Attestation.TargetId.rawOf(att.targetId))
+          created <- repository.create(
+            Attestation(
+              id = Attestation.Id.lifted(0L),
+              citekey = canonical,
+              targetType = att.targetType,
+              targetId = Attestation.TargetId.lifted(targetId),
+              quote = att.quote,
+              prefix = att.prefix,
+              suffix = att.suffix,
+              charStart = att.charStart,
+              charEnd = att.charEnd,
+              chunkOrd = att.chunkOrd,
+              page = att.page,
+              canvas = att.canvas,
+              xywh = att.xywh,
+              ctsUrn = att.ctsUrn,
+              note = att.note
+            )
+          )
+        yield created
+      }
+
+    def patch(id: Attestation.Id, edit: Attestation.Patch)(using creator: Creator)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Attestation] =
+      transactor.write {
+        for
+          found <- repository.get(id)
+          _ <- found match
+            case Some(_) => Right(())
+            case None    => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+          _ <- repository.update(id, edit)
+          after <- repository.get(id)
+        yield after.getOrElse(found.get)
+      }
+
+    def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =
+      transactor.write {
+        for
+          found <- repository.get(id)
+          removed <- found match
+            case Some(att) =>
+              repository.delete(id).flatMap { deleted =>
+                if deleted then Right(att) else Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+              }
+            case None => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+        yield removed
+      }
+
+  final class InMemory(
+      state: AtomicReference[CatalogueState],
+      sources: Event.Citekey => Option[Event.Citekey] = citekey => Some(citekey),
+      placeAlias: Place.Id => Option[Place.Id] = _ => None,
+      eventAlias: Event.Id => Option[Event.Id] = _ => None
+  ) extends AttestationService:
+    private def catalogue: CatalogueState = state.get()
+
+    private def named(raw: Option[String]): Option[String] =
+      raw.map(_.trim).filter(_.nonEmpty)
+
+    def list(
+        citekey: Option[Event.Citekey],
+        targetType: Option[Attestation.TargetType],
+        targetId: Option[Attestation.TargetId],
+        limit: Limit,
+        offset: Offset
+    )(using grant: Granted.CatalogueRead): Either[Problems, Attestation.Page] = {
+      val ck = named(citekey.map(Event.Citekey.rawOf))
+      val tt = targetType.map(Attestation.TargetType.wireOf)
+      val ti = named(targetId.map(Attestation.TargetId.rawOf))
+      val all = catalogue.attestations.filter { a =>
+        ck.forall(_ == Event.Citekey.rawOf(a.citekey)) &&
+        tt.forall(_ == Attestation.TargetType.wireOf(a.targetType)) &&
+        ti.forall(_ == Attestation.TargetId.rawOf(a.targetId))
+      }
+      val sorted = all.sortBy(a => Attestation.Id.rawOf(a.id))
+      val from = Offset.rawOf(offset).max(0)
+      val size = Limit.rawOf(limit).max(1)
+      val page = sorted.slice(from, from + size)
+      val next = Option.when(from.toLong + size < sorted.size)(from + size)
+      Right(
+        Attestation.Page(
+          total = Attestation.Page.Total.counted(sorted.size),
+          attestations = page,
+          offset = Attestation.Page.Offset.counted(from),
+          next = next.map(Attestation.Page.Offset.counted)
+        )
+      )
+    }
+
+    private def find(id: Attestation.Id): Either[Problems, Attestation] =
+      catalogue.attestations.find(a => a.id == id) match
+        case Some(found) => Right(found)
+        case None        => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+
+    def get(id: Attestation.Id)(using grant: Granted.CatalogueRead): Either[Problems, Attestation] =
+      find(id)
+
+    def add(att: Attestation.Add)(using creator: Creator)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Attestation] =
+      sources(att.citekey) match
+        case None => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
+        case Some(canonical) =>
+          val rawTarget = Attestation.TargetId.rawOf(att.targetId)
+          val targetId = att.targetType match
+            case Attestation.TargetType.Place =>
+              placeAlias(Place.Id.lifted(rawTarget)).map(Place.Id.rawOf).getOrElse(rawTarget)
+            case Attestation.TargetType.Event =>
+              eventAlias(Event.Id.lifted(rawTarget)).map(Event.Id.rawOf).getOrElse(rawTarget)
+            case Attestation.TargetType.Finding | Attestation.TargetType.EventDating | Attestation.TargetType.Edge =>
+              rawTarget
+          val after = state.updateAndGet { s =>
+            val id = CatalogueState.LastAttestationId.rawOf(s.lastAttestationId) + 1
+            val created = Attestation(
+              id = Attestation.Id.lifted(id),
+              citekey = canonical,
+              targetType = att.targetType,
+              targetId = Attestation.TargetId.lifted(targetId),
+              quote = att.quote,
+              prefix = att.prefix,
+              suffix = att.suffix,
+              charStart = att.charStart,
+              charEnd = att.charEnd,
+              chunkOrd = att.chunkOrd,
+              page = att.page,
+              canvas = att.canvas,
+              xywh = att.xywh,
+              ctsUrn = att.ctsUrn,
+              note = att.note
+            )
+            s.copy(
+              attestations = s.attestations :+ created,
+              lastAttestationId = CatalogueState.LastAttestationId.counted(id)
+            )
+          }
+          Right(after.attestations.last)
+
+    def patch(id: Attestation.Id, edit: Attestation.Patch)(using creator: Creator)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Attestation] =
+      find(id).map { found =>
+        val patched = found.copy(
+          quote = edit.quote.orElse(found.quote),
+          prefix = edit.prefix.orElse(found.prefix),
+          suffix = edit.suffix.orElse(found.suffix),
+          charStart = edit.charStart.orElse(found.charStart),
+          charEnd = edit.charEnd.orElse(found.charEnd),
+          chunkOrd = edit.chunkOrd.orElse(found.chunkOrd),
+          page = edit.page.orElse(found.page),
+          canvas = edit.canvas.orElse(found.canvas),
+          xywh = edit.xywh.orElse(found.xywh),
+          ctsUrn = edit.ctsUrn.orElse(found.ctsUrn),
+          note = edit.note.orElse(found.note)
+        )
+        val _ = state.updateAndGet(s =>
+          s.copy(attestations = s.attestations.map(a => if a.id == id then patched else a))
+        )
+        patched
+      }
+
+    def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =
+      find(id).map { found =>
+        val _ = state.updateAndGet(s => s.copy(attestations = s.attestations.filterNot(_.id == id)))
+        found
+      }

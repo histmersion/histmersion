@@ -405,12 +405,6 @@ object Event:
       quote: Option[SourceRef.Quote]
   )
 
-  final case class Attestation(id: Attestation.Id, citekey: Citekey, target: Event.Id, quote: Option[SourceRef.Quote])
-
-  object Attestation:
-    type Id = Id.T
-    object Id extends Newtype[Long, Pure]
-
   object SourceRef:
     type Title = Title.T
     object Title extends Newtype[String, Pure]:
@@ -501,15 +495,29 @@ object Event:
 
     object Passage:
       type Name = Name.T
-      object Name extends Newtype[String, Pure]
+      object Name extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Name = carry(raw)
+        private[catalogue] def rawOf(value: Name): String = unwrap(value)
+
       type Quote = Quote.T
-      object Quote extends Newtype[String, Pure]
+      object Quote extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Quote = carry(raw)
+        private[catalogue] def rawOf(value: Quote): String = unwrap(value)
+
       type Start = Start.T
-      object Start extends Newtype[Long, Pure]
+      object Start extends Newtype[Long, Pure]:
+        private[catalogue] def lifted(raw: Long): Start = carry(raw)
+        private[catalogue] def rawOf(value: Start): Long = unwrap(value)
+
       type End = End.T
-      object End extends Newtype[Long, Pure]
+      object End extends Newtype[Long, Pure]:
+        private[catalogue] def lifted(raw: Long): End = carry(raw)
+        private[catalogue] def rawOf(value: End): Long = unwrap(value)
+
       type Context = Context.T
-      object Context extends Newtype[String, Pure]
+      object Context extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Context = carry(raw)
+        private[catalogue] def rawOf(value: Context): String = unwrap(value)
 
     type Reason = Reason.T
     object Reason extends Newtype[String, Pure]:

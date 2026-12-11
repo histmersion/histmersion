@@ -1,8 +1,12 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.Event
 import domain.catalogue.gazetteer.GazetteerService
+import kernel.Newtype
+
+import io.github.iltotore.iron.constraint.any.Pure
 
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
@@ -28,7 +32,9 @@ final case class CatalogueState(
     eventEdges: Vector[Event.Edge] = Vector.empty,
     eventParticipants: Vector[Event.Participant] = Vector.empty,
     eventAliases: Map[String, Event.Id] = Map.empty,
-    attestations: Vector[Event.Attestation] = Vector.empty,
+    attestations: Vector[Attestation] = Vector.empty,
+    lastAttestationId: CatalogueState.LastAttestationId = CatalogueState.LastAttestationId.counted(0),
+    linkChecks: Set[Event.Id] = Set.empty,
     corrections: Vector[Event.Correction] = Vector.empty,
     catalogueRefs: Map[Event.Id, Vector[Event.CatalogueRef]] = Map.empty,
     eventFindings: Vector[Event.FindingRef.Located] = Vector.empty,
@@ -37,6 +43,11 @@ final case class CatalogueState(
 )
 
 object CatalogueState:
+  type LastAttestationId = LastAttestationId.T
+  object LastAttestationId extends Newtype[Long, Pure]:
+    private[catalogue] def counted(raw: Long): LastAttestationId = carry(raw)
+    private[catalogue] def rawOf(value: LastAttestationId): Long = unwrap(value)
+
   def empty: CatalogueState = CatalogueState(
     places = Map.empty,
     names = Vector.empty,
@@ -61,6 +72,8 @@ object CatalogueState:
     eventParticipants = Vector.empty,
     eventAliases = Map.empty,
     attestations = Vector.empty,
+    lastAttestationId = CatalogueState.LastAttestationId.counted(0),
+    linkChecks = Set.empty,
     corrections = Vector.empty,
     catalogueRefs = Map.empty,
     candidates = Map.empty
