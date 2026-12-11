@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Newtype
@@ -134,11 +135,7 @@ final class HttpBasemapFetch(
             required += BasemapStore.Bytes.lift.carried(count)
     failure.toLeft(()).flatMap(_ => room(store, required.result() ++ output))
 
-  private def cacheRoot(layer: Basemap.Layer): Key = layer match
-    case Basemap.Layer.Terrain    => Key("terrain-cache")
-    case Basemap.Layer.Vector     => Key("vector-cache")
-    case Basemap.Layer.Bathymetry => Key("sea-cache")
-    case Basemap.Layer.Labels     => Key("labels-cache")
+  private def cacheRoot(layer: Basemap.Layer): Key = layer.cache
 
   private def demandState(layer: Basemap.Layer, policy: BasemapService.Demand): DemandState =
     val gap = ceil(1000.0 / BasemapService.Demand.Rate.rawOf(policy.requestsPerSecond).max(0.001)).toLong
@@ -1084,10 +1081,7 @@ final class HttpBasemapFetch(
       Basemap.Focus.work(
         Basemap.Focus.Name.lifted(Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name)).stripSuffix(".pmtiles"))
       )
-    case None =>
-      Key.lift
-        .parsed(Basemap.Text.lifted("." + Basemap.Layer.Wire.rawOf(source.layer.wire) + ".part"))
-        .getOrElse(Key.Root)
+    case None => source.layer.work
 
   private def workIdentity(source: BasemapService.LayerSource, first: RangeAnswer): Basemap.Text =
     val identity = Json.obj(

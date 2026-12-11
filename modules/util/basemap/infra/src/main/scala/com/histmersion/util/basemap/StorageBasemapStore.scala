@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -180,7 +181,7 @@ final class StorageBasemapStore(
   def children(prefix: Key): Either[Problems, Vector[Key]] = files.list(prefix)
 
   def keyOf(layer: Basemap.Layer): Key =
-    selected.getOrElse(Key.lift.parsed(layer.file).getOrElse(Key.Root))
+    selected.getOrElse(layer.archive)
 
   def list: Either[Problems, Vector[Key]] = files.list(Key.Root)
 

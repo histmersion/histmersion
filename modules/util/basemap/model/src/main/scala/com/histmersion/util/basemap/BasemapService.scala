@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.Newtype
@@ -522,17 +523,10 @@ object BasemapService:
               }
             }
           case None => Right(if all then allFocusKeys.distinct else Vector.empty)
-        work = selected.flatMap(layer =>
-          Vector(
-            store.keyOf(layer),
-            Key.lift
-              .parsed(Basemap.Text.lifted("." + Basemap.Layer.Wire.rawOf(layer.wire) + ".part"))
-              .getOrElse(Key.Root)
-          )
-        )
+        work = selected.flatMap(layer => Vector(store.keyOf(layer), layer.work))
         caches =
           if query.cache == Basemap.Cache.Clear || all then
-            Vector(Key("terrain-cache"), Key("vector-cache"), Key("sea-cache"))
+            Vector(Basemap.Layer.Terrain.cache, Basemap.Layer.Vector.cache, Basemap.Layer.Bathymetry.cache)
           else Vector.empty
         removed <- (work ++ focusKeys ++ caches)
           .foldLeft[Either[Problems, Vector[(Key, BasemapStore.Bytes)]]](Right(Vector.empty)) { (done, key) =>

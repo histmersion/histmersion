@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Newtype
@@ -29,6 +30,17 @@ object Basemap:
     case Bathymetry extends Layer(Layer.Wire("bathymetry"), Layer.Title("sea floor"))
 
     def file: Layer.File = Layer.File.lifted(Layer.Wire.rawOf(wire) + ".pmtiles")
+
+    def archive: Key = Key.lift.parsed(file).getOrElse(Key.Root)
+
+    def work: Key =
+      Key.lift.parsed(Text.lifted("." + Layer.Wire.rawOf(wire) + ".part")).getOrElse(Key.Root)
+
+    def cache: Key = this match
+      case Layer.Terrain    => Key("terrain-cache")
+      case Layer.Vector     => Key("vector-cache")
+      case Layer.Bathymetry => Key("sea-cache")
+      case Layer.Labels     => Key("labels-cache")
 
   object Layer:
     type Wires = Wires.T
