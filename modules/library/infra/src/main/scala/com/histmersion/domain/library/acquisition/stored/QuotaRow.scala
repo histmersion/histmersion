@@ -1,8 +1,6 @@
 package com.histmersion.domain.library.acquisition.stored
 
-import com.augustnagro.magnum.DbCodec
 import com.histmersion.domain.library.acquisition.CoreQuota
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import java.time.LocalDate
 
 final case class QuotaRow(
@@ -14,7 +12,7 @@ final case class QuotaRow(
     limit: Option[CoreQuota.Count],
     remaining: Option[CoreQuota.Count],
     at: Option[CoreQuota.Time]
-) derives DbCodec:
+):
   def state: CoreQuota.State =
     CoreQuota.State(
       day = day,
@@ -25,4 +23,21 @@ final case class QuotaRow(
       recent = Vector.empty,
       grants = CoreQuota.Count(0L),
       download = None
+    )
+
+object QuotaRow:
+  type Tuple = (
+      (LocalDate, CoreQuota.Count, CoreQuota.Count, Option[CoreQuota.Time]),
+      (Option[CoreQuota.Reason], Option[CoreQuota.Count], Option[CoreQuota.Count], Option[CoreQuota.Time])
+  )
+  def fromTuple(tuple: Tuple): QuotaRow =
+    QuotaRow(
+      day = tuple._1._1,
+      lookups = tuple._1._2,
+      searches = tuple._1._3,
+      until = tuple._1._4,
+      why = tuple._2._1,
+      limit = tuple._2._2,
+      remaining = tuple._2._3,
+      at = tuple._2._4
     )

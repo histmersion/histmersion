@@ -102,7 +102,10 @@ final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceF
 
 object HostDownload:
   private def md5(bytes: IArray[Byte]): Option[String] =
-    try Some(HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(bytes.iterator.toArray)))
+    try
+      val digest = MessageDigest.getInstance("MD5")
+      bytes.iterator.foreach(digest.update)
+      Some(HexFormat.of().formatHex(digest.digest()))
     catch case _: NoSuchAlgorithmException => None
 
   private enum Stop:

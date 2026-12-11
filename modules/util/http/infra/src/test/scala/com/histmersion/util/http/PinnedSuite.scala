@@ -13,7 +13,7 @@ import scala.util.Using
 
 final class PinnedSuite extends FunSuite:
   private val client = Client(Client.Agent("histmersion-test"), Client.Seconds(5L), Client.Seconds(5L))
-  private val loopback = Address.of(IArray[Byte](127, 0, 0, 1))
+  private val loopback = Address.of(Vector[Byte](127, 0, 0, 1))
   private val storeSecret = "changeit".toCharArray
 
   private def store: KeyStore =

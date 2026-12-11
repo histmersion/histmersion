@@ -14,8 +14,9 @@ final class PostgresUpstreamQuotaRepository extends UpstreamQuotaService.Reposit
     sql"""SELECT day, lookup_tokens::bigint, search_tokens::bigint, blocked_until, blocked_why,
                  rate_limit::bigint, rate_remaining::bigint, observed_at
           FROM upstream_quota WHERE upstream = ${CoreQuota.upstream}"""
-      .query[QuotaRow]
+      .query[QuotaRow.Tuple]
       .rows
+      .map(_.map(QuotaRow.fromTuple))
       .map(_.headOption.map(_.state))
 
   def locked(now: CoreQuota.Time)(using WriteTx): Either[Problems, CoreQuota.State] =
@@ -26,8 +27,9 @@ final class PostgresUpstreamQuotaRepository extends UpstreamQuotaService.Reposit
     sql"""SELECT day, lookup_tokens::bigint, search_tokens::bigint, blocked_until, blocked_why,
                  rate_limit::bigint, rate_remaining::bigint, observed_at
           FROM upstream_quota WHERE upstream = ${CoreQuota.upstream} FOR UPDATE"""
-      .query[QuotaRow]
+      .query[QuotaRow.Tuple]
       .rows
+      .map(_.map(QuotaRow.fromTuple))
       .flatMap(_.headOption.map(_.state).toRight(missing))
 
   def save(state: CoreQuota.State)(using WriteTx): Either[Problems, CoreQuota.State] =
