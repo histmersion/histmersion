@@ -7,6 +7,7 @@ object Permission:
   sealed trait SettingsRead extends Permission
   sealed trait SettingsWrite extends Permission
   sealed trait ResearchRead extends Permission
+  sealed trait ResearchWrite extends Permission
   sealed trait PersonalRead extends Permission
   sealed trait PersonalWrite extends Permission
   sealed trait LibraryRead extends Permission
