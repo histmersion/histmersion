@@ -1,6 +1,8 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.events.Event
+import domain.catalogue.gazetteer.GazetteerService
 
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
@@ -19,7 +21,18 @@ final case class CatalogueState(
     counts: Map[Place.Id, Place.Entry.Counts] = Map.empty,
     seenRefs: Map[String, Set[String]] = Map.empty,
     seedVersions: Map[String, Int] = Map.empty,
-    gazetteerSources: Vector[GazetteerService.StoredSource] = Vector.empty
+    gazetteerSources: Vector[GazetteerService.StoredSource] = Vector.empty,
+    events: Map[Event.Id, Event] = Map.empty,
+    eventDatings: Vector[Event.Dating] = Vector.empty,
+    eventEdges: Vector[Event.Edge] = Vector.empty,
+    eventParticipants: Vector[Event.Participant] = Vector.empty,
+    eventAliases: Map[String, Event.Id] = Map.empty,
+    attestations: Vector[(String, String)] = Vector.empty,
+    corrections: Vector[Event.Correction] = Vector.empty,
+    catalogueRefs: Map[Event.Id, Vector[Event.CatalogueRef]] = Map.empty,
+    eventFindings: Vector[Event.FindingRef.Located] = Vector.empty,
+    clippedPlaceGeometry: Map[Place.Id, Place.Geometry] = Map.empty,
+    candidates: Map[Event.Id, Vector[Event.Candidate]] = Map.empty
 )
 
 object CatalogueState:
@@ -40,5 +53,14 @@ object CatalogueState:
     counts = Map.empty,
     seenRefs = Map.empty,
     seedVersions = Map.empty,
-    gazetteerSources = Vector.empty
+    gazetteerSources = Vector.empty,
+    events = Map.empty,
+    eventDatings = Vector.empty,
+    eventEdges = Vector.empty,
+    eventParticipants = Vector.empty,
+    eventAliases = Map.empty,
+    attestations = Vector.empty,
+    corrections = Vector.empty,
+    catalogueRefs = Map.empty,
+    candidates = Map.empty
   )
