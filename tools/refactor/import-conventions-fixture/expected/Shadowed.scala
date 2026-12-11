@@ -1,8 +1,8 @@
 package com.histmersion
-
-import kernel.Token
-
 package samples
 
+import _root_.com.histmersion.kernel.Token
+import samples.kernel.Nested
+
 final class Shadowed:
-  def example: Token = new Token
+  def example: (Token, Nested) = (new Token, new Nested)

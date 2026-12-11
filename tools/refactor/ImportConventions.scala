@@ -43,7 +43,14 @@ object ImportConventions:
     }
 
   private def relative(reference: List[String]): List[String] =
-    if reference.take(2) == List("com", "histmersion") then reference.drop(2) else reference
+    if reference.take(3) == List("_root_", "com", "histmersion") then reference.drop(3)
+    else if reference.take(2) == List("com", "histmersion") then reference.drop(2)
+    else reference
+
+  private def scope(tree: Tree): List[String] = tree match
+    case pkg: Pkg if segments(pkg.ref) == List("com", "histmersion") => Nil
+    case pkg: Pkg => pkg.parent.toList.flatMap(scope) ++ segments(pkg.ref)
+    case _        => tree.parent.toList.flatMap(scope)
 
   private def block(stats: List[Stat]): List[List[Import]] =
     @tailrec def loop(rest: List[Stat], current: List[Import], found: List[List[Import]]): List[List[Import]] =
@@ -63,15 +70,23 @@ object ImportConventions:
       }
       .flatten
       .flatMap { imports =>
+        val enclosing = scope(imports.head)
+        val references = imports.flatMap(_.importers).map(importer => relative(segments(importer.ref)))
+        val shadowed = references.collect {
+          case reference if enclosing.nonEmpty && reference.startsWith(enclosing) && reference.size > enclosing.size =>
+            reference(enclosing.size)
+        }.toSet
         val declarations = imports.flatMap(_.importers).map { importer =>
           val before = segments(importer.ref)
           val after = relative(before)
           if after.isEmpty then
             throw IllegalArgumentException("an import from the enclosing root requires manual removal")
+          val written = if after.headOption.exists(shadowed) then List("_root_", "com", "histmersion") ++ after
+          else after
           val original = source.substring(importer.pos.start, importer.pos.end)
           val offset = importer.ref.pos.start - importer.pos.start
-          val changed = if before == after then original
-          else original.patch(offset, after.mkString("."), importer.ref.pos.end - importer.ref.pos.start)
+          val changed = if before == written then original
+          else original.patch(offset, written.mkString("."), importer.ref.pos.end - importer.ref.pos.start)
           Declaration(importer, "import " + changed, after)
         }
         @tailrec def names(

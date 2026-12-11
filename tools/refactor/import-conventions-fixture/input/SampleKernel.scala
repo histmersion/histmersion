@@ -1,4 +1,5 @@
 package com.histmersion
 package samples
 
-object kernel
+object kernel:
+  final class Nested
