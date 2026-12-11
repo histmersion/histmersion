@@ -46,4 +46,5 @@ archive, unfinished-download and cache details, all three demanded-cache labels 
 shared settings-read operation (ADR 0065). The broader About storage report remains
 incomplete. Download controls and the separate job-kind subject comparison are recorded in
 [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
-S5b remains not met.
+The [acceptance record](acceptance.md#4-s5b-implementation-evidence-and-review) covers the
+completed local verification and the required checks and review before #461 lands.

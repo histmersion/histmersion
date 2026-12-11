@@ -102,8 +102,9 @@ download controls and request/boolean parity are implemented in `m6-s5b`. Comple
 original-service archive and cache-tree comparisons, job descriptions, dataset credits
 and the basemap registry/storage-entry comparisons are recorded in `acceptance.md` §4.
 The owner's format-part decision and the separate basemap-infra raster edge are retained.
-Current-base verification and the existing M6 review hold remain; these are not a request
-for the owner to run a command. No enforcement rule was weakened.
+Current-base local verification passed all 383 aggregate suites and both native builds
+and self-checks. Required GitHub checks and the evidence review gate #461's landing;
+acceptance takes effect on that landing. No enforcement rule was weakened.
 
 ### Order and the points where the slices meet
 
@@ -216,5 +217,7 @@ constructor with in-memory storage. `Implementation` no longer inherits from `In
 E-SERVICE and capture/separation checking remain unchanged.
 
 The branch has been rebased onto the current `next`, retaining acquisition wiring and
-storage safeguards. Full current-base verification and the existing M6 review hold remain
-before acceptance and landing.
+storage safeguards. All 383 aggregate suites, both native builds and self-checks, the
+158-source package/import audit, both formatting checks and the strict documentation
+build passed. Required GitHub checks and the evidence review gate #461's landing;
+acceptance takes effect on that landing.

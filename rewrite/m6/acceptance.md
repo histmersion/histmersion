@@ -13,7 +13,7 @@ missing and why. "CI" is the `next` workflow.
 | **S2** places: model, store, reads | met | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
-| **S5 / S5b** the basemap | **not met** (owner, 2026-12-07); endpoint foundation present, S5b in progress | The original S5 suites demonstrate the endpoint foundation, not parity with today’s app. The continuation adds streamed resumable extraction, focus, vector trimming/subsets, persistent demanded tiles and restored request/boolean parity. `BasemapMasterFixtureSuite` checks an unchanged master label tile in a 1,101-byte crafted archive. Full behavior and cache-tree equivalence remain required below. |
+| **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6/S7** the plugins | not started; the site-types refine is deferred here | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
 | **S8**–**S11** events, attestations, tiles | not started | — |
 
@@ -38,9 +38,9 @@ missing and why. "CI" is the `next` workflow.
 
 ## 4. S5b implementation evidence and review
 
-S5b is **not yet accepted**. The implementation and original-record comparisons below are
-present; current-base verification and the existing M6 review hold remain. The continuation
-on `m6-s5b` adds:
+The implementation and original-record comparisons below have passed current-base local
+verification. Acceptance takes effect on #461's landing after its required GitHub checks
+pass and the M6 review hold is cleared against this evidence. The continuation on `m6-s5b` adds:
 
 - A pinned HTTP streaming consumer with configured head and chunk bounds, atomic storage
   producers, streamed range parts and bounded storage reads during final assembly. Each
@@ -99,8 +99,8 @@ there. The 34 codec tests include byte-level MVT fixtures, every PNG filter, hos
 and allocation limits, ranged TIFF metadata, PixelIsPoint and no-data handling. #466 adds
 the basemap-infra dependency as a separate enforcement-only edge. No suppression or new
 deferral was added. PNG, WebP and Terrarium are integrated with the terrain tile service below;
-the signed GeoTIFF reader still awaits its generator.
-E-SERVICE still requires the existing Implementation wrapper, which remains.
+the signed GeoTIFF reader supplies the GEBCO generator. The production implementation owns
+the common behavior, and the in-memory adapter delegates to it as described below.
 
 The next format helper, `Terrarium.resample`, interpolates decoded elevations rather than
 RGB channels and returns an opaque terrain raster. Eight tests cover channel carries,
@@ -113,7 +113,7 @@ from 36 independent libwebp streams, all fourteen predictor modes, signed colour
 palette packing, spatial entropy groups, cache references and overlapping back-references.
 The remaining cases check RIFF framing, versions, extended canvases, animation refusal,
 pixel budgets, truncation and bounded damaged streams. The codec has no added dependency.
-It is wired to ancestor lookup; S5b remains incomplete.
+It is wired to ancestor lookup.
 
 `TerrainSampler` now separates the model's ancestor search from raster decoding in infra.
 Exact focus and demanded tiles retain priority. Fallback searches nearest ancestors, with focus
@@ -230,8 +230,8 @@ also matches every surviving file and directory. Dataset credits retain every or
 and field in stock configuration, served by one operation on REST, MCP and the CLI.
 The basemap registry and storage-entry comparisons now run against the actual contribution
 and report. This does not establish parity for the broader About report, its database and
-backup measurements or its background cache. Final S5b acceptance still requires the
-current full test and native-build proof.
+backup measurements or its background cache. The current full test and native-build proof
+is recorded below; required GitHub checks and review gate the landing.
 The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
@@ -288,6 +288,14 @@ eight cases pass with mounted storage and all eight pass with in-memory storage.
 current-base integration run also passes all storage suites and the acquisition replay,
 storage-report replay, MCP catalogue/permissions and OpenAPI contracts. Enforcement is
 unchanged.
+
+Current-base verification on 2026-12-11 passed all 383 aggregate suites without cached
+results, including all 42 server suites, against the test-only PostgreSQL cluster.
+Both CLI and server native builds and self-checks passed; the server loaded all 748 settings
+and confirmed that no default database is configured. The package/import audit passed all
+158 changed Scala sources, both formatting checks passed, and the strict documentation
+build passed. Application sources were unchanged throughout this verification. The original
+archives, cache trees and raw records were not re-recorded to obtain these results.
 
 Earlier verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock
