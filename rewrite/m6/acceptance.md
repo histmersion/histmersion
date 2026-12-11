@@ -217,7 +217,8 @@ requests match the original trace. The existing overfetch setting is wired throu
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
 also matches every surviving file and directory. Still required in S5b: the registry, storage
-and dataset-credit comparisons. The earlier E-CONST
+and dataset-credit comparisons, startup reconciliation and reporting exhausted ending writes.
+The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
 
@@ -245,6 +246,13 @@ stores that description in `detail.about`; focus defaults use the configured on-
 zoom. [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md) records the display boundary.
 This checkpoint passed all 358 aggregate test tasks without cached results, both native builds
 and self-checks, both formatting checks and the strict documentation build.
+
+Ending-write recovery now retains the original five-attempt limit and one-second delay for
+database connection failures. Expected state conflicts are not retried. Ten injected failure
+cases cover completion, failure, pause and cancellation, bounded exhaustion, cancellation during
+backoff and committed pauses whose responses were lost. A pause remains resumable even when the
+connection outage consumes every remaining read attempt. Each retry releases the lifecycle
+lock during its delay and checks the current stop request before writing completion.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

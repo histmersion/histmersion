@@ -8,13 +8,14 @@ import com.histmersion.api.jobs.JobInfo
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Fault, Problems}
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.util.basemap.handlers.BasemapHandlers
 import com.histmersion.util.http.Url
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.database.DatabaseProblem
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Key
@@ -23,7 +24,7 @@ import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import scala.caps.SharedCapability
 import munit.FunSuite
@@ -282,10 +283,62 @@ final class BasemapControllersSuite extends FunSuite:
           case Basemap.DryRun.Apply  => store.write(source.layer, archive).map(_ => result)
       else Left(NonEmptyVector.one(Basemap.Problem.MissingSource(source.layer.wire)))
 
+  private enum Ending derives CanEqual:
+    case Done, Failed, Paused, Cancelled
+
+  private enum Failure derives CanEqual:
+    case Disconnected, DisconnectedAfterWrite, DisconnectedAfterWriteAndReads, Moved
+
+  final private class FailingJobs(
+      delegate: JobService,
+      ending: Option[Ending],
+      failures: Int,
+      failure: Failure,
+      attempted: Option[CountDownLatch]
+  ) extends JobService:
+    val attempts = AtomicInteger(0)
+    private val unreadable = AtomicInteger(0)
+    export delegate.{counts, create, detail, interrupted, progress, transition}
+
+    private def disconnected: Problems =
+      NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("temporary ending failure"), None)))
+
+    def find(job: Id[Job]): Either[Problems, Job] =
+      if unreadable.getAndUpdate(left => (left - 1).max(0)) > 0 then Left(disconnected)
+      else delegate.find(job)
+
+    private def write(chosen: Ending, job: Id[Job])(body: => Either[Problems, Job]): Either[Problems, Job] =
+      if ending.contains(chosen) && attempts.incrementAndGet() <= failures then
+        attempted.foreach(_.countDown())
+        failure match
+          case Failure.Disconnected                   => Left(disconnected)
+          case Failure.DisconnectedAfterWrite         => body.flatMap(_ => Left(disconnected))
+          case Failure.DisconnectedAfterWriteAndReads =>
+            body.flatMap { _ =>
+              unreadable.set(4)
+              Left(disconnected)
+            }
+          case Failure.Moved => Left(NonEmptyVector.one(Job.Problem.Moved(job)))
+      else body
+
+    def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job] =
+      val chosen = if stop == Job.Stop.Pause then Ending.Paused else Ending.Cancelled
+      write(chosen, job)(delegate.stop(job, expected, stop))
+
+    def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
+      write(Ending.Done, job)(delegate.done(job, summary))
+
+    def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
+      write(Ending.Failed, job)(delegate.failed(job, summary, problems))
+
   final private class Rig(
       sourceSite: BasemapService.Site = site,
       reported: Option[Basemap.OnDemand] = None,
-      freeBytes: Option[BasemapStore.Bytes] = None
+      freeBytes: Option[BasemapStore.Bytes] = None,
+      ending: Option[Ending] = None,
+      endingFailures: Int = 1,
+      endingFailure: Failure = Failure.Disconnected,
+      endingAttempted: Option[CountDownLatch] = None
   ) extends SharedCapability:
     val store: FakeStore = new FakeStore(freeBytes)
     val jobs0: JobService = JobService.InMemory(
@@ -293,7 +346,8 @@ final class BasemapControllersSuite extends FunSuite:
       clock,
       Ids(clock, SecureRandom())
     )
-    lazy val fetch: FakeFetch = new FakeFetch(jobs0, reported):
+    val jobs: FailingJobs = new FailingJobs(jobs0, ending, endingFailures, endingFailure, endingAttempted)
+    lazy val fetch: FakeFetch = new FakeFetch(jobs, reported):
       def owner: Job.Control^ = runner
     val sampler: TerrainSampler = new TerrainSampler:
       def maximumDepth = TerrainSampler.Depth(0)
@@ -304,7 +358,6 @@ final class BasemapControllersSuite extends FunSuite:
           row: Basemap.Tile.Row
       ) = fail("the vector fixture cannot sample terrain")
     lazy val basemap: BasemapService = BasemapService(store, fetch, sourceSite, sampler)
-    val jobs: JobService = jobs0
     lazy val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
     lazy val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, sourceSite)
     lazy val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
@@ -489,6 +542,113 @@ final class BasemapControllersSuite extends FunSuite:
 
   private def refusal[A](answer: Either[Problems, A]): Option[Job.Control.Refusal] =
     answer.left.toOption.flatMap(_.toVector.collectFirst { case Job.Control.Problem.Refused(_, _, reason) => reason })
+
+  private def endingRetried(ending: Ending, failures: Int): Unit =
+    val rig = new Rig(ending = Some(ending), endingFailures = failures)
+    val layer = if ending == Ending.Failed then Basemap.Layer.Terrain else Basemap.Layer.Vector
+    val job = submitted(rig, layerWire(layer))
+    if ending == Ending.Paused || ending == Ending.Cancelled then
+      val action = if ending == Ending.Paused then Job.Control.Action.Pause else Job.Control.Action.Cancel
+      rig.fetch.duringNext(
+        layer,
+        new During:
+          def run(owner: Job.Control^, jobs: JobService): Unit =
+            val _ = obtained(requested(owner, jobs, job, action))
+      )
+    rig.runner.drain()
+    val expected = ending match
+      case Ending.Done      => Stage.Done
+      case Ending.Failed    => Stage.Failed
+      case Ending.Paused    => Stage.Paused
+      case Ending.Cancelled => Stage.Cancelled
+    assertEquals(recorded(rig, job).stage, expected)
+    assertEquals(rig.jobs.attempts.get(), failures + 1)
+    assertEquals(rig.runner.inFlight, None)
+    if ending == Ending.Paused then
+      val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
+      rig.runner.drain()
+      assertEquals(recorded(rig, job).stage, Stage.Done)
+      assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
+
+  test("successful work retries a transient completion write"):
+    endingRetried(Ending.Done, failures = 1)
+
+  test("failed work retries a transient failure write"):
+    endingRetried(Ending.Failed, failures = 1)
+
+  test("a pause can use the fifth ending attempt and retains its continuation"):
+    endingRetried(Ending.Paused, failures = 4)
+
+  test("cancellation retries a transient ending write"):
+    endingRetried(Ending.Cancelled, failures = 1)
+
+  test("persistent ending failure is bounded to the original five attempts"):
+    val rig = new Rig(ending = Some(Ending.Done), endingFailures = 9)
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    rig.runner.drain()
+    assertEquals(rig.jobs.attempts.get(), 5)
+    assertEquals(recorded(rig, job).stage, Stage.Running)
+    assertEquals(rig.runner.inFlight, None)
+
+  test("an expected ending race is not retried"):
+    val rig = new Rig(ending = Some(Ending.Done), endingFailures = 9, endingFailure = Failure.Moved)
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    rig.runner.drain()
+    assertEquals(rig.jobs.attempts.get(), 1)
+    assertEquals(recorded(rig, job).stage, Stage.Running)
+    assertEquals(rig.runner.inFlight, None)
+
+  private def cancelledDuringBackoff(ending: Ending): Unit =
+    val attempted = CountDownLatch(1)
+    val rig = new Rig(ending = Some(ending), endingFailures = 4, endingAttempted = Some(attempted))
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    if ending == Ending.Paused then
+      rig.fetch.duringNext(
+        Basemap.Layer.Vector,
+        new During:
+          def run(owner: Job.Control^, jobs: JobService): Unit =
+            val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
+      )
+    Scope.supervisedWith(rig) {
+      val draining = Scope.fork(rig.runner.drain())
+      val failed = attempted.await(5L, TimeUnit.SECONDS)
+      assert(failed)
+      val cancelled = obtained(controlled(rig, job, Job.Control.Action.Cancel))
+      assertEquals(cancelled.stage, Stage.Running)
+      val _ = draining.join()
+    }
+    assertEquals(recorded(rig, job).stage, Stage.Cancelled)
+    assertEquals(rig.jobs.attempts.get(), 1)
+    assertEquals(rig.runner.inFlight, None)
+
+  test("cancellation supersedes a pause while its ending write is backing off"):
+    cancelledDuringBackoff(Ending.Paused)
+
+  test("cancellation remains responsive while the completion write is backing off"):
+    cancelledDuringBackoff(Ending.Done)
+
+  private def committedPauseRecovered(failure: Failure): Unit =
+    val rig = new Rig(ending = Some(Ending.Paused), endingFailure = failure)
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    rig.fetch.duringNext(
+      Basemap.Layer.Vector,
+      new During:
+        def run(owner: Job.Control^, jobs: JobService): Unit =
+          val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
+    )
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Paused)
+    assertEquals(rig.jobs.attempts.get(), 1)
+    val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Done)
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
+
+  test("a committed pause with a lost response still retains its continuation"):
+    committedPauseRecovered(Failure.DisconnectedAfterWrite)
+
+  test("a committed pause remains resumable after its entire read retry budget fails"):
+    committedPauseRecovered(Failure.DisconnectedAfterWriteAndReads)
 
   test("a queued cancellation removes pending work without starting a fetch"):
     val rig = new Rig

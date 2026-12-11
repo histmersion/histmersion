@@ -24,6 +24,18 @@ belong to the new attempt. A lifecycle lock serializes request changes, acknowle
 resumption and final completion. The drain admits only one worker, including across concurrent
 drain calls. Cancellation dominates a pending pause.
 
+Ending writes retain the original five-attempt limit and one-second delay. A disconnected or
+unreachable database is retried; expected state conflicts are not retried. Each
+attempt reacquires the lifecycle lock, releasing it during the delay and checking the latest
+stop request before writing completion. Cancellation can therefore supersede a pause or
+completion whose write failed.
+
+Once acquisition has returned, a pending pause retains its plan before attempting persistence.
+Resume still requires a persisted paused row and an available worker. If the pause committed
+but its response was lost, observing that paused row confirms the stop. Retaining the plan
+also covers a connection outage that consumes every subsequent read attempt. A later resume
+can then verify the row and consume the continuation normally.
+
 Resume consumes a continuation once. It refuses while another fetch is queued or running,
 retaining the continuation for another attempt. Starting or resuming reserves the worker
 before creating or transitioning the job, closing the admission gap before queue publication.
@@ -65,3 +77,9 @@ subjects with its original section, and checks dry initialization, empty vacuum,
 counts and resumption, malformed metadata and subject priority. The complete cache-tree
 replay compares all three original queued descriptions on both stores. A controller case
 checks that the response actually carries its purpose.
+
+Ten fault-injection cases check all four ending states, recovery on the fifth attempt,
+bounded exhaustion, expected conflicts, cancellation during backoff, and committed pauses
+with lost responses. One committed-pause case also fails every read in the remaining retry
+window before resuming and comparing the completed archive bytes. Baseline runs reproduced
+all five ignored-write failures and both lost-continuation cases before correction.

@@ -7,14 +7,18 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.database.DatabaseProblem
 import com.histmersion.util.jobs.Job.{Control, Kinds}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.Scope
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
+import java.time.Duration
+import scala.annotation.tailrec
 import scala.util.Try
 
 final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Control:
@@ -139,26 +143,47 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
       .getOrElse(WireBasemap.FetchPlan(layers = Vector.empty, dryRun = WireBasemap.DryRun.Apply, query = None))
     Work(job, plan, plan.layers, Vector.empty, Vector.empty)
 
-  private def stopped(work: Work): Boolean = locked {
-    jobs.find(work.job.id).toOption match
-      case Some(job) if Stage.same(one = job.stage, other = Stage.Cancelled) =>
-        val _ = requested.remove(job.id)
-        val _ = resumable.remove(job.id)
-        true
-      case _ =>
+  private def stopped(work: Work): Boolean =
+    recorded(locked(acknowledge(work))).getOrElse(true)
+
+  private def acknowledge(work: Work): Either[Problems, Boolean] =
+    if Option(requested.get(work.job.id)).contains(Job.Stop.Pause) then preserve(work)
+    jobs.find(work.job.id).flatMap { job =>
+      if Stage.same(one = job.stage, other = Stage.Cancelled) then Right(rememberStop(work, Job.Stop.Cancel))
+      else
         Option(requested.get(work.job.id)) match
-          case None       => false
+          case None                                                                      => Right(false)
+          case Some(Job.Stop.Pause) if Stage.same(one = job.stage, other = Stage.Paused) =>
+            Right(rememberStop(work, Job.Stop.Pause))
           case Some(stop) =>
-            jobs.stop(work.job.id, expected = Stage.Running, stop).foreach { job =>
-              val _ = current.set(None)
-              val _ = requested.remove(job.id)
-              if stop == Job.Stop.Pause then
-                val _ = resumable.put(job.id, Work(work.job, work.plan, work.plan.layers, Vector.empty, Vector.empty))
-              else
-                val _ = resumable.remove(job.id)
-            }
-            true
-  }
+            jobs.stop(work.job.id, expected = job.stage, stop).map(_ => rememberStop(work, stop))
+    }
+
+  private def rememberStop(work: Work, stop: Job.Stop): Boolean =
+    val _ = current.set(None)
+    val _ = requested.remove(work.job.id)
+    if stop == Job.Stop.Pause then preserve(work)
+    else
+      val _ = resumable.remove(work.job.id)
+    true
+
+  private def preserve(work: Work): Unit =
+    val _ = resumable.putIfAbsent(work.job.id, Work(work.job, work.plan, work.plan.layers, Vector.empty, Vector.empty))
+
+  private def recorded[A](write: => Either[Problems, A]): Option[A] =
+    @tailrec def attempt(left: Int): Option[A] =
+      write match
+        case Right(value)   => Some(value)
+        case Left(problems) =>
+          val retry = problems.toVector.exists {
+            case DatabaseProblem.Disconnected(_) | DatabaseProblem.Unreachable(_, _) => true
+            case _                                                                   => false
+          }
+          if retry && left > 1 then
+            Scope.sleep(Duration.ofSeconds(1L))
+            attempt(left - 1)
+          else None
+    attempt(5)
 
   private def runPlan(work: Work): Unit =
     val plan = work.plan
@@ -170,9 +195,7 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
       if !stopped(work) then
         work.remaining.headOption match
           case None =>
-            locked {
-              if !stopped(work) then conclude(job, work.done, work.failed)
-            }
+            conclude(work)
           case Some(wire) =>
             val layerWire = Basemap.Layer.Wire.lifted(wire.shown)
             val name = Basemap.Layer.Wire.rawOf(layerWire)
@@ -219,26 +242,23 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
                     loop(Work(job, plan, work.remaining.tail, work.done :+ summary, work.failed))
     loop(work)
 
-  private def conclude(
-      job: Job,
-      done: Vector[String],
-      failed: Vector[(String, KernelProblem)]
-  ): Unit =
-    val summary = if done.isEmpty then "nothing to do" else done.mkString("; ")
-    if jobs.find(job.id).toOption.exists(currentJob => Stage.same(one = currentJob.stage, other = Stage.Cancelled)) then
-      ()
-    else if failed.isEmpty then
-      val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(Note.lifted(summary)))
-    else
-      NonEmptyVector
-        .from(failed.map((name, problem) => entryOf(name, problem)))
-        .foreach(entries =>
-          val _ = jobs.failed(
-            job = job.id,
-            summary = Job.Progress.lift.carried(Note.lifted(summary)),
-            problems = entries
-          )
-        )
+  private def conclude(work: Work): Unit =
+    val summary = if work.done.isEmpty then "nothing to do" else work.done.mkString("; ")
+    val note = Job.Progress.lift.carried(Note.lifted(summary))
+    val entries = NonEmptyVector.from(work.failed.map((name, problem) => entryOf(name, problem)))
+    val _ = recorded {
+      locked {
+        acknowledge(work).flatMap { stopped =>
+          if stopped then Right(())
+          else
+            entries
+              .fold(jobs.done(job = work.job.id, summary = note))(problems =>
+                jobs.failed(job = work.job.id, summary = note, problems = problems)
+              )
+              .map(_ => ())
+        }
+      }
+    }
 
   private def entryOf(name: String, problem: KernelProblem): Job.Entry =
     Job.Entry(
