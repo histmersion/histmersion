@@ -205,7 +205,7 @@ object BasemapService:
     s"${PmTiles.Header.E7.rawOf(header.minLon)},${PmTiles.Header.E7.rawOf(header.minLat)}," +
       s"${PmTiles.Header.E7.rawOf(header.maxLon)},${PmTiles.Header.E7.rawOf(header.maxLat)}"
 
-  class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
+  final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
       extends BasemapService:
     def plan(query: Basemap.FetchQuery): Either[Problems, Vector[LayerSource]] =
       val askedBox = query.bbox.filter(box => Basemap.Status.Bbox.rawOf(box).trim.nonEmpty)
@@ -703,5 +703,34 @@ object BasemapService:
         case Some(source) =>
           fetch.transfer(source.modify(_.bbox).setTo(site.bbox), store, dryRun, cancellation)
 
-  final private class Implementation(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
-      extends InMemory(store = store, fetch = fetch, site = site, sampler = sampler)
+  final class InMemory(store: BasemapStore^, fetch: Basemap.Fetch^, site: Site, sampler: TerrainSampler^)
+      extends BasemapService:
+    private val implementation = BasemapService(store = store, fetch = fetch, site = site, sampler = sampler)
+
+    def plan(query: Basemap.FetchQuery): Either[Problems, Vector[LayerSource]] = implementation.plan(query)
+
+    def fetchSource(
+        source: LayerSource,
+        dryRun: Basemap.DryRun,
+        cancellation: Basemap.Cancellation^
+    ): Either[Problems, Basemap.LayerFetch] = implementation.fetchSource(source, dryRun, cancellation)
+
+    def status(running: Option[Basemap.Status.Running]): Either[Problems, Basemap.Status] =
+      implementation.status(running)
+
+    def remove(query: Basemap.RemoveQuery): Either[Problems, Basemap.Removed] = implementation.remove(query)
+
+    def tile(
+        layer: Basemap.Layer.Wire,
+        zoom: Basemap.Zoom,
+        x: Basemap.Tile.Column,
+        y: Basemap.Tile.Row,
+        layers: Option[Basemap.Tile.Layers] = None,
+        keys: Option[Basemap.Tile.Keys] = None
+    ): Either[Problems, Basemap.TileAnswer] = implementation.tile(layer, zoom, x, y, layers, keys)
+
+    def fetchLayer(
+        layer: Basemap.Layer,
+        dryRun: Basemap.DryRun,
+        cancellation: Basemap.Cancellation^ = Basemap.Cancellation.never
+    ): Either[Problems, Basemap.LayerFetch] = implementation.fetchLayer(layer, dryRun, cancellation)

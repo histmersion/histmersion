@@ -36,9 +36,11 @@ missing and why. "CI" is the `next` workflow.
 - The name writes are the separate MCP tools `place_name_add`/`place_name_remove` (master had them on `place_names`),
   recorded in `McpContractSuite.differs` and `migration.md` §6; accepted by the coordinator.
 
-## 4. S5b checkpoint and missing evidence
+## 4. S5b implementation evidence and review
 
-S5b is **not met**. The continuation on `m6-s5b` adds:
+S5b is **not yet accepted**. The implementation and original-record comparisons below are
+present; current-base verification and the existing M6 review hold remain. The continuation
+on `m6-s5b` adds:
 
 - A pinned HTTP streaming consumer with configured head and chunk bounds, atomic storage
   producers, streamed range parts and bounded storage reads during final assembly. Each
@@ -279,7 +281,15 @@ the retained failure cause, a clean later drain, and claim-time database/cancell
 The queue-to-worker handoff reserves its slot before removing the queued entry and releases
 it on every claim outcome. The REST/MCP replay and listener cases also check drain results.
 
-Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
+The production service no longer inherits from its in-memory adapter. Common logic lives
+in the private production implementation, and the final in-memory adapter delegates over
+in-memory ports. The existing shared service contract now calls both constructors: all
+eight cases pass with mounted storage and all eight pass with in-memory storage. The
+current-base integration run also passes all storage suites and the acquisition replay,
+storage-report replay, MCP catalogue/permissions and OpenAPI contracts. Enforcement is
+unchanged.
+
+Earlier verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock
 rate-gate test); SettingsContractSuite (6); server BasemapOracleSuite (1), master routes (1)
 and OpenApiContractSuite (2); server compile; uncached architecture ConceptSuite (5); the

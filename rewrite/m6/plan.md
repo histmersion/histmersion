@@ -96,14 +96,14 @@ implementations are M3's; the referrer registry is the only M4 piece, and it deg
 | **S10** attestations, leads, passages | `AttestationService` (add/rm/patch; search by citekey, `targetType`/`targetId`; the refusals — missing source, unknown target), `AttestationSourceReferrer`; `LeadService`; `evidence.passages`' `PassageSource` port (the catalogue owns it; the library implements it over `source_chunks`) | `evidence.txt`'s attestation lines (incl. `/api/attestations/999` 404 and the tool lines); `passages.txt` (the `/api/sources/{citekey}/passages` lines and `tool passages` Markdown, against the library's real chunks); `written.txt`'s `attestation place/event/renamed place/refused/missing source/patch`; `AttestationServiceContract`, `LeadServiceContract`, `EventLinkServiceContract` on both twins |
 | **S11** map tiles, undated cells | `catalogue-model`'s pure tile part (`TileCoord`, `TileGrid`, `GridCell`, `TileCell`, `TileFeatures`, `VectorTileWriter` — the MVT encoder, pure, unit- and law-tested, ported first and pinned by the oracle's sha256 lines); `TileRepo`, `UndatedSiteRepo` over `site_undated_build`/`site_undated_cells`/`map_changes`; `MapTileService` + `TileCache` (etag from content); the `sites` and `events` layers with every filter (`undated`, `from/to`, `place`, `siteType`, `kind`, `text`, `tier`, `provider`, `license`) and the 404/400 lines; `/api/tiles/{layer}/{z}/{x}/{y}`; the `MapLayer` port (media implements it in M7); `PlaceSql`/`SiteTypesSql` the tiles embed | `map.txt`'s tiles section — every line's status, length, **sha256** and etag identical; `map.txt`'s findings/aggregate lines with the full services; **tile equivalence on the live copy** (§4); **map budgets at live density** (§4) |
 
-S5b continuation checkpoint (2026-12-10): streamed/resumable ranges, focus, vector
-trimming/subsets, persistent demanded tiles and request/boolean parity are implemented in
-the `m6-s5b` branch. S5b remains open. The owner's format-part decision landed in #464;
-`boundary-raster` now contains bounded PNG decoding/encoding, signed GeoTIFF grid parsing
-and MVT label encoding, with 34 tests. Their fixed identifiers and extent stay in that
-format part. #466 adds the separate basemap-infra dependency edge for integrating them.
-WebP decoding, generators, resampling and the other requirements of `acceptance.md` §4
-remain in this slice. No enforcement rule was weakened.
+S5b continuation checkpoint (2026-12-11): streamed/resumable ranges, focus, vector
+trimming/subsets, persistent demanded tiles, labels, bathymetry, WebP/PNG resampling,
+download controls and request/boolean parity are implemented in `m6-s5b`. Complete
+original-service archive and cache-tree comparisons, job descriptions, dataset credits
+and the basemap registry/storage-entry comparisons are recorded in `acceptance.md` §4.
+The owner's format-part decision and the separate basemap-infra raster edge are retained.
+Current-base verification and the existing M6 review hold remain; these are not a request
+for the owner to run a command. No enforcement rule was weakened.
 
 ### Order and the points where the slices meet
 
@@ -198,16 +198,23 @@ Per slice, on scratch copies only, never the live database:
 - **If a slice needs a migration:** V117+ only, rehearsed on a restored copy with the data check before it
   (`../migration.md` §3); the cut-over release adds none (§2).
 
-## S5b implementation checkpoint (2026-12-07)
+## S5b implementation and review state (2026-12-11)
 
-The working tree implements configured bbox/zoom selection, PMTiles directory reconstruction,
-bounded range requests, ETag/size checks, atomic chunk publication, cached file-stamp indexes
-and ranged tile reads. The vector build template is resolved through the granted build listing.
-This checkpoint does not complete S5b: focus, vector thinning/keep-all, tile filters, on-demand
-caches, label generation, ETOPO1/GEBCO generation, terrain resampling, resumable downloads,
-provider pacing/retry/free-space budgets, and their wire inputs still need the master behavior.
-These are open requirements of this slice, not accepted differences.
+Configured bbox/zoom selection, focus, vector trimming/keep-all and tile filters, bounded
+range requests, ETag/size pinning, atomic publication, resumable parts and persistent demand
+caches are implemented. The vector build template is resolved through the granted listing.
+Natural Earth labels, ETOPO1/GEBCO bathymetry and terrain resampling have complete original
+archive comparisons. Retry, pacing, overfetch and free-space policies are configured.
+Public download controls, job recovery/display, dataset credits and basemap storage details
+share their server implementations across client surfaces. The acceptance record names each
+proof and retains the limits of the separate About storage report.
 
-Removing the redundant service wrapper is separately blocked by E-SERVICE, which requires
-a private Implementation and a public InMemory twin. Enforcement is untouched; the existing
-wrapper is retained pending the owner’s design decision.
+The production service's private `Implementation` now owns the common logic. The public,
+final `InMemory` adapter delegates over in-memory ports. The same eight-case service contract
+runs through the production constructor with mounted storage and through the in-memory
+constructor with in-memory storage. `Implementation` no longer inherits from `InMemory`;
+E-SERVICE and capture/separation checking remain unchanged.
+
+The branch has been rebased onto the current `next`, retaining acquisition wiring and
+storage safeguards. Full current-base verification and the existing M6 review hold remain
+before acceptance and landing.

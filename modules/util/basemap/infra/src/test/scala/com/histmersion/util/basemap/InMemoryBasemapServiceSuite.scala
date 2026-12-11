@@ -15,4 +15,4 @@ final class InMemoryBasemapServiceSuite extends BasemapServiceContract:
       Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
       PmTiles.ByteCount(1024L)
     )
-    use(BasemapService(store, fetch, site, BasemapServiceContract.sampler), store)
+    use(new BasemapService.InMemory(store, fetch, site, BasemapServiceContract.sampler), store)
