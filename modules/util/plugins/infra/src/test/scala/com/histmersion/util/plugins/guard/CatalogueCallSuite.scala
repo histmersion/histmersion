@@ -86,7 +86,7 @@ final class CatalogueCallSuite extends FunSuite:
       event.modify(_.label).setTo(CatalogueEvent.Label(" ")),
       event.modify(_.historicity).setTo(CatalogueEvent.Historicity("invented")),
       event.modify(_.notBefore).setTo(Some(Year(0))),
-      event.modify(_.central).setTo(Some(Year(-5000001))),
+      event.modify(_.central).setTo(Some(Year(-10000001))),
       event.modify(_.notBefore).setTo(Some(Year(100))).modify(_.notAfter).setTo(Some(Year(99)))
     )
     malformed.foreach(input => assert(CatalogueCall.checked(input, present, None).isLeft))
