@@ -1,0 +1,607 @@
+package com.histmersion
+package domain.catalogue.events
+
+import domain.catalogue.events.stored.{EventCorrectionRow, EventDatingRow, EventGeoRow, EventLeadRow, EventRow}
+import domain.catalogue.places.Place
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.rows
+import util.database.stored.StoredCreator
+
+import com.augustnagro.magnum.{sql, Frag}
+import hearth.kindlings.optics.syntax.*
+
+import java.util.Locale
+
+final class PostgresEventRepository(
+    catalogues: Vector[Event.CatalogueInfo],
+    linksKm: EventService.Tolerance.Km,
+    linksYears: EventService.Tolerance.Years,
+    nearFindingsLimit: EventService.Limit,
+    leadsKm: EventService.Tolerance.Km,
+    leadsYears: EventService.Tolerance.Years
+) extends EventService.Repository:
+  private val fromEvents = sql"events e LEFT JOIN places ep ON ep.id = e.place_id"
+
+  private val tierSql =
+    sql"CASE WHEN e.citekey IS NOT NULL OR EXISTS (SELECT 1 FROM attestations ta WHERE ta.target_type = 'event' AND ta.target_id = e.id) THEN 'attested' ELSE 'catalogue' END"
+
+  private val catalogueOnly = sql"($tierSql) = 'catalogue'"
+
+  private val anchorSql =
+    sql"(SELECT CASE WHEN GeometryType(g) = 'POINT' THEN g ELSE ST_PointOnSurface(g) END FROM (SELECT coalesce(e.geom, ep.geom) AS g) x)"
+
+  private val summaryCols =
+    sql"e.id, e.label, e.kind, e.not_before, e.begin_by, e.end_from, e.not_after, e.historicity, e.place_id, e.parent_id, e.description, e.citekey, e.scale, ep.kind, GeometryType(e.geom), $tierSql"
+
+  private val orderBy = sql"coalesce(e.not_before, e.begin_by), e.label, e.id"
+
+  private def listWhere(query: Event.Query, keys: Option[Vector[Event.Citekey]]): Frag =
+    val ps = List.newBuilder[Frag]
+    val periodTitle = List.newBuilder[Frag]
+    periodClause(query).foreach(periodTitle += _)
+    query.filter.title.foreach(t =>
+      periodTitle += sql"e.label ILIKE ${contains(Event.Query.Filter.Title.rawOf(t))} ESCAPE '\'"
+    )
+    val inPeriod = periodTitle.result()
+    keys match
+      case Some(found) =>
+        val selected = List.newBuilder[Frag]
+        selected += sql"(e.citekey = ANY($found::text[]) OR EXISTS (SELECT 1 FROM attestations ea WHERE ea.target_type = 'event' AND ea.target_id = e.id AND ea.citekey = ANY($found::text[])))"
+        selected ++= inPeriod
+        val sel = selected.result().reduceLeft((a, b) => sql"($a AND $b)")
+        if query.context == Event.Query.Context.On then
+          val ip = if inPeriod.isEmpty then sql"TRUE" else inPeriod.reduceLeft((a, b) => sql"($a AND $b)")
+          ps += sql"($sel OR ($catalogueOnly AND $ip))"
+        else ps += sel
+      case None => ps ++= inPeriod
+    query.tier.foreach(t => ps += sql"($tierSql) = ${Event.Query.Tier.rawOf(t).trim.toLowerCase(Locale.ROOT)}")
+    query.area.foreach { a =>
+      ps += sql"coalesce(e.geom, ep.geom) && ST_MakeEnvelope(${Place.Lon.rawOf(a.minLon)}, ${Place.Lat.rawOf(a.minLat)}, ${Place.Lon.rawOf(a.maxLon)}, ${Place.Lat.rawOf(a.maxLat)}, 4326)"
+    }
+    query.text.foreach { t =>
+      val c = contains(Event.Query.Text.rawOf(t))
+      ps += sql"(e.label ILIKE $c ESCAPE '\' OR e.description ILIKE $c ESCAPE '\')"
+    }
+    EventTaxonomy.condition(query.kind).foreach { cond =>
+      if EventTaxonomy.Condition.Negated.rawOf(cond.negate) then ps += sql"NOT (e.kind = ANY(${cond.kinds}::text[]))"
+      else ps += sql"e.kind = ANY(${cond.kinds}::text[])"
+    }
+    query.historicity.foreach(h =>
+      ps += sql"e.historicity = ${Event.Query.Historicity.rawOf(h).trim.toLowerCase(Locale.ROOT)}"
+    )
+    query.placeId.foreach(p => ps += sql"e.place_id = $p")
+    val parts = ps.result()
+    if parts.isEmpty then sql"TRUE" else parts.reduceLeft((a, b) => sql"($a AND $b)")
+
+  private def periodClause(query: Event.Query): Option[Frag] =
+    (query.filter.from, query.filter.to) match
+      case (None, None) => None
+      case _            =>
+        Some(
+          sql"((${query.filter.from}::bigint IS NULL AND ${query.filter.to}::bigint IS NULL) OR e.outer_span && int8range(${query.filter.from}::bigint, ${query.filter.to}::bigint, '[]'))"
+        )
+
+  private def datingByIds(ids: Vector[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, EventDatingRow]] =
+    if ids.isEmpty then Right(Map.empty)
+    else
+      sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsGeoJSON(e.geom) FROM events e WHERE e.id = ANY($ids::text[])"
+        .query[EventDatingRow.Tuple]
+        .rows
+        .map(_.map(EventDatingRow.fromTuple).map(r => r.id -> r).toMap)
+
+  private def summaryRows(where: Frag, limit: Option[Int], offset: Int)(using
+      ReadTx
+  ): Either[Problems, Vector[(EventRow.Tuple, Option[EventDatingRow])]] =
+    val size = limit.getOrElse(50).max(1)
+    val off = offset.max(0)
+    for
+      tuples <- sql"SELECT $summaryCols FROM $fromEvents WHERE $where ORDER BY $orderBy LIMIT $size OFFSET $off"
+        .query[EventRow.Tuple]
+        .rows
+      dating <- datingByIds(tuples.map(EventRow.idOf))
+    yield tuples.map(t => (t, dating.get(EventRow.idOf(t))))
+
+  def list(query: Event.Query, sources: Event.Query.SourceFilter)(using ReadTx): Either[Problems, Event.Page] =
+    for
+      keys <- sources.sourceKeys(query.filter, query.scope)
+      where = listWhere(query, keys)
+      size = query.filter.limit.map(Event.Query.Filter.Limit.rawOf(_)).getOrElse(50).max(1)
+      off = query.filter.offset.map(Event.Query.Filter.Offset.rawOf(_)).getOrElse(0).max(0)
+      total <- sql"SELECT count(*)::int FROM $fromEvents WHERE $where".query[Int].rows.map(_.headOption.getOrElse(0))
+      rows <- summaryRows(where, limit = Some(size), offset = off)
+    yield
+      val events = rows.map((t, d) => EventRow.fromTuple(t, d).event)
+      val nextOffset = off.toLong + size.toLong
+      Event.Page(
+        total = Event.Page.Total.counted(total),
+        events = events,
+        offset = Event.Page.Offset.counted(off),
+        next = Option.when(nextOffset < total.toLong)(Event.Page.Offset.counted(nextOffset.toInt))
+      )
+
+  def geo(
+      query: Event.Query,
+      sources: Event.Query.SourceFilter,
+      limit: Event.Geo.Limit,
+      tolerance: EventService.GeoTolerance
+  )(using
+      ReadTx
+  ): Either[Problems, Event.Geo.List] =
+    for
+      keys <- sources.sourceKeys(query.filter, query.scope)
+      listed = listWhere(query, keys)
+      where = sql"$listed AND e.uncertainty <= 500"
+      size = Event.Geo.Limit.rawOf(limit).max(1)
+      tol = EventService.GeoTolerance.rawOf(tolerance)
+      geoFrom = sql"""$fromEvents
+            CROSS JOIN LATERAL (SELECT coalesce(e.geom, ep.geom) AS g, CASE WHEN e.geom IS NOT NULL THEN 'event' ELSE 'place' END AS src) s
+            CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(s.g) = 'POINT' THEN s.g ELSE ST_PointOnSurface(s.g) END AS pt) a"""
+      tuples <- sql"SELECT $summaryCols FROM $geoFrom WHERE s.g IS NOT NULL AND $where ORDER BY $orderBy LIMIT $size"
+        .query[EventRow.Tuple]
+        .rows
+      geoRows <-
+        sql"""SELECT e.id, ST_Y(a.pt), ST_X(a.pt), s.src, ep.label, GeometryType(s.g) IN ('POLYGON', 'MULTIPOLYGON'),
+                          (SELECT max(c.vei) FROM event_catalogue c WHERE c.event_id = e.id),
+                          (SELECT max(c.magnitude) FROM event_catalogue c WHERE c.event_id = e.id)
+                       FROM $geoFrom WHERE s.g IS NOT NULL AND $where ORDER BY $orderBy LIMIT $size"""
+          .query[EventGeoRow.Tuple]
+          .rows
+          .map(_.map(EventGeoRow.fromTuple))
+      unplaced <- sql"SELECT count(*)::int FROM $fromEvents WHERE e.geom IS NULL AND ep.geom IS NULL AND $where"
+        .query[Int]
+        .rows
+        .map(_.headOption.getOrElse(0))
+      imprecise <-
+        sql"SELECT count(*)::int FROM $fromEvents WHERE coalesce(e.geom, ep.geom) IS NOT NULL AND $listed AND e.uncertainty > 500"
+          .query[Int]
+          .rows
+          .map(_.headOption.getOrElse(0))
+      dating <- datingByIds(tuples.map(EventRow.idOf))
+      extras = geoRows.map(r => r.id -> r).toMap
+      wanted = tuples.collect {
+        case t
+            if extras.get(EventRow.idOf(t)).exists(_.hasArea) && EventRow
+              .fromTuple(t, dating.get(EventRow.idOf(t)))
+              .event
+              .scale == Event.Scale.Regional =>
+          EventRow.idOf(t)
+      }
+      outlines <-
+        if wanted.isEmpty then Right(Map.empty[Event.Id, String])
+        else
+          sql"SELECT e.id, ST_AsGeoJSON(ST_SimplifyPreserveTopology(coalesce(e.geom, ep.geom_clipped, ep.geom), $tol), 4) FROM $fromEvents WHERE e.id = ANY($wanted::text[])"
+            .query[(Event.Id, Option[String])]
+            .rows
+            .map(_.collect { case (id, Some(g)) => id -> g }.toMap)
+    yield Event.Geo.List(
+      events = tuples.map { t =>
+        val row = EventRow.fromTuple(t, dating.get(EventRow.idOf(t)))
+        val x = extras(EventRow.idOf(t))
+        Event.Geo(
+          event = row.event,
+          lat = Place.Lat.lifted(x.lat),
+          lon = Place.Lon.lifted(x.lon),
+          anchor = Event.Geo.Anchor.lifted(x.src),
+          placeLabel = x.placeLabel.map(Place.Label.lifted(_)),
+          outline = outlines.get(row.id).map(Event.Geo.Outline.lifted(_)),
+          size = EventLeads.size(x.vei, x.magnitude),
+          dating = EventPrecision.note(row.central, row.plusMinus, row.datingMethod)
+        )
+      },
+      unplaced = Event.Geo.List.Unplaced.counted(unplaced),
+      imprecise = Event.Geo.List.Imprecise.counted(imprecise)
+    )
+
+  def get(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Entry]] =
+    for
+      head <- sql"SELECT $summaryCols FROM $fromEvents WHERE e.id = $id"
+        .query[EventRow.Tuple]
+        .rows
+        .map(_.headOption)
+      entry <- head match
+        case None        => Right(None)
+        case Some(tuple) =>
+          val row = EventRow.fromTuple(tuple)
+          for
+            dating <-
+              sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsGeoJSON(e.geom) FROM events e WHERE e.id = $id"
+                .query[EventDatingRow.Tuple]
+                .rows
+                .map(_.headOption.map(EventDatingRow.fromTuple))
+            parent <- row.parentId match
+              case None      => Right(None)
+              case Some(pid) =>
+                sql"SELECT $summaryCols FROM $fromEvents WHERE e.id = $pid"
+                  .query[EventRow.Tuple]
+                  .rows
+                  .flatMap(ts =>
+                    datingByIds(ts.map(EventRow.idOf))
+                      .map(ds => ts.map(t => EventRow.fromTuple(t, ds.get(EventRow.idOf(t)))).headOption.map(_.event))
+                  )
+            children <- sql"SELECT $summaryCols FROM $fromEvents WHERE e.parent_id = $id ORDER BY $orderBy"
+              .query[EventRow.Tuple]
+              .rows
+              .flatMap(ts =>
+                datingByIds(ts.map(EventRow.idOf))
+                  .map(ds => ts.map(t => EventRow.fromTuple(t, ds.get(EventRow.idOf(t)))).map(_.event))
+              )
+            datings <-
+              sql"SELECT event_id, citekey, not_before, begin_by, end_from, not_after, method, note FROM event_datings WHERE event_id = $id ORDER BY citekey"
+                .query[
+                  (
+                      (Event.Id, Event.Citekey, Option[Year], Option[Year]),
+                      (Option[Year], Option[Year], Option[Event.Dating.Method], Option[Event.Dating.Note])
+                  )
+                ]
+                .rows
+                .map(_.map { case ((eid, ck, nb, bb), (ef, na, m, n)) =>
+                  Event.Dating(
+                    eventId = eid,
+                    citekey = ck,
+                    timeSpan = Event.TimeSpan(notBefore = nb, beginBy = bb, endFrom = ef, notAfter = na),
+                    method = m,
+                    note = n
+                  )
+                })
+            edges <-
+              sql"SELECT src_id, dst_id, kind, citekey, note FROM event_edges WHERE src_id = $id OR dst_id = $id ORDER BY kind, src_id, dst_id"
+                .query[((Event.Id, Event.Id, Event.Edge.Kind), (Event.Citekey, Option[Event.Edge.Note]))]
+                .rows
+                .map(_.map { case ((s, d, k), (ck, n)) =>
+                  Event.Edge(srcId = s, dstId = d, kind = k, citekey = ck, note = n)
+                })
+            participants <-
+              sql"SELECT event_id, actor, role, citekey FROM event_participants WHERE event_id = $id ORDER BY role, actor"
+                .query[(Event.Id, Event.Participant.Actor, Event.Participant.Role, Option[Event.Citekey])]
+                .rows
+                .map(_.map((eid, a, r, ck) => Event.Participant(eventId = eid, actor = a, role = r, citekey = ck)))
+            names <- sql"SELECT unnest(e.names) FROM events e WHERE e.id = $id"
+              .query[String]
+              .rows
+              .map(_.map(Event.Names.lifted(_)).filterNot(n => Event.Names.rawOf(n) == Event.Label.rawOf(row.label)))
+            catalogue <- sql"SELECT e.catalogue FROM events e WHERE e.id = $id"
+              .query[Option[String]]
+              .rows
+              .map(_.headOption.flatten.map(Event.Catalogue.lifted(_)))
+            wikidata <- sql"SELECT e.wikidata FROM events e WHERE e.id = $id"
+              .query[Option[String]]
+              .rows
+              .map(_.headOption.flatten.map(Event.Wikidata.lifted(_)))
+            creatorCreated <- sql"SELECT e.creator::text, e.created_at::text FROM events e WHERE e.id = $id"
+              .query[(Option[String], Option[String])]
+              .rows
+              .map(_.headOption)
+            corrections <- correctionsOf(id, status = None, limit = 1000, offset = 0)
+            refs <- catalogueRefsOf(id)
+            candidates <- candidatesOf(id)
+            sources <- attestingSources(id)
+            findings <- nearFindings(
+              id,
+              EventService.Tolerance.Km.rawOf(linksKm),
+              EventService.Tolerance.Years.rawOf(linksYears),
+              EventService.Limit.rawOf(nearFindingsLimit)
+            )
+            lead <- leadOf(id)
+          yield
+            val (creator, createdAt) = creatorCreated.getOrElse((None, None))
+            val full = EventRow.fromTuple(tuple, dating)
+            val event = full.event
+              .modify(_.names)
+              .setTo(names)
+              .modify(_.catalogue)
+              .setTo(catalogue)
+              .modify(_.wikidata)
+              .setTo(wikidata)
+              .modify(_.geometry)
+              .setTo(dating.flatMap(_.geometry).map(Event.Geometry.lifted(_)))
+              .modify(_.creator)
+              .setTo(creator.flatMap(StoredCreator.read(_)))
+              .modify(_.createdAt)
+              .setTo(createdAt.map(Event.CreatedAt.lifted(_)))
+            Some(
+              Event.Entry(
+                event = event,
+                parent = parent,
+                children = children,
+                datings = datings,
+                edges = edges,
+                participants = participants,
+                corrections = corrections,
+                catalogueRefs = refs,
+                sources = sources,
+                findings = findings,
+                candidates = candidates,
+                lead = lead,
+                articles = Vector.empty,
+                media = Vector.empty
+              )
+            )
+    yield entry
+
+  private def correctionsOf(id: Event.Id, status: Option[Event.Correction.Status], limit: Int, offset: Int)(using
+      ReadTx
+  ): Either[Problems, Vector[Event.Correction]] =
+    correctionsQuery(status = status, event = Some(id), limit = limit, offset = offset)
+      .map(_.map(_.correction).collect { case Some(c) => c })
+
+  private def correctionsQuery(
+      status: Option[Event.Correction.Status],
+      event: Option[Event.Id],
+      limit: Int,
+      offset: Int
+  )(using ReadTx): Either[Problems, Vector[EventCorrectionRow]] =
+    val st = status.map(statusWire)
+    val where = sql"c.target_kind = 'event'${event.fold(sql"")(e => sql" AND c.target_id = $e")}${st.fold(
+        sql" AND c.status <> 'agreed'"
+      )(s => sql" AND c.status = $s")}"
+    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, e.label FROM corrections c LEFT JOIN events e ON c.target_kind = 'event' AND e.id = c.target_id WHERE $where ORDER BY c.status = 'conflict' DESC, c.target_id, c.field, c.id LIMIT ${limit.max(1)} OFFSET ${offset.max(0)}"
+      .query[EventCorrectionRow.Tuple]
+      .rows
+      .map(_.map(EventCorrectionRow.fromTuple))
+
+  private def statusWire(status: Event.Correction.Status): String = status match
+    case Event.Correction.Status.Active   => "active"
+    case Event.Correction.Status.Agreed   => "agreed"
+    case Event.Correction.Status.Conflict => "conflict"
+
+  private def catalogueRefsOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.CatalogueRef]] =
+    sql"SELECT provider, provider_id, url, vei, magnitude, deaths, retrieved_at::text FROM event_catalogue WHERE event_id = $id ORDER BY provider, provider_id"
+      .query[((String, String, Option[String], Option[Int]), (Option[Double], Option[Long], Option[String]))]
+      .rows
+      .map(_.map { case ((provider, providerId, url, vei), (magnitude, deaths, retrievedAt)) =>
+        val info = catalogues.find(c => Event.CatalogueInfo.Id.rawOf(c.id) == provider)
+        Event.CatalogueRef(
+          provider = Event.Catalogue.lifted(provider),
+          providerId = Event.CatalogueRef.ProviderId.lifted(providerId),
+          url = url.map(Event.CatalogueRef.Url.lifted(_)),
+          title = info
+            .map(i => Event.CatalogueRef.Title.lifted(Event.CatalogueInfo.Title.rawOf(i.title)))
+            .getOrElse(Event.CatalogueRef.Title.lifted(provider)),
+          licence = info
+            .map(i => Event.CatalogueRef.Licence.lifted(Event.CatalogueInfo.Licence.rawOf(i.licence)))
+            .getOrElse(Event.CatalogueRef.Licence.lifted("")),
+          citation = info
+            .map(i => Event.CatalogueRef.Citation.lifted(Event.CatalogueInfo.Citation.rawOf(i.citation)))
+            .getOrElse(Event.CatalogueRef.Citation.lifted("")),
+          vei = vei.map(Event.CatalogueRef.Vei.lifted),
+          magnitude = magnitude.map(Event.CatalogueRef.Magnitude.lifted),
+          deaths = deaths.map(Event.CatalogueRef.Deaths.lifted),
+          retrievedAt = retrievedAt.map(Event.CatalogueRef.RetrievedAt.lifted(_))
+        )
+      })
+
+  private def candidatesOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Candidate]] =
+    for
+      rows <-
+        sql"SELECT c.event_id, c.citekey, c.score, c.status, s.title FROM event_link_candidates c LEFT JOIN sources s ON s.citekey = c.citekey WHERE c.event_id = $id AND c.status = 'proposed' ORDER BY c.score DESC, c.citekey"
+          .query[((Event.Id, Event.Citekey, Double, String), Option[String])]
+          .rows
+      findings <-
+        sql"SELECT c.citekey, f FROM event_link_candidates c, unnest(c.findings) f WHERE c.event_id = $id AND c.status = 'proposed'"
+          .query[(String, String)]
+          .rows
+      passages <-
+        sql"SELECT c.citekey, p::text FROM event_link_candidates c, jsonb_array_elements(c.passages) p WHERE c.event_id = $id AND c.status = 'proposed'"
+          .query[(String, String)]
+          .rows
+      reasons <-
+        sql"SELECT c.citekey, r FROM event_link_candidates c, unnest(c.reasons) r WHERE c.event_id = $id AND c.status = 'proposed'"
+          .query[(String, String)]
+          .rows
+    yield
+      val findingsBy = findings.groupMap(_._1)(_._2)
+      val passagesBy = passages.groupMap(_._1)(_._2)
+      val reasonsBy = reasons.groupMap(_._1)(_._2)
+      rows.map { case ((eventId, citekey, score, _), title) =>
+        val key = Event.Citekey.rawOf(citekey)
+        Event.Candidate(
+          eventId = eventId,
+          citekey = citekey,
+          score = Event.Candidate.Score.lifted(score),
+          status = Event.Candidate.Status.Proposed,
+          findings = findingsBy.getOrElse(key, Vector.empty).map(Event.Candidate.Finding.lifted(_)),
+          passages = passagesBy.getOrElse(key, Vector.empty).map(Event.Candidate.Passage.lifted(_)),
+          reasons = reasonsBy.getOrElse(key, Vector.empty).map(Event.Candidate.Reason.lifted(_)),
+          title = title.map(Event.Candidate.Title.lifted(_))
+        )
+      }
+
+  private def attestingSources(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.SourceRef]] =
+    for
+      own <-
+        sql"SELECT s.citekey, s.title, s.year FROM events e JOIN sources s ON s.citekey = e.citekey WHERE e.id = $id"
+          .query[(Event.Citekey, Option[String], Option[Int])]
+          .rows
+      att <-
+        sql"SELECT DISTINCT ON (a.citekey) a.citekey, s.title, s.year, a.quote FROM attestations a JOIN sources s ON s.citekey = a.citekey WHERE a.target_type = 'event' AND a.target_id = $id ORDER BY a.citekey, a.id"
+          .query[(Event.Citekey, Option[String], Option[Int], Option[String])]
+          .rows
+    yield
+      val ownRefs = own.map((ck, t, y) =>
+        Event.SourceRef(
+          citekey = ck,
+          title = t.map(Event.SourceRef.Title.lifted(_)),
+          year = y.flatMap(v => Year.lift.parsed(Event.RawYear.lifted(v.toLong)).toOption),
+          via = Event.SourceRef.Via.lifted("citekey"),
+          quote = None
+        )
+      )
+      val attRefs = att
+        .filterNot(a => own.exists(_._1 == a._1))
+        .map((ck, t, y, q) =>
+          Event.SourceRef(
+            citekey = ck,
+            title = t.map(Event.SourceRef.Title.lifted(_)),
+            year = y.flatMap(v => Year.lift.parsed(Event.RawYear.lifted(v.toLong)).toOption),
+            via = Event.SourceRef.Via.lifted("attestation"),
+            quote = q.map(Event.SourceRef.Quote.lifted(_))
+          )
+        )
+      ownRefs ++ attRefs
+
+  private def nearFindings(id: Event.Id, km: Double, years: Long, limit: Int)(using
+      ReadTx
+  ): Either[Problems, Vector[Event.FindingRef]] =
+    val dy = km / 111.32
+    val meters = km * 1000.0
+    sql"""WITH ev AS (
+            SELECT $anchorSql AS pt, e.outer_span AS span
+            FROM events e LEFT JOIN places ep ON ep.id = e.place_id WHERE e.id = $id)
+          SELECT f.id, f.citekey, f.claim,
+                 ST_Distance(f.geom::geography, ev.pt::geography) / 1000.0,
+                 CASE WHEN f.period && ev.span THEN 0
+                      ELSE greatest(lower(f.period) - (upper(ev.span) - 1), lower(ev.span) - (upper(f.period) - 1)) END,
+                 lower(f.period), upper(f.period) - 1
+          FROM ev JOIN findings f
+            ON f.geom IS NOT NULL AND ev.pt IS NOT NULL AND ev.span IS NOT NULL
+           AND NOT lower_inf(f.period) AND NOT upper_inf(f.period)
+           AND f.geom && ST_Expand(ev.pt, $dy / greatest(cos(radians(ST_Y(ev.pt))), 0.05), $dy)
+           AND ST_DWithin(f.geom::geography, ev.pt::geography, $meters)
+           AND f.period && int8range(lower(ev.span) - $years, upper(ev.span) - 1 + $years, '[]')
+          ORDER BY 5, 4, f.id LIMIT ${limit.max(1)}"""
+      .query[((String, String, String, Double), (Long, Option[Long], Option[Long]))]
+      .rows
+      .map(_.map { case ((fid, ck, claim, kmValue), (yearGap, ps, pe)) =>
+        Event.FindingRef(
+          id = Event.FindingRef.Id.lifted(fid),
+          citekey = Event.Citekey.lifted(ck),
+          claim = Event.FindingRef.Claim.lifted(claim),
+          km = Event.FindingRef.Km.lifted(kmValue),
+          yearGap = Event.FindingRef.YearGap.lifted(yearGap.max(0L)),
+          periodStart = ps.flatMap(v => Year.lift.parsed(Event.RawYear.lifted(v)).toOption),
+          periodEnd = pe.flatMap(v => Year.lift.parsed(Event.RawYear.lifted(v)).toOption)
+        )
+      })
+
+  def corrections(
+      status: Option[Event.Correction.Status],
+      event: Option[Event.Id],
+      limit: EventService.Limit,
+      offset: EventService.Offset
+  )(using ReadTx): Either[Problems, Event.Correction.Page] =
+    for
+      total <- correctionsCount(status, event)
+      rows <- correctionsQuery(
+        status = status,
+        event = event,
+        limit = EventService.Limit.rawOf(limit),
+        offset = EventService.Offset.rawOf(offset)
+      )
+    yield Event.Correction.Page(
+      Event.Correction.Page.Total.counted(total),
+      rows.map(_.correction).collect { case Some(c) => c }
+    )
+
+  private def correctionsCount(status: Option[Event.Correction.Status], event: Option[Event.Id])(using
+      ReadTx
+  ): Either[Problems, Int] =
+    val st = status.map(statusWire)
+    val where = sql"c.target_kind = 'event'${event.fold(sql"")(e => sql" AND c.target_id = $e")}${st.fold(
+        sql" AND c.status <> 'agreed'"
+      )(s => sql" AND c.status = $s")}"
+    sql"SELECT count(*)::int FROM corrections c WHERE $where".query[Int].rows.map(_.headOption.getOrElse(0))
+
+  def leads(
+      query: Event.Query,
+      sources: Event.Query.SourceFilter,
+      km: EventService.Tolerance.Km,
+      years: EventService.Tolerance.Years,
+      limit: EventService.Limit,
+      offset: EventService.Offset
+  )(using ReadTx): Either[Problems, Event.Lead.Page] =
+    for
+      keys <- sources.sourceKeys(query.filter, query.scope)
+      kmValue = EventService.Tolerance.Km.rawOf(km)
+      where =
+        sql"${listWhere(query, keys)} AND $catalogueOnly AND NOT EXISTS (SELECT 1 FROM event_link_candidates eligible WHERE eligible.event_id = e.id AND eligible.status = 'confirmed')"
+      yearsValue = EventService.Tolerance.Years.rawOf(years)
+      size = EventService.Limit.rawOf(limit).max(1)
+      off = EventService.Offset.rawOf(offset).max(0)
+      total <- sql"SELECT count(*)::int FROM $fromEvents WHERE $where".query[Int].rows.map(_.headOption.getOrElse(0))
+      rows <- leadRows(where, kmValue, yearsValue, size, off)
+    yield
+      val facts = rows.map(leadFacts(_, km, years))
+      Event.Lead.Page(Event.Lead.Page.Total.counted(total), facts.flatMap(EventLeads.of))
+
+  private def leadOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Lead]] =
+    leadRows(
+      sql"e.id = $id",
+      EventService.Tolerance.Km.rawOf(leadsKm),
+      EventService.Tolerance.Years.rawOf(leadsYears),
+      limit = 1,
+      offset = 0
+    )
+      .map(
+        _.map(leadFacts(_, leadsKm, leadsYears))
+          .flatMap(EventLeads.of)
+          .headOption
+      )
+
+  private def leadRows(where: Frag, km: Double, years: Long, limit: Int, offset: Int)(using
+      ReadTx
+  ): Either[Problems, Vector[EventLeadRow]] =
+    val dy = km / 111.32
+    val meters = km * 1000.0
+    sql"""SELECT e.id, e.label, e.kind, e.not_before, e.begin_by, e.end_from, e.not_after,
+                 $tierSql AS tier,
+                 (SELECT max(c.vei) FROM event_catalogue c WHERE c.event_id = e.id),
+                 (SELECT max(c.magnitude) FROM event_catalogue c WHERE c.event_id = e.id),
+                 (SELECT count(*)::int FROM findings f
+                   WHERE a.pt IS NOT NULL AND e.outer_span IS NOT NULL AND f.geom IS NOT NULL
+                     AND NOT lower_inf(f.period) AND NOT upper_inf(f.period)
+                     AND f.geom && ST_Expand(a.pt, $dy / greatest(cos(radians(ST_Y(a.pt))), 0.05), $dy)
+                     AND ST_DWithin(f.geom::geography, a.pt::geography, $meters)
+                     AND f.period && int8range(lower(e.outer_span) - $years, upper(e.outer_span) - 1 + $years, '[]')),
+                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = 'proposed'),
+                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = 'confirmed')
+               FROM events e LEFT JOIN places ep ON ep.id = e.place_id
+               CROSS JOIN LATERAL (SELECT $anchorSql AS pt) a
+               WHERE $where
+               ORDER BY $catalogueOnly DESC,
+                        (SELECT coalesce(max(c.vei), 0) + coalesce(max(c.magnitude), 0) FROM event_catalogue c WHERE c.event_id = e.id) DESC,
+                        coalesce(e.not_before, e.begin_by), e.id
+               LIMIT ${limit.max(1)} OFFSET ${offset.max(0)}"""
+      .query[EventLeadRow.Tuple]
+      .rows
+      .map(_.map(EventLeadRow.fromTuple))
+
+  private def leadFacts(
+      row: EventLeadRow,
+      km: EventService.Tolerance.Km,
+      years: EventService.Tolerance.Years
+  ): EventLeads.Facts =
+    EventLeads.Facts(
+      eventId = row.id,
+      label = row.label,
+      kind = row.kind,
+      timeSpan = Event
+        .TimeSpan(notBefore = row.notBefore, beginBy = row.beginBy, endFrom = row.endFrom, notAfter = row.notAfter),
+      tier = row.tier,
+      vei = row.vei,
+      magnitude = row.magnitude,
+      findingsNear = Event.Lead.FindingsNear.counted(row.findingsNear),
+      km = km,
+      years = years,
+      proposed = Event.Lead.Candidates.counted(row.proposed),
+      attesting = Event.Lead.Candidates.counted(row.attesting)
+    )
+
+  def renamedTo(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]] =
+    sql"SELECT event_id FROM event_aliases WHERE alias = $id"
+      .query[Event.Id]
+      .rows
+      .map(_.headOption)
+
+  private def contains(raw: String): String = "%" + escapeLike(raw.trim) + "%"
+
+  private def escapeLike(raw: String): String =
+    raw.flatMap {
+      case '\\' => "\\\\"
+      case '%'  => "\\%"
+      case '_'  => "\\_"
+      case c    => c.toString
+    }

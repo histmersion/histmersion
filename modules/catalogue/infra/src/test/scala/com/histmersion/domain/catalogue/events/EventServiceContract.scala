@@ -1,0 +1,795 @@
+package com.histmersion
+package domain.catalogue.events
+
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.time.Year
+
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
+abstract class EventServiceContract extends FunSuite:
+  protected def withService[A](use: EventService => A): A
+  protected def withSeeded[A](use: EventService => A): A
+  protected def withUndated[A](use: EventService => A): A
+  protected def withFindings[A](use: EventService => A): A
+  protected def withOutlines[A](use: EventService => A): A
+  protected def withRelations[A](use: EventService => A): A
+
+  protected def outlinePlace: Place = Place(
+    id = Place.Id("zz_area"),
+    label = Place.Label("Outline region"),
+    geometry = Some(Place.Geometry("""{"type":"Polygon","coordinates":[[[10,10],[20,10],[20,20],[10,20],[10,10]]]}"""))
+  )
+
+  protected def clippedOutline: Place.Geometry =
+    Place.Geometry("""{"type":"Polygon","coordinates":[[[10,10],[11,10.001],[12,10],[12,12],[10,12],[10,10]]]}""")
+
+  protected def outlineEvent: Event = zzWar
+    .modify(_.id)
+    .setTo(Event.Id("zz_region"))
+    .modify(_.label)
+    .setTo(Event.Label("Clipped region"))
+    .modify(_.geometry)
+    .setTo(None)
+    .modify(_.placeId)
+    .setTo(Some(outlinePlace.id))
+
+  protected def proximity: EventService.Proximity = EventService.Proximity(
+    linksKm = EventService.Tolerance.Km(150.0),
+    linksYears = EventService.Tolerance.Years(100L),
+    findingsLimit = EventService.Limit(3),
+    leadsKm = EventService.Tolerance.Km(300.0),
+    leadsYears = EventService.Tolerance.Years(100L)
+  )
+
+  protected def locatedFindings: Vector[Event.FindingRef.Located] = Vector(
+    located("near_a", Some(25.4), first = -1610L, last = -1600L),
+    located("near_b", Some(25.4), first = -1610L, last = -1600L),
+    located("near_c", Some(25.5), first = -1610L, last = -1600L),
+    located("late", Some(25.4), first = -1496L, last = -1490L),
+    located("too_late", Some(25.4), first = -1495L, last = -1490L),
+    located("wide", Some(27.5), first = -1610L, last = -1600L),
+    located("far", Some(30.0), first = -1610L, last = -1600L),
+    located("unplaced", None, first = -1610L, last = -1600L),
+    located("unbounded", Some(25.4), first = -1610L, last = -1600L).modify(_.period.end).setTo(None),
+    located("inherited", Some(34.5), first = -1310L, last = -1300L)
+      .modify(_.point)
+      .setTo(Some(Place.Point(lat = Place.Lat(40.1), lon = Place.Lon(34.5))))
+  )
+
+  private def located(id: String, lon: Option[Double], first: Long, last: Long): Event.FindingRef.Located =
+    Event.FindingRef.Located(
+      id = Event.FindingRef.Id.lifted(id),
+      citekey = Event.Citekey("zzvolc2004_ash"),
+      claim = Event.FindingRef.Claim.lifted(id),
+      point = lon.map(value => Place.Point(lat = Place.Lat(36.4), lon = Place.Lon.lifted(value))),
+      period = Place.Period(
+        start = Year.lift.parsed(Event.RawYear.lifted(first)).toOption,
+        end = Year.lift.parsed(Event.RawYear.lifted(last)).toOption
+      )
+    )
+
+  protected def undated: Event = zzWar
+    .modify(_.id)
+    .setTo(Event.Id("zz_undated"))
+    .modify(_.label)
+    .setTo(Event.Label("Undated event"))
+    .modify(_.timeSpan)
+    .setTo(Event.TimeSpan())
+    .modify(_.precision)
+    .setTo(Event.Precision.Undated)
+    .modify(_.description)
+    .setTo(None)
+    .modify(_.geometry)
+    .setTo(None)
+
+  protected val catalogues: Vector[Event.CatalogueInfo] = Vector(
+    Event.CatalogueInfo(
+      id = Event.CatalogueInfo.Id("gvp"),
+      title = Event.CatalogueInfo.Title("Smithsonian Global Volcanism Program"),
+      licence = Event.CatalogueInfo.Licence("terms of use"),
+      citation = Event.CatalogueInfo.Citation("GVP citation"),
+      home = Event.CatalogueInfo.Home("gvp-home")
+    )
+  )
+
+  protected val zzHill: Place =
+    Place(
+      id = Place.Id("zz_hill"),
+      label = Place.Label("Zzhill"),
+      kind = Place.Kind("site"),
+      geometry = Some(Place.Geometry("""{"type":"Point","coordinates":[34.5,40.1]}"""))
+    )
+
+  protected val zzBattle: Event = Event(
+    id = Event.Id("zz_battle"),
+    label = Event.Label("Battle of Zzhill"),
+    kind = Event.Kind("battle"),
+    timeSpan = Event.TimeSpan(notBefore = Some(Year(-1310L)), notAfter = Some(Year(-1290L))),
+    historicity = Event.Historicity("attested"),
+    placeId = Some(Place.Id("zz_hill")),
+    parentId = None,
+    description = Some(Event.Description("fought below the walls")),
+    citekey = Some(Event.Citekey("zzhill1990_battle")),
+    scale = Event.Scale.Local,
+    scaleStated = Event.ScaleStated.Inferred,
+    tier = Event.Tier.Attested,
+    precision = Event.Precision.Precise,
+    central = None,
+    plusMinus = None,
+    datingMethod = None,
+    names = Vector.empty,
+    catalogue = None,
+    wikidata = None,
+    geometry = None,
+    creator = None,
+    createdAt = None
+  )
+
+  protected val zzFire: Event = Event(
+    id = Event.Id("zz_fire"),
+    label = Event.Label("Zzhill burns"),
+    kind = Event.Kind("destruction"),
+    timeSpan = Event.TimeSpan(notBefore = Some(Year(-1290L)), notAfter = Some(Year(-1270L))),
+    historicity = Event.Historicity("attested"),
+    placeId = Some(Place.Id("zz_hill")),
+    parentId = Some(Event.Id("zz_battle")),
+    description = None,
+    citekey = None,
+    scale = Event.Scale.Local,
+    scaleStated = Event.ScaleStated.Inferred,
+    tier = Event.Tier.Attested,
+    precision = Event.Precision.Precise,
+    central = None,
+    plusMinus = None,
+    datingMethod = None,
+    names = Vector.empty,
+    catalogue = None,
+    wikidata = None,
+    geometry = None,
+    creator = None,
+    createdAt = None
+  )
+
+  protected val zzWar: Event = Event(
+    id = Event.Id("zz_war"),
+    label = Event.Label("The Zzmarch war"),
+    kind = Event.Kind("war"),
+    timeSpan = Event.TimeSpan(notBefore = Some(Year(-1320L)), notAfter = Some(Year(-1280L))),
+    historicity = Event.Historicity("attested"),
+    placeId = None,
+    parentId = None,
+    description = Some(Event.Description("a war of the march lords")),
+    citekey = None,
+    scale = Event.Scale.Regional,
+    scaleStated = Event.ScaleStated.Stated,
+    tier = Event.Tier.Catalogue,
+    precision = Event.Precision.Precise,
+    central = None,
+    plusMinus = None,
+    datingMethod = None,
+    names = Vector.empty,
+    catalogue = None,
+    wikidata = None,
+    geometry = Some(Event.Geometry("""{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}""")),
+    creator = None,
+    createdAt = None
+  )
+
+  protected val gvp: Event = Event(
+    id = Event.Id("gvp_13879"),
+    label = Event.Label("An eruption, named by a person"),
+    kind = Event.Kind("eruption"),
+    timeSpan = Event.TimeSpan(notBefore = Some(Year(-1624L)), notAfter = Some(Year(-1596L))),
+    historicity = Event.Historicity("attested"),
+    placeId = None,
+    parentId = None,
+    description = Some(Event.Description("edited")),
+    citekey = None,
+    scale = Event.Scale.Local,
+    scaleStated = Event.ScaleStated.Inferred,
+    tier = Event.Tier.Catalogue,
+    precision = Event.Precision.Precise,
+    central = Some(Event.Central(-1610L)),
+    plusMinus = Some(Event.PlusMinus(14L)),
+    datingMethod = Some(Event.DatingMethod("Isotopic: 14C (calibrated)")),
+    names = Vector(Event.Names("Eruption of Santorini")),
+    catalogue = Some(Event.Catalogue("gvp")),
+    wikidata = None,
+    geometry = Some(Event.Geometry("""{"type":"Point","coordinates":[25.4,36.4]}""")),
+    creator = None,
+    createdAt = None
+  )
+
+  protected def seededState: CatalogueState =
+    CatalogueState.empty
+      .modify(_.places)
+      .using(_ + (zzHill.id -> zzHill))
+      .modify(_.events)
+      .using(_ ++ Map(zzBattle.id -> zzBattle, zzFire.id -> zzFire, zzWar.id -> zzWar, gvp.id -> gvp))
+      .modify(_.eventAliases)
+      .using(_ + ("zz_ash" -> gvp.id))
+      .modify(_.attestations)
+      .using(_ :+ (("zzvolc2004_ash", "zz_fire")))
+      .modify(_.eventDatings)
+      .using(
+        _ :+ Event.Dating(
+          eventId = gvp.id,
+          citekey = Event.Citekey("zzvolc2004_ash"),
+          timeSpan = Event.TimeSpan(notBefore = Some(Year(-1624L)), notAfter = Some(Year(-1596L))),
+          method = Some(Event.Dating.Method("14C")),
+          note = Some(Event.Dating.Note("calibrated"))
+        )
+      )
+      .modify(_.eventEdges)
+      .using(
+        _ :+ Event.Edge(
+          srcId = zzBattle.id,
+          dstId = zzFire.id,
+          kind = Event.Edge.Kind("caused"),
+          citekey = Event.Citekey("zzhill1990_battle"),
+          note = None
+        )
+      )
+      .modify(_.eventParticipants)
+      .using(
+        _ :+ Event.Participant(
+          eventId = zzBattle.id,
+          actor = Event.Participant.Actor("Zzhill defenders"),
+          role = Event.Participant.Role("defender"),
+          citekey = Some(Event.Citekey("zzhill1990_battle"))
+        )
+      )
+      .modify(_.corrections)
+      .using(
+        _ ++ Vector(
+          correction(1L, Event.Correction.Status.Active, "description", "\"edited\""),
+          correction(2L, Event.Correction.Status.Agreed, "label", "\"agreed label\""),
+          correction(3L, Event.Correction.Status.Conflict, "central", "\"conflicting\"")
+        )
+      )
+      .modify(_.candidates)
+      .using(
+        _ ++ Map(
+          gvp.id -> Vector(
+            Event.Candidate(
+              eventId = gvp.id,
+              citekey = Event.Citekey("zzvolc2004_ash"),
+              score = Event.Candidate.Score(0.4),
+              status = Event.Candidate.Status.Proposed,
+              findings = Vector(Event.Candidate.Finding("zzvolc2004_ash#0")),
+              passages = Vector.empty,
+              reasons = Vector(Event.Candidate.Reason("near")),
+              title = Some(Event.Candidate.Title("Ash over Zzport"))
+            )
+          ),
+          zzBattle.id -> Vector(
+            Event.Candidate(
+              eventId = zzBattle.id,
+              citekey = Event.Citekey("zzhill1990_battle"),
+              score = Event.Candidate.Score(0.9),
+              status = Event.Candidate.Status.Confirmed,
+              findings = Vector.empty,
+              passages = Vector.empty,
+              reasons = Vector.empty,
+              title = Some(Event.Candidate.Title("Battle of Zzhill"))
+            )
+          )
+        )
+      )
+      .modify(_.catalogueRefs)
+      .using(
+        _ + (gvp.id -> Vector(
+          Event.CatalogueRef(
+            provider = Event.Catalogue("gvp"),
+            providerId = Event.CatalogueRef.ProviderId("13879"),
+            url = Some(Event.CatalogueRef.Url("gvp-url")),
+            title = Event.CatalogueRef.Title("Smithsonian Global Volcanism Program"),
+            licence = Event.CatalogueRef.Licence("terms of use"),
+            citation = Event.CatalogueRef.Citation("GVP citation"),
+            vei = Some(Event.CatalogueRef.Vei.lifted(7)),
+            magnitude = None,
+            deaths = None,
+            retrievedAt = None
+          )
+        ))
+      )
+
+  protected def correction(id: Long, status: Event.Correction.Status, field: String, value: String): Event.Correction =
+    Event.Correction(
+      id = Event.Correction.Id.lifted(id),
+      targetKind = Event.Correction.TargetKind("event"),
+      targetId = Event.Correction.TargetId("gvp_13879"),
+      field = Event.Correction.Field.lifted(field),
+      value = Event.Correction.Value.lifted(value),
+      upstream = Some(Event.Correction.Upstream("gvp")),
+      upstreamValue = Event.Correction.UpstreamValue("\"original\""),
+      upstreamNow = None,
+      status = status,
+      label = Some(Event.Correction.Label("An eruption, named by a person")),
+      createdAt = Event.Correction.CreatedAt("2026-12-05T10:15:30Z"),
+      checkedAt = None
+    )
+
+  protected def relationState: CatalogueState = seededState
+    .modify(_.eventDatings)
+    .using(_ :+ Event.Dating(gvp.id, Event.Citekey("zzhill1990_battle"), Event.TimeSpan(), None, None))
+    .modify(_.eventEdges)
+    .using(
+      _ ++ Vector(
+        Event.Edge(zzWar.id, zzBattle.id, Event.Edge.Kind("related"), Event.Citekey("zzvolc2004_ash"), None),
+        Event.Edge(zzBattle.id, zzWar.id, Event.Edge.Kind("caused"), Event.Citekey("zzvolc2004_ash"), None),
+        Event.Edge(zzFire.id, zzBattle.id, Event.Edge.Kind("caused"), Event.Citekey("zzvolc2004_ash"), None),
+        Event.Edge(zzBattle.id, zzWar.id, Event.Edge.Kind("associated"), Event.Citekey("zzvolc2004_ash"), None)
+      )
+    )
+    .modify(_.eventParticipants)
+    .using(
+      _ ++ Vector(
+        Event
+          .Participant(zzBattle.id, Event.Participant.Actor("A defenders"), Event.Participant.Role("defender"), None),
+        Event.Participant(zzBattle.id, Event.Participant.Actor("Z attackers"), Event.Participant.Role("attacker"), None)
+      )
+    )
+    .modify(_.corrections)
+    .using(
+      _ ++ Vector(
+        correction(5L, Event.Correction.Status.Conflict, "kind", "\"eruption\""),
+        correction(4L, Event.Correction.Status.Active, "citekey", "\"zzorder2026\"")
+      )
+    )
+    .modify(_.candidates)
+    .using(
+      _.updated(
+        gvp.id,
+        Vector(
+          Event.Candidate(
+            gvp.id,
+            Event.Citekey("zzvolc2004_ash"),
+            Event.Candidate.Score(0.4),
+            Event.Candidate.Status.Proposed,
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            None
+          ),
+          Event.Candidate(
+            gvp.id,
+            Event.Citekey("zzhill1990_battle"),
+            Event.Candidate.Score(0.4),
+            Event.Candidate.Status.Proposed,
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            None
+          ),
+          Event.Candidate(
+            gvp.id,
+            Event.Citekey("zzorder2026"),
+            Event.Candidate.Score(0.9),
+            Event.Candidate.Status.Proposed,
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            None
+          )
+        )
+      )
+    )
+    .modify(_.catalogueRefs)
+    .using(_.updatedWith(gvp.id)(_.map { rows =>
+      val first = rows.headOption.getOrElse(fail("catalogue reference"))
+      rows ++ Vector(
+        first
+          .modify(_.provider)
+          .setTo(Event.Catalogue("aaa"))
+          .modify(_.providerId)
+          .setTo(Event.CatalogueRef.ProviderId("2")),
+        first
+          .modify(_.provider)
+          .setTo(Event.Catalogue("aaa"))
+          .modify(_.providerId)
+          .setTo(Event.CatalogueRef.ProviderId("1"))
+      )
+    }))
+
+  test("entry relations use the database ordering regardless of insertion order"):
+    withRelations { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      def entry(id: Event.Id): Event.Entry =
+        events.get(id).fold(problems => fail(problems.toString), identity).getOrElse(fail("entry"))
+      val eruption = entry(gvp.id)
+      assertEquals(
+        eruption.datings.map(_.citekey),
+        Vector(Event.Citekey("zzhill1990_battle"), Event.Citekey("zzvolc2004_ash"))
+      )
+      assertEquals(
+        eruption.corrections.map(_.id),
+        Vector(Event.Correction.Id(3L), Event.Correction.Id(5L), Event.Correction.Id(4L), Event.Correction.Id(1L))
+      )
+      assertEquals(
+        eruption.candidates.map(_.citekey),
+        Vector(Event.Citekey("zzorder2026"), Event.Citekey("zzhill1990_battle"), Event.Citekey("zzvolc2004_ash"))
+      )
+      assertEquals(
+        eruption.catalogueRefs.map(row => (row.provider, row.providerId)),
+        Vector(
+          (Event.Catalogue("aaa"), Event.CatalogueRef.ProviderId("1")),
+          (Event.Catalogue("aaa"), Event.CatalogueRef.ProviderId("2")),
+          (Event.Catalogue("gvp"), Event.CatalogueRef.ProviderId("13879"))
+        )
+      )
+      val battle = entry(zzBattle.id)
+      assertEquals(
+        battle.edges.map(row => (row.kind, row.srcId, row.dstId)),
+        Vector(
+          (Event.Edge.Kind("associated"), zzBattle.id, zzWar.id),
+          (Event.Edge.Kind("caused"), zzBattle.id, zzFire.id),
+          (Event.Edge.Kind("caused"), zzBattle.id, zzWar.id),
+          (Event.Edge.Kind("caused"), zzFire.id, zzBattle.id),
+          (Event.Edge.Kind("related"), zzWar.id, zzBattle.id)
+        )
+      )
+      assertEquals(
+        battle.participants.map(_.actor),
+        Vector(
+          Event.Participant.Actor("Z attackers"),
+          Event.Participant.Actor("A defenders"),
+          Event.Participant.Actor("Zzhill defenders")
+        )
+      )
+      val page = events
+        .corrections(None, Some(gvp.id), EventService.Limit(Int.MaxValue), EventService.Offset(1))
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        page.corrections.map(_.id),
+        Vector(Event.Correction.Id(5L), Event.Correction.Id(4L), Event.Correction.Id(1L))
+      )
+    }
+
+  private def ids(page: Event.Page): Vector[String] = page.events.map(e => Event.Id.rawOf(e.id))
+
+  test("list orders by span, label, id and pages with next"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val all = events.list(Event.Query()).toOption.get
+      assertEquals(ids(all), Vector("gvp_13879", "zz_war", "zz_battle", "zz_fire"))
+      assertEquals(Event.Page.Total.rawOf(all.total), 4)
+      val paged = events
+        .list(
+          Event.Query(filter =
+            Event.Query.Filter(
+              limit = Some(Event.Query.Filter.Limit(2)),
+              offset = Some(Event.Query.Filter.Offset(1))
+            )
+          )
+        )
+        .toOption
+        .get
+      assertEquals(ids(paged), Vector("zz_war", "zz_battle"))
+      assertEquals(paged.next.map(Event.Page.Offset.rawOf(_)), Some(3))
+    }
+
+  test("an offset beyond the final page never wraps into a negative next page"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val page = events
+        .list(
+          Event.Query(filter = Event.Query.Filter(offset = Some(Event.Query.Filter.Offset(Int.MaxValue))))
+        )
+        .getOrElse(fail("list"))
+      assertEquals(page.events, Vector.empty)
+      assertEquals(page.next, None)
+      assertEquals(Event.Page.Total.rawOf(page.total), 4)
+    }
+
+  test("undated events sort last in both list and lead pages"):
+    withUndated { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val last = events
+        .list(
+          Event.Query(filter =
+            Event.Query.Filter(limit = Some(Event.Query.Filter.Limit(1)), offset = Some(Event.Query.Filter.Offset(4)))
+          )
+        )
+        .getOrElse(fail("last page"))
+      assertEquals(ids(last), Vector("zz_undated"))
+      assertEquals(last.next, None)
+      val lead = events
+        .leads(
+          Event.Query(),
+          EventService.Tolerance.Km(300.0),
+          EventService.Tolerance.Years(100L),
+          EventService.Limit(1),
+          EventService.Offset(2)
+        )
+        .getOrElse(fail("last lead"))
+      assertEquals(lead.leads.map(_.eventId), Vector(Event.Id("zz_undated")))
+      assertEquals(Event.Lead.Page.Total.rawOf(lead.total), 3)
+    }
+
+  test("list filters by text, kind, period, place, tier and historicity"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val text = events.list(Event.Query(text = Some(Event.Query.Text("zzhill")))).toOption.get
+      assertEquals(ids(text), Vector("zz_battle", "zz_fire"))
+      val kind = events.list(Event.Query(kind = Some(Event.Query.Kind("battle")))).toOption.get
+      assertEquals(ids(kind), Vector("zz_battle"))
+      val natural = events.list(Event.Query(kind = Some(Event.Query.Kind("natural")))).toOption.get
+      assertEquals(ids(natural), Vector("gvp_13879"))
+      val period = events
+        .list(
+          Event.Query(filter =
+            Event.Query.Filter(
+              from = Some(Year(-1305L)),
+              to = Some(Year(-1295L))
+            )
+          )
+        )
+        .toOption
+        .get
+      assertEquals(ids(period), Vector("zz_war", "zz_battle"))
+      val place = events.list(Event.Query(placeId = Some(Place.Id("zz_hill")))).toOption.get
+      assertEquals(ids(place), Vector("zz_battle", "zz_fire"))
+      val tier = events.list(Event.Query(tier = Some(Event.Query.Tier("catalogue")))).toOption.get
+      assertEquals(ids(tier), Vector("gvp_13879", "zz_war"))
+      val attested = events.list(Event.Query(historicity = Some(Event.Query.Historicity("attested")))).toOption.get
+      assertEquals(attested.events.size, 4)
+    }
+
+  test("list narrows by the source set's citekeys"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val byTag = events
+        .list(
+          Event.Query(filter =
+            Event.Query.Filter(
+              tags = Vector(Event.Query.Filter.Tags("oracle"))
+            )
+          )
+        )
+        .toOption
+        .get
+      assertEquals(ids(byTag), Vector("zz_battle", "zz_fire"))
+    }
+
+  test("area filters compare both event and inherited-place geometry envelopes"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val inside = Event.Query.Area(
+        minLon = Place.Lon(31.0),
+        minLat = Place.Lat(37.0),
+        maxLon = Place.Lon(32.0),
+        maxLat = Place.Lat(38.0)
+      )
+      val outside = Event.Query.Area(
+        minLon = Place.Lon(0.0),
+        minLat = Place.Lat(0.0),
+        maxLon = Place.Lon(1.0),
+        maxLat = Place.Lat(1.0)
+      )
+      val touching = Event.Query.Area(
+        minLon = Place.Lon(40.0),
+        minLat = Place.Lat(42.0),
+        maxLon = Place.Lon(41.0),
+        maxLat = Place.Lat(43.0)
+      )
+      assertEquals(events.list(Event.Query(area = Some(inside))).map(ids), Right(Vector("zz_war")))
+      assertEquals(events.list(Event.Query(area = Some(outside))).map(ids), Right(Vector.empty))
+      assertEquals(events.list(Event.Query(area = Some(touching))).map(ids), Right(Vector("zz_war")))
+      val local = Event.Query.Area(
+        minLon = Place.Lon(34.4),
+        minLat = Place.Lat(40.0),
+        maxLon = Place.Lon(34.6),
+        maxLat = Place.Lat(40.2)
+      )
+      assertEquals(
+        events.list(Event.Query(area = Some(local))).map(ids),
+        Right(Vector("zz_war", "zz_battle", "zz_fire"))
+      )
+    }
+
+  test("regional outlines use clipped place geometry and simplify at the requested tolerance"):
+    withOutlines { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      def mapped(tolerance: Double): Event.Geo.List = events
+        .geo(Event.Query(), Event.Geo.Limit(20), EventService.GeoTolerance.lifted(tolerance))
+        .toOption
+        .get
+      val original = mapped(0.0).events.find(_.event.id == outlineEvent.id).getOrElse(fail("regional event"))
+      assertEquals(Place.Lat.rawOf(original.lat), 15.0)
+      assertEquals(Place.Lon.rawOf(original.lon), 15.0)
+      assertEquals(original.outline.map(Event.Geo.Outline.rawOf), Some(Place.Geometry.rawOf(clippedOutline)))
+      val simplified = mapped(0.01).events.find(_.event.id == outlineEvent.id).getOrElse(fail("simplified region"))
+      assertEquals(
+        simplified.outline.map(Event.Geo.Outline.rawOf),
+        Some("""{"type":"Polygon","coordinates":[[[10,10],[12,10],[12,12],[10,12],[10,10]]]}""")
+      )
+      val own = mapped(0.01).events.find(_.event.id == zzWar.id).getOrElse(fail("own geometry"))
+      assertEquals(own.outline.map(Event.Geo.Outline.rawOf), zzWar.geometry.map(Event.Geometry.rawOf))
+    }
+
+  test("get assembles the entry and resolves an alias"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val entry = events.get(Event.Id("zz_ash")).toOption.get.getOrElse(fail("entry"))
+      assertEquals(Event.Id.rawOf(entry.event.id), "gvp_13879")
+      assertEquals(entry.datings.size, 1)
+      assertEquals(entry.corrections.size, 2)
+      assertEquals(entry.candidates.size, 1)
+      assertEquals(entry.catalogueRefs.size, 1)
+      assert(entry.sources.isEmpty)
+      val fire = events.get(Event.Id("zz_fire")).toOption.get.getOrElse(fail("fire"))
+      assertEquals(fire.sources.map(s => Event.Citekey.rawOf(s.citekey)), Vector("zzvolc2004_ash"))
+      val battle = events.get(Event.Id("zz_battle")).toOption.get.getOrElse(fail("battle"))
+      assertEquals(battle.children.map(e => Event.Id.rawOf(e.id)), Vector("zz_fire"))
+      assertEquals(battle.edges.size, 1)
+      assertEquals(battle.participants.size, 1)
+      assertEquals(battle.sources.map(s => Event.Citekey.rawOf(s.citekey)), Vector("zzhill1990_battle"))
+      assert(events.get(Event.Id("zz_gone")).toOption.get.isEmpty)
+    }
+
+  test("nearby findings use bounded periods, distance, stable ordering and configured limits"):
+    withFindings { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val entry = events.get(gvp.id).toOption.get.getOrElse(fail("entry"))
+      assertEquals(
+        entry.findings.map(value => Event.FindingRef.Id.rawOf(value.id)),
+        Vector("near_a", "near_b", "near_c")
+      )
+      assertEquals(entry.findings.take(2).map(value => Event.FindingRef.Km.rawOf(value.km)), Vector(0.0, 0.0))
+      val farther = entry.findings.lastOption.getOrElse(fail("farther finding"))
+      assert(Event.FindingRef.Km.rawOf(farther.km) > 8.0 && Event.FindingRef.Km.rawOf(farther.km) < 10.0)
+      assertEquals(farther.periodStart, Some(Year(-1610L)))
+      assertEquals(farther.periodEnd, Some(Year(-1600L)))
+      assertEquals(entry.lead.map(value => Event.Lead.FindingsNear.rawOf(value.findingsNear)), Some(5))
+      def lead(km: Double, years: Long): Event.Lead = events
+        .leads(
+          Event.Query(),
+          EventService.Tolerance.Km.lifted(km),
+          EventService.Tolerance.Years.lifted(years),
+          EventService.Limit(10),
+          EventService.Offset(0)
+        )
+        .toOption
+        .get
+        .leads
+        .find(_.eventId == gvp.id)
+        .getOrElse(fail("lead"))
+      assertEquals(Event.Lead.FindingsNear.rawOf(lead(150.0, 100L).findingsNear), 4)
+      assertEquals(Event.Lead.FindingsNear.rawOf(lead(300.0, 0L).findingsNear), 4)
+      assertEquals(Event.Lead.FindingsNear.rawOf(lead(150.0, 99L).findingsNear), 3)
+      assertEquals(Event.Lead.FindingsNear.rawOf(lead(0.0, 100L).findingsNear), 3)
+      val inherited = events.get(zzBattle.id).toOption.get.getOrElse(fail("inherited entry"))
+      assertEquals(inherited.findings.map(value => Event.FindingRef.Id.rawOf(value.id)), Vector("inherited"))
+    }
+
+  test("corrections default to the unagreed and can be picked by status"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val all = events
+        .corrections(
+          status = None,
+          event = None,
+          limit = EventService.Limit(10),
+          offset = EventService.Offset(0)
+        )
+        .toOption
+        .get
+      assertEquals(all.corrections.map(c => Event.Correction.Id.rawOf(c.id)), Vector(3L, 1L))
+      val active = events
+        .corrections(
+          status = Some(Event.Correction.Status.Active),
+          event = None,
+          limit = EventService.Limit(10),
+          offset = EventService.Offset(0)
+        )
+        .toOption
+        .get
+      assertEquals(active.corrections.map(c => Event.Correction.Id.rawOf(c.id)), Vector(1L))
+      val one = events
+        .corrections(
+          status = None,
+          event = Some(Event.Id("gvp_13879")),
+          limit = EventService.Limit(1),
+          offset = EventService.Offset(0)
+        )
+        .toOption
+        .get
+      assertEquals(one.corrections.size, 1)
+      assertEquals(Event.Correction.Page.Total.rawOf(one.total), 2)
+    }
+
+  test("leads cover the catalogue tier without confirmed sources"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val page = events
+        .leads(
+          query = Event.Query(tier = Some(Event.Query.Tier("catalogue"))),
+          km = EventService.Tolerance.Km(300.0),
+          years = EventService.Tolerance.Years(100L),
+          limit = EventService.Limit(10),
+          offset = EventService.Offset(0)
+        )
+        .toOption
+        .get
+      assertEquals(page.leads.map(l => Event.Id.rawOf(l.eventId)), Vector("gvp_13879", "zz_war"))
+      val gvpLead = page.leads.find(l => Event.Id.rawOf(l.eventId) == "gvp_13879").get
+      assertEquals(Event.Lead.Years.rawOf(gvpLead.years), "1624 BCE–1596 BCE")
+      assert(Event.Lead.Text.rawOf(gvpLead.text).contains("VEI 7"))
+      assert(gvpLead.actions.size == 4)
+    }
+
+  test("leads count eligible events before paging and exclude the attested tier"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val first = events
+        .leads(
+          Event.Query(),
+          EventService.Tolerance.Km(300.0),
+          EventService.Tolerance.Years(100L),
+          EventService.Limit(1),
+          EventService.Offset(0)
+        )
+        .getOrElse(fail("leads"))
+      assertEquals(Event.Lead.Page.Total.rawOf(first.total), 2)
+      assertEquals(first.leads.map(_.eventId), Vector(Event.Id("gvp_13879")))
+      val attested = events
+        .leads(
+          Event.Query(tier = Some(Event.Query.Tier("attested"))),
+          EventService.Tolerance.Km(300.0),
+          EventService.Tolerance.Years(100L),
+          EventService.Limit(10),
+          EventService.Offset(0)
+        )
+        .getOrElse(fail("attested leads"))
+      assertEquals(Event.Lead.Page.Total.rawOf(attested.total), 0)
+      assertEquals(attested.leads, Vector.empty)
+    }
+
+  test("catalogues returns the configured ones"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val found = events.catalogues.toOption.get
+      assertEquals(found.map(c => Event.CatalogueInfo.Id.rawOf(c.id)), Vector("gvp"))
+    }
+
+  test("geo lists the placed events"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      val geo = events
+        .geo(
+          query = Event.Query(),
+          limit = Event.Geo.Limit(10),
+          tolerance = EventService.GeoTolerance(0.01)
+        )
+        .toOption
+        .get
+      assertEquals(
+        geo.events.map(g => Event.Id.rawOf(g.event.id)),
+        Vector("gvp_13879", "zz_war", "zz_battle", "zz_fire")
+      )
+      val gvpGeo = geo.events.find(g => Event.Id.rawOf(g.event.id) == "zz_war").get
+      assertEquals(Event.Geo.Anchor.rawOf(gvpGeo.anchor), "event")
+      assert(gvpGeo.outline.isDefined)
+      assertEquals((gvpGeo.lat, gvpGeo.lon), (Place.Lat(39.0), Place.Lon(35.0)))
+      val battle = geo.events.find(_.event.id == Event.Id("zz_battle")).getOrElse(fail("battle anchor"))
+      assertEquals((battle.lat, battle.lon), (Place.Lat(40.1), Place.Lon(34.5)))
+      assertEquals(Event.Geo.Anchor.rawOf(battle.anchor), "place")
+      val eruption = geo.events.find(_.event.id == Event.Id("gvp_13879")).getOrElse(fail("eruption anchor"))
+      assertEquals((eruption.lat, eruption.lon), (Place.Lat(36.4), Place.Lon(25.4)))
+      assertEquals(eruption.size.map(Event.Geo.Size.rawOf), Some("VEI 7"))
+    }
+
+object EventServiceContract:
+  private[events] def sourceKeysOf(query: Event.Query): Option[Vector[Event.Citekey]] =
+    val tags = query.filter.tags.map(Event.Query.Filter.Tags.rawOf(_))
+    if tags.contains("oracle") then Some(Vector(Event.Citekey("zzhill1990_battle"), Event.Citekey("zzvolc2004_ash")))
+    else None
+
+  private[events] def sourceTitles: Map[String, (Option[Event.SourceRef.Title], Option[Year])] = Map(
+    "zzhill1990_battle" -> (Some(Event.SourceRef.Title.lifted("Battle of Zzhill, 1290 BCE")), Some(Year(1990L))),
+    "zzvolc2004_ash" -> (Some(Event.SourceRef.Title.lifted("Ash over Zzport")), Some(Year(2004L)))
+  )
