@@ -1,7 +1,7 @@
 package com.histmersion
 package api.catalogue.evidence
 
-import api.catalogue.events.{Event as WireEvent}
+import api.catalogue.events.Event as WireEvent
 import api.kernel.Markdown
 import api.kernel.operation.{
   Catalogue,
@@ -218,13 +218,17 @@ object EvidenceOperations extends Catalogue[EvidenceOperations], Rendered[Eviden
   private def readable: Surfaces =
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
-      Rationale("the attestations and the event links are read with catalogue.read; only the list and the query are MCP tools")
+      Rationale(
+        "the attestations and the event links are read with catalogue.read; only the list and the query are MCP tools"
+      )
     )
 
   private def writable: Surfaces =
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli, Surface.Mcp),
-      Rationale("the attestation writes need catalogue.write — master exposed put_attestation and delete_attestation over MCP too")
+      Rationale(
+        "the attestation writes need catalogue.write — master exposed put_attestation and delete_attestation over MCP too"
+      )
     )
 
   private def writableWithoutMcp: Surfaces =

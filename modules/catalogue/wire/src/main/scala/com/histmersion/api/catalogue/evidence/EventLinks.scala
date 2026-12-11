@@ -39,4 +39,3 @@ object EventLinks:
   private[evidence] def line(candidate: Event.Candidate): String =
     s"- [[${candidate.citekey.shown}]]${candidate.title.fold("")(t => s" — ${t.shown}")} · score ${candidate.score.shown} · ${candidate.status.shown}" +
       (if candidate.reasons.isEmpty then "" else s" — ${candidate.reasons.map(_.shown).mkString("; ")}")
-

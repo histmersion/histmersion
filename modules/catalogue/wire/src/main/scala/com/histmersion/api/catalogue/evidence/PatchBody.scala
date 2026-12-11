@@ -18,6 +18,6 @@ final case class PatchBody(
     canvas: Option[Attestation.Canvas],
     xywh: Option[Attestation.Xywh],
     ctsUrn: Option[Attestation.CtsUrn],
-    note: Option[Attestation.Note],
+    note: Option[Attestation.Note]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema

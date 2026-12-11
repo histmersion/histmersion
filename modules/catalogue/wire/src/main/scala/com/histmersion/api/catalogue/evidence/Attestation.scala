@@ -27,7 +27,7 @@ final case class Attestation(
     canvas: Option[Attestation.Canvas],
     xywh: Option[Attestation.Xywh],
     ctsUrn: Option[Attestation.CtsUrn],
-    note: Option[Attestation.Note],
+    note: Option[Attestation.Note]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema:
   private[evidence] def markdownLine: String =
@@ -56,9 +56,11 @@ final case class Attestation(
     val locatorBlock = if locators.isEmpty then "" else "\n\n" + locators.mkString("  \n")
     val quoted =
       quote.fold("")(t =>
-        val context = Vector(prefix.map(p => s"…${p.shown}"), Some(s"**${t.shown}**"), suffix.map(s => s"${s.shown}…"))
-          .flatten
-          .mkString
+        val context = Vector(
+          prefix.map(p => s"…${p.shown}"),
+          Some(s"**${t.shown}**"),
+          suffix.map(s => s"${s.shown}…")
+        ).flatten.mkString
         s"\n\n> $context"
       )
     val noted = note.fold("")(n => s"\n\n${n.shown}")
@@ -113,7 +115,7 @@ object Attestation:
       total: Page.Total,
       attestations: Vector[Attestation],
       offset: Page.Offset,
-      next: Option[Page.Offset],
+      next: Option[Page.Offset]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema:
     def markdownList: Markdown =
@@ -125,7 +127,8 @@ object Attestation:
       else
         val all = offset == 0 && attestations.size >= total
         val header =
-          if all then s"### ${attestations.size} attestation(s)" else s"### ${attestations.size} of $total attestation(s)"
+          if all then s"### ${attestations.size} attestation(s)"
+          else s"### ${attestations.size} of $total attestation(s)"
         val footer =
           if all then Vector.empty
           else
@@ -156,6 +159,6 @@ object Attestation:
       canvas: Option[Canvas],
       xywh: Option[Xywh],
       ctsUrn: Option[CtsUrn],
-      note: Option[Note],
+      note: Option[Note]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
