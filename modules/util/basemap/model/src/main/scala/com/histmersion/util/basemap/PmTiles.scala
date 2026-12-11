@@ -1,15 +1,19 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.Newtype
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.io.{ByteArrayOutputStream, InputStream, IOException}
 import java.nio.charset.StandardCharsets
 import java.util.Locale
-import scala.math.round
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
-import scala.collection.mutable.ArrayBuffer
+
 import scala.caps.SharedCapability
+import scala.collection.mutable.ArrayBuffer
+import scala.math.round
 
 object PmTiles:
   private def HeaderLength: Int = 127

@@ -1,35 +1,39 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.stored.StoredIngest
+import config.library.OcrConfig
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Upload, Worker}
+import domain.library.sources.{Body, Source}
+import domain.library.stored.StoredIngest
+import kernel.Newtype
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.rows
+import util.http.{Client, Http, Url}
+import util.identity.Ids
+import util.jobs.{Job, JobService, PostgresJobRepository}
+import util.jobs.verified.Stage
+import util.ocr.ConverterSupervisor
+import util.process.{Argument, Processes, Run, Service, Tool}
+import util.runtime.Scope
+import util.storage.{Files, Key, Location, Root}
+
 import com.augustnagro.magnum.sql
-import com.histmersion.config.library.OcrConfig
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Upload, Worker}
-import com.histmersion.domain.library.sources.{Body, Source}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.util.http.{Client, Http, Url}
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.{Job, JobService, PostgresJobRepository}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.process.{Argument, Processes, Run, Service, Tool}
-import com.histmersion.util.ocr.ConverterSupervisor
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.{Files, Key, Location, Root}
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.Duration
-import java.util.Random
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
+
+import java.time.Duration
+import java.util.Random
+
+import scala.caps.SharedCapability
 import scala.collection.immutable.ArraySeq
 import scala.concurrent.duration.Duration as TestDuration
-import scala.caps.SharedCapability
 
 final class RealConverterDbSuite extends FunSuite:
   final private class Fixture(

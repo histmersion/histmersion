@@ -1,8 +1,11 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.boundary.raster.{Png, Raster, Terrarium, Webp}
+import kernel.boundary.raster.{Png, Raster, Terrarium, Webp}
+
 import java.util.LinkedHashMap
 import java.util.concurrent.locks.ReentrantLock
+
 import scala.caps.SharedCapability
 
 final class RasterTerrainSampler(limits: TerrainSampler.Limits) extends TerrainSampler, SharedCapability:

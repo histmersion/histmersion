@@ -1,10 +1,12 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.kernel.boundary.http.SecretHeader
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.{Content, Files}
+import domain.kernel.problem.Problems
+import kernel.boundary.faults.Faults
+import kernel.boundary.http.SecretHeader
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Files}
+
 import java.io.{BufferedInputStream, ByteArrayOutputStream, EOFException, InputStream}
 import java.lang.Long as JavaLong
 import java.net.{InetAddress, InetSocketAddress, ProtocolException, Socket, URI, URISyntaxException}
@@ -12,6 +14,7 @@ import java.nio.charset.StandardCharsets
 import java.util.{List as JavaList, Locale}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 import javax.net.ssl.{SNIHostName, SSLException, SSLSocket, SSLSocketFactory}
+
 import scala.annotation.tailrec
 import scala.util.Using
 

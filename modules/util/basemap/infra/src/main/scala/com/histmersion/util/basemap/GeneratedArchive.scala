@@ -1,14 +1,18 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.raster.PmTilesLayout
-import com.histmersion.util.storage.Key
+import kernel.Newtype
+import kernel.boundary.raster.PmTilesLayout
+import util.storage.Key
+
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.nio.charset.StandardCharsets
+
 import scala.collection.mutable.{ArrayBuffer, HashMap}
 
 object GeneratedArchive:

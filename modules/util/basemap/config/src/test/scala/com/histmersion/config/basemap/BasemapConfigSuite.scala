@@ -1,6 +1,8 @@
-package com.histmersion.config.basemap
+package com.histmersion
+package config.basemap
 
-import com.histmersion.util.http.{Client, Url}
+import util.http.{Client, Url}
+
 import hearth.kindlings.sconfigderivation.ConfigDecodingError
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory

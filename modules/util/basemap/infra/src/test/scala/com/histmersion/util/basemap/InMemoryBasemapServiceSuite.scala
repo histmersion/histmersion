@@ -1,7 +1,9 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.Response
 
 import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.util.http.Response
 
 final class InMemoryBasemapServiceSuite extends BasemapServiceContract:
   protected def withService[A](use: (BasemapService, BasemapStore) => A): A =

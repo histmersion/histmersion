@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Client, Header, Http, HttpProblem, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.{Content, Key}
+import domain.kernel.problem.Problems
+import util.http.{Client, Header, Http, HttpProblem, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Key}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong, AtomicReference}
-import munit.FunSuite
 
 final class BasemapRetrySuite extends FunSuite:
   private val source = BasemapServiceContract.site.sources.head

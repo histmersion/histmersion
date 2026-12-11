@@ -1,11 +1,13 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import kernel.Newtype
+import util.http.Response
+import util.storage.{Files, Key, Location, Root}
+
+import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.util.http.Response
-
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.storage.{Files, Key, Location, Root}
-import io.github.iltotore.iron.constraint.any.Pure
 
 final class MountedBasemapServiceSuite extends BasemapServiceContract:
   protected def withService[A](use: (BasemapService, BasemapStore) => A): A =

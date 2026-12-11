@@ -1,4 +1,5 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
 
 import munit.FunSuite
 

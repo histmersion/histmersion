@@ -1,12 +1,15 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import domain.kernel.problem.Problems
+import kernel.boundary.raster.PmTilesLayout
+import util.http.Header
+import util.storage.{Content, Key}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.raster.PmTilesLayout
-import com.histmersion.util.http.Header
-import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+
 import scala.util.Try
 
 object DemandArchiveCache:

@@ -1,8 +1,11 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.nio.charset.StandardCharsets
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
+
+import java.nio.charset.StandardCharsets
 
 final class VectorTilesSuite extends FunSuite:
   private def field(number: Int, bytes: Vector[Byte]): Vector[Byte] =

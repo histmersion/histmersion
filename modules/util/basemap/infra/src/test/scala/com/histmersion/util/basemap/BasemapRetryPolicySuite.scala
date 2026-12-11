@@ -1,10 +1,13 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.util.http.{Client, Header, HttpProblem, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Content
-import java.time.{Duration, Instant}
+import util.http.{Client, Header, HttpProblem, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.time.{Duration, Instant}
 
 final class BasemapRetryPolicySuite extends FunSuite:
   private val now = Instant.parse("2026-12-11T00:00:00Z")

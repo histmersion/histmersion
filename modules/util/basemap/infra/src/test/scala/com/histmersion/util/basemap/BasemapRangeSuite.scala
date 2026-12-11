@@ -1,11 +1,14 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.{Address, Client, Header, Http, HttpProblem, Request, Response, Status, Url}
+import util.storage.{Content, Key}
+
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.util.http.{Address, Client, Header, Http, HttpProblem, Request, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Key}
-import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class BasemapRangeSuite extends FunSuite:
   private val site = BasemapServiceContract.site

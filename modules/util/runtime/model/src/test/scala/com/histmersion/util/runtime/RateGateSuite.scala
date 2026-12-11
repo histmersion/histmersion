@@ -1,9 +1,11 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
+
+import munit.FunSuite
 
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
-import munit.FunSuite
 
 final class RateGateSuite extends FunSuite:
   private def clock(ticks: AtomicLong): Clock = new Clock:

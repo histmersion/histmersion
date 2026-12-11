@@ -1,24 +1,26 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import api.basemap.Basemap as WireBasemap
+import api.jobs.{JobDetail, JobInfo}
+import api.kernel.problem.Problem as WireProblem
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.basemap.Basemap as WireBasemap
-import com.histmersion.api.jobs.{JobDetail, JobInfo}
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import sttp.model.StatusCode
 
 import java.nio.ByteBuffer
 
-import scala.util.Try
 import scala.caps.SharedCapability
+import scala.util.Try
 
 final class BasemapControllers(
     basemap: BasemapService,

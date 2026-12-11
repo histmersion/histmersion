@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.{Http, Request, Response, Status, Url}
+import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.util.http.{Http, Request, Response, Status, Url}
-import com.histmersion.util.storage.Content
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class SeaFloorOracleSuite extends FunSuite:
   private def resource(name: String): Vector[Byte] =

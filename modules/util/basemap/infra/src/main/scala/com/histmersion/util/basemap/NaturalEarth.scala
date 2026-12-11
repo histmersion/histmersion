@@ -1,9 +1,13 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
+
 import scala.math.{abs, round}
 
 object NaturalEarth:

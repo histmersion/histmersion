@@ -1,16 +1,20 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.Transactor
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.problem.Problems
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
+
 import java.time.Clock
 import java.util.UUID
-import scala.util.Try
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.util.Try
 
 trait JobService:
   def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job]

@@ -1,6 +1,8 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 

@@ -1,6 +1,8 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import hearth.kindlings.jsoniterjson.Json
+
 import scala.io.Source
 
 object CatalogueOracle:

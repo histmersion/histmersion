@@ -1,13 +1,16 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.domain.kernel.problem.Problem
-import com.histmersion.kernel.Secret
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Content
+import domain.kernel.problem.Problem
+import kernel.Secret
+import util.nonempty.NonEmptyVector
+import util.storage.Content
+
 import com.sun.net.httpserver.HttpServer
+import munit.FunSuite
+
 import java.net.{InetAddress, InetSocketAddress}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import munit.FunSuite
 
 final class HttpSuite extends FunSuite:
   private val client = Client(

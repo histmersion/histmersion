@@ -1,12 +1,15 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher, UpstreamBudget}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.http.Client
-import com.histmersion.util.plugins.CopyLimit
-import com.histmersion.util.storage.Root
+import domain.kernel.problem.Problems
+import plugin.api.{Plugin, Registry, SourceFetcher, UpstreamBudget}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.http.Client
+import util.plugins.CopyLimit
+import util.storage.Root
+
 import java.time.{Clock, Duration, Instant, ZoneOffset}
+
 import scala.io.Source
 
 final class FetcherKit(loader: ClassLoader):

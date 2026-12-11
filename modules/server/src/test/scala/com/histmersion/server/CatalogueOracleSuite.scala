@@ -1,45 +1,44 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.domain.catalogue.gazetteer.{
+import api.catalogue.periods.PeriodsOperations
+import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerService,
   Geocode,
   PostgresGazetteerRepository,
   StorageGazetteerFiles
 }
-import com.histmersion.domain.catalogue.periods.{
-  HistoricalPeriod,
-  PeriodService,
-  PeriodsSources,
-  PostgresPeriodRepository
-}
-import com.histmersion.domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.operations.grant.Grant
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.database.{Database, DatabaseSettings, Instance, TestDatabase}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
+import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources, PostgresPeriodRepository}
+import domain.catalogue.places.{Place, PlaceService, PostgresPlaceRepository}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.text.Show.shown
+import operations.grant.Grant
+import util.database.{Database, DatabaseSettings, Instance, TestDatabase}
+import util.nonempty.NonEmptyVector
+import util.plugins.Grants
+import util.runtime.Scope
+import util.settings.Access
+import util.storage.{Content, Files, Key, Location, Root}
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.sconfigderivation.ConfigReader
-import java.sql.{Connection, DriverManager}
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.ekrich.config.ConfigValueFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.Uri
-import scala.io.Source
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.sql.{Connection, DriverManager}
+
+import scala.io.Source
 
 final class CatalogueOracleSuite extends FunSuite:
   private val reference = "histmersion { server { port = 8000 } }"

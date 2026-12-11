@@ -1,11 +1,14 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Client, Http, Request, Response, Url}
-import com.histmersion.util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Tool}
-import com.histmersion.util.storage.{Content, Files, Key, Location}
+import domain.kernel.problem.Problems
+import util.http.{Client, Http, Request, Response, Url}
+import util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Tool}
+import util.storage.{Content, Files, Key, Location}
+
 import hearth.kindlings.di.DI
 import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 final class CompositionSpikeSuite extends FunSuite:

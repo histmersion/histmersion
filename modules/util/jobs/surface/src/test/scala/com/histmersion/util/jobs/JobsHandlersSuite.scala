@@ -1,17 +1,20 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.api.jobs.{JobInfo, JobsOperations}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.Ids
+import api.jobs.{JobInfo, JobsOperations}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.identity.Ids
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
-import munit.FunSuite
 
 final class JobsHandlersSuite extends FunSuite:
   test("every control refuses a reader before invoking its worker"):

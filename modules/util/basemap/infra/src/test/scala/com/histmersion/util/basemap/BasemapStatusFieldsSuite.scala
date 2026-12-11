@@ -1,11 +1,14 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Http, Response}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.Problems
+import util.http.{Http, Response}
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class BasemapStatusFieldsSuite extends FunSuite:
   private def obtained[E, A](result: Either[E, A]): A = result match

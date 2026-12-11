@@ -1,15 +1,18 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.raster.{GeoTiff, Png, Raster, Terrarium}
-import com.histmersion.util.http.Url
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Key
-import scala.caps.SharedCapability
-import java.util.concurrent.atomic.AtomicReference
-import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.locks.ReentrantLock
+import domain.kernel.problem.Problems
+import kernel.boundary.raster.{GeoTiff, Png, Raster, Terrarium}
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.storage.Key
+
 import java.util.LinkedHashMap
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
+
+import scala.caps.SharedCapability
 import scala.math.{atan, floor, sinh, toDegrees, Pi}
 
 object GebcoSeaFloor:

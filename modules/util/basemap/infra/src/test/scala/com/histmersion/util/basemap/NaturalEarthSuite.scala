@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.Json

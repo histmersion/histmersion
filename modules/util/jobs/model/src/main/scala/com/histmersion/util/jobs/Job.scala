@@ -1,16 +1,20 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.jobs.verified.Stage
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
+
 import scala.caps.SharedCapability
 
 final case class Job(

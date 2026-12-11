@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.storage.{Content, Key}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class RangeExtractOracleSuite extends FunSuite:
   private val modes: Vector[String] = Vector("vector-trim", "vector-keep-all", "vector-numeric", "terrain", "focus")

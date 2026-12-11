@@ -1,8 +1,10 @@
-package com.histmersion.util.storage
+package com.histmersion
+package util.storage
 
-import com.histmersion.domain.kernel.problem.Problems
+import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
-import com.histmersion.util.nonempty.NonEmptyVector
 
 abstract class FilesContractSuite(twin: String) extends FunSuite:
   def files(): Files

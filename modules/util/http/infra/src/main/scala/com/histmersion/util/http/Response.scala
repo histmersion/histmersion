@@ -1,11 +1,14 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.storage.Content
-import com.histmersion.util.storage.Files
-import com.histmersion.domain.kernel.problem.Problems
-import scala.caps.SharedCapability
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.storage.Content
+import util.storage.Files
+
 import io.github.iltotore.iron.constraint.any.Pure
+
+import scala.caps.SharedCapability
 
 final case class Response(status: Status, headers: Vector[Header], body: Content):
   def header(name: Header.Name): Option[Header.Value] =

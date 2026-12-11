@@ -1,33 +1,30 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
-import com.histmersion.domain.catalogue.periods.HistoricalPeriod
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.problem.Problem
-import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.library.ingest.{
-  Controllers as IngestControllers,
-  Ingest,
-  Originals,
-  Wording as IngestWording
-}
-import com.histmersion.domain.library.LibraryControllers
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
-import com.histmersion.domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
-import com.histmersion.domain.library.acquisition.Worklist
-import com.histmersion.operations.grant.Grant
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.registry.{Answers, Undecodable}
-import com.histmersion.util.database.DatabaseProblem
+import api.kernel.problem.Problem as WireProblem
+import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
+import domain.catalogue.periods.HistoricalPeriod
+import domain.catalogue.places.Place
+import domain.kernel.problem.Problem
+import domain.kernel.time.Period
+import domain.library.LibraryControllers
+import domain.library.acquisition.Worklist
+import domain.library.citations.Edge
+import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
+import domain.library.notes.SourceNote
+import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
+import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import operations.grant.Grant
+import operations.registry.{Answers, Undecodable}
+import util.basemap.{Basemap, BasemapAnswers}
+import util.database.DatabaseProblem
+import util.jobs.{Job, JobsAnswers}
+import util.runtime.Graph
+import util.settings.{Access, Restarter, Setting, Write}
+
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
-import com.histmersion.util.runtime.Graph
-import com.histmersion.util.basemap.{Basemap, BasemapAnswers}
-import com.histmersion.util.jobs.{Job, JobsAnswers}
-import com.histmersion.util.settings.{Access, Restarter, Setting, Write}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match

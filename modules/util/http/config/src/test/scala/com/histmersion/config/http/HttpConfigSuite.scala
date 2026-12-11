@@ -1,6 +1,8 @@
-package com.histmersion.config.http
+package com.histmersion
+package config.http
 
-import com.histmersion.util.http.Client
+import util.http.Client
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 

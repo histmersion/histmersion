@@ -1,15 +1,18 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.raster.{GeoTiff, Png, Raster, Terrarium}
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.{Content, Key}
+import domain.kernel.problem.Problems
+import kernel.boundary.raster.{GeoTiff, Png, Raster, Terrarium}
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Key}
+
 import hearth.kindlings.optics.syntax.*
-import java.nio.{ByteBuffer, ByteOrder}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.nio.{ByteBuffer, ByteOrder}
+import java.time.{Clock, Instant, ZoneOffset}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 
 final class GebcoSeaFloorSuite extends FunSuite:
   private def source: BasemapService.LayerSource = BasemapService.LayerSource(

@@ -1,8 +1,10 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
+
+import munit.FunSuite
 
 import java.nio.{ByteBuffer, ByteOrder}
 import java.util.concurrent.atomic.AtomicInteger
-import munit.FunSuite
 
 final class GeoTiffSuite extends FunSuite:
   private def limits: GeoTiff.Limits = GeoTiff.Limits(GeoTiff.Length(2048), GeoTiff.Rows(100))

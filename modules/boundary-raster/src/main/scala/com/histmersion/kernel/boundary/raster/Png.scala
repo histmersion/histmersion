@@ -1,11 +1,15 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.numeric.Interval
+
 import java.io.ByteArrayOutputStream
 import java.nio.{ByteBuffer, ByteOrder}
 import java.nio.charset.StandardCharsets
 import java.util.zip.{CRC32, DataFormatException, Deflater, Inflater}
+
 import scala.math.abs
 
 object Png:

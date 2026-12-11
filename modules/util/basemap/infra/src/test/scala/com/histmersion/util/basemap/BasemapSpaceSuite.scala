@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Key}
+import domain.kernel.problem.Problems
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Key}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong, AtomicReference}
-import munit.FunSuite
 
 final class BasemapSpaceSuite extends FunSuite:
   private def obtained[E, A](result: Either[E, A]): A = result match

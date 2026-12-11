@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.{Http, Response, Url}
+import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import com.histmersion.util.http.{Http, Response, Url}
-import com.histmersion.util.storage.Content
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import java.time.{Clock, Instant, ZoneOffset}
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class BasemapAttributionSuite extends FunSuite:
   private def obtained[E, A](result: Either[E, A]): A = result match

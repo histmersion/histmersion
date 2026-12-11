@@ -1,12 +1,15 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.boundary.raster.{Png, Raster}
-import com.histmersion.util.http.{Http, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Key}
+import kernel.boundary.raster.{Png, Raster}
+import util.http.{Http, Response, Status, Url}
+import util.storage.{Content, Key}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
-import munit.FunSuite
 
 final class BasemapAncestorSuite extends FunSuite:
   final private case class Tile(zoom: Int, column: Long, row: Long, bytes: Vector[Byte])

@@ -1,11 +1,14 @@
-package com.histmersion.config.basemap
+package com.histmersion
+package config.basemap
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.http.{Client, Url}
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+import util.http.{Client, Url}
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader, CoproductHint}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.{Config, ConfigValue, ConfigValueFactory}
+
 import java.util.Locale
 
 final case class BasemapConfig(

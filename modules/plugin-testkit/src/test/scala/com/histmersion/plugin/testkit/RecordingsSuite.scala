@@ -1,15 +1,18 @@
-package com.histmersion.plugin.testkit
+package com.histmersion
+package plugin.testkit
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault}
-import com.histmersion.plugin.testkit.recorded.Exchange
-import com.histmersion.util.http.{Client, Header, Http, Method, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.CopyLimit
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import domain.kernel.problem.Problems
+import kernel.Secret
+import plugin.api.{Plugin, Registry, SecretVault}
+import plugin.testkit.recorded.Exchange
+import util.http.{Client, Header, Http, Method, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.CopyLimit
+import util.storage.{Content, Files, Key, Location, Root}
+
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class RecordingsSuite extends FunSuite:
   private val entry = Url("https://zq.example/entry")

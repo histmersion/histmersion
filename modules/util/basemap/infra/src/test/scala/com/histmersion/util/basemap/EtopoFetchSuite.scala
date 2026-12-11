@@ -1,15 +1,18 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import domain.kernel.problem.Problems
+import util.http.{Http, Response, Status, Url}
+import util.storage.{Content, Key}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Http, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Key}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
-import munit.FunSuite
 
 final class EtopoFetchSuite extends FunSuite:
   private def settings: BasemapService.Etopo = BasemapService.Etopo(

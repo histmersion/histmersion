@@ -1,7 +1,10 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
+
+import munit.FunSuite
 
 import java.nio.{ByteBuffer, ByteOrder}
-import munit.FunSuite
+
 import scala.util.Random
 
 final class WebpSuite extends FunSuite:

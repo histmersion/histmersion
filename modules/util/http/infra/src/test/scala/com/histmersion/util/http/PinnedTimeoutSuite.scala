@@ -1,13 +1,16 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.storage.Files
+import domain.kernel.problem.Problems
+import util.storage.Files
+
 import com.sun.net.httpserver.HttpServer
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.io.IOException
 import java.net.{InetAddress, InetSocketAddress}
 import java.time.Duration
-import munit.FunSuite
 
 final class PinnedTimeoutSuite extends FunSuite:
   private enum Delay derives CanEqual:

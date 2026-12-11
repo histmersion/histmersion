@@ -1,6 +1,7 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.util.nonempty.NonEmptyVector
+import util.nonempty.NonEmptyVector
 
 object StatusHints:
   final private case class Missing(name: Basemap.StyleState.Name, layers: NonEmptyVector[Basemap.Text])

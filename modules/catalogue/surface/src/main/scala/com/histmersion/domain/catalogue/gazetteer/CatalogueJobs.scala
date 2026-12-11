@@ -1,38 +1,41 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import scala.caps.SharedCapability
-import com.histmersion.api.catalogue.periods.HistoricalPeriod as WirePeriod
-import com.histmersion.api.jobs.{InitPlan, JobDetail, SkippedPeriod}
-import com.histmersion.domain.catalogue.periods.{
+import api.catalogue.periods.HistoricalPeriod as WirePeriod
+import api.jobs.{InitPlan, JobDetail, SkippedPeriod}
+import domain.catalogue.periods.{
   Dataset as PeriodDataset,
   PeriodoDataset,
   PeriodsControllers,
   PeriodService,
   PeriodsSources
 }
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import hearth.kindlings.optics.syntax.*
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.optics.syntax.*
+
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.util.Locale
-import scala.io.Codec
-import scala.io.Source
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.zip.GZIPInputStream
 
+import scala.caps.SharedCapability
+import scala.io.Codec
+import scala.io.Source
 import scala.util.Try
 
 final class CatalogueJobs(

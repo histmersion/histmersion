@@ -1,11 +1,12 @@
-package com.histmersion.util.basemap.handlers
+package com.histmersion
+package util.basemap.handlers
 
-import com.histmersion.api.basemap.BasemapOperations
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers
-import com.histmersion.util.basemap.BasemapControllers
+import api.basemap.BasemapOperations
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import operations.grant.{Authorizer, Grant}
+import operations.registry.Handlers
+import util.basemap.BasemapControllers
 
 final class BasemapHandlers(controllers: BasemapControllers^, authorizer: Authorizer)
     extends Handlers[BasemapOperations]:

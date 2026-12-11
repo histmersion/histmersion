@@ -1,10 +1,11 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.api.jobs.JobsOperations
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers
+import api.jobs.JobsOperations
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import operations.grant.{Authorizer, Grant}
+import operations.registry.Handlers
 
 final class JobsHandlers(controllers: JobsControllers^, authorizer: Authorizer) extends Handlers[JobsOperations]:
   def answer[I, O](operation: JobsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =

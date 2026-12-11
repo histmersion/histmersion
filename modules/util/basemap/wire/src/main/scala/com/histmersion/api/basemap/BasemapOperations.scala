@@ -1,8 +1,9 @@
-package com.histmersion.api.basemap
+package com.histmersion
+package api.basemap
 
-import com.histmersion.api.jobs.JobInfo
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
+import api.jobs.JobInfo
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -16,15 +17,17 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import java.util.Locale
 import sttp.model.{HeaderNames, StatusCode}
 import sttp.tapir.{byteBufferBody, header, path, query}
+
 import java.nio.ByteBuffer
+import java.util.Locale
 
 sealed trait BasemapOperations[I, O]
 

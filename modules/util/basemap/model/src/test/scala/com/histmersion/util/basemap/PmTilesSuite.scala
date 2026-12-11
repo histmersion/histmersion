@@ -1,6 +1,8 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import munit.FunSuite
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class PmTilesSuite extends FunSuite:

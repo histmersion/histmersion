@@ -1,9 +1,13 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
 
-import com.histmersion.kernel.{Newtype, Refusal}
+import kernel.{Newtype, Refusal}
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Interval
+
 import java.nio.charset.StandardCharsets
+
 import scala.collection.mutable.ArrayBuffer
 
 object Mvt:

@@ -1,11 +1,15 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
-import java.nio.charset.StandardCharsets
+
 import java.io.ByteArrayOutputStream
+import java.nio.charset.StandardCharsets
+
 import scala.collection.mutable.ArrayBuffer
 
 private[basemap] object VectorTiles:

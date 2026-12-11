@@ -1,7 +1,8 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.problem.Problem as WireProblem
+import kernel.boundary.text.Show.shown
 
 object BasemapAnswers:
   def wire(problem: Basemap.Problem): WireProblem = problem match

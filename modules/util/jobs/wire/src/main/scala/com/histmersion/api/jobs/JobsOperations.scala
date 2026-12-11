@@ -1,9 +1,8 @@
-package com.histmersion.api.jobs
+package com.histmersion
+package api.jobs
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -15,6 +14,9 @@ import com.histmersion.api.kernel.operation.{
   Requires,
   Surfaces
 }
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.path

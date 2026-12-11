@@ -1,9 +1,12 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.boundary.raster.{Png, Raster}
+import kernel.boundary.raster.{Png, Raster}
+
+import munit.FunSuite
+
 import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
-import munit.FunSuite
 
 final class RasterTerrainSamplerSuite extends FunSuite:
   private def limits: TerrainSampler.Limits = TerrainSampler.Limits(

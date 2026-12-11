@@ -1,8 +1,11 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.util.http.Url
-import com.histmersion.util.storage.Key
+import util.http.Url
+import util.storage.Key
+
 import hearth.kindlings.jsoniterjson.Json
+
 import java.time.Instant
 
 object SeaFloorTiles:

@@ -1,23 +1,25 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
+
+import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
+import api.jobs.{InitPlan, JobDetail, JobInfo}
+import api.kernel.problem.Problem as WireProblem
+import api.kernel.time.Year as WireYear
+import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 import scala.caps.SharedCapability
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-
 import scala.util.Try
-import com.histmersion.api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
-import com.histmersion.api.jobs.{InitPlan, JobDetail, JobInfo}
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.kernel.boundary.text.Show.shown
-import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 final class GazetteerControllers(
     gazetteer: GazetteerService,

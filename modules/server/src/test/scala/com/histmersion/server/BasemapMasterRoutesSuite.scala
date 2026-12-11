@@ -1,6 +1,8 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.basemap.BasemapOperations
+import api.basemap.BasemapOperations
+
 import munit.FunSuite
 
 final class BasemapMasterRoutesSuite extends FunSuite:

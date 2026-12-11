@@ -1,25 +1,29 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Fault, Problems}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.ingest.{Converter, Ingest, Originals, Upload}
-import com.histmersion.domain.library.sources.Body
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.basemap.Basemap
-import com.histmersion.util.database.DatabaseProblem
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.ocr.ConverterSupervisor
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Fault, Problems}
+import domain.library.Citekey
+import domain.library.ingest.{Converter, Ingest, Originals, Upload}
+import domain.library.sources.Body
+import kernel.Newtype
+import util.basemap.Basemap
+import util.database.DatabaseProblem
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+import util.ocr.ConverterSupervisor
+import util.runtime.Scope
+
 import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
-import munit.FunSuite
+
 import scala.collection.immutable.ArraySeq
 
 final class WorkerStartupSuite extends FunSuite:

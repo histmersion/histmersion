@@ -1,4 +1,5 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite

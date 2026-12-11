@@ -1,23 +1,26 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import api.basemap.Basemap as WireBasemap
+import api.jobs.JobDetail
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import kernel.boundary.text.Show.shown
+import util.database.DatabaseProblem
+import util.jobs.{Job, JobService}
+import util.jobs.Job.{Control, Kinds}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.basemap.Basemap as WireBasemap
-import com.histmersion.api.jobs.JobDetail
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.database.DatabaseProblem
-import com.histmersion.util.jobs.Job.{Control, Kinds}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
+import java.time.Duration
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
-import java.time.Duration
+
 import scala.annotation.tailrec
 import scala.util.Try
 

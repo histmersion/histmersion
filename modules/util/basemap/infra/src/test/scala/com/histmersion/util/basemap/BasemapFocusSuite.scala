@@ -1,11 +1,14 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.http.{Http, Response, Url}
-import com.histmersion.util.storage.Key
+import domain.kernel.problem.Problems
+import util.http.{Http, Response, Url}
+import util.storage.Key
+
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class BasemapFocusSuite extends FunSuite:
   private val source = BasemapService.LayerSource(

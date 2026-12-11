@@ -1,24 +1,28 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.kernel.boundary.http.SecretHeader
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Content
-import java.net.SocketTimeoutException
-import java.net.http.HttpTimeoutException
-import com.histmersion.util.storage.Files
-import java.util.concurrent.atomic.AtomicReference
-import java.net.InetAddress
-import java.net.http.HttpClient
-import java.time.Duration
-import java.util.concurrent.TimeUnit
-import javax.net.ssl.{SSLContext, SSLSocketFactory}
-import scala.concurrent.duration.FiniteDuration
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import kernel.boundary.faults.Faults
+import kernel.boundary.http.SecretHeader
+import util.nonempty.NonEmptyVector
+import util.storage.Content
+import util.storage.Files
+
 import sttp.client4.{asByteArrayAlways, basicRequest, SyncBackend}
 import sttp.client4.httpclient.HttpClientSyncBackend
 import sttp.model.{Header as WireHeader, HttpVersion, Method as WireMethod, Uri}
+
+import java.net.InetAddress
+import java.net.SocketTimeoutException
+import java.net.http.HttpClient
+import java.net.http.HttpTimeoutException
+import java.time.Duration
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.{SSLContext, SSLSocketFactory}
+
+import scala.concurrent.duration.FiniteDuration
 
 sealed trait Http extends Io:
   def send(request: Request): Either[Problems, Response]

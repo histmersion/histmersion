@@ -1,10 +1,12 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
+
+import munit.FunSuite
 
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.zip.{CRC32, DeflaterOutputStream}
-import munit.FunSuite
 
 final class PngSuite extends FunSuite:
   private val budget = Raster.Budget(4096)

@@ -1,9 +1,10 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
 
 import scala.collection.mutable.ArrayBuffer
+import scala.math.abs
 import scala.util.boundary
 import scala.util.boundary.break
-import scala.math.abs
 
 object Webp:
   final private case class Prefix(single: Option[Int], codes: Vector[Map[Int, Int]], symbols: Int)

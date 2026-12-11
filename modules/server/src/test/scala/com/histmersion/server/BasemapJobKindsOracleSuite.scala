@@ -1,11 +1,14 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.jobs.{InitPlan, JobDetail, JobInfo, JobsOperations}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.Job
+import api.jobs.{InitPlan, JobDetail, JobInfo, JobsOperations}
+import kernel.boundary.text.Show.shown
+import util.jobs.Job
+
 import hearth.kindlings.optics.syntax.*
-import java.nio.charset.StandardCharsets.UTF_8
 import munit.FunSuite
+
+import java.nio.charset.StandardCharsets.UTF_8
 
 final class BasemapJobKindsOracleSuite extends FunSuite:
   private def empty: JobDetail = JobDetail(

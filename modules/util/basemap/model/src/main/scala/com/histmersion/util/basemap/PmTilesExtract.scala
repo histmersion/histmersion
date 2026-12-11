@@ -1,8 +1,11 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
+
 import scala.collection.mutable.ArrayBuffer
 import scala.math.{cos, floor, log, tan, toRadians, Pi}
 

@@ -1,11 +1,15 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.http.{Header, HttpProblem, Response, Status}
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.http.{Header, HttpProblem, Response, Status}
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Duration, Instant, ZonedDateTime}
 import java.time.format.DateTimeFormatter
+
 import scala.util.Try
 
 object BasemapRetry:

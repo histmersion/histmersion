@@ -1,13 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.storage.{Content, Files, Key, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
-import munit.FunSuite
 
 final class BasemapTreeOracleSuite extends FunSuite:
   private def resource(name: String): Vector[Byte] =

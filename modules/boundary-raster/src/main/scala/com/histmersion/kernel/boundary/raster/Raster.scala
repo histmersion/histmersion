@@ -1,7 +1,9 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.Newtype
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Raster private (width: Raster.Width, height: Raster.Height, pixels: Vector[Raster.Pixel])

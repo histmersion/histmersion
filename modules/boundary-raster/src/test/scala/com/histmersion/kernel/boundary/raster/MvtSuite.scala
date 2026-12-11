@@ -1,7 +1,9 @@
-package com.histmersion.kernel.boundary.raster
+package com.histmersion
+package kernel.boundary.raster
+
+import munit.FunSuite
 
 import java.util.HexFormat
-import munit.FunSuite
 
 final class MvtSuite extends FunSuite:
   test("runtime coordinates are checked before geometry deltas can overflow") {

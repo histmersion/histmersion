@@ -1,4 +1,5 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
 import java.time.{Clock, Duration}
 import java.util.concurrent.TimeUnit

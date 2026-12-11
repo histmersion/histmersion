@@ -1,23 +1,26 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import java.time.{Clock, Instant, ZoneOffset}
+import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.text.Show.shown
+import util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.plugins.Grants
+import util.runtime.Scope
+import util.settings.Access
+import util.storage.{Content, Files, Key, Location, Root}
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import munit.FunSuite
 import org.ekrich.config.ConfigValueFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 

@@ -1,6 +1,8 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
 import hearth.kindlings.jsoniterjson.Json
+
 import java.time.Instant
 
 object NaturalEarthArchive:

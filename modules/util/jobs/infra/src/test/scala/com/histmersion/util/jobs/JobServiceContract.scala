@@ -1,17 +1,20 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
+
+import domain.kernel.creator.Creator
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.problem.Problems
+import util.identity.Ids
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import munit.FunSuite
 
 abstract class JobServiceContract extends FunSuite:
   protected def withService[A](clock: Clock, ids: IdSource)(use: JobService => A): A

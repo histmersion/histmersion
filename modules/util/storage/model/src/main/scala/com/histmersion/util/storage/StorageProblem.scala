@@ -1,6 +1,7 @@
-package com.histmersion.util.storage
+package com.histmersion
+package util.storage
 
-import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem}
+import domain.kernel.problem.{Fault, Outcome, Problem}
 
 enum StorageProblem extends Problem derives CanEqual:
   case Missing(location: Location, key: Key)

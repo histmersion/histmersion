@@ -1,16 +1,19 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.{Header, Http, Request, Response, Url}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.Key
+import domain.kernel.problem.Problems
+import util.http.{Header, Http, Request, Response, Url}
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.storage.Key
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
-import java.util.concurrent.{CountDownLatch, TimeUnit}
-import munit.FunSuite
 
 final class BasemapDemandSuite extends FunSuite:
   private def clock: Clock =

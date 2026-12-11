@@ -1,11 +1,13 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import util.http.Response
+import util.http.Url
+import util.plugins.Grants
+
+import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
-import com.histmersion.util.http.Response
-
-import com.histmersion.util.http.Url
-import com.histmersion.util.plugins.Grants
-import munit.FunSuite
 
 final class UngrantedBasemapFetchSuite extends FunSuite:
   test("a fetch whose host is not granted is refused before any request"):

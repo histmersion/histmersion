@@ -1,16 +1,19 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
+
+import domain.kernel.problem.Problems
+import kernel.boundary.raster.PmTilesLayout
+import util.http.{Header, Http, Response, Status, Url}
+import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.raster.PmTilesLayout
-import com.histmersion.util.http.{Header, Http, Response, Status, Url}
-import com.histmersion.util.storage.Content
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicBoolean
-import munit.FunSuite
 
 final class NaturalEarthFetchSuite extends FunSuite:
   private def settings: BasemapService.Names = BasemapService.Names(

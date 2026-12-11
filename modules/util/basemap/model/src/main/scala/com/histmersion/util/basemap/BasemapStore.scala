@@ -1,12 +1,16 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.storage.Key
-import com.histmersion.util.http.Url
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.http.Url
+import util.storage.Key
+
 import io.github.iltotore.iron.constraint.any.Pure
-import scala.caps.SharedCapability
+
 import java.time.Instant
+
+import scala.caps.SharedCapability
 
 trait BasemapStore extends SharedCapability:
   def where: BasemapStore.Where

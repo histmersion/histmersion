@@ -1,18 +1,20 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
+
+import api.jobs.{JobDetail, JobInfo}
+import api.kernel.problem.Problem as WireProblem
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.jobs.verified.Stage
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.jobs.{JobDetail, JobInfo}
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.verified.Stage
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
-import scala.util.Try
 import scala.caps.SharedCapability
+import scala.util.Try
 
 final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends SharedCapability:
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =

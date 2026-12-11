@@ -1,33 +1,37 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.api.basemap.{Basemap as WireBasemap, BasemapOperations}
+import api.basemap.{Basemap as WireBasemap, BasemapOperations}
+import api.jobs.JobInfo
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Fault, Problems}
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.basemap.handlers.BasemapHandlers
+import util.database.DatabaseProblem
+import util.http.Url
+import util.identity.Ids
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.storage.Key
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.api.jobs.JobInfo
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Fault, Problems}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.basemap.handlers.BasemapHandlers
-import com.histmersion.util.http.Url
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.database.DatabaseProblem
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.Key
-import com.histmersion.util.runtime.Scope
+import munit.FunSuite
+
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+
 import scala.caps.SharedCapability
-import munit.FunSuite
 
 final class BasemapControllersSuite extends FunSuite:
   private def present[A](answer: Option[A]): A = answer match

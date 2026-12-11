@@ -1,15 +1,19 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.storage.{Content, Files}
-import java.util.concurrent.atomic.AtomicLong
+import domain.kernel.problem.Problems
+import util.storage.{Content, Files}
+
 import com.sun.net.httpserver.{HttpExchange, HttpsConfigurator, HttpServer, HttpsExchange, HttpsServer}
+import munit.FunSuite
+
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream, EOFException, IOException}
 import java.net.{InetAddress, InetSocketAddress, ProtocolException}
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.util.concurrent.atomic.AtomicLong
 import javax.net.ssl.{ExtendedSSLSession, KeyManagerFactory, SNIHostName, SSLContext, TrustManagerFactory}
-import munit.FunSuite
+
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 

@@ -1,6 +1,8 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.api.kernel.problem.Problem as WireProblem
+import api.kernel.problem.Problem as WireProblem
+
 import Job.Control
 
 object JobsAnswers:

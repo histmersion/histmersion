@@ -1,9 +1,12 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import munit.FunSuite
-import com.histmersion.util.http.{Http, Response}
-import java.time.{Clock, Instant, ZoneOffset}
+import util.http.{Http, Response}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class BasemapMasterFixtureSuite extends FunSuite:
   test("an empty configured drop rule retains the original gzip normalization"):

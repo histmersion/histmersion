@@ -1,8 +1,10 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Content, Key}
+import util.http.{Header, Http, Request, Response, Status, Url}
+import util.plugins.Grants
+import util.storage.{Content, Key}
+
 import munit.FunSuite
 
 abstract class BasemapServiceContract extends FunSuite:

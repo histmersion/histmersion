@@ -1,7 +1,9 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.http.Url
+import kernel.boundary.text.Show.shown
+import util.http.Url
+
 import munit.FunSuite
 
 final class BasemapAnswersSuite extends FunSuite:

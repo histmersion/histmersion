@@ -1,17 +1,20 @@
-package com.histmersion.api.jobs
+package com.histmersion
+package api.jobs
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.problem.Problem
+import api.kernel.WireConfig.given
+import api.kernel.problem.Problem
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.kernel.boundary.text.Show.shown
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.nonempty.NonEmptyVector
-import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.util.Try
 
 final case class JobInfo(

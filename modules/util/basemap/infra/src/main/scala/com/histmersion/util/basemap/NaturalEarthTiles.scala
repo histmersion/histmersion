@@ -1,8 +1,11 @@
-package com.histmersion.util.basemap
+package com.histmersion
+package util.basemap
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.raster.Mvt
+import kernel.Newtype
+import kernel.boundary.raster.Mvt
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.collection.mutable.{ArrayBuffer, TreeMap}
 import scala.math.{abs, cos, floor, hypot, log, round, tan, toRadians, Pi}
 import scala.util.boundary
