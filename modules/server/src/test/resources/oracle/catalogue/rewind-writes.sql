@@ -12,3 +12,5 @@ INSERT INTO public.places (id, label, kind, geom, period, source, properties, ge
 UPDATE public.places SET period = '(,)'::int8range WHERE id = 'zz_well';
 UPDATE public.places SET geom = ST_GeomFromText('POINT(35.5 39.2)', 4326) WHERE id = 'zz_port';
 DELETE FROM public.place_names WHERE place_id = 'zz_hill' AND name = 'Zzhill Höyük' AND manual;
+DELETE FROM public.attestations;
+SELECT pg_catalog.setval('public.attestations_id_seq', 1, false);

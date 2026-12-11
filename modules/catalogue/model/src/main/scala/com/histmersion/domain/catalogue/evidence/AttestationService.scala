@@ -82,7 +82,25 @@ object AttestationService:
           canonical <- citekey match
             case None     => Right(None)
             case Some(ck) => sources.canonical(ck).map(_.orElse(Some(ck)))
-          page <- repository.list(canonical, targetType, targetId, limit, offset)
+          target <- (targetType, targetId) match
+            case (Some(Attestation.TargetType.Place), Some(tid)) =>
+              repository
+                .placeAlias(Place.Id.lifted(Attestation.TargetId.rawOf(tid)))
+                .map(resolved =>
+                  Some(
+                    Attestation.TargetId.lifted(resolved.map(Place.Id.rawOf).getOrElse(Attestation.TargetId.rawOf(tid)))
+                  )
+                )
+            case (Some(Attestation.TargetType.Event), Some(tid)) =>
+              repository
+                .eventAlias(Event.Id.lifted(Attestation.TargetId.rawOf(tid)))
+                .map(resolved =>
+                  Some(
+                    Attestation.TargetId.lifted(resolved.map(Event.Id.rawOf).getOrElse(Attestation.TargetId.rawOf(tid)))
+                  )
+                )
+            case _ => Right(targetId)
+          page <- repository.list(canonical, targetType, target, limit, offset)
         yield page
       }
 
@@ -183,9 +201,18 @@ object AttestationService:
         limit: Limit,
         offset: Offset
     )(using grant: Granted.CatalogueRead): Either[Problems, Attestation.Page] = {
-      val ck = named(citekey.map(Event.Citekey.rawOf))
+      val ck = named(citekey.map(Event.Citekey.rawOf)).map { raw =>
+        sources(Event.Citekey.lifted(raw)).map(Event.Citekey.rawOf).getOrElse(raw)
+      }
       val tt = targetType.map(Attestation.TargetType.wireOf)
-      val ti = named(targetId.map(Attestation.TargetId.rawOf))
+      val ti = named(targetId.map(Attestation.TargetId.rawOf)).map { raw =>
+        targetType match
+          case Some(Attestation.TargetType.Place) =>
+            placeAlias(Place.Id.lifted(raw)).map(Place.Id.rawOf).getOrElse(raw)
+          case Some(Attestation.TargetType.Event) =>
+            eventAlias(Event.Id.lifted(raw)).map(Event.Id.rawOf).getOrElse(raw)
+          case _ => raw
+      }
       val all = catalogue.attestations.filter { a =>
         ck.forall(_ == Event.Citekey.rawOf(a.citekey)) &&
         tt.forall(_ == Attestation.TargetType.wireOf(a.targetType)) &&

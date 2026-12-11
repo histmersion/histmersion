@@ -22,11 +22,8 @@ final class PostgresAttestationSourceReferrer extends Source.Referrer:
     val cut = prefix.length
     val findings =
       sql"""UPDATE attestations SET target_id = ${rename.to}::text || substr(target_id, $cut)
-            WHERE target_type = 'finding' AND left(target_id, $cut) = $prefix"""
-        .update
-        .written
-    for
-      rows <-
+            WHERE target_type = 'finding' AND left(target_id, $cut) = $prefix""".update.written
+    for rows <-
         sql"""SELECT id, target_id FROM attestations
               WHERE target_type IN ('edge', 'event_dating') AND strpos(target_id, ${rename.from}::text) > 0"""
           .query[(Long, String)]
@@ -37,23 +34,24 @@ final class PostgresAttestationSourceReferrer extends Source.Referrer:
           val next = PostgresAttestationSourceReferrer.replaceToken(text = target, from = from, to = to)
           (id, next, target)
         }
-        .collect { case (id, next, was) if next != was =>
-          sql"UPDATE attestations SET target_id = $next WHERE id = $id".update.written
+        .collect {
+          case (id, next, was) if next != was =>
+            sql"UPDATE attestations SET target_id = $next WHERE id = $id".update.written
         }
         .sum
       Source.Referrer.Renamed(
-      columns = Vector(
-        Source.Referrer.Column(
-          table = Source.Referrer.Table("attestations.target_id (finding)"),
-          rows = Rename.Count.of(findings)
-        ),
-        Source.Referrer.Column(
-          table = Source.Referrer.Table("attestations.target_id (edge, event_dating)"),
-          rows = Rename.Count.of(embedding)
-        )
-      ).filter(_.rows != Rename.Count.zero),
-      texts = Vector.empty
-    )
+        columns = Vector(
+          Source.Referrer.Column(
+            table = Source.Referrer.Table("attestations.target_id (finding)"),
+            rows = Rename.Count.of(findings)
+          ),
+          Source.Referrer.Column(
+            table = Source.Referrer.Table("attestations.target_id (edge, event_dating)"),
+            rows = Rename.Count.of(embedding)
+          )
+        ).filter(_.rows != Rename.Count.zero),
+        texts = Vector.empty
+      )
 
   def report(source: Source, keys: Vector[Citekey])(using
       ReadTx

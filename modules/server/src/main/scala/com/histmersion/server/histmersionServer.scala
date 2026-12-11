@@ -15,6 +15,15 @@ import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.catalogue.evidence.{
+  AttestationService,
+  EventLinkService,
+  EventMatcher,
+  LeadService,
+  PostgresAttestationRepository,
+  PostgresEventLinkRepository
+}
+import domain.catalogue.events.{EventService, PostgresEventRepository}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -60,8 +69,14 @@ import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
-import domain.library.search.{PostgresSearchRepository, SearchService}
-import domain.library.sources.{PostgresSourceRepository, Source, SourceService}
+import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
+import domain.library.sources.{
+  PostgresAttestationSourceReferrer,
+  PostgresPassageSource,
+  PostgresSourceRepository,
+  Source,
+  SourceService
+}
 import domain.library.stored.StoredIngest
 import domain.personal.{
   BookmarkService,
@@ -260,7 +275,9 @@ import scala.jdk.CollectionConverters.*
             ids = Ids(clock, SecureRandom()),
             origin = origin
           ),
-          referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), clock)))
+          referrers = Source.Referrer.Registry(
+            Vector(PostgresAttestationSourceReferrer(), ResearchReferrer(PostgresArticleRepository(), clock))
+          )
         )
         opened
           .migrate()
@@ -547,6 +564,30 @@ import scala.jdk.CollectionConverters.*
                               plugins,
                               fetchSettings
                             )
+                            val passageSource = PostgresPassageSource(PostgresSourceRepository(), clock)
+                            val eventsSettings = eventComponents.current.settings
+                            val linksConf = eventsSettings.links
+                            val linkWeights = EventMatcher.Weights(
+                              km = EventMatcher.Weights.Km.lift.carried(linksConf.km),
+                              years = EventMatcher.Weights.Years.lift.carried(linksConf.years),
+                              name = EventMatcher.Weights.Name.lift.carried(linksConf.nameWeight),
+                              finding = EventMatcher.Weights.Finding.lift.carried(linksConf.findingWeight),
+                              minScore = EventMatcher.Weights.MinScore.lift.carried(linksConf.minScore),
+                              minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(linksConf.minNameChars),
+                              maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(linksConf.maxCandidates),
+                              sourcesPerName =
+                                EventMatcher.Weights.SourcesPerName.lift.carried(linksConf.sourcesPerName),
+                              nearFindingsLimit =
+                                EventMatcher.Weights.NearFindingsLimit.lift.carried(linksConf.nearFindings)
+                            )
+                            val evidenceEvents = PostgresEventRepository(
+                              catalogues = Composition.catalogueInfos(eventsSettings),
+                              linksKm = EventService.Tolerance.Km.lift.carried(linksConf.km),
+                              linksYears = EventService.Tolerance.Years.lift.carried(linksConf.years),
+                              nearFindingsLimit = EventService.Limit.lift.carried(linksConf.nearFindings),
+                              leadsKm = EventService.Tolerance.Km.lift.carried(eventsSettings.leads.km),
+                              leadsYears = EventService.Tolerance.Years.lift.carried(eventsSettings.leads.years)
+                            )
                             val composition = Composition(
                               openWork = domain.automation.subjects.OpenWorkService(
                                 opened.transactor,
@@ -700,6 +741,15 @@ import scala.jdk.CollectionConverters.*
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               events = eventComponents.current.service,
                               eventsLimits = eventComponents.current.limits,
+                              attestations =
+                                AttestationService(opened.transactor, PostgresAttestationRepository(), passageSource),
+                              eventLinks = EventLinkService(
+                                opened.transactor,
+                                PostgresEventLinkRepository(evidenceEvents),
+                                passageSource,
+                                linkWeights
+                              ),
+                              leads = LeadService(opened.transactor, evidenceEvents, PostgresEventSourceFilter()),
                               liveEvents = Some(eventComponents),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,

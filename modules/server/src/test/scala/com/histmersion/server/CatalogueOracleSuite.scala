@@ -2,6 +2,13 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
+import domain.catalogue.evidence.{
+  AttestationService,
+  EventLinkService,
+  LeadService,
+  PostgresAttestationRepository,
+  PostgresEventLinkRepository
+}
 import domain.catalogue.events.{EventService, PostgresEventRepository}
 import domain.catalogue.gazetteer.{
   Gazetteer,
@@ -22,11 +29,21 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
 import domain.library.search.PostgresEventSourceFilter
+import domain.library.sources.{
+  ArticleMentions,
+  Body,
+  PostgresAttestationSourceReferrer,
+  PostgresPassageSource,
+  PostgresSourceRepository,
+  SourceService
+}
+import domain.library.sources.Source as LibrarySource
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import util.database.{Database, DatabaseSettings, Instance, TestDatabase}
+import util.identity.Ids
 import util.nonempty.NonEmptyVector
 import util.plugins.Grants
 import util.runtime.Scope
@@ -41,10 +58,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.ekrich.config.ConfigValueFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend}
-import sttp.model.Uri
+import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.sql.{Connection, DriverManager}
+import java.util.Random
 
 import scala.io.Source
 
@@ -277,10 +295,10 @@ final class CatalogueOracleSuite extends FunSuite:
       assertEquals(
         CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
         CatalogueOracle.steps("periods").size + CatalogueOracle.steps("places").size +
-          CatalogueOracle.s3WriteHeaders.size + CatalogueOracle.s4WrittenHeaders.size +
+          CatalogueOracle.steps("evidence").size + CatalogueOracle.steps("passages").size +
           CatalogueOracle.steps("gazetteer").count(step => CatalogueOracle.isGazetteerSame(step.header)) +
           CatalogueOracle.plan.count((step, verdict) =>
-            step.file == "events" && verdict == CatalogueOracle.Verdict.Same
+            (step.file == "events" || step.file == "written") && verdict == CatalogueOracle.Verdict.Same
           )
       )
     }
@@ -313,21 +331,38 @@ final class CatalogueOracleSuite extends FunSuite:
         collections = Vector.empty
       )
       val eventsConf = TestComposition.bundledEvents
-      val events =
-        EventService(
-          database.transactor,
-          PostgresEventRepository(
-            catalogues = Composition.catalogueInfos(eventsConf),
-            linksKm = EventService.Tolerance.Km.lift.carried(eventsConf.links.km),
-            linksYears = EventService.Tolerance.Years.lift.carried(eventsConf.links.years),
-            nearFindingsLimit = EventService.Limit.lift.carried(eventsConf.links.nearFindings),
-            leadsKm = EventService.Tolerance.Km.lift.carried(eventsConf.leads.km),
-            leadsYears = EventService.Tolerance.Years.lift.carried(eventsConf.leads.years)
-          ),
-          PostgresEventSourceFilter(),
-          Composition.catalogueInfos(eventsConf)
+      val eventRepository =
+        PostgresEventRepository(
+          catalogues = Composition.catalogueInfos(eventsConf),
+          linksKm = EventService.Tolerance.Km.lift.carried(eventsConf.links.km),
+          linksYears = EventService.Tolerance.Years.lift.carried(eventsConf.links.years),
+          nearFindingsLimit = EventService.Limit.lift.carried(eventsConf.links.nearFindings),
+          leadsKm = EventService.Tolerance.Km.lift.carried(eventsConf.leads.km),
+          leadsYears = EventService.Tolerance.Years.lift.carried(eventsConf.leads.years)
         )
+      val events = EventService(
+        database.transactor,
+        eventRepository,
+        PostgresEventSourceFilter(),
+        Composition.catalogueInfos(eventsConf)
+      )
       val placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
+      val passageSource = PostgresPassageSource(PostgresSourceRepository(), TestComposition.clock)
+      val postgresSources =
+        SourceService(
+          transactor = database.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(
+            clock = TestComposition.clock,
+            passages = TestComposition.passages,
+            fullText = Body.Length(60000),
+            chunk = Body.Length(4000),
+            mentions = ArticleMentions.none,
+            ids = Ids(TestComposition.clock, Random(7)),
+            origin = TestComposition.origin
+          ),
+          referrers = LibrarySource.Referrer.Registry(Vector(PostgresAttestationSourceReferrer()))
+        )
       val composition =
         TestComposition(reference, Vector(loopback), TestComposition.owner)
           .composition(
@@ -341,7 +376,16 @@ final class CatalogueOracleSuite extends FunSuite:
             TestComposition.gazetteerSettings,
             events = events,
             placeScope = placeScope,
-            eventsLimits = TestComposition.eventsLimits
+            eventsLimits = TestComposition.eventsLimits,
+            attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource),
+            eventLinks = EventLinkService(
+              database.transactor,
+              PostgresEventLinkRepository(eventRepository),
+              passageSource,
+              TestComposition.linkWeights
+            ),
+            leads = LeadService(database.transactor, eventRepository, PostgresEventSourceFilter()),
+            sourcesOverride = Some(postgresSources)
           )
       val options = composition.options
       val served = composition.served.toList
@@ -383,9 +427,11 @@ final class CatalogueOracleSuite extends FunSuite:
                     val problem =
                       problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
                     val group = step.file match
-                      case "places" => "place"
-                      case "events" => "event"
-                      case _        => "period"
+                      case "places"   => "place"
+                      case "events"   => "event"
+                      case "evidence" => "attestation"
+                      case "passages" => "source"
+                      case _          => "period"
                     assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                     assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
                   else if expectedStatus == "400" then
@@ -397,7 +443,9 @@ final class CatalogueOracleSuite extends FunSuite:
                     val problem =
                       problems.head.asObject.getOrElse(fail(s"$path did not answer a problem object: $actual"))
                     val (group, problemCase) =
-                      if step.file == "events" then ("event", "UnknownStatus") else ("place", "UnknownPick")
+                      if step.file == "events" then ("event", "UnknownStatus")
+                      else if step.file == "evidence" then ("attestation", "UnknownTarget")
+                      else ("place", "UnknownPick")
                     assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                     assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
                   else
@@ -470,6 +518,23 @@ final class CatalogueOracleSuite extends FunSuite:
                     step.body.stripSuffix("\n"),
                     s"tool event_corrections $args"
                   )
+                case s"tool attestations $args" =>
+                  val arguments = Json.fromJsonObject(
+                    JsonObject(parsed(args).asObject.getOrElse(fail(s"bad args: $args")).fields.toVector)
+                  )
+                  assertEquals(mcp("attestations", arguments), step.body.stripSuffix("\n"), s"tool attestations $args")
+                case s"tool event_links $args" =>
+                  val arguments = Json.fromJsonObject(
+                    JsonObject(parsed(args).asObject.getOrElse(fail(s"bad args: $args")).fields.toVector)
+                  )
+                  assertEquals(mcp("event_links", arguments), step.body.stripSuffix("\n"), s"tool event_links $args")
+                case s"tool passages $args" =>
+                  val obj = parsed(args).asObject.getOrElse(fail(s"tool arguments are not an object: $args"))
+                  val arguments = Json.fromJsonObject(JsonObject(obj.fields.map {
+                    case ("query", value) => "q" -> value
+                    case kv               => kv
+                  }))
+                  assertEquals(mcp("passages", arguments), step.body.stripSuffix("\n"), s"tool passages $args")
                 case other => fail(s"unknown same-planned block: $other")
             }
         finally backend.close()
@@ -527,7 +592,28 @@ final class CatalogueOracleSuite extends FunSuite:
           """{"into":"zz_mound","reason":"one tell, two records"}"""
         ),
         "places remove" -> ("/api/places/zz_lonely/remove", """{"reason":"a phantom"}"""),
-        "places rename" -> ("/api/places/zz_camp/rename", """{"to":"zz_camp_north"}""")
+        "places rename" -> ("/api/places/zz_camp/rename", """{"to":"zz_camp_north"}"""),
+        "attestation place" -> (
+          "/api/attestations",
+          """{"citekey":"zzhill1990_battle","targetType":"place","targetId":"zz_hill","quote":"The battle of Zzhill","charStart":30,"charEnd":50}"""
+        ),
+        "attestation event" -> (
+          "/api/attestations",
+          """{"citekey":"zzhill1990_battle","targetType":"event","targetId":"zz_battle","quote":"fought below the walls","page":"12"}"""
+        ),
+        "attestation renamed place" -> (
+          "/api/attestations",
+          """{"citekey":"zzvolc2004_ash","targetType":"place","targetId":"zz_camp","quote":"Zzport","note":"by its old id"}"""
+        ),
+        "attestation refused" -> (
+          "/api/attestations",
+          """{"citekey":"zzhill1990_battle","targetType":"planet","targetId":"x"}"""
+        ),
+        "attestation missing source" -> (
+          "/api/attestations",
+          """{"citekey":"zznone1900_x","targetType":"place","targetId":"zz_hill"}"""
+        ),
+        "attestation patch" -> ("", """{"note":"patched"}""")
       )
       val refusedCases: Map[String, String] =
         Map("places add, refused" -> "MissingField", "places name remove, imported" -> "NameByHand")
@@ -571,9 +657,21 @@ final class CatalogueOracleSuite extends FunSuite:
               val (path, requestBody) =
                 if isJobStep then ("", "")
                 else requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
+              val effectivePath =
+                if step.header == "attestation patch" then
+                  val id = parsed(lastAnswer).asObject
+                    .flatMap(_("id"))
+                    .flatMap(_.asNumber)
+                    .map(_.toLong)
+                    .getOrElse(fail(s"no attestation id in $lastAnswer"))
+                  s"/api/attestations/${id.toString}"
+                else path
               val target =
-                Uri.parse(s"http://127.0.0.1:${binding.port}$path").getOrElse(fail(s"bad oracle path $path"))
+                Uri
+                  .parse(s"http://127.0.0.1:${binding.port}$effectivePath")
+                  .getOrElse(fail(s"bad oracle path $effectivePath"))
               val isText = step.header.startsWith("places import")
+              val method = if step.header == "attestation patch" then Method.PATCH else Method.POST
               val answer =
                 if isJobStep then
                   drainJobs()
@@ -584,16 +682,16 @@ final class CatalogueOracleSuite extends FunSuite:
                   basicRequest
                     .get(Uri.parse(s"http://127.0.0.1:${binding.port}/api/jobs/$jobId").getOrElse(fail("bad job uri")))
                     .send(backend)
-                else if requestBody.isEmpty then basicRequest.post(target).send(backend)
+                else if requestBody.isEmpty then basicRequest.method(method, target).send(backend)
                 else if isText then
                   basicRequest
-                    .post(target)
+                    .method(method, target)
                     .header("Content-Type", "text/plain")
                     .body(requestBody)
                     .send(backend)
                 else
                   basicRequest
-                    .post(target)
+                    .method(method, target)
                     .header("Content-Type", "application/json")
                     .body(requestBody)
                     .send(backend)
@@ -609,12 +707,20 @@ final class CatalogueOracleSuite extends FunSuite:
                 assertEquals(problems.size, 1, actual)
                 val problem =
                   problems.head.asObject.getOrElse(fail(s"${step.header} did not answer a problem: $actual"))
-                assertEquals(problem("group").flatMap(_.asString), Some("place"), actual)
-                assertEquals(
-                  problem("case").flatMap(_.asString),
-                  Some(refusedCases.getOrElse(step.header, fail(s"no expected case for ${step.header}"))),
-                  actual
-                )
+                val (group, problemCase) =
+                  if step.header.startsWith("attestation") then ("attestation", "UnknownTarget")
+                  else ("place", refusedCases.getOrElse(step.header, fail(s"no expected case for ${step.header}")))
+                assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
+                assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
+              else if expectedStatus == "404" then
+                val error = parsed(actual).asObject.getOrElse(fail(s"${step.header} did not answer an error: $actual"))
+                assertEquals(error("outcome").flatMap(_.asString), Some("NotFound"), actual)
+                val problems = error("problems").flatMap(_.asArray).toVector.flatten
+                assertEquals(problems.size, 1, actual)
+                val problem =
+                  problems.head.asObject.getOrElse(fail(s"${step.header} did not answer a problem: $actual"))
+                assertEquals(problem("group").flatMap(_.asString), Some("source"), actual)
+                assertEquals(problem("case").flatMap(_.asString), Some("Missing"), actual)
               else
                 assertEquals(
                   canonical(normalised(parsed(actual))),

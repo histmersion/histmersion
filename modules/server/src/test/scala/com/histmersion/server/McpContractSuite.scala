@@ -44,7 +44,7 @@ final class McpContractSuite extends FunSuite:
     finally stream.close()
 
   test(
-    "tools/list differs from master's for the instance, settings, personal, library, periods, places, events, gazetteer and jobs tools only where named"
+    "tools/list differs from master's for the instance, settings, personal, library, periods, places, events, gazetteer, jobs and evidence tools only where named"
   ):
     assertEquals(differences(master = tools(master), next = tools(listed)).sorted, differs.keys.toVector.sorted)
 
@@ -321,6 +321,14 @@ object McpContractSuite:
     "event: only next offers it" -> "one event by id (GET /api/events/{id}), an operation of its own (S8)",
     "event_corrections: only next offers it" ->
       "the corrections made by hand over catalogue events (GET /api/events/corrections) (S8)",
+    "attestations: only next offers it" ->
+      "the attestations list (GET /api/attestations), an operation of its own on REST, MCP and the CLI (S10)",
+    "event_links: only next offers it" ->
+      "the sources that may discuss one event, or the research leads (GET /api/events/links), an operation of its own (S10)",
+    "put_attestation: only next offers it" ->
+      "attest a target to a passage of a source (POST /api/attestations), a write of its own on REST, MCP and the CLI (S10)",
+    "delete_attestation: only next offers it" ->
+      "remove one attestation (DELETE /api/attestations/{id}), a write of its own on REST, MCP and the CLI (S10)",
     "place_names: argument remove only on master" -> "removing a hand-added name is the tool place_name_remove",
     "place_name_add: only next offers it" ->
       "master's place_names tool with name added a name; next serves the write as its own operation on REST, MCP and the CLI",

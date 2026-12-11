@@ -3,6 +3,7 @@ package server
 
 import api.kernel.problem.Problem as WireProblem
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
 import domain.catalogue.periods.HistoricalPeriod
 import domain.catalogue.places.Place
@@ -85,6 +86,7 @@ final class ServerAnswers extends Answers:
     case problem: HistoricalPeriod.Problem   => ServerAnswers.cataloguePeriod(problem)
     case place: Place.Problem                => ServerAnswers.cataloguePlace(place)
     case event: Event.Problem                => ServerAnswers.catalogueEvent(event)
+    case attestation: Attestation.Problem    => ServerAnswers.catalogueAttestation(attestation)
     case gazetteer: GazetteerService.Problem => GazetteerAnswers.wire(gazetteer)
     case loader: GazetteerLoader.Problem     => GazetteerAnswers.wire(loader)
     case source: Source.Problem              => ServerAnswers.source(source)
@@ -697,6 +699,26 @@ object ServerAnswers:
         WireProblem.Group("event"),
         WireProblem.Case("MalformedGeometry"),
         ServerAnswers.text("the event geometry is not readable GeoJSON")
+      )
+
+  private def catalogueAttestation(problem: Attestation.Problem): WireProblem = problem match
+    case Attestation.Problem.Missing(id) =>
+      entry(
+        WireProblem.Group("attestation"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no attestation has this id `${id.shown}`")
+      )
+    case Attestation.Problem.UnknownTarget(raw, known) =>
+      entry(
+        WireProblem.Group("attestation"),
+        WireProblem.Case("UnknownTarget"),
+        ServerAnswers.text(s"unknown attestation target '${raw.shown}' (one of: ${known.map(_.shown).mkString(", ")})")
+      )
+    case Attestation.Problem.MissingSource(citekey) =>
+      entry(
+        WireProblem.Group("source"),
+        WireProblem.Case("Missing"),
+        ServerAnswers.text(s"no source has this citekey `${citekey.shown}`")
       )
 
   private def cataloguePlace(problem: Place.Problem): WireProblem = problem match

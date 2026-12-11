@@ -11,6 +11,7 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
+import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher, LeadService}
 import domain.catalogue.events.{EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
@@ -181,7 +182,11 @@ final case class TestComposition(
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
       events: EventService = TestComposition.events,
       placeScope: PlaceScopeService = TestComposition.placeScope,
-      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
+      attestations: AttestationService = TestComposition.attestations,
+      eventLinks: EventLinkService = TestComposition.eventLinks,
+      leads: LeadService = TestComposition.leads,
+      sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     memory(
       TestComposition.noConverter,
@@ -197,7 +202,11 @@ final case class TestComposition(
       basemapSite = basemapSite,
       events = events,
       placeScope = placeScope,
-      eventsLimits = eventsLimits
+      eventsLimits = eventsLimits,
+      attestations = attestations,
+      eventLinks = eventLinks,
+      leads = leads,
+      sourcesOverride = sourcesOverride
     )
 
   def converting(converter: Converter): Composition^ = memory(converter)
@@ -219,20 +228,26 @@ final case class TestComposition(
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
       events: EventService = TestComposition.events,
       placeScope: PlaceScopeService = TestComposition.placeScope,
-      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
+      attestations: AttestationService = TestComposition.attestations,
+      eventLinks: EventLinkService = TestComposition.eventLinks,
+      leads: LeadService = TestComposition.leads,
+      sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     val originals =
       StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
-    val sources = SourceService.InMemory(
-      library,
-      SourceService.Site(
-        clock = TestComposition.clock,
-        passages = TestComposition.passages,
-        fullText = Body.Length(60000),
-        chunk = Body.Length(4000),
-        mentions = ArticleMentioning(articles),
-        ids = Ids(TestComposition.clock, Random(7)),
-        origin = TestComposition.origin
+    val sources = sourcesOverride.getOrElse(
+      SourceService.InMemory(
+        library,
+        SourceService.Site(
+          clock = TestComposition.clock,
+          passages = TestComposition.passages,
+          fullText = Body.Length(60000),
+          chunk = Body.Length(4000),
+          mentions = ArticleMentioning(articles),
+          ids = Ids(TestComposition.clock, Random(7)),
+          origin = TestComposition.origin
+        )
       )
     )
     serving(
@@ -272,7 +287,10 @@ final case class TestComposition(
       basemapSite = basemapSite,
       events = events,
       placeScope = placeScope,
-      eventsLimits = eventsLimits
+      eventsLimits = eventsLimits,
+      attestations = attestations,
+      eventLinks = eventLinks,
+      leads = leads
     )
 
   def serving(
@@ -308,7 +326,10 @@ final case class TestComposition(
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
       events: EventService = TestComposition.events,
       placeScope: PlaceScopeService = TestComposition.placeScope,
-      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits
+      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
+      attestations: AttestationService = TestComposition.attestations,
+      eventLinks: EventLinkService = TestComposition.eventLinks,
+      leads: LeadService = TestComposition.leads
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -420,6 +441,9 @@ final case class TestComposition(
       placeScope = placeScope,
       events = events,
       eventsLimits = eventsLimits,
+      attestations = attestations,
+      eventLinks = eventLinks,
+      leads = leads,
       gazetteer = gazetteer,
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
@@ -600,6 +624,38 @@ object TestComposition:
 
   def placeScope: PlaceScopeService =
     PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty))
+
+  def proximity: EventService.Proximity =
+    EventService.Proximity(
+      linksKm = EventService.Tolerance.Km(150.0),
+      linksYears = EventService.Tolerance.Years(100L),
+      findingsLimit = EventService.Limit(12),
+      leadsKm = EventService.Tolerance.Km(300.0),
+      leadsYears = EventService.Tolerance.Years(100L)
+    )
+
+  def linkWeights: EventMatcher.Weights =
+    val links = bundledEvents.links
+    EventMatcher.Weights(
+      km = EventMatcher.Weights.Km.lift.carried(links.km),
+      years = EventMatcher.Weights.Years.lift.carried(links.years),
+      name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
+      finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
+      minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
+      minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
+      maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
+      sourcesPerName = EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
+      nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
+    )
+
+  def attestations: AttestationService =
+    AttestationService.InMemory(AtomicReference(CatalogueState.empty))
+
+  def eventLinks: EventLinkService =
+    EventLinkService.InMemory(AtomicReference(CatalogueState.empty), GeometryCodec(), proximity, weights = linkWeights)
+
+  def leads: LeadService =
+    LeadService.InMemory(AtomicReference(CatalogueState.empty), GeometryCodec(), proximity)
 
   def eventsLimits: EventsControllers.Limits =
     val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")

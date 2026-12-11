@@ -4,6 +4,7 @@ package server
 import api.basemap.BasemapOperations
 import api.catalogue.events.EventCataloguesOperations
 import api.catalogue.events.EventsOperations
+import api.catalogue.evidence.EvidenceOperations
 import api.catalogue.gazetteer.GazetteerOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
@@ -45,6 +46,13 @@ import config.storage.StorageConfig
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.catalogue.data.CatalogueData
 import domain.catalogue.events.{Event, EventsControllers, EventService, EventsHandlers}
+import domain.catalogue.evidence.{
+  AttestationService,
+  EventLinkService,
+  EvidenceControllers,
+  EvidenceHandlers,
+  LeadService
+}
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
@@ -206,6 +214,9 @@ final class Composition(
     val placeScope: PlaceScopeService,
     val events: EventService,
     val eventsLimits: EventsControllers.Limits,
+    val attestations: AttestationService,
+    val eventLinks: EventLinkService,
+    val leads: LeadService,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
@@ -354,6 +365,7 @@ final class Composition(
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[EventsOperations](EventsOperations) ++
+      registry.commands[EvidenceOperations](EvidenceOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
       registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
@@ -377,6 +389,7 @@ final class Composition(
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       EventsOperations.requirements ++
+      EvidenceOperations.requirements ++
       GazetteerOperations.requirements ++
       EventCataloguesOperations.requirements ++
       JobsOperations.requirements ++
@@ -486,6 +499,9 @@ final class Composition(
       def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O) =
         Some(controllers.current.markdown(declared, asked, answer))
   lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, authorizer)
+  lazy val evidenceControllers: EvidenceControllers =
+    EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
+  lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
@@ -624,6 +640,7 @@ final class Composition(
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[EventsOperations](EventsOperations) ++
+      registry.documented[EvidenceOperations](EvidenceOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
       registry.documented[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
@@ -653,6 +670,7 @@ final class Composition(
       registry.rest[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
+      registry.rest[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
@@ -681,6 +699,7 @@ final class Composition(
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
       registry.tools[EventsOperations](EventsOperations, eventRendering) ++
+      registry.tools[EvidenceOperations](EvidenceOperations, Tool.Rendering.of(EvidenceOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
       registry
         .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++

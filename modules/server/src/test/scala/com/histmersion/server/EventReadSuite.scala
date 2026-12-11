@@ -3,6 +3,7 @@ package server
 
 import config.catalogue.EventsConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.{Event, EventService, GeometryCodec}
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.creator.Creator
@@ -136,23 +137,26 @@ final class EventReadSuite extends FunSuite:
   private def state: CatalogueState = CatalogueState(
     events = records.map(e => e.id -> e).toMap,
     attestations = Vector(
-      Event.Attestation(
-        Event.Attestation.Id(30L),
-        Event.Citekey("review_z"),
-        Event.Id("review_fire"),
-        Some(Event.SourceRef.Quote("Later quote"))
+      Attestation(
+        id = Attestation.Id(30L),
+        citekey = Event.Citekey("review_z"),
+        targetType = Attestation.TargetType.Event,
+        targetId = Attestation.TargetId("review_fire"),
+        quote = Some(Attestation.Quote("Later quote"))
       ),
-      Event.Attestation(
-        Event.Attestation.Id(20L),
-        Event.Citekey("review_z"),
-        Event.Id("review_fire"),
-        Some(Event.SourceRef.Quote("First quote"))
+      Attestation(
+        id = Attestation.Id(20L),
+        citekey = Event.Citekey("review_z"),
+        targetType = Attestation.TargetType.Event,
+        targetId = Attestation.TargetId("review_fire"),
+        quote = Some(Attestation.Quote("First quote"))
       ),
-      Event.Attestation(
-        Event.Attestation.Id(40L),
-        Event.Citekey("review_a"),
-        Event.Id("review_fire"),
-        Some(Event.SourceRef.Quote("Other source"))
+      Attestation(
+        id = Attestation.Id(40L),
+        citekey = Event.Citekey("review_a"),
+        targetType = Attestation.TargetType.Event,
+        targetId = Attestation.TargetId("review_fire"),
+        quote = Some(Attestation.Quote("Other source"))
       )
     ),
     eventFindings = Vector(

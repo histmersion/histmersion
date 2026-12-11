@@ -97,14 +97,6 @@ object CatalogueOracle:
       )
     case _ => Verdict.Same
 
-  private def reads(file: String, back: String): Vector[(Step, Verdict)] =
-    steps(file).map { step =>
-      val verdict =
-        if step.header.startsWith("GET ") || step.header.startsWith("tool ") then Verdict.NotYet(back = back)
-        else Verdict.Written(back = back)
-      step -> verdict
-    }
-
   def plan: Vector[(Step, Verdict)] =
     val periods = steps("periods").map(_ -> Verdict.Same)
     val places = steps("places").map(_ -> Verdict.Same)
@@ -120,8 +112,8 @@ object CatalogueOracle:
         else Verdict.Written(back = "S9+S10")
       step -> verdict
     }
-    val evidence = reads(file = "evidence", back = "S9+S10")
-    val passages = reads(file = "passages", back = "S10")
+    val evidence = steps("evidence").map(_ -> Verdict.Same)
+    val passages = steps("passages").map(_ -> Verdict.Same)
     val map = steps("map").map { step =>
       val verdict =
         if step.header.startsWith("tiles:") then Verdict.NotYet(back = "S11")
@@ -135,8 +127,8 @@ object CatalogueOracle:
         if step.header.startsWith("periods ") then Verdict.Written(back = "periods, done in #399")
         else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
-        else if step.header.startsWith("event") || step.header.startsWith("attestation") then
-          Verdict.Written(back = "S9+S10")
+        else if step.header.startsWith("event") then Verdict.Written(back = "S9+S10")
+        else if step.header.startsWith("attestation") then Verdict.Same
         else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same
         else Verdict.Written(back = "S4")
       step -> verdict

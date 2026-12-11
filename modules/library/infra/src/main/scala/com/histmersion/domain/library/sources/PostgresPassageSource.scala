@@ -35,39 +35,39 @@ final class PostgresPassageSource(
 
   def find(citekey: Event.Citekey, search: Passage.Source.Search)(using ReadTx): Either[Problems, Vector[Passage]] =
     Citekey.lift.parsed(citekey).toOption.fold[Either[Problems, Vector[Passage]]](Right(Vector.empty)) { library =>
-    for
-      body <- sources.body(library)
-      found <- Passages.found(
-        citekey = library,
-        body = body,
-        asked = Passages.Asked(
-          query = Passages.Query.lift.carried(search.query),
-          form = search.regex match
-            case Passage.Source.Search.Regex.Pattern => Passages.Form.Pattern
-            case Passage.Source.Search.Regex.Literal => Passages.Form.Literal,
-          shown = Some(Passages.Count.lift.carried(search.limit)),
-          context = Some(Body.Length.lift.carried(search.context))
-        ),
-        limits = Passages.Limits(
-          shown = Passages.Count.lift.carried(search.limit),
-          maxShown = Passages.Count.lift.carried(search.limit),
-          context = Body.Length.lift.carried(search.context),
-          maxContext = Body.Length.lift.carried(search.context),
-          maxMatches = Passages.Count.lift.carried(search.maxMatches),
-          time = Passages.Millis.lift.carried(search.timeoutMs)
-        ),
-        clock = clock
-      )
-    yield found.shown.map { passage =>
-      Passage(
-        offset = Passage.Offset.lift.carried(passage.from),
-        text = Passage.Text.lift.carried(passage.text),
-        matches = passage.spans.map(span =>
-          Passage.Match(
-            start = Passage.Match.Start.lift.carried(span.start),
-            end = Passage.Match.End.lift.carried(span.end)
+      for
+        body <- sources.body(library)
+        found <- Passages.found(
+          citekey = library,
+          body = body,
+          asked = Passages.Asked(
+            query = Passages.Query.lift.carried(search.query),
+            form = search.regex match
+              case Passage.Source.Search.Regex.Pattern => Passages.Form.Pattern
+              case Passage.Source.Search.Regex.Literal => Passages.Form.Literal,
+            shown = Some(Passages.Count.lift.carried(search.limit)),
+            context = Some(Body.Length.lift.carried(search.context))
+          ),
+          limits = Passages.Limits(
+            shown = Passages.Count.lift.carried(search.limit),
+            maxShown = Passages.Count.lift.carried(search.limit),
+            context = Body.Length.lift.carried(search.context),
+            maxContext = Body.Length.lift.carried(search.context),
+            maxMatches = Passages.Count.lift.carried(search.maxMatches),
+            time = Passages.Millis.lift.carried(search.timeoutMs)
+          ),
+          clock = clock
+        )
+      yield found.shown.map { passage =>
+        Passage(
+          offset = Passage.Offset.lift.carried(passage.from),
+          text = Passage.Text.lift.carried(passage.text),
+          matches = passage.spans.map(span =>
+            Passage.Match(
+              start = Passage.Match.Start.lift.carried(span.start),
+              end = Passage.Match.End.lift.carried(span.end)
+            )
           )
         )
-      )
-    }
+      }
     }
