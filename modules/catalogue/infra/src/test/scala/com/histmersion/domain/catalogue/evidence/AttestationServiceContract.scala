@@ -20,7 +20,10 @@ abstract class AttestationServiceContract extends FunSuite:
     withSeeded { service =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       val all = service.list(None, None, None, limitOf(10), offsetOf(0)).getOrElse(fail("list all"))
-      assertEquals(all.attestations.map(_.id), Vector(EvidenceSamples.ashAttestation.id, EvidenceSamples.hillAttestation.id))
+      assertEquals(
+        all.attestations.map(_.id),
+        Vector(EvidenceSamples.ashAttestation.id, EvidenceSamples.hillAttestation.id)
+      )
       assertEquals(Attestation.Page.Total.rawOf(all.total), 2)
       assertEquals(all.next, None)
 
@@ -45,6 +48,17 @@ abstract class AttestationServiceContract extends FunSuite:
         .getOrElse(fail("list by target"))
       assertEquals(byTarget.attestations.map(_.id), Vector(EvidenceSamples.ashAttestation.id))
 
+      val byTargetAlias = service
+        .list(
+          None,
+          Some(Attestation.TargetType.Place),
+          Some(Attestation.TargetId.lifted("zz_old_hill")),
+          limitOf(10),
+          offsetOf(0)
+        )
+        .getOrElse(fail("list by target alias"))
+      assertEquals(byTargetAlias.attestations.map(_.id), Vector(EvidenceSamples.hillAttestation.id))
+
       val firstPage = service.list(None, None, None, limitOf(1), offsetOf(0)).getOrElse(fail("first page"))
       assertEquals(firstPage.attestations.map(_.id), Vector(EvidenceSamples.ashAttestation.id))
       assertEquals(firstPage.next.map(Attestation.Page.Offset.rawOf), Some(1))
@@ -62,7 +76,7 @@ abstract class AttestationServiceContract extends FunSuite:
         case Left(problems) =>
           assertEquals(problems.length, 1)
           assertEquals(problems.head, Attestation.Problem.Missing(Attestation.Id.lifted(999L)))
-        case Right(_)    => fail("expected Missing")
+        case Right(_) => fail("expected Missing")
     }
 
   test("add canonicalizes the source and resolves place and event aliases, and refuses a missing source"):
@@ -108,7 +122,7 @@ abstract class AttestationServiceContract extends FunSuite:
         case Left(problems) =>
           assertEquals(problems.length, 1)
           assertEquals(problems.head, Attestation.Problem.MissingSource(Event.Citekey.lifted("zznone1900_x")))
-        case Right(_)     => fail("expected MissingSource")
+        case Right(_) => fail("expected MissingSource")
     }
 
   test("patch updates only the given fields and refuses a missing id"):

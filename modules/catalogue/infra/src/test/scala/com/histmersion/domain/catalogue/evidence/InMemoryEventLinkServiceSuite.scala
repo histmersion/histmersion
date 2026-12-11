@@ -16,9 +16,9 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
         find = (_, _) => Vector.empty,
         titles = citekey =>
           Event.Citekey.rawOf(citekey) match
-            case "zzvolc2004_ash" => Some(Event.Candidate.Title.lifted("Ash over Zzport"))
+            case "zzvolc2004_ash"    => Some(Event.Candidate.Title.lifted("Ash over Zzport"))
             case "zzhill1990_battle" => Some(Event.Candidate.Title.lifted("Battle of Zzhill, 1290 BCE"))
-            case _ => None,
+            case _                   => None,
         weights = EvidenceSamples.weights
       )
     )
