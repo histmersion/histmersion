@@ -88,7 +88,11 @@ final case class TestComposition(
     articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
     jobService: Option[JobService] = None,
-    dataRoots: Vector[StorageReports.Target] = Vector.empty
+    dataRoots: Vector[StorageReports.Target] = Vector.empty,
+    liveEvents: Option[Live[EventComponents]] = None,
+    livePageSize: Option[Live[Paging.Size]] = None,
+    runtimeGraph: Option[Graph[Layers, Http^{}]] = None,
+    runtimeSettings: Option[LayeredSettings] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -291,7 +295,7 @@ final case class TestComposition(
     val storageConfig = StorageConfig
       .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
       .fold(problem => throw AssertionError(problem.toString), identity)
-    val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
+    val settings = runtimeSettings.getOrElse(LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file))
     val jobs = jobService.getOrElse(
       JobService.InMemory(
         AtomicReference(Map.empty[Id[Job], Job]),
@@ -384,7 +388,8 @@ final case class TestComposition(
         TestComposition.clock
       ),
       clock = TestComposition.clock,
-      listLimit = Live.fixed(Paging.Size(200)),
+      listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
+      liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
@@ -402,7 +407,11 @@ final case class TestComposition(
       sourceArticles = sourceArticles,
       sourceNotes = NoteYaml(),
       doiResolver = Source.Doi.Resolver("https://doi.org/"),
-      reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using
+      reloading = Reloading(
+        runtimeGraph.getOrElse(Graph[Layers, Http^{}](layers, TestComposition.clock)),
+        settings,
+        Reload.Drain(0L)
+      )(using
         TestComposition.offline
       ),
       restarter = Restarter.manual,
