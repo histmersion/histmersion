@@ -94,7 +94,8 @@ on every surface the projections exist for when it lands and lists the rest in `
 ## 4. Read equivalence on the copy
 
 Per slice, as M2's §2: restore the tables the slice reads (`scripts/dev/data-check.sh <dump> 55473 <tables…>`, plus
-`instance`), run master's installed server isolated (scratch `HOME`, data, cache, init-data and backup folders, empty
+`instance`; each lane names its own copy, `HISTMERSION_DATA_CHECK_COPY=<lane's name>_test`, as the lanes share the
+test cluster), run master's installed server isolated (scratch `HOME`, data, cache, init-data and backup folders, empty
 config, `HISTMERSION_RUNTIME=false`, agents off) and next's on it in turn, replay the slice's GETs and compare bodies
 byte for byte; every difference is a §6 line or a bug. `source_chunks` (1.2 GB) and `findings`/`finding_places`
 (~1 GB) fit the disk; `place_names` (7.2 GB) is restored only for S6a's and S7's runs, and dropped right after.
