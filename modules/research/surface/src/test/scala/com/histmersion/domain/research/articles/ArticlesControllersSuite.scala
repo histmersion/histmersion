@@ -63,10 +63,13 @@ final class ArticlesControllersSuite extends FunSuite:
     edges = Vector.empty
   )
 
-  private def walls: Article = Article(
-    slug = Slug("walls"),
-    uid = Id.v7[Record](clock.instant(), Id.Random(high = 4L, low = 1L)),
-    title = Article.Title("The walls"),
+  private def walls: Article = written(Slug("walls"), Article.Title("The walls"), 1L)
+  private def index: Article = written(Slug("index"), Article.Title("An index"), 2L)
+
+  private def written(slug: Slug, title: Article.Title, low: Long): Article = Article(
+    slug = slug,
+    uid = Id.v7[Record](clock.instant(), Id.Random(high = 4L, low = low)),
+    title = title,
     kind = Article.Kind.Concept,
     body = Article.Body("A reading."),
     summary = None,
@@ -84,13 +87,15 @@ final class ArticlesControllersSuite extends FunSuite:
   private def articles: ArticleService = ArticleService.InMemory(
     AtomicReference(
       ResearchState(
-        articles = Map(walls.slug -> walls),
-        aliases = Map.empty,
+        articles = Map(walls.slug -> walls, index.slug -> index),
+        aliases = Map(Slug("former-walls") -> walls.slug),
         links = Set(
           Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("zralpha1990_walls")),
           Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("zrmissing2000_x")),
           Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("Not A Citekey")),
-          Article.Link(walls.slug, Article.Link.Kind.Article, Article.Target("index"))
+          Article.Link(walls.slug, Article.Link.Kind.Article, Article.Target("index")),
+          Article.Link(walls.slug, Article.Link.Kind.Article, Article.Target("walls")),
+          Article.Link(index.slug, Article.Link.Kind.Article, Article.Target("walls"))
         )
       )
     )
@@ -126,6 +131,33 @@ final class ArticlesControllersSuite extends FunSuite:
       .getOrElse(fail("rename"))
     val cited = ArticlesControllers(articles, library).cited(Slug("walls"))
     assertEquals(cited.map(_.map(_.source)), Right(Vector(None, None, None)))
+
+  test("the source-enriched view follows case and former slugs, with article backlinks and cited records"):
+    val library = sources
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    val alpha = library
+      .put(Citekey("zralpha1990_walls"), put(Source.Title("The Walls of Zrtown")), Creator.unrecorded)
+      .getOrElse(fail("alpha"))
+    val controllers = ArticlesControllers(articles, library)
+    val expected = Article.View(
+      article = walls,
+      backlinks = Vector(Article.Backlink(index.slug, index.title)),
+      cited = Vector(
+        Article.Cited(Article.Target("Not A Citekey"), None),
+        Article.Cited(Article.Target("zralpha1990_walls"), Some(alpha)),
+        Article.Cited(Article.Target("zrmissing2000_x"), None)
+      )
+    )
+    assertEquals(controllers.view(Slug.Asked(" WALLS ")), Right(expected))
+    assertEquals(controllers.view(Slug.Asked("former-walls")), Right(expected))
+    assertEquals(
+      controllers.view(Slug.Asked("absent")).left.map(_.toVector),
+      Left(Vector(Article.Problem.Missing(Slug("absent"))))
+    )
+    assertEquals(
+      controllers.view(Slug.Asked("no slug!")).left.map(_.toVector),
+      Left(Vector(ArticlesControllers.Problem.Malformed(Slug.typeName)))
+    )
 
   test("source articles check the source through the library and refuse a malformed or unknown citekey"):
     val library = sources

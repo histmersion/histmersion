@@ -15,7 +15,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
-import domain.research.articles.ArticlesControllers
+import domain.research.articles.{Article, ArticlesControllers}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
@@ -81,6 +81,7 @@ final class ServerAnswers extends Answers:
     case request: IngestControllers.Problem         => IngestWording.request(request)
     case asked: LibraryControllers.Problem          => ServerAnswers.library(asked)
     case asked: ArticlesControllers.Problem         => ServerAnswers.research(asked)
+    case missing: Article.Problem                   => ServerAnswers.article(missing)
     case statement: Statement.Problem               => ServerAnswers.statement(statement)
     case DatabaseProblem.QueryRoleUnavailable(_, _) =>
       ServerAnswers.entry(
@@ -319,6 +320,10 @@ object ServerAnswers:
       case Statement.Problem.Controls(_) => WireProblem.Case("Controls")
       case Statement.Problem.Failed(_)   => WireProblem.Case("Failed")
     entry(WireProblem.Group("query"), problemCase, WireProblem.Text.lift.carried(problem.sentence))
+
+  private def article(problem: Article.Problem): WireProblem = problem match
+    case Article.Problem.Missing(_) =>
+      entry(WireProblem.Group("article"), WireProblem.Case("Missing"), WireProblem.Text("no article has this slug"))
 
   private def research(problem: ArticlesControllers.Problem): WireProblem = problem match
     case ArticlesControllers.Problem.Malformed(_) =>

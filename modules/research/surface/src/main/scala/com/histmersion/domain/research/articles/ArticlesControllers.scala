@@ -22,6 +22,16 @@ final class ArticlesControllers(articles: ArticleService, sources: SourceService
       linked <- articles.backlinks(Article.Target.lift.carried(found.citekey), Article.Link.Kind.Source)
     yield linked.map(wire)
 
+  def view(asked: Slug.Asked): Either[Problems, Article.View] =
+    for
+      slug <- Slug.parsed(asked).left.map(refused)
+      current <- articles.canonical(slug)
+      stored <- articles.load(current)
+      found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+      linked <- articles.backlinks(Article.Target.lift.carried(found.slug), Article.Link.Kind.Article)
+      sourced <- cited(found.slug)
+    yield Article.View(article = found, backlinks = linked, cited = sourced)
+
   def cited(slug: Slug): Either[Problems, Vector[Article.Cited]] =
     for
       targets <- articles.cites(slug)

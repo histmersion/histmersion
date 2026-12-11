@@ -3,7 +3,7 @@ package com.histmersion.domain.research.articles
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
@@ -113,6 +113,14 @@ object Article:
   final case class Entry(slug: Slug, uid: Id[Record], title: Title, period: Option[Period])
 
   final case class Read(slugs: Set[Slug], uids: Set[Id[Record]])
+
+  final case class View(article: Article, backlinks: Vector[Backlink], cited: Vector[Cited])
+
+  enum Problem extends KernelProblem derives CanEqual:
+    case Missing(slug: Slug)
+
+    def outcome: Outcome = this match
+      case Missing(_) => Outcome.NotFound
 
   private[articles] trait Repository:
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]
