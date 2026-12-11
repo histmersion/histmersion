@@ -1,9 +1,10 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.api.plugins.PluginsReport
-import com.histmersion.operations.registry.Answers
-import com.histmersion.plugin.api.Plugin
-import com.histmersion.util.runtime.Live
+import api.plugins.PluginsReport
+import operations.registry.Answers
+import plugin.api.Plugin
+import util.runtime.Live
 
 final class PluginsControllers(plugins: Live[PluginSet], answers: Answers):
   def list: PluginsReport =

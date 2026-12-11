@@ -1,7 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import scala.language.experimental.safe
 import scala.caps.SharedCapability
+import scala.language.experimental.safe
 
 /** The command-line tools a plugin's manifest grants (`tools` in `META-INF/histmersion/grants/<id>.conf`). The host
   * resolves a tool's name to the program it runs and bounds every run in time and output; a tool the manifest does not

@@ -1,9 +1,12 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.kernel.Newtype
-import com.histmersion.plugin.api.Plugin
+import domain.kernel.problem.Outcome
+import kernel.Newtype
+import plugin.api.Plugin
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.Duration
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference

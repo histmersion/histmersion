@@ -1,8 +1,10 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.plugin.api.{Files, Processes}
-import com.histmersion.util.http.Url
+import kernel.Newtype
+import plugin.api.{Files, Processes}
+import util.http.Url
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Grants(

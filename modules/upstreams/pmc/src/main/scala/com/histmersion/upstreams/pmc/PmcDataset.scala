@@ -1,8 +1,10 @@
-package com.histmersion.upstreams.pmc
+package com.histmersion
+package upstreams.pmc
+
+import plugin.api.Text
+import plugin.api.{Http, Plugin}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin}
 
 final class PmcDataset(base: PmcDataset.Base, http: Http^):
   def record(pmcid: Record.Pmcid): Either[Plugin.Failure, Option[Record]] =

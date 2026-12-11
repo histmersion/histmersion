@@ -1,7 +1,9 @@
-package com.histmersion.upstreams.jats
+package com.histmersion
+package upstreams.jats
+
+import munit.FunSuite
 
 import scala.language.experimental.separationChecking
-import munit.FunSuite
 
 final class JatsSuite extends FunSuite:
   test("an article after a prolog, a doctype and comments is JATS; anything else is not"):

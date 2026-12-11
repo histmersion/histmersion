@@ -1,10 +1,13 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.plugin.api.Plugin
-import com.histmersion.util.storage.{Files, Key, Location, Root}
+import kernel.Newtype
+import plugin.api.Plugin
+import util.storage.{Files, Key, Location, Root}
+
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
+
 import scala.util.Properties
 
 final class SpiSurfaceSuite extends FunSuite:

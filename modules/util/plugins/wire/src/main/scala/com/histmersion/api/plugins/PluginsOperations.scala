@@ -1,18 +1,9 @@
-package com.histmersion.api.plugins
+package com.histmersion
+package api.plugins
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
-  Catalogue,
-  Exchange,
-  Input,
-  Operation,
-  Output,
-  Permission,
-  Rendered,
-  Requires,
-  Surfaces
-}
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import api.kernel.operation.{Catalogue, Exchange, Input, Operation, Output, Permission, Rendered, Requires, Surfaces}
+import kernel.boundary.text.Show.shown
 
 sealed trait PluginsOperations[I, O]
 

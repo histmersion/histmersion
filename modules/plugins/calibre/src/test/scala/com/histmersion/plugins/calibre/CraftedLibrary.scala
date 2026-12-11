@@ -1,16 +1,19 @@
-package com.histmersion.plugins.calibre
+package com.histmersion
+package plugins.calibre
 
-import scala.language.experimental.captureChecking
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Files as SpiFiles, Plugin, Registry, Settings}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.plugins.CopyLimit
-import com.histmersion.util.plugins.guard.CollectionCall
-import com.histmersion.util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Run, Tool}
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import plugin.api.{Files as SpiFiles, Plugin, Registry, Settings}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.plugins.CopyLimit
+import util.plugins.guard.CollectionCall
+import util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Run, Tool}
+import util.storage.{Content, Files, Key, Location, Root}
+
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.language.experimental.captureChecking
 
 final class CraftedLibrary private (val directory: Settings.Text, loader: ClassLoader) extends Io:
   private val launched: Processes^ =

@@ -1,11 +1,15 @@
-package com.histmersion.upstreams.core
+package com.histmersion
+package upstreams.core
 
-import scala.language.experimental.separationChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
-import java.util.concurrent.atomic.AtomicReference
+import plugin.api.Text
+import plugin.api.{Credential, Http, Plugin, SourceFetcher, UpstreamBudget}
+
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
+
 import scala.io.Source
+import scala.language.experimental.separationChecking
 
 final class CoreApiSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =

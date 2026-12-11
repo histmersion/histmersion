@@ -1,10 +1,12 @@
-package com.histmersion.config.plugins
+package com.histmersion
+package config.plugins
 
-import com.histmersion.plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.Url
-import com.histmersion.util.plugins.{Grants, PluginSet}
-import com.histmersion.util.runtime.Plan
+import plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.plugins.{Grants, PluginSet}
+import util.runtime.Plan
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 

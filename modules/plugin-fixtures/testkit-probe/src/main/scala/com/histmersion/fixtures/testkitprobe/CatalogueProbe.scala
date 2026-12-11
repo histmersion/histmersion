@@ -1,7 +1,9 @@
-package com.histmersion.fixtures.testkitprobe
+package com.histmersion
+package fixtures.testkitprobe
+
+import plugin.api.{CatalogueEvent, CataloguePage, CatalogueQuery, EventCatalogue, Http, Licence, Plugin}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{CatalogueEvent, CataloguePage, CatalogueQuery, EventCatalogue, Http, Licence, Plugin}
 
 final class CatalogueProbe(entry: Http.Url, other: Http.Url, retained: Http^) extends EventCatalogue:
   def title: EventCatalogue.Title = EventCatalogue.Title("Crafted events")

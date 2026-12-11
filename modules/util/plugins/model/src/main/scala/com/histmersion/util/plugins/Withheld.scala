@@ -1,6 +1,7 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Plugin, Registry}
+import plugin.api.{Plugin, Registry}
 
 final class Withheld[A] extends Registry[A]:
   val scope: Plugin.Generation = new Plugin.Generation {}

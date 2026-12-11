@@ -1,9 +1,11 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.plugin.api.{Credential, Files, Plugin, Settings, Text}
-import com.histmersion.util.http.Url
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Files as Storage, Key, Location, Root, StorageProblem}
+import plugin.api.{Credential, Files, Plugin, Settings, Text}
+import util.http.Url
+import util.plugins.Grants
+import util.storage.{Files as Storage, Key, Location, Root, StorageProblem}
+
 import munit.FunSuite
 
 final class GrantedFilesSuite extends FunSuite:

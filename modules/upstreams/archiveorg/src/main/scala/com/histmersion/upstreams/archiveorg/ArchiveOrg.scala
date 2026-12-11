@@ -1,8 +1,10 @@
-package com.histmersion.upstreams.archiveorg
+package com.histmersion
+package upstreams.archiveorg
+
+import plugin.api.Text
+import plugin.api.{Http, Plugin}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin}
 
 final class ArchiveOrg(base: ArchiveOrg.Base, smallest: ArchiveOrg.Size, http: Http^):
   def item(identifier: Item.Identifier): Either[Plugin.Failure, Item] =

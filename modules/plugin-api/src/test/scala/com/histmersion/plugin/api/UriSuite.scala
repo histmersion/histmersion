@@ -1,6 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
 import munit.FunSuite
+
 import scala.io.Source
 
 final class UriSuite extends FunSuite:

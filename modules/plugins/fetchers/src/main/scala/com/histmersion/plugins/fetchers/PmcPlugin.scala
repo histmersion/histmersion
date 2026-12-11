@@ -1,12 +1,15 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
+
+import plugin.api.Text
+import plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
+import upstreams.europepmc.{EuropePmc, Hit}
+import upstreams.jats.Jats
+import upstreams.pmc.{PmcDataset, Record}
+
+import java.util.Locale
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
-import com.histmersion.upstreams.europepmc.{EuropePmc, Hit}
-import com.histmersion.upstreams.jats.Jats
-import com.histmersion.upstreams.pmc.{PmcDataset, Record}
-import java.util.Locale
 
 final class PmcPlugin extends Plugin:
   def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("pmc"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)

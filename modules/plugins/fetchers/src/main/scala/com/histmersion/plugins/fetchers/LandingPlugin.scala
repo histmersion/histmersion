@@ -1,12 +1,14 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
-import com.histmersion.upstreams.landing.{InvenioRecord, RepositoryLanding}
-import com.histmersion.upstreams.openalex.OpenAlex
-import com.histmersion.upstreams.unpaywall.Unpaywall
+import plugin.api.Text
+import plugin.api.{Http, Log, Plugin, Registry, Settings, SourceFetcher}
+import upstreams.landing.{InvenioRecord, RepositoryLanding}
+import upstreams.openalex.OpenAlex
+import upstreams.unpaywall.Unpaywall
+
 import scala.annotation.tailrec
+import scala.language.experimental.captureChecking
 
 final class LandingPlugin extends Plugin:
   def info: Plugin.Info =

@@ -1,6 +1,7 @@
-package com.histmersion.util.plugins.guard.probe
+package com.histmersion
+package util.plugins.guard.probe
 
-import com.histmersion.plugin.api.{Plugin, Registry, SecretVault, Settings, SourceCollection, SourceFetcher}
+import plugin.api.{Plugin, Registry, SecretVault, Settings, SourceCollection, SourceFetcher}
 
 final class VaultProbe extends Plugin:
   def info: Plugin.Info =

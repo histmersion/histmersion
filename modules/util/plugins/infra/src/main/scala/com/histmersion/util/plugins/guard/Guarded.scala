@@ -1,21 +1,15 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.{
-  EventCatalogue,
-  GazetteerSource,
-  Log,
-  Plugin,
-  SecretVault,
-  Settings,
-  SourceCollection,
-  SourceFetcher
-}
-import com.histmersion.util.plugins.PluginGeneration.*
-import com.histmersion.util.plugins.{PluginSet, ProviderCalled, Staged}
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import kernel.boundary.faults.Faults
+import plugin.api.{EventCatalogue, GazetteerSource, Log, Plugin, SecretVault, Settings, SourceCollection, SourceFetcher}
+import util.plugins.{PluginSet, ProviderCalled, Staged}
+import util.plugins.PluginGeneration.*
+
 import java.time.{Clock, Duration}
 import java.util.ServiceLoader
+
 import scala.annotation.tailrec
 
 final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journal):

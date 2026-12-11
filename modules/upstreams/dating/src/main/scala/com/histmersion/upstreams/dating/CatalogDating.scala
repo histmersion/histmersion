@@ -1,6 +1,8 @@
-package com.histmersion.upstreams.dating
+package com.histmersion
+package upstreams.dating
 
-import com.histmersion.plugin.api.Plugin
+import plugin.api.Plugin
+
 import scala.math.pow
 
 object CatalogDating:

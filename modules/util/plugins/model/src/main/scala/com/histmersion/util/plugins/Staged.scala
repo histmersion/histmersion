@@ -1,8 +1,11 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Plugin, Registry}
-import com.histmersion.util.nonempty.NonEmptyVector
+import plugin.api.{Plugin, Registry}
+import util.nonempty.NonEmptyVector
+
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 abstract class Staged[A](plugin: Plugin.Info.Id, taken: Set[Registry.Id], admitted: Grants.Lent) extends Registry[A]:

@@ -1,8 +1,10 @@
-package com.histmersion.upstreams.europepmc
+package com.histmersion
+package upstreams.europepmc
+
+import plugin.api.Text
+import plugin.api.{Http, Plugin, SourceFetcher}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 
 final class EuropePmc(base: EuropePmc.Base, http: Http^):
   def hit(doi: SourceFetcher.Work.Doi): Either[Plugin.Failure, Option[Hit]] =

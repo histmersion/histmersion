@@ -1,6 +1,7 @@
-package com.histmersion.upstreams.wikidata
+package com.histmersion
+package upstreams.wikidata
 
-import com.histmersion.plugin.api.{Plugin, WikidataId}
+import plugin.api.{Plugin, WikidataId}
 
 object WikidataClasses:
   type ClassLabel = ClassLabel.T

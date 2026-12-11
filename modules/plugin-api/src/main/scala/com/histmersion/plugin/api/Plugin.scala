@@ -1,6 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import com.histmersion.plugin.api.Value as ApiValue
+import plugin.api.Value as ApiValue
+
 import scala.caps.SharedCapability
 import scala.language.experimental.safe
 

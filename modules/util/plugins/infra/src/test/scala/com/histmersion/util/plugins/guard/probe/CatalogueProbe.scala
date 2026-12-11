@@ -1,6 +1,7 @@
-package com.histmersion.util.plugins.guard.probe
+package com.histmersion
+package util.plugins.guard.probe
 
-import com.histmersion.plugin.api.{
+import plugin.api.{
   CataloguePage,
   CatalogueQuery,
   EventCatalogue,

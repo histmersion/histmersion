@@ -1,15 +1,18 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.Fault
-import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
-import com.histmersion.util.http.Http as Outbound
-import com.histmersion.util.process.Processes as Launcher
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Graph
-import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginCall}
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import domain.kernel.problem.Fault
+import kernel.Secret
+import plugin.api.{Credential, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher}
+import util.http.Http as Outbound
+import util.nonempty.NonEmptyVector
+import util.plugins.guard.{Guarded, HostDownload, PluginCall}
+import util.process.Processes as Launcher
+import util.runtime.Graph
+
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class PluginHostSuite extends FunSuite:
   private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)

@@ -1,9 +1,11 @@
-package com.histmersion.plugin.testkit
+package com.histmersion
+package plugin.testkit
 
-import com.histmersion.config.plugins.PluginsConfig
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{
+import config.plugins.PluginsConfig
+import domain.kernel.problem.{Problem, Problems}
+import kernel.{Newtype, Secret}
+import kernel.boundary.config.NewtypeConfig.given
+import plugin.api.{
   CataloguePage,
   CatalogueQuery,
   EventCatalogue,
@@ -15,9 +17,9 @@ import com.histmersion.plugin.api.{
   SourceFetcher,
   UpstreamBudget
 }
-import com.histmersion.util.http.{Http, Method, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{
+import util.http.{Http, Method, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.{
   CopyLimit,
   FetchChain,
   FetchContext,
@@ -29,22 +31,15 @@ import com.histmersion.util.plugins.{
   PluginSet,
   ProviderCalled
 }
-import com.histmersion.util.plugins.guard.{
-  CatalogueCall,
-  CollectionCall,
-  GazetteerCall,
-  GrantedHttp,
-  Guarded,
-  HostDownload,
-  PluginLog
-}
-import com.histmersion.util.process.Processes
+import util.plugins.guard.{CatalogueCall, CollectionCall, GazetteerCall, GrantedHttp, Guarded, HostDownload, PluginLog}
+import util.process.Processes
+
+import hearth.kindlings.sconfigderivation.ConfigWriter
 import io.github.iltotore.iron.constraint.any.Pure
+import org.ekrich.config.{ConfigException, ConfigFactory, ConfigUtil}
+
 import java.time.{Clock, Duration}
 import java.util.concurrent.atomic.AtomicReference
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import hearth.kindlings.sconfigderivation.ConfigWriter
-import org.ekrich.config.{ConfigException, ConfigFactory, ConfigUtil}
 
 /** One plugin loaded from the test's class path and registered as the server registers it: discovered through
   * `ServiceLoader`, its settings read over its defaults resource, its grants from its manifest, every call through the

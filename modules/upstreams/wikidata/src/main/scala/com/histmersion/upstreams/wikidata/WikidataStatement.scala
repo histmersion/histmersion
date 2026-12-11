@@ -1,6 +1,7 @@
-package com.histmersion.upstreams.wikidata
+package com.histmersion
+package upstreams.wikidata
 
-import com.histmersion.plugin.api.Plugin
+import plugin.api.Plugin
 
 final case class WikidataStatement(
     property: WikidataStatement.Property,

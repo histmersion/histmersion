@@ -1,7 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import scala.language.experimental.safe
 import scala.caps.SharedCapability
+import scala.language.experimental.safe
 
 /** One way of getting a copy of a work: the host's acquisition chain asks its fetchers in the order of
   * `histmersion.acquire.chain`, stopping at the first that answers [[SourceFetcher.Fetched.Found]], each call through

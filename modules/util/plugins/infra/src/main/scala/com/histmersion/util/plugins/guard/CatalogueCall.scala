@@ -1,18 +1,10 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{
-  CatalogueEvent,
-  CataloguePage,
-  CatalogueQuery,
-  EventCatalogue,
-  Http,
-  Licence,
-  Plugin,
-  Year
-}
-import com.histmersion.util.plugins.PluginGeneration.*
-import com.histmersion.util.plugins.{ProviderCalled, Staged}
+import domain.kernel.problem.Problems
+import plugin.api.{CatalogueEvent, CataloguePage, CatalogueQuery, EventCatalogue, Http, Licence, Plugin, Year}
+import util.plugins.{ProviderCalled, Staged}
+import util.plugins.PluginGeneration.*
 
 final class CatalogueCall private[guard] (catalogue: Staged.Contribution[EventCatalogue], call: PluginCall):
   def describe: Either[Problems, CatalogueCall.Description] =

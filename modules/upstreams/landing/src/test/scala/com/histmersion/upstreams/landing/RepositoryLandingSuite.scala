@@ -1,10 +1,13 @@
-package com.histmersion.upstreams.landing
+package com.histmersion
+package upstreams.landing
 
-import scala.language.experimental.separationChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
+import plugin.api.Text
+import plugin.api.{Http, Plugin, SourceFetcher}
+
 import munit.FunSuite
+
 import scala.io.Source
+import scala.language.experimental.separationChecking
 
 final class RepositoryLandingSuite extends FunSuite:
   import RepositoryLanding.*

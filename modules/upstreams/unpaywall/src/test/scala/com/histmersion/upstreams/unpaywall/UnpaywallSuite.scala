@@ -1,9 +1,12 @@
-package com.histmersion.upstreams.unpaywall
+package com.histmersion
+package upstreams.unpaywall
+
+import plugin.api.Text
+import plugin.api.{Http, Plugin}
+
+import munit.FunSuite
 
 import scala.language.experimental.separationChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin}
-import munit.FunSuite
 
 final class UnpaywallSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =

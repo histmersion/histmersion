@@ -1,11 +1,13 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.plugin.api.Plugin
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.ProviderCalled
-import com.histmersion.util.runtime.{Budget, Generation}
+import domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
+import kernel.boundary.faults.Faults
+import plugin.api.Plugin
+import util.nonempty.NonEmptyVector
+import util.plugins.ProviderCalled
+import util.runtime.{Budget, Generation}
+
 import java.time.{Clock, Duration}
 
 final class PluginCall(plugin: Plugin.Info.Id, limit: Duration, clock: Clock, journal: ProviderCalled.Journal):

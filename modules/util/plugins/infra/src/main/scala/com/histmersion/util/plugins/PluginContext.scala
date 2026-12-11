@@ -1,6 +1,7 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{
+import plugin.api.{
   EventCatalogue,
   Files,
   GazetteerSource,

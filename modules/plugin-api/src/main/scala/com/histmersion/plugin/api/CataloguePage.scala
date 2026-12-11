@@ -1,4 +1,5 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
 import scala.language.experimental.safe
 

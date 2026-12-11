@@ -1,7 +1,8 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher, UpstreamBudget}
-import com.histmersion.util.plugins.guard.FetchMemo
+import plugin.api.{Log, Plugin, SourceFetcher, UpstreamBudget}
+import util.plugins.guard.FetchMemo
 
 final class FetchContext private (
     val log: Log,

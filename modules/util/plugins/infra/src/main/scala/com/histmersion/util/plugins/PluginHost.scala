@@ -1,8 +1,9 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import kernel.Secret
+import plugin.api.{
   Credential,
   EventCatalogue,
   GazetteerSource,
@@ -14,10 +15,11 @@ import com.histmersion.plugin.api.{
   SourceCollection,
   SourceFetcher
 }
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.Http as Outbound
-import com.histmersion.util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
-import com.histmersion.util.process.Processes as Launcher
+import util.http.Http as Outbound
+import util.nonempty.NonEmptyVector
+import util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
+import util.process.Processes as Launcher
+
 import scala.annotation.tailrec
 
 final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: Outbound, launcher: Launcher):

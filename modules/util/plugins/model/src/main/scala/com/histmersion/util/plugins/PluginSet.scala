@@ -1,8 +1,9 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.{Newtype, Secret}
-import com.histmersion.plugin.api.{
+import domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
+import kernel.{Newtype, Secret}
+import plugin.api.{
   Credential,
   EventCatalogue,
   GazetteerSource,
@@ -13,6 +14,7 @@ import com.histmersion.plugin.api.{
   SourceCollection,
   SourceFetcher
 }
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class PluginSet(

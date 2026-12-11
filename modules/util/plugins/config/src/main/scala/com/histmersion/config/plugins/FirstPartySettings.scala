@@ -1,8 +1,10 @@
-package com.histmersion.config.plugins
+package com.histmersion
+package config.plugins
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.plugin.api.Plugin
-import com.histmersion.util.runtime.Plan
+import kernel.boundary.config.NewtypeConfig.given
+import plugin.api.Plugin
+import util.runtime.Plan
+
 import hearth.kindlings.sconfigderivation.ConfigWriter
 import org.ekrich.config.{Config, ConfigException, ConfigFactory}
 

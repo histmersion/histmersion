@@ -1,7 +1,7 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.plugin.api.{
+import plugin.api.{
   CataloguePage,
   CatalogueQuery,
   EventCatalogue,
@@ -13,16 +13,19 @@ import com.histmersion.plugin.api.{
   Plugin,
   Registry
 }
-import com.histmersion.util.plugins.{PluginSet, Staged}
-import com.histmersion.util.runtime.{Live, Scope}
-import com.histmersion.util.settings.Access
-import hearth.kindlings.optics.syntax.*
+import util.plugins.{PluginSet, Staged}
+import util.runtime.{Live, Scope}
+import util.settings.Access
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-import scala.io.Source
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import scala.io.Source
 
 final class PluginsListingSuite extends FunSuite:
   private val id = Plugin.Info.Id("fixture-catalogue")

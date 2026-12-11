@@ -1,9 +1,12 @@
-package com.histmersion.upstreams.europepmc
+package com.histmersion
+package upstreams.europepmc
+
+import plugin.api.Text
+import plugin.api.{Http, Plugin, SourceFetcher}
+
+import munit.FunSuite
 
 import scala.language.experimental.separationChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import munit.FunSuite
 
 final class HitSuite extends FunSuite:
   private def body(text: String): Http.Answer.Body =

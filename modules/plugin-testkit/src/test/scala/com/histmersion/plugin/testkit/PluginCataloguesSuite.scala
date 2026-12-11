@@ -1,20 +1,15 @@
-package com.histmersion.plugin.testkit
+package com.histmersion
+package plugin.testkit
 
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.plugin.api.{
-  CatalogueEvent,
-  CatalogueQuery,
-  EventCatalogue,
-  GazetteerPlace,
-  Plugin,
-  Registry,
-  Year
-}
-import com.histmersion.util.http.{Response, Status, Url}
-import com.histmersion.util.plugins.{CopyLimit, PluginSet}
-import com.histmersion.util.storage.Content
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import domain.kernel.problem.Outcome
+import plugin.api.{CatalogueEvent, CatalogueQuery, EventCatalogue, GazetteerPlace, Plugin, Registry, Year}
+import util.http.{Response, Status, Url}
+import util.plugins.{CopyLimit, PluginSet}
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class PluginCataloguesSuite extends FunSuite:
   private val plugin = Plugin.Info.Id("testkit-probe")

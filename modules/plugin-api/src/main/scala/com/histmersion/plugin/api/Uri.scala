@@ -1,6 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
 import java.net.{URI, URISyntaxException}
+
 import scala.caps.assumeSafe
 import scala.language.experimental.captureChecking
 

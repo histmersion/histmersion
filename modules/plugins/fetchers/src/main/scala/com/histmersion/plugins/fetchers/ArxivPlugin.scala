@@ -1,7 +1,9 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
+
+import plugin.api.{Http, Plugin, Registry, Settings, SourceFetcher}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{Http, Plugin, Registry, Settings, SourceFetcher}
 
 final class ArxivPlugin extends Plugin:
   def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("arxiv"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)

@@ -1,15 +1,9 @@
-package com.histmersion.fixtures.testkitprobe
+package com.histmersion
+package fixtures.testkitprobe
+
+import plugin.api.{GazetteerName, GazetteerPlace, GazetteerRights, GazetteerSource, Http, Licence, Plugin}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{
-  GazetteerName,
-  GazetteerPlace,
-  GazetteerRights,
-  GazetteerSource,
-  Http,
-  Licence,
-  Plugin
-}
 
 final class GazetteerProbe(entry: Http.Url, retained: Http^) extends GazetteerSource:
   def title: GazetteerSource.Title = GazetteerSource.Title("Crafted places")

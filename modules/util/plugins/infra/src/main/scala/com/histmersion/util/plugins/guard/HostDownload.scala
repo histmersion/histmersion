@@ -1,12 +1,15 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.plugin.api.{Http, Log, Plugin, SourceFetcher}
-import com.histmersion.domain.kernel.problem.Problem
-import com.histmersion.util.http.{Address, Http as Outbound, HttpProblem, Request, Response, Status, Url}
-import com.histmersion.util.plugins.CopyLimit
-import scala.annotation.tailrec
+import domain.kernel.problem.Problem
+import plugin.api.{Http, Log, Plugin, SourceFetcher}
+import util.http.{Address, Http as Outbound, HttpProblem, Request, Response, Status, Url}
+import util.plugins.CopyLimit
+
 import java.security.{MessageDigest, NoSuchAlgorithmException}
 import java.util.HexFormat
+
+import scala.annotation.tailrec
 
 final class HostDownload(outbound: Outbound, largest: CopyLimit) extends SourceFetcher.Pages:
   def read(url: Http.Url): Either[Plugin.Failure, SourceFetcher.Page] =

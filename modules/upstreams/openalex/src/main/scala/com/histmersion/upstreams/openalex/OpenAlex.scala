@@ -1,9 +1,11 @@
-package com.histmersion.upstreams.openalex
+package com.histmersion
+package upstreams.openalex
+
+import plugin.api.Json
+import plugin.api.Text
+import plugin.api.{Http, Plugin, SourceFetcher}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import com.histmersion.plugin.api.Json
 
 final class OpenAlex(base: OpenAlex.Base, contact: Option[OpenAlex.Contact], http: Http^):
   def locations(

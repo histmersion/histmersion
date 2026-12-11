@@ -1,14 +1,18 @@
-package com.histmersion.plugins.calibre
+package com.histmersion
+package plugins.calibre
+
+import domain.kernel.problem.Outcome
+import plugin.api.Text
+import plugin.api.{Files, Plugin, Registry, Settings, SourceCollection, SourceFetcher}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.plugins.{CopyLimit, PluginSet}
+import util.process.{Argument, Processes, Tool}
+
+import munit.FunSuite
+
+import java.time.Duration
 
 import scala.language.experimental.captureChecking
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Files, Plugin, Registry, Settings, SourceCollection, SourceFetcher}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.plugins.{CopyLimit, PluginSet}
-import com.histmersion.util.process.{Argument, Processes, Tool}
-import java.time.Duration
-import munit.FunSuite
 
 final class CalibreKitSuite extends FunSuite:
   private val id = SourceCollection.Id("1")

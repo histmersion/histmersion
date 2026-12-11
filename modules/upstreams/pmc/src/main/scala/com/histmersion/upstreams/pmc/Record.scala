@@ -1,7 +1,9 @@
-package com.histmersion.upstreams.pmc
+package com.histmersion
+package upstreams.pmc
 
-import com.histmersion.plugin.api.{Http, Plugin}
-import com.histmersion.plugin.api.{Json, Text}
+import plugin.api.{Http, Plugin}
+import plugin.api.{Json, Text}
+
 import java.util.Locale
 
 final case class Record(

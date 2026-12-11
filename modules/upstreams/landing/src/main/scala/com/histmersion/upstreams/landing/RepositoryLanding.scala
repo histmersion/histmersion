@@ -1,9 +1,11 @@
-package com.histmersion.upstreams.landing
+package com.histmersion
+package upstreams.landing
 
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import com.histmersion.plugin.api.Json
-import com.histmersion.plugin.api.Uri
+import plugin.api.Json
+import plugin.api.Text
+import plugin.api.Uri
+import plugin.api.{Http, Plugin, SourceFetcher}
+
 import java.util.Locale
 
 final class RepositoryLanding(rules: RepositoryLanding.Rules, maxHead: RepositoryLanding.Limit):

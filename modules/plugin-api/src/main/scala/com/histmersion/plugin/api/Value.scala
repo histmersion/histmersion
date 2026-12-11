@@ -1,7 +1,10 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.annotation.publicInBinary
 import scala.caps.assumeSafe
 import scala.language.experimental.captureChecking

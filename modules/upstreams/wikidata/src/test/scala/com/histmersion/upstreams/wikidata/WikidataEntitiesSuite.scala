@@ -1,6 +1,8 @@
-package com.histmersion.upstreams.wikidata
+package com.histmersion
+package upstreams.wikidata
 
-import com.histmersion.plugin.api.{Json, Plugin, WikidataId}
+import plugin.api.{Json, Plugin, WikidataId}
+
 import munit.FunSuite
 
 final class WikidataEntitiesSuite extends FunSuite:

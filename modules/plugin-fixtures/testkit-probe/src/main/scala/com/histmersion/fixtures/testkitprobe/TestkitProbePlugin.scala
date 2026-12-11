@@ -1,6 +1,7 @@
-package com.histmersion.fixtures.testkitprobe
+package com.histmersion
+package fixtures.testkitprobe
 
-import com.histmersion.plugin.api.{Http, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
+import plugin.api.{Http, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
 
 final class TestkitProbePlugin extends Plugin:
   def info: Plugin.Info =

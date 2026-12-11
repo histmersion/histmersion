@@ -1,7 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import scala.language.experimental.safe
 import scala.caps.SharedCapability
+import scala.language.experimental.safe
 
 /** A metered upstream's budget, owned by the host and shared with its other callers, including candidate search. The
   * host keeps spending and upstream backoff across plugin generations, reloads and restarts. A plugin never constructs

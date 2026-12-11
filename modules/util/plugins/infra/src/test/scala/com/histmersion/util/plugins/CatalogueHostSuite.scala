@@ -1,25 +1,18 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.plugin.api.{
-  CatalogueQuery,
-  EventCatalogue,
-  Http,
-  Log,
-  Plugin,
-  Registry,
-  SecretVault,
-  Settings,
-  Year
-}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.{Http as Outbound, Response, Status}
-import com.histmersion.util.plugins.guard.{Guarded, PluginCall}
-import com.histmersion.util.plugins.guard.probe.CatalogueProbe
-import com.histmersion.util.process.Processes
-import com.histmersion.util.storage.Content
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import domain.kernel.problem.Outcome
+import plugin.api.{CatalogueQuery, EventCatalogue, Http, Log, Plugin, Registry, SecretVault, Settings, Year}
+import util.http.{Http as Outbound, Response, Status}
+import util.nonempty.NonEmptyVector
+import util.plugins.guard.{Guarded, PluginCall}
+import util.plugins.guard.probe.CatalogueProbe
+import util.process.Processes
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class CatalogueHostSuite extends FunSuite:
   private val id = Plugin.Info.Id("fixture-catalogue")

@@ -1,9 +1,11 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.HexFormat
+
 import scala.caps.assumeSafe
 import scala.language.experimental.captureChecking
 

@@ -1,13 +1,16 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.http.{Method, Response, Status, Url}
-import com.histmersion.util.plugins.PluginSet
-import com.histmersion.util.storage.{Content, Root}
+import plugin.api.{Plugin, Registry, SourceFetcher}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.http.{Method, Response, Status, Url}
+import util.plugins.PluginSet
+import util.storage.{Content, Root}
+
+import munit.FunSuite
+
 import java.security.MessageDigest
 import java.util.HexFormat
-import munit.FunSuite
 
 final class PmcKitSuite extends FunSuite:
   private val kit = FetcherKit(getClass.getClassLoader)

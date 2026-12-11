@@ -1,9 +1,10 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{GazetteerPlace, GazetteerRights, GazetteerSource, Http}
-import com.histmersion.util.plugins.PluginGeneration.*
-import com.histmersion.util.plugins.{ProviderCalled, Staged}
+import domain.kernel.problem.Problems
+import plugin.api.{GazetteerPlace, GazetteerRights, GazetteerSource, Http}
+import util.plugins.{ProviderCalled, Staged}
+import util.plugins.PluginGeneration.*
 
 final class GazetteerCall private[guard] (gazetteer: Staged.Contribution[GazetteerSource], call: PluginCall):
   def describe: Either[Problems, GazetteerCall.Description] =

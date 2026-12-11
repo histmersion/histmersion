@@ -1,9 +1,11 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{Plugin, Registry, Settings, SourceFetcher, UpstreamBudget}
-import com.histmersion.upstreams.core.CoreApi
+import plugin.api.{Plugin, Registry, Settings, SourceFetcher, UpstreamBudget}
+import upstreams.core.CoreApi
+
 import scala.annotation.tailrec
+import scala.language.experimental.captureChecking
 
 final class CorePlugin extends Plugin:
   def info: Plugin.Info = Plugin.Info(Plugin.Info.Id("oa-core"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)

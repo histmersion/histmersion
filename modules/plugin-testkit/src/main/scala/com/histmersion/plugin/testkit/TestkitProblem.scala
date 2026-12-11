@@ -1,9 +1,10 @@
-package com.histmersion.plugin.testkit
+package com.histmersion
+package plugin.testkit
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem}
-import com.histmersion.plugin.api.{Plugin, Registry}
-import com.histmersion.util.http.Url
-import com.histmersion.util.storage.Root
+import domain.kernel.problem.{Outcome, Problem}
+import plugin.api.{Plugin, Registry}
+import util.http.Url
+import util.storage.Root
 
 /** Why a harness gave no answer, besides the host's own problems (a plugin that did not register is a status, not one
   * of these).

@@ -1,6 +1,7 @@
-package com.histmersion.upstreams.wikidata
+package com.histmersion
+package upstreams.wikidata
 
-import com.histmersion.plugin.api.{Http, Json, Plugin, Text, WikidataId}
+import plugin.api.{Http, Json, Plugin, Text, WikidataId}
 
 object WikidataEntities:
   type Api = Api.T

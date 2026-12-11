@@ -1,6 +1,8 @@
-package com.histmersion.upstreams.dating
+package com.histmersion
+package upstreams.dating
 
-import com.histmersion.upstreams.dating.CatalogDating.*
+import upstreams.dating.CatalogDating.*
+
 import munit.FunSuite
 
 final class CatalogDatingSuite extends FunSuite:

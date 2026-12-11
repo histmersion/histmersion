@@ -1,7 +1,8 @@
-package com.histmersion.plugin.api
+package com.histmersion
+package plugin.api
 
-import scala.language.experimental.safe
 import scala.caps.SharedCapability
+import scala.language.experimental.safe
 
 /** The host's HTTP client as a plugin sees it, limited to the hosts of the plugin's manifest grants. Every request goes
   * out under the host's outbound policy (its User-Agent, its timeouts, `Retry-After` honoured); a request to a host the

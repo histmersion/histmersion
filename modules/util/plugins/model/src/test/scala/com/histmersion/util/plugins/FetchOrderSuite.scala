@@ -1,6 +1,8 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
+import plugin.api.{Plugin, Registry, SourceFetcher}
+
 import munit.FunSuite
 
 final class FetchOrderSuite extends FunSuite:

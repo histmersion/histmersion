@@ -1,12 +1,15 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import com.histmersion.plugin.api.{Http, Plugin, Registry, SourceFetcher, UpstreamBudget}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.http.{Header, Response, Status, Url}
-import com.histmersion.util.plugins.PluginSet
-import com.histmersion.util.storage.{Content, Root}
-import java.util.concurrent.atomic.AtomicReference
+import plugin.api.{Http, Plugin, Registry, SourceFetcher, UpstreamBudget}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.http.{Header, Response, Status, Url}
+import util.plugins.PluginSet
+import util.storage.{Content, Root}
+
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class CoreKitSuite extends FunSuite:
   private val kit = FetcherKit(getClass.getClassLoader)

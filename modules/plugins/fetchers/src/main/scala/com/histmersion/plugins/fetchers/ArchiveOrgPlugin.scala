@@ -1,8 +1,10 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
+
+import plugin.api.{Plugin, Registry, Settings, SourceFetcher}
+import upstreams.archiveorg.{ArchiveOrg, Item}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{Plugin, Registry, Settings, SourceFetcher}
-import com.histmersion.upstreams.archiveorg.{ArchiveOrg, Item}
 
 final class ArchiveOrgPlugin extends Plugin:
   def info: Plugin.Info =

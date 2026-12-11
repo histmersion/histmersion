@@ -1,10 +1,13 @@
-package com.histmersion.plugins.calibre
+package com.histmersion
+package plugins.calibre
+
+import plugin.api.Json
+import plugin.api.Text
+import plugin.api.{Files, Plugin as Spi, Processes, Registry, Settings, SourceCollection, SourceFetcher}
+
+import java.util.Locale
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.Text
-import com.histmersion.plugin.api.{Files, Plugin as Spi, Processes, Registry, Settings, SourceCollection, SourceFetcher}
-import com.histmersion.plugin.api.Json
-import java.util.Locale
 
 object Calibre:
   type Library = Library.T

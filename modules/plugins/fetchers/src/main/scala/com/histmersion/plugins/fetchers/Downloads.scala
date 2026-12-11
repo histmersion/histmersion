@@ -1,7 +1,9 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
+
+import plugin.api.{Http, Plugin, SourceFetcher}
 
 import scala.language.experimental.captureChecking
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
 
 final class Downloads(http: Http^):
   def pdf(source: SourceFetcher.File.Source, url: Http.Url): SourceFetcher.Fetched =

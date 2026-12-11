@@ -1,4 +1,5 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
 object PluginGeneration:
   extension [A](contribution: Staged.Contribution[A])
