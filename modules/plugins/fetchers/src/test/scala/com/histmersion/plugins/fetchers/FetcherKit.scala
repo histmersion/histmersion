@@ -72,7 +72,8 @@ object FetcherKit:
     Client(
       Client.Agent("histmersion-tests (+https://github.com/histmersion/histmersion)"),
       Client.Seconds(20L),
-      Client.Seconds(60L)
+      Client.Seconds(60L),
+      Client.Streaming(Client.ChunkBytes(65536L), Client.HeadBytes(65536L))
     )
 
   private def environment: Map[String, String] =
