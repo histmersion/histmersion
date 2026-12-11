@@ -2,12 +2,18 @@ package com.histmersion
 package domain.research.articles
 
 import api.library.Citekey as WireCitekey
-import api.research.articles.{Article as WireArticle, Backlink as WireBacklink, Slug as WireSlug}
+import api.research.articles.{
+  Article as WireArticle,
+  Backlink as WireBacklink,
+  Pairing as WirePairing,
+  Slug as WireSlug
+}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.library.{Citekey, LibraryState}
+import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.sources.{ArticleMentions, Body, Passages, Put, Source, SourceService}
 import util.identity.{Ids, Origin, Record}
 
@@ -178,4 +184,35 @@ final class ArticlesControllersSuite extends FunSuite:
     assertEquals(
       controllers.sourceArticles(WireCitekey("Not A Citekey")).left.map(_.toVector),
       Left(Vector(ArticlesControllers.Problem.Malformed(Citekey.typeName)))
+    )
+
+  test("the checklist and the pairing are read by former slug and refuse a malformed or unknown one"):
+    val library = sources
+    val critiques = CritiqueControllers(
+      articles,
+      CritiqueService.InMemory(
+        CritiqueService.Site(
+          articles = articles,
+          sources = library,
+          citations = CitationService.InMemory(
+            AtomicReference(LibraryState.empty),
+            CitationService.Site(
+              sources = library,
+              articles = Articles.none,
+              depth = Cited.Graph.Depth(2),
+              deepest = Cited.Graph.Depth(4)
+            )
+          )
+        )
+      )
+    )
+    assertEquals(critiques.checklist(WireSlug("former-walls")), Right(Vector.empty))
+    assertEquals(critiques.pairing(WireSlug("walls")), Right(WirePairing(Vector.empty)))
+    assertEquals(
+      critiques.pairing(WireSlug("absent")).left.map(_.toVector),
+      Left(Vector(Article.Problem.Missing(Slug("absent"))))
+    )
+    assertEquals(
+      critiques.checklist(WireSlug("no slug!")).left.map(_.toVector),
+      Left(Vector(ArticlesControllers.Problem.Malformed(Slug.typeName)))
     )

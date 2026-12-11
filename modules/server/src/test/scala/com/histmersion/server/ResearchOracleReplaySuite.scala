@@ -1,18 +1,25 @@
 package com.histmersion.server
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.histmersion.api.research.articles.{Pairing as WirePairing, Slug as WireSlug}
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
 import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
-import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
+import com.histmersion.domain.research.articles.{
+  ArticleService,
+  CritiqueControllers,
+  CritiqueService,
+  PostgresArticleRepository
+}
 import com.histmersion.server.views.{ArticleMentioning, ArticleTitles}
-import com.histmersion.util.database.{Instance, TestDatabase}
+import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
+import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.sql.{Connection, DriverManager}
 import java.util.Random
@@ -58,26 +65,57 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val _ = statement.execute(ResearchOracle.resource(capture.fixture))
     finally statement.close()
 
+  final private case class Reads(articles: ArticleService, sources: SourceService, citations: CitationService):
+    def critiques: CritiqueControllers =
+      CritiqueControllers(articles, CritiqueService(CritiqueService.Site(articles, sources, citations)))
+
+  private def reads(database: Database): Reads =
+    val library = LibraryOracleServer.settings
+    val articles = ArticleService(database.transactor, PostgresArticleRepository())
+    val sources = SourceService(
+      transactor = database.transactor,
+      repository = PostgresSourceRepository(),
+      site = SourceService.Site(
+        clock = TestComposition.clock,
+        passages = library.limits,
+        fullText = library.fullTextChars,
+        chunk = library.chunkChars,
+        mentions = ArticleMentioning(articles),
+        ids = Ids(TestComposition.clock, Random(7)),
+        origin = TestComposition.origin
+      ),
+      referrers = Source.Referrer.Registry.none
+    )
+    val citations = CitationService(
+      transactor = database.transactor,
+      repository = PostgresEdgeRepository(),
+      site = CitationService.Site(
+        sources = sources,
+        articles = ArticleTitles(articles),
+        depth = library.graph.depth,
+        deepest = library.graph.maxDepth
+      )
+    )
+    Reads(articles = articles, sources = sources, citations = citations)
+
+  private def withReads[A](suite: String)(run: (Connection, Reads) -> A): A =
+    TestDatabase.scratch(s"research_r4_$suite") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("research-oracle-replay")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val connection = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
+        try run(connection, reads(database))
+        finally connection.close()
+      }
+    }
+
   private def withServer[A](suite: String)(run: (Connection, Int, SyncBackend) -> A): A =
     TestDatabase.scratch(s"research_r0_$suite") { settings =>
       TestDatabase.opened(settings, Instance.Holder("research-oracle-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val library = LibraryOracleServer.settings
-        val articles = ArticleService(database.transactor, PostgresArticleRepository())
-        val sources = SourceService(
-          transactor = database.transactor,
-          repository = PostgresSourceRepository(),
-          site = SourceService.Site(
-            clock = TestComposition.clock,
-            passages = library.limits,
-            fullText = library.fullTextChars,
-            chunk = library.chunkChars,
-            mentions = ArticleMentioning(articles),
-            ids = Ids(TestComposition.clock, Random(7)),
-            origin = TestComposition.origin
-          ),
-          referrers = Source.Referrer.Registry.none
-        )
+        val built = reads(database)
+        val articles = built.articles
+        val sources = built.sources
         val composition = TestComposition(
           "histmersion { server { port = 8000 } }",
           Vector(loopback),
@@ -86,16 +124,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         ).serving(
           sources = sources,
           findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
-          citations = CitationService(
-            transactor = database.transactor,
-            repository = PostgresEdgeRepository(),
-            site = CitationService.Site(
-              sources = sources,
-              articles = ArticleTitles(articles),
-              depth = library.graph.depth,
-              deepest = library.graph.maxDepth
-            )
-          ),
+          citations = built.citations,
           sourceArticles = ArticleTitles(articles),
           search = SearchService(
             transactor = database.transactor,
@@ -287,6 +316,65 @@ final class ResearchOracleReplaySuite extends FunSuite:
         unmethodical(answers.of(toolStatus, toolText(toolBody)).stripPrefix(s"$toolStatus ")),
         unmethodical(tool.block.body)
       )
+    }
+
+  private def entry(file: String, heading: String): ResearchOracle.Entry =
+    ResearchOracle.ledger
+      .find(found => found.block.file == file && found.block.heading == heading)
+      .getOrElse(fail(s"no ledger entry $file $heading"))
+
+  private def answered(entry: ResearchOracle.Entry): Json =
+    readFromString(entry.block.body.drop(4))(using JsonCodec.jsonValueCodec)
+
+  private def field(json: Json, name: String): Json =
+    json.asObject.flatMap(_(name)).getOrElse(fail(s"no $name in the answer"))
+
+  test("notYet R13: master's pairing hits, before and after its named fix, which writes no citation"):
+    val captures = checkedCaptures
+    withReads("pairing") { (connection, reads) =>
+      Vector("== lint article-critique-pairing", "== lint article-critique-pairing after").foreach { heading =>
+        val step = entry("lint", heading)
+        restore(connection, ResearchOracle.captured(step, captures).getOrElse(fail(heading)), tables(captures))
+        val expected = field(answered(step), "rules").asArray.toVector.flatten
+          .flatMap(rule => field(rule, "items").asArray.toVector.flatten)
+          .map(item =>
+            (
+              field(item, "citekey").asString.getOrElse(fail("citekey")),
+              field(item, "detail").asString.getOrElse(fail("detail"))
+            )
+          )
+        val pairings = reads.articles.slugs
+          .getOrElse(fail("no slugs"))
+          .map(slug => slug.shown -> reads.critiques.pairing(WireSlug.lift.carried(slug)).getOrElse(fail("pairing")))
+        assertEquals(
+          pairings.flatMap((slug, found) => found.hits.map(hit => (slug, hit.line.shown))),
+          expected,
+          heading
+        )
+        assertEquals(pairings.flatMap(_._2.hits).filter(_.fix == WirePairing.Hit.Fix.Mechanical), Vector.empty)
+      }
+    }
+
+  test("notYet R6/R7: zr_walls' checklist before and after its critique-reasons patch is master's, filter or not"):
+    val captures = checkedCaptures
+    withReads("checklist") { (connection, reads) =>
+      Vector(
+        "== GET /api/articles/zr_walls" -> Vector("coverage", "critiques"),
+        "== GET coverage of zr_walls" -> Vector("critiques")
+      ).foreach { (heading, path) =>
+        val step = entry("articles", heading)
+        val critiques = path.foldLeft(answered(step))(field)
+        restore(connection, ResearchOracle.captured(step, captures).getOrElse(fail(heading)), tables(captures))
+        val found = reads.critiques.checklist(WireSlug("zr_walls")).getOrElse(fail("checklist"))
+        val listed = Json.Arr(
+          found.map(pair => readFromString(writeToString(pair))(using JsonCodec.jsonValueCodec))
+        )
+        assertNoDiff(
+          OracleAnswer.laidOut(OracleAnswer.sorted(listed)),
+          OracleAnswer.laidOut(OracleAnswer.sorted(critiques)),
+          heading
+        )
+      }
     }
 
   test("notYet R10b: populated review reads over REST, MCP, list and page await the automation read adapter"):

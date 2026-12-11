@@ -96,7 +96,7 @@ object CoverageControllers:
     case Source.Status.Retracted    => WireSource.Status.Retracted
     case Source.Status.Unassessed   => WireSource.Status.Unassessed
 
-  private def wire(kind: Edge.Kind): WireEdge.Kind = kind match
+  private[articles] def wire(kind: Edge.Kind): WireEdge.Kind = kind match
     case Edge.Kind.References      => WireEdge.Kind.References
     case Edge.Kind.Challenges      => WireEdge.Kind.Challenges
     case Edge.Kind.Refutes         => WireEdge.Kind.Refutes
@@ -119,7 +119,7 @@ object CoverageControllers:
       authors = source.authors.map(WireSource.Author.lift.carried(_))
     )
 
-  private def critique(critique: Critique): Wire.Pair =
+  private[articles] def critique(critique: Critique): Wire.Pair =
     Wire.Pair(
       src = side(critique.src),
       kinds = critique.kinds.map(kind => wire(kind)),
