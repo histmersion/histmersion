@@ -8,21 +8,17 @@ object StyleUses {
 
   private val vocabularies: Seq[String] = Seq("Class", "Token")
 
-  private val generatedDirectories: Seq[String] =
-    Seq(Stylesheet.generatedPackage, Stylesheet.wirePackage).map(_.replace('.', '/') + "/")
+  private val generatedDirectory: String = Stylesheet.wirePackage.replace('.', '/') + "/"
 
   private val generatedOwners: Map[String, String] =
     (for {
-      generatedDirectory <- generatedDirectories
       vocabulary <- vocabularies
       owner <- Seq(vocabulary, s"$vocabulary$$")
     } yield s"$generatedDirectory$owner" -> vocabulary).toMap
 
   private def generatedFile(relative: String): Boolean =
-    generatedDirectories.exists(directory =>
-      relative.startsWith(directory) &&
-        vocabularies.exists(vocabulary => relative.stripPrefix(directory).startsWith(vocabulary))
-    )
+    relative.startsWith(generatedDirectory) &&
+      vocabularies.exists(vocabulary => relative.stripPrefix(generatedDirectory).startsWith(vocabulary))
 
   def referenced(classDirectories: Seq[File]): Set[Use] =
     classDirectories

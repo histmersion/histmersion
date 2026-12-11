@@ -1,18 +1,21 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.{BuildId, Html}
-import com.histmersion.api.kernel.Html.html
-import com.histmersion.api.library.Citekey
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.domain.library.page.{SourcePage, SourcePages}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Answers
+import api.kernel.{BuildId, Html}
+import api.kernel.Html.html
+import api.kernel.style.Class
+import api.library.Citekey
+import domain.kernel.problem.{Outcome, Problems}
+import domain.library.page.{SourcePage, SourcePages}
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import operations.registry.Answers
+
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
-import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.{endpoint, extractFromRequest, header, htmlBodyUtf8, path, query, statusCode, stringToPath}
+import sttp.tapir.server.ServerEndpoint
 
 final class ServerPages(
     sources: SourcePages,
@@ -64,8 +67,8 @@ object ServerPages:
           html"""<!doctype html><html lang="en"><head><meta charset="utf-8">""",
           html"""<meta name="viewport" content="width=device-width,initial-scale=1"><title>$title · Histmersion</title>""",
           html"""<link rel="stylesheet" href="/web/style.css?v=${BuildId.written(build)}"></head>""" ++
-            html"""<body class="article-page" data-page="source">""",
-          html"""<div class="nav"><a href="/">← Histmersion</a></div>""",
+            html"""<body${Html.classes(Class.ArticlePage)} data-page="source">""",
+          html"""<div${Html.classes(Class.Nav)}><a href="/">← Histmersion</a></div>""",
           html"""<main id="page-content">$body</main>""",
           html"""</body></html>"""
         ),

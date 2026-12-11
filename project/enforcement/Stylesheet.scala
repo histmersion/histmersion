@@ -6,10 +6,8 @@ import sbt.Keys.*
 object Stylesheet {
   val ruleId: String = "E-STYLESHEET"
   val path: String = "modules/web-kernel/src/main/css/style.css"
-  val generatedPackage: String = "com.histmersion.web.kernel.style"
   val wirePackage: String = "com.histmersion.api.kernel.style"
   val generatingParts: Set[String] = Set("wire-kernel", "wire-kernel-js")
-  val users: Seq[String] = Seq("modules/web-kernel", "modules/web")
 
   def referencingParts(parts: Seq[Part]): Seq[String] = {
     @scala.annotation.tailrec
@@ -86,17 +84,15 @@ object Stylesheet {
     ) ++ cases).mkString("", "\n", "\n")
   }
 
-  def unreferenced(parsed: Parsed, uses: Set[StyleUses.Use], scala: Seq[String]): Seq[String] = {
-    val words = scala.flatMap(_.split("[^A-Za-z0-9_]+")).toSet
+  def unreferenced(parsed: Parsed, uses: Set[StyleUses.Use]): Seq[String] = {
     val classes = parsed.classes
-      .filterNot(name => uses.contains(StyleUses.Use("Class", caseName(name))) || words.contains(caseName(name)))
-      .map(name => s"the class .$name is named by no page source or compiled page code (Class.${caseName(name)})")
+      .filterNot(name => uses.contains(StyleUses.Use("Class", caseName(name))))
+      .map(name => s"the class .$name is referenced by no compiled page code (Class.${caseName(name)})")
     val tokens = parsed.tokens
       .filterNot(name =>
-        parsed.referencedTokens.contains(name) || uses.contains(StyleUses.Use("Token", caseName(name))) ||
-          words.contains(caseName(name))
+        parsed.referencedTokens.contains(name) || uses.contains(StyleUses.Use("Token", caseName(name)))
       )
-      .map(name => s"the token --$name is used by no rule and named by no page source or compiled page code")
+      .map(name => s"the token --$name is used by no rule and referenced by no compiled page code")
     classes ++ tokens
   }
 
@@ -158,12 +154,7 @@ object Stylesheet {
       val own = (Compile / classDirectory).value
       val users = referencedClasses.value
       val root = (ThisBuild / baseDirectory).value
-      val sources = Stylesheet.users
-        .map(root / _)
-        .flatMap(directory => (directory ** "*.scala").get())
-        .filterNot(_.getAbsolutePath.contains(s"${java.io.File.separator}target${java.io.File.separator}"))
-        .map(IO.read(_))
-      read(root).foreach(parsed => refuse(unreferenced(parsed, StyleUses.referenced(own +: users), sources), "§7"))
+      read(root).foreach(parsed => refuse(unreferenced(parsed, StyleUses.referenced(own +: users)), "§7"))
       analysis
     }
   )

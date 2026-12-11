@@ -1,4 +1,5 @@
-package com.histmersion.enforcement.rules
+package com.histmersion
+package enforcement.rules
 
 final class RulesSuite extends munit.FunSuite:
   private val probe =
@@ -23,7 +24,25 @@ final class RulesSuite extends munit.FunSuite:
 
   private def outcome(placement: Placement, sources: Map[String, String], expected: Set[String])(using
       munit.Location
-  ): Unit =
+  ): Unit = outcomeWith(probe, placement, sources, expected)
+
+  private def supported(support: Map[String, String]): Probe =
+    val root = java.nio.file.Files.createTempDirectory("rules-support-src")
+    val paths = support.toList.map { (relative, text) =>
+      val path = root.resolve(relative)
+      java.nio.file.Files.createDirectories(path.getParent)
+      java.nio.file.Files.writeString(path, text)
+    }
+    val output = java.nio.file.Files.createTempDirectory("rules-support")
+    assertEquals(Probe(List("-source:future"), sys.props("histmersion.classpath")).errorsInto(output, paths), Nil)
+    probe.withClasspath(output)
+
+  private def outcomeWith(
+      probe: Probe,
+      placement: Placement,
+      sources: Map[String, String],
+      expected: Set[String]
+  )(using munit.Location): Unit =
     val errors = probe.errors(placement, sources)
     val found = errors.flatMap(ruleId.findAllMatchIn(_).map(_.group(1))).toSet
     assertEquals(found, expected, errors.mkString("\n"))
@@ -261,6 +280,66 @@ final class RulesSuite extends munit.FunSuite:
     refuses(Rule.Style, page, file(pageHeader + "object A:\n  def shade(): Any = \"rgba(0, 0, 0, 0.5)\"\n"))
     admits(page, file(pageHeader + "object A:\n  def label(): Any = \"#1 of 3\"\n"))
     admits(infra, file(header + "object A:\n  def shade(): Any = \"#1f2433\"\n"))
+
+  test("E-CLASSTEXT: class text in an html literal, Laminar's class key outside web-kernel, a case from a number"):
+    val page = Placement("web", "client", List("com.histmersion.web"))
+    val kernel = Placement("web-kernel", "runtime", List("com.histmersion.web.kernel"))
+    def refusesWith(probe: Probe, placement: Placement, sources: Map[String, String]): Unit =
+      outcomeWith(probe, placement, sources, Set(Rule.ClassText.id))
+    def admitsWith(probe: Probe, placement: Placement, sources: Map[String, String]): Unit =
+      assertEquals(probe.errors(placement, sources), Nil)
+    val htmlProbe = supported(
+      Map(
+        "Html.scala" -> ("package com.histmersion.api.kernel\n\nfinal case class Html(markup: String)\n\nobject Html:\n" +
+          "  extension (context: StringContext) def html(splices: String*): Html = Html(context.s(splices*))\n")
+      )
+    )
+    def shown(body: String): Map[String, String] = file(
+      "package com.histmersion.web.shell\n\nimport com.histmersion.api.kernel.Html\nimport com.histmersion.api.kernel.Html.html\n\n" +
+        s"object A:\n  def shown(text: String): Html = $body\n"
+    )
+    refusesWith(htmlProbe, page, shown("html\"\"\"<p class=\"lead\">$text</p>\"\"\""))
+    refusesWith(htmlProbe, page, shown("html\"\"\"<p CLASS = 'lead'>$text</p>\"\"\""))
+    admitsWith(htmlProbe, page, shown("html\"\"\"<p data-class=\"lead\">$text</p>\"\"\""))
+    admitsWith(htmlProbe, page, shown("html\"<p>$text</p>\""))
+    val surface = Placement("library", "surface", List("com.histmersion.domain.library"))
+    def drawn(path: String): Map[String, String] = Map(
+      path -> ("package com.histmersion.domain.library.page\n\nimport com.histmersion.api.kernel.Html\n" +
+        "import com.histmersion.api.kernel.Html.html\n\nobject A:\n  def shown: Html = html\"\"\"<p class=\"lead\">x</p>\"\"\"\n")
+    )
+    refusesWith(htmlProbe, surface, drawn("src/main/scala/A.scala"))
+    admitsWith(htmlProbe, surface, drawn("src/test/scala/A.scala"))
+    val keyProbe = supported(
+      Map(
+        "Keys.scala" -> ("package com.raquo.laminar.defs.complex\n\nfinal class CompositeKey:\n" +
+          "  def apply(items: String): String = items\n\ntrait ComplexHtmlKeys:\n  val cls: CompositeKey = CompositeKey()\n")
+      )
+    )
+    def keyed(pkg: String, body: String): Map[String, String] = file(
+      s"package $pkg\n\nimport com.raquo.laminar.defs.complex.ComplexHtmlKeys\n\n" +
+        s"final class A(keys: ComplexHtmlKeys):\n  def written(name: String): String = $body\n"
+    )
+    refusesWith(keyProbe, page, keyed("com.histmersion.web.shell", "keys.cls(name)"))
+    refusesWith(keyProbe, kernel, keyed("com.histmersion.web.kernel.markup", "keys.cls(\"btn\")"))
+    admitsWith(keyProbe, kernel, keyed("com.histmersion.web.kernel.markup", "keys.cls(name)"))
+    val enumProbe = supported(
+      Map(
+        "Class.scala" -> ("package com.histmersion.web.kernel.style\n\nenum Class(val name: String) derives CanEqual:\n" +
+          "  case Btn extends Class(\"btn\")\n")
+      )
+    )
+    def picked(body: String): Map[String, String] = file(
+      s"package com.histmersion.web.shell\n\nimport com.histmersion.web.kernel.style.Class\n\nobject A:\n  def picked(): Class = $body\n"
+    )
+    refusesWith(enumProbe, page, picked("Class.fromOrdinal(0)"))
+    refusesWith(enumProbe, page, picked("Class.valueOf(\"Btn\")"))
+    admitsWith(enumProbe, page, picked("Class.Btn"))
+
+  test("an html literal writes a class when a class attribute is assigned"):
+    assert(TypedRules.writesClass("<div class=\""))
+    assert(TypedRules.writesClass("<div\nclass ="))
+    assert(!TypedRules.writesClass("<div data-class=\""))
+    assert(!TypedRules.writesClass("a class of its own"))
 
   test("a colour is a hex triple, quadruple, sextuple or octuple, or a colour function"):
     assert(TypedRules.colour("#abc"))

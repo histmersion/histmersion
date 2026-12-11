@@ -1,21 +1,26 @@
-package com.histmersion.domain.library.page
+package com.histmersion
+package domain.library.page
 
-import com.histmersion.api.kernel.Html
-import com.histmersion.api.kernel.Html.html
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.sources.Source as WireSource
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.kernel.boundary.text.Show
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Html
+import api.kernel.Html.html
+import api.kernel.style.Class
+import api.kernel.time.Year
+import api.library.Citekey as WireCitekey
+import api.library.findings.Finding as WireFinding
+import api.library.sources.Source as WireSource
+import domain.library.sources.Source
+import kernel.Newtype
+import kernel.boundary.markdown.MarkdownHtml
+import kernel.boundary.text.Show
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.regex.{Matcher, Pattern}
+
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
@@ -103,7 +108,7 @@ object SourcePage:
       def one[V: Show](value: V): Html =
         val written = value.shown
         val target = s"/#${chip.key}=${segment(written)}"
-        html"""<a class="chip chip-${chip.key}" data-field="${chip.key}" data-value="$written"""" ++
+        html"""<a${Html.classes(Class.Chip)} data-field="${chip.key}" data-value="$written"""" ++
           html""" href="$target">${displayed(written)}</a>"""
 
       def all[V: Show](values: Vector[V]): Html =
@@ -133,7 +138,7 @@ object SourcePage:
       "Tags" -> Chip.Tag.all(found.tags)
     ).collect {
       case (label, chips) if chips.markup.nonEmpty =>
-        html"""<p class="src-chips"><span class="lbl">$label</span> $chips</p>"""
+        html"""<p${Html.classes(Class.SrcChips)}><span${Html.classes(Class.Lbl)}>$label</span> $chips</p>"""
     }
     def rendered(markdown: String): Html = prose(markdown, found.citekey, rendering)
     def written(markdown: Option[String]): Option[Html] =
@@ -142,22 +147,24 @@ object SourcePage:
       if page.findings.isEmpty then Html.empty
       else
         html"""<h2 id="findings">Findings (${page.findings.size.toString})</h2>""" ++
-          html"""<ul class="findings">${Html.joined(page.findings.map(finding), Html.empty)}</ul>"""
+          html"""<ul${Html.classes(Class.Findings)}>${Html.joined(page.findings.map(finding), Html.empty)}</ul>"""
     val body = page.text match
-      case Text.Hidden      => Html.empty
-      case Text.Missing     => html"""<hr><p class="muted">No full text is stored for this source.</p>"""
-      case Text.Shown(scan) => html"""<hr><div class="reading src-body">${rendered(scan.shown)}</div>"""
+      case Text.Hidden  => Html.empty
+      case Text.Missing =>
+        html"""<hr><p${Html.classes(Class.Muted)}>No full text is stored for this source.</p>"""
+      case Text.Shown(scan) => html"""<hr><div${Html.classes(Class.Reading)}>${rendered(scan.shown)}</div>"""
     val shownText = if page.text == Text.Hidden then Full.SummaryOnly else Full.Full
     Html.joined(
       Vector(
         html"""<h1>${found.title.shown}</h1>""",
-        html"""<p class="src-byline">$byline</p>""",
-        html"""<p class="src-ident"><span class="lbl">$named</span> ${identifier(found, rendering.resolver)}</p>""",
+        html"""<p${Html.classes(Class.SrcByline)}>$byline</p>""",
+        html"""<p${Html.classes(Class.SrcIdent)}><span${Html.classes(Class.Lbl)}>$named</span> """ ++
+          html"""${identifier(found, rendering.resolver)}</p>""",
         Html.joined(facets, Html.empty),
         written(found.summary.map(_.shown))
-          .fold(Html.empty)(summary => html"""<div class="src-summary reading">$summary</div>"""),
+          .fold(Html.empty)(summary => html"""<div${Html.classes(Class.Reading)}>$summary</div>"""),
         written(found.notes.map(_.shown))
-          .fold(Html.empty)(notes => html"""<h2>Notes</h2><div class="reading">$notes</div>"""),
+          .fold(Html.empty)(notes => html"""<h2>Notes</h2><div${Html.classes(Class.Reading)}>$notes</div>"""),
         listed,
         Citation.both(cites = page.cites, citedBy = page.citedBy, resolver = rendering.resolver),
         toggle(found.citekey, shownText, page.query),
@@ -183,38 +190,39 @@ object SourcePage:
         if count <= 0 then Html.empty
         else
           val counted = s"${count.toString} ${if count == 1 then "match" else "matches"}"
-          html"""<p class="toggle match-nav" data-matches="${count.toString}">$counted · """ ++
-            html"""<a href="#hl1" class="next-match">next ▼</a> <span class="kbd-hint">(n)</span></p>"""
+          html"""<p${Html.classes(Class.Toggle)} data-matches="${count.toString}">$counted · """ ++
+            html"""<a href="#hl1">next ▼</a> <span${Html.classes(Class.KbdHint)}>(n)</span></p>"""
 
   def matches(found: Matches): Html = found.nav
 
   def toggle(citekey: WireCitekey, full: Full, query: Option[Query]): Html = full match
     case Full.Full =>
       val to = Address.of(citekey, Full.SummaryOnly, Shell.Page, query)
-      html"""<p class="toggle"><a href="${to.shown}">▲ hide full text</a></p>"""
+      html"""<p${Html.classes(Class.Toggle)}><a href="${to.shown}">▲ hide full text</a></p>"""
     case Full.SummaryOnly =>
       val to = Address.of(citekey, Full.Full, Shell.Page, query)
-      html"""<p class="toggle"><a href="${to.shown}">▼ show full text (whole paper)</a></p>"""
+      html"""<p${Html.classes(Class.Toggle)}><a href="${to.shown}">▼ show full text (whole paper)</a></p>"""
 
   def status(status: WireSource.Status): Html =
-    val (wire, word) = status match
-      case WireSource.Status.Foundational => ("foundational", "Foundational")
-      case WireSource.Status.Current      => ("current", "Current")
-      case WireSource.Status.Contested    => ("contested", "Contested")
-      case WireSource.Status.Superseded   => ("superseded", "Superseded")
-      case WireSource.Status.Debunked     => ("debunked", "Debunked")
-      case WireSource.Status.Retracted    => ("retracted", "Retracted")
-      case WireSource.Status.Unassessed   => ("unassessed", "Not assessed")
-    html"""<span class="status-badge st-$wire" title="Status: $word ($wire)">$word</span>"""
+    val (wire, word, marked) = status match
+      case WireSource.Status.Foundational => ("foundational", "Foundational", Class.StFoundational)
+      case WireSource.Status.Current      => ("current", "Current", Class.StCurrent)
+      case WireSource.Status.Contested    => ("contested", "Contested", Class.StContested)
+      case WireSource.Status.Superseded   => ("superseded", "Superseded", Class.StSuperseded)
+      case WireSource.Status.Debunked     => ("debunked", "Debunked", Class.StDebunked)
+      case WireSource.Status.Retracted    => ("retracted", "Retracted", Class.StRetracted)
+      case WireSource.Status.Unassessed   => ("unassessed", "Not assessed", Class.StUnassessed)
+    html"""<span${Html.classes(Class.StatusBadge, marked)} title="Status: $word ($wire)">$word</span>"""
 
   def confidence(confidence: WireFinding.Confidence): Html =
     val ring = Vector("M5 1a4 4 0 1 1 0 8a4 4 0 1 1 0-8z" -> Fill.Outlined)
-    val (wire, parts) = confidence match
+    val (wire, marked, parts) = confidence match
       case WireFinding.Confidence.High =>
-        ("high", Vector("M5 0.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z" -> Fill.Filled))
-      case WireFinding.Confidence.Medium    => ("medium", ring :+ ("M5 5V1A4 4 0 1 1 1 5Z" -> Fill.Filled))
-      case WireFinding.Confidence.Low       => ("low", ring :+ ("M5 1A4 4 0 0 1 5 9Z" -> Fill.Filled))
-      case WireFinding.Confidence.Contested => ("contested", ring)
+        ("high", Class.ConfHigh, Vector("M5 0.5a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9z" -> Fill.Filled))
+      case WireFinding.Confidence.Medium =>
+        ("medium", Class.ConfMedium, ring :+ ("M5 5V1A4 4 0 1 1 1 5Z" -> Fill.Filled))
+      case WireFinding.Confidence.Low       => ("low", Class.ConfLow, ring :+ ("M5 1A4 4 0 0 1 5 9Z" -> Fill.Filled))
+      case WireFinding.Confidence.Contested => ("contested", Class.ConfContested, ring)
     val drawn = Html.joined(
       parts.map((path, fill) =>
         fill match
@@ -223,17 +231,17 @@ object SourcePage:
       ),
       Html.empty
     )
-    html"""<span class="conf-badge conf-$wire" title="$wire confidence">""" ++
-      html"""<svg class="conf-icon" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">$drawn</svg>""" ++
-      html"""<span class="conf-text">$wire</span></span>"""
+    html"""<span${Html.classes(Class.ConfBadge, marked)} title="$wire confidence">""" ++
+      html"""<svg${Html.classes(Class.ConfIcon)} width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">""" ++
+      html"""$drawn</svg><span>$wire</span></span>"""
 
   private enum Fill derives CanEqual:
     case Filled, Outlined
 
   def identifier(source: WireSource.Detail, resolver: Source.Doi.Resolver): Html =
     source.doi.map(_.shown).filter(_.nonEmpty) match
-      case Some(doi) => html"""<a class="doi" href="${resolver.shown + doi}" rel="noopener">$doi</a>"""
-      case None      => html"""<code class="citekey">${source.citekey.shown}</code>"""
+      case Some(doi) => html"""<a${Html.classes(Class.Doi)} href="${resolver.shown + doi}" rel="noopener">$doi</a>"""
+      case None      => html"""<code${Html.classes(Class.Citekey)}>${source.citekey.shown}</code>"""
 
   def readable(source: WireSource.Detail): Label =
     if source.authors.exists(_.shown.trim.nonEmpty) then
@@ -242,19 +250,22 @@ object SourcePage:
       Label.of(if authors.isEmpty then year else s"$authors $year")
     else Label.of(source.title.shown)
 
-  def dangling(label: Label): Html = html"""<span class="dangling" title="unresolved link">${label.shown}</span>"""
+  def dangling(label: Label): Html =
+    html"""<span${Html.classes(Class.Dangling)} title="unresolved link">${label.shown}</span>"""
 
   def sourceLink(source: WireSource.Detail, label: Label): Html =
     val citekey = source.citekey.shown
     source.doi.map(_.shown.trim).filter(_.nonEmpty) match
       case Some(doi) =>
-        html"""<a class="src-ref" data-ck="$citekey" data-doi="$doi" href="/source/${segment(citekey)}">""" ++
-          html"""${label.shown}</a>"""
+        html"""<a${Html.classes(Class.SrcRef)} data-ck="$citekey" data-doi="$doi" """ ++
+          html"""href="/source/${segment(citekey)}">${label.shown}</a>"""
       case None =>
-        html"""<a class="src-ref" data-ck="$citekey" href="/source/${segment(citekey)}">${label.shown}</a>"""
+        html"""<a${Html.classes(Class.SrcRef)} data-ck="$citekey" href="/source/${segment(citekey)}">""" ++
+          html"""${label.shown}</a>"""
 
   def articleLink(slug: Linked.Slug, label: Label): Html =
-    html"""<a class="art-ref" data-slug="${slug.shown}" href="/article/${segment(slug.shown)}">${label.shown}</a>"""
+    html"""<a${Html.classes(Class.ArtRef)} data-slug="${slug.shown}" href="/article/${segment(slug.shown)}">""" ++
+      html"""${label.shown}</a>"""
 
   def finding(found: WireFinding): Html =
     val region = found.regionName.map(_.shown.trim).filter(_.nonEmpty).map(displayed)
@@ -273,11 +284,12 @@ object SourcePage:
       html"$where",
       html"$named",
       found.significance.fold(Html.empty)(significance =>
-        html"""<span class="significance">${displayed(word(significance))}</span>"""
+        html"""<span${Html.classes(Class.Significance)}>${displayed(word(significance))}</span>"""
       )
     ).filter(_.markup.nonEmpty)
-    html"""<li class="finding"><div class="claim">${found.claim.shown}</div>""" ++
-      (if meta.isEmpty then Html.empty else html"""<div class="finding-meta">${Html.joined(meta, dot)}</div>""") ++
+    html"""<li${Html.classes(Class.Finding)}><div>${found.claim.shown}</div>""" ++
+      (if meta.isEmpty then Html.empty
+       else html"""<div${Html.classes(Class.FindingMeta)}>${Html.joined(meta, dot)}</div>""") ++
       html"</li>"
 
   private def word(significance: WireFinding.Significance): String = significance match

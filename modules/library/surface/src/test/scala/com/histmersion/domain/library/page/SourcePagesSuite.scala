@@ -1,21 +1,24 @@
-package com.histmersion.domain.library.page
+package com.histmersion
+package domain.library.page
 
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.sources.Source as WireSource
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.{Citekey, LibraryHandlersSuite, LibraryState}
-import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
-import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Source, SourceService}
-import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.util.identity.{Ids, Record}
-import java.util.Random
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import api.library.Citekey as WireCitekey
+import api.library.sources.Source as WireSource
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problems}
+import domain.kernel.time.Year
+import domain.library.{Citekey, LibraryHandlersSuite, LibraryState}
+import domain.library.citations.{Articles, CitationService, Cited, Edge}
+import domain.library.findings.FindingService
+import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
+import kernel.boundary.markdown.MarkdownHtml
+import util.identity.{Ids, Record}
+
 import munit.FunSuite
+
+import java.time.Instant
+import java.util.Random
+import java.util.concurrent.atomic.AtomicReference
 
 final class SourcePagesSuite extends FunSuite:
   import SourcePagesSuite.*
@@ -149,7 +152,7 @@ final class SourcePagesSuite extends FunSuite:
     val body = shown(pages.page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.Full, None))
     assert(
       body.endsWith(
-        """<hr><div class="reading src-body"><p>The walls fell.</p>""" + "\n" +
+        """<hr><div class="reading"><p>The walls fell.</p>""" + "\n" +
           """<p><img loading="lazy" src="/source/zqalpha1990_tell/assets/a-b.png" alt="Figure 1" /></p>""" + "\n</div>"
       ),
       body
@@ -164,7 +167,7 @@ final class SourcePagesSuite extends FunSuite:
   test("a search marks the page and keeps the trimmed query in the toggle"):
     val body =
       shown(pages.page(WireCitekey("zqalpha1990_tell"), SourcePage.Full.SummaryOnly, Some(SourcePage.Query(" walls "))))
-    assert(body.startsWith("""<p class="toggle match-nav" data-matches="3">3 matches"""), body)
+    assert(body.startsWith("""<p class="toggle" data-matches="3">3 matches"""), body)
     assert(body.contains("""<h1>The <mark id="hl1">walls</mark> of Zqtell</h1>"""), body)
     assert(body.contains("""href="/source/zqalpha1990_tell?full=true&amp;q=walls">"""), body)
 

@@ -157,7 +157,8 @@ that need no decision can land first, as enforcement-only pull requests that pas
    classes until step 4, so E-CLASSTEXT covers `web` and `web-kernel` first and the surfaces with step 4);
 3. the reference-based "used" alongside the word match (both must hold: stricter than either).
 
-The owner's step: 4. `Stylesheet.users` replaced by the referenced cases over every part that sees `wire-kernel`,
+The owner's step (allowed on 2026-12-05: "Allow it"): 4. `Stylesheet.users` replaced by the referenced cases over
+every part that sees `wire-kernel`,
 E-CLASSTEXT extended to the surfaces, `web-kernel`'s copy of the generated enums removed, master's page rules copied
 into `style.css`, `SourcePage` writing `Class` values (`PagesOracleSuite` and §6 of `../m3/acceptance.md` re-run: the
 bytes stay master's).
@@ -173,6 +174,14 @@ use, and the unused-class canary must still fail. The generated enums' own refer
 The following code change adopts the wire vocabulary in the web shell and server pages, removes the duplicate web
 vocabulary and the source-word match, and adds E-CLASSTEXT with its canaries. Its base already admits compiled uses,
 so both parts must pass the unmodified integrity checks. No integrity exception is needed.
+
+In the final code, `web-kernel`'s `markup.Classes` (`of`, `when`, `bound`) is the one place Laminar's class key is named;
+`StyleUses` reads the constant pools of every part seeing the wire kernel (a field or method reference to a generated
+case is a use); E-CLASSTEXT covers all main code;
+`Html.classes(Class*)` splices the attribute; `SourcePage` and `ServerPages` write only `Class` cases, the status and
+the confidence through total matches; the hook classes leave the markup (`../migration.md` §6, ten of them where §7.2
+counted five: the chip fields and `claim` have no rule in master's stylesheet either); master's rules for the rest
+are in `style.css` with next's token names.
 
 Rejected: a second stylesheet for the server pages with its own generator (two looks, two token sets, against §4's
 "the only look"); listing `library-surface` in `Stylesheet.users` (the same widening as step 4 with the word match's

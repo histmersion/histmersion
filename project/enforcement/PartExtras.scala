@@ -90,7 +90,6 @@ object PartExtras {
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
         Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
         TestDatabase.sharedWith("util-database-infra") ++ TestDatabase.sharedWith("library-infra")
-    case "web-kernel"                     => Stylesheet.generator(Stylesheet.generatedPackage)
     case "wire-kernel" | "wire-kernel-js" => Stylesheet.generator(Stylesheet.wirePackage)
     case WebAssets.webProject             => WebAssets.page
     case "cli"                            => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli")

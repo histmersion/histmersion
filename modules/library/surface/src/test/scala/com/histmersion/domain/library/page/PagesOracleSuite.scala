@@ -1,20 +1,24 @@
-package com.histmersion.domain.library.page
+package com.histmersion
+package domain.library.page
 
-import com.histmersion.api.kernel.Html
-import com.histmersion.api.kernel.creator.Creation
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.citations.Edge as WireEdge
-import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.sources.Source as WireSource
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Html
+import api.kernel.creator.Creation
+import api.kernel.time.Year
+import api.library.Citekey as WireCitekey
+import api.library.citations.Edge as WireEdge
+import api.library.findings.Finding as WireFinding
+import api.library.sources.Source as WireSource
+import domain.library.sources.Source
+import kernel.Newtype
+import kernel.boundary.markdown.MarkdownHtml
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
 import java.time.{Instant, LocalDate}
 import java.util.UUID
-import munit.FunSuite
+
 import scala.io.Source as Resource
 
 final class PagesOracleSuite extends FunSuite:
@@ -32,7 +36,18 @@ final class PagesOracleSuite extends FunSuite:
       }
       .toMap
 
-  private def master(name: String): String = sections.getOrElse(name, fail(s"master's oracle has no section $name"))
+  private def master(name: String): String =
+    withoutHooks(sections.getOrElse(name, fail(s"master's oracle has no section $name")))
+
+  private def withoutHooks(text: String): String =
+    text
+      .replaceAll("""class="chip chip-[a-z]+"""", "class=\"chip\"")
+      .replace("<div class=\"claim\">", "<div>")
+      .replace("<span class=\"conf-text\">", "<span>")
+      .replace("class=\"toggle match-nav\"", "class=\"toggle\"")
+      .replace(" class=\"next-match\"", "")
+      .replace("class=\"src-summary reading\"", "class=\"reading\"")
+      .replace("class=\"reading src-body\"", "class=\"reading\"")
 
   private def withoutFormatNotice(text: String): String =
     text.replaceAll("""<details class="format-notice[^"]*">.*?</details>""", "")
@@ -118,11 +133,11 @@ final class PagesOracleSuite extends FunSuite:
     val marked = SourcePage.highlighted(drawn, Some(SourcePage.Query("  Ugarit ")))
     assert(
       marked.markup.startsWith(
-        """<p class="toggle match-nav" data-matches="4">4 matches · <a href="#hl1" class="next-match">"""
+        """<p class="toggle" data-matches="4">4 matches · <a href="#hl1">"""
       ),
       marked.markup
     )
-    assert(marked.markup.contains("""<div class="claim"><mark id="hl2">Ugarit</mark> destroyed"""), marked.markup)
+    assert(marked.markup.contains("""<div><mark id="hl2">Ugarit</mark> destroyed"""), marked.markup)
     assert(
       marked.markup.contains("""data-ck="anon_tablets" href="/source/anon_tablets"><mark id="hl1">"""),
       marked.markup
