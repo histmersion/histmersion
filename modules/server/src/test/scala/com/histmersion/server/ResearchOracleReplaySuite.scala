@@ -22,7 +22,7 @@ import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
-import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.sql.{Connection, DriverManager}
 import java.util.Random
@@ -177,6 +177,8 @@ final class ResearchOracleReplaySuite extends FunSuite:
           .header("Accept", "application/json, text/event-stream")
           .body(body)
           .send(client)
+      case "PUT" if path.startsWith("/api/articles/") =>
+        basicRequest.put(target).header("Content-Type", "application/json").body(body).send(client)
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
@@ -456,6 +458,110 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val (againStatus, againBody, _) = request(client, port, "POST", "/api/articles/zr_messy/lint/fix", "")
       assertNoDiff(answers.of(againStatus, againBody), after.block.body)
       assertEquals(researchRows(connection), master)
+    }
+
+  private def family(file: String, database: String): Boolean = file match
+    case "articles" => database == "art"
+    case "lint"     => database == "lint"
+    case "exchange" => database.startsWith("x")
+    case "links"    => database.startsWith("l") && database != "lint"
+    case other      => fail(s"no research scenario $other")
+
+  private def bound(connection: Connection, query: String, slug: String): Vector[String] =
+    val statement = connection.prepareStatement(query)
+    try
+      statement.setString(1, slug)
+      val result = statement.executeQuery()
+      Iterator.continually(result.next()).takeWhile(identity).map(_ => result.getString(1)).toVector
+    finally statement.close()
+
+  private def writtenRows(connection: Connection, slug: String): Vector[Vector[String]] =
+    Vector(
+      bound(
+        connection,
+        query =
+          """SELECT ROW(slug, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
+                      CASE WHEN slug = ? THEN NULL ELSE ROW(creator, uid, origin, created_at, updated_at) END)::text
+           FROM public.articles ORDER BY slug COLLATE "C"""",
+        slug = slug
+      ),
+      lines(
+        connection,
+        """SELECT ROW(slug, body, summary, updated_at, creator, created_at, uid, origin)::text
+           FROM public.article_versions ORDER BY slug COLLATE "C", updated_at, id"""
+      )
+    ) ++ researchRows(connection).drop(2)
+
+  private def unattributed(answer: String): String =
+    val (status, body) = answer.splitAt(4)
+    def dropped(json: Json, path: List[String]): Json = (json, path) match
+      case (Json.Obj(fields), key :: Nil)  => Json.Obj(JsonObject(fields.fields.filterNot(_._1 == key)))
+      case (Json.Obj(fields), key :: rest) =>
+        Json.Obj(
+          JsonObject(
+            fields.fields.map((name, value) => if name == key then name -> dropped(value, rest) else name -> value)
+          )
+        )
+      case (other, _) => other
+    val named = List(List("article", "uid"), List("article", "creator"), List("coverage", "searches"))
+    status + OracleAnswer.laidOut(
+      OracleAnswer.sorted(named.foldLeft(readFromString(body)(using JsonCodec.jsonValueCodec))(dropped))
+    )
+
+  private def unattributedMarkdown(text: String): String =
+    text.linesIterator.filterNot(_.startsWith("_Created by ")).mkString("\n")
+
+  test("notYet R6: next's own puts, on master's state before each, answer master's views but for the named fields"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val puts = ResearchOracle.ledger.filter(entry => entry.owner == "R6" && entry.kind == "step")
+    assertEquals(puts.size, 28)
+    withServer("puts") { (connection, port, client) =>
+      val replayed = puts.flatMap { entry =>
+        val heading = entry.block.heading.stripPrefix("== ")
+        captures.zipWithIndex
+          .find((capture, _) => capture.step == heading && family(entry.block.file, capture.database))
+          .map((capture, index) => (entry, capture, captures.drop(index + 1).find(_.database == capture.database)))
+      }
+      assertEquals(replayed.map(_._1), puts, "every R6 put has a capture")
+      replayed.foreach { (entry, capture, after) =>
+        val heading = entry.block.heading
+        val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-${entry.block.file}.tsv")))
+        restore(connection, capture, selected)
+        val before = researchRows(connection)
+        val asked = if capture.path == "/mcp" then capture.body.replace("\"article\":", "\"body\":") else capture.body
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked)
+        val master = entry.block.body
+        if capture.path == "/mcp" && master.startsWith("200 {") then
+          assert(toolError(body).nonEmpty || body.contains("\"error\""), s"$heading: $body")
+          assertEquals(researchRows(connection), before, heading)
+        else if capture.path == "/mcp" then
+          assertNoDiff(
+            unattributedMarkdown(names.of(status, toolText(body)).stripPrefix(s"$status ")),
+            unattributedMarkdown(master),
+            heading
+          )
+        else if master.take(3).toIntOption.exists(_ >= 400) then
+          assertEquals(status.toString, master.take(3), heading)
+          assertEquals(researchRows(connection), before, heading)
+          if heading == "== put refused: strict, a formatting error" then
+            val sentence = field(field(answered(entry), "problems").asArray.toVector.flatten.head, "text")
+            assert(body.contains(writeToString(sentence)(using JsonCodec.jsonValueCodec)), body)
+        else assertNoDiff(unattributed(names.of(status, body)), unattributed(master), heading)
+        if !master.take(3).toIntOption.exists(_ >= 400) && !(capture.path == "/mcp" && master.startsWith("200 {")) then
+          val slug = (if capture.path == "/mcp" then "zr_culture" else capture.path.stripPrefix("/api/articles/"))
+            .takeWhile(_ != '?')
+          assert(
+            bound(connection, query = "SELECT creator::text FROM public.articles WHERE slug = ?", slug = slug)
+              .forall(_.contains("\"manual\"")),
+            heading
+          )
+          after.foreach { state =>
+            val mine = writtenRows(connection, slug)
+            restore(connection, state, selected)
+            assertEquals(mine, writtenRows(connection, slug), heading)
+          }
+      }
     }
 
   test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):

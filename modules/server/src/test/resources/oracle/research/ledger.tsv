@@ -9,12 +9,12 @@ articles	504	== put harbour (a myth linking walls)	step	R6	R1+R3+R4+R10b+R12+M4-
 articles	550	== put index (links both)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	605	== put kings (a timeline citing the superseded source)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	649	== put lost (cites the source to be deleted)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	693	== put refused: a bad slug	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	714	== put refused: a bad kind	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	741	== put refused: an unknown key	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	763	== put refused: a reason for no citekey	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	784	== put refused: an overlong reason	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	807	== put refused: strict, a formatting error	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	693	== put refused: a bad slug	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/Bad%20Slug	before named request
+articles	714	== put refused: a bad kind	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
+articles	741	== put refused: an unknown key	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
+articles	763	== put refused: a reason for no citekey	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
+articles	784	== put refused: an overlong reason	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
+articles	807	== put refused: strict, a formatting error	step	R6	R6-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad?strict=true	before named request
 articles	821	== tool put_article (a culture)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	835	== tool put_article refused (an unknown key)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	844	== GET /api/articles/zr_walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_walls	before named request

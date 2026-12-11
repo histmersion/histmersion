@@ -355,3 +355,45 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 `testOnly *`: 61 suites, 329 tests, 0 failed, 0 ignored. `server/testOnly *`: 48 suites, 589 tests, 0 failed,
 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 439 passing. `scripts/enforcement/format-check.sh`
 passed. No answer file, checkpoint or capture changed.
+
+## R6: whole writes (implemented; whole answers wait on M9 attribution and the R3 capture gap)
+
+Branch `m5-r6` (2026-12-11), stacked on `m5-r12`.
+
+| item | implementation | proof |
+|---|---|---|
+| the put's rules | `Article.Put.of` (research-model): title trimmed and required, kind trimmed, lower-cased and `[a-z][a-z0-9_-]*` (the seven words, any other shaped word kept as `Other`), `periodStart`/`periodEnd` together and ordered, a stand-in summary refused, a missing one the body's lede (`Article.Body.lede`, master's), generated sections dropped (`Article.Body.withoutGenerated`), tags and regions trimmed and distinct, the filter tidied (`Article.Filter.normalised`: lists split at commas, statuses lower case and known, bounds ordered, further searches need an anchor, an empty filter is none), each reason's citekey cleaned of `[[ ]]` and case and its text collapsed, at most `limits.coverage-reason-chars` (500), an empty one removing it | `ArticlePutSuite` (lede, generated sections, summary, kind, filter, replacement rule); contract refusals below |
+| write and replacement | `WritingService.put` (both twins over `ArticleService` and the library's `SourceService`): the slug's current name (an old slug writes the renamed article), reasons and `[[links]]` under each source's current citekey (`Source.Known.renamed`), the strict gate (`FormattingService.strict` on the body and summary as stored), then `ArticleService.written`: `Article.Written.over` keeps a replaced article's uid, origin, creator and creation time and versions its body and summary; `PostgresArticleRepository.put`: `INSERT … ON CONFLICT DO NOTHING`, else the row locked `FOR UPDATE`, the version inserted, the row updated, the links derived again, in one transaction | `WritingServiceContract` on `InMemoryWritingServiceSuite` and `PostgresWritingServiceSuite` (6 cases each): creation whole, replacement with exactly one version and the links replaced, an old slug, strict refusal writes nothing (lenient writes), ten refusals each naming its problem and writing nothing, empty filter and reason rules |
+| stored filter | `CoverageStored.written` leaves out absent fields as master's `withoutNulls` did (arrays kept), so a put's `coverage_filter` equals master's jsonb | R6 replay row comparison |
+| operation | `put_article`: REST `PUT /api/articles/{slug}?strict`, MCP (the article as argument `body`), CLI `article put`, `research.write`; `PutControllers` parses the wire body and answers the article's full view (`Article.Shown`: row, backlinks, sources cited, formatting, coverage) and master's Markdown for MCP (`Article.Shown.markdown`); the wire body refuses an unknown key | `ArticlePutSuite` (server): `put messy` over the in-memory composition equals master's answer but for `uid` and `creator`, a second put versions the first, `put_article` equals master's Markdown but for the `_Created by_` line, the six REST refusals answer master's status and write nothing, the MCP refusal is an error, a reader and a reader of the research get 403 and nothing is written; `McpSuite`, `McpContractSuite` (the tool added) |
+
+Oracle: `ResearchOracleReplaySuite` "notYet R6" replays all 28 R6 steps (`articles.txt` 238–843 and 5387, `lint.txt`'s
+four puts, `exchange.txt`'s and `links.txt`'s five each) on Postgres: each restores master's checkpoint before the
+step, sends master's captured request (the MCP call with `article` renamed to `body`), compares the whole answer but
+for named fields, and then compares the research tables with master's checkpoint after the step: every article with
+every column (the written one without its uid, origin, creator and timestamps), every version, link, alias and
+critique reason. All 28 pass. The six REST refusals (693, 714, 741, 763, 784, 807) are `intended`: master's status,
+next's `Error{outcome, problems}` (migration.md §6 wire-Error line), nothing written, and the strict refusal's
+problem text is master's sentence byte for byte. Still `notYet`, each compared whole but for named fields:
+
+- every successful put (REST and the MCP `tool put_article (a culture)`): the article's `uid` is next's own (master's
+  is a name in the capture's identity map) and its `creator` is `manual` with the surface unrecorded where master
+  recorded `unattributed`/`rest` or `mcp` (migration.md §6, open for M9); the MCP answer differs only in its
+  `_Created by_` line for the same reason;
+- `put walls` (articles 238) also differs in `coverage.searches` (the R3 capture gap: master counted `harbour` in
+  `source_chunks`, which no checkpoint holds);
+- `tool put_article refused (an unknown key)` (835): master answered a JSON-RPC error; next answers an error too, but
+  the replay policy admits `intended` only for an italic refusal or a 4xx;
+- the MCP argument `body` (master: `article`) is a proposed migration.md §6 line (R6), as `put_source`'s.
+
+Ledger: 9 `same`, 12 `intended`, 406 `notYet`. New setting `histmersion.limits.coverage-reason-chars` (master's
+constant 500), listed in `SettingsContractSuite.added` and migration.md §6. `docs/user-guide/reference/cli.md` is
+generated and does not show `article put` yet (R17's CLI audit). The creator's wire conversion is duplicated from
+`LibraryControllers.wire` in `PutControllers`, because research-surface does not see library-surface; a shared one
+belongs in a part both see (`operations`), an architecture change for the coordinator.
+
+Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` and `architecture` `testOnly *`: 23 suites, 120 tests, 0 failed, 0 ignored; `util-settings-config`
+`testOnly *` passed. `server/testOnly *`: 49 suites, 595 tests, 0 failed, 1 ignored (`RealConverterDbSuite`),
+`ResearchOracleReplaySuite` 440 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or
+capture changed.
