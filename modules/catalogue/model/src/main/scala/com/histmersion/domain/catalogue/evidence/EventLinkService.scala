@@ -13,14 +13,18 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
 
 trait EventLinkService:
-  def links(id: Event.Id)(using Creator)(using
+  def links(id: Event.Id)(using
+      Creator
+  )(using
       Granted.CatalogueRead,
       Granted.CatalogueWrite
   ): Either[Problems, EventLinkService.Links]
   def candidates(id: Event.Id, rejected: EventLinkService.Rejected)(using
       Granted.CatalogueRead
   ): Either[Problems, Vector[Event.Candidate]]
-  def save(id: Event.Id, cs: Vector[Event.Candidate])(using Creator)(using
+  def save(id: Event.Id, cs: Vector[Event.Candidate])(using
+      Creator
+  )(using
       Granted.CatalogueWrite
   ): Either[Problems, Unit]
   def setStatus(id: Event.Id, citekey: Event.Citekey, status: Event.Candidate.Status)(using
@@ -98,7 +102,10 @@ object EventLinkService:
         namedCks = searchNames
           .flatMap(n =>
             sources
-              .naming(Passage.Source.Name.of(n), Passage.Source.Limit.of(EventMatcher.Weights.SourcesPerName.rawOf(weights.sourcesPerName)))
+              .naming(
+                Passage.Source.Name.of(n),
+                Passage.Source.Limit.of(EventMatcher.Weights.SourcesPerName.rawOf(weights.sourcesPerName))
+              )
               .toOption
               .toVector
               .flatten
@@ -155,7 +162,9 @@ object EventLinkService:
         .distinctBy(p => Event.Candidate.Passage.Start.rawOf(p.start))
         .sortBy(p => Event.Candidate.Passage.Start.rawOf(p.start))
 
-    def links(id: Event.Id)(using creator: Creator)(using
+    def links(id: Event.Id)(using
+        creator: Creator
+    )(using
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
@@ -171,7 +180,9 @@ object EventLinkService:
     ): Either[Problems, Vector[Event.Candidate]] =
       transactor.read(repository.candidates(id, rejected))
 
-    def save(id: Event.Id, cs: Vector[Event.Candidate])(using creator: Creator)(using
+    def save(id: Event.Id, cs: Vector[Event.Candidate])(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
       transactor.write(repository.saveCandidates(id, cs))
@@ -215,7 +226,9 @@ object EventLinkService:
         )
       )
 
-    def links(id: Event.Id)(using creator: Creator)(using
+    def links(id: Event.Id)(using
+        creator: Creator
+    )(using
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
@@ -242,13 +255,23 @@ object EventLinkService:
           Event.Label.rawOf(event.label) +: event.names.map(Event.Names.rawOf),
           weights.minNameChars
         )
-        val near = events.nearFindingsOf(id, EventLinkService.kmOf(weights), EventLinkService.yearsOf(weights), EventService.Limit.lifted(500))
+        val near = events.nearFindingsOf(
+          id,
+          EventLinkService.kmOf(weights),
+          EventLinkService.yearsOf(weights),
+          EventService.Limit.lifted(500)
+        )
         val namedCks = names.flatMap(n => naming(Passage.Source.Name.of(n))).distinct
         val named = namedCks
           .map(ck => ck -> passagesIn(ck, names))
           .filter(_._2.nonEmpty)
           .toMap
-        val cands = EventMatcher.candidates(id, near.map(f => EventMatcher.NearFinding(f.id, f.citekey, f.km, f.yearGap)), named, weights)
+        val cands = EventMatcher.candidates(
+          id,
+          near.map(f => EventMatcher.NearFinding(f.id, f.citekey, f.km, f.yearGap)),
+          named,
+          weights
+        )
         val _ = state.updateAndGet { s =>
           val kept = s.candidates.getOrElse(id, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
           val merged = cands.foldLeft(kept) { (acc, c) =>
@@ -312,7 +335,9 @@ object EventLinkService:
       val rows = stored(id).filter(c => rejected == Rejected.Listed || c.status != Event.Candidate.Status.Rejected)
       Right(ordered(rows))
 
-    def save(id: Event.Id, cs: Vector[Event.Candidate])(using creator: Creator)(using
+    def save(id: Event.Id, cs: Vector[Event.Candidate])(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
       val _ = state.updateAndGet { s =>
@@ -346,9 +371,9 @@ object EventLinkService:
         s.copy(candidates =
           s.candidates.updated(
             id,
-            s.candidates.getOrElse(id, Vector.empty).map(c =>
-              if c.citekey == citekey then c.copy(status = status) else c
-            )
+            s.candidates
+              .getOrElse(id, Vector.empty)
+              .map(c => if c.citekey == citekey then c.copy(status = status) else c)
           )
         )
       )

@@ -462,6 +462,19 @@ final class PostgresEventRepository(
         )
       ownRefs ++ attRefs
 
+  def nearFindingsPublic(
+      id: Event.Id,
+      km: EventService.Tolerance.Km,
+      years: EventService.Tolerance.Years,
+      limit: EventService.Limit
+  )(using ReadTx): Either[Problems, Vector[Event.FindingRef]] =
+    nearFindings(
+      id,
+      EventService.Tolerance.Km.rawOf(km),
+      EventService.Tolerance.Years.rawOf(years),
+      EventService.Limit.rawOf(limit)
+    )
+
   private def nearFindings(id: Event.Id, km: Double, years: Long, limit: Int)(using
       ReadTx
   ): Either[Problems, Vector[Event.FindingRef]] =

@@ -117,11 +117,11 @@ object Attestation:
       Vector(Finding, Event, EventDating, Place, Edge).map(wireOf).map(Raw.lifted)
 
     private[catalogue] def wireOf(targetType: TargetType): String = targetType match
-      case Finding    => "finding"
-      case Event      => "event"
+      case Finding     => "finding"
+      case Event       => "event"
       case EventDating => "event_dating"
-      case Place      => "place"
-      case Edge       => "edge"
+      case Place       => "place"
+      case Edge        => "edge"
 
   final case class Page(
       total: Page.Total,
@@ -178,6 +178,6 @@ object Attestation:
     case MissingSource(citekey: Event.Citekey)
 
     def outcome: Outcome = this match
-      case Missing(_)           => Outcome.NotFound
-      case UnknownTarget(_, _)  => Outcome.Usage
-      case MissingSource(_)     => Outcome.NotFound
+      case Missing(_)          => Outcome.NotFound
+      case UnknownTarget(_, _) => Outcome.Usage
+      case MissingSource(_)    => Outcome.NotFound

@@ -76,7 +76,9 @@ object EventMatcher:
 
   def searchNames(names: Vector[String], minChars: Weights.MinNameChars): Vector[String] =
     val generic =
-      (EventTaxonomy.known.map(Event.Kind.rawOf) ++ EventTaxonomy.known.map(kind => EventTaxonomy.Label.rawOf(EventTaxonomy.label(kind))))
+      (EventTaxonomy.known.map(Event.Kind.rawOf) ++ EventTaxonomy.known.map(kind =>
+        EventTaxonomy.Label.rawOf(EventTaxonomy.label(kind))
+      ))
         .map(_.toLowerCase(Locale.ROOT))
         .toSet
     names
@@ -91,7 +93,8 @@ object EventMatcher:
     private[catalogue] def rawOf(value: FindingWeight): Double = unwrap(value)
 
   def findingWeight(f: NearFinding, w: Weights): FindingWeight =
-    val space = if Weights.Km.rawOf(w.km) <= 0 then 0.0 else (1.0 - Event.FindingRef.Km.rawOf(f.km) / Weights.Km.rawOf(w.km)).max(0.0)
+    val space = if Weights.Km.rawOf(w.km) <= 0 then 0.0
+    else (1.0 - Event.FindingRef.Km.rawOf(f.km) / Weights.Km.rawOf(w.km)).max(0.0)
     val time =
       if Weights.Years.rawOf(w.years) <= 0 then (if Event.FindingRef.YearGap.rawOf(f.yearGap) == 0 then 1.0 else 0.0)
       else (1.0 - Event.FindingRef.YearGap.rawOf(f.yearGap).toDouble / Weights.Years.rawOf(w.years)).max(0.0)
@@ -106,15 +109,18 @@ object EventMatcher:
     val byCk = near.groupBy(_.citekey)
     (byCk.keySet ++ named.keySet).toVector
       .flatMap { ck =>
-        val fs = byCk.getOrElse(ck, Vector.empty).sortBy(f =>
-          (
-            Event.FindingRef.YearGap.rawOf(f.yearGap),
-            Event.FindingRef.Km.rawOf(f.km),
-            Event.FindingRef.Id.rawOf(f.id)
+        val fs = byCk
+          .getOrElse(ck, Vector.empty)
+          .sortBy(f =>
+            (
+              Event.FindingRef.YearGap.rawOf(f.yearGap),
+              Event.FindingRef.Km.rawOf(f.km),
+              Event.FindingRef.Id.rawOf(f.id)
+            )
           )
-        )
         val ps = named.getOrElse(ck, Vector.empty)
-        val fScore = (fs.map(f => FindingWeight.rawOf(findingWeight(f, w))).sum * Weights.Finding.rawOf(w.finding)).min(Weights.Finding.rawOf(w.finding))
+        val fScore = (fs.map(f => FindingWeight.rawOf(findingWeight(f, w))).sum * Weights.Finding.rawOf(w.finding))
+          .min(Weights.Finding.rawOf(w.finding))
         val nScore =
           if ps.isEmpty then 0.0 else Weights.Name.rawOf(w.name) * (1.0 + 0.1 * (ps.size - 1).min(4))
         val score = BigDecimal(fScore + nScore).setScale(3, BigDecimal.RoundingMode.HALF_UP).toDouble
@@ -153,7 +159,8 @@ object EventMatcher:
       .take(Weights.MaxCandidates.rawOf(w.maxCandidates).max(1))
 
   def attestationPassage(ps: Vector[Event.Candidate.Passage]): Option[Event.Candidate.Passage] =
-    ps.sortBy(p => (-Event.Candidate.Passage.Name.rawOf(p.name).length, Event.Candidate.Passage.Start.rawOf(p.start))).headOption
+    ps.sortBy(p => (-Event.Candidate.Passage.Name.rawOf(p.name).length, Event.Candidate.Passage.Start.rawOf(p.start)))
+      .headOption
 
   private def count(n: Long, singular: String): String =
     if n == 1 then s"$n $singular" else s"$n ${singular}s"

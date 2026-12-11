@@ -10,6 +10,8 @@ object Citekey extends Newtype[String, Citekey.Rule]:
 
   private val linkShape: Pattern = Pattern.compile("(?=.*(?:_|\\d{4}))[a-z][a-z0-9_]*")
 
+  private[library] def rawOf(citekey: Citekey): String = unwrap(citekey)
+
   extension (citekey: Citekey)
     private[library] def linkShaped: Boolean = linkShape.matcher(unwrap(citekey)).matches()
 

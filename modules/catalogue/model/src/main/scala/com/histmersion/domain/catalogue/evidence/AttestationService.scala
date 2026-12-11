@@ -25,7 +25,9 @@ trait AttestationService:
   )(using Granted.CatalogueRead): Either[Problems, Attestation.Page]
   def get(id: Attestation.Id)(using Granted.CatalogueRead): Either[Problems, Attestation]
   def add(att: Attestation.Add)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Attestation]
-  def patch(id: Attestation.Id, edit: Attestation.Patch)(using Creator)(using
+  def patch(id: Attestation.Id, edit: Attestation.Patch)(using
+      Creator
+  )(using
       Granted.CatalogueWrite
   ): Either[Problems, Attestation]
   def remove(id: Attestation.Id)(using Granted.CatalogueWrite): Either[Problems, Attestation]
@@ -90,7 +92,9 @@ object AttestationService:
         case None        => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
       }
 
-    def add(att: Attestation.Add)(using creator: Creator)(using
+    def add(att: Attestation.Add)(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       transactor.write {
@@ -132,7 +136,9 @@ object AttestationService:
         yield created
       }
 
-    def patch(id: Attestation.Id, edit: Attestation.Patch)(using creator: Creator)(using
+    def patch(id: Attestation.Id, edit: Attestation.Patch)(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       transactor.write {
@@ -208,11 +214,13 @@ object AttestationService:
     def get(id: Attestation.Id)(using grant: Granted.CatalogueRead): Either[Problems, Attestation] =
       find(id)
 
-    def add(att: Attestation.Add)(using creator: Creator)(using
+    def add(att: Attestation.Add)(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       sources(att.citekey) match
-        case None => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
+        case None            => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
         case Some(canonical) =>
           val rawTarget = Attestation.TargetId.rawOf(att.targetId)
           val targetId = att.targetType match
@@ -248,7 +256,9 @@ object AttestationService:
           }
           Right(after.attestations.last)
 
-    def patch(id: Attestation.Id, edit: Attestation.Patch)(using creator: Creator)(using
+    def patch(id: Attestation.Id, edit: Attestation.Patch)(using
+        creator: Creator
+    )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       find(id).map { found =>
@@ -265,9 +275,8 @@ object AttestationService:
           ctsUrn = edit.ctsUrn.orElse(found.ctsUrn),
           note = edit.note.orElse(found.note)
         )
-        val _ = state.updateAndGet(s =>
-          s.copy(attestations = s.attestations.map(a => if a.id == id then patched else a))
-        )
+        val _ =
+          state.updateAndGet(s => s.copy(attestations = s.attestations.map(a => if a.id == id then patched else a)))
         patched
       }
 
