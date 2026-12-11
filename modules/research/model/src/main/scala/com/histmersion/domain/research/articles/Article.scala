@@ -45,6 +45,8 @@ object Article:
     private def listItem: Regex = "([-*+]|\\d+[.)])\\s+.*".r
     private def fence: String = "```"
 
+    def joined(parts: Vector[Body]): Body = carry(parts.map(unwrap).mkString)
+
     extension (body: Body)
       def targets: Vector[Target] =
         link
@@ -60,25 +62,53 @@ object Article:
           case None             => body
           case Some((from, to)) => carry((lines.take(from) ++ lines.drop(to)).mkString("\n"))
 
-      def units: Vector[Body] =
+      def paragraphs: Vector[Paragraph] =
         val lines = unwrap(body).replace("\r\n", "\n").split("\n", -1).toVector
         val skipped = notUsed(lines).fold(Set.empty[Int])((from, to) => (from until to).toSet)
+        def paragraph(first: Int, last: Int, text: String): Paragraph =
+          Paragraph(first = Paragraph.Line.at(first), last = Paragraph.Line.at(last), text = carry(text))
         @tailrec
-        def loop(index: Int, fenced: Boolean, open: Vector[String], done: Vector[Body]): Vector[Body] =
-          def closed: Vector[Body] =
+        def loop(
+            index: Int,
+            fenced: Boolean,
+            first: Int,
+            open: Vector[String],
+            done: Vector[Paragraph]
+        ): Vector[Paragraph] =
+          def closed: Vector[Paragraph] =
             val text = open.mkString(" ").trim
-            if text.isEmpty then done else done :+ carry(text)
+            if text.isEmpty then done else done :+ paragraph(first = first, last = first + open.size - 1, text = text)
           if index >= lines.size then closed
           else
             val line = lines(index).trim
-            if skipped.contains(index) then loop(index + 1, fenced, Vector.empty, closed)
-            else if line.startsWith(fence) then loop(index + 1, !fenced, Vector.empty, closed)
-            else if fenced then loop(index + 1, fenced, open, done)
-            else if line.isEmpty || line.startsWith("#") then loop(index + 1, fenced, Vector.empty, closed)
-            else if line.startsWith("|") then loop(index + 1, fenced, Vector.empty, closed :+ carry(line))
-            else if listItem.matches(line) then loop(index + 1, fenced, Vector(line), closed)
-            else loop(index + 1, fenced, open :+ line, done)
-        loop(index = 0, fenced = false, open = Vector.empty, done = Vector.empty)
+            val next = index + 1
+            val none = Vector.empty[String]
+            val (fencing, start, kept, finished) =
+              if skipped.contains(index) then (fenced, next, none, closed)
+              else if line.startsWith(fence) then (!fenced, next, none, closed)
+              else if fenced then (fenced, next, open, done)
+              else if line.isEmpty || line.startsWith("#") then (fenced, next, none, closed)
+              else if line.startsWith("|") then
+                (fenced, next, none, closed :+ paragraph(first = index, last = index, text = line))
+              else if listItem.matches(line) then (fenced, index, Vector(line), closed)
+              else if open.isEmpty then (fenced, index, Vector(line), done)
+              else (fenced, first, open :+ line, done)
+            loop(index = next, fenced = fencing, first = start, open = kept, done = finished)
+        loop(index = 0, fenced = false, first = 0, open = Vector.empty, done = Vector.empty)
+
+      def citing(paragraph: Paragraph, citekeys: Vector[Citekey]): Option[Body] =
+        val text = unwrap(body)
+        val crlf = text.contains("\r\n")
+        val lines = text.replace("\r\n", "\n").split("\n", -1).toVector
+        val first = Paragraph.Line.index(paragraph.first)
+        val last = Paragraph.Line.index(paragraph.last).min(lines.size - 1)
+        (last to first by -1).find(index => lines(index).contains("]]")).map { index =>
+          val line = lines(index)
+          val at = line.lastIndexOf("]]") + 2
+          val added = citekeys.map(citekey => s" [[${unwrap(lift.carried(citekey))}]]").mkString
+          val joined = lines.updated(index, line.substring(0, at) + added + line.substring(at)).mkString("\n")
+          carry(if crlf then joined.replace("\n", "\r\n") else joined)
+        }
 
     private def normalised(raw: String): Option[Target] =
       val name = raw.takeWhile(_ != '|').takeWhile(_ != '#').trim.toLowerCase(Locale.ROOT)
@@ -96,6 +126,14 @@ object Article:
           val depth = level(lines(start))
           val end = lines.indexWhere(line => heading(line) && level(line) <= depth, start + 1)
           Some((start, if end < 0 then lines.size else end))
+
+  final case class Paragraph(first: Paragraph.Line, last: Paragraph.Line, text: Body) derives CanEqual
+
+  object Paragraph:
+    type Line = Line.T
+    object Line extends Newtype[Int, Pure]:
+      private[articles] def at(index: Int): Line = carry(index)
+      private[articles] def index(line: Line): Int = unwrap(line)
 
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]

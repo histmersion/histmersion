@@ -1,22 +1,13 @@
 package com.histmersion
 package domain.research.articles
 
-import domain.catalogue.places.{CatalogueState, PlaceScopeService}
-import domain.kernel.creator.Creator
-import domain.kernel.entity.Id
-import domain.library.LibraryState
-import domain.library.citations.{Articles, CitationService, Cited, Edge}
-import domain.library.search.{Search, SearchService}
-import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
-import util.identity.{Ids, Origin}
+import domain.library.citations.Edge
+import domain.library.search.Search
+import domain.library.sources.Source
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-
-import java.time.{Clock, Instant, ZoneOffset}
-import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 abstract class CoverageServiceContract extends FunSuite:
   import CoverageWorld.*
@@ -25,64 +16,8 @@ abstract class CoverageServiceContract extends FunSuite:
       use: CoverageService => A
   ): A
 
-  private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
-
-  private def edge(link: Cited.Graph.Link): Edge =
-    Edge(from = link.from, to = link.to, kind = link.kind, creator = Creator.Unknown(job = None), created = None)
-
-  private def library: LibraryState = LibraryState(
-    sources = sources.map(source => source.citekey -> source).toMap,
-    renamed = Map.empty,
-    bodies = Map.empty,
-    scans = Map.empty,
-    edges = Vector(challenges, refutes, superseded, references).map(edge),
-    unresolved = Vector.empty,
-    findings = Vector.empty
-  )
-
   protected def site(articles: ArticleService, most: Search.Selection.Most): CoverageService.Site =
-    val state = AtomicReference(library)
-    val sourced = SourceService.InMemory(
-      state,
-      SourceService.Site(
-        clock = clock,
-        passages = Passages.Limits(
-          shown = Passages.Count(10),
-          maxShown = Passages.Count(50),
-          context = Body.Length(600),
-          maxContext = Body.Length(3000),
-          maxMatches = Passages.Count(10000),
-          time = Passages.Millis(2000L)
-        ),
-        fullText = Body.Length(60000),
-        chunk = Body.Length(4000),
-        mentions = ArticleMentions.none,
-        ids = Ids(clock, Random(3)),
-        origin = Id.v7[Origin](clock.instant(), Id.Random(high = 9L, low = 9L))
-      )
-    )
-    CoverageService.Site(
-      articles = articles,
-      sources = sourced,
-      search = SearchService.InMemory(
-        state = state,
-        placed = AtomicReference(Vector.empty),
-        site = SearchService.Site(
-          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
-          snippet = Search.SnippetWords(30)
-        )
-      ),
-      citations = CitationService.InMemory(
-        state,
-        CitationService.Site(
-          sources = sourced,
-          articles = Articles.none,
-          depth = Cited.Graph.Depth(2),
-          deepest = Cited.Graph.Depth(4)
-        )
-      ),
-      most = most
-    )
+    coverageSite(articles, most, renamed = Map.empty)
 
   private def research: ResearchState =
     ResearchState(

@@ -1,18 +1,22 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.catalogue.places.{CatalogueState, PlaceScopeService}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.time.Year
-import domain.library.Citekey
-import domain.library.citations.{Cited, Edge}
-import domain.library.sources.Source
+import domain.library.{Citekey, LibraryState}
+import domain.library.citations.{Articles, CitationService, Cited, Edge}
+import domain.library.search.{Search, SearchService}
+import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import kernel.Newtype
-import util.identity.{Origin, Record}
+import util.identity.{Ids, Origin, Record}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.{Instant, LocalDate}
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import java.util.Random
+import java.util.concurrent.atomic.AtomicReference
 
 object CoverageWorld:
   private object Moment extends Newtype[Instant, Pure]:
@@ -115,6 +119,73 @@ object CoverageWorld:
   def refutes: Cited.Graph.Link = link(from = gamma, kind = Edge.Kind.Refutes, to = beta)
   def superseded: Cited.Graph.Link = link(from = gamma, kind = Edge.Kind.SupersededBy, to = alpha)
   def references: Cited.Graph.Link = link(from = eps, kind = Edge.Kind.References, to = alpha)
+
+  private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
+
+  private def edge(link: Cited.Graph.Link): Edge =
+    Edge(from = link.from, to = link.to, kind = link.kind, creator = Creator.Unknown(job = None), created = None)
+
+  private def library(renamed: Map[Citekey, Citekey]): LibraryState = LibraryState(
+    sources = sources.map(source => source.citekey -> source).toMap,
+    renamed = renamed,
+    bodies = Map.empty,
+    scans = Map.empty,
+    edges = Vector(challenges, refutes, superseded, references).map(edge),
+    unresolved = Vector.empty,
+    findings = Vector.empty
+  )
+
+  def coverageSite(
+      articles: ArticleService,
+      most: Search.Selection.Most,
+      renamed: Map[Citekey, Citekey]
+  ): CoverageService.Site =
+    val state = AtomicReference(library(renamed))
+    val sourced = SourceService.InMemory(
+      state,
+      SourceService.Site(
+        clock = clock,
+        passages = Passages.Limits(
+          shown = Passages.Count(10),
+          maxShown = Passages.Count(50),
+          context = Body.Length(600),
+          maxContext = Body.Length(3000),
+          maxMatches = Passages.Count(10000),
+          time = Passages.Millis(2000L)
+        ),
+        fullText = Body.Length(60000),
+        chunk = Body.Length(4000),
+        mentions = ArticleMentions.none,
+        ids = Ids(clock, Random(3)),
+        origin = Id.v7[Origin](clock.instant(), Id.Random(high = 9L, low = 9L))
+      )
+    )
+    CoverageService.Site(
+      articles = articles,
+      sources = sourced,
+      search = SearchService.InMemory(
+        state = state,
+        placed = AtomicReference(Vector.empty),
+        site = SearchService.Site(
+          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          snippet = Search.SnippetWords(30)
+        )
+      ),
+      citations = CitationService.InMemory(
+        state,
+        CitationService.Site(
+          sources = sourced,
+          articles = Articles.none,
+          depth = Cited.Graph.Depth(2),
+          deepest = Cited.Graph.Depth(4)
+        )
+      ),
+      most = most
+    )
+
+  def critiqueSite(articles: ArticleService, renamed: Map[Citekey, Citekey]): CritiqueService.Site =
+    val site = coverageSite(articles, Search.Selection.Most(1000), renamed)
+    CritiqueService.Site(articles = site.articles, sources = site.sources, citations = site.citations)
 
   def filter: Article.Filter = Article.Filter(
     query = None,
