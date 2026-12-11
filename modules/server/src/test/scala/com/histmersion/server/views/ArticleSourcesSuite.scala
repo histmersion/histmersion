@@ -176,6 +176,14 @@ final class ArticleSourcesSuite extends FunSuite:
       val neighbors = send(Method.GET, "/api/neighbors/zralpha1990_walls", "")
       assert(neighbors.contains("\"target\" : \"article\""), neighbors)
       assert(neighbors.contains("\"title\" : \"The walls of Zrtown\""), neighbors)
+      val noted = send(
+        Method.PUT,
+        "/api/sources/zrnoted2020_links",
+        """{"title":"Linked notes","notes":"See [[zr_walls]] and [[zr_absent]]."}"""
+      )
+      assert(noted.startsWith("200 "), noted)
+      assert(noted.contains("[[zr_absent]] names no source and no article"), noted)
+      assert(!noted.contains("[[zr_walls]] names no source"), noted)
     }
 
   test("the source articles and resolve operations require research.read"):
