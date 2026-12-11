@@ -46,8 +46,9 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import domain.library.citations.CitationService
+import domain.library.citations.{Articles, CitationService}
 import domain.library.findings.FindingService
+import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Originals, Upload}
 import domain.library.notes.SourceNote
@@ -142,6 +143,7 @@ final class Composition(
     val uploadLimit: Upload.Size,
     val findings: FindingService,
     val citations: CitationService,
+    val sourceArticles: Articles,
     val sourceNotes: SourceNote.Format,
     val doiResolver: Source.Doi.Resolver,
     val reloading: Reloading^,
@@ -307,6 +309,7 @@ final class Composition(
     new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits)
   lazy val gazetteerHandlers: GazetteerHandlers =
     new GazetteerHandlers(gazetteerControllers, authorizer)
+  lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
   lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)

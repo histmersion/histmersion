@@ -1,4 +1,5 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 object LibraryWrittenSteps:
   final case class Request(method: String, path: String, body: String)
@@ -23,6 +24,8 @@ object LibraryWrittenSteps:
           body = """{"title":"x","edges":[{"dst":"zqbeta2001_cove","kind":"references","src":"zqgamma1975_kings"}]}"""
         )
       )
+    case "put refused: strict, a formatting error" =>
+      Some(put(path = "/api/sources/zqx2000_x?strict=true", body = """{"title":"x","notes":"<div> never closed"}"""))
     case _ => None
 
   private def quoted(text: String): String =

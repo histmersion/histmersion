@@ -68,6 +68,8 @@ object OpenApiContractSuite:
       "/api/reading/opened",
       "/api/reading/unread",
       "/api/sources/{citekey}/passages",
+      "/api/sources/{citekey}/lint",
+      "/api/sources/{citekey}/lint/fix",
       "/api/citekeys",
       "/api/source-aliases",
       "/api/neighbors/{citekey}",
@@ -109,7 +111,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      query ++ periods ++ places ++ placeWrites ++
+      formatting ++ query ++ periods ++ places ++ placeWrites ++
       Vector(
         "/api/article-slugs: only next serves it",
         "/api/data/credits: only next serves it",
@@ -119,7 +121,7 @@ object OpenApiContractSuite:
   def query: Vector[String] = Vector(
     retitled(master = "QueryRequest", next = "Asked"),
     retitled(master = "QueryResult", next = "Query"),
-    "schema SchemaColumn (next: Field2).title: master SchemaColumn, next Field",
+    "schema SchemaColumn (next: Field3).title: master SchemaColumn, next Field",
     retitled(master = "SchemaTable", next = "Table"),
     retitled(master = "SchemaTables", next = "Tables")
   )
@@ -475,4 +477,9 @@ object OpenApiContractSuite:
   def problemData: Vector[String] = Vector(
     "schema Problem.required: only master lists data",
     "schema Problem.properties: only master has data = {}"
+  )
+
+  def formatting: Vector[String] = Vector(
+    "/api/sources/{citekey}/lint: only next serves it",
+    "/api/sources/{citekey}/lint/fix: only next serves it"
   )

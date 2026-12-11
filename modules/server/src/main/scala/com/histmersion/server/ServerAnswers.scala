@@ -10,6 +10,7 @@ import domain.kernel.time.Period
 import domain.library.LibraryControllers
 import domain.library.acquisition.Worklist
 import domain.library.citations.Edge
+import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
@@ -50,18 +51,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case problem: Worklist.Problem                 => ServerAnswers.worklist(problem)
-    case owner: Personal.Problem                   => ServerAnswers.owner(owner)
-    case target: Target.Problem                    => ServerAnswers.target(target)
-    case missing: Bookmark.Problem                 => ServerAnswers.bookmark(missing)
-    case note: Note.Problem                        => ServerAnswers.note(note)
-    case mark: ReadMark.Problem                    => ServerAnswers.reading(mark)
-    case period: Period.Problem                    => ServerAnswers.period(period)
-    case problem: HistoricalPeriod.Problem         => ServerAnswers.cataloguePeriod(problem)
-    case place: Place.Problem                      => ServerAnswers.cataloguePlace(place)
-    case gazetteer: GazetteerService.Problem       => GazetteerAnswers.wire(gazetteer)
-    case loader: GazetteerLoader.Problem           => GazetteerAnswers.wire(loader)
-    case source: Source.Problem                    => ServerAnswers.source(source)
+    case problem: Worklist.Problem           => ServerAnswers.worklist(problem)
+    case owner: Personal.Problem             => ServerAnswers.owner(owner)
+    case target: Target.Problem              => ServerAnswers.target(target)
+    case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)
+    case note: Note.Problem                  => ServerAnswers.note(note)
+    case mark: ReadMark.Problem              => ServerAnswers.reading(mark)
+    case period: Period.Problem              => ServerAnswers.period(period)
+    case problem: HistoricalPeriod.Problem   => ServerAnswers.cataloguePeriod(problem)
+    case place: Place.Problem                => ServerAnswers.cataloguePlace(place)
+    case gazetteer: GazetteerService.Problem => GazetteerAnswers.wire(gazetteer)
+    case loader: GazetteerLoader.Problem     => GazetteerAnswers.wire(loader)
+    case source: Source.Problem              => ServerAnswers.source(source)
+    case refused: Format.Refused             =>
+      ServerAnswers.entry(
+        WireProblem.Group("formatting"),
+        WireProblem.Case("Strict"),
+        WireProblem.Text.lift.carried(FormatWording.refused(refused))
+      )
     case noted: SourceNote.Problem                 => ServerAnswers.note(noted)
     case patched: Patch.Problem                    => ServerAnswers.patched(patched)
     case linked: Edge.Problem                      => ServerAnswers.edge(linked)

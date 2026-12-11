@@ -1,16 +1,20 @@
-package com.histmersion.api.library.sources
+package com.histmersion
+package api.library.sources
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.creator.Creation
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.Citekey
-import com.histmersion.api.library.findings.Finding
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.WireConfig.given
+import api.kernel.creator.Creation
+import api.kernel.time.Year
+import api.library.Citekey
+import api.library.findings.Finding
+import api.library.formatting.FormatIssue
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Instant, LocalDate}
 import java.util.UUID
 
@@ -27,7 +31,9 @@ object Source:
     @named("retracted") case Retracted
     @named("unassessed") case Unassessed
 
-  final case class Shown(source: Detail, findings: Vector[Finding]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Shown(source: Detail, findings: Vector[Finding], formatting: Vector[FormatIssue])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   final case class Detail(
       citekey: Citekey,
@@ -54,13 +60,16 @@ object Source:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
-  export com.histmersion.api.library.sources.{Delete, Deletion, Import, Imported, Patch, Put, Rename, Renamed}
+  export api.library.sources.{Delete, Deletion, Import, Imported, Patch, Put, Rename, Renamed}
 
   type Count = Count.T
   object Count extends Newtype[Int, Pure]
 
   type CalibreId = CalibreId.T
   object CalibreId extends Newtype[String, Pure]
+
+  type Strict = Strict.T
+  object Strict extends Newtype[Boolean, Pure]
 
   type WithBody = WithBody.T
   object WithBody extends Newtype[Boolean, Pure]

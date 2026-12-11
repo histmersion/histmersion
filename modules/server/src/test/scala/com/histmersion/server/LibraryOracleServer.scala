@@ -69,6 +69,7 @@ object LibraryOracleServer:
           sources = sources,
           findings = findings,
           citations = citations,
+          sourceArticles = Articles.Known(Map(Edge.Name("zq_article") -> Articles.Title("Zq walls"))),
           query = QueryService(reader, TestComposition.clock),
           search = SearchService(
             transactor = database.transactor,

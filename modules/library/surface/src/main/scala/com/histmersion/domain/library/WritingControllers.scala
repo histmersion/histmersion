@@ -1,53 +1,66 @@
-package com.histmersion.domain.library
+package com.histmersion
+package domain.library
 
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.citations.{Edge as WireEdge, Resolved as WireResolved}
-import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.sources.Source as WireSource
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
-import com.histmersion.kernel.{Newtype, Refusal}
-import com.histmersion.domain.library.ingest.Originals
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.time.Year as WireYear
+import api.library.Citekey as WireCitekey
+import api.library.citations.{Edge as WireEdge, Resolved as WireResolved}
+import api.library.findings.Finding as WireFinding
+import api.library.sources.Source as WireSource
+import domain.kernel.creator.Creator
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import domain.library.formatting.FormatControllers
+import domain.library.ingest.Originals
+import domain.library.notes.SourceNote
+import domain.library.sources.{Body, Deletion, Import, Patch, Put, Rename, Source, SourceService}
+import kernel.{Newtype, Refusal}
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.caps.SharedCapability
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class WritingControllers(
     sources: SourceService,
     reads: LibraryControllers,
     notes: SourceNote.Format,
+    formatting: FormatControllers,
     originals: Originals = Originals.none
 ) extends SharedCapability:
   import WritingControllers.*
 
-  def put(citekey: WireCitekey, asked: WireSource.Put)(using
-      Granted.LibraryWrite
+  def put(citekey: WireCitekey, asked: WireSource.Put, strict: WireSource.Strict = WireSource.Strict(literal = false))(
+      using Granted.LibraryWrite
   ): Either[Problems, WireSource.Shown] =
     for
       key <- parsed(citekey)
       put <- domain(asked)
+      _ <- formatting.gate(put.summary, put.notes, strict)
       written <- sources.put(key, put, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
-    yield shown
+      issues <- formatting.shown(written)
+    yield WireSource.Shown(shown.source, shown.findings, issues)
 
-  def patch(citekey: WireCitekey, asked: WireSource.Patch)(using
+  def patch(
+      citekey: WireCitekey,
+      asked: WireSource.Patch,
+      strict: WireSource.Strict = WireSource.Strict(literal = false)
+  )(using
       Granted.LibraryWrite
   ): Either[Problems, WireSource.Shown] =
     for
       key <- parsed(citekey)
       patch <- domain(asked)
+      _ <- formatting.gate(patch.summary, patch.notes, strict)
       written <- sources.patch(key, patch, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
-    yield shown
+      issues <- formatting.shown(written)
+    yield WireSource.Shown(shown.source, shown.findings, issues)
 
   def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
     sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))

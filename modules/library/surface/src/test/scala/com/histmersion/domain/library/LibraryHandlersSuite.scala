@@ -1,41 +1,36 @@
-package com.histmersion.domain.library
+package com.histmersion
+package domain.library
 
-import com.histmersion.api.kernel.creator.Creation
-import com.histmersion.api.kernel.operation.Requires
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.library.{Citekey as WireCitekey, LibraryOperations}
-import com.histmersion.api.library.citations.{
-  Edge as WireEdge,
-  Graph as WireGraph,
-  Neighbor as WireNeighbor,
-  Resolved as WireResolved
-}
-import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.api.library.sources.{
-  Alias as WireAlias,
-  Passages as WirePassages,
-  Source as WireSource,
-  View as WireView
-}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.citations.{Articles, CitationService, Cited, Edge}
-import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
-import com.histmersion.kernel.Newtype
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.{Ids, Origin, Record}
+import api.kernel.creator.Creation
+import api.kernel.operation.Requires
+import api.kernel.time.Year as WireYear
+import api.library.{Citekey as WireCitekey, LibraryOperations}
+import api.library.citations.{Edge as WireEdge, Graph as WireGraph, Neighbor as WireNeighbor, Resolved as WireResolved}
+import api.library.findings.Finding as WireFinding
+import api.library.formatting.FormatReport
+import api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource, View as WireView}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Outcome, Problems}
+import domain.kernel.time.Year
+import domain.library.citations.{Articles, CitationService, Cited, Edge}
+import domain.library.findings.FindingService
+import domain.library.formatting.{FormatControllers, MarkdownParser}
+import domain.library.notes.SourceNote
+import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.identity.{Ids, Origin, Record}
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class LibraryHandlersSuite extends FunSuite:
   import LibraryHandlersSuite.*
@@ -88,6 +83,20 @@ final class LibraryHandlersSuite extends FunSuite:
       edges = None
     )
 
+  test("format reports need library.read; a reader cannot repair"):
+    val key = WireCitekey("zqalpha1990_tell")
+    val report = handlers(readers).answer(LibraryOperations.LintSource, key, Principal.Local)
+    assertEquals(report.map(_.subject), Right(FormatReport.Subject("zqalpha1990_tell")))
+    assertEquals(report.map(_.issues), Right(Vector.empty))
+    assertEquals(
+      outcome(handlers(readers).answer(LibraryOperations.FixSourceFormat, key, Principal.Local)),
+      Some(Outcome.Refused)
+    )
+    assertEquals(
+      outcome(handlers(nobody).answer(LibraryOperations.LintSource, key, Principal.Anonymous)),
+      Some(Outcome.Refused)
+    )
+
   test("a put's edges are trimmed, a blank src is none, a former citekey leads to its source; another src is refused"):
     val citekey = WireCitekey("zqauthor2019_roads")
     def edged(src: Option[WireCitekey]): WireSource.Put =
@@ -99,12 +108,20 @@ final class LibraryHandlersSuite extends FunSuite:
     val answered = handlers(writers)
     assertEquals(
       outcome(
-        answered.answer(LibraryOperations.PutSource, (citekey, edged(Some(WireCitekey("zqx_other")))), Principal.Local)
+        answered.answer(
+          LibraryOperations.PutSource,
+          (citekey, edged(Some(WireCitekey("zqx_other"))), WireSource.Strict(literal = false)),
+          Principal.Local
+        )
       ),
       Some(Outcome.Usage)
     )
     val written =
-      answered.answer(LibraryOperations.PutSource, (citekey, edged(Some(WireCitekey(" ")))), Principal.Local)
+      answered.answer(
+        LibraryOperations.PutSource,
+        (citekey, edged(Some(WireCitekey(" "))), WireSource.Strict(literal = false)),
+        Principal.Local
+      )
     assertEquals(written.map(_.source.citekey), Right(citekey))
     assertEquals(
       answered
@@ -281,10 +298,17 @@ final class LibraryHandlersSuite extends FunSuite:
     val asked = put(WireSource.Title("Tin roads of Zqland"), (Some(WireYear(-1450L)), Some(WireYear(-1200L))))
     val citekey = WireCitekey("zqauthor2019_roads")
     assertEquals(
-      outcome(handlers(readers).answer(LibraryOperations.PutSource, (citekey, asked), Principal.Local)),
+      outcome(
+        handlers(readers)
+          .answer(LibraryOperations.PutSource, (citekey, asked, WireSource.Strict(literal = false)), Principal.Local)
+      ),
       Some(Outcome.Refused)
     )
-    val written = handlers(writers).answer(LibraryOperations.PutSource, (citekey, asked), Principal.Local)
+    val written = handlers(writers).answer(
+      LibraryOperations.PutSource,
+      (citekey, asked, WireSource.Strict(literal = false)),
+      Principal.Local
+    )
     assertEquals(written.map(_.source.title), Right(WireSource.Title("Tin roads of Zqland")))
     assertEquals(written.map(_.source.status), Right(WireSource.Status.Unassessed))
     assertEquals(written.map(_.source.periodStart), Right(Some(WireYear(-1450L))))
@@ -308,7 +332,11 @@ final class LibraryHandlersSuite extends FunSuite:
     def answered(citekey: WireCitekey, period: (Option[WireYear], Option[WireYear])) =
       outcome(
         handlers(writers)
-          .answer(LibraryOperations.PutSource, (citekey, put(WireSource.Title("x"), period)), Principal.Local)
+          .answer(
+            LibraryOperations.PutSource,
+            (citekey, put(WireSource.Title("x"), period), WireSource.Strict(literal = false)),
+            Principal.Local
+          )
       )
     assertEquals(answered(WireCitekey("zqx2000_x"), (Some(WireYear(-1200L)), None)), Some(Outcome.Usage))
     assertEquals(
@@ -320,7 +348,11 @@ final class LibraryHandlersSuite extends FunSuite:
 
   test("a patch by a former citekey changes the named parts; a stale ifUpdatedAt is a conflict"):
     def patched(edit: WireSource.Patch) =
-      handlers(writers).answer(LibraryOperations.PatchSource, (WireCitekey("zqalpha1989_tell"), edit), Principal.Local)
+      handlers(writers).answer(
+        LibraryOperations.PatchSource,
+        (WireCitekey("zqalpha1989_tell"), edit, WireSource.Strict(literal = false)),
+        Principal.Local
+      )
     val tags = WireSource.Patch(
       metadata = Some(
         WireSource.Patch.Metadata(
@@ -357,7 +389,8 @@ final class LibraryHandlersSuite extends FunSuite:
           LibraryOperations.PatchSource,
           (
             WireCitekey("zqalpha1990_tell"),
-            tags.modify(_.ifUpdatedAt).setTo(Some(WireSource.At.lift.carried(Moment.at("2026-11-01T00:00:00Z"))))
+            tags.modify(_.ifUpdatedAt).setTo(Some(WireSource.At.lift.carried(Moment.at("2026-11-01T00:00:00Z")))),
+            WireSource.Strict(literal = false)
           ),
           Principal.Local
         )
@@ -383,7 +416,8 @@ final class LibraryHandlersSuite extends FunSuite:
             findings = None,
             edges = None,
             ifUpdatedAt = None
-          )
+          ),
+          WireSource.Strict(literal = false)
         ),
         Principal.Local
       )
@@ -451,6 +485,7 @@ final class LibraryHandlersSuite extends FunSuite:
         origin = origin
       )
     )
+    val formatting = FormatControllers(sources, Articles.none, MarkdownParser.tables)
     val reads = LibraryControllers(
       sources = sources,
       findings = FindingService.InMemory(state, sources),
@@ -465,7 +500,7 @@ final class LibraryHandlersSuite extends FunSuite:
       ),
       notes = Listing
     )
-    LibraryHandlers(reads, WritingControllers(sources, reads, Listing), Authorizer(policy))
+    LibraryHandlers(reads, WritingControllers(sources, reads, Listing, formatting), formatting, Authorizer(policy))
 
   private def outcome(answer: Either[Problems, ?]): Option[Outcome] = answer.left.toOption.map(_.head.outcome)
 

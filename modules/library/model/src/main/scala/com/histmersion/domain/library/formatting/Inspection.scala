@@ -1,9 +1,12 @@
-package com.histmersion.domain.library.formatting
+package com.histmersion
+package domain.library.formatting
 
-import com.histmersion.domain.library.formatting.Format.*
-import java.util.Locale
+import domain.library.formatting.Format.*
+
 import java.lang.StringBuilder as JavaStringBuilder
+import java.util.Locale
 import java.util.regex.Pattern
+
 import scala.annotation.tailrec
 import scala.collection.Searching.{Found, InsertionPoint}
 import scala.collection.mutable.{ArrayBuffer, BitSet, Map as MutableMap, Set as MutableSet}
@@ -16,6 +19,18 @@ private[formatting] object Inspection:
   private def delimiter: Regex = """^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$""".r
   private def url: Regex = """https?://[^\s<>()\[\]"'`]+""".r
   private def citekey: Regex = """(?<![\w/\[#.\-@])([a-z][a-z-]*\d{4}[a-z]?(?:_[a-z0-9]+)+)(?![\w\]-])""".r
+  def lookups(texts: Vector[Text]): Set[Text] =
+    texts.flatMap { text =>
+      val whole = text.value
+      val linked = wiki
+        .findAllMatchIn(whole)
+        .flatMap(found =>
+          val name = captured(found, 2).takeWhile(_ != '|').takeWhile(_ != '#').trim.toLowerCase(Locale.ROOT)
+          Option.when(slug.matches(name))(Text.of(name))
+        )
+      linked.toVector ++ citekey.findAllMatchIn(whole).map(found => Text.of(captured(found, 1))).toVector
+    }.toSet
+
   private def metadata: Set[String] =
     Set(
       "title",

@@ -12,6 +12,19 @@ the configured timeout, row cap and cell cap. `GET /api/schema/tables` lists the
 relations that its dedicated role may read. Personal tables and the write log are
 excluded. Query access is refused if the dedicated role cannot be provisioned or reached.
 
+On `next`, `GET /api/sources/{citekey}/lint` requires `library.read` and reports
+formatting issues in the source's summary and notes. `POST /api/sources/{citekey}/lint/fix`
+requires `library.write`, applies safe repairs, and returns the remaining issues and
+the repairs made. Both accept former citekeys. The report contains `subject`,
+`issues`, `fixed` and `text`; each issue names its rule, severity, field, line,
+column, excerpt, message and optional fix.
+
+Source PUT and PATCH accept `strict=true` (default `false`). A strict write refuses
+formatting errors in supplied summary and notes before writing any field; warnings
+are accepted, and the stored scan is excluded. Successful PUT and PATCH answers
+include `formatting` issues. Source GET answers carry an empty `formatting` vector;
+use the lint endpoint for a fresh report.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

@@ -1,13 +1,16 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.library.oracle.LibraryOracle
+import util.database.{Database, Instance, TestDatabase}
+import util.database.Sql.rows
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.database.Sql.rows
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
+
+import scala.concurrent.duration.Duration
 
 final class LibraryImportReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -49,8 +52,8 @@ final class LibraryImportReplaySuite extends FunSuite:
       LibraryWrittenReplay.Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text")
     case "GET the imported note" =>
       LibraryWrittenReplay.Expected.Without(
-        Set("formatting", "illustration", "creator", "uid"),
-        "formatting is the checks' (W4), illustration media's (M7), the creator M9's attribution; a finding's uid " +
+        Set("illustration", "creator", "uid"),
+        "illustration is media's (M7), the creator M9's attribution; a finding's uid " +
           "is next's own record"
       )
     case _ => LibraryWrittenReplay.Expected.Same

@@ -1,12 +1,16 @@
-package com.histmersion.api.library
+package com.histmersion
+package api.library
+
+import api.kernel.Markdown
+import api.kernel.time.Year
+import api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
+import api.library.findings.Finding
+import api.library.formatting.FormatMarkdown
+import api.library.sources.{Alias, Passages, Source, View}
+import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
-import com.histmersion.api.library.findings.Finding
-import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
-import com.histmersion.kernel.boundary.text.Show.shown
+
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
@@ -29,6 +33,8 @@ object LibraryMarkdown:
     case LibraryOperations.RenameSource       => Markdown.lines(Vector(renamed(answer)))
     case LibraryOperations.DeleteSource       => Markdown.lines(Vector(deleted(answer)))
     case LibraryOperations.ImportSource       => Markdown.lines(imported(answer))
+    case LibraryOperations.LintSource         => FormatMarkdown.report(answer)
+    case LibraryOperations.FixSourceFormat    => FormatMarkdown.report(answer)
 
   private def deleted(done: Source.Deletion): String =
     val applied = done.applied == Source.Deletion.Applied(literal = true)
@@ -191,7 +197,9 @@ object LibraryMarkdown:
     val findings =
       if shown.findings.isEmpty then ""
       else s"\n\n## Findings (${shown.findings.size.toString})\n${shown.findings.map(finding).mkString("\n")}"
-    header + topics + regions + tags + doi + provenance + uid + created + summary + notes + findings
+    header + topics + regions + tags + doi + provenance + uid + created + summary + notes + findings + FormatMarkdown
+      .notice(shown.formatting)
+      .shown
 
   private def finding(found: Finding): String =
     claimed(found, Vector(found.creator.line(found.createdAt.map(_.shown))))

@@ -1,21 +1,24 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import api.library.checks.Check as WireCheck
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.library.checks.{CheckControllers, CheckService, PostgresCheckRepository}
+import domain.library.formatting.MarkdownParser
+import domain.library.oracle.LibraryOracle
+import util.database.{Database, Instance, TestDatabase}
+import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.library.checks.Check as WireCheck
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.library.checks.{CheckControllers, CheckService, PostgresCheckRepository}
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.formatting.MarkdownParser
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.database.Sql.{rows, written}
-import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
+
+import scala.concurrent.duration.Duration
 
 final class LibraryLintReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -215,7 +218,7 @@ final class LibraryLintReplaySuite extends FunSuite:
       }
     }
 
-  private def dropped: Set[String] = Set("formatting", "illustration", "creator", "uid")
+  private def dropped: Set[String] = Set("illustration", "creator", "uid")
 
   private def unchunked: String = Vector("zxi2009", "stale").mkString("_")
 

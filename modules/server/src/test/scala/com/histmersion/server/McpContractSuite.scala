@@ -234,13 +234,11 @@ object McpContractSuite:
     "put_source: source required only on master" -> body,
     "put_source: argument body only on next" -> body,
     "put_source: body required only on next" -> body,
-    "put_source: argument strict only on master" -> strict,
     "put_source: argument createdBy only on master" -> attribution,
     "patch_source: argument patch only on master" -> body,
     "patch_source: patch required only on master" -> body,
     "patch_source: argument body only on next" -> body,
     "patch_source: body required only on next" -> body,
-    "patch_source: argument strict only on master" -> strict,
     "patch_source: argument createdBy only on master" -> attribution,
     "rename_source: only next offers it" ->
       ("master's tool took citekey, newCitekey and createdBy; the snapshot holds the tools ported in M1-M3 only, and " +
@@ -323,8 +321,6 @@ object McpContractSuite:
   private def body: String =
     "the registry carries an operation's JSON body as the argument body (M1's MCP projection); master named it " +
       "source or patch: an agent's call changes (migration.md §6)"
-
-  private def strict: String = "the strict formatting gate arrives with the formatting rules (M4 W4)"
 
   private def attribution: String = "an agent's attribution arrives with automation's runs (M9)"
 

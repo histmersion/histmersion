@@ -4,9 +4,10 @@ package cli.rendering
 import api.data.credits.CreditOperations
 import api.data.storage.StorageOperations
 import api.kernel.Markdown
-import api.kernel.operation.Command
+import api.kernel.operation.{Asked, Command}
 import api.library.LibraryOperations
 import api.library.search.SearchOperations
+import api.library.sources.Source
 import api.personal.PersonalOperations
 import api.settings.SettingsOperations
 import api.settings.instance.InstanceOperations
@@ -23,6 +24,38 @@ final class CatalogueRenderingSuite extends FunSuite:
     Invocation(command = command, captures = Vector.empty, query = Vector.empty, body = None)
 
   private def shown(markdown: Option[Markdown]): Option[String] = markdown.map(_.spelled)
+
+  test("source formatting commands render reports through the discovered operations"):
+    val commands = Vector(
+      LibraryOperations.command(LibraryOperations.LintSource),
+      LibraryOperations.command(LibraryOperations.FixSourceFormat)
+    )
+    assertEquals(
+      commands.map(_.words.map(_.spelled)),
+      Vector(Vector("lint", "source"), Vector("fix", "source", "format"))
+    )
+    val report = """{"subject":"zqformat2026_notes","issues":[],"fixed":[],"text":null}"""
+    commands.foreach { command =>
+      val asked = Invocation(command, Vector("zqformat2026_notes"), Vector.empty, None)
+      assertEquals(
+        shown(rendering.markdown(asked, 200, report)),
+        Some("### zqformat2026_notes: no formatting problems")
+      )
+    }
+
+  test("the source write command decodes the strict option and refuses an invalid value"):
+    val command = LibraryOperations.command(LibraryOperations.PutSource)
+    def asked(value: String) = Asked(
+      captures = Vector("zqformat2026_notes"),
+      parameters = Vector("strict" -> value),
+      body = Some("""{"title":"Formatting"}""")
+    )
+    assert(command.parameters.exists(_.name.spelled == "strict"))
+    assertEquals(
+      asked("true").input(LibraryOperations.operation(LibraryOperations.PutSource)).map(_._3),
+      Some(Source.Strict(literal = true))
+    )
+    assertEquals(asked("invalid").input(LibraryOperations.operation(LibraryOperations.PutSource)), None)
 
   test("an instance answer renders as master's lines"):
     assertEquals(

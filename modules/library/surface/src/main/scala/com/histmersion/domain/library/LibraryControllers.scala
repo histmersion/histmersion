@@ -1,32 +1,28 @@
-package com.histmersion.domain.library
+package com.histmersion
+package domain.library
 
-import com.histmersion.api.kernel.creator.Creation
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.citations.{
+import api.kernel.Markdown
+import api.kernel.creator.Creation
+import api.kernel.time.Year as WireYear
+import api.library.Citekey as WireCitekey
+import api.library.LibraryMarkdown
+import api.library.citations.{
   Contradictions as WireContradictions,
   Edge as WireEdge,
   Graph as WireGraph,
   Neighbor as WireNeighbor
 }
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.library.LibraryMarkdown
-import com.histmersion.api.library.sources.{
-  Alias as WireAlias,
-  Passages as WirePassages,
-  Source as WireSource,
-  View as WireView
-}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.api.library.findings.Finding as WireFinding
-import com.histmersion.domain.library.citations.{CitationService, Cited, Contradiction, Edge, Neighbor}
-import com.histmersion.domain.library.findings.{Finding, FindingService}
-import com.histmersion.domain.library.notes.SourceNote
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService, View}
-import com.histmersion.kernel.{Newtype, Refusal}
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.library.findings.Finding as WireFinding
+import api.library.sources.{Alias as WireAlias, Passages as WirePassages, Source as WireSource, View as WireView}
+import domain.kernel.creator.Creator
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.Year
+import domain.library.citations.{CitationService, Cited, Contradiction, Edge, Neighbor}
+import domain.library.findings.{Finding, FindingService}
+import domain.library.notes.SourceNote
+import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService, View}
+import kernel.{Newtype, Refusal}
+import util.nonempty.NonEmptyVector
 
 final class LibraryControllers(
     sources: SourceService,
@@ -50,7 +46,7 @@ final class LibraryControllers(
       found <- sources.get(asked)
       listed <- findings.ofSource(found.citekey)
       scan <- if body == WireSource.WithBody(literal = true) then sources.scan(found.citekey) else Right(None)
-    yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire))
+    yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire), formatting = Vector.empty)
 
   def view(
       citekey: WireCitekey,
@@ -83,7 +79,7 @@ final class LibraryControllers(
         end <- ending(found, tail, read)
         mentions <- sources.mentions(found.citekey)
       yield WireView.Whole(
-        shown = WireSource.Shown(source = wire(found, None), findings = listed.map(wire)),
+        shown = WireSource.Shown(source = wire(found, None), findings = listed.map(wire), formatting = Vector.empty),
         tail = end,
         mentions = mentions.map(wire)
       )
@@ -162,7 +158,7 @@ object LibraryControllers:
 
   private def refused[T](refusal: Refusal[T]): Problems = NonEmptyVector.one(Problem.Malformed(refusal.newtype))
 
-  private def parsed(citekey: WireCitekey): Either[Problems, Citekey] =
+  private[library] def parsed(citekey: WireCitekey): Either[Problems, Citekey] =
     Citekey.lift.parsed(citekey).left.map(refused)
 
   private def wire(section: WireView.Section): View.Section = section match

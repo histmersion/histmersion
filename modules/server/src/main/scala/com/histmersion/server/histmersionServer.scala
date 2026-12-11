@@ -662,6 +662,7 @@ import scala.jdk.CollectionConverters.*
                                   deepest = library.graph.maxDepth
                                 )
                               ),
+                              sourceArticles = Articles.none,
                               sourceNotes = NoteYaml(),
                               doiResolver = shown.doiResolver,
                               reloading = Reloading(graph, settings, reload.drain),

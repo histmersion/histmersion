@@ -230,6 +230,7 @@ final case class TestComposition(
       sources: SourceService,
       findings: FindingService,
       citations: CitationService,
+      sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
         state = AtomicReference(LibraryState.empty),
@@ -378,6 +379,7 @@ final case class TestComposition(
       uploadLimit = ingest.limits.uploadBytes,
       findings = findings,
       citations = citations,
+      sourceArticles = sourceArticles,
       sourceNotes = NoteYaml(),
       doiResolver = Source.Doi.Resolver("https://doi.org/"),
       reloading = Reloading(Graph[Layers, Http^{}](layers, TestComposition.clock), settings, Reload.Drain(0L))(using

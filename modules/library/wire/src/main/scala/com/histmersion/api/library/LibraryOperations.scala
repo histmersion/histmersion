@@ -1,9 +1,9 @@
-package com.histmersion.api.library
+package com.histmersion
+package api.library
 
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -17,11 +17,14 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
-import com.histmersion.api.library.sources.{Alias, Passages, Source, View}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.time.Year
+import api.library.citations.{Contradictions, Edge, Graph, Neighbor, Resolved}
+import api.library.formatting.FormatReport
+import api.library.sources.{Alias, Passages, Source, View}
+import kernel.boundary.json.NewtypeJson.given
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, Codec, CodecFormat, EndpointIO}
@@ -60,11 +63,13 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
       extends LibraryOperations[(Option[Citekey], Option[Year]), Contradictions]
       with Requires[Permission.LibraryRead]
   case object PutSource
-      extends LibraryOperations[(Citekey, Source.Put), Source.Shown]
+      extends LibraryOperations[(Citekey, Source.Put, Source.Strict), Source.Shown]
       with Requires[Permission.LibraryWrite]
   case object PatchSource
-      extends LibraryOperations[(Citekey, Source.Patch), Source.Shown]
+      extends LibraryOperations[(Citekey, Source.Patch, Source.Strict), Source.Shown]
       with Requires[Permission.LibraryWrite]
+  case object LintSource extends LibraryOperations[Citekey, FormatReport] with Requires[Permission.LibraryRead]
+  case object FixSourceFormat extends LibraryOperations[Citekey, FormatReport] with Requires[Permission.LibraryWrite]
   case object ResolveEdges extends LibraryOperations[Unit, Resolved] with Requires[Permission.LibraryWrite]
   case object RenameSource
       extends LibraryOperations[(Citekey, Source.Rename), Source.Renamed]
@@ -85,7 +90,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     case RenameSource => Vector(Command.Word("rename"))
     case DeleteSource => Vector(Command.Word("delete"))
     case ImportSource => Vector(Command.Word("import"))
-    case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions =>
+    case ShowSource | ExportSource | Citekeys | Aliases | Neighbors | ShowGraph | ShowContradictions | LintSource |
+        FixSourceFormat =>
       Command.Word.of(operation(declared).id)
 
   def operations: Vector[Catalogue.Declared[LibraryOperations, ?, ?]] =
@@ -103,6 +109,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
     val resolve: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ResolveEdges)
     val rename: Catalogue.Declared[LibraryOperations, ?, ?] = declare(RenameSource)
     val delete: Catalogue.Declared[LibraryOperations, ?, ?] = declare(DeleteSource)
+    val lint: Catalogue.Declared[LibraryOperations, ?, ?] = declare(LintSource)
+    val fixed: Catalogue.Declared[LibraryOperations, ?, ?] = declare(FixSourceFormat)
     val imported: Catalogue.Declared[LibraryOperations, ?, ?] = declare(ImportSource)
     Vector(
       view,
@@ -119,7 +127,9 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
       resolve,
       rename,
       delete,
-      imported
+      imported,
+      lint,
+      fixed
     )
 
   private given kinds: Codec[String, Edge.Kind, CodecFormat.TextPlain] =
@@ -256,7 +266,8 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
             "change metadata (year, title) use patch_source."
         )
       )
-    case ShowSource | Citekeys | Aliases | ResolveEdges | DeleteSource | ImportSource => None
+    case ShowSource | Citekeys | Aliases | ResolveEdges | DeleteSource | ImportSource | LintSource | FixSourceFormat =>
+      None
 
   private def listsForPages: Surfaces =
     Surfaces.Only(
@@ -408,8 +419,11 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
         summary = Operation.Summary("create a source, or replace the whole of one, under a citekey"),
         surfaces = Surfaces.All,
         exchange = Exchange.put(
-          Input
-            .pair(Input.capture(path[Citekey]("citekey")).at("api", "sources"), Input.body(Operation.json[Source.Put])),
+          Input.triple(
+            Input.capture(path[Citekey]("citekey")).at("api", "sources"),
+            Input.body(Operation.json[Source.Put]),
+            Input.query(query[Source.Strict]("strict").default(Source.Strict(literal = false)))
+          ),
           Output.body(Operation.json[Source.Shown])
         )
       )
@@ -419,11 +433,38 @@ object LibraryOperations extends Catalogue[LibraryOperations], Rendered[LibraryO
         summary = Operation.Summary("change only the named parts of a source"),
         surfaces = Surfaces.All,
         exchange = Exchange.patch(
-          Input.pair(
+          Input.triple(
             Input.capture(path[Citekey]("citekey")).at("api", "sources"),
-            Input.body(Operation.json[Source.Patch])
+            Input.body(Operation.json[Source.Patch]),
+            Input.query(query[Source.Strict]("strict").default(Source.Strict(literal = false)))
           ),
           Output.body(Operation.json[Source.Shown])
+        )
+      )
+    case LintSource =>
+      Operation(
+        id = Operation.Id("lint_source"),
+        summary = Operation.Summary("formatting problems in a source's summary and notes"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("master's lint tool combines subjects; its source endpoints serve scripts and the CLI")
+        ),
+        exchange = Exchange.get(
+          Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("lint"),
+          Output.body(Operation.json[FormatReport])
+        )
+      )
+    case FixSourceFormat =>
+      Operation(
+        id = Operation.Id("fix_source_format"),
+        summary = Operation.Summary("apply wording-safe formatting repairs to a source's summary and notes"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("master's lint tool combines subjects; its source endpoints serve scripts and the CLI")
+        ),
+        exchange = Exchange.post(
+          Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("lint", "fix"),
+          Output.body(Operation.json[FormatReport])
         )
       )
     case ResolveEdges =>

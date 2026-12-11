@@ -1,7 +1,11 @@
-package com.histmersion.domain.library.formatting
+package com.histmersion
+package domain.library.formatting
 
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import domain.library.sources.Source
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 object Format:
@@ -71,11 +75,16 @@ object Format:
     private[formatting] def of(value: String): Text = carry(value)
     extension (text: Text) private[formatting] def value: String = unwrap(text)
 
+    def lookups(texts: Vector[Text]): Set[Text] = Inspection.lookups(texts)
+
     def checked(text: Text, field: Field, parser: Parser, context: Context): Vector[Issue] =
       Inspection.checked(text, field, parser, context)
 
     def fixed(text: Text, field: Field, parser: Parser, context: Context): Fixed =
       Inspection.fixed(text, field, parser, context)
+
+  final case class Refused(errors: NonEmptyVector[Issue]) extends KernelProblem:
+    def outcome: Outcome = Outcome.Usage
 
   enum Closing derives CanEqual:
     case Missing, Shorter

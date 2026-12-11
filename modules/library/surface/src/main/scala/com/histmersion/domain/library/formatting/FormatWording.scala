@@ -1,14 +1,41 @@
-package com.histmersion.domain.library.formatting
+package com.histmersion
+package domain.library.formatting
 
-import com.histmersion.domain.library.formatting.Format.*
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.library.formatting.{FormatIssue, FormatRule}
+import domain.library.formatting.Format.*
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 object FormatWording:
   type Line = Line.T
   object Line extends Newtype[String, Pure]:
-    private[formatting] def of(text: String): Line = carry(text)
+    private[library] def of(text: String): Line = carry(text)
+
+  def wire(issue: Issue): FormatIssue =
+    FormatIssue(
+      rule = wire(issue.rule),
+      severity = issue.severity match
+        case Severity.Error   => FormatIssue.Severity.Error
+        case Severity.Warning => FormatIssue.Severity.Warning,
+      field = issue.field match
+        case Field.Body    => FormatIssue.Field.Body
+        case Field.Summary => FormatIssue.Field.Summary
+        case Field.Notes   => FormatIssue.Field.Notes,
+      line = FormatIssue.Line.lift.carried(issue.line),
+      column = FormatIssue.Column.lift.carried(issue.column),
+      excerpt = FormatIssue.Excerpt.lift.carried(issue.excerpt),
+      message = FormatIssue.Message.lift.carried(Line.of(message(issue.detail))),
+      fix = issue.repair.map(repair => FormatIssue.Fix.lift.carried(Line.of(repaired(repair))))
+    )
+
+  def refused(problem: Refused): Line =
+    val errors = problem.errors.toVector
+    val count = errors.size
+    val plural = if count == 1 then "formatting error" else "formatting errors"
+    val more = if count > 5 then s"; … and ${count - 5} more" else ""
+    Line.of(s"refused (strict): $count $plural — ${errors.take(5).map(issue => line(issue).shown).mkString("; ")}$more")
 
   def line(issue: Issue): Line =
     val field = issue.field match
@@ -225,3 +252,36 @@ object FormatWording:
     case Rule.SourcesCitedSection => "sources-cited-section"
     case Rule.ListGlued           => "list-glued"
     case Rule.ListMarkers         => "list-markers"
+
+  private def wire(rule: Rule): FormatRule = rule match
+    case Rule.Frontmatter         => FormatRule.Frontmatter
+    case Rule.WrappedInFence      => FormatRule.WrappedInFence
+    case Rule.UnclosedFence       => FormatRule.UnclosedFence
+    case Rule.IndentedCode        => FormatRule.IndentedCode
+    case Rule.LiteralEscape       => FormatRule.LiteralEscape
+    case Rule.AgentChatter        => FormatRule.AgentChatter
+    case Rule.Placeholder         => FormatRule.Placeholder
+    case Rule.TableNotRendered    => FormatRule.TableNotRendered
+    case Rule.TableColumns        => FormatRule.TableColumns
+    case Rule.Emphasis            => FormatRule.Emphasis
+    case Rule.CodeSpan            => FormatRule.CodeSpan
+    case Rule.Strikethrough       => FormatRule.Strikethrough
+    case Rule.Math                => FormatRule.Math
+    case Rule.HtmlEntity          => FormatRule.HtmlEntity
+    case Rule.HtmlTag             => FormatRule.HtmlTag
+    case Rule.LinkSyntax          => FormatRule.LinkSyntax
+    case Rule.LinkEmpty           => FormatRule.LinkEmpty
+    case Rule.BareUrl             => FormatRule.BareUrl
+    case Rule.WikiPathLink        => FormatRule.WikiPathLink
+    case Rule.Wikilink            => FormatRule.Wikilink
+    case Rule.WikilinkUnresolved  => FormatRule.WikilinkUnresolved
+    case Rule.BareCitekey         => FormatRule.BareCitekey
+    case Rule.Image               => FormatRule.Image
+    case Rule.Footnote            => FormatRule.Footnote
+    case Rule.HeadingSyntax       => FormatRule.HeadingSyntax
+    case Rule.SetextHeading       => FormatRule.SetextHeading
+    case Rule.HeadingLevel        => FormatRule.HeadingLevel
+    case Rule.DuplicateHeading    => FormatRule.DuplicateHeading
+    case Rule.SourcesCitedSection => FormatRule.SourcesCitedSection
+    case Rule.ListGlued           => FormatRule.ListGlued
+    case Rule.ListMarkers         => FormatRule.ListMarkers

@@ -1,8 +1,10 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
+
 import scala.util.Try
 
 object LibraryWrittenReplay:
@@ -15,14 +17,15 @@ object LibraryWrittenReplay:
   def expected(step: String): Expected = step match
     case put if put.startsWith("put ") && !put.startsWith("put refused") =>
       Expected.Without(
-        Set("formatting", "illustration", "creator", "uid"),
-        "formatting is the checks' (W4), illustration media's (M7), a REST write's creator without createdBy M9's " +
+        Set("illustration", "creator", "uid"),
+        "illustration is media's (M7), a REST write's creator without createdBy M9's " +
           "attribution (migration.md §6); master named a uid by its record's last name, after the renames and " +
           "deletes later in its run (W3)"
       )
     case "put refused: a bad citekey" | "put refused: an unknown key" | "put refused: an edge from another source" =>
       Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
-    case "put refused: strict, a formatting error"       => Expected.NotYet("the strict gate: the formatting rules, W4")
+    case "put refused: strict, a formatting error" =>
+      Expected.SameStatus("the strict gate refuses with next's formatting/Strict problem (migration.md §6)")
     case places if places.startsWith("places ")          => Expected.NotYet("the places imports: catalogue, M6")
     case "article citing alpha, its short form, epsilon" => Expected.NotYet("articles: research, M5")
     case media if media.startsWith("figures ") || media.startsWith("asset link") =>
@@ -33,7 +36,7 @@ object LibraryWrittenReplay:
       Expected.NotYet("attestations, events and places: catalogue, M6")
     case _ => Expected.NotYet("goals and tasks: automation, M9")
 
-  def counted: Map[String, Int] = Map("without" -> 5, "status" -> 3, "not yet" -> 19)
+  def counted: Map[String, Int] = Map("without" -> 5, "status" -> 4, "not yet" -> 18)
 
   def trimmed(answer: String, keys: Set[String]): String =
     val (status, body) = answer.splitAt(4)

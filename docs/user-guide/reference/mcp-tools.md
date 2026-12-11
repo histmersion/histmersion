@@ -1,5 +1,12 @@
 # MCP tools
 
+On `next`, `put_source` and `patch_source` accept the optional Boolean `strict`
+(default `false`). With `strict: true`, errors in supplied summary and notes refuse
+the whole write; warnings are accepted and the stored scan is excluded. Successful
+writes report formatting issues in their Markdown answer. The separate source lint
+and repair operations are available on REST and CLI, matching the source endpoints'
+scope in PR #418.
+
 On `next`, `search`, `geo_when`, `facets`, `histogram`, `query` and `schema` require
 `library.read` and share the REST implementation. Search filters use `q`, `tag`,
 `author`, `place` and `topic`; list filters are arrays. `search` accepts `verbose: false`

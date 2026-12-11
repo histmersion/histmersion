@@ -85,7 +85,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 138, "without" -> 2, "status" -> 16, "reworded" -> 7, "refused" -> 8, "not yet" -> 7)
+    Map("same" -> 139, "without" -> 2, "status" -> 16, "reworded" -> 7, "refused" -> 8, "not yet" -> 6)
 
   private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
@@ -107,7 +107,7 @@ object LibraryOracleReplay:
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case passages if passages.startsWith("/passages") => Expected.Same
       case "/articles"              => Expected.NotYet("the articles that cite a source: research, M5")
-      case "/lint"                  => Expected.NotYet("a source's lint: the checks, M4")
+      case "/lint"                  => Expected.Same
       case "/export"                => Expected.Same
       case "/view?section=nonsense" =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
@@ -115,9 +115,9 @@ object LibraryOracleReplay:
       case _ if citekey == "zqnone2000_x"   =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case _ =>
-        Expected.Without(deferred, "formatting (checks, M4) and illustration (media, M7) come with their owners")
+        Expected.Without(deferred, "illustration comes with media (M7)")
 
-  def deferred: Set[String] = Set("formatting", "illustration")
+  def deferred: Set[String] = Set("illustration")
 
   private def search(step: String): Expected = step match
     case sources if sources.startsWith("GET /api/sources")               => Expected.Same

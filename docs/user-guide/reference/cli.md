@@ -1,5 +1,12 @@
 # Command line (CLI)
 
+On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
+a source's summary and notes. `histmersion fix source format --citekey <key>`
+applies safe repairs and reports what remains. Both support `--json`. Source
+`put` and `patch` accept `--strict true` to refuse formatting errors before writing;
+warnings are accepted. Their successful answers include a formatting notice when
+issues remain. The CLI uses the same REST operations and permissions.
+
 On `next`, `histmersion search`, `geo when`, `facets`, `histogram`, `query` and `schema`
 use the library's shared operations. The filter options use the REST names (`--q`,
 `--tag`, `--author`, `--place`, `--topic`); repeat list options. Use

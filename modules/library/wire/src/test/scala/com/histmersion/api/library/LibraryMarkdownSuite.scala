@@ -1,9 +1,11 @@
-package com.histmersion.api.library
+package com.histmersion
+package api.library
+
+import api.library.citations.{Contradictions, Graph, Neighbor}
+import api.library.sources.{Passages, Source, View}
+import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.library.citations.{Contradictions, Graph, Neighbor}
-import com.histmersion.api.library.sources.{Passages, Source, View}
-import com.histmersion.kernel.boundary.text.Show.shown
 import munit.FunSuite
 
 final class LibraryMarkdownSuite extends FunSuite:
@@ -94,7 +96,7 @@ final class LibraryMarkdownSuite extends FunSuite:
     )
 
   private def detail(topics: String, regions: String): String =
-    """{"source":{"citekey":"zqalpha1990_tell","uid":"0190a2b4-0000-7000-8000-000000000001",""" +
+    """{"formatting":[],"source":{"citekey":"zqalpha1990_tell","uid":"0190a2b4-0000-7000-8000-000000000001",""" +
       """"title":"The Walls of Zqtell","authors":["Zqauthor, Ann"],"year":1990,"venue":"Journal of Zq Studies",""" +
       s""""status":"current","topics":$topics,"regions":$regions,"tags":["zq-walls"],""" +
       """"periodStart":-1700,"periodEnd":-1100,"summary":"A study. ","notes":" Notes. ","creator":""" + rest +
