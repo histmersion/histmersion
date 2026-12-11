@@ -92,6 +92,104 @@ final class CatalogueHostSuite extends FunSuite:
     assertEquals(set.catalogues, Vector.empty)
     assertEquals(set.gazetteers, Vector.empty)
 
+  test("external catalogues and gazetteers cannot take reserved names, aliases or blank ids"):
+    val (_, plugins) = host
+    val events = Vector("gvp", "noaa", "wikidata", "smithsonian", "volcano", "ncei", "wd", "", " ", "Bad Name")
+    val places =
+      Vector("cliopatria", "awmc", "chronontology", "land", "periodo", "geonames", "wikidata", "lpf", "tgn", "", " ")
+    val attempts = events.map(name => (Registry.Id.of(name), Registry.Id("fixture-places"))) ++
+      places.map(name => (Registry.Id("fixture-events"), Registry.Id.of(name)))
+    attempts.foreach { (eventId, placeId) =>
+      val probe = CatalogueProbe(id, CatalogueProbe.Mode.Register, eventId, placeId)
+      val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+      val set = plugins.generation(found, configuration(extensions), PluginSet.empty, PluginSet.Rebuild.Everything)
+      assertEquals(set.registered, Vector.empty, s"$eventId / $placeId")
+      assertEquals(set.catalogues, Vector.empty)
+      assertEquals(set.gazetteers, Vector.empty)
+    }
+
+  test("reserved identities belong only to trusted host contributions, even with disabled providers"):
+    val (_, plugins) = host
+    val probe = CatalogueProbe(
+      Plugin.Info.Id("events-gvp"),
+      CatalogueProbe.Mode.Register,
+      Registry.Id("gvp"),
+      Registry.Id("awmc")
+    )
+    val impostor = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+    val config = ProbeConfiguration(Vector.empty, Map(probe.info.id -> ProbeConfiguration.Written.on()), extensions)
+    assertEquals(
+      plugins.generation(impostor, config, PluginSet.empty, PluginSet.Rebuild.Everything).registered,
+      Vector.empty
+    )
+    val trusted = Guarded.Discovered(
+      getClass.getClassLoader,
+      Vector(Guarded.Found(probe, probe.info, Staged.Ownership.Host)),
+      Vector.empty
+    )
+    val set = plugins.generation(trusted, config, PluginSet.empty, PluginSet.Rebuild.Everything)
+    assertEquals(set.catalogues.map(_.id), Vector(Registry.Id("gvp")))
+    assertEquals(set.gazetteers.map(_.id), Vector(Registry.Id("awmc")))
+    val disabled = plugins.generation(
+      trusted,
+      ProbeConfiguration(Vector.empty, Map.empty, extensions),
+      set,
+      PluginSet.Rebuild.Everything
+    )
+    val external = CatalogueProbe(id, CatalogueProbe.Mode.Register, Registry.Id("gvp"), Registry.Id("awmc"))
+    val retry =
+      Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(external, external.info)), Vector.empty)
+    assertEquals(
+      plugins.generation(retry, configuration(extensions), disabled, PluginSet.Rebuild.Everything).registered,
+      Vector.empty
+    )
+
+  test("retained registries refuse additions from later catalogue and gazetteer calls"):
+    val (guarded, plugins) = host
+    val set = plugins.generation(
+      discovered(CatalogueProbe.Mode.Late),
+      configuration(extensions),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    val refused = Left(
+      NonEmptyVector.one(
+        PluginCall.Problem.Failed(id, Plugin.Failure.Refused(Plugin.Failure.Reason("registration-over")))
+      )
+    )
+    assertEquals(
+      set.catalogues.headOption.map(c =>
+        guarded.catalogue(c).read(EventCatalogue.ReadPart("one"), CatalogueQuery(None, Year(2026)), client)
+      ),
+      Some(refused)
+    )
+    assertEquals(set.gazetteers.headOption.map(g => guarded.gazetteer(g).fetch(client)), Some(refused))
+
+  test("credential failure releases both contribution names for the next plugin"):
+    val (_, plugins) = host
+    val other = Plugin.Info.Id("fixture-second")
+    val first = CatalogueProbe(id, CatalogueProbe.Mode.Credential)
+    val second = CatalogueProbe(other, CatalogueProbe.Mode.Register)
+    val found = Guarded.Discovered(
+      getClass.getClassLoader,
+      Vector(first, second).map(p => Guarded.Found(p, p.info)),
+      Vector.empty
+    )
+    val config = ProbeConfiguration(
+      Vector(id, other),
+      Map(
+        id -> ProbeConfiguration.Written.on(
+          Settings.Key("vault-key") -> PluginSet.Reference.Vault(Registry.Id("absent"), SecretVault.Reference("entry"))
+        ),
+        other -> ProbeConfiguration.Written.on()
+      ),
+      extensions
+    )
+    val set = plugins.generation(found, config, PluginSet.empty, PluginSet.Rebuild.Everything)
+    assertEquals(set.registered, Vector(other))
+    assertEquals(set.catalogues.map(c => c.plugin -> c.id), Vector(other -> Registry.Id("fixture-events")))
+    assertEquals(set.gazetteers.map(g => g.plugin -> g.id), Vector(other -> Registry.Id("fixture-places")))
+
   test("targeted reload carries retained generations and disabling removes only the new generation"):
     val (guarded, plugins) = host
     val found = discovered(CatalogueProbe.Mode.Register)

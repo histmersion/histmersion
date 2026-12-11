@@ -3,16 +3,28 @@ package util.plugins.guard
 
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.boundary.faults.Faults
-import plugin.api.{EventCatalogue, GazetteerSource, Log, Plugin, SecretVault, Settings, SourceCollection, SourceFetcher}
+import plugin.api.{
+  EventCatalogue,
+  GazetteerSource,
+  Log,
+  Plugin,
+  SecretVault,
+  Settings,
+  SourceCollection,
+  SourceFetcher,
+  Year
+}
 import util.plugins.{PluginSet, ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
 
-import java.time.{Clock, Duration}
+import java.time.{Clock, Duration, Year as CalendarYear}
 import java.util.ServiceLoader
 
 import scala.annotation.tailrec
 
 final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journal):
+  def present: Year = Year.of(CalendarYear.now(clock).getValue)
+
   def discover(loader: ClassLoader): Guarded.Discovered =
     val providers = ServiceLoader.load(classOf[Plugin], loader).iterator
     @tailrec def next(found: Vector[Guarded.Found], problems: Vector[KernelProblem]): Guarded.Discovered =
@@ -86,7 +98,7 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
   private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
 
 object Guarded:
-  final case class Found(plugin: Plugin, info: Plugin.Info)
+  final case class Found(plugin: Plugin, info: Plugin.Info, ownership: Staged.Ownership = Staged.Ownership.External)
 
   final case class Discovered(loader: ClassLoader, found: Vector[Found], problems: Vector[KernelProblem])
 

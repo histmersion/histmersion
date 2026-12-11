@@ -17,7 +17,7 @@ import plugin.api.{
 }
 import util.http.Http as Outbound
 import util.nonempty.NonEmptyVector
-import util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded}
+import util.plugins.guard.{GrantedFiles, GrantedHttp, GrantedProcesses, Guarded, PluginCall}
 import util.process.Processes as Launcher
 
 import scala.annotation.tailrec
@@ -62,7 +62,13 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
                   case Right(false)   => progress.entered(found.info, PluginSet.Status.Disabled)
                   case Right(true) if rebuild.keeps(found.info.id, previous) => progress.carried(found.info, previous)
                   case Right(true) => registered(found, block, configuration.grants(found.info, loader), progress)
-        admit(later, loader, configuration, previous, rebuild, advanced)
+        admit(later, loader, configuration, previous, rebuild, ready(advanced))
+
+  @tailrec private def ready(progress: PluginHost.Progress): PluginHost.Progress =
+    val (resolved, deferred) = pass(waiting = progress.waiting, progress.resolution, deferred = List.empty)
+    val next = progress.settled(resolved, deferred)
+    if resolved.accepted.size > progress.resolution.accepted.size && deferred.nonEmpty then ready(next)
+    else next
 
   private def registered(
       found: Guarded.Found,
@@ -81,24 +87,24 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           GrantedProcesses(granted, launcher),
           found.info.id,
           granted,
-          progress.vaults.map(_.id).toSet,
-          progress.fetchers.map(_.id).toSet,
-          progress.collections.map(_.id).toSet,
-          progress.catalogues.map(_.id).toSet,
-          progress.gazetteers.map(_.id).toSet
+          vaultIds = progress.resolution.accepted.flatMap(_.added.vaults.map(_.id)).toSet,
+          fetcherIds = progress.resolution.accepted.flatMap(_.added.fetchers.map(_.id)).toSet,
+          collectionIds = progress.resolution.accepted.flatMap(_.added.collections.map(_.id)).toSet,
+          catalogueIds = progress.resolution.accepted.flatMap(_.added.catalogues.map(_.id)).toSet,
+          gazetteerIds = progress.resolution.accepted.flatMap(_.added.gazetteers.map(_.id)).toSet,
+          ownership = found.ownership
         )
-        _ <- context.lend(lent => guarded.register(found, block.settings, lent))
-        asked <- block.asked
-      yield (
-        asked,
-        PluginHost.Added(
+        registered = context.lend(lent => guarded.register(found, block.settings, lent))
+        added = PluginHost.Added(
           context.secretVaults.staged,
           context.sourceFetchers.staged,
           context.sourceCollections.staged,
           context.eventCatalogues.staged,
           context.gazetteerSources.staged
         )
-      )
+        _ <- registered
+        asked <- block.asked
+      yield (asked, added)
     outcome match
       case Left(problems)        => progress.entered(found.info, PluginSet.Status.Failed(problems))
       case Right((asked, added)) =>
@@ -109,23 +115,63 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       refused: Vector[PluginSet.Entry],
       notes: Vector[KernelProblem]
   ): PluginSet =
-    val outcomes = progress.asked.map((plugin, asked) => plugin -> credentials(plugin, asked, progress.vaults))
-    val failed = outcomes.collect { case (plugin, Left(problems)) => plugin -> problems }.toMap
-    val held = outcomes.collect { case (_, Right(found)) => found }.foldLeft(progress.credentials)(_ ++ _)
+    val admitted = settle(progress.waiting, progress.resolution)
+    val failed = admitted.failed
+    val kept = progress.pending.filter(candidate => admitted.accepted.exists(_.info.id == candidate.info.id))
     PluginSet(
       plugins = (progress.entries ++ refused).map(entry =>
         failed
           .get(entry.info.id)
           .fold(entry)(problems => PluginSet.Entry(entry.info, PluginSet.Status.Failed(problems)))
       ),
-      vaults = progress.vaults.filterNot(contribution => failed.contains(contribution.plugin)),
-      fetchers = progress.fetchers.filterNot(contribution => failed.contains(contribution.plugin)),
-      credentials = held.filterNot((key, _) => failed.contains(key.plugin)),
-      collections = progress.collections.filterNot(contribution => failed.contains(contribution.plugin)),
-      catalogues = progress.catalogues.filterNot(contribution => failed.contains(contribution.plugin)),
-      gazetteers = progress.gazetteers.filterNot(contribution => failed.contains(contribution.plugin)),
+      vaults = kept.flatMap(_.added.vaults),
+      fetchers = kept.flatMap(_.added.fetchers),
+      credentials = admitted.held,
+      collections = kept.flatMap(_.added.collections),
+      catalogues = kept.flatMap(_.added.catalogues),
+      gazetteers = kept.flatMap(_.added.gazetteers),
       notes = notes ++ progress.notes
     )
+
+  @tailrec private def settle(
+      waiting: List[PluginHost.Candidate],
+      resolution: PluginHost.Resolution
+  ): PluginHost.Resolution =
+    val (advanced, deferred) = pass(waiting = waiting, resolution, deferred = List.empty)
+    if deferred.isEmpty then advanced
+    else if advanced.accepted.size == resolution.accepted.size then stuck(deferred, advanced)
+    else settle(deferred, advanced)
+
+  @tailrec private def stuck(
+      waiting: List[PluginHost.Candidate],
+      resolution: PluginHost.Resolution
+  ): PluginHost.Resolution = waiting match
+    case Nil                => resolution
+    case candidate :: later =>
+      val problems = credentials(candidate.info.id, candidate.asked, resolution.vaults).left.toOption
+      stuck(later, problems.fold(resolution)(resolution.refused(candidate.info.id, _)))
+
+  @tailrec private def pass(
+      waiting: List[PluginHost.Candidate],
+      resolution: PluginHost.Resolution,
+      deferred: List[PluginHost.Candidate]
+  ): (PluginHost.Resolution, List[PluginHost.Candidate]) = waiting match
+    case Nil                => (resolution, deferred.reverse)
+    case candidate :: later =>
+      val missing = candidate.asked.values.exists {
+        case PluginSet.Reference.Vault(id, _) => !resolution.vaults.exists(_.id == id)
+        case PluginSet.Reference.Revealed(_)  => false
+      }
+      if missing then pass(waiting = later, resolution, deferred = candidate :: deferred)
+      else
+        val outcome = for
+          held <- credentials(candidate.info.id, candidate.asked, resolution.vaults)
+          _ <- candidate.added.admissible(candidate.info.id, resolution.accepted.map(_.added))
+        yield held
+        val advanced = outcome match
+          case Left(problems) => resolution.refused(candidate.info.id, problems)
+          case Right(held)    => resolution.admitted(candidate, held)
+        pass(waiting = later, advanced, deferred = deferred)
 
   private def credentials(
       plugin: Plugin.Info.Id,
@@ -183,32 +229,62 @@ object PluginHost:
       collections: Vector[Staged.Contribution[SourceCollection]],
       catalogues: Vector[Staged.Contribution[EventCatalogue]],
       gazetteers: Vector[Staged.Contribution[GazetteerSource]]
+  ):
+    def admissible(plugin: Plugin.Info.Id, earlier: Vector[Added]): Either[Problems, Unit] =
+      val occupied = conflicts(added = vaults, earlier = earlier.flatMap(_.vaults)) ||
+        conflicts(added = fetchers, earlier = earlier.flatMap(_.fetchers)) ||
+        conflicts(added = collections, earlier = earlier.flatMap(_.collections)) ||
+        conflicts(added = catalogues, earlier = earlier.flatMap(_.catalogues)) ||
+        conflicts(added = gazetteers, earlier = earlier.flatMap(_.gazetteers))
+      Either.cond(
+        !occupied,
+        (),
+        NonEmptyVector.one(PluginCall.Problem.Failed(plugin, Plugin.Failure.Invalid(Plugin.Failure.Field("id"))))
+      )
+
+    private def conflicts[A](added: Vector[Staged.Contribution[A]], earlier: Vector[Staged.Contribution[A]]): Boolean =
+      added.exists(contribution => earlier.exists(_.id == contribution.id))
+
+  final private case class Candidate(
+      info: Plugin.Info,
+      added: Added,
+      asked: Map[Credential.Setting, PluginSet.Reference],
+      held: Map[PluginSet.Held, Secret[SecretVault.Revealed]]
   )
+
+  final private case class Resolution(
+      accepted: Vector[Candidate],
+      held: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
+      failed: Map[Plugin.Info.Id, Problems]
+  ):
+    def vaults: Vector[Staged.Contribution[SecretVault]] = accepted.flatMap(_.added.vaults)
+    def refused(plugin: Plugin.Info.Id, problems: Problems): Resolution =
+      Resolution(accepted, held, failed.updated(plugin, problems))
+    def admitted(candidate: Candidate, credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]]): Resolution =
+      Resolution(accepted :+ candidate, held ++ candidate.held ++ credentials, failed)
+
+  private object Resolution:
+    def empty: Resolution = Resolution(Vector.empty, Map.empty, Map.empty)
 
   final private case class Progress(
       entries: Vector[PluginSet.Entry],
-      vaults: Vector[Staged.Contribution[SecretVault]],
-      fetchers: Vector[Staged.Contribution[SourceFetcher]],
-      asked: Vector[(Plugin.Info.Id, Map[Credential.Setting, PluginSet.Reference])],
-      credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
       notes: Vector[KernelProblem],
       keyrings: Vector[Keyring],
-      collections: Vector[Staged.Contribution[SourceCollection]],
-      catalogues: Vector[Staged.Contribution[EventCatalogue]],
-      gazetteers: Vector[Staged.Contribution[GazetteerSource]]
+      pending: Vector[Candidate],
+      resolution: Resolution,
+      waiting: List[Candidate]
   ):
+    def settled(resolved: Resolution, deferred: List[Candidate]): Progress =
+      Progress(entries, notes, keyrings, pending, resolved, deferred)
+
     def entered(info: Plugin.Info, status: PluginSet.Status): Progress =
       Progress(
         entries :+ PluginSet.Entry(info, status),
-        vaults,
-        fetchers,
-        asked,
-        credentials,
         notes,
         keyrings,
-        collections,
-        catalogues,
-        gazetteers
+        pending,
+        resolution,
+        waiting
       )
 
     def added(
@@ -219,50 +295,37 @@ object PluginHost:
     ): Progress =
       Progress(
         entries :+ PluginSet.Entry(info, PluginSet.Status.Registered),
-        vaults ++ contributed.vaults,
-        fetchers ++ contributed.fetchers,
-        asked :+ (info.id -> references),
-        credentials,
         notes,
         keyrings :+ keyring,
-        collections ++ contributed.collections,
-        catalogues ++ contributed.catalogues,
-        gazetteers ++ contributed.gazetteers
+        pending :+ Candidate(info, contributed, references, Map.empty),
+        resolution,
+        waiting :+ Candidate(info, contributed, references, Map.empty)
       )
 
     def carried(info: Plugin.Info, previous: PluginSet): Progress =
+      val candidate = Option.when(previous.status(info.id).contains(PluginSet.Status.Registered))(
+        Candidate(
+          info,
+          Added(
+            previous.vaults.filter(_.plugin == info.id),
+            previous.fetchers.filter(_.plugin == info.id),
+            previous.collections.filter(_.plugin == info.id),
+            previous.catalogues.filter(_.plugin == info.id),
+            previous.gazetteers.filter(_.plugin == info.id)
+          ),
+          Map.empty,
+          previous.credentials.filter((held, _) => held.plugin == info.id)
+        )
+      )
       Progress(
         entries :+ PluginSet.Entry(info, previous.status(info.id).getOrElse(PluginSet.Status.Disabled)),
-        vaults ++ Progress.kept(info, previous = previous.vaults, current = vaults),
-        fetchers ++ Progress.kept(info, previous = previous.fetchers, current = fetchers),
-        asked,
-        credentials ++ previous.credentials.filter((held, _) => held.plugin == info.id),
         notes,
         keyrings,
-        collections ++ Progress.kept(info, previous = previous.collections, current = collections),
-        catalogues ++ Progress.kept(info, previous = previous.catalogues, current = catalogues),
-        gazetteers ++ Progress.kept(info, previous = previous.gazetteers, current = gazetteers)
+        pending ++ candidate,
+        resolution,
+        waiting ++ candidate
       )
 
   private object Progress:
     def start: Progress =
-      Progress(
-        Vector.empty,
-        Vector.empty,
-        Vector.empty,
-        Vector.empty,
-        Map.empty,
-        Vector.empty,
-        Vector.empty,
-        Vector.empty,
-        Vector.empty,
-        Vector.empty
-      )
-
-    def kept[A](
-        info: Plugin.Info,
-        previous: Vector[Staged.Contribution[A]],
-        current: Vector[Staged.Contribution[A]]
-    ): Vector[Staged.Contribution[A]] =
-      val taken = current.map(_.id).toSet
-      previous.filter(contribution => contribution.plugin == info.id && !taken.contains(contribution.id))
+      Progress(Vector.empty, Vector.empty, Vector.empty, Vector.empty, Resolution.empty, List.empty)

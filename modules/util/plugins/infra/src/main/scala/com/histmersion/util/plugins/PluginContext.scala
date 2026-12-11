@@ -26,7 +26,8 @@ final class PluginContext(
     fetcherIds: Set[Registry.Id],
     collectionIds: Set[Registry.Id],
     catalogueIds: Set[Registry.Id] = Set.empty,
-    gazetteerIds: Set[Registry.Id] = Set.empty
+    gazetteerIds: Set[Registry.Id] = Set.empty,
+    ownership: Staged.Ownership = Staged.Ownership.External
 ) extends Plugin.Context:
   def log: Log^{this} = journal
   def http: Http^{this} = client
@@ -46,11 +47,23 @@ final class PluginContext(
       val scope: PluginContext.this.type = PluginContext.this
 
   val eventCatalogues: (Staged[EventCatalogue] { val scope: PluginContext.this.type })^{this} =
-    new Staged[EventCatalogue](plugin, catalogueIds, grants.admits(Grants.Extension.EventCatalogues)):
+    new Staged[EventCatalogue](
+      plugin,
+      catalogueIds,
+      grants.admits(Grants.Extension.EventCatalogues),
+      Staged.Kind.Catalogue,
+      ownership
+    ):
       val scope: PluginContext.this.type = PluginContext.this
 
   val gazetteerSources: (Staged[GazetteerSource] { val scope: PluginContext.this.type })^{this} =
-    new Staged[GazetteerSource](plugin, gazetteerIds, grants.admits(Grants.Extension.GazetteerSources)):
+    new Staged[GazetteerSource](
+      plugin,
+      gazetteerIds,
+      grants.admits(Grants.Extension.GazetteerSources),
+      Staged.Kind.Gazetteer,
+      ownership
+    ):
       val scope: PluginContext.this.type = PluginContext.this
 
   def lend[A](use: Plugin.Context^ => A): A = use(this)
