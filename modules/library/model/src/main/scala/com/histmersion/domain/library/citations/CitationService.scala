@@ -13,6 +13,7 @@ trait CitationService:
   def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph]
   def contradictions(asked: Contradiction.Asked): Either[Problems, Vector[Contradiction]]
   def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]]
+  def disagreeing(citekeys: Set[Citekey]): Either[Problems, Vector[Cited.Graph.Link]]
 
 object CitationService:
   final case class Site(
@@ -62,6 +63,9 @@ object CitationService:
     def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]] =
       site.articles.titles(names)
 
+    def disagreeing(citekeys: Set[Citekey]): Either[Problems, Vector[Cited.Graph.Link]] =
+      if citekeys.isEmpty then Right(Vector.empty) else transactor.read(repository.disagreeing(citekeys))
+
     def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph] =
       val reach = depth.getOrElse(site.depth).within(site.deepest)
       current(site, citekey).flatMap(root =>
@@ -105,6 +109,19 @@ object CitationService:
   final class InMemory(state: AtomicReference[LibraryState], site: Site) extends CitationService:
     def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]] =
       site.articles.titles(names)
+
+    def disagreeing(citekeys: Set[Citekey]): Either[Problems, Vector[Cited.Graph.Link]] =
+      Right(
+        state
+          .get()
+          .edges
+          .filter(edge =>
+            edge.kind.stance == Edge.Stance.Disagrees && (citekeys.contains(edge.from) || citekeys.contains(edge.to))
+          )
+          .map(edge => Cited.Graph.Link(from = edge.from, to = edge.to, kind = edge.kind))
+          .distinct
+          .sorted
+      )
 
     def neighbors(citekey: Citekey, kinds: Set[Edge.Kind]): Either[Problems, Vector[Neighbor]] =
       current(site, citekey).flatMap { found =>

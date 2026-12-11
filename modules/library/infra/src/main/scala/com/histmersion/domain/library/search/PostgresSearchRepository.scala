@@ -67,6 +67,33 @@ final class PostgresSearchRepository extends Search.Repository:
         total = total.headOption.getOrElse(Paging.Total(0))
       )
 
+  def selection(filter: Filter, scope: Search.Scope, most: Search.Selection.Most)(using
+      ReadTx
+  ): Either[Problems, Search.Selection] =
+    for
+      total <- counted(filter, scope).query[Paging.Total].rows
+      found <- sql"""${SourceRow.selected}
+                     WHERE citekey IN (SELECT s.citekey FROM sources s WHERE ${where(filter, scope)})
+                     ORDER BY citekey COLLATE "C" LIMIT $most"""
+        .query[SourceRow.Columns]
+        .rows
+        .map(_.map(SourceRow.fromTuple))
+        .flatMap(read => SourceRow.decoded(read.map(_.source)))
+    yield Search.Selection(total = total.headOption.getOrElse(Paging.Total(0)), sources = found)
+
+  def membership(filter: Filter, scope: Search.Scope, citekeys: Vector[Citekey])(using
+      ReadTx
+  ): Either[Problems, Search.Membership] =
+    for
+      total <- counted(filter, scope).query[Paging.Total].rows
+      members <-
+        if citekeys.isEmpty then Right(Vector.empty)
+        else
+          sql"SELECT s.citekey FROM sources s WHERE ${where(filter, scope)} AND s.citekey = ANY($citekeys::text[])"
+            .query[Citekey]
+            .rows
+    yield Search.Membership(total = total.headOption.getOrElse(Paging.Total(0)), members = members.toSet)
+
   def findings(citekeys: Vector[Citekey])(using ReadTx): Either[Problems, Vector[Search.Placed]] =
     for
       read <- sql"${FindingRow.selected} WHERE citekey = ANY($citekeys::text[]) ORDER BY citekey, id"

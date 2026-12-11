@@ -175,6 +175,45 @@ abstract class SearchServiceContract extends FunSuite:
       assertEquals(sorted(Filter.Sort.PeriodStart), Right(Vector(tell, cove, bare)))
     }
 
+  test("a selection counts every selected source exactly and reads at most the first few in byte order"):
+    withService(library, placed) { search =>
+      def selected(filter: Filter, most: Search.Selection.Most) =
+        search.selection(filter, most).map(found => (found.total, found.sources.map(_.citekey)))
+      val five = Search.Selection.Most(5)
+      assertEquals(selected(Filter.everything, Search.Selection.Most(2)), Right((Paging.Total(3), Vector(tell, cove))))
+      assertEquals(selected(Filter.everything, five), Right((Paging.Total(3), Vector(tell, cove, bare))))
+      assertEquals(selected(Filter.everything, Search.Selection.Most(0)), Right((Paging.Total(3), Vector.empty)))
+      assertEquals(
+        selected(
+          asked(authors = Vector(Filter.AuthorPart("zqwriter")), sort = Filter.Sort.Newest),
+          Search.Selection.Most(1)
+        ),
+        Right((Paging.Total(2), Vector(tell)))
+      )
+      assertEquals(
+        selected(asked(places = Vector(Filter.PlaceWord("zq_land"))), five),
+        Right((Paging.Total(1), Vector(tell)))
+      )
+      assertEquals(
+        selected(asked(title = Some(Filter.TitlePart("absent"))), five),
+        Right((Paging.Total(0), Vector.empty))
+      )
+    }
+
+  test("membership names which of the asked citekeys a filter selects, with the filter's exact total"):
+    withService(library, placed) { search =>
+      val writers = asked(authors = Vector(Filter.AuthorPart("zqwriter")))
+      assertEquals(
+        search.membership(writers, Set(tell, bare, Citekey("zqmissing2000_x"))),
+        Right(Search.Membership(total = Paging.Total(2), members = Set(tell)))
+      )
+      assertEquals(search.membership(writers, Set.empty), Right(Search.Membership(Paging.Total(2), Set.empty)))
+      assertEquals(
+        search.membership(asked(tags = Vector(Filter.Tag("ZQ-PORT"))), Set(tell, cove)),
+        Right(Search.Membership(Paging.Total(1), Set(cove)))
+      )
+    }
+
   test("a place id reaches the findings placed within it; a word that is no place matches regions by name"):
     withService(library, placed) { search =>
       val land = search.sources(asked(places = Vector(Filter.PlaceWord("zq_land"))), page)

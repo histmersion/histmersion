@@ -53,6 +53,18 @@ final class PostgresEdgeRepository extends Edge.Repository:
       .map(_.map(EdgeRow.Link.fromTuple))
       .flatMap(found => PostgresEdgeRepository.decoded(found.map(_.link)))
 
+  def disagreeing(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Vector[Cited.Graph.Link]] =
+    val keys = citekeys.toVector
+    val disagreeing = KindWord.disagreeing
+    sql"""SELECT src, dst, kind FROM edges
+           WHERE kind = ANY($disagreeing::text[]) AND (src = ANY($keys::text[]) OR dst = ANY($keys::text[]))
+           ORDER BY src COLLATE "C", dst COLLATE "C", kind"""
+      .query[EdgeRow.Link.Columns]
+      .rows
+      .map(_.map(EdgeRow.Link.fromTuple))
+      .flatMap(found => PostgresEdgeRepository.decoded(found.map(_.link)))
+      .map(_.sorted)
+
   def disagreements(about: Option[Citekey], since: Option[Year])(using
       ReadTx
   ): Either[Problems, Vector[Contradiction]] =

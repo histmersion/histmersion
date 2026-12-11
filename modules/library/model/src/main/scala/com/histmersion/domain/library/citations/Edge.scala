@@ -122,6 +122,7 @@ object Edge:
     def neighbors(citekey: Citekey, kinds: Set[Kind])(using ReadTx): Either[Problems, Vector[Neighbor]]
     def cited(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Vector[Cited]]
     def touching(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Vector[Cited.Graph.Link]]
+    def disagreeing(citekeys: Set[Citekey])(using ReadTx): Either[Problems, Vector[Cited.Graph.Link]]
     def disagreements(about: Option[Citekey], since: Option[Year])(using
         ReadTx
     ): Either[Problems, Vector[Contradiction]]

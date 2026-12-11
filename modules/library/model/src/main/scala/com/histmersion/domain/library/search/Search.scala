@@ -11,8 +11,8 @@ import domain.library.findings.Finding
 import domain.library.sources.Source
 import kernel.{Newtype, Words}
 
-import io.github.iltotore.iron.constraint.any.Pure
-import io.github.iltotore.iron.constraint.numeric.Positive
+import io.github.iltotore.iron.constraint.any.{Not, Pure}
+import io.github.iltotore.iron.constraint.numeric.{Negative, Positive}
 
 object Search:
   type Snippet = Snippet.T
@@ -86,7 +86,20 @@ object Search:
 
   final case class Found(hits: Vector[Hit], total: Paging.Total, from: Paging.Offset)
 
+  final case class Selection(total: Paging.Total, sources: Vector[Source])
+
+  object Selection:
+    type Most = Most.T
+    object Most extends Newtype[Int, Not[Negative]]:
+      extension (most: Most) def first[A](all: Vector[A]): Vector[A] = all.take(unwrap(most))
+
+  final case class Membership(total: Paging.Total, members: Set[Citekey])
+
   trait Repository:
+    def selection(filter: Filter, scope: Scope, most: Selection.Most)(using ReadTx): Either[Problems, Selection]
+    def membership(filter: Filter, scope: Scope, citekeys: Vector[Citekey])(using
+        ReadTx
+    ): Either[Problems, Membership]
     def sources(filter: Filter, scope: Scope, page: Paging, words: SnippetWords)(using
         ReadTx
     ): Either[Problems, Paging.Paged[Row]]

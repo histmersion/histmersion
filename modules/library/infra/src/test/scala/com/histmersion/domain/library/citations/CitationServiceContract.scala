@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.time.Year
 import com.histmersion.domain.library.{Citekey, LibraryState}
 import com.histmersion.domain.library.sources.{Samples, SourceService}
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 abstract class CitationServiceContract extends FunSuite:
@@ -140,6 +141,29 @@ abstract class CitationServiceContract extends FunSuite:
       assertEquals(
         citations.contradictions(Contradiction.Asked(about = None, since = None)),
         Right(Vector(Contradiction(Cited.of(Samples.tell), None)))
+      )
+    }
+
+  test("the disagreeing edges touching any asked source, either end, in link order; no other kind"):
+    withService(library) { citations =>
+      val refutes = Cited.Graph.Link(from = cove, to = tell, kind = Edge.Kind.Refutes)
+      assertEquals(citations.disagreeing(Set(tell)), Right(Vector(refutes)))
+      assertEquals(citations.disagreeing(Set(cove, bare)), Right(Vector(refutes)))
+      assertEquals(citations.disagreeing(Set(bare)), Right(Vector.empty))
+      assertEquals(citations.disagreeing(Set.empty), Right(Vector.empty))
+    }
+    val more = library
+      .modify(_.edges)
+      .using(_ :+ Edge(from = bare, to = cove, kind = Edge.Kind.SupersededBy, creator = by, created = at))
+    withService(more) { citations =>
+      assertEquals(
+        citations.disagreeing(Set(cove)),
+        Right(
+          Vector(
+            Cited.Graph.Link(from = cove, to = tell, kind = Edge.Kind.Refutes),
+            Cited.Graph.Link(from = bare, to = cove, kind = Edge.Kind.SupersededBy)
+          )
+        )
       )
     }
 

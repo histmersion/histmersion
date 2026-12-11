@@ -16,6 +16,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
+  def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection]
+  def membership(asked: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership]
   def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]]
   def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]]
   def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram]
@@ -139,6 +141,18 @@ object SearchService:
         labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
       yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
 
+    def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
+      val normal = Filter.normalised(asked)
+      scoped(site.places, normal, Naming.ByName).flatMap(scope =>
+        transactor.read(repository.selection(normal, scope, most))
+      )
+
+    def membership(asked: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership] =
+      val normal = Filter.normalised(asked)
+      scoped(site.places, normal, Naming.ByName).flatMap(scope =>
+        transactor.read(repository.membership(normal, scope, citekeys.toVector.sorted))
+      )
+
     def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
       val normal = Filter.normalised(asked)
       for
@@ -199,6 +213,33 @@ object SearchService:
         )
         labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
       yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
+
+    def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
+      selected(asked).map(found =>
+        Search.Selection(
+          total = Paging.first(Paging.Size(1)).of(found).total,
+          sources = most.first(found.sortBy(_.citekey))
+        )
+      )
+
+    def membership(asked: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership] =
+      selected(asked).map(found =>
+        Search.Membership(
+          total = Paging.first(Paging.Size(1)).of(found).total,
+          members = found.map(_.citekey).filter(citekeys.contains).toSet
+        )
+      )
+
+    private def selected(asked: Filter): Either[Problems, Vector[Source]] =
+      val normal = Filter.normalised(asked)
+      val library = state.get()
+      val links = placed.get()
+      scoped(site.places, normal, Naming.ByName).map(scope =>
+        library.sources.values.toVector
+          .map(source => Search.Row(source = source, text = text(library, source, normal)))
+          .filter(row => selects(normal, scope, row, library, links))
+          .map(_.source)
+      )
 
     def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
       val normal = Filter.normalised(asked)
