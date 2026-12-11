@@ -669,8 +669,8 @@ final class Composition(
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
       registry.rest[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
-      registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
       registry.rest[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
+      registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
