@@ -259,7 +259,8 @@ final class Composition(
     val acquirePolicy: Live[Acquiring.Policy],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
-    private val collectionCallBudget: Duration = Duration.ofSeconds(60L)
+    private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
+    val liveEvents: Option[Live[EventComponents]] = None
 ) extends SharedCapability:
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
@@ -470,8 +471,17 @@ final class Composition(
   lazy val refinement: RefineSites =
     new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
-  lazy val eventsControllers: EventsControllers = EventsControllers(events, placeScope, eventsLimits)
-  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventsControllers, authorizer)
+  private lazy val eventControllers: Live[EventsControllers] =
+    val running = liveEvents
+    val scope = placeScope
+    val pageSize = listLimit
+    val fixed = EventsControllers(events, scope, eventsLimits)
+    new Live[EventsControllers]:
+      def current: EventsControllers = running match
+        case Some(live) => live.current.controllers(scope, pageSize.current)
+        case None       => fixed
+  def eventsControllers: EventsControllers = eventControllers.current
+  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)

@@ -8,6 +8,7 @@ import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
@@ -400,6 +401,12 @@ object Event:
       quote: Option[SourceRef.Quote]
   )
 
+  final case class Attestation(id: Attestation.Id, citekey: Citekey, target: Event.Id, quote: Option[SourceRef.Quote])
+
+  object Attestation:
+    type Id = Id.T
+    object Id extends Newtype[Long, Pure]
+
   object SourceRef:
     type Title = Title.T
     object Title extends Newtype[String, Pure]:
@@ -782,7 +789,25 @@ object Event:
       tier: Option[Query.Tier] = None,
       context: Query.Context = Query.Context.Off,
       area: Option[Query.Area] = None
-  )
+  ):
+    def normalized: Query =
+      this
+        .modify(_.filter)
+        .using(_.normalized)
+        .modify(_.text)
+        .using(_.map(v => Query.Text.lifted(Query.Text.rawOf(v).trim)).filter(v => Query.Text.rawOf(v).nonEmpty))
+        .modify(_.kind)
+        .using(_.map(v => Query.Kind.lifted(Query.Kind.rawOf(v).trim)).filter(v => Query.Kind.rawOf(v).nonEmpty))
+        .modify(_.historicity)
+        .using(
+          _.map(v => Query.Historicity.lifted(Query.Historicity.rawOf(v).trim)).filter(v =>
+            Query.Historicity.rawOf(v).nonEmpty
+          )
+        )
+        .modify(_.placeId)
+        .using(_.flatMap(Place.Id.normalized))
+        .modify(_.tier)
+        .using(_.map(v => Query.Tier.lifted(Query.Tier.rawOf(v).trim)).filter(v => Query.Tier.rawOf(v).nonEmpty))
 
   object Query:
     final case class Filter(
@@ -793,8 +818,31 @@ object Event:
         to: Option[Year] = None,
         title: Option[Filter.Title] = None,
         limit: Option[Filter.Limit] = None,
-        offset: Option[Filter.Offset] = None
+        offset: Option[Filter.Offset] = None,
+        namedPlaces: Map[Place.Name.Value, Vector[Place.Id]] = Map.empty
     ):
+      def normalized: Filter =
+        val (lower, upper) = (from, to) match
+          case (Some(a), Some(b)) if Ordering[Year].gt(a, b) => (Some(b), Some(a))
+          case _                                             => (from, to)
+        this
+          .modify(_.from)
+          .setTo(lower)
+          .modify(_.to)
+          .setTo(upper)
+          .modify(_.q)
+          .using(_.map(v => Filter.Q.lifted(Filter.Q.rawOf(v).trim)).filter(v => Filter.Q.rawOf(v).nonEmpty))
+          .modify(_.tags)
+          .using(_.flatMap(v => Filter.Tags.rawOf(v).split(",")).map(_.trim).filter(_.nonEmpty).map(Filter.Tags.lifted))
+          .modify(_.places)
+          .using(
+            _.flatMap(v => Filter.Places.rawOf(v).split(",")).map(_.trim).filter(_.nonEmpty).map(Filter.Places.lifted)
+          )
+          .modify(_.title)
+          .using(
+            _.map(v => Filter.Title.lifted(Filter.Title.rawOf(v).trim)).filter(v => Filter.Title.rawOf(v).nonEmpty)
+          )
+
       private[catalogue] def isEmpty: Boolean =
         q.forall(v => Filter.Q.rawOf(v).trim.isEmpty) && tags.isEmpty && places.isEmpty &&
           title.forall(v => Filter.Title.rawOf(v).trim.isEmpty) && from.isEmpty && to.isEmpty

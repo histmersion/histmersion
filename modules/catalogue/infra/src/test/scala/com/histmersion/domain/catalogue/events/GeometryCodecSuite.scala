@@ -6,6 +6,32 @@ import domain.catalogue.places.Place
 import munit.FunSuite
 
 final class GeometryCodecSuite extends FunSuite:
+  test("WKT storage projections retain every geometry dimension and collection"):
+    val fixtures = Vector(
+      ("POINT (25.4 36.4)", """{"type":"Point","coordinates":[25.4,36.4]}"""),
+      ("POINT Z (25.4 36.4 100)", """{"type":"Point","coordinates":[25.4,36.4,100]}"""),
+      ("POINT EMPTY", """{"type":"Point","coordinates":[]}"""),
+      ("MULTIPOINT ((1 2),(3 4))", """{"type":"MultiPoint","coordinates":[[1,2],[3,4]]}"""),
+      ("LINESTRING (0 0,1 1)", """{"type":"LineString","coordinates":[[0,0],[1,1]]}"""),
+      (
+        "MULTILINESTRING ((0 0,1 1),(2 2,3 3))",
+        """{"type":"MultiLineString","coordinates":[[[0,0],[1,1]],[[2,2],[3,3]]]}"""
+      ),
+      ("POLYGON ((0 0,1 0,1 1,0 0))", """{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}"""),
+      ("MULTIPOLYGON (((0 0,1 0,1 1,0 0)))", """{"type":"MultiPolygon","coordinates":[[[[0,0],[1,0],[1,1],[0,0]]]]}"""),
+      (
+        "GEOMETRYCOLLECTION (POINT (1 2),LINESTRING (0 0,1 1))",
+        """{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2]},{"type":"LineString","coordinates":[[0,0],[1,1]]}]}"""
+      )
+    )
+    fixtures.foreach { (wkt, expected) =>
+      val parsed = GeometryCodec().fromWkt(GeometryCodec.Wkt.lift.carried(Event.Geometry.lifted(wkt)))
+      assertEquals(parsed.map(Event.Geometry.rawOf), Right(expected), wkt)
+    }
+    Vector("NOT_GEOMETRY (1 2)", "POINT (bad 2)", "POINT (1 2", "POINT (1 2) extra").foreach { wkt =>
+      assert(GeometryCodec().fromWkt(GeometryCodec.Wkt.lift.carried(Event.Geometry.lifted(wkt))).isLeft, wkt)
+    }
+
   private def read(document: String): Event.Geometry.Shape =
     GeometryCodec().parse(Event.Geometry.lifted(document)).getOrElse(fail("geometry"))
 
