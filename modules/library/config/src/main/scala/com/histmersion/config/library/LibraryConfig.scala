@@ -1,9 +1,14 @@
-package com.histmersion.config.library
+package com.histmersion
+package config.library
 
-import com.histmersion.domain.library.checks.Check
-import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.sources.{Body, Passages as Found, Source}
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import domain.kernel.paging.Paging
+import domain.kernel.time.Year
+import domain.library.checks.Check
+import domain.library.citations.Cited
+import domain.library.search.{Histogram, Search}
+import domain.library.sources.{Body, Passages as Found, Source}
+import kernel.boundary.config.NewtypeConfig.given
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 
@@ -12,8 +17,14 @@ final case class LibraryConfig(
     graph: LibraryConfig.Graph,
     fullTextChars: Body.Length,
     chunkChars: Body.Length,
-    reindexChars: Check.Budget
+    reindexChars: Check.Budget,
+    search: Paging.Size,
+    maxPage: Paging.Size,
+    snippetChars: Search.SnippetChars,
+    findings: Search.Points
 ) derives ConfigReader:
+  def searching: Search.Limits = Search.Limits(page = search, most = maxPage, snippet = snippetChars, points = findings)
+
   def limits: Found.Limits =
     Found.Limits(
       shown = passages.limit,
@@ -25,6 +36,32 @@ final case class LibraryConfig(
     )
 
 object LibraryConfig:
+  final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year) derives ConfigReader
+
+  final case class Ui(
+      time: Time,
+      maxBuckets: Histogram.Count,
+      treeDepth: Histogram.Depth,
+      treeSamples: Histogram.Samples
+  ) derives ConfigReader
+
+  final case class UiBlock(ui: Ui) derives ConfigReader
+
+  final case class UiRoot(histmersion: UiBlock) derives ConfigReader
+
+  def timeline(root: Config): Either[ConfigDecodingError, Histogram.Limits] =
+    ConfigReader[UiRoot]
+      .from(root.root)
+      .map(_.histmersion.ui)
+      .map(ui =>
+        Histogram.Limits(
+          window = Histogram
+            .Window(earliest = ui.time.min, latest = ui.time.max, from = ui.time.defaultFrom, to = ui.time.defaultTo),
+          most = ui.maxBuckets,
+          depth = ui.treeDepth,
+          samples = ui.treeSamples
+        )
+      )
   final case class Passages(
       limit: Found.Count,
       maxLimit: Found.Count,

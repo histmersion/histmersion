@@ -1,12 +1,15 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.{Period as KernelPeriod, Year}
-import com.histmersion.kernel.Newtype
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period as KernelPeriod, Year}
+import kernel.Newtype
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
@@ -24,7 +27,12 @@ final case class Place(
     dataset: Option[Place.Dataset] = None,
     startUnknown: Place.StartUnknown = Place.StartUnknown.lifted(raw = false),
     provenance: Place.Provenance = Place.Provenance.Curated
-)
+):
+  private[places] def standing: Place.Standing =
+    if properties.exists(_.contested) then Place.Standing.Contested else Place.Standing.Settled
+
+  private[places] def withdrawal: Place.Withdrawal =
+    if properties.exists(_.withdrawn) then Place.Withdrawal.Withdrawn else Place.Withdrawal.Current
 
 object Place:
   type Id = Id.T
@@ -36,11 +44,22 @@ object Place:
   object Label extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Label = carry(raw)
     private[catalogue] def rawOf(value: Label.T): String = unwrap(value)
+    def caseless: Ordering[Label] = Ordering.by(label => unwrap(label).toLowerCase(Locale.ROOT))
+
+    extension (label: Label)
+      private[places] def uncertain: Boolean =
+        val trimmed = unwrap(label).trim
+        trimmed.startsWith("*") || trimmed.contains("?") || trimmed.toLowerCase(Locale.ROOT).startsWith("withdrawn")
 
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Kind = carry(raw)
     private[catalogue] def rawOf(value: Kind.T): String = unwrap(value)
+    def region: Kind = Kind("region")
+    def polity: Kind = Kind("polity")
+    def continent: Kind = Kind("continent")
+
+    extension (kind: Kind) private[places] def rooting: Boolean = kind == region || kind == polity || kind == continent
 
     private[catalogue] def known: Vector[String] = Vector("region", "polity", "site", "feature", "people")
 
@@ -58,6 +77,9 @@ object Place:
   object Properties extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Properties = carry(raw)
     private[catalogue] def rawOf(value: Properties.T): String = unwrap(value)
+    extension (properties: Properties)
+      private[places] def contested: Boolean = unwrap(properties).contains("\"contested\":true")
+      private[places] def withdrawn: Boolean = unwrap(properties).contains("\"withdrawn\":true")
 
   type ImportSource = ImportSource.T
   object ImportSource extends Newtype[String, Pure]:
@@ -797,3 +819,48 @@ object Place:
 
     trait Repository:
       def scopeOf(asked: Vector[Id], period: Option[KernelPeriod])(using ReadTx): Either[Problems, Scope]
+      def named(parts: Vector[Name.Value])(using ReadTx): Either[Problems, Map[Name.Value, Vector[Id]]]
+      def labelled(ids: Vector[Id])(using ReadTx): Either[Problems, Vector[Place]]
+      def called(names: Vector[Name.Value])(using ReadTx): Either[Problems, Map[Name.Value, Called]]
+      def gazetteer(ids: Vector[Id])(using ReadTx): Either[Problems, Gazetteer]
+
+  enum Standing derives CanEqual:
+    case Settled, Contested
+
+  enum Withdrawal derives CanEqual:
+    case Current, Withdrawn
+
+  enum Rooting derives CanEqual:
+    case Eligible, Ineligible
+
+  final case class Called(id: Id, standing: Standing)
+
+  type Moment = Moment.T
+  object Moment extends Newtype[Long, Pure]:
+    extension (moment: Moment) def signed: BigInt = BigInt(unwrap(moment))
+
+  final case class Bounds(start: Option[Moment], end: Option[Moment]):
+    def closed: Option[(Moment, Moment)] = for
+      first <- start
+      last <- end
+    yield if Ordering[Moment].lteq(first, last) then (first, last) else (last, first)
+
+  object Bounds:
+    def open: Bounds = Bounds(start = None, end = None)
+
+    def of(span: Span): Bounds = Bounds(
+      start = span.start.map(Moment.lift.carried(_)),
+      end = span.end.map(Moment.lift.carried(_))
+    )
+
+  final case class Node(id: Id, label: Label, kind: Kind, bounds: Bounds, standing: Standing, withdrawal: Withdrawal):
+    def rooting: Rooting =
+      if kind.rooting && withdrawal == Withdrawal.Current && !label.uncertain then Rooting.Eligible
+      else Rooting.Ineligible
+
+  final case class Gazetteer(nodes: Vector[Node], links: Vector[Gazetteer.Link])
+
+  object Gazetteer:
+    def empty: Gazetteer = Gazetteer(nodes = Vector.empty, links = Vector.empty)
+
+    final case class Link(child: Id, parent: Id, bounds: Bounds)

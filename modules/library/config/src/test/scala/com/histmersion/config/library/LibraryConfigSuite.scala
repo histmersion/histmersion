@@ -1,8 +1,13 @@
-package com.histmersion.config.library
+package com.histmersion
+package config.library
 
-import com.histmersion.domain.library.checks.Check
-import com.histmersion.domain.library.citations.Cited
-import com.histmersion.domain.library.sources.{Body, Passages, Source}
+import domain.kernel.paging.Paging
+import domain.kernel.time.Year
+import domain.library.checks.Check
+import domain.library.citations.Cited
+import domain.library.search.{Histogram, Search}
+import domain.library.sources.{Body, Passages, Source}
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
@@ -10,6 +15,9 @@ final class LibraryConfigSuite extends FunSuite:
   private val written =
     """histmersion { limits {
       |  search = 20
+      |  max-page = 500
+      |  snippet-chars = 240
+      |  findings = 4000
       |  passages { limit = 10, max-limit = 50, context = 600, max-context = 3000, max-matches = 10000,
       |    regex-timeout-ms = 2000 }
       |  graph { depth = 2, max-depth = 4 }
@@ -69,9 +77,48 @@ final class LibraryConfigSuite extends FunSuite:
       Right(LibraryConfig.Pages(Source.Doi.Resolver("https://doi.org/")))
     )
 
+  test("search settings provide the page, cap, snippet and findings limits"):
+    assertEquals(
+      LibraryConfig.settings(ConfigFactory.parseString(written)).map(_.searching),
+      Right(
+        Search.Limits(
+          page = Paging.Size(20),
+          most = Paging.Size(500),
+          snippet = Search.SnippetChars(240),
+          points = Search.Points(4000)
+        )
+      )
+    )
+
   test("a block without the graph's keys is refused under them"):
     LibraryConfig.settings(
       ConfigFactory.parseString("histmersion { limits { passages { limit = 10 } } }")
     ) match
       case Left(refused) => assert(refused.getMessage.contains("graph"), refused.getMessage)
       case Right(read)   => fail(read.toString)
+
+  test("histmersion.ui's time span, max-buckets, tree-depth and tree-samples read as the histogram's limits"):
+    val ui =
+      """histmersion { ui {
+        |  time { min = -12000, max = 2026, default-from = -3500, default-to = -500 }
+        |  max-buckets = 2000
+        |  tree-depth = 2
+        |  tree-samples = 3
+        |} }""".stripMargin
+    assertEquals(
+      LibraryConfig.timeline(ConfigFactory.parseString(ui)),
+      Right(
+        Histogram.Limits(
+          window = Histogram.Window(
+            earliest = Year(-12000L),
+            latest = Year(2026L),
+            from = Year(-3500L),
+            to = Year(-500L)
+          ),
+          most = Histogram.Count(2000),
+          depth = Histogram.Depth(2),
+          samples = Histogram.Samples(3)
+        )
+      )
+    )
+    assert(LibraryConfig.timeline(ConfigFactory.parseString("histmersion { ui { time { min = 0 } } }")).isLeft)
