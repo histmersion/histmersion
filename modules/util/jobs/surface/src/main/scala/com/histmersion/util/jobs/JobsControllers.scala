@@ -4,6 +4,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.api.jobs.{JobDetail, JobInfo}
 import com.histmersion.api.kernel.problem.Problem as WireProblem
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.kernel.Newtype
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.jobs.verified.Stage
@@ -11,10 +12,17 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.util.Try
+import scala.caps.SharedCapability
 
-final class JobsControllers(jobs: JobService):
+final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends SharedCapability:
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =
     jobs.findWritten(Job.Written.lifted(id.shown)).map(JobsControllers.info)
+
+  def control(id: JobInfo.Id, action: Job.Control.Action)(using
+      granted: Granted.SettingsWrite
+  ): Either[Problems, JobInfo] =
+    val _ = granted
+    jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(kinds.control(_, action)).map(JobsControllers.info)
 
 object JobsControllers:
   def info(job: Job): JobInfo =

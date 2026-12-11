@@ -215,9 +215,23 @@ requests match the original trace. The existing overfetch setting is wired throu
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
 also matches every surviving file and directory. Still required in S5b: the registry, storage,
-job-kind and dataset-credit comparisons and public download controls. The earlier E-CONST
+job-kind subject and dataset-credit comparisons. The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
+
+Public pause/resume/cancel operations now share one jobs controller across REST, MCP and the
+generated CLI. The basemap worker contributes its kind through `Job.Kinds`; unknown or
+non-stoppable kinds are refused. Stops are acknowledged only after the acquisition returns,
+and a continuation is consumed once. Resume repeats the original requested plan through
+normal staged-part reuse, refuses after restart and preserves its continuation when another
+fetch holds the worker. Starting and resuming reserve the worker before job publication.
+Both job-store twins check retained progress, cancellation reasons and lost races. Fourteen
+basemap controller cases include blocking acquisition, duplicate drains, admission and busy
+resume. The server replay exercises actual REST pause and MCP resume, early-resume refusal,
+REST/MCP cancellation and the complete original output archive. Readers are offered none of
+the three generated CLI commands and cannot invoke the controls. [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md)
+records the lifecycle. The full continuation passed all 357 aggregate test tasks with the
+test database on port 55473, and both native builds and self-checks.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

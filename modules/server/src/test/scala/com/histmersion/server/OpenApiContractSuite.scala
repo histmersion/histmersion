@@ -93,6 +93,9 @@ object OpenApiContractSuite:
       "/api/places/{id}/rename",
       "/api/site-types/refine",
       "/api/article-slugs",
+      "/api/jobs/{id}/pause",
+      "/api/jobs/{id}/resume",
+      "/api/jobs/{id}/cancel",
       "/api/basemap",
       "/api/basemap/fetch",
       "/api/basemap/{layer}/{z}/{x}/{y}"
@@ -100,7 +103,13 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it") ++ basemap
+      periods ++ places ++ placeWrites ++ Vector("/api/article-slugs: only next serves it") ++ basemap ++ jobControls
+
+  def jobControls: Vector[String] = Vector(
+    "/api/jobs/{id}/pause: only next serves it",
+    "/api/jobs/{id}/resume: only next serves it",
+    "/api/jobs/{id}/cancel: only next serves it"
+  )
 
   private def edgeKinds: String =
     """["references","challenges","refutes","updates","superseded_by","supersedes","confirms","cites",""" +

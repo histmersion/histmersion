@@ -3,6 +3,7 @@ package com.histmersion.util.basemap
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.http.Url
+import com.histmersion.util.jobs.Job
 import com.histmersion.util.storage.Key
 import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
@@ -10,6 +11,12 @@ import java.util.Locale
 import scala.caps.SharedCapability
 
 object Basemap:
+  def jobKind: Job.Kinds.Entry = Job.Kinds.Entry(
+    Job.Kind("basemap-fetch"),
+    Job.Kinds.Name("Download the background map"),
+    Job.Kinds.Stoppable.Yes
+  )
+
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private[basemap] def lifted(raw: String): Text = carry(raw)

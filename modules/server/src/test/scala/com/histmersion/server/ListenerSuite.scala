@@ -118,6 +118,9 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["config","set"],"""), listing)
     assert(listing.contains(""""words":["bookmarks","rm"],"""), listing)
     assert(listing.contains(""""words":["ui","config"],"""), listing)
+    assert(listing.contains(""""words":["jobs","pause"],"""), listing)
+    assert(listing.contains(""""words":["jobs","resume"],"""), listing)
+    assert(listing.contains(""""words":["jobs","cancel"],"""), listing)
     assert(!listing.contains(""""words":["commands"]"""), listing)
 
   test("a reader is listed the commands its permissions allow, and no other"):
@@ -127,6 +130,9 @@ final class ListenerSuite extends FunSuite:
     assert(listing.contains(""""words":["config","get"],"""), listing)
     assert(listing.contains(""""permission":"settings.read""""), listing)
     assert(!listing.contains(""""words":["config","set"],"""), listing)
+    assert(!listing.contains(""""words":["jobs","pause"],"""), listing)
+    assert(!listing.contains(""""words":["jobs","resume"],"""), listing)
+    assert(!listing.contains(""""words":["jobs","cancel"],"""), listing)
     assert(!listing.contains(""""permission":"settings.write""""), listing)
 
   test("About answers the build, the health, the job counts and the configuration file over HTTP"):

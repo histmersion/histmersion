@@ -1,6 +1,9 @@
 package com.histmersion.server
 
 import java.time.{Clock, Instant, ZoneOffset}
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import com.histmersion.kernel.boundary.config.NewtypeConfig.given
 import com.histmersion.util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
 import com.histmersion.util.http.{Header, Http, Request, Response, Status, Url}
@@ -15,6 +18,8 @@ import org.ekrich.config.ConfigValueFactory
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.atomic.AtomicBoolean
 
 final class BasemapOracleSuite extends FunSuite:
   private val reference =
@@ -39,8 +44,12 @@ final class BasemapOracleSuite extends FunSuite:
     try stream.readAllBytes().toVector
     finally stream.close()
 
-  private def recordedHttp: Http =
+  private def recordedHttp(armed: AtomicBoolean, entered: CountDownLatch, release: CountDownLatch): Http =
     Http.scripted { (request: Request) =>
+      if armed.compareAndSet(true, false) then
+        entered.countDown()
+        val released = release.await(10L, TimeUnit.SECONDS)
+        assert(released)
       val range = request.headers.find(_.name == Header.Name("Range")).map(_.value.shown)
       val offsets = range.flatMap(_.stripPrefix("bytes=").split('-').toVector match
         case Vector(start, end) => for low <- start.toIntOption; high <- end.toIntOption yield (low, high)
@@ -104,10 +113,13 @@ final class BasemapOracleSuite extends FunSuite:
           val _ = files.delete(key)
         )
       val store = StorageBasemapStore(files)
+      val armed = AtomicBoolean(false)
+      val entered = CountDownLatch(1)
+      val release = CountDownLatch(1)
       val basemap = BasemapService(
         store,
         HttpBasemapFetch(
-          recordedHttp,
+          recordedHttp(armed, entered = entered, release = release),
           grants,
           Response.Largest(1024L),
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
@@ -117,7 +129,7 @@ final class BasemapOracleSuite extends FunSuite:
         TestComposition.terrainSampler
       )
       val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
-      val endpoints = composition.endpoints.toList
+      val endpoints = composition.served.toList
       val binding = summon[Scope].lending(
         NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start()
       )
@@ -181,5 +193,72 @@ final class BasemapOracleSuite extends FunSuite:
           "the cache dir is not empty after remove"
         )
         assertEquals(get("basemap", "vector", "0", "0", "0").code.code, 404)
+        for throughMcp <- Vector(false, true) do
+          val queued =
+            basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend)
+          assertEquals(queued.code.code, 200)
+          val id = readFromString[Json](queued.body.fold(identity, identity)).asObject
+            .flatMap(_("id"))
+            .flatMap(_.asString)
+            .getOrElse(fail("the queued job has no id"))
+          val premature = basicRequest.post(host.addPath("api", "jobs", id, "pause")).send(backend)
+          assertEquals(premature.code.code, 409)
+          assert(premature.body.fold(identity, identity).contains("NotStarted"))
+          val cancelled = if throughMcp then
+            basicRequest
+              .post(host.addPath("mcp"))
+              .header("Content-Type", "application/json")
+              .header("Accept", "application/json, text/event-stream")
+              .body(
+                s"""{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"job_cancel","arguments":{"id":"$id"}}}"""
+              )
+              .send(backend)
+          else basicRequest.post(host.addPath("api", "jobs", id, "cancel")).send(backend)
+          assertEquals(cancelled.code.code, 200)
+          assert(cancelled.body.fold(identity, identity).contains("cancelled"))
+          assert(get("jobs", id).body.fold(identity, identity).contains("\"status\":\"cancelled\""))
+          composition.basemapRunner.drain()
+          assert(files.list(Key.Root).fold(problems => fail(problems.toString), identity).isEmpty)
+          val ended = basicRequest.post(host.addPath("api", "jobs", id, "resume")).send(backend)
+          assertEquals(ended.code.code, 409)
+          assert(ended.body.fold(identity, identity).contains("Ended"))
+        val resumable =
+          basicRequest.post(host.addPath("api", "basemap", "fetch").addParam("layer", "vector")).send(backend)
+        assertEquals(resumable.code.code, 200)
+        val resumableId = readFromString[Json](resumable.body.fold(identity, identity)).asObject
+          .flatMap(_("id"))
+          .flatMap(_.asString)
+          .getOrElse(fail("the resumable job has no id"))
+        armed.set(true)
+        val worker = Scope.fork(composition.basemapRunner.drain())
+        try
+          val workerEntered = entered.await(10L, TimeUnit.SECONDS)
+          assert(workerEntered)
+          val pausing = basicRequest.post(host.addPath("api", "jobs", resumableId, "pause")).send(backend)
+          assertEquals(pausing.code.code, 200)
+          assert(pausing.body.fold(identity, identity).contains("\"status\":\"running\""))
+          val tooEarly = basicRequest.post(host.addPath("api", "jobs", resumableId, "resume")).send(backend)
+          assertEquals(tooEarly.code.code, 409)
+          assert(tooEarly.body.fold(identity, identity).contains("NotPaused"))
+        finally release.countDown()
+        worker.join()
+        assert(get("jobs", resumableId).body.fold(identity, identity).contains("\"status\":\"paused\""))
+        assert(
+          files.list(Key.Root).fold(problems => fail(problems.toString), identity).forall(_ != Key("vector.pmtiles"))
+        )
+        val resumed = basicRequest
+          .post(host.addPath("mcp"))
+          .header("Content-Type", "application/json")
+          .header("Accept", "application/json, text/event-stream")
+          .body(
+            s"""{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"job_resume","arguments":{"id":"$resumableId"}}}"""
+          )
+          .send(backend)
+        assertEquals(resumed.code.code, 200)
+        assert(resumed.body.fold(identity, identity).contains("running"))
+        composition.basemapRunner.drain()
+        assert(get("jobs", resumableId).body.fold(identity, identity).contains("\"status\":\"done\""))
+        val resumedArchive = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
+        assert(resumedArchive.toBytes.toVector == expectedExtract)
       finally backend.close()
     }

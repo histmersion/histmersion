@@ -6,6 +6,7 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.jobs.JobInfo
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.text.Show.shown
@@ -17,11 +18,14 @@ import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 import com.histmersion.util.storage.Key
+import com.histmersion.util.runtime.Scope
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+import scala.caps.SharedCapability
 import munit.FunSuite
 
 final class BasemapControllersSuite extends FunSuite:
@@ -225,7 +229,11 @@ final class BasemapControllersSuite extends FunSuite:
             .map(NonEmptyVector.one(_))
       }
 
-  final class FakeFetch(jobs: JobService, reported: Option[Basemap.OnDemand] = None) extends Basemap.Fetch:
+  trait During:
+    def run(owner: Job.Control^, jobs: JobService): Unit
+
+  abstract class FakeFetch(jobs: JobService, reported: Option[Basemap.OnDemand] = None) extends Basemap.Fetch:
+    def owner: Job.Control^
     def demandStatus(
         source: BasemapService.LayerSource,
         store: BasemapStore^
@@ -244,6 +252,9 @@ final class BasemapControllersSuite extends FunSuite:
       Right(None)
     private val calls: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
     private val cancelRef: AtomicReference[Option[Id[Job]]] = AtomicReference(None)
+    private val callbacks = AtomicReference(Map.empty[Basemap.Layer, During])
+    def duringNext(layer: Basemap.Layer, callback: During): Unit =
+      val _ = callbacks.updateAndGet(_.updated(layer, callback))
     def cancelWith(job: Id[Job]): Unit = { val _ = cancelRef.set(Some(job)) }
     def calledLayers: Vector[String] = calls.get()
     def transfer(
@@ -253,6 +264,7 @@ final class BasemapControllersSuite extends FunSuite:
         cancellation: Basemap.Cancellation^
     ): Either[Problems, Basemap.LayerFetch] =
       val _ = calls.updateAndGet(current => current :+ Basemap.Layer.Wire.rawOf(source.layer.wire))
+      callbacks.getAndUpdate(_.removed(source.layer)).get(source.layer).foreach(callback => callback.run(owner, jobs))
       cancelRef.get().foreach { job =>
         val _ = jobs.transition(job = job, expected = Stage.Running, to = Stage.Cancelled)
       }
@@ -274,14 +286,15 @@ final class BasemapControllersSuite extends FunSuite:
       sourceSite: BasemapService.Site = site,
       reported: Option[Basemap.OnDemand] = None,
       freeBytes: Option[BasemapStore.Bytes] = None
-  ):
+  ) extends SharedCapability:
     val store: FakeStore = new FakeStore(freeBytes)
     val jobs0: JobService = JobService.InMemory(
       AtomicReference(Map.empty[Id[Job], Job]),
       clock,
       Ids(clock, SecureRandom())
     )
-    val fetch: FakeFetch = new FakeFetch(jobs0, reported)
+    lazy val fetch: FakeFetch = new FakeFetch(jobs0, reported):
+      def owner: Job.Control^ = runner
     val sampler: TerrainSampler = new TerrainSampler:
       def maximumDepth = TerrainSampler.Depth(0)
       def descendant(
@@ -290,11 +303,12 @@ final class BasemapControllersSuite extends FunSuite:
           column: Basemap.Tile.Column,
           row: Basemap.Tile.Row
       ) = fail("the vector fixture cannot sample terrain")
-    val basemap: BasemapService = BasemapService(store, fetch, sourceSite, sampler)
+    lazy val basemap: BasemapService = BasemapService(store, fetch, sourceSite, sampler)
     val jobs: JobService = jobs0
-    val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
-    val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, sourceSite)
-    val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
+    lazy val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
+    lazy val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, sourceSite)
+    lazy val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
+    lazy val kinds: Job.Kinds[?] = new Job.Kinds(Vector(runner))
 
   private def bytesOf(buffer: ByteBuffer): Vector[Byte] =
     val size = buffer.remaining()
@@ -451,6 +465,193 @@ final class BasemapControllersSuite extends FunSuite:
     val after = obtained(rig.jobs.find(jobId))
     assertEquals(after.stage, Stage.Cancelled)
     assertEquals(rig.fetch.calledLayers, Vector("vector"))
+
+  private def submitted(rig: Rig^, layer: WireBasemap.LayerWire): JobInfo =
+    obtained(rig.handlers.answer(BasemapOperations.Fetch, query(layer, WireBasemap.DryRun.Apply), Principal.Local))
+
+  private def recorded(rig: Rig^, job: JobInfo): Job =
+    obtained(rig.jobs.findWritten(Job.Written.lift.carried(job.id)))
+
+  private def controlled(rig: Rig^, job: JobInfo, action: Job.Control.Action): Either[Problems, Job] =
+    rig.jobs.findWritten(Job.Written.lift.carried(job.id)).flatMap(rig.kinds.control(_, action))
+
+  private def requested(
+      owner: Job.Control^,
+      jobs: JobService,
+      job: JobInfo,
+      action: Job.Control.Action
+  ): Either[Problems, Job] =
+    jobs.findWritten(Job.Written.lift.carried(job.id)).flatMap(owner.control(_, action))
+
+  private def refusal[A](answer: Either[Problems, A]): Option[Job.Control.Refusal] =
+    answer.left.toOption.flatMap(_.toVector.collectFirst { case Job.Control.Problem.Refused(_, _, reason) => reason })
+
+  test("a queued cancellation removes pending work without starting a fetch"):
+    val rig = new Rig
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    assertEquals(recorded(rig, job).stage, Stage.Queued)
+    assertEquals(
+      refusal(controlled(rig, job, Job.Control.Action.Pause)),
+      Some(Job.Control.Refusal.NotStarted)
+    )
+    val cancelled = obtained(controlled(rig, job, Job.Control.Action.Cancel))
+    assertEquals(cancelled.stage, Stage.Cancelled)
+    assertEquals(cancelled.progress, Some(Job.Progress("cancelled")))
+    assertEquals(rig.runner.inFlight, None)
+    rig.runner.drain()
+    assertEquals(rig.fetch.calledLayers, Vector.empty)
+    assertEquals(
+      refusal(controlled(rig, job, Job.Control.Action.Resume)),
+      Some(Job.Control.Refusal.Ended)
+    )
+
+  test("pause is acknowledged by the worker before resume is allowed and can be consumed only once"):
+    val rig = new Rig
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    rig.fetch.duringNext(
+      Basemap.Layer.Vector,
+      new During:
+        def run(owner: Job.Control^, jobs: JobService): Unit =
+          assertEquals(
+            obtained(requested(owner, jobs, job, Job.Control.Action.Pause)).stage,
+            Stage.Running
+          )
+          assertEquals(
+            refusal(requested(owner, jobs, job, Job.Control.Action.Resume)),
+            Some(Job.Control.Refusal.NotPaused)
+          )
+    )
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Paused)
+    assertEquals(recorded(rig, job).progress, Some(Job.Progress("paused after: fetch vector")))
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
+    val restarted = new Job.Kinds(Vector(new BasemapJobs(rig.basemap, rig.jobs)))
+    assertEquals(
+      refusal(restarted.control(recorded(rig, job), Job.Control.Action.Resume)),
+      Some(Job.Control.Refusal.PausedBeforeRestart)
+    )
+    assertEquals(
+      obtained(controlled(rig, job, Job.Control.Action.Resume)).stage,
+      Stage.Running
+    )
+    assertEquals(
+      refusal(controlled(rig, job, Job.Control.Action.Resume)),
+      Some(Job.Control.Refusal.NotPaused)
+    )
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Done)
+    assertEquals(rig.fetch.calledLayers, Vector("vector", "vector"))
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(Some(archive)))
+
+  test("resumption reruns the original requested plan and retries interrupted work"):
+    val rig = new Rig
+    val job = submitted(rig, WireBasemap.LayerWire("all"))
+    rig.fetch.duringNext(
+      Basemap.Layer.Terrain,
+      new During:
+        def run(owner: Job.Control^, jobs: JobService): Unit =
+          val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
+    )
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Paused)
+    val _ = obtained(controlled(rig, job, Job.Control.Action.Resume))
+    rig.runner.drain()
+    val completed = recorded(rig, job)
+    assertEquals(completed.stage, Stage.Failed)
+    assert(completed.progress.exists(_.shown.startsWith("vector:")))
+    assertEquals(completed.problems.map(_.toVector.size), Some(3))
+    assertEquals(rig.fetch.calledLayers, Vector("vector", "terrain", "vector", "terrain", "labels", "bathymetry"))
+
+  test("a busy resume keeps its continuation until the other job releases the worker"):
+    val rig = new Rig
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    rig.fetch.duringNext(
+      Basemap.Layer.Vector,
+      new During:
+        def run(owner: Job.Control^, jobs: JobService): Unit =
+          val _ = obtained(requested(owner, jobs, job, Job.Control.Action.Pause))
+    )
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Paused)
+    val other = submitted(rig, layerWire(Basemap.Layer.Vector))
+    assertEquals(refusal(controlled(rig, job, Job.Control.Action.Resume)), Some(Job.Control.Refusal.Busy))
+    assertEquals(recorded(rig, job).stage, Stage.Paused)
+    val _ = obtained(controlled(rig, other, Job.Control.Action.Cancel))
+    assert(controlled(rig, job, Job.Control.Action.Resume).isRight)
+    rig.runner.drain()
+    assertEquals(recorded(rig, job).stage, Stage.Done)
+
+  test("concurrent starts reserve the worker before a job can finish being created"):
+    val rig = new Rig
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    Scope.supervisedWith(rig) {
+      val first = Scope.fork {
+        rig.runner.start {
+          entered.countDown()
+          val released = release.await(5L, TimeUnit.SECONDS)
+          assert(released)
+          rig.jobs.create(Basemap.jobKind.kind, Creator.unrecorded, None)
+        }
+      }
+      try
+        val workerEntered = entered.await(5L, TimeUnit.SECONDS)
+        assert(workerEntered)
+        assert(rig.runner.inFlight.isDefined)
+        val second = Scope.fork(rig.runner.start(rig.jobs.create(Basemap.jobKind.kind, Creator.unrecorded, None)))
+        release.countDown()
+        val started = first.join()
+        val refused = second.join()
+        assert(started.isRight)
+        assert(refused.isLeft)
+      finally release.countDown()
+    }
+    assertEquals(rig.jobs.counts.map(_.queued), Right(Job.Count(1)))
+
+  test("a concurrent worker must acknowledge a stop and duplicate drains cannot start a second producer"):
+    val rig = new Rig
+    val job = submitted(rig, layerWire(Basemap.Layer.Vector))
+    val entered = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    rig.fetch.duringNext(
+      Basemap.Layer.Vector,
+      new During:
+        def run(owner: Job.Control^, jobs: JobService): Unit =
+          val _ = (owner, jobs)
+          entered.countDown()
+          val released = release.await(5L, TimeUnit.SECONDS)
+          assert(released)
+    )
+    Scope.supervisedWith(rig) {
+      val worker = Scope.fork(rig.runner.drain())
+      try
+        val workerEntered = entered.await(5L, TimeUnit.SECONDS)
+        assert(workerEntered)
+        val _ = obtained(controlled(rig, job, Job.Control.Action.Cancel))
+        assertEquals(recorded(rig, job).stage, Stage.Running)
+        assertEquals(
+          refusal(controlled(rig, job, Job.Control.Action.Pause)),
+          Some(Job.Control.Refusal.Stopping)
+        )
+        rig.runner.drain()
+        assertEquals(rig.fetch.calledLayers, Vector("vector"))
+      finally release.countDown()
+      worker.join()
+    }
+    assertEquals(recorded(rig, job).stage, Stage.Cancelled)
+    assertEquals(rig.runner.running, None)
+    assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))
+
+  test("only registered stoppable kinds can be controlled"):
+    val rig = new Rig
+    val other =
+      obtained(rig.jobs.create(Job.Kind("ingest"), Creator.unrecorded, None))
+    assertEquals(
+      refusal(
+        rig.kinds.control(other, Job.Control.Action.Cancel)
+      ),
+      Some(Job.Control.Refusal.NotStoppable)
+    )
 
   test("the tile answers a stored tile with its headers, empty for a missing one, and refuses the unknown"):
     val rig = new Rig

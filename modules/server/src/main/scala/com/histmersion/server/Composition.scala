@@ -71,7 +71,7 @@ import com.histmersion.util.database.Schema
 import com.histmersion.util.http.Http
 import com.histmersion.util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import com.histmersion.util.basemap.handlers.BasemapHandlers
-import com.histmersion.util.jobs.{JobsControllers, JobService, JobsHandlers}
+import com.histmersion.util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
 import java.time.Clock
 import com.histmersion.config.personal.PersonalConfig
 import com.histmersion.config.settings.{Layers, McpConfig}
@@ -268,8 +268,9 @@ final class Composition(
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
   lazy val placesControllers: PlacesControllers = PlacesControllers(places, placesLimits)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
-  lazy val jobsControllers: JobsControllers = new JobsControllers(jobs)
-  lazy val jobsHandlers: JobsHandlers = new JobsHandlers(jobsControllers, authorizer)
+  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
+  lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
+  lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,

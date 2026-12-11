@@ -231,7 +231,10 @@ object McpContractSuite:
     "places_sources: only next offers it" ->
       "the gazetteer's sources (GET /api/places/sources); the gazetteer's writes are REST/CLI only (S4)",
     "job: only next offers it" ->
-      "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)"
+      "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)",
+    "job_pause: only next offers it" -> "request a cooperative pause through the same job controller as REST and the CLI (S5b)",
+    "job_resume: only next offers it" -> "resume an acknowledged pause through the same job controller as REST and the CLI (S5b)",
+    "job_cancel: only next offers it" -> "cancel through the same job controller as REST and the CLI (S5b)"
   )
 
   private def body: String =

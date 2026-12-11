@@ -11,6 +11,7 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
+import scala.caps.SharedCapability
 
 final case class Job(
     id: Id[Job],
@@ -25,6 +26,47 @@ final case class Job(
 )
 
 object Job:
+  trait Control extends SharedCapability:
+    def definition: Kinds.Entry
+    def control(job: Job, action: Control.Action): Either[Problems, Job]
+
+  object Control:
+    enum Action derives CanEqual:
+      case Pause, Resume, Cancel
+
+    enum Refusal derives CanEqual:
+      case NotStoppable, Ended, AlreadyPaused, NotStarted, NotPaused, PausedBeforeRestart, Stopping, Busy
+
+    enum Problem extends KernelProblem derives CanEqual:
+      case Refused(job: Id[Job], action: Action, reason: Refusal)
+
+      def outcome: Outcome = Outcome.Conflict
+
+  final class Kinds[C^](contributions: Vector[Control^{C}]) extends SharedCapability:
+    def entries: Vector[Kinds.Entry] =
+      val result = Vector.newBuilder[Kinds.Entry]
+      var index = 0
+      while index < contributions.size do
+        result += contributions(index).definition
+        index += 1
+      result.result()
+
+    def control(job: Job, action: Control.Action): Either[Problems, Job] =
+      var index = 0
+      while index < contributions.size && contributions(index).definition.kind != job.kind do index += 1
+      if index < contributions.size && contributions(index).definition.stoppable == Kinds.Stoppable.Yes then
+        contributions(index).control(job, action)
+      else Left(NonEmptyVector.one(Control.Problem.Refused(job.id, action, Control.Refusal.NotStoppable)))
+
+  object Kinds:
+    final case class Entry(kind: Kind, name: Name, stoppable: Stoppable) derives CanEqual
+
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]
+
+    enum Stoppable derives CanEqual:
+      case Yes, No
+
   type Kind = Kind.T
   object Kind extends Newtype[String, Pure]:
     private[jobs] def lifted(raw: String): Kind = carry(raw)
@@ -37,6 +79,18 @@ object Job:
   type Progress = Progress.T
   object Progress extends Newtype[String, Pure]:
     private[jobs] def lifted(raw: String): Progress = carry(raw)
+    private[jobs] def stopped(stop: Stop, last: Option[Progress]): Progress =
+      val action = stop match
+        case Stop.Pause  => "paused"
+        case Stop.Cancel => "cancelled"
+      carry(last.map(note => unwrap(note)).map(_.trim).filter(_.nonEmpty).fold(action)(note => s"$action after: $note"))
+
+  enum Stop derives CanEqual:
+    case Pause, Cancel
+
+    private[jobs] def stage: Stage = this match
+      case Pause  => Stage.Paused
+      case Cancel => Stage.Cancelled
 
   type Detail = Detail.T
   object Detail extends Newtype[String, Pure]:
@@ -46,6 +100,7 @@ object Job:
 
   object Entry:
     def interrupted: Entry = Entry(Group("Run"), Case("Interrupted"), Text("interrupted by a restart"))
+    def cancelled: Entry = Entry(Group("Job"), Case("Cancelled"), Text("cancelled by a person"))
 
     type Group = Group.T
     object Group extends Newtype[String, Pure]:
@@ -138,6 +193,15 @@ object Job:
         Right(job.modify(_.stage).setTo(to).modify(_.progress).setTo(None).modify(_.updated).setTo(at))
       else if Stage.same(one = job.stage, other = expected) then Left(Problem.Disallowed(job.id))
       else Left(Problem.Moved(job.id))
+
+    def stopped(expected: Stage, stop: Stop, at: Time): Either[Problem, Job] =
+      job.moved(expected = expected, to = stop.stage, at = at).map { moved =>
+        moved
+          .modify(_.progress)
+          .setTo(Some(Progress.stopped(stop, job.progress)))
+          .modify(_.problems)
+          .setTo(if stop == Stop.Cancel then Some(NonEmptyVector.one(Entry.cancelled)) else job.problems)
+      }
 
     def noted(progress: Progress, at: Time): Either[Problem, Job] =
       if Stage.same(one = job.stage, other = Stage.Running) then

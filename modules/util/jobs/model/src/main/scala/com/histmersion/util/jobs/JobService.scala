@@ -21,6 +21,7 @@ trait JobService:
       .map(uuid => Id.of[Job](uuid))
       .fold[Either[Problems, Job]](Left(NonEmptyVector.one(Job.Problem.MissingText(written))))(find)
   def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job]
+  def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job]
   def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job]
   def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job]
   def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job]
@@ -72,6 +73,16 @@ object JobService:
           current <- repository.locked(job).flatMap(found => present(job, found))
           noted <- current.noted(progress = note, at = at).left.map(kept)
           written <- repository.progress(noted)
+        yield written
+      )
+
+    def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      transactor.write(
+        for
+          current <- repository.locked(job).flatMap(found => present(job, found))
+          stopped <- current.stopped(expected, stop, at).left.map(kept)
+          written <- repository.concluded(stopped, from = current.stage)
         yield written
       )
 
@@ -146,6 +157,10 @@ object JobService:
     def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
       val at = Job.Time.of(clock)
       changed(job)(_.moved(expected = expected, to = to, at = at))
+
+    def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job] =
+      val at = Job.Time.of(clock)
+      changed(job)(_.stopped(expected, stop, at))
 
     def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
       val at = Job.Time.of(clock)

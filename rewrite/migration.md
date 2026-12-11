@@ -236,5 +236,20 @@ The vector `{build}` template is resolved from the separately granted build-list
 `BasemapOracleSuite` is a crafted-answer test, not a master endpoint-answer replay. Master
 has no dedicated basemap endpoint-answer file, but its route, data registry, storage,
 data-tree, job-kind and licence oracle lines do include basemap records. The four route requests now replay from unchanged master lines. Full replay of the other
-records and the remaining S5b behavior is still required; none is accepted as a
+registry, storage, job-kind and licence records and the remaining S5b behavior is still required; none is accepted as a
 behavioral difference. See `m6/acceptance.md` §4 for the exact checkpoint.
+
+S5b download controls (2026-12-11): the original concrete pause/resume/cancel URLs are served
+as separate POST operations, documented as `/api/jobs/{id}/pause`, `/resume` and `/cancel`
+rather than one `{action}` path. Each operation is available to REST, MCP and the generated
+CLI; the new tools are `job_pause`, `job_resume` and `job_cancel`. They require SettingsWrite,
+as basemap fetching does. Only registered stoppable kinds are accepted; the basemap is the
+first registration. A running job remains running until its worker acknowledges the stop,
+and only a continuation retained by this server can resume a paused job. MCP and OpenAPI
+comparisons list the three descriptor additions explicitly. These interface additions remain
+proposed; no original control behavior is waived. [ADR 0063](../docs/adr/0063-cooperative-basemap-job-controls.md)
+records the lifecycle and race checks.
+
+The combined original basemap cache tree and all generic extraction bytes now replay as
+recorded in [the cache-tree proof](m6/cache-tree-proof.md) and ADR 0062. The remaining generic
+registry records still require their own host integration and comparison.

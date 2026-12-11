@@ -239,6 +239,32 @@ abstract class JobServiceContract extends FunSuite:
       assert(ids.forall(id => Id.isVersion7(id)))
     }
 
+  test("cooperative stops preserve progress and cancellation records its reason on both stores"):
+    service { jobs =>
+      for stop <- Job.Stop.values do
+        val running = walked(jobs, Stage.Running)
+        val _ = jobs.progress(running.id, Job.Progress("part 2"))
+        val stopped = jobs.stop(running.id, expected = Stage.Running, stop)
+        val expected = stop match
+          case Job.Stop.Pause  => Stage.Paused
+          case Job.Stop.Cancel => Stage.Cancelled
+        assertEquals(stopped.map(job => Stage.same(one = job.stage, other = expected)), Right(true))
+        assertEquals(stopped.map(_.progress), Right(Some(Job.Progress.stopped(stop, Some(Job.Progress("part 2"))))))
+        assertEquals(
+          stopped.map(_.problems),
+          Right(Option.when(stop == Job.Stop.Cancel)(NonEmptyVector.one(Job.Entry.cancelled)))
+        )
+        assertEquals(jobs.find(running.id), stopped)
+        assert(jobs.stop(running.id, expected = Stage.Running, stop).isLeft)
+      val queued = created(jobs)
+      assert(jobs.stop(queued.id, expected = Stage.Queued, Job.Stop.Pause).isLeft)
+      assertEquals(jobs.find(queued.id), Right(queued))
+      assertEquals(
+        jobs.stop(queued.id, expected = Stage.Queued, Job.Stop.Cancel).map(_.progress),
+        Right(Some(Job.Progress("cancelled")))
+      )
+    }
+
   test("a terminal transition keeps its final progress note through a read"):
     service { jobs =>
       val running = walked(jobs, Stage.Running)

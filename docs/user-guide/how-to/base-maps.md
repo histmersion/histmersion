@@ -77,6 +77,24 @@ retain at most `basemap.sampling.decoded-cache-entries` and `basemap.sampling.re
 tiles respectively; setting either cache limit to zero disables that cache. Replacing a downloaded
 parent changes the relief on the next request.
 
+## Pause or cancel a download
+
+A base-map fetch returns a job id. Use `histmersion jobs pause <id>` to request a pause,
+then `histmersion jobs show <id>` to check when its status becomes `paused`. The current
+request must finish or stop before the worker acknowledges the pause. The previous map
+remains available while the replacement is incomplete.
+
+`histmersion jobs resume <id>` repeats the requested fetch and reuses completed download
+parts; layers that finished before the pause may be fetched again. Resume is refused while
+the old worker is still running, after the server has restarted, or while another download
+is queued or running. `histmersion jobs cancel <id>` cancels a queued or paused download immediately,
+or requests a cooperative stop of a running one. An ended job cannot be resumed or cancelled.
+
+The same actions are `POST /api/jobs/{id}/pause`, `/resume` and `/cancel`, and MCP tools
+`job_pause`, `job_resume` and `job_cancel`. They require permission to change settings,
+as fetching a base map does. The job response can still say `running` while a requested
+stop is being acknowledged; read the job again to see its final stopped state.
+
 ## Downloading regions from the page
 
 **About › Map regions** does what `histmersion basemap fetch` does, without the command line:

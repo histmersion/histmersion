@@ -33,5 +33,6 @@ plans clear it, matching the original focus acquisition; terrain tile bytes are 
 vector-filtered. The recorded expected files are unchanged.
 
 This establishes the combined cache-tree comparison. The remaining registry, storage,
-job-kind and dataset-credit records, and public download controls, still require their own
-implementation and evidence. S5b remains not met.
+job-kind subject and dataset-credit records still require their own implementation and
+evidence. Download controls have separate lifecycle checks in [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
+S5b remains not met.

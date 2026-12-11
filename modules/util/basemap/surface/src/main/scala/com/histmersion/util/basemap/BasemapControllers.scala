@@ -76,14 +76,14 @@ final class BasemapControllers(
             skippedPeriods = Vector.empty,
             vacuum = None
           )
-          for job <- jobs.create(
-              kind = Job.Kind.lift.carried(JobInfo.Kind.BasemapFetch),
-              creator = creator(granted.principal),
-              detail = Some(Job.Detail.lift.carried(Note.lifted(writeToString(detail)(using detailCodec))))
+          for job <- runner.start(
+              jobs.create(
+                kind = Basemap.jobKind.kind,
+                creator = creator(granted.principal),
+                detail = Some(Job.Detail.lift.carried(Note.lifted(writeToString(detail)(using detailCodec))))
+              )
             )
-          yield
-            runner.enqueue(job.id)
-            info(job)
+          yield info(job)
 
   def remove(layer: WireBasemap.LayerWire)(using Granted.SettingsWrite): Either[Problems, WireBasemap.Removed] =
     remove(WireBasemap.RemoveQuery(layer, None, WireBasemap.Cache.Keep))
