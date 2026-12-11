@@ -156,10 +156,11 @@ final class BasemapTreeOracleSuite extends FunSuite:
       site,
       BasemapServiceContract.sampler
     )
+    val descriptions = Vector.newBuilder[String]
     def fetched(query: Basemap.FetchQuery): Unit =
-      obtained(service.plan(query)).foreach(source =>
-        obtained(service.fetchSource(source, query.dryRun, Basemap.Cancellation.never))
-      )
+      val sources = obtained(service.plan(query))
+      descriptions += Basemap.Text.rawOf(BasemapService.description(query, sources, site))
+      sources.foreach(source => obtained(service.fetchSource(source, query.dryRun, Basemap.Cancellation.never)))
     fetched(Basemap.FetchQuery(Basemap.Layer.Wires("all"), Basemap.DryRun.Apply))
     fetched(
       Basemap.FetchQuery(Basemap.Layer.Wires("all"), Basemap.DryRun.Apply, focus = Some(Basemap.Focus.Name("crete")))
@@ -172,6 +173,15 @@ final class BasemapTreeOracleSuite extends FunSuite:
         maxZoom = Some(PmTiles.Zoom(4))
       )
     )
+    val originalDescriptions = Content
+      .ofVector(resource("inputs/job-descriptions.tsv"))
+      .text
+      .linesIterator
+      .filter(_.startsWith("https\tbasemap-fetch\t"))
+      .map(_.stripPrefix("https\tbasemap-fetch\t"))
+      .toVector
+    assertEquals(originalDescriptions.size, 3)
+    assertEquals(descriptions.result(), originalDescriptions)
     demanding.set(true)
     Vector(
       (Basemap.Layer.Vector, 4, 9L, 6L),
@@ -215,6 +225,18 @@ final class BasemapTreeOracleSuite extends FunSuite:
 
   test("the complete combined workload matches the original tree and every file in memory"):
     replay(StorageBasemapStore.inMemory)
+
+  test("a labels-only dry run retains its requested bbox and omits the label zoom"):
+    val query = Basemap.FetchQuery(
+      Basemap.Layer.Wires("labels"),
+      Basemap.DryRun.DryRun,
+      bbox = Some(Basemap.Status.Bbox("22, 35, 29, 41"))
+    )
+    val sources = site.sources.filter(_.layer == Basemap.Layer.Labels)
+    assertEquals(
+      BasemapService.description(query, sources, site),
+      Basemap.Text("dry run: terrain base map — labels, bbox 22, 35, 29, 41, zoom ≤ ")
+    )
 
   test("the complete combined workload matches the original tree and every mounted file"):
     val root = Root.lift.carried(Basemap.Text("target/util-basemap-infra-tests/combined-tree-mounted"))

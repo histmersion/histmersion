@@ -51,7 +51,8 @@ object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations
 
   private def rendered(answer: JobInfo): Markdown =
     val detail = answer.progress.fold("")(p => s" — ${p.shown}")
-    Markdown.lines(Vector(s"job `${answer.id.shown}` (${answer.kind.shown}): ${answer.status.shown}$detail"))
+    val subject = JobInfo.Subject.of(answer).map(value => s"subject: ${value.shown}")
+    Markdown.lines(Vector(s"job `${answer.id.shown}` (${answer.kind.shown}): ${answer.status.shown}$detail") ++ subject)
 
   private def infoCodec: KindlingsJsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
   private def infoShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]

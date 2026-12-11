@@ -349,6 +349,10 @@ final class BasemapControllersSuite extends FunSuite:
     assert(fetched.isRight, fetched)
     val job = obtained(fetched)
     assertEquals(job.kind.shown, "basemap-fetch")
+    assertEquals(
+      job.detail.flatMap(_.about).map(_.shown),
+      Some("terrain base map — vector, bbox world, zoom ≤ 0 (vector)")
+    )
     assertEquals(job.status.shown, "queued")
     assertEquals(job.detail.flatMap(_.basemap).isDefined, true)
     assertEquals(rig.store.read(Basemap.Layer.Vector), Right(None))

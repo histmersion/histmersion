@@ -32,7 +32,14 @@ The base terrain plan now carries that metadata policy from the vector settings.
 plans clear it, matching the original focus acquisition; terrain tile bytes are never
 vector-filtered. The recorded expected files are unchanged.
 
-This establishes the combined cache-tree comparison. The remaining registry, storage,
-job-kind subject and dataset-credit records still require their own implementation and
-evidence. Download controls have separate lifecycle checks in [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
+The recorder also retains each real queued job description before running its body. Both
+store replays compare all three HTTPS descriptions unchanged: all four base layers, named
+Crete and the automatic bbox focus. The controller stores the same pure description in the
+job's purpose. Focus downloads take their default zoom from the existing terrain on-demand
+setting, as the original does.
+
+This establishes the combined cache-tree and queued-description comparisons. The remaining
+registry, storage and dataset-credit records still require their own implementation and
+evidence. Download controls and the separate job-kind subject comparison are recorded in
+[ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md).
 S5b remains not met.

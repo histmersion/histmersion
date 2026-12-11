@@ -37,6 +37,17 @@ The three concrete POST paths end in `pause`, `resume` and `cancel`. They serve 
 concrete control URLs. Each action is a separate operation and MCP tool in the new descriptor
 catalogue; this also yields a separate generated CLI command. No client implements job control.
 
+`JobInfo.Subject` owns the pure display wording shared by all clients. It retains the original
+priority: citekey, initialization, merge plan, vacuum, acquisition recheck, purpose, events,
+then media. Structured detail is read defensively; malformed metadata contributes no
+subject and permits the next available detail to render. `JobsOperations` renders the subject
+for reads and controls without adding a wire field or another metadata endpoint.
+
+Basemap fetching stores its purpose before queueing work. `BasemapService.description` uses
+the validated plan for layer order, focus name, bounds and zoom range. Ordinary bounds retain
+the supplied wording. Focus defaults use the configured terrain on-demand maximum, matching
+the original fetch request interpretation.
+
 ## Verification
 
 Database contract cases check stopped progress, cancellation reasons, legal transitions and
@@ -47,3 +58,10 @@ checks that a second producer cannot start while that acquisition is still runni
 The loopback server also pauses a blocked recorded fetch over REST, refuses early resume,
 resumes through MCP and compares the completed archive with the original writer's bytes.
 Owner and reader command listings check the generated CLI's three controls and permissions.
+
+The complete original job-kind record is copied unchanged from the pinned original checkout.
+`BasemapJobKindsOracleSuite` compares the registered basemap header and production-rendered
+subjects with its original section, and checks dry initialization, empty vacuum, recheck
+counts and resumption, malformed metadata and subject priority. The complete cache-tree
+replay compares all three original queued descriptions on both stores. A controller case
+checks that the response actually carries its purpose.

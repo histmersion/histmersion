@@ -236,7 +236,7 @@ The vector `{build}` template is resolved from the separately granted build-list
 `BasemapOracleSuite` is a crafted-answer test, not a master endpoint-answer replay. Master
 has no dedicated basemap endpoint-answer file, but its route, data registry, storage,
 data-tree, job-kind and licence oracle lines do include basemap records. The four route requests now replay from unchanged master lines. Full replay of the other
-registry, storage, job-kind and licence records and the remaining S5b behavior is still required; none is accepted as a
+registry, storage and licence records and the remaining S5b behavior is still required; none is accepted as a
 behavioral difference. See `m6/acceptance.md` §4 for the exact checkpoint.
 
 S5b download controls (2026-12-11): the original concrete pause/resume/cancel URLs are served
@@ -253,3 +253,8 @@ records the lifecycle and race checks.
 The combined original basemap cache tree and all generic extraction bytes now replay as
 recorded in [the cache-tree proof](m6/cache-tree-proof.md) and ADR 0062. The remaining generic
 registry records still require their own host integration and comparison.
+
+Job subjects now match the unchanged original basemap job-kind section through the shared
+production renderer. No wire field was added. Fetch responses retain the original purpose in
+`detail.about`, and the combined workload compares the original queued descriptions unchanged.
+Focus downloads use the configured on-demand terrain maximum when no zoom was requested.

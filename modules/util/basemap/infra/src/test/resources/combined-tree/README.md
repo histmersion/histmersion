@@ -13,5 +13,7 @@ no archive, metadata, tile or recorded answer is normalized. Both complete trees
 file's size and SHA-256 are retained. The tree text follows the original snapshot format,
 which omits PMTiles lengths; manifests and binary files preserve those too.
 
+The inputs also retain the original queued job descriptions for both URL replays.
+
 Regenerate with `python3 tools/refactor/MakeBasemapTreeFixtures.py --reference-checkout <pinned-checkout>`
 under the repository's pinned JDK.

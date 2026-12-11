@@ -1,0 +1,6 @@
+fake	basemap-fetch	terrain base map — vector + terrain + labels + bathymetry, bbox 22,35,29,41, zoom ≤ 4 (vector) / 3 (terrain) / 3 (sea floor, etopo1)
+fake	basemap-fetch	terrain base map — the relief of focus region 'crete' (23.0,34.8,26.5,35.7), zoom 4–5
+fake	basemap-fetch	terrain base map — the relief of focus region 'bbox-22p5-37p4-23p2-37p9' (22.5,37.4,23.2,37.9), zoom 4–4
+https	basemap-fetch	terrain base map — vector + terrain + labels + bathymetry, bbox 22,35,29,41, zoom ≤ 4 (vector) / 3 (terrain) / 3 (sea floor, etopo1)
+https	basemap-fetch	terrain base map — the relief of focus region 'crete' (23.0,34.8,26.5,35.7), zoom 4–5
+https	basemap-fetch	terrain base map — the relief of focus region 'bbox-22p5-37p4-23p2-37p9' (22.5,37.4,23.2,37.9), zoom 4–4

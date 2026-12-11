@@ -49,7 +49,8 @@ final class BasemapControllers(
   def fetch(input: WireBasemap.FetchQuery)(using
       granted: Granted.SettingsWrite
   ): Either[Problems, JobInfo] =
-    basemap.plan(queryOf(input)) match
+    val query = queryOf(input)
+    basemap.plan(query) match
       case Left(problems) => Left(problems)
       case Right(layers)  =>
         if runner.inFlight.isDefined then
@@ -63,7 +64,7 @@ final class BasemapControllers(
             query = Some(input)
           )
           val detail = JobDetail(
-            about = None,
+            about = Some(JobDetail.About.lift.carried(BasemapService.description(query, layers, site))),
             basemap = Some(JobDetail.Raw.lift.carried(Note.lifted(writeToString(plan)(using planCodec)))),
             eventImport = None,
             eventRederive = None,

@@ -67,8 +67,10 @@ The complete combined cache tree is now replayed in memory and on a mounted dire
 including all file bytes, sizes, hashes and directory entries
 ([recording and comparison](cache-tree-proof.md)). The original fake-URL run first matches
 every committed basemap tree line; a second original run supplies HTTPS source URLs for the
-new outbound policy. The registry, storage, job-kind and dataset-credit lines still require
-their own integration and comparison.
+new outbound policy. `BasemapJobKindsOracleSuite` compares the registered kind and every
+subject against the unchanged original basemap section. The combined replay also compares
+the three actual queued descriptions. The registry, storage and dataset-credit lines still
+require their own integration and comparison.
 `BasemapOracleSuite` remains a crafted local-HTTP answer test, not a master-answer replay.
 The master-derived label tile keeps SHA-256
 `4cf3d7d6f62ecdc437a692fb3f31ab6524cb4d3d789e4d90e077976502cf48c7`, including through
@@ -214,8 +216,8 @@ metadata, zoom clipping, duplicate payloads and an alias across a request gap. T
 requests match the original trace. The existing overfetch setting is wired through, with four
 pure boundary cases and a configuration round trip. [ADR 0062](../../docs/adr/0062-original-range-extract-layout-and-overfetch.md)
 records the shared writer, staged slices and original-service evidence. The combined workload
-also matches every surviving file and directory. Still required in S5b: the registry, storage,
-job-kind subject and dataset-credit comparisons. The earlier E-CONST
+also matches every surviving file and directory. Still required in S5b: the registry, storage
+and dataset-credit comparisons. The earlier E-CONST
 result is resolved by the format boundary. No remaining requirement is transferred to a later
 milestone or accepted as a behavioral difference.
 
@@ -232,6 +234,17 @@ REST/MCP cancellation and the complete original output archive. Readers are offe
 the three generated CLI commands and cannot invoke the controls. [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md)
 records the lifecycle. The full continuation passed all 357 aggregate test tasks with the
 test database on port 55473, and both native builds and self-checks.
+
+Job display now retains the original subject priority and wording for citekeys, initialization,
+merge plans, vacuum, acquisition rechecks, basemap purposes, event imports and media imports.
+The original complete job-kind record is retained unchanged; the production renderer supplies
+the subjects compared against its basemap section. The combined workload's original queued
+descriptions are retained as raw TSV for both URL modes. Its in-memory and mounted replays
+compare all three HTTPS descriptions, including named and automatic focus regions. Fetching
+stores that description in `detail.about`; focus defaults use the configured on-demand terrain
+zoom. [ADR 0063](../../docs/adr/0063-cooperative-basemap-job-controls.md) records the display boundary.
+This checkpoint passed all 358 aggregate test tasks without cached results, both native builds
+and self-checks, both formatting checks and the strict documentation build.
 
 Verification of this continuation: basemap model (15), infra (35), surface (6), config (3);
 HTTP infra (22), HTTP config (1); storage infra (29); runtime (including the injected-clock

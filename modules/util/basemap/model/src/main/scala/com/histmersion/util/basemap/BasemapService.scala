@@ -164,6 +164,37 @@ object BasemapService:
     bytes.foreach(byte => digest.update(byte))
     Basemap.Text.lifted(digest.digest().map(byte => f"${byte & 0xff}%02x").mkString)
 
+  def description(query: Basemap.FetchQuery, sources: Vector[LayerSource], site: Site): Basemap.Text =
+    val dry = if query.dryRun == Basemap.DryRun.DryRun then "dry run: " else ""
+    val what = sources.find(_.destination.isDefined) match
+      case Some(source) =>
+        val name = source.destination.fold("")(key =>
+          Basemap.Text.rawOf(Basemap.Text.lift.carried(key.name)).stripSuffix(".pmtiles")
+        )
+        val box = PmTilesExtract.bounds(source.bbox).map(_.bbox).getOrElse(source.bbox)
+        val minimum = source.minimum.map(PmTiles.Zoom.rawOf).getOrElse(0)
+        val maximum = source.maximum.map(PmTiles.Zoom.rawOf).getOrElse(0)
+        s"the relief of focus region '$name' (${Basemap.Status.Bbox.rawOf(box)}), zoom $minimum–$maximum"
+      case None =>
+        val layers = sources.map(source => Basemap.Layer.Wire.rawOf(source.layer.wire)).mkString(" + ")
+        val box = Basemap.Status.Bbox.rawOf(query.bbox.getOrElse(site.bbox))
+        val zooms = sources
+          .flatMap { source =>
+            val zoom = source.maximum.map(PmTiles.Zoom.rawOf).getOrElse(0)
+            source.layer match
+              case Basemap.Layer.Vector     => Some(s"$zoom (vector)")
+              case Basemap.Layer.Terrain    => Some(s"$zoom (terrain)")
+              case Basemap.Layer.Labels     => None
+              case Basemap.Layer.Bathymetry =>
+                val grid = source.acquisition match
+                  case Acquisition.Gebco(_) => "gebco"
+                  case _                    => "etopo1"
+                Some(s"$zoom (sea floor, $grid)")
+          }
+          .mkString(" / ")
+        s"$layers, bbox $box, zoom ≤ $zooms"
+    Basemap.Text.lifted(s"${dry}terrain base map — $what")
+
   private def one(problem: Basemap.Problem): Problems = NonEmptyVector.one(problem)
 
   private def bboxText(header: PmTiles.Header): String =

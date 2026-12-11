@@ -369,6 +369,9 @@ import sttp.tapir.server.netty.sync.NettySyncServer
                             mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
                             tileCacheSeconds =
                               BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
+                            terrainDetailZoom = basemapConf.terrain.onDemand
+                              .map(settings => Basemap.Zoom.lift.carried(settings.maxZoom))
+                              .getOrElse(Basemap.Zoom(12)),
                             focusRegions = basemapConf.terrain.focusRegions.flatMap(spec =>
                               Basemap.Focus.region(Basemap.Text.lift.carried(spec)).toOption
                             ),
