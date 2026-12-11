@@ -1,7 +1,7 @@
 package com.histmersion
-package samples
+package samples.rendering
 
-import _root_.com.histmersion.kernel.Token
+import kernel.Token
 import samples.kernel.Nested
 
 final class Shadowed:

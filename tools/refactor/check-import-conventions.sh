@@ -31,3 +31,16 @@ diff -u "$fixture/expected/Shadowed.scala" "$temporary/actual/Shadowed.scala"
 scalafmt --config "$root/.scalafmt.conf" --mode any --non-interactive "$temporary/actual"
 scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$temporary/actual/Sample.scala" "$temporary/actual/Shadowed.scala"
 scala-cli compile --server=false "$temporary/actual"
+scala-cli compile --server=false "$fixture/input/project.scala" "$fixture/input/RootKernel.scala" "$fixture/input/SampleKernel.scala" "$root/tools/refactor/import-conventions-conflict/Shadowed.scala"
+cp "$root/tools/refactor/import-conventions-conflict/Shadowed.scala" "$temporary/conflict.scala"
+set +e
+scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- --check "$temporary/conflict.scala"
+refused_check=$?
+scala-cli run --server=false "$root/tools/refactor/ImportConventions.scala" --main-class ImportConventions -- "$temporary/conflict.scala"
+refused_rewrite=$?
+set -e
+if [ "$refused_check" -ne 1 ] || [ "$refused_rewrite" -ne 1 ]; then
+  printf '%s\n' 'FAIL: a shadowed package was accepted'
+  exit 1
+fi
+cmp "$root/tools/refactor/import-conventions-conflict/Shadowed.scala" "$temporary/conflict.scala"

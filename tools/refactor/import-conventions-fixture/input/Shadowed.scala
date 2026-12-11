@@ -1,5 +1,5 @@
 package com.histmersion
-package samples
+package samples.rendering
 
 import com.histmersion.kernel.Token
 import com.histmersion.samples.kernel.Nested
