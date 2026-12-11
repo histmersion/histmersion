@@ -51,32 +51,32 @@ articles	2931	== tool list_articles {"query":"walls"}	step	R2	R1+R3+R4+R10b+R12+
 articles	2945	== tool list_articles {"tag":"zr-trade"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
 articles	2954	== tool list_articles {"title":"harbour"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
 articles	2960	== tool list_articles {"limit":2,"offset":1}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2970	== patch zr_harbour: title	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3021	== patch zr_harbour: summary	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3072	== patch zr_harbour: body	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3123	== patch zr_harbour: append	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3174	== patch zr_harbour: append to a section	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3225	== patch zr_harbour: append to a missing section	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3240	== patch zr_harbour: tags add	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3292	== patch zr_harbour: tags remove	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3343	== patch zr_harbour: tags replace	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3395	== patch zr_harbour: regions	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3449	== patch zr_harbour: period	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3503	== patch zr_harbour: kind	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3557	== patch zr_harbour: kind back	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	3611	== patch zr_harbour: filter	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	2970	== patch zr_harbour: title	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3021	== patch zr_harbour: summary	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3072	== patch zr_harbour: body	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3123	== patch zr_harbour: append	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3174	== patch zr_harbour: append to a section	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3225	== patch zr_harbour: append to a missing section	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour	before named request
+articles	3240	== patch zr_harbour: tags add	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3292	== patch zr_harbour: tags remove	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3343	== patch zr_harbour: tags replace	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3395	== patch zr_harbour: regions	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3449	== patch zr_harbour: period	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3503	== patch zr_harbour: kind	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3557	== patch zr_harbour: kind back	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	3611	== patch zr_harbour: filter	step	R7	R7-WritingService+R3-CoverageService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3775	== patch zr_walls: reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	4051	== patch zr_walls: critique reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4361	== patch zr_harbour: with the current ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4525	== patch zr_harbour: refused: strict, a formatting error	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4539	== patch zr_harbour: refused: an unknown key	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4561	== patch zr_harbour: refused: a bad kind	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4588	== patch zr_nothing: unknown article	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4603	== patch zr_harbour: filter cleared	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4657	== tool patch_article (append)	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4675	== tool patch_article refused (stale)	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4361	== patch zr_harbour: with the current ifUpdatedAt	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	4525	== patch zr_harbour: refused: strict, a formatting error	step	R7	R7-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour?strict=true	before named request
+articles	4539	== patch zr_harbour: refused: an unknown key	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour	before named request
+articles	4561	== patch zr_harbour: refused: a bad kind	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour	before named request
+articles	4588	== patch zr_nothing: unknown article	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_nothing	before named request
+articles	4603	== patch zr_harbour: filter cleared	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
+articles	4657	== tool patch_article (append)	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-MCP-argument-body	same	POST	/mcp	before named request
+articles	4675	== tool patch_article refused (stale)	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-MCP-refusal-text	intended	POST	/mcp	before named request
 articles	4677	== GET versions of harbour	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions	before named request
 articles	4800	== GET the first version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/1	before named request
 articles	4809	== GET an unknown version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/999999	before named request
@@ -231,12 +231,12 @@ exchange	485	== put harbour	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario pr
 exchange	529	== put kings	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 exchange	573	# home and inc imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
 exchange	662	# both went on	section	R7+R9a	M8-initial-import+M4-W3	notYet			scenario prerequisite
-exchange	663	== lib: walls, the first paragraph	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
-exchange	914	== home: walls, the same paragraph	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
-exchange	985	== home: walls, another reason	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
-exchange	1056	== lib: harbour, another paragraph only	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	663	== lib: walls, the first paragraph	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
+exchange	914	== home: walls, the same paragraph	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
+exchange	985	== home: walls, another reason	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
+exchange	1056	== lib: harbour, another paragraph only	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_harbour	before named request
 exchange	1100	== lib: rename kings	step	R9a	R6+R7+R8+identity+M8-initial-import	notYet			scenario prerequisite
-exchange	1108	== home: patch kings	step	R7	R6+R3+R4+R10b+R12+M4-W4+M8-initial-import	notYet			scenario prerequisite
+exchange	1108	== home: patch kings	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_kings	before named request
 exchange	1153	== lib: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 exchange	1198	== home: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 exchange	1243	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite

@@ -179,8 +179,16 @@ final class ResearchOracleReplaySuite extends FunSuite:
           .send(client)
       case "PUT" if path.startsWith("/api/articles/") =>
         basicRequest.put(target).header("Content-Type", "application/json").body(body).send(client)
+      case "PATCH" if path.startsWith("/api/articles/") =>
+        basicRequest.patch(target).header("Content-Type", "application/json").body(body).send(client)
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
+
+  private def asked(capture: ResearchOracle.Capture): String =
+    val written = Vector("\"name\":\"put_article\"" -> "\"article\":", "\"name\":\"patch_article\"" -> "\"patch\":")
+    written
+      .collectFirst { case (tool, argument) if capture.path == "/mcp" && capture.body.contains(tool) => argument }
+      .fold(capture.body)(argument => capture.body.replace(argument, "\"body\":"))
 
   private def refusal(entry: ResearchOracle.Entry): Boolean =
     entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
@@ -297,7 +305,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
           val capture =
             ResearchOracle.captured(entry, captures).getOrElse(fail(s"missing checkpoint ${entry.block.heading}"))
           restore(connection, capture, selected)
-          val (status, body, location) = request(client, port, capture.method, capture.path, capture.body)
+          val (status, body, location) = request(client, port, capture.method, capture.path, asked(capture))
           entry.status match
             case "notYet" => assert(status < 500, s"${entry.owner} ${entry.block.heading}: $status $body")
             case "same"   =>
@@ -529,8 +537,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-${entry.block.file}.tsv")))
         restore(connection, capture, selected)
         val before = researchRows(connection)
-        val asked = if capture.path == "/mcp" then capture.body.replace("\"article\":", "\"body\":") else capture.body
-        val (status, body, _) = request(client, port, capture.method, capture.path, asked)
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked(capture))
         val master = entry.block.body
         if capture.path == "/mcp" && master.startsWith("200 {") then
           assert(toolError(body).nonEmpty || body.contains("\"error\""), s"$heading: $body")
@@ -560,6 +567,109 @@ final class ResearchOracleReplaySuite extends FunSuite:
             val mine = writtenRows(connection, slug)
             restore(connection, state, selected)
             assertEquals(mine, writtenRows(connection, slug), heading)
+          }
+      }
+    }
+
+  private def searchless(answer: String): String =
+    val (status, body) = answer.splitAt(4)
+    readFromString(body)(using JsonCodec.jsonValueCodec) match
+      case Json.Obj(fields) =>
+        val kept = fields.fields.map {
+          case ("coverage", Json.Obj(covered)) =>
+            "coverage" -> Json.Obj(JsonObject(covered.fields.filterNot((key, _) => key == "searches")))
+          case other => other
+        }
+        status + OracleAnswer.laidOut(OracleAnswer.sorted(Json.Obj(JsonObject(kept))))
+      case _ => fail(s"no JSON object in $answer")
+
+  private def patchedRows(connection: Connection, slug: String): Vector[Vector[String]] =
+    Vector(
+      bound(
+        connection,
+        query =
+          """SELECT ROW(slug, uid, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
+                      creator, origin, created_at, CASE WHEN slug = ? THEN NULL ELSE updated_at END)::text
+           FROM public.articles ORDER BY slug COLLATE "C"""",
+        slug = slug
+      ),
+      lines(
+        connection,
+        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+           ORDER BY slug COLLATE "C", updated_at, id"""
+      )
+    ) ++ researchRows(connection).drop(2)
+
+  private def versionCreators(connection: Connection, slug: String): Vector[String] =
+    bound(
+      connection,
+      query = "SELECT creator::text FROM public.article_versions WHERE slug = ? ORDER BY id",
+      slug = slug
+    )
+
+  test("R7: next's own patches, on master's state before each, answer master's and leave master's research rows"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val patches = ResearchOracle.ledger.filter(entry => entry.owner == "R7" && entry.kind == "step")
+    assertEquals(patches.size, 32)
+    val searching =
+      Set("== patch zr_walls: reasons", "== patch zr_walls: critique reasons", "== patch zr_walls: by the old slug")
+    val refusedOtherwise = Map(
+      "== patch zr_harbour: refused: a stale ifUpdatedAt" -> 409,
+      "== patch zr_harbour: refused: a malformed ifUpdatedAt" -> 400
+    )
+    val beside = "== patch zr_walls: critique reasons"
+    val named = "\"slug\":\"([^\"]+)\"".r
+    withServer("patches") { (connection, port, client) =>
+      val replayed = patches.flatMap { entry =>
+        val heading = entry.block.heading.stripPrefix("== ")
+        captures.zipWithIndex
+          .find((capture, _) => capture.step == heading && family(entry.block.file, capture.database))
+          .map((capture, index) => (entry, capture, captures.drop(index + 1).find(_.database == capture.database)))
+      }
+      assertEquals(replayed.map(_._1), patches, "every R7 patch has a capture")
+      replayed.foreach { (entry, capture, after) =>
+        val heading = entry.block.heading
+        val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-${entry.block.file}.tsv")))
+        restore(connection, capture, selected)
+        val before = researchRows(connection)
+        val tool = if capture.path == "/mcp" then
+          named.findFirstMatchIn(capture.body).flatMap(found => Option(found.group(1)))
+        else None
+        val sent = tool.getOrElse(capture.path.stripPrefix("/api/articles/").takeWhile(_ != '?'))
+        val slug =
+          bound(connection, query = "SELECT slug FROM public.article_aliases WHERE alias = ?", slug = sent).headOption
+            .getOrElse(sent)
+        val versions = versionCreators(connection, slug)
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked(capture))
+        val master = entry.block.body
+        val italic = capture.path == "/mcp" && master.trim.length > 2 && master.trim.startsWith("_") &&
+          master.trim.endsWith("_")
+        val refused = master.take(3).toIntOption.exists(_ >= 400) || italic
+        if italic then
+          assertEquals(status, 200, heading)
+          assert(toolError(body).nonEmpty, s"$heading: $body")
+        else if capture.path == "/mcp" then
+          assertNoDiff(names.of(status, toolText(body)).stripPrefix(s"$status "), master, heading)
+        else if refused then
+          assertEquals(status.toString, refusedOtherwise.get(heading).fold(master.take(3))(_.toString), heading)
+          if heading == "== patch zr_harbour: refused: strict, a formatting error" then
+            val sentence = field(field(answered(entry), "problems").asArray.toVector.flatten.head, "text")
+            assert(body.contains(writeToString(sentence)(using JsonCodec.jsonValueCodec)), body)
+        else if searching(heading) then assertNoDiff(searchless(names.of(status, body)), searchless(master), heading)
+        else assertNoDiff(names.of(status, body), master, heading)
+        if refused then assertEquals(researchRows(connection), before, heading)
+        else
+          val written = versionCreators(connection, slug)
+          if heading == beside then assertEquals(written, versions, heading)
+          else
+            assertEquals(written.size, versions.size + 1, heading)
+            assert(written.lastOption.exists(_.contains("\"manual\"")), s"$heading: ${written.mkString(", ")}")
+          after.foreach { state =>
+            val excluded = if heading == beside then "" else slug
+            val mine = patchedRows(connection, excluded)
+            restore(connection, state, selected)
+            assertEquals(mine, patchedRows(connection, excluded), heading)
           }
       }
     }

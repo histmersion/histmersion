@@ -397,3 +397,40 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 `testOnly *` passed. `server/testOnly *`: 49 suites, 595 tests, 0 failed, 1 ignored (`RealConverterDbSuite`),
 `ResearchOracleReplaySuite` 440 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or
 capture changed.
+
+## R7: patch (implemented; three whole answers wait on the R3 capture gap)
+
+Branch `m5-r7` (2026-12-12), stacked on `m5-r6`.
+
+| item | implementation | proof |
+|---|---|---|
+| the patch's rules | `Article.Patch.of` (research-model) over `Article.Patch.Asked`: a blank title or summary keeps the stored one (`Title.kept`, `Summary.stated`; a stand-in is refused), the kind through `Kind.written` (the open vocabulary: `myths` is kept), the period through `Period.from`, the filter through `Filter.normalised` (`{}` clears), reasons through `Put.Reason.stated` (R6's citekey cleaning and length limit) merged into the stored ones by `Put.Reason.applied` under each source's current citekey, `tags{add, remove, replace}` (`Tag.changed`, master's list patch), regions replaced and trimmed; `bodyOver`: the body replaced (generated sections dropped), then `append` at the end or under a named section (`Body.appended`: the heading matched without its `#`s and case, inserted before the next heading of its level; a missing section is `Problem.Sectionless`, 404) | `ArticlePatchSuite` (model, 13 cases: master's patch and section cases, every field, refusals) |
+| critique reasons | `Critique.named` (text collapsed and bounded by `limits.coverage-reason-chars`; names trimmed, lower-cased and parsed, else `Unsourced`), `Critique.changes` (both names a source's current citekey through `SourceService.known`, else `Unsourced`; the reason kept under the direction of the disagreement edge joining them, read through `CitationService.disagreeing`, the asked direction first, else `Undisputed`; an empty text clears the pair either way round; `by` the reason's own setter, else `person`), `Critique.changed` (the twin's rows) | `ArticlePatchSuite`; contract below |
+| compare-and-set write | `WritingService.patch` (both twins): the slug's current name, the stored article, `Article.Patch.precondition` (`ifUpdatedAt` equal to the stored `updated_at`, else `Stale`, 409), the merge, the strict gate on the article as patched (`FormattingService.strict`), the critique changes, then `ArticleService.patched` with the time read as the expected one. The repository locks the row `FOR UPDATE`, compares `updated_at`, then (unless the patch names critique reasons only) saves the replaced body and summary as a version, writes every column and derives the links again (`relinked`, shared with the put), and applies the critique changes, in one transaction; the twin does the same in one `compareAndSet`. A lost race without a token is read and merged again; with a token it is `Stale`. The new `updated_at` is `Article.Time.following` (at least a microsecond after the replaced one), so the compare always sees a write | `WritingServiceContract` on both twins (+6 cases, 12 each): a patch by an old slug changes only the named parts, one version, links derived again; critique reasons alone keep the article, versions and time, and an empty one clears; seven refusals (stale token, missing section, unknown article, bad kind, unknown source, no edge, strict on the merged body) each write nothing; the current token writes once and is stale after; a rival write between the read and the write (`Racing`): without a token both land, with one the patch is stale and the rival's write stays; the retried patch writes its article and its critique reason together |
+| operation | `patch_article`: REST `PATCH /api/articles/{slug}?strict`, MCP (the patch as argument `body`), CLI `article patch`, `research.write`; `PatchControllers` parses the wire patch (an unknown key refused by the wire codec) and answers R6's full view through `PutControllers.shown` | server `ArticlePatchSuite` (in-memory composition): named parts and a version, MCP append, seven REST refusals answer their status and write nothing, 403 for a reader and for `research.read` alone; `McpSuite`, `McpContractSuite` (the tool added) |
+
+Oracle: `ResearchOracleReplaySuite` "R7" replays all 32 R7 steps (`articles.txt` 2970–4676 and 5945, `exchange.txt`'s
+five patches) on Postgres: master's checkpoint before each step, master's captured request (a tool call with `patch`
+renamed to `body`), the whole answer compared, then the research tables against master's checkpoint after the step
+(every article column but the patched article's `updated_at`, which a critique-only patch keeps and is then compared
+too; every version's slug, body, summary and replaced time, with the new version's creator `manual`; links, aliases,
+critique reasons with their setter). All 32 pass. Ledger:
+
+- `same` (21): the fourteen harbour patches and `filter cleared`, `with the current ifUpdatedAt`, `tool patch_article
+  (append)` (the generic replay now renames the tool's argument too), and the five exchange patches;
+- `intended` (6): `append to a missing section` (404), `strict` (400, master's sentence byte for byte), `an unknown
+  key` (400), `a bad kind` (400), `unknown article` (404), `tool patch_article refused (stale)` (an error result);
+- `notYet` (5): `patch zr_walls: reasons`, `critique reasons` and `by the old slug` equal master's answer but for
+  `coverage.searches` (the R3 capture gap: master counted `harbour` in `source_chunks`); `a stale ifUpdatedAt` (next
+  409, master 412) and `a malformed ifUpdatedAt` (next 400 because the body cannot be read, master 412), both writing
+  nothing (the proposed migration.md §6 line R7).
+
+Ledger totals: 30 `same`, 18 `intended`, 379 `notYet`. Not done here: master's MCP answer prefixes an alias note when
+the slug named is an old one (`Aliases.note`); next's `patch_article` and `put_article` do not, and no oracle step
+calls either tool by an old slug. `docs/user-guide/reference/cli.md` is generated and does not show `article patch`
+yet (R17's CLI audit).
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` and `architecture` `testOnly *`: 24 suites, 145 tests, 0 failed, 0 ignored. `server/testOnly *`: 50 suites,
+600 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 441 passing.
+`scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
