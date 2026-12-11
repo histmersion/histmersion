@@ -1,6 +1,6 @@
 --- a/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
 +++ b/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
-@@ -71,7 +71,147 @@
+@@ -71,7 +71,148 @@
    private lazy val base = AppConfig.load()
    @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
    private lazy val scratch = ScratchDatabases("histmersion_s8o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
@@ -22,6 +22,7 @@
 +    "sources",
 +    "findings",
 +    "finding_places",
++    "source_chunks",
 +    "land",
 +    "seed_versions",
 +    "periods",
@@ -148,7 +149,7 @@
    override def afterSuite(): Unit =
      if testDb.isDefined then scratch.dropAll()
  
-@@ -978,6 +1113,7 @@
+@@ -978,6 +1114,7 @@
            bytes(s"$url/api/bundle")
          )
        }

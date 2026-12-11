@@ -87,7 +87,8 @@ def capture(url, database, method, path, label, body=""):
     destination = Path(os.environ["HISTMERSION_ORACLE_FIXTURE_DIR"])
     destination.mkdir(parents=True, exist_ok=True)
     tables = (
-        "sources", "source_aliases", "source_links", "edges", "unresolved_edges",
+        "sources", "source_aliases", "source_links", "source_chunks", "findings", "finding_places",
+        "edges", "unresolved_edges",
         "articles", "article_versions", "article_links", "article_aliases",
         "article_critique_reasons", "review_ledgers", "uid_aliases", "alias_tombstones",
         "tombstones", "jobs", "agent_steps", "agent_managers", "manager_items",
