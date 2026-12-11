@@ -73,3 +73,11 @@ The separate #449 edge supplies research's generated test-database resource and 
 fixture. Its Postgres contract and malformed-storage tests now run. The current ancestry includes separation
 checking and universal E-CAST (#426); research, server and architecture validation passed under those rules.
 See [acceptance.md](acceptance.md) and [r1-handoff.md](r1-handoff.md) for the evidence and remaining R1 scope.
+
+## R3 dependency check
+
+The ledger stands at 6 `same`, 4 `intended`, 417 `notYet`. R3 made the three coverage refusals `intended`.
+Its two coverage answers (`articles.txt:4870`, `:5127`) now differ from master only in the extra search
+`harbour`, which master answered from `source_chunks`: the capture tool dumps no `source_chunks`, so those two
+entries name `R0-capture-source_chunks` as their prerequisite. The no-filter MCP refusal (`:5157`) needs a §6
+decision on MCP refusal text. Article event leads stay with M6. See [acceptance.md](acceptance.md) "R3".

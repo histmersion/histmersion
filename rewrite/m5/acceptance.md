@@ -235,3 +235,42 @@ and an interim answer would serve a wrong field:
 Recommended order: R3 (coverage wire and service, including the empty-filter `null`) and R10a/R10b before
 R2's surfaces, with the library's filter-membership port; then R2 lands GET, `get_article` and the list on
 R1's `ArticlesControllers.view` and replays 844–2969 whole.
+
+## R3: coverage (implemented; two whole answers wait on the R0 capture)
+
+Branch `m5-r3` (2026-12-11), stacked on `m5-r1-finish`.
+
+| item | implementation | proof |
+|---|---|---|
+| library filter reads with exact totals | `SearchService.selection(filter, most)`: the exact count and at most `most` sources in byte order (`COLLATE "C"`); `SearchService.membership(filter, citekeys)`: the exact count and which asked citekeys the filter selects; `CitationService.disagreeing(citekeys)`: challenges/refutes/updates/superseded_by edges at either end. Library-owned, both twins; research never names a library table | `SearchServiceContract` +2 cases and `CitationServiceContract` +1 case, each on InMemory and Postgres |
+| research's own reads | `ArticleService.critiques(slug)` over `article_critique_reasons` (critic, criticised, text, setter), both twins; a stored article kind outside the seven named ones (master's open vocabulary: the oracle stores `myths`) is kept as `Article.Kind.Other` instead of a fault | `ArticleServiceContract` +1 case on both twins; `ResearchStoreSuite` (open kind kept, blank refused) |
+| recorded filter and extra searches | `Coverage.selecting` (lists split at commas, bounds put in order, words trimmed; a stored status no source can have is refused, never dropped, since dropping widens the filter); `Coverage.searching` for each extra query | `CoverageSuite` |
+| pure partition | `Coverage.computed`: cited / not used with reasons / cited outside, statuses in master's order, capped `checked` versus exact `total`, drift (unplaced, reason-for-cited, reason-outside only when not capped), edges sorted, reasons sorted; links read from the body with a hand-written Not used section cut (`Article.Body.withoutNotUsed`, `.targets`) and resolved through `SourceService.linked` (aliases, unique short forms) | `CoverageSuite`, `ArticleBodySuite` |
+| critique checklist | `Critique.checklist` over prose units (`Article.Body.units`: paragraphs, list items and table rows apart, fences, headings and Not used skipped): addressed / reasoned / open, kinds per directed pair in master's order, self edges and pairs touching no cited work left out, a reason in either direction, blank reasons ignored. The pairing rule, ranking for prompts and the reasons' writes stay R4's | `CritiqueSuite` |
+| `CoverageService` twins | `Implementation` and `InMemory` over the article service and controlled library services (the plan's "controlled lower-area services to both twins") | `CoverageServiceContract` (5 cases) on `InMemoryCoverageServiceSuite` and `PostgresCoverageServiceSuite` |
+| wire, Markdown, operation | `api.research.articles.Coverage` (master's JSON fields), its Markdown and generated sections (`Coverage.markdown`, `Coverage.sections`), operation `article_coverage` on REST `GET /api/articles/{slug}/coverage`, MCP and CLI `article coverage`, requiring `research.read`; `CoverageControllers` (old slug followed, Missing / Unrecorded / Malformed refusals); `config.research.ResearchConfig` reads `limits.coverage-sources` | `CoverageMarkdownSuite`, `ResearchConfigSuite`, `ArticleSourcesSuite` (403, the three refusals), `McpSuite`/`McpContractSuite` (the tool added) |
+
+Ledger: 6 `same`, 4 `intended`, 417 `notYet`. The three coverage refusals (`articles.txt:5070`, `:5091`,
+`:5112`) are `intended`: status 404 equal, the body next's `Error{outcome, problems}` (migration.md §6
+wire-Error line). Still `notYet`:
+
+- `GET coverage of zr_walls` (`:4870`) and `tool article_coverage` (`:5127`): every field equals master's
+  except the extra search `harbour` (master 5, next 1). Master counted its matches in `source_chunks`; the R0
+  capture tool (`scripts/dev/research-oracle-capture.py`, its `tables`) dumps no `source_chunks`, so no
+  checkpoint holds them. Needs a coordinator re-capture with `source_chunks` (and `findings`/`finding_places`,
+  which a filter's tags and places also read) in the dumped tables. `ResearchOracleReplaySuite`'s "notYet R3"
+  test compares both answers whole except the `searches` field and the Method line, so any other drift fails.
+- `tool article_coverage (no filter)` (`:5157`): an MCP refusal; next answers with its problem's sentence where
+  master wrapped its text in italics. The replay admits `intended` for HTTP refusals only; this needs the
+  owner's §6 decision on MCP refusal text.
+- `eventLeads` is always empty: the catalogue has no article-lead service yet (plan §3 M6 → R3). The oracle's
+  articles have no leads, so the comparison is unaffected; nonempty leads remain M6's integration case.
+
+Behaviour difference to record: a capped selection reads its first sources in byte order; master used the
+database's collation (`ORDER BY s.citekey`). Only a filter returning more than `limits.coverage-sources` sources
+can tell them apart. Not a §6 line yet; the coordinator decides.
+
+R2 after R3: the full GET's `coverage` and `get_article`'s `coverage` part can use `CoverageService.of` and
+`CoverageControllers.wire`; the walls answers inherit the capture gap above, and the full GET still needs R12's
+`formatting`. The list's filtered selection can use `SearchService.membership(filter, citekeys of the articles'
+source links)` (exact, no paging). R2 is not started.
