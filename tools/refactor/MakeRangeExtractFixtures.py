@@ -245,13 +245,28 @@ def record(reference, output):
         "under the repository's pinned JDK.\n", encoding="utf-8")
 
 
+def copy_contract(output):
+    server = Path(__file__).resolve().parents[2] / "modules/server/src/test/resources/oracle/basemap"
+    if (server / "vector.pmtiles").read_bytes() != (output / "contract-input.pmtiles").read_bytes():
+        raise ValueError("the server's upstream input differs from the original contract input")
+    content = (output / "contract.pmtiles").read_bytes()
+    rows = (output / "cache-tree.tsv").read_text(encoding="utf-8").splitlines()
+    recorded = next(row.split("\t") for row in rows if row.startswith("contract\tfile\tvector.pmtiles\t"))
+    if int(recorded[3]) != len(content) or recorded[4] != hashlib.sha256(content).hexdigest():
+        raise ValueError("the original contract output differs from its recorded tree")
+    (server / "original-vector-extract.pmtiles").write_bytes(content)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--reference-checkout", type=Path, required=True)
+    parser.add_argument("--copy-contract-only", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[2] /
                         "modules/util/basemap/infra/src/test/resources/range-extract")
     arguments = parser.parse_args()
-    record(arguments.reference_checkout.resolve(), arguments.output.resolve())
+    if not arguments.copy_contract_only:
+        record(arguments.reference_checkout.resolve(), arguments.output.resolve())
+    copy_contract(arguments.output.resolve())
 
 
 if __name__ == "__main__":
