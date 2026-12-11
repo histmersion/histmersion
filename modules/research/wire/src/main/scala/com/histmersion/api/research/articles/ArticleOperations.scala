@@ -5,6 +5,7 @@ import api.kernel.Markdown
 import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
+  Command,
   Exchange,
   Input,
   Operation,
@@ -24,7 +25,7 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.path
+import sttp.tapir.{path, query}
 
 sealed trait ArticleOperations[I, O]
 
@@ -34,6 +35,13 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
   case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
   case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
+  case object PutArticle
+      extends ArticleOperations[(Slug, Article.Put, Article.Strict), Article.Shown]
+      with Requires[Permission.ResearchWrite]
+
+  override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
+    case PutArticle => Vector(Command.Word("article"), Command.Word("put"))
+    case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat => Command.Word.of(operation(declared).id)
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Slugs            => Markdown.lines(answer.map(_.shown))
@@ -41,6 +49,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case CoverageOf       => Coverage.markdown(answer)
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
+    case PutArticle       => Article.Shown.markdown(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -52,7 +61,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val coverage: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CoverageOf)
     val lint: Catalogue.Declared[ArticleOperations, ?, ?] = declare(LintArticle)
     val fixed: Catalogue.Declared[ArticleOperations, ?, ?] = declare(FixArticleFormat)
-    Vector(slugs, citing, coverage, lint, fixed)
+    val put: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PutArticle)
+    Vector(slugs, citing, put, coverage, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
     case CoverageOf =>
@@ -66,6 +76,19 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "addressed when both sources are cited in one paragraph, reasoned when a critique reason is stored, else " +
             "open). Then the Not used list and Method note exactly as the page generates them. An article that " +
             "records no filter has none (set it with patch_article `filter`)."
+        )
+      )
+    case PutArticle =>
+      Some(
+        Operation.Guidance(
+          "Create or REPLACE a whole article under one slug (lower-case, underscores: sea_peoples). Idempotent and " +
+            "destructive — everything you omit is erased — so use it to CREATE an article or to deliberately rewrite " +
+            "one from scratch; a replaced body and summary are kept as a version. `kind` is concept|myth|culture|" +
+            "region|timeline|report|index, `body` is the Markdown, `summary` is the one-paragraph lede (omit it and " +
+            "the first paragraph is used), periodStart/periodEnd are signed years, BCE negative, `filter` is the " +
+            "search the article is compiled from and `reasons` say why it leaves a source of that filter out. An old " +
+            "slug writes the article it was renamed to. With strict, a formatting error refuses the write. An " +
+            "unknown key is refused, naming it."
         )
       )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
@@ -133,6 +156,20 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             .at("api", "articles")
             .followedBy("lint"),
           Output.body(Operation.json[FormatReport])
+        )
+      )
+    case PutArticle =>
+      Operation(
+        id = Operation.Id("put_article"),
+        summary = Operation.Summary("create an article, or replace the whole of one, under a slug"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.put(
+          Input.triple(
+            Input.capture(path[Slug]("slug").description("The article's slug")).at("api", "articles"),
+            Input.body(Operation.json[Article.Put]),
+            Input.query(query[Article.Strict]("strict").default(Article.Strict(literal = false)))
+          ),
+          Output.body(Operation.json[Article.Shown])
         )
       )
     case FixArticleFormat =>

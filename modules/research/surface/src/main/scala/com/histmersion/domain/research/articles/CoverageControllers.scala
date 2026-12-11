@@ -87,7 +87,7 @@ object CoverageControllers:
     case Coverage.Drift.Kind.ReasonForCited => Wire.Drift.Kind.ReasonForCited
     case Coverage.Drift.Kind.ReasonOutside  => Wire.Drift.Kind.ReasonOutside
 
-  private def wire(status: Source.Status): WireSource.Status = status match
+  private[articles] def wire(status: Source.Status): WireSource.Status = status match
     case Source.Status.Foundational => WireSource.Status.Foundational
     case Source.Status.Current      => WireSource.Status.Current
     case Source.Status.Contested    => WireSource.Status.Contested

@@ -680,7 +680,9 @@ import scala.jdk.CollectionConverters.*
                               verdictSettings = verdicts,
                               acquisitionGeneration = Live.fixed(None),
                               candidateLimits = candidateLimits,
-                              coverageMost = research.coverageSources,
+                              research = research,
+                              ids = Ids(clock, SecureRandom()),
+                              origin = origin.id,
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
                             )

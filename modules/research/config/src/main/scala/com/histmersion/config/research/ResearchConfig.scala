@@ -2,12 +2,14 @@ package com.histmersion
 package config.research
 
 import domain.library.search.Search
+import domain.research.articles.Article
 import kernel.boundary.config.NewtypeConfig.given
 
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 
-final case class ResearchConfig(coverageSources: Search.Selection.Most) derives ConfigReader
+final case class ResearchConfig(coverageSources: Search.Selection.Most, coverageReasonChars: Article.Rationale.Chars)
+    derives ConfigReader
 
 object ResearchConfig:
   final case class Block(limits: ResearchConfig) derives ConfigReader

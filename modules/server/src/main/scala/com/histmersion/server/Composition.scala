@@ -66,9 +66,14 @@ import domain.research.articles.{
   CoverageControllers,
   CoverageService,
   FormattingControllers,
-  FormattingService
+  FormattingService,
+  PutControllers,
+  WritingService
 }
 import server.views.{ArticleFormatWording, ResolveControllers, ResolveHandlers}
+import config.research.ResearchConfig
+import domain.kernel.entity.{Id, IdSource}
+import util.identity.Origin
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -169,7 +174,9 @@ final class Composition(
     val verdictSettings: Live[Verdict.Settings],
     val acquisitionGeneration: Live[Option[Attempt.Generation]],
     val candidateLimits: Live[CandidateService.Limits],
-    val coverageMost: Search.Selection.Most,
+    val research: ResearchConfig,
+    val ids: IdSource,
+    val origin: Id[Origin],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
@@ -300,12 +307,26 @@ final class Composition(
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val coverage: CoverageService =
-    CoverageService(CoverageService.Site(articles, sources, search, citations, coverageMost))
+    CoverageService(CoverageService.Site(articles, sources, search, citations, research.coverageSources))
   lazy val coverageControllers: CoverageControllers = CoverageControllers(articles, coverage)
   lazy val articleFormatting: FormattingService =
     FormattingService(FormattingService.Site(articles, sources, MarkdownParser.tables, clock))
   lazy val articleFormattingControllers: FormattingControllers =
     FormattingControllers(articles, articleFormatting, ArticleFormatWording())
+  lazy val articleWriting: WritingService =
+    WritingService(
+      WritingService.Site(
+        articles = articles,
+        sources = sources,
+        formatting = articleFormatting,
+        reasons = research.coverageReasonChars,
+        ids = ids,
+        origin = origin,
+        clock = clock
+      )
+    )
+  lazy val putControllers: PutControllers =
+    PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage)
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]

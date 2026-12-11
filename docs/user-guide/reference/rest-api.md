@@ -36,6 +36,18 @@ the remaining issues and the repairs made. A concurrent edit wins: the repair is
 409 (`article`, `Stale`) and writes nothing. Both accept old slugs; the CLI commands are
 `article lint <slug>` and `article lint fix <slug>`.
 
+On `next`, `PUT /api/articles/{slug}` (MCP `put_article`, CLI `article put <slug>`) requires
+`research.write`. It creates the article or replaces all of it: the title and kind are required,
+a missing summary is the body's first paragraph, generated sections are dropped, tags and regions
+are trimmed, `periodStart`/`periodEnd` come together, the filter is tidied (an empty one records
+none) and each reason is stored under its source's current citekey, at most
+`limits.coverage-reason-chars` characters. A replacement keeps the article's uid, creator and
+creation time, saves the replaced body and summary as a version and derives its links again, all
+in one transaction; an old slug writes the article it was renamed to. `strict=true` refuses a
+formatting error and writes nothing. The answer is the article's full view. An unknown key is
+refused; `createdBy` and `via` are not accepted yet, and the MCP tool takes the article as its
+`body` argument.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

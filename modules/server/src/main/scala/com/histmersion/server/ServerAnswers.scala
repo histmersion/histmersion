@@ -331,6 +331,59 @@ object ServerAnswers:
         WireProblem.Case("Stale"),
         WireProblem.Text("the article changed since it was read; read it again")
       )
+    case Article.Problem.Untitled =>
+      entry(WireProblem.Group("article"), WireProblem.Case("Untitled"), WireProblem.Text("title: an article needs one"))
+    case Article.Problem.Unkind(word) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Unkind"),
+        text(
+          s"kind: '${word.shown}' is not an article kind (e.g. " +
+            s"${Article.Kind.known.map(Article.Kind.word(_).shown).mkString(", ")})"
+        )
+      )
+    case Article.Problem.HalfPeriod =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("HalfPeriod"),
+        WireProblem.Text("periodStart and periodEnd come together, or neither")
+      )
+    case Article.Problem.StandIn(_) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("StandIn"),
+        WireProblem.Text("summary: a stand-in (placeholder, todo, lorem ipsum…) is no summary; omit it instead")
+      )
+    case Article.Problem.Unnamed(name) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Unnamed"),
+        text(s"reasons: '${name.shown}' is not a citekey (e.g. anthony2007)")
+      )
+    case Article.Problem.Overlong(citekey, length, most) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Overlong"),
+        text(s"reasons.${citekey.shown}: coverage rationale ${length.shown} is above ${most.shown}")
+      )
+    case Article.Problem.UnknownStatus(statuses) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("UnknownStatus"),
+        text(s"filter.status: ${statuses.toVector.map(_.shown).mkString(", ")} is no source status")
+      )
+    case Article.Problem.Inverted(_, _) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Inverted"),
+        WireProblem.Text("filter: from comes after to")
+      )
+    case Article.Problem.Unanchored =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Unanchored"),
+        WireProblem.Text("filter: further searches need a query, topics or tags to belong to")
+      )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
     case Coverage.Problem.Unrecorded(_) =>

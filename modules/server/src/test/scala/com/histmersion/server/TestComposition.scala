@@ -6,6 +6,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.data.DataConfig
 import config.library.{IngestConfig, LibraryConfig}
+import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.catalogue.gazetteer.{
@@ -42,7 +43,7 @@ import domain.library.search.{Search, SearchService}
 import domain.library.sources.{Body, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
-import domain.research.articles.{ArticleService, ResearchState}
+import domain.research.articles.{Article, ArticleService, ResearchState}
 import kernel.Secret
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
@@ -407,7 +408,12 @@ final case class TestComposition(
       ),
       acquisitionGeneration = Live.fixed(Some(Attempt.Generation("fixture"))),
       candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
-      coverageMost = Search.Selection.Most(1000)
+      research = ResearchConfig(
+        coverageSources = Search.Selection.Most(1000),
+        coverageReasonChars = Article.Rationale.Chars(500)
+      ),
+      ids = Ids(TestComposition.clock, Random(31)),
+      origin = TestComposition.origin
     )
 
   def bundledUi: Ui =

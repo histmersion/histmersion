@@ -1,10 +1,218 @@
 package com.histmersion
 package api.research.articles
 
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.creator.Creation
+import api.kernel.time.Year
+import api.library.Citekey
+import api.library.formatting.{FormatIssue, FormatMarkdown}
+import api.library.sources.Source as WireSource
 import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+
+import java.nio.charset.StandardCharsets
+import java.time.Instant
+import java.util.{Locale, UUID}
 
 object Article:
   type Title = Title.T
   object Title extends Newtype[String, Pure]
+
+  type Kind = Kind.T
+  object Kind extends Newtype[String, Pure]
+
+  type Body = Body.T
+  object Body extends Newtype[String, Pure]
+
+  type Summary = Summary.T
+  object Summary extends Newtype[String, Pure]
+
+  type Tag = Tag.T
+  object Tag extends Newtype[String, Pure]
+
+  type Region = Region.T
+  object Region extends Newtype[String, Pure]
+
+  type Uid = Uid.T
+  object Uid extends Newtype[UUID, Pure]
+
+  type At = At.T
+  object At extends Newtype[Instant, Pure]
+
+  type Strict = Strict.T
+  object Strict extends Newtype[Boolean, Pure]
+
+  final case class Row(
+      slug: Slug,
+      title: Title,
+      kind: Kind,
+      body: Body,
+      summary: Option[Summary],
+      tags: Vector[Tag],
+      regions: Vector[Region],
+      periodStart: Option[Year],
+      periodEnd: Option[Year],
+      updatedAt: At,
+      uid: Uid,
+      creator: Creation,
+      createdAt: Option[At]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Cited(
+      citekey: Citekey,
+      title: Option[WireSource.Title],
+      year: Option[Year],
+      status: Option[WireSource.Status],
+      authors: Vector[WireSource.Author],
+      doi: Option[WireSource.Doi]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Shown(
+      article: Row,
+      backlinks: Vector[Backlink],
+      sourcesCited: Vector[Cited],
+      formatting: Vector[FormatIssue],
+      coverage: Option[Coverage]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Shown:
+    def markdown(shown: Shown): Markdown = Markdown.lines(Vector(full(shown)))
+
+    private def full(shown: Shown): String =
+      val row = shown.article
+      val body = row.body.shown.trim
+      val line = meta(row)
+      val head =
+        if !titled(body) then s"# ${row.title.shown}\n\n" + (if line.isEmpty then "" else s"$line\n\n") + body
+        else if line.isEmpty then body
+        else
+          body.indexOf('\n') match
+            case -1    => s"$body\n\n$line"
+            case first => s"${body.take(first)}\n\n$line${body.drop(first)}"
+      val footer = cited(shown.sourcesCited)
+      val trimmed = if footer.isEmpty then head else withoutSources(head)
+      val created = s"\n\n_${row.creator.line(row.createdAt.map(_.shown))}_"
+      val covered = shown.coverage.fold("")(coverage => s"\n\n${Coverage.sections(coverage).shown}")
+      trimmed + created + covered + backlinks(shown.backlinks) + footer + FormatMarkdown.notice(shown.formatting).shown
+
+    private def titled(body: String): Boolean =
+      body.linesIterator
+        .map(_.trim)
+        .find(_.nonEmpty)
+        .exists(line => line.startsWith("# ") && line.drop(2).trim.nonEmpty)
+
+    private def meta(row: Row): String =
+      val parts = Vector(
+        row.kind.shown.trim.replace("_", " "),
+        chips(row.regions.map(_.shown), "place"),
+        Year.span(start = row.periodStart, end = row.periodEnd).trim,
+        chips(row.tags.map(_.shown), "tag")
+      ).filter(_.nonEmpty)
+      if parts.isEmpty then "" else s"_${parts.mkString(" · ")}_"
+
+    private def chips(values: Vector[String], key: String): String =
+      values
+        .filter(_.nonEmpty)
+        .map(value => s"[${value.replace("_", " ").replace("[", "\\[").replace("]", "\\]")}](/#$key=${encoded(value)})")
+        .mkString(", ")
+
+    private def encoded(value: String): String =
+      value
+        .getBytes(StandardCharsets.UTF_8)
+        .map { byte =>
+          val unsigned = byte & 0xff
+          val char = unsigned.toChar
+          if unsigned < 0x80 && (char.isLetterOrDigit || ".-*_".contains(char)) then char.toString
+          else "%" + (if unsigned < 0x10 then "0" else "") + Integer.toHexString(unsigned).toUpperCase(Locale.ROOT)
+        }
+        .mkString
+
+    private def withoutSources(head: String): String =
+      val heading = """^#{1,6}\s*(sources\b.*|references|bibliography|works cited)\s*$""".r
+      val lines = head.linesIterator.toVector
+      lines.lastIndexWhere(line => heading.matches(line.trim.toLowerCase(Locale.ROOT))) match
+        case -1    => head
+        case found =>
+          val rest = lines.drop(found + 1).map(_.trim).filter(_.nonEmpty)
+          val listed = rest.forall(line =>
+            line.startsWith("-") || line.startsWith("*") || line.startsWith("[[") || line.startsWith("1.")
+          )
+          if listed then lines.take(found).mkString("\n").stripTrailing else head
+
+    private def backlinks(rows: Vector[Backlink]): String =
+      if rows.isEmpty then ""
+      else
+        val items = rows.map(row => s"- [[${row.id.shown}]] — ${row.title.shown}")
+        s"\n\n## Backlinks (${rows.size.toString})\n\n${items.mkString("\n")}"
+
+    private def cited(rows: Vector[Cited]): String =
+      if rows.isEmpty then ""
+      else
+        val items = rows.map { row =>
+          val title = row.title.fold("_(not in the corpus)_")(found => s"_${found.shown}_")
+          val byline = Vector(authors(row.authors.map(_.shown)), row.year.fold("")(_.shown)).filter(_.nonEmpty)
+          val status = row.status.fold("")(found => s"**${word(found)}**")
+          s"- [[${row.citekey.shown}]] — ${(Vector(byline.mkString(" "), title, status).filter(_.nonEmpty)).mkString(" · ")}"
+        }
+        s"\n\n## Sources cited (${rows.size.toString})\n\n${items.mkString("\n")}"
+
+    private def authors(names: Vector[String]): String =
+      val surnames = names.map(_.trim).filter(_.nonEmpty).map { name =>
+        if name.contains(",") then name.takeWhile(_ != ',').trim else name.split("\\s+").lastOption.getOrElse(name)
+      }
+      surnames.headOption.fold("")(first =>
+        surnames.size match
+          case 1 => first
+          case 2 => surnames.mkString(" & ")
+          case _ => s"$first et al."
+      )
+
+    private def word[E](value: E)(using codec: JsonValueCodec[E]): String =
+      writeToString(value).stripPrefix("\"").stripSuffix("\"")
+
+  export Asked.Put
+
+  object Asked:
+    import api.kernel.WireConfig.Strict.given
+
+    final case class Put(
+        title: Title,
+        kind: Kind,
+        body: Body,
+        summary: Option[Summary],
+        tags: Option[Vector[Tag]],
+        regions: Option[Vector[Region]],
+        periodStart: Option[Year],
+        periodEnd: Option[Year],
+        filter: Option[Put.Filter],
+        reasons: Option[Vector[Put.Reason]]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    object Put:
+      final case class Filter(
+          query: Option[Coverage.Filter.Query],
+          topics: Option[Vector[Coverage.Filter.Topic]],
+          tags: Option[Vector[Coverage.Filter.Tag]],
+          status: Option[Vector[Coverage.Filter.Status]],
+          places: Option[Vector[Coverage.Filter.Place]],
+          authors: Option[Vector[Coverage.Filter.Author]],
+          from: Option[Year],
+          to: Option[Year],
+          extraQueries: Option[Vector[Coverage.Filter.Query]]
+      ) derives KindlingsJsonValueCodec,
+            KindlingsSchema
+
+      final case class Reason(citekey: Citekey, reason: Coverage.Rationale)
+          derives KindlingsJsonValueCodec,
+            KindlingsSchema
