@@ -199,7 +199,7 @@ Every R1 item now has a test that fails if it breaks:
 
 | item | implementation | proof |
 |---|---|---|
-| cited-source records | `ArticleService.cites` (both twins: source targets only, dangling included, byte order); `Article.Cited.of` pairs each target with the library record of exactly that citekey (master's `LEFT JOIN sources`), through `SourceService.known` in one batched read | `ArticleServiceContract` +1 case on both twins (`InMemory` 6, Postgres 6); `ArticlesControllersSuite` (stored, dangling and non-citekey targets; a renamed source no longer matches its old target) |
+| cited-source records | `ArticleService.cites` (both twins: source targets only, dangling included, the twin's order); `Article.Cited.of` pairs each target with the library record of exactly that citekey (master's `LEFT JOIN sources`), through `SourceService.known` in one batched read | `ArticleServiceContract` +1 case on both twins (`InMemory` 6, Postgres 6); `ArticlesControllersSuite` (stored, dangling and non-citekey targets; a renamed source no longer matches its old target) |
 | source existence check | `ArticlesControllers.sourceArticles`: the citekey is parsed (400 `research.Malformed`), checked by `SourceService.get` (404 `source.Missing`; a former citekey names its source), then research's backlinks of the current citekey | `ArticlesControllersSuite`; `ArticleSourcesSuite` (title order, empty, 404, 400, 403 without `research.read`) |
 | source backlinks over HTTP | `source_articles`, `GET /api/sources/{citekey}/articles`, REST only (the reading pane; `get_source`'s view lists them for agents) | R0 replay: `articles.txt:5633`, `:5651` `same`; `:5654` `intended` (status 404 equal; the body is next's `Error{outcome, problems}`, migration.md §6's wire-Error line; the suite admits `intended` only for a refusal and checks the outcome) |
 | source resolution | `resolve`, `GET /api/resolve/{id}`, a `server.views` operation (`ResolveControllers`): a source by citekey or former citekey (`SourceService.known`) first, else an article by slug or old slug, else neither | R0 replay: `:5669`, `:5678`, `:5694` `same`; `ArticleSourcesSuite` (former citekey after a rename, old slug, a slug that is also a source's citekey resolves to the source, an upper-case id names nothing) |
@@ -242,7 +242,7 @@ Branch `m5-r3` (2026-12-11), stacked on `m5-r1-finish`.
 
 | item | implementation | proof |
 |---|---|---|
-| library filter reads with exact totals | `SearchService.selection(filter, most)`: the exact count and at most `most` sources in byte order (`COLLATE "C"`); `SearchService.membership(filter, citekeys)`: the exact count and which asked citekeys the filter selects; `CitationService.disagreeing(citekeys)`: challenges/refutes/updates/superseded_by edges at either end. Library-owned, both twins; research never names a library table | `SearchServiceContract` +2 cases and `CitationServiceContract` +1 case, each on InMemory and Postgres |
+| library filter reads with exact totals | `SearchService.selection(filter, most)`: the exact count and at most `most` sources in the twin's citekey order (`COLLATE "C"`); `SearchService.membership(filter, citekeys)`: the exact count and which asked citekeys the filter selects; `CitationService.disagreeing(citekeys)`: challenges/refutes/updates/superseded_by edges at either end. Library-owned, both twins; research never names a library table | `SearchServiceContract` +2 cases and `CitationServiceContract` +1 case, each on InMemory and Postgres |
 | research's own reads | `ArticleService.critiques(slug)` over `article_critique_reasons` (critic, criticised, text, setter), both twins; a stored article kind outside the seven named ones (master's open vocabulary: the oracle stores `myths`) is kept as `Article.Kind.Other` instead of a fault | `ArticleServiceContract` +1 case on both twins; `ResearchStoreSuite` (open kind kept, blank refused) |
 | recorded filter and extra searches | `Coverage.selecting` (lists split at commas, bounds put in order, words trimmed; a stored status no source can have is refused, never dropped, since dropping widens the filter); `Coverage.searching` for each extra query | `CoverageSuite` |
 | pure partition | `Coverage.computed`: cited / not used with reasons / cited outside, statuses in master's order, capped `checked` versus exact `total`, drift (unplaced, reason-for-cited, reason-outside only when not capped), edges sorted, reasons sorted; links read from the body with a hand-written Not used section cut (`Article.Body.withoutNotUsed`, `.targets`) and resolved through `SourceService.linked` (aliases, unique short forms) | `CoverageSuite`, `ArticleBodySuite` |
@@ -261,16 +261,63 @@ wire-Error line). Still `notYet`:
   which a filter's tags and places also read) in the dumped tables. `ResearchOracleReplaySuite`'s "notYet R3"
   test compares both answers whole except the `searches` field and the Method line, so any other drift fails.
 - `tool article_coverage (no filter)` (`:5157`): an MCP refusal; next answers with its problem's sentence where
-  master wrapped its text in italics. The replay admits `intended` for HTTP refusals only; this needs the
-  owner's §6 decision on MCP refusal text.
+  master wrapped its text in italics. Now `intended`: the owner accepted next's MCP refusal sentences on
+  2026-12-11 (migration.md §6), and the replay checks that next's answer is an error result with a sentence.
 - `eventLeads` is always empty: the catalogue has no article-lead service yet (plan §3 M6 → R3). The oracle's
   articles have no leads, so the comparison is unaffected; nonempty leads remain M6's integration case.
 
-Behaviour difference to record: a capped selection reads its first sources in byte order; master used the
+Behaviour difference: a capped selection reads its first sources in the twin's citekey order; master used the
 database's collation (`ORDER BY s.citekey`). Only a filter returning more than `limits.coverage-sources` sources
-can tell them apart. Not a §6 line yet; the coordinator decides.
+can tell them apart. The owner's ordering rule (2026-12-11, below) decides it; migration.md §6 records it.
 
 R2 after R3: the full GET's `coverage` and `get_article`'s `coverage` part can use `CoverageService.of` and
 `CoverageControllers.wire`; the walls answers inherit the capture gap above, and the full GET still needs R12's
 `formatting`. The list's filtered selection can use `SearchService.membership(filter, citekeys of the articles'
 source links)` (exact, no paging). R2 is not started.
+
+## R4: critique checklist and pairing inputs (implemented; its oracle steps belong to R6/R7/R13)
+
+Branch `m5-r4` (2026-12-11), stacked on `m5-r3`. The pairing scope is the owner's (plan §2.3,
+[pairing-scope.md](pairing-scope.md)). All text and Markdown work is in research-model; nothing is in
+research-verified (R5).
+
+| item | implementation | proof |
+|---|---|---|
+| prose units with their lines | `Article.Body.paragraphs`: paragraphs joined, list items and table rows apart, fences, headings and a hand-written Not used skipped, CRLF read; each `Article.Paragraph` keeps its first and last body line | `ArticleBodySuite` (master's two unit cases, line spans) |
+| directed pairs, kinds grouped, precedence | R3's `Critique.checklist` (addressed / reasoned / open, a reason either way round, self edges and pairs touching no cited work left out) | `CritiqueSuite`, contracts below |
+| critic, criticised, ranking, bearing pairs | `Critique.criticised`/`critic` (superseded_by points at the older work), `Critique.ranked` (open only: an uncited critic of a cited work first, refutes/superseded_by before challenges before updates, more mentions, then citekeys), `Critique.bearing` (ranked, criticised work cited, once per two sources), `Critique.find` | `CritiqueSuite` (master's ranking, criticised and bearing cases) |
+| with or without a filter | `CritiqueService` (both twins over the library's `SourceService.linked`, `CitationService.disagreeing`, `SourceService.known` and research's reasons); `CoverageService` shares its reads | `CritiqueServiceContract` on `InMemoryCritiqueServiceSuite` and `PostgresCritiqueServiceSuite` (4 cases each): no filter gives coverage's checklist; a former citekey and a unique short form (upper case) cite the work, a short name no source continues cites nothing |
+| author-name and year evidence | `Pairing.Prose.names` (the author word the citekey leads with, else the first author's surname; names under three letters dropped; folded Latin letters), `Pairing.Prose.mention` (strong: the work's year within 25 characters after the name; conflict: only other years; weak: no year) | `PairingSuite` (master's eight name cases, mention cases) |
+| hits, ambiguous and shared names | `Pairing.of`: per paragraph, each uncited partner of a cited work by a disagreement edge whose name the prose bears; a conflict is no hit; mechanical only when the partner is cited elsewhere and the name is dated right or unshared (two partners, or a cited work, bear it) | `PairingSuite`: the live Achilles excerpt (byte-identical to master's fixture: three mechanical hits, Ballesteros none), shared name, dated, cited nowhere else, another year beside it, a work's own revision; contracts: the oracle's judged hit, then mechanical once the work is cited elsewhere |
+| mechanical repair candidates | `Pairing.repaired`: each mechanical paragraph's missing citekeys after its last link, CRLF kept, applied hits by paragraph and citekey; judged hits never written | `PairingSuite` (the excerpt repaired exactly; the repaired body has no hit and every pair addressed; CRLF), `ArticleBodySuite` (`citing`), contracts (repair, then the pair is addressed) |
+| wire and controllers | `api.research.articles.Pairing` (a hit and master's lint line), `CritiqueControllers` (`checklist`, `pairing` by slug, former slugs followed). No route or tool: R13 (lint) and M9 (review) register them | `PairingLineSuite` (master's judged and mechanical lines), `ArticlesControllersSuite` (former slug, missing, malformed) |
+
+Oracle: `ResearchOracleReplaySuite` restores the pinned checkpoints and compares through these services on
+Postgres. `lint.txt`'s `lint article-critique-pairing` (524) and `… after` (1060): next's pairing of every
+article gives master's one item, line for line, and no mechanical hit, so the named fix adds zero citations
+(`fix` 1041). zr_walls' checklist before the critique-reasons patch (`GET /api/articles/zr_walls`, 844:
+`coverage.critiques`) and after it (`GET coverage of zr_walls`, 4870: `critiques`) equal master's, read without
+the filter. These are fields inside answers R2, R3, R6, R7 and R13 own; no step became comparable as a whole
+answer, so none is marked `same`.
+
+Ledger: 6 `same`, 5 `intended`, 416 `notYet` (5157 moved to `intended`, below).
+
+### Owner decisions applied (2026-12-11)
+
+- MCP refusal text: next's problem sentences where master wrapped its text in italics, a migration.md §6 line;
+  `articles.txt:5157` is `intended`, the replay checking an error result with a sentence.
+- Ordering: every query is sorted by a total order with a unique final key, exactly as the in-memory twin sorts
+  the fetched rows. Source backlinks: the twin orders titles by code point (`Article.Title.listed`), the query by
+  `title COLLATE "C"` then slug; the coverage cap's citekey order (ASCII citekeys) already matched. Contract cases
+  on both twins (titles differing by case, accents, punctuation, a full-width mark and a non-BMP character, a title
+  tie; citekeys differing by punctuation and digits); the Postgres suites create their scratch databases with an
+  ICU English collation, and removing either `COLLATE "C"` fails its case. Open: `ArticleService.unread` orders
+  by `lower(title)` in SQL and by `Words.text` (per-character lower case, UTF-16 order) in the twin; they agree on
+  the fixtures but not by construction. The operation summaries "in byte order" (`article_slugs`, `citekeys`) are
+  in the contract snapshots, which this lane does not re-record.
+
+Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified`, `library-infra`, `util-database-infra` and `architecture` `testOnly *`: 53 suites, 373 tests, 0 failed,
+0 ignored. `server/testOnly *`: 47 suites, 583 tests, 0 failed, 1 ignored (`RealConverterDbSuite`, which needs the
+real converter), `ResearchOracleReplaySuite` 437 passing. `scripts/enforcement/format-check.sh` passed. No answer
+file, checkpoint or capture changed.
