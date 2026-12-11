@@ -45,6 +45,17 @@ abstract class ArticleServiceContract extends FunSuite:
       assertEquals(service.backlinks(Article.Target("unknown"), Article.Link.Kind.Source), Right(Vector.empty))
     }
 
+  test("cites lists only an article's source targets, dangling ones included, in byte order"):
+    withService(ResearchFixture.kept) { service =>
+      assertEquals(
+        service.cites(Slug("index")),
+        Right(Vector(Article.Target("alpha1990_walls"), Article.Target("dangling2000_source")))
+      )
+      assertEquals(service.cites(Slug("walls")), Right(Vector(Article.Target("alpha1990_walls"))))
+      assertEquals(service.cites(Slug("former-walls")), Right(Vector.empty))
+      assertEquals(service.cites(Slug("absent")), Right(Vector.empty))
+    }
+
   test("known resolves current names and stable UIDs in a batch"):
     withService(ResearchFixture.kept) { service =>
       assertEquals(

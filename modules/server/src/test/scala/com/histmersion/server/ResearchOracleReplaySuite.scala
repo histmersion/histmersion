@@ -2,12 +2,18 @@ package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.kernel.boundary.text.Show.shown
+import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
+import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.research.articles.{ArticleService, PostgresArticleRepository}
+import com.histmersion.server.views.{ArticleMentioning, ArticleTitles}
 import com.histmersion.util.database.{Instance, TestDatabase}
+import com.histmersion.util.identity.Ids
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.sql.{Connection, DriverManager}
+import java.util.Random
 import munit.FunSuite
 import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
@@ -54,12 +60,42 @@ final class ResearchOracleReplaySuite extends FunSuite:
     TestDatabase.scratch(s"research_r0_$suite") { settings =>
       TestDatabase.opened(settings, Instance.Holder("research-oracle-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val library = LibraryOracleServer.settings
+        val articles = ArticleService(database.transactor, PostgresArticleRepository())
+        val sources = SourceService(
+          transactor = database.transactor,
+          repository = PostgresSourceRepository(),
+          site = SourceService.Site(
+            clock = TestComposition.clock,
+            passages = library.limits,
+            fullText = library.fullTextChars,
+            chunk = library.chunkChars,
+            mentions = ArticleMentioning(articles),
+            ids = Ids(TestComposition.clock, Random(7)),
+            origin = TestComposition.origin
+          ),
+          referrers = Source.Referrer.Registry.none
+        )
         val composition = TestComposition(
           "histmersion { server { port = 8000 } }",
           Vector(loopback),
           TestComposition.owner,
-          articles = ArticleService(database.transactor, PostgresArticleRepository())
-        ).composition
+          articles = articles
+        ).serving(
+          sources = sources,
+          findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+          citations = CitationService(
+            transactor = database.transactor,
+            repository = PostgresEdgeRepository(),
+            site = CitationService.Site(
+              sources = sources,
+              articles = ArticleTitles(articles),
+              depth = library.graph.depth,
+              deepest = library.graph.maxDepth
+            )
+          ),
+          sourceArticles = ArticleTitles(articles)
+        )
         val options = composition.options
         val served = composition.served.toList
         Scope.supervised {
@@ -95,6 +131,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
           .send(client)
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
+
+  private def refusal(entry: ResearchOracle.Entry): Boolean =
+    entry.block.body.take(3).toIntOption.exists(_ >= 400)
 
   private def toolText(body: String): String =
     val payload = body.linesIterator.find(_.startsWith("data:")).map(_.stripPrefix("data:").trim).getOrElse(body)
@@ -135,9 +174,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assert(entry.prerequisites.nonEmpty)
       assert(entry.checkpoint.nonEmpty)
       entry.status match
-        case "notYet" => assert(entry.owner.nonEmpty)
-        case "same"   => assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
-        case other    => fail(s"R0 has no owner-decided migration difference for $other")
+        case "notYet"   => assert(entry.owner.nonEmpty)
+        case "same"     => assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
+        case "intended" =>
+          assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
+          assert(refusal(entry), s"${entry.block.heading}: only a refusal's body differs, by migration.md §6")
+        case other => fail(s"R0 has no owner-decided migration difference for $other")
   }
 
   test("R0 pinned-master captures retain distinct pre/post-rename, branch and populated-review checkpoints"):
@@ -200,6 +242,11 @@ final class ResearchOracleReplaySuite extends FunSuite:
               else if capture.path == "/articles" then s"$status $location"
               else answers.of(status, body)
               assertNoDiff(actual, entry.block.body)
+            case "intended" =>
+              assertEquals(status.toString, entry.block.body.take(3), entry.block.heading)
+              val error = readFromString(body)(using JsonCodec.jsonValueCodec).asObject
+              assert(error.flatMap(_("outcome")).flatMap(_.asString).nonEmpty, s"${entry.block.heading}: $body")
+              assert(error.flatMap(_("problems")).flatMap(_.asArray).exists(_.nonEmpty), entry.block.heading)
             case other => fail(s"no implemented replay policy for $other")
         }
       }

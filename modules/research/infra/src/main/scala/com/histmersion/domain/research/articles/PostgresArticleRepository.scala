@@ -53,6 +53,12 @@ final class PostgresArticleRepository extends Article.Repository:
                WHERE l.target_kind = 'source' AND l.target = $target ORDER BY a.title, a.slug"""
     found.query[(Slug, Article.Title)].rows.map(_.map(Article.Backlink.apply))
 
+  def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Article.Target]] =
+    sql"""SELECT target FROM article_links WHERE src_slug = $slug AND target_kind = 'source'
+           ORDER BY target COLLATE "C""""
+      .query[Article.Target]
+      .rows
+
   def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Article.Known] =
     if slugs.isEmpty && uids.isEmpty then Right(Article.Known(Vector.empty, Map.empty))
     else

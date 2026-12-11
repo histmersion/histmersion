@@ -99,6 +99,8 @@ object OpenApiContractSuite:
       "/api/places/{id}/rename",
       "/api/site-types/refine",
       "/api/article-slugs",
+      "/api/sources/{citekey}/articles",
+      "/api/resolve/{id}",
       "/api/data/credits",
       "/api/data/storage",
       "/api/jobs/{id}/pause",
@@ -114,6 +116,8 @@ object OpenApiContractSuite:
       formatting ++ query ++ periods ++ places ++ placeWrites ++
       Vector(
         "/api/article-slugs: only next serves it",
+        "/api/sources/{citekey}/articles: only next serves it",
+        "/api/resolve/{id}: only next serves it",
         "/api/data/credits: only next serves it",
         "/api/data/storage: only next serves it"
       ) ++ basemap ++ jobControls

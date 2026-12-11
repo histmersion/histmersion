@@ -375,7 +375,7 @@ object LibraryControllers:
     case Creator.Surface.Web      => Creation.Surface.Web
     case Creator.Surface.Internal => Creation.Surface.Internal
 
-  private def wire(status: Source.Status): WireSource.Status = status match
+  def wire(status: Source.Status): WireSource.Status = status match
     case Source.Status.Foundational => WireSource.Status.Foundational
     case Source.Status.Current      => WireSource.Status.Current
     case Source.Status.Contested    => WireSource.Status.Contested

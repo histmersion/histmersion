@@ -14,6 +14,7 @@ trait ArticleService:
   def slugs: Either[Problems, Vector[Slug]]
   def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]]
   def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]]
+  def cites(slug: Slug): Either[Problems, Vector[Article.Target]]
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
 
@@ -28,6 +29,7 @@ object ArticleService:
     def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = transactor.read(repository.refs(slugs))
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       transactor.read(repository.backlinks(target, kind))
+    def cites(slug: Slug): Either[Problems, Vector[Article.Target]] = transactor.read(repository.cites(slug))
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] =
       transactor.read(repository.known(slugs, uids))
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
@@ -56,6 +58,15 @@ object ArticleService:
         case Article.Link.Kind.Article => found.sortBy(_.slug)
         case Article.Link.Kind.Source  => found.sortBy(a => (a.title, a.slug))
       Right(ordered.map(a => Article.Backlink(a.slug, a.title)))
+    def cites(slug: Slug): Either[Problems, Vector[Article.Target]] =
+      Right(
+        state
+          .get()
+          .links
+          .collect { case Article.Link(`slug`, Article.Link.Kind.Source, target) => target }
+          .toVector
+          .sorted
+      )
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = Right(
       state.get().known(slugs, uids)
     )

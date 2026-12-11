@@ -19,6 +19,7 @@ import api.library.search.SearchOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
+import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.library.OcrConfig
@@ -58,7 +59,8 @@ import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
 import domain.personal.{BookmarkService, MarksControllers, MarksHandlers, Note, NoteService, ReadingService}
-import domain.research.articles.{ArticleService, ArticlesHandlers}
+import domain.research.articles.{ArticlesControllers, ArticleService, ArticlesHandlers}
+import server.views.{ResolveControllers, ResolveHandlers}
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -260,6 +262,7 @@ final class Composition(
       registry.commands[SearchOperations](SearchOperations) ++
       registry.commands[QueryOperations](QueryOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
+      registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
   )
@@ -275,6 +278,7 @@ final class Composition(
       SearchOperations.requirements ++
       QueryOperations.requirements ++
       ArticleOperations.requirements ++
+      ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
       BasemapOperations.requirements
   )
@@ -285,7 +289,10 @@ final class Composition(
   lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
   lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
+  lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
+  lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
+  lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
@@ -375,6 +382,7 @@ final class Composition(
       registry.documented[QueryOperations](QueryOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
+      registry.documented[ResolveOperations](ResolveOperations) ++
       registry.documented[AcquisitionOperations](AcquisitionOperations) ++
       registry.documented[BasemapOperations](BasemapOperations)
 
@@ -397,6 +405,7 @@ final class Composition(
         Composition.BodyLimit.bounded(limit, endpoint)
       } ++
       registry.rest[ArticleOperations](ArticleOperations, articleHandlers) ++
+      registry.rest[ResolveOperations](ResolveOperations, resolveHandlers) ++
       registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 

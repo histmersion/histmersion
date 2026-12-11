@@ -43,13 +43,13 @@ import domain.library.acquisition.{
   UpstreamQuotaService,
   WorklistService
 }
-import domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
+import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
-import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
+import domain.library.sources.{PostgresSourceRepository, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{
   BookmarkService,
@@ -64,6 +64,7 @@ import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
 import operations.grant.Grant
 import operations.registry.Undecodable
+import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
   BasemapRetry,
@@ -225,7 +226,7 @@ import scala.jdk.CollectionConverters.*
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
-        def sourcesOf(origin: Id[Origin]): SourceService = SourceService(
+        def sourcesOf(origin: Id[Origin], articles: ArticleService): SourceService = SourceService(
           transactor = opened.transactor,
           repository = PostgresSourceRepository(),
           site = SourceService.Site(
@@ -233,7 +234,7 @@ import scala.jdk.CollectionConverters.*
             passages = library.limits,
             fullText = library.fullTextChars,
             chunk = library.chunkChars,
-            mentions = ArticleMentions.none,
+            mentions = ArticleMentioning(articles),
             ids = Ids(clock, SecureRandom()),
             origin = origin
           ),
@@ -245,8 +246,8 @@ import scala.jdk.CollectionConverters.*
             OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
           )
           .flatMap((schema, origin) =>
-            val sources = sourcesOf(origin.id)
             val articles = ArticleService(opened.transactor, PostgresArticleRepository())
+            val sources = sourcesOf(origin.id, articles)
             PersonalOwners
               .of(sources, articles, RecordService(opened.transactor, PostgresRecordRepository()))
               .map(owners => (schema, origin, owners, sources, articles))
@@ -657,12 +658,12 @@ import scala.jdk.CollectionConverters.*
                                 repository = PostgresEdgeRepository(),
                                 site = CitationService.Site(
                                   sources = sources,
-                                  articles = Articles.none,
+                                  articles = ArticleTitles(articles),
                                   depth = library.graph.depth,
                                   deepest = library.graph.maxDepth
                                 )
                               ),
-                              sourceArticles = Articles.none,
+                              sourceArticles = ArticleTitles(articles),
                               sourceNotes = NoteYaml(),
                               doiResolver = shown.doiResolver,
                               reloading = Reloading(graph, settings, reload.drain),

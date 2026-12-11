@@ -39,13 +39,14 @@ import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Wor
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
-import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
+import domain.library.sources.{Body, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
 import domain.research.articles.{ArticleService, ResearchState}
 import kernel.Secret
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
+import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
   BasemapService,
@@ -185,7 +186,7 @@ final case class TestComposition(
         passages = TestComposition.passages,
         fullText = Body.Length(60000),
         chunk = Body.Length(4000),
-        mentions = ArticleMentions.none,
+        mentions = ArticleMentioning(articles),
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
       )
@@ -205,11 +206,12 @@ final case class TestComposition(
         library,
         CitationService.Site(
           sources = sources,
-          articles = Articles.none,
+          articles = ArticleTitles(articles),
           depth = Cited.Graph.Depth(2),
           deepest = Cited.Graph.Depth(4)
         )
       ),
+      sourceArticles = ArticleTitles(articles),
       originals = originals,
       items = ingestItems,
       converter = converter,

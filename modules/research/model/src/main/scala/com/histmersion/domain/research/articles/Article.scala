@@ -6,6 +6,8 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
+import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.Source
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import io.github.iltotore.iron.constraint.any.Pure
@@ -46,7 +48,8 @@ object Article:
   object Region extends Newtype[String, Pure]
 
   type Target = Target.T
-  object Target extends Newtype[String, Pure]
+  object Target extends Newtype[String, Pure]:
+    extension (target: Target) def citekey: Option[Citekey] = Citekey.lift.parsed(target).toOption
 
   type Rationale = Rationale.T
   object Rationale extends Newtype[String, Pure]
@@ -96,6 +99,13 @@ object Article:
 
   final case class Backlink(slug: Slug, title: Title)
 
+  final case class Cited(target: Target, source: Option[Source])
+
+  object Cited:
+    def of(targets: Vector[Target], known: Vector[Source]): Vector[Cited] =
+      val stored = known.map(source => source.citekey -> source).toMap
+      targets.map(target => Cited(target, target.citekey.flatMap(stored.get)))
+
   final case class Identity(slug: Slug, uid: Id[Record], title: Title)
 
   final case class Known(articles: Vector[Identity], aliases: Map[Slug, Slug])
@@ -110,5 +120,6 @@ object Article:
     def slugs(using ReadTx): Either[Problems, Vector[Slug]]
     def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Ref]]
     def backlinks(target: Target, kind: Link.Kind)(using ReadTx): Either[Problems, Vector[Backlink]]
+    def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Target]]
     def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]

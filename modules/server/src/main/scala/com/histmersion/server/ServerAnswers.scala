@@ -15,6 +15,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
+import domain.research.articles.ArticlesControllers
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
@@ -79,6 +80,7 @@ final class ServerAnswers extends Answers:
     case stored: Originals.Problem                  => IngestWording.original(stored)
     case request: IngestControllers.Problem         => IngestWording.request(request)
     case asked: LibraryControllers.Problem          => ServerAnswers.library(asked)
+    case asked: ArticlesControllers.Problem         => ServerAnswers.research(asked)
     case statement: Statement.Problem               => ServerAnswers.statement(statement)
     case DatabaseProblem.QueryRoleUnavailable(_, _) =>
       ServerAnswers.entry(
@@ -317,6 +319,14 @@ object ServerAnswers:
       case Statement.Problem.Controls(_) => WireProblem.Case("Controls")
       case Statement.Problem.Failed(_)   => WireProblem.Case("Failed")
     entry(WireProblem.Group("query"), problemCase, WireProblem.Text.lift.carried(problem.sentence))
+
+  private def research(problem: ArticlesControllers.Problem): WireProblem = problem match
+    case ArticlesControllers.Problem.Malformed(_) =>
+      entry(
+        WireProblem.Group("research"),
+        WireProblem.Case("Malformed"),
+        WireProblem.Text("the request names a citekey or a slug research cannot hold")
+      )
 
   private def library(problem: LibraryControllers.Problem): WireProblem = problem match
     case LibraryControllers.Problem.Malformed(_) =>
