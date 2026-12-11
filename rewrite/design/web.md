@@ -92,7 +92,7 @@ Long lists are virtualised (#102), the map's points are tiled and drawn on a can
   window exists yet: M10 builds it with the first window), offline states, budgets (no browser harness in the build
   yet: M10, with the browser tests at live density).
 
-## 7. The server-rendered pages' classes (proposal, lane 1, 2026-12-05; needs the owner)
+## 7. The server-rendered pages' classes (lane 1, 2026-12-05; the owner allowed step 4 the same day)
 
 ### 7.1 The gap
 
@@ -161,6 +161,18 @@ The owner's step: 4. `Stylesheet.users` replaced by the referenced cases over ev
 E-CLASSTEXT extended to the surfaces, `web-kernel`'s copy of the generated enums removed, master's page rules copied
 into `style.css`, `SourcePage` writing `Class` values (`PagesOracleSuite` and §6 of `../m3/acceptance.md` re-run: the
 bytes stay master's).
+
+### 7.4 Landing under the integrity checks
+
+The owner approved counting compiled references, including server pages. The enforcement edge lands first without
+changing markup or CSS: the generator keeps `web.kernel.style` for existing callers and also writes
+`api.kernel.style` into both wire kernels; `web/compile` compiles the architecture closure of parts that see the wire
+kernel and reads their main class files. Either the existing source-word match or a compiled reference counts as a
+use, and the unused-class canary must still fail. The generated enums' own references do not count.
+
+The following code change adopts the wire vocabulary in the web shell and server pages, removes the duplicate web
+vocabulary and the source-word match, and adds E-CLASSTEXT with its canaries. Its base already admits compiled uses,
+so both parts must pass the unmodified integrity checks. No integrity exception is needed.
 
 Rejected: a second stylesheet for the server pages with its own generator (two looks, two token sets, against §4's
 "the only look"); listing `library-surface` in `Stylesheet.users` (the same widening as step 4 with the word match's
