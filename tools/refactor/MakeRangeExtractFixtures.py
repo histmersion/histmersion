@@ -104,7 +104,7 @@ object RangeExtractFixture:
         Some((BasemapFetch.Filtered.Whole, BasemapFetch.FilterSpec(""))))
       obtained(BasemapFetch.assemble(plan, work, files, service.key(Basemap.Layer.Vector),
         tile => Right(Some(tile)), BasemapFetch.localHeader(plan), metadata, _ => ()))
-      obtained(files.deleteTree(workKey))
+      val _ = files.deleteTree(workKey)
     else service.fetch(Basemap.FetchQuery(
       layer = Basemap.FetchQuery.Layer(if vector then "vector" else "terrain"),
       maxZoom = Some(Basemap.FetchQuery.MaxZoom(5)),
