@@ -53,6 +53,14 @@ the command that adds it. With `ui.base-map-source = "auto"` (the default) the p
 local maps — and asks no other computer for anything — as soon as one of the two can be drawn whole;
 `local` and `online` fix the choice ([Working offline](offline.md#choosing-the-maps-the-page-offers)).
 
+The JSON status from `GET /api/basemap` includes `onDemand` for each available layer that has
+on-demand settings. It reports whether fetching is enabled, its maximum zoom, the cache's
+relative location, stored tile count, bytes used and byte ceiling. A saved missing-tile answer
+counts as one tile and zero bytes; saved archive directories are separate from that usage.
+After a provider failure, `offlineUntil` gives the end of the retry pause. It disappears when
+the pause expires; the next map request can then try the provider again. Reading status
+does not contact the provider.
+
 When a detailed relief tile is unavailable, the server can enlarge the nearest stored parent tile,
 up to `basemap.sampling.ancestor-levels` levels away (six by default). It tries detailed tiles from
 focus regions and the on-demand source first. The fallback stays within the deepest level offered

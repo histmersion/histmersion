@@ -352,12 +352,33 @@ object BasemapService:
           info.layer == Basemap.Layer.Vector.wire && info.present == Basemap.LayerInfo.Present.Present &&
             info.error.isEmpty
         )
-      Right(
+      val pending = layers.iterator
+      val described = Vector.newBuilder[Basemap.LayerInfo]
+      var failure: Option[Problems] = None
+      while pending.hasNext && failure.isEmpty do
+        val info = pending.next()
+        val source = site.sources.find(_.layer.wire == info.layer)
+        val demand = source
+          .filter(_ => info.present == Basemap.LayerInfo.Present.Present && info.error.isEmpty)
+          .fold[Either[Problems, Option[Basemap.OnDemand]]](Right(None))(fetch.demandStatus(_, store))
+          .left
+          .map(_ =>
+            NonEmptyVector.one(
+              Basemap.Problem.UnreadablePath(
+                Basemap.Text("on-demand cache"),
+                Basemap.Text("the demand cache could not be read")
+              )
+            )
+          )
+        demand match
+          case Left(problems) => failure = Some(problems)
+          case Right(value)   => described += info.modify(_.onDemand).setTo(value)
+      failure.toLeft(
         Basemap.Status(
           available = if available then Basemap.Status.Available.Available else Basemap.Status.Available.Unavailable,
           dir = Basemap.Status.Dir.lifted("Basemap"),
           bbox = site.bbox,
-          layers = layers,
+          layers = described.result(),
           fetchCommand = site.fetchCommand,
           running = running,
           mapMaxZoom = site.mapMaxZoom

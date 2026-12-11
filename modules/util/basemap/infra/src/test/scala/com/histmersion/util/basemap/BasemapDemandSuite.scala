@@ -289,6 +289,103 @@ final class BasemapDemandSuite extends FunSuite:
     )
     assertEquals(calls.get(), 5)
 
+  private def status(provider: HttpBasemapFetch, store: BasemapStore): Basemap.OnDemand =
+    provider.demandStatus(source, store).getOrElse(fail("cache status")).getOrElse(fail("no demand status"))
+
+  test("status counts persisted tiles and negative entries while excluding remote metadata"):
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(BasemapServiceContract.recordedFetch(granted = true))
+    assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isRight)
+    assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(0L), PmTiles.TileRow(0L)).isRight)
+    val restarted = fetch(Http.scripted(_ => fail("status must not contact the provider")))
+    val found = status(restarted, store)
+    assertEquals(found.enabled, BasemapService.Demand.Enabled.Enabled)
+    assertEquals(found.maxZoom, PmTiles.Zoom(1))
+    assertEquals(found.tiles, Basemap.LayerInfo.Tiles(2L))
+    assertEquals(found.bytes, BasemapStore.Bytes(3L))
+    assertEquals(found.maxBytes, BasemapService.Demand.Bytes(100L))
+    assertEquals(found.offlineUntil, None)
+    assertEquals(found.dir, Basemap.Status.Dir("Basemap/vector-cache"))
+    val disabled =
+      source.modify(_.demand).using(_.map(_.modify(_.enabled).setTo(BasemapService.Demand.Enabled.Disabled)))
+    val inactive =
+      restarted.demandStatus(disabled, store).getOrElse(fail("disabled status")).getOrElse(fail("no status"))
+    assertEquals(inactive.enabled, BasemapService.Demand.Enabled.Disabled)
+    assertEquals(inactive.tiles, found.tiles)
+    assertEquals(restarted.demandStatus(source.modify(_.demand).setTo(None), store), Right(None))
+
+  test("status reports the offline retry instant only while the pause remains active"):
+    val ticks = AtomicLong(1000L)
+    val time = new Clock:
+      def getZone(): ZoneId = ZoneOffset.UTC
+      override def withZone(zone: ZoneId): Clock =
+        val _ = zone
+        this
+      def instant(): Instant = Instant.ofEpochMilli(millis())
+      override def millis(): Long = ticks.get()
+    val calls = AtomicInteger(0)
+    val http = Http.scripted { _ =>
+      val _ = calls.incrementAndGet()
+      Left(NonEmptyVector.one(Basemap.Problem.Offline(source.layer.wire)))
+    }
+    val provider =
+      HttpBasemapFetch(http, BasemapServiceContract.grants, Response.Largest(1024L), time, PmTiles.ByteCount(1024L))
+    val store = StorageBasemapStore.inMemory
+    assertEquals(status(provider, store).offlineUntil, None)
+    assert(provider.tile(source, store, PmTiles.Zoom(1), PmTiles.TileColumn(1L), PmTiles.TileRow(0L)).isLeft)
+    assertEquals(status(provider, store).offlineUntil, Some(Basemap.OnDemand.OfflineUntil("1970-01-01T00:00:31Z")))
+    ticks.set(31000L)
+    assertEquals(status(provider, store).offlineUntil, None)
+    assertEquals(calls.get(), 1)
+
+  test("the service describes demand caching only for an available archive"):
+    val store = StorageBasemapStore.inMemory
+    val provider = fetch(Http.scripted(_ => fail("describing the map must not contact the provider")))
+    val site = BasemapServiceContract.site
+      .modify(_.sources)
+      .using(_.map(layer => if layer.layer == source.layer then source else layer))
+    val service = BasemapService(store, provider, site, BasemapServiceContract.sampler)
+    assert(service.status(running = None).exists(_.layers.forall(_.onDemand.isEmpty)))
+    assertEquals(store.write(source.layer, archive), Right(()))
+    val described = service.status(running = None).getOrElse(fail("map status"))
+    val vector = described.layers.find(_.layer == source.layer.wire).getOrElse(fail("vector layer"))
+    assertEquals(vector.onDemand.map(_.tiles), Some(Basemap.LayerInfo.Tiles(0L)))
+    assert(described.layers.filterNot(_.layer == source.layer.wire).forall(_.onDemand.isEmpty))
+
+  final private class UnreadableDemand(provider: Basemap.Fetch^) extends Basemap.Fetch:
+    export provider.{demandStatus as _, *}
+    def demandStatus(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^
+    ): Either[Problems, Option[Basemap.OnDemand]] =
+      val _ = (source, store)
+      Left(
+        NonEmptyVector.one(
+          Basemap.Problem.UnreadablePath(
+            Basemap.Text("/private/cache/tiles"),
+            Basemap.Text("failure opening /private/cache/tiles")
+          )
+        )
+      )
+
+  test("an unreadable demand cache reports a known failure without exposing its filesystem path"):
+    val store = StorageBasemapStore.inMemory
+    val provider = new UnreadableDemand(fetch(Http.scripted(_ => fail("status must not use HTTP"))))
+    val site = BasemapServiceContract.site
+      .modify(_.sources)
+      .using(_.map(layer => if layer.layer == source.layer then source else layer))
+    assertEquals(store.write(source.layer, archive), Right(()))
+    val service = BasemapService(store, provider, site, BasemapServiceContract.sampler)
+    val result = service.status(running = None)
+    assert(result.isLeft)
+    result.left.foreach(_.toVector.foreach {
+      case Basemap.Problem.UnreadablePath(at, damage) =>
+        assert(!Basemap.Text.rawOf(at).contains("/private"))
+        assert(!Basemap.Text.rawOf(damage).contains("/private"))
+        assert(Basemap.Text.rawOf(damage).contains("demand cache"))
+      case problem => fail(problem.toString)
+    })
+
   private def repeatedArchive: Vector[Byte] =
     val root = PmTiles.gzip(
       PmTiles.encodeDirectory(

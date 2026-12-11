@@ -16,3 +16,9 @@ A changed provider version discards remote directories and opens the new version
 A different resolved URL cannot reuse the previous URL's metadata. A failed disk write does
 not publish the newly opened remote reader into the live state. The original archive and
 already cached tiles remain independent of metadata refresh.
+
+Status reads reuse the tile index without contacting HTTP. Missing-tile markers count as
+entries with zero bytes; remote directories do not count toward tile usage. Only an active
+offline retry pause has a timestamp. Available archives expose the original on-demand status
+shape, with relative cache locations. A failed cache read becomes a basemap failure with safe
+wording, preserving neither the filesystem path nor an underlying exception message.

@@ -227,8 +227,25 @@ object Basemap:
       source: Option[Text] = None,
       fetchedAt: Option[Text] = None,
       kept: Option[Text] = None,
-      dropped: Vector[Text] = Vector.empty
+      dropped: Vector[Text] = Vector.empty,
+      onDemand: Option[OnDemand] = None
   )
+
+  final case class OnDemand(
+      enabled: BasemapService.Demand.Enabled,
+      maxZoom: Zoom,
+      dir: Status.Dir,
+      tiles: LayerInfo.Tiles,
+      bytes: BasemapStore.Bytes,
+      maxBytes: BasemapService.Demand.Bytes,
+      offlineUntil: Option[OnDemand.OfflineUntil]
+  )
+
+  object OnDemand:
+    type OfflineUntil = OfflineUntil.T
+    object OfflineUntil extends Newtype[String, Pure]:
+      private[basemap] def lifted(raw: String): OfflineUntil = carry(raw)
+      private[basemap] def rawOf(value: OfflineUntil): String = unwrap(value)
 
   object LayerInfo:
     enum Present derives CanEqual:
@@ -324,6 +341,8 @@ object Basemap:
       def state: Cancellation.State = State.Active
 
   trait Fetch extends SharedCapability:
+    def demandStatus(source: BasemapService.LayerSource, store: BasemapStore^): Either[Problems, Option[OnDemand]]
+
     def tile(
         source: BasemapService.LayerSource,
         store: BasemapStore^,

@@ -158,7 +158,14 @@ still use the saved ETag and total size; a changed version or URL rebuilds remot
 Thirteen demand tests cover root and leaf reuse, malformed files, byte ceilings, version changes,
 failed metadata writes and concurrent readers. Full cache-tree oracle comparison remains required.
 
-Still required in S5b: demand status; extraction retry/pacing/space budgets;
+Available layers now report their on-demand settings, persisted tile count and bytes, relative
+cache directory and active offline retry instant. Status performs no HTTP requests. Four
+additional demand tests cover cold disk counts, negative entries, disabled settings, pause
+expiry, availability gating and safe wording for unreadable caches. A handler and JSON round trip preserves every field, including
+the Boolean and 64-bit byte ceiling. OpenAPI comparison confirms the original `onDemand` shape
+exactly; the corresponding missing-field difference has been removed from the contract list.
+
+Still required in S5b: extraction retry/pacing/space budgets;
 remaining status hints/styles/regions/free-space fields; and complete generic-oracle,
 metadata and cache-tree equivalence. The earlier E-CONST result is resolved by the format
 boundary; it is no longer a blocker for implementing those codecs. None is transferred to a

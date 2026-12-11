@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.atomic.AtomicLong
 import com.histmersion.util.storage.{Content, Files, Key}
 import com.histmersion.util.runtime.RateGate
-import java.time.{Clock, Duration}
+import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, Semaphore}
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
@@ -59,6 +59,49 @@ final class HttpBasemapFetch(
     case Basemap.Layer.Bathymetry => Key("sea-cache")
     case Basemap.Layer.Labels     => Key("labels-cache")
 
+  private def demandState(layer: Basemap.Layer, policy: BasemapService.Demand): DemandState =
+    val gap = ceil(1000.0 / BasemapService.Demand.Rate.rawOf(policy.requestsPerSecond).max(0.001)).toLong
+    demands.computeIfAbsent(
+      layer,
+      _ =>
+        new DemandState(
+          RateGate(clock, Duration.ofMillis(gap)),
+          Semaphore(BasemapService.Demand.Concurrency.rawOf(policy.concurrency).max(1), true)
+        )
+    )
+
+  def demandStatus(
+      source: BasemapService.LayerSource,
+      store: BasemapStore^
+  ): Either[Problems, Option[Basemap.OnDemand]] = source.demand match
+    case None         => Right(None)
+    case Some(policy) =>
+      val state = demandState(source.layer, policy)
+      val root = cacheRoot(source.layer)
+      state.lock.lockInterruptibly()
+      try
+        loadCache(store, root, state).map { _ =>
+          val entries = state.entries.get().getOrElse(Map.empty)
+          val until = state.offlineUntil.get()
+          Some(
+            Basemap.OnDemand(
+              enabled = policy.enabled,
+              maxZoom = policy.maximum,
+              dir = Basemap.Status.Dir.lifted(
+                BasemapStore.Where.rawOf(store.where) + "/" +
+                  Basemap.Text.rawOf(Basemap.Text.lift.carried(root))
+              ),
+              tiles = Basemap.LayerInfo.Tiles.lifted(entries.size.toLong),
+              bytes = BasemapStore.Bytes.lifted(entries.valuesIterator.map(_.bytes).sum),
+              maxBytes = policy.cacheBytes,
+              offlineUntil = Option.when(until > clock.millis())(
+                Basemap.OnDemand.OfflineUntil.lifted(Instant.ofEpochMilli(until).toString)
+              )
+            )
+          )
+        }
+      finally state.lock.unlock()
+
   def tile(
       source: BasemapService.LayerSource,
       store: BasemapStore^,
@@ -73,15 +116,7 @@ final class HttpBasemapFetch(
             .rawOf(zoom) > PmTiles.Zoom.rawOf(policy.maximum) =>
         Right(None)
       case Some(policy) =>
-        val gap = ceil(1000.0 / BasemapService.Demand.Rate.rawOf(policy.requestsPerSecond).max(0.001)).toLong
-        val state = demands.computeIfAbsent(
-          source.layer,
-          _ =>
-            new DemandState(
-              RateGate(clock, Duration.ofMillis(gap)),
-              Semaphore(BasemapService.Demand.Concurrency.rawOf(policy.concurrency).max(1), true)
-            )
-        )
+        val state = demandState(source.layer, policy)
         demandTile(source, store, policy, state, zoom, x, y)
 
   private def demandTile(

@@ -1,6 +1,9 @@
 package com.histmersion.util.basemap
 
 import com.histmersion.api.basemap.{Basemap as WireBasemap, BasemapOperations}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import com.histmersion.api.jobs.JobInfo
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.principal.Principal
@@ -222,7 +225,14 @@ final class BasemapControllersSuite extends FunSuite:
             .map(NonEmptyVector.one(_))
       }
 
-  final class FakeFetch(jobs: JobService) extends Basemap.Fetch:
+  final class FakeFetch(jobs: JobService, reported: Option[Basemap.OnDemand] = None) extends Basemap.Fetch:
+    def demandStatus(
+        source: BasemapService.LayerSource,
+        store: BasemapStore^
+    ): Either[Problems, Option[Basemap.OnDemand]] =
+      val _ = (source, store)
+      Right(reported)
+
     def tile(
         source: BasemapService.LayerSource,
         store: BasemapStore^,
@@ -260,14 +270,14 @@ final class BasemapControllersSuite extends FunSuite:
           case Basemap.DryRun.Apply  => store.write(source.layer, archive).map(_ => result)
       else Left(NonEmptyVector.one(Basemap.Problem.MissingSource(source.layer.wire)))
 
-  final private class Rig:
+  final private class Rig(sourceSite: BasemapService.Site = site, reported: Option[Basemap.OnDemand] = None):
     val store: FakeStore = new FakeStore
     val jobs0: JobService = JobService.InMemory(
       AtomicReference(Map.empty[Id[Job], Job]),
       clock,
       Ids(clock, SecureRandom())
     )
-    val fetch: FakeFetch = new FakeFetch(jobs0)
+    val fetch: FakeFetch = new FakeFetch(jobs0, reported)
     val sampler: TerrainSampler = new TerrainSampler:
       def maximumDepth = TerrainSampler.Depth(0)
       def descendant(
@@ -276,10 +286,10 @@ final class BasemapControllersSuite extends FunSuite:
           column: Basemap.Tile.Column,
           row: Basemap.Tile.Row
       ) = fail("the vector fixture cannot sample terrain")
-    val basemap: BasemapService = BasemapService(store, fetch, site, sampler)
+    val basemap: BasemapService = BasemapService(store, fetch, sourceSite, sampler)
     val jobs: JobService = jobs0
     val runner: BasemapJobs = new BasemapJobs(basemap, jobs)
-    val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, site)
+    val controllers: BasemapControllers = new BasemapControllers(basemap, jobs, runner, sourceSite)
     val handlers: BasemapHandlers = new BasemapHandlers(controllers, authorizer)
 
   private def bytesOf(buffer: ByteBuffer): Vector[Byte] =
@@ -335,6 +345,48 @@ final class BasemapControllersSuite extends FunSuite:
     assertEquals(vector.present, WireBasemap.LayerInfo.Present.Present)
     assertEquals(vector.bytes.shown, archive.length.toString)
     assertEquals(vector.version.isDefined, true)
+
+  test("status preserves every demand field through its handler and JSON round trip"):
+    val demand = Basemap.OnDemand(
+      enabled = BasemapService.Demand.Enabled.Disabled,
+      maxZoom = PmTiles.Zoom(12),
+      dir = Basemap.Status.Dir("Basemap/vector-cache"),
+      tiles = Basemap.LayerInfo.Tiles(2L),
+      bytes = BasemapStore.Bytes(3L),
+      maxBytes = BasemapService.Demand.Bytes(5000000000L),
+      offlineUntil = Some(Basemap.OnDemand.OfflineUntil("2026-12-05T10:16:00Z"))
+    )
+    val policy = BasemapService.Demand(
+      BasemapService.Demand.Enabled.Disabled,
+      PmTiles.Zoom(12),
+      BasemapService.Demand.Bytes(5000000000L),
+      BasemapService.Demand.Seconds(30L),
+      BasemapService.Demand.Rate(8.0),
+      BasemapService.Demand.Concurrency(2)
+    )
+    val setup = site
+      .modify(_.sources)
+      .using(
+        _.map(source =>
+          if source.layer == Basemap.Layer.Vector then source.modify(_.demand).setTo(Some(policy)) else source
+        )
+      )
+    val rig = new Rig(setup, Some(demand))
+    assertEquals(rig.store.write(Basemap.Layer.Vector, archive), Right(()))
+    val status = obtained(rig.handlers.answer(BasemapOperations.Status, (), Principal.Local))
+    val vector = present(status.layers.find(_.layer.shown == "vector"))
+    val description = present(vector.onDemand)
+    assertEquals(description.enabled, WireBasemap.OnDemand.Enabled.Disabled)
+    assertEquals(description.maxZoom, WireBasemap.Zoom(12))
+    assertEquals(description.dir.shown, "Basemap/vector-cache")
+    assertEquals(description.tiles.shown, "2")
+    assertEquals(description.bytes.shown, "3")
+    assertEquals(description.maxBytes.shown, "5000000000")
+    assertEquals(description.offlineUntil.map(_.shown), Some("2026-12-05T10:16:00Z"))
+    val codec = summon[KindlingsJsonValueCodec[WireBasemap.Status]]
+    val json = writeToString(status)(using codec)
+    assert(json.contains("\"enabled\":false"))
+    assertEquals(readFromString[WireBasemap.Status](json)(using codec), status)
 
   test("a second fetch while one is queued or running is refused as busy"):
     val rig = new Rig

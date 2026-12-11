@@ -86,10 +86,35 @@ object Basemap:
       source: Option[LayerInfo.Source],
       fetchedAt: Option[LayerInfo.FetchedAt],
       kept: Option[LayerInfo.Kept],
-      dropped: Vector[LayerInfo.Dropped]
+      dropped: Vector[LayerInfo.Dropped],
+      onDemand: Option[OnDemand]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema,
         CanEqual
+
+  final case class OnDemand(
+      enabled: OnDemand.Enabled,
+      maxZoom: Zoom,
+      dir: Status.Dir,
+      tiles: LayerInfo.Tiles,
+      bytes: LayerInfo.Bytes,
+      maxBytes: OnDemand.MaxBytes,
+      offlineUntil: Option[OnDemand.OfflineUntil]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+
+  object OnDemand:
+    type Enabled = Enabled.T
+    object Enabled extends Newtype[Boolean, Pure]:
+      val Enabled: T = carry(raw = true)
+      val Disabled: T = carry(raw = false)
+
+    type MaxBytes = MaxBytes.T
+    object MaxBytes extends Newtype[Long, Pure]
+
+    type OfflineUntil = OfflineUntil.T
+    object OfflineUntil extends Newtype[String, Pure]
 
   final case class Focus(
       name: FocusName,

@@ -213,7 +213,20 @@ final class BasemapControllers(
       source = info.source.map(value => WireBasemap.LayerInfo.Source.lift.carried(value)),
       fetchedAt = info.fetchedAt.map(value => WireBasemap.LayerInfo.FetchedAt.lift.carried(value)),
       kept = info.kept.map(value => WireBasemap.LayerInfo.Kept.lift.carried(value)),
-      dropped = info.dropped.map(value => WireBasemap.LayerInfo.Dropped.lift.carried(value))
+      dropped = info.dropped.map(value => WireBasemap.LayerInfo.Dropped.lift.carried(value)),
+      onDemand = info.onDemand.map(value =>
+        WireBasemap.OnDemand(
+          enabled = value.enabled match
+            case BasemapService.Demand.Enabled.Enabled  => WireBasemap.OnDemand.Enabled.Enabled
+            case BasemapService.Demand.Enabled.Disabled => WireBasemap.OnDemand.Enabled.Disabled,
+          maxZoom = WireBasemap.Zoom.lift.carried(value.maxZoom),
+          dir = WireBasemap.Status.Dir.lift.carried(value.dir),
+          tiles = WireBasemap.LayerInfo.Tiles.lift.carried(value.tiles),
+          bytes = WireBasemap.LayerInfo.Bytes.lift.carried(value.bytes),
+          maxBytes = WireBasemap.OnDemand.MaxBytes.lift.carried(value.maxBytes),
+          offlineUntil = value.offlineUntil.map(until => WireBasemap.OnDemand.OfflineUntil.lift.carried(until))
+        )
+      )
     )
 
 object BasemapControllers:
