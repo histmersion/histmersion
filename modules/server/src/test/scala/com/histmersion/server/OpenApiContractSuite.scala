@@ -122,7 +122,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      formatting ++ query ++ periods ++ places ++ placeWrites ++ inspectionExcerpt ++
+      formatting ++ query ++ periods ++ places ++ placeWrites ++ inspectionExcerpt ++ events ++
       Vector(
         "/api/events/catalogues: only next serves it",
         "/api/article-slugs: only next serves it",
@@ -341,6 +341,21 @@ object OpenApiContractSuite:
     """schema OverrideSet (next: OverrideBody).properties: only master has via = {"type":["string","null"]}""",
     "schema OverrideSet (next: OverrideBody).title: master OverrideSet, next OverrideBody",
     "schema RemoveIn (next: RemoveBody).title: master RemoveIn, next RemoveBody"
+  )
+
+  def events: Vector[String] = Vector(
+    """schema Counts1 (next: Corrections): only next has required = ["kept","retired","conflicts"]""",
+    "schema Counts1 (next: Corrections).title: master Counts, next Corrections",
+    "schema EventCount (next: ByKind).title: master EventCount, next ByKind",
+    "schema EventCount (next: Skipped).title: master EventCount, next Skipped",
+    "schema EventImportReport.required: only next lists licence, citation, records, kept, created, merged, matched, updated, pending, failed, skipped, byKind, parts, requests, corrections, matchedEvents",
+    """schema EventRederiveReport.properties: only master has after = {"type":"array","items":{"$ref":"#/components/schemas/EventCount"}}""",
+    """schema EventRederiveReport.properties: only master has before = {"type":"array","items":{"$ref":"#/components/schemas/EventCount"}}""",
+    """schema EventRederiveReport.properties: only master has dryRun = {"type":"boolean"}""",
+    """schema EventRederiveReport.properties: only master has fromRaw = {"type":"integer","format":"int32"}""",
+    """schema EventRederiveReport.properties: only master has offMap = {"type":"integer","format":"int32"}""",
+    "schema EventRederiveReport.required: only master lists dryRun",
+    "schema EventRederiveReport.required: only next lists records, changed, updated, corrections, examples"
   )
 
   def periods: Vector[String] = Vector(
