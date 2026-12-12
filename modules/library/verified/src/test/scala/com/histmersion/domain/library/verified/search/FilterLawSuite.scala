@@ -23,12 +23,12 @@ final class FilterLawSuite extends FunSuite:
     for
       lower <- Gen.option(moment)
       upper <- Gen.option(moment)
-    yield Bounds(maybe(lower), maybe(upper))
+    yield Bounds(lower = maybe(lower), upper = maybe(upper))
   private def interval: Gen[Interval] =
     for
       start <- moment
       length <- Gen.choose(0L, 4L)
-    yield Interval(start, Moment(start.year + length))
+    yield Interval(start = start, end = Moment(start.year + length))
 
   private def filters: Gen[Filter] =
     for
@@ -43,7 +43,19 @@ final class FilterLawSuite extends FunSuite:
       span <- bounds
       box <- Gen.option(token)
       sort <- Gen.oneOf(Sort.values.toIndexedSeq)
-    yield Filter(maybe(words), maybe(title), tags, authors, places, topics, statuses, years, span, maybe(box), sort)
+    yield Filter(
+      words = maybe(words),
+      title = maybe(title),
+      tags = tags,
+      authors = authors,
+      places = places,
+      topics = topics,
+      statuses = statuses,
+      years = years,
+      span = span,
+      box = maybe(box),
+      sort
+    )
 
   private def candidates: Gen[Candidate] =
     for
@@ -58,16 +70,16 @@ final class FilterLawSuite extends FunSuite:
       periods <- Gen.choose(0, 3).flatMap(Gen.listOfN(_, interval))
       boxHits <- tokenList
     yield Candidate(
-      items(wordHits),
-      items(titleHits),
-      items(tags),
-      items(authorHits),
-      items(placeHits),
-      items(topics),
+      wordHits = items(wordHits),
+      titleHits = items(titleHits),
+      tags = items(tags),
+      authorHits = items(authorHits),
+      placeHits = items(placeHits),
+      topics = items(topics),
       status,
       maybe(year),
       items(periods),
-      items(boxHits)
+      boxHits = items(boxHits)
     )
 
   private def holds(property: Prop): Unit =

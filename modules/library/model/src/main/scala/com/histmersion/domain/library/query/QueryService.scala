@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.library.query
 
-import domain.kernel.problem.{Fault, Problems}
+import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.database.{Schema, Statement}
 import util.nonempty.NonEmptyVector
@@ -52,7 +52,7 @@ object QueryService:
           .get(statement)
           .toRight(
             NonEmptyVector.one(
-              Statement.Problem.Failed(Fault(Fault.Failure("InMemory"), Some(Fault.Detail("no answer recorded"))))
+              Statement.Problem.Unrecorded
             )
           )
       yield Answered.of(result = result, elapsed = Millis.between(clock, started))

@@ -82,7 +82,7 @@ final class FormatControllers(sources: SourceService, articles: Articles, parser
         )
       )
       done = lines(summary, Format.Field.Summary) ++ lines(notes, Format.Field.Notes)
-      _ <- if done.isEmpty then Right(()) else patched(source, summary, notes)
+      _ <- if done.isEmpty then Right(()) else patched(source, summary = summary, notes = notes)
       report <- lint(WireCitekey.lift.carried(source.citekey))
     yield FormatReport(report.subject, report.issues, done, None)
 

@@ -121,6 +121,7 @@ final case class Shelf(
 
   private def short(suggestions: Suggestions): Vector[Item] =
     unstored
+      .sortBy(link => (link.from, link.kind, Text.order(link.to)))
       .flatMap(link =>
         Text.continuing(link.to, citekeys) match
           case Vector()   => None
@@ -130,12 +131,6 @@ final case class Shelf(
             Some(
               Item(link.from, Detail.Ambiguous(link.kind, link.to, shown, Count.of(near.size - shown.size)))
             )
-      )
-      .sortBy(item =>
-        item.detail match
-          case Detail.Resolves(kind, target, _)     => (item.citekey, kind, Text.order(target))
-          case Detail.Ambiguous(kind, target, _, _) => (item.citekey, kind, Text.order(target))
-          case _                                    => (item.citekey, Edge.Kind.Cites, "")
       )
 
   private def duplicates(field: Check.Field, keyed: Vector[(Citekey, Text)]): Vector[Item] =

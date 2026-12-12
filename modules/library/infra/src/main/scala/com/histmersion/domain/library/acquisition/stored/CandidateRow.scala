@@ -42,8 +42,8 @@ final case class CandidateRow(
       arxiv,
       foundBy,
       known,
-      firstSeen,
-      lastSeen,
+      firstSeen = firstSeen,
+      lastSeen = lastSeen,
       by
     )
 

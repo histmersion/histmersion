@@ -118,7 +118,7 @@ object CoreQuota:
   def reserve(before: State, limits: Limits, purpose: Purpose, now: Time): Either[Refusal, Reservation] =
     val state = onDay(before, now)
     val cost = limits.cost(purpose)
-    state.block.filter(block => after(block.until, now)) match
+    state.block.filter(block => after(one = block.until, two = now)) match
       case Some(block) => Left(Refusal.Blocked(block.until))
       case None
           if greater(
@@ -136,21 +136,23 @@ object CoreQuota:
         val cap = Count.pace(
           state.window
             .flatMap(_.limit)
-            .filter(greater(_, Count(0L)))
+            .filter(limit => greater(one = limit, two = Count(0L)))
             .fold(limits.perMinute)(reported => Ordering[Count].min(reported, limits.perMinute))
         )
-        val recent = state.recent.filter(after(_, Time.plus(now, Duration.ofMinutes(-1L)))).sorted
+        val recent =
+          state.recent.filter(taken => after(one = taken, two = Time.plus(now, Duration.ofMinutes(-1L)))).sorted
         val slot =
           Count.slot(recent, cap).fold(now)(taken => Ordering[Time].max(now, Time.plus(taken, Duration.ofMinutes(1L))))
         val wait = Time.between(from = now, to = slot)
         if wait.compareTo(limits.maxWait) > 0 then Left(Refusal.Paced(wait))
         else
           val spent = purpose match
-            case Purpose.Lookup | Purpose.Download => state.modify(_.lookupTokens).using(Count.sum(_, cost))
-            case Purpose.Search                    => state.modify(_.searchTokens).using(Count.sum(_, cost))
+            case Purpose.Lookup | Purpose.Download =>
+              state.modify(_.lookupTokens).using(tokens => Count.sum(one = tokens, two = cost))
+            case Purpose.Search => state.modify(_.searchTokens).using(tokens => Count.sum(one = tokens, two = cost))
           val grant = Count.sum(one = state.grants, two = Count(1L))
           val download = state.window
-            .filter(window => recent.lastOption.forall(last => !after(last, window.at)))
+            .filter(window => recent.lastOption.forall(last => !after(one = last, two = window.at)))
             .filter(_ => purpose == Purpose.Download)
             .map(Download(_, grant))
           Right(
@@ -183,7 +185,7 @@ object CoreQuota:
       .get(HeaderName("x-ratelimit-retry-after"))
       .flatMap(Time.retry(_, now))
       .orElse(headers.get(HeaderName("retry-after")).flatMap(Time.retry(_, now)))
-      .filter(after(_, now))
+      .filter(retry => after(one = retry, two = now))
       .getOrElse(
         Time.plus(
           now,
@@ -197,20 +199,23 @@ object CoreQuota:
       case Reply.Answered(_) | Reply.Failed                          => None
     val block = reason
       .map(why => Block(until, why))
-      .fold(state.block)(next => Some(state.block.filter(kept => after(kept.until, next.until)).getOrElse(next)))
+      .fold(state.block)(next =>
+        Some(state.block.filter(kept => after(one = kept.until, two = next.until)).getOrElse(next))
+      )
     val measured = state.download
       .filter(_.grant == state.grants)
       .filter(download =>
         download.before.limit == window.limit && !after(
-          window.at,
-          Time.plus(download.before.at, Duration.ofMinutes(1L))
+          one = window.at,
+          two = Time.plus(download.before.at, Duration.ofMinutes(1L))
         )
       )
       .flatMap(download =>
         for
           was <- download.before.remaining
-          is <- window.remaining if greater(was, is)
-        yield Count.measured(was, is, limits.cost(Purpose.Download), state.lookupTokens)
+          is <- window.remaining if greater(one = was, two = is)
+        yield Count
+          .measured(before = was, after = is, reserved = limits.cost(Purpose.Download), spent = state.lookupTokens)
       )
     state
       .modify(_.block)

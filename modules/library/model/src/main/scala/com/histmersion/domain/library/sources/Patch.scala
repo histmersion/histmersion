@@ -31,7 +31,7 @@ final case class Patch(
       _ <- Patch.unchanged(existing, expected)
       _ <- metadata.consistent
       outgoing <- edges.fold[Either[Problems, Vector[Edge.Outgoing]]](Right(stored))(
-        _.applied(existing.citekey, named, stored)
+        _.applied(citekey = existing.citekey, named = named, stored)
       )
       source <- applied(existing, outgoing.map(_.kind).toSet, at)
     yield Patch.Written(source, outgoing)

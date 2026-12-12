@@ -197,7 +197,7 @@ object Histogram:
             "overlaps, so the bars do not sum to a total._"
       val rows = runs.map { run =>
         val merged = if run.merged.number > 1 then s" _(${run.merged.shown} buckets)_" else ""
-        s"| ${run.start.reckoned}–${run.end.reckoned} | ${run.count.shown} | ${bar(run.count.number, most)} |$merged"
+        s"| ${run.start.reckoned}–${run.end.reckoned} | ${run.count.shown} | ${bar(count = run.count.number, most = most)} |$merged"
       }
       Markdown.lines(
         Vector(

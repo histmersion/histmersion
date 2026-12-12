@@ -189,8 +189,8 @@ final class AcquisitionControllers(
         }
         .filter(_ => kind.forall(_ == WireResearch.Kind("acquisition")))
       val totals = WireResearch.Totals(
-        count(judged.filter(_._3.actor == Worklist.Actor.Person)),
-        count(judged.filter(_._3.actor == Worklist.Actor.Agents))
+        owner = count(judged.filter(_._3.actor == Worklist.Actor.Person)),
+        agents = count(judged.filter(_._3.actor == Worklist.Actor.Agents))
       )
       val selected = judged.filter((_, _, verdict) =>
         who.forall(w => (w == WireResearch.Who("owner")) == (verdict.actor == Worklist.Actor.Person))
