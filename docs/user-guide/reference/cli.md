@@ -28,6 +28,12 @@ Candidates use `candidates list`, `candidates sweep --body '{"goal":"my-goal"}'`
 use `--kind acquisition` for acquisition evidence alone, or filter by `--who` and
 `--goal`. All commands support `--json`.
 
+On `next`, `histmersion log` takes the REST filter names (`--trace`, `--label`, `--job`,
+`--run`, `--source`, `--problem`, `--kind`, `--since`, `--until`, `--limit`, `--before`) and
+reads the log file with `--from file` in place of `--file`. `histmersion log problem <id>`
+prints every step of the trace a problem was raised in, oldest first, as
+`GET /api/problems/{id}` does. Reading the log needs the settings-read permission.
+
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
 applies safe repairs and reports what remains. Both support `--json`. Source

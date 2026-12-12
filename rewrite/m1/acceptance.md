@@ -3,9 +3,10 @@
 The M1 row of `../roadmap.md`, item by item: the evidence that it holds on `next`, what is in flight, and what is
 missing and why. "CI" is the `next` workflow, as in `../m0/acceptance.md`.
 
-Status on 2026-12-12: every criterion is met except the data check of the util tables, which lacks `log_*` because
-`util.log` is not on `next` (no `modules/util/log`); `merge_*` belong to M8. Of the scope, `util.log` and the CLI's job
-following are missing; the 14 `notYet` differences of the instance operations wait for the areas that own them (§4).
+Status on 2026-12-12: every criterion is met; `merge_*` belong to M8. `util.log` landed with its data check of `log_*`
+(§3): backups carry no log rows, so the check reads the live journal, whose lines are the table's `event` documents, and
+its reader is proved on a scratch database. Of the scope, the CLI's job following is missing; the 14 `notYet`
+differences of the instance operations wait for the areas that own them (§4).
 
 ## 1. The acceptance criteria
 
@@ -14,7 +15,7 @@ following are missing; the 14 `notYet` differences of the instance operations wa
 | `settings.json` matches | `SettingsContractSuite` (util-settings-config): master's 706 settings unchanged and in order; the settings the new app adds are listed once (`added`, `../migration.md` §6) | met; the settings page's operations are served over the registry (§4) |
 | the instance operations of `openapi.json` match | lane 2: the instance and settings operations served over the registry (#253, on `next`); `OpenApiContractSuite` compares them with master's document (#258) | met with 14 `notYet` differences, each waiting for the area that owns it (§4: `Problem.data`, About's and UiConfig's master-only parts); the rest `intended` (`../migration.md` §6) |
 | the new server starts on a restored live copy and Flyway applies nothing | §2 | met: the native server binary served the instance and settings operations on the copy, Flyway applied nothing |
-| the data check reads every row of the util tables | §3 | met for jobs and identity (and personal, ahead of M2); `log_*` and `merge_*` have no check yet: `util.log` is not on `next` (2026-12-12), `merge_*` are M8's |
+| the data check reads every row of the util tables | §3 | met for jobs, identity and the log (and personal, ahead of M2); `merge_*` are M8's |
 | the jobs' lifecycle table is proved | `util-jobs-verified`: M-VERIFY proves `Stage` (201 verification conditions valid with the stack of #245); `StageLawSuite` runs the shipped bytecode | met |
 
 ## 2. A restored live copy: Flyway applies nothing
@@ -66,8 +67,17 @@ Every row read through the stored shapes the new code reads them with (`JobTable
 The V113 copy of the same check had 118 `jobs.error` arrays whose entries were Stored.Unrecognised 65,
 Run.Interrupted 27, Run.Draining 21, Run.Halted 4, Unclassified.Unclassified 1; all are read now (#244).
 
-Not checked, and why: `log_events`, `log_counts`, `log_writes` (util.log is not on `next` yet) and `merges`,
-`merge_*` (util.data, M-later); each gets its row here when its stored shapes exist.
+The log (`util.log`, 2026-12-12): `LogTables` reads every row of `log_events` (the `event` document through the
+stored shape, and its `kind`, `problem`, `subjects`, id, time and trace columns against it), `log_writes` and
+`log_counts` (each `op` against the vocabulary), naming each column it cannot read; `LogTablesDbSuite` proves it on a
+scratch database (a foreign kind, a row whose columns disagree with its document, an unknown `op`). A restored copy
+holds no log rows: every backup leaves them out (`pg_restore -l` of `histmersion-20261212T025347Z.dump` lists no
+`TABLE DATA` for `log_*`), so the copy's check reads nothing. The rows' documents are the lines the server also
+appends to its journal, under the same ids: the stored shape read all 1 641 327 lines of the live journal (37 files,
+2026-11-23 to 2026-12-12: RequestAnswered 224 648, Written 1 094 163, ToolCalled 132 219, WritesCounted 104 898,
+ProviderCalled 85 328, RequestsCounted 71), with none unreadable.
+
+Not checked, and why: `merges`, `merge_*` (util.data, M-later); they get their row here when their stored shapes exist.
 
 ## 4. Lane 2: the operations runtime and the three shells (2026-12-05)
 
