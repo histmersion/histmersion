@@ -231,3 +231,95 @@ acceptance still lacks:
   Re-classifying them is the next replay change.
 - Not M3's to close: `illustration` and the figures (M7), the page's format notice (M4 W4b left it out), the page
   script (M10).
+
+The read equivalence on a restored copy and the replay's backlinks and resolve steps from this audit's list are
+recorded in §8.
+
+## 8. Read equivalence on the copy: search, findings, facets, histogram, query and schema (2026-12-12)
+
+The copy: `histmersion-20261212T025347Z.dump` (the newest `histmersion backups` lists; 78 GiB free before the restore),
+restored once by `scripts/dev/search-read-equivalence.py restore` into `histmersion_m3search_test` on port 55473: the
+whole schema (history 109–116, neither server migrated anything) and the data of `sources`, `source_aliases`,
+`source_chunks`, `findings`, `finding_places`, `edges`, `unresolved_edges`, `instance`, `flyway_schema_history` and
+every `place*` table: 1,378 sources, 138,733 chunks, 16,663 findings, 1,816,711 finding/place links, 1,818,744 places,
+17,841,486 place names, 15,435 place relations. Master: the installed native server (built 2026-12-04), isolated (own
+`HOME`, config, data, logs, spool and backup folders under `target/`, runtime and agents off, upstreams on a closed
+loopback port), port 18480. Next: this branch's runtime class path on the pinned JDK, isolated alike with its own
+instance-lock key, port 18481. Reads were trusted loopback requests. Master is started first: its start grants the
+query role every table, and next's start then revokes the write log and the personal tables, as it does alone in
+production. Database statistics showed no update or delete in the restored read tables. Both were stopped and the copy
+and scratch tree dropped afterwards (`drop`).
+
+The tool samples the copy's ten commonest source tags, authors (whole and as a lower-case surname), topics and
+regions, the ten places with the most finding links (by id, by label and as a box around each), every status, the five
+commonest finding centuries, the commonest title words, fixed phrases (a quoted phrase, `-exclusion`, `or`, a stop
+word, a word matching nothing), the antimeridian and whole-world boxes, every sort, paging edges (0, past the end,
+100,000) and malformed values. Each filter goes to `/api/sources`, `/api/findings`, `/api/findings/page`,
+`/api/aggregate` and `/api/facets`; facets over every field with prefixes (wildcard characters included); the
+histogram with every unit, axis, depth, samples and `asOf`; the MCP tools with master's argument names translated
+(`query`→`q`, `tags`→`tag`, …; `search` with `groupBy` → `histogram` with `by`, master's tool defaults `depth` 1 and
+`samples` 0); 15 statements to `POST /api/query` (the oracle's, three more reads, the refused ones, the write log and
+a personal table) and the MCP `query`; `GET /api/schema/tables` and MCP `schema`. Status and JSON compared exactly
+(member order immaterial, arrays, numbers and booleans exact); only a query's measured milliseconds are masked; any 500
+fails.
+
+| read | requests | differences left |
+|---|---:|---:|
+| `GET /api/sources` (search) | 141 | 0 |
+| `GET /api/search` (quick search) | 20 | 0 |
+| `GET /api/findings` | 124 | 0 |
+| `GET /api/findings/page` (`geo_when`) | 124 | 0 |
+| `GET /api/facets` | 216 | 0 |
+| `GET /api/aggregate` (histogram, trees) | 179 | 0 |
+| MCP `search` | 251 | 0 |
+| MCP `geo_when` | 116 | 0 |
+| MCP `histogram` | 117 | 0 |
+| MCP `facets` | 123 | 0 |
+| `POST /api/query` | 15 | 0 |
+| MCP `query`, `schema` | 3 | 0 |
+| `GET /api/schema/tables` | 1 | 0 |
+| **total** | **1,430** | **0** |
+
+1,394 answers are equal byte for byte as JSON; 36 differ only as `migration.md` §6 lines say: the wire `Error`
+`{outcome, problems}` (26 refusals, equal in status); an invalid status, sort, year or box is refused (3: master
+ignored an unknown status or sort and answered 200; the line "Search filters use `q`…"); an MCP refusal in next's
+problem sentences (4); query refusals in the shared problem format (1); the query role reads neither the write log nor
+the personal tables, so the schema lists 86 tables where master listed 92 (2, REST and MCP; the line "`query` takes
+`body`…"). Master's `facets`, `geo_when` and `histogram` tools take no `title`, so those calls are not sent.
+
+What the copy found, fixed on this branch:
+
+- **A place word covering many findings timed out.** `place=Roman Empire` names 416 places with about 300,000
+  finding links; next filtered sources by `s.citekey IN (SELECT … WHERE fp.place_id = ANY(…))`, which Postgres ran as a
+  materialised subplan re-read per source: 16 s, past the server's 20 s request budget once the rest of the request
+  was added (503 on REST and MCP `search`, where master answered in 0.3 s). The membership is now a correlated
+  `EXISTS` over `findings_citekey` and `finding_places_pkey` (and the findings feed's alike): 0.12 s, the same rows.
+  `SearchServiceContract` on both twins keeps the results; the copy run is the measurement.
+- **An empty facet list said "No values"**; master named the field (`_No tags in the current filter._`).
+  `SearchMarkdown.facets` names it again (`SearchMarkdownSuite`).
+- **The refusal of an unknown status, sort, facet field, axis or unit** said "the request names a citekey or a year";
+  the sentence now names the vocabulary (`SearchRefusalHttpSuite`).
+
+The runs also showed that two servers on one copy race on the query role's grants (master's start re-grants what
+next's revoked); the tool starts master first. Latency (p50/p95, ms, master/next) on the final pass: sources
+37/357 and 11/138, quick search 137/1,542 and 44/671, findings 11/186 and 13/277, aggregate 11/1,475 and 11/1,300,
+facets 12/884 and 13/1,285; these are the comparison's filter mix, not a budget measurement.
+
+The replay's six `notYet` steps of `sources.txt` (§7): research's backlinks and the resolve view are on `next` now, so
+`LibraryOracleServer` serves research's articles from the fixture and the two `/articles` steps (one equal, one equal in
+status) and the three `/api/resolve/…` steps are replayed equal: of the 178 steps, 143 same, 2 without the deferred
+fields, 17 status, 7 reworded, 8 refused, 1 not yet — `tool lint`, the combined lint tool whose routing is M8's
+(`migration.md` §6, `lint_source`).
+
+Reproduction, after `sbt --client 'server/compile; show server/Runtime/fullClasspath' > target/classpath.log`:
+
+```bash
+python3 scripts/dev/search-read-equivalence.py run \
+  --pg-bin "$HOME/Applications/Histmersion/pg/bin" \
+  --backup "$HOME/Library/Application Support/Histmersion/backups/<newest>.dump" \
+  --java "$JAVA_HOME/bin/java" --classpath-file target/classpath.log
+python3 scripts/dev/test-search-read-equivalence.py
+```
+
+`run` restores, starts master then next, compares, and drops the copy and its scratch tree whatever the outcome;
+`restore`, `master`, `next`, `compare --groups …` and `drop` run the stages one by one.
