@@ -19,7 +19,8 @@ abstract class CritiqueServiceContract extends FunSuite:
       aliases = Map.empty,
       links = Set.empty,
       critiques = reasons,
-      versions = Vector.empty
+      versions = Vector.empty,
+      issued = None
     )
 
   private def cited(source: Source): Critique.Side =

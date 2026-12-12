@@ -12,7 +12,8 @@ final case class ResearchState(
     aliases: Map[Slug, Slug],
     links: Set[Article.Link],
     critiques: Vector[Critique.Reason],
-    versions: Vector[Article.Version]
+    versions: Vector[Article.Version.Saved],
+    issued: Option[Article.Version.Id]
 ):
   def canonical(slug: Slug): Slug =
     if articles.contains(slug) then slug else aliases.getOrElse(slug, slug)
@@ -24,13 +25,11 @@ final case class ResearchState(
       .flatMap(article => Article.Rewrite.replaced(article, rewrite, creator))
       .map((written, version) =>
         (
-          this
+          saved(Some(version))
             .modify(_.articles)
             .setTo(articles.updated(written.slug, written))
             .modify(_.links)
-            .setTo(links.filterNot(_.from == written.slug) ++ rewrite.links)
-            .modify(_.versions)
-            .setTo(versions :+ version),
+            .setTo(links.filterNot(_.from == written.slug) ++ rewrite.links),
           written
         )
       )
@@ -38,15 +37,23 @@ final case class ResearchState(
   def written(write: Article.Written, creator: Creator): (ResearchState, Article) =
     val (article, version) = write.over(articles.get(write.article.slug), creator)
     (
-      this
+      saved(version)
         .modify(_.articles)
         .setTo(articles.updated(article.slug, article))
         .modify(_.links)
-        .setTo(links.filterNot(_.from == article.slug) ++ write.links)
-        .modify(_.versions)
-        .setTo(versions ++ version.toVector),
+        .setTo(links.filterNot(_.from == article.slug) ++ write.links),
       article
     )
+
+  private def saved(version: Option[Article.Version]): ResearchState =
+    version.fold(this) { replaced =>
+      val id = Article.Version.Id.after(issued)
+      this
+        .modify(_.versions)
+        .setTo(versions :+ Article.Version.Saved(id = id, version = replaced))
+        .modify(_.issued)
+        .setTo(Some(id))
+    }
 
   def patched(patched: Article.Patched, creator: Creator): Either[Problems, (ResearchState, Article)] =
     articles
@@ -67,6 +74,12 @@ final case class ResearchState(
         (noted, article)
       }
 
+  def history(slug: Slug, most: Article.Version.Most): Vector[Article.Version.Saved] =
+    most.first(versions.filter(_.version.slug == slug).sorted(using Article.Version.Saved.newestFirst))
+
+  def version(slug: Slug, id: Article.Version.Id): Option[Article.Version.Saved] =
+    versions.find(saved => saved.id == id && saved.version.slug == slug)
+
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Article.Known =
     val selected = slugs.map(canonical) ++ articles.values.filter(article => uids.contains(article.uid)).map(_.slug)
     Article.Known(
@@ -85,5 +98,6 @@ object ResearchState:
       aliases = Map.empty,
       links = Set.empty,
       critiques = Vector.empty,
-      versions = Vector.empty
+      versions = Vector.empty,
+      issued = None
     )

@@ -103,11 +103,20 @@ final class PostgresArticleRepository extends Article.Repository:
       entries <- ReadingRow.decoded(found)
     yield Paging.Paged(entries, totals.headOption.getOrElse(Paging.Total(0)))
 
-  def versions(slug: Slug)(using ReadTx): Either[Problems, Vector[Article.Version]] =
-    sql"""${VersionRow.selected} WHERE slug = $slug ORDER BY created_at DESC, id DESC"""
+  def versions(slug: Slug, most: Article.Version.Most)(using
+      ReadTx
+  ): Either[Problems, Vector[Article.Version.Saved]] =
+    sql"""${VersionRow.selected} WHERE slug = $slug ORDER BY created_at DESC, id DESC LIMIT $most"""
       .query[VersionRow.Tuple]
       .rows
       .flatMap(VersionRow.decoded)
+
+  def version(slug: Slug, id: Article.Version.Id)(using ReadTx): Either[Problems, Option[Article.Version.Saved]] =
+    sql"""${VersionRow.selected} WHERE slug = $slug AND id = $id"""
+      .query[VersionRow.Tuple]
+      .rows
+      .flatMap(VersionRow.decoded)
+      .map(_.headOption)
 
   def rewrite(rewrite: Article.Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit] =
     val stale: Problems = NonEmptyVector.one(Article.Problem.Stale(rewrite.slug, rewrite.expected))

@@ -13,7 +13,8 @@ import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
-import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.any.{Not, Pure}
+import io.github.iltotore.iron.constraint.numeric.Negative
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -90,6 +91,10 @@ object Article:
                 Right(carry(lines.take(at).mkString("\n").stripTrailing + "\n\n" + added + tail))
 
       private[articles] def blank: Boolean = unwrap(body).trim.isEmpty
+
+      def wordCount: Version.WordCount =
+        val text = unwrap(body).dropWhile(_ == ' ').reverse.dropWhile(_ == ' ').reverse
+        Version.WordCount.counted(text.split("(?U)\\s+", -1).length)
 
       def withoutGenerated: Body =
         val text = unwrap(body)
@@ -220,6 +225,14 @@ object Article:
       else if standIns.contains(words) || words.startsWith("lorem ipsum") then
         Left(NonEmptyVector.one(Problem.StandIn(summary)))
       else Right(Some(carry(text)))
+
+    private def previewCodePoints: Int = 200
+
+    extension (summary: Summary)
+      def preview: Summary =
+        val text = unwrap(summary)
+        val kept = previewCodePoints.min(text.codePointCount(0, text.length))
+        carry(text.substring(0, text.offsetByCodePoints(0, kept)))
 
   type Tag = Tag.T
   object Tag extends Newtype[String, Pure]:
@@ -377,6 +390,25 @@ object Article:
       creator: Creator,
       replaced: Time
   ) derives CanEqual
+
+  object Version:
+    type Id = Id.T
+    object Id extends Newtype[Long, Pure]:
+      def after(last: Option[Id]): Id = carry(last.fold(1L)(issued => unwrap(issued) + 1L))
+
+    type Most = Most.T
+    object Most extends Newtype[Int, Not[Negative]]:
+      extension (most: Most) def first[A](all: Vector[A]): Vector[A] = all.take(unwrap(most))
+
+    type WordCount = WordCount.T
+    object WordCount extends Newtype[Int, Pure]:
+      private[articles] def counted(words: Int): WordCount = carry(words)
+
+    final case class Saved(id: Id, version: Version) derives CanEqual
+
+    object Saved:
+      def newestFirst: Ordering[Saved] =
+        Ordering.by[Saved, (Time, Id)](saved => (saved.version.replaced, saved.id)).reverse
 
   final case class Rewrite(
       slug: Slug,
@@ -712,9 +744,10 @@ object Article:
     case Unsourced(name: Critique.Name)
     case OverlongCritique(src: Critique.Name, dst: Critique.Name, length: Rationale.Chars, most: Rationale.Chars)
     case Undisputed(one: Citekey, other: Citekey)
+    case Unversioned(slug: Slug, id: Version.Id)
 
     def outcome: Outcome = this match
-      case Missing(_) | Sectionless(_)                                        => Outcome.NotFound
+      case Missing(_) | Sectionless(_) | Unversioned(_, _)                    => Outcome.NotFound
       case Stale(_, _)                                                        => Outcome.Conflict
       case Untitled | Unkind(_) | HalfPeriod | StandIn(_) | Unnamed(_)        => Outcome.Usage
       case Overlong(_, _, _) | UnknownStatus(_) | Inverted(_, _) | Unanchored => Outcome.Usage
@@ -730,7 +763,8 @@ object Article:
     def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]]
     def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]
-    def versions(slug: Slug)(using ReadTx): Either[Problems, Vector[Version]]
+    def versions(slug: Slug, most: Version.Most)(using ReadTx): Either[Problems, Vector[Version.Saved]]
+    def version(slug: Slug, id: Version.Id)(using ReadTx): Either[Problems, Option[Version.Saved]]
     def rewrite(rewrite: Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit]
     def put(written: Written, creator: Creator)(using WriteTx): Either[Problems, Unit]
     def patch(patched: Patched, creator: Creator)(using WriteTx): Either[Problems, Unit]

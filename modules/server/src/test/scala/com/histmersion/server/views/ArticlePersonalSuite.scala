@@ -56,7 +56,7 @@ final class ArticlePersonalSuite extends FunSuite:
   )
 
   private def state: ResearchState =
-    ResearchState(Map(article.slug -> article), Map.empty, Set.empty, Vector.empty, Vector.empty)
+    ResearchState.empty.modify(_.articles).setTo(Map(article.slug -> article))
   private def item: Target.Item = Target.Item(Reference.Kind.Article, Target.Key("walls"), None)
 
   private def referable(articles: ArticleService): Referable =
@@ -85,7 +85,11 @@ final class ArticlePersonalSuite extends FunSuite:
     assertEquals(Target.item(note.target).flatMap(_.uid), Some(uid))
     val moved = article.modify(_.slug).setTo(Slug("stone-walls")).modify(_.title).setTo(Article.Title("Stone walls"))
     kept.set(
-      ResearchState(Map(moved.slug -> moved), Map(Slug("walls") -> moved.slug), Set.empty, Vector.empty, Vector.empty)
+      ResearchState.empty
+        .modify(_.articles)
+        .setTo(Map(moved.slug -> moved))
+        .modify(_.aliases)
+        .setTo(Map(Slug("walls") -> moved.slug))
     )
     val described = contribution
       .describe(Set(Reference(Reference.Kind.Article, item.key, Some(uid))))
@@ -133,7 +137,11 @@ final class ArticlePersonalSuite extends FunSuite:
       .getOrElse(fail("mark article"))
     val moved = article.modify(_.slug).setTo(Slug("stone-walls"))
     kept.set(
-      ResearchState(Map(moved.slug -> moved), Map(Slug("walls") -> moved.slug), Set.empty, Vector.empty, Vector.empty)
+      ResearchState.empty
+        .modify(_.articles)
+        .setTo(Map(moved.slug -> moved))
+        .modify(_.aliases)
+        .setTo(Map(Slug("walls") -> moved.slug))
     )
     assertEquals(
       reading.unread(Personal.Owner.Local, Reference.Kind.Article, page),

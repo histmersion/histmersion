@@ -70,7 +70,7 @@ final class ArticlePatchSuite extends FunSuite:
         )
       )
     )
-    assertEquals(state.get().versions.map(_.body), Vector(Article.Body("## Overview\n\nTidy.\n")))
+    assertEquals(state.get().versions.map(_.version.body), Vector(Article.Body("## Overview\n\nTidy.\n")))
 
   test("patch_article over MCP takes the patch as its body and answers the article's Markdown"):
     val state = AtomicReference(ResearchState.empty)

@@ -35,7 +35,8 @@ abstract class FormattingServiceContract extends FunSuite:
       aliases = Map(Slug("zr_old") -> walls.slug),
       links = Set.empty,
       critiques = Vector.empty,
-      versions = Vector.empty
+      versions = Vector.empty,
+      issued = None
     )
 
   private def rules(
@@ -99,7 +100,7 @@ abstract class FormattingServiceContract extends FunSuite:
       val stored = articles.load(messy.slug).map(_.map(article => (article.body, article.summary, article.updated)))
       assertEquals(stored, Right(Some((unescaped, messy.summary, Article.Time.of(later)))))
       assertEquals(
-        articles.versions(messy.slug),
+        WritingServiceContract.history(articles, messy.slug),
         Right(
           Vector(
             Article.Version(
@@ -127,7 +128,7 @@ abstract class FormattingServiceContract extends FunSuite:
       val twice = once.flatMap(first => formatting.repaired(first.article, Creator.Manual(Creator.Part.Unrecorded)))
       assertEquals(twice.map(_.done), Right(Vector.empty))
       assertEquals(twice.map(_.article), once.map(_.article))
-      assertEquals(articles.versions(messy.slug).map(_.size), Right(1))
+      assertEquals(WritingServiceContract.history(articles, messy.slug).map(_.size), Right(1))
     }
 
   test("an article with no safe repair is not written"):
@@ -138,7 +139,7 @@ abstract class FormattingServiceContract extends FunSuite:
       val repaired = formatting.repaired(clean, Creator.Manual(Creator.Part.Unrecorded))
       assertEquals(repaired.map(_.done), Right(Vector.empty))
       assertEquals(repaired.map(_.article.updated), Right(clean.updated))
-      assertEquals(articles.versions(clean.slug), Right(Vector.empty))
+      assertEquals(WritingServiceContract.history(articles, clean.slug), Right(Vector.empty))
       assertEquals(articles.load(clean.slug).map(_.map(_.updated)), Right(Some(clean.updated)))
     }
 
@@ -161,7 +162,7 @@ abstract class FormattingServiceContract extends FunSuite:
       val lost = formatting.repaired(messy, Creator.Manual(Creator.Part.Unrecorded))
       assertEquals(lost.left.map(_.toVector), Left(Vector(Article.Problem.Stale(messy.slug, messy.updated))))
       assertEquals(articles.load(messy.slug).map(_.map(_.body)), Right(Some(edited)))
-      assertEquals(articles.versions(messy.slug).map(_.map(_.body)), Right(Vector(messy.body)))
+      assertEquals(WritingServiceContract.history(articles, messy.slug).map(_.map(_.body)), Right(Vector(messy.body)))
       assertEquals(articles.cites(messy.slug), Right(Vector(Article.Target("zralpha1990_walls"))))
     }
 
@@ -180,7 +181,7 @@ abstract class FormattingServiceContract extends FunSuite:
         Creator.Manual(Creator.Part.Unrecorded)
       )
       assertEquals(missing.left.map(_.toVector), Left(Vector(Article.Problem.Missing(messy.slug))))
-      assertEquals(articles.versions(messy.slug), Right(Vector.empty))
+      assertEquals(WritingServiceContract.history(articles, messy.slug), Right(Vector.empty))
     }
 
 object FormattingServiceContract:

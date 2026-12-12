@@ -22,7 +22,8 @@ trait ArticleService:
   def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]]
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
-  def versions(slug: Slug): Either[Problems, Vector[Article.Version]]
+  def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]]
+  def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]]
   def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def patched(patched: Article.Patched, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
@@ -45,7 +46,10 @@ object ArticleService:
       transactor.read(repository.known(slugs, uids))
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
       transactor.read(repository.unread(read, page))
-    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] = transactor.read(repository.versions(slug))
+    def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]] =
+      transactor.read(repository.versions(slug, most))
+    def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
+      transactor.read(repository.version(slug, id))
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] =
@@ -124,8 +128,10 @@ object ArticleService:
         .sortBy(a => (Words.text(a.title), a.slug))
         .map(a => Article.Entry(a.slug, a.uid, a.title, a.period))
       Right(page.of(found))
-    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] =
-      Right(state.get().versions.filter(_.slug == slug).reverse)
+    def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]] =
+      Right(state.get().history(slug, most))
+    def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
+      Right(state.get().version(slug, id))
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] =

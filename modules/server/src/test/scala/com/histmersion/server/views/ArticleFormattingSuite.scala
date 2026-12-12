@@ -51,7 +51,8 @@ final class ArticleFormattingSuite extends FunSuite:
       aliases = Map(Slug("zr_untidy") -> messy.slug),
       links = Set(Article.Link(messy.slug, Article.Link.Kind.Source, Article.Target("zralpha1990_walls"))),
       critiques = Vector.empty,
-      versions = Vector.empty
+      versions = Vector.empty,
+      issued = None
     )
 
   private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
@@ -107,7 +108,7 @@ final class ArticleFormattingSuite extends FunSuite:
     }
     val kept = state.get()
     assertEquals(
-      kept.versions.map(version => (version.slug, version.body, version.summary)),
+      kept.versions.map(_.version).map(version => (version.slug, version.body, version.summary)),
       Vector((messy.slug, messy.body, None))
     )
     assertEquals(

@@ -104,7 +104,8 @@ final class ArticlesControllersSuite extends FunSuite:
           Article.Link(index.slug, Article.Link.Kind.Article, Article.Target("walls"))
         ),
         critiques = Vector.empty,
-        versions = Vector.empty
+        versions = Vector.empty,
+        issued = None
       )
     )
   )

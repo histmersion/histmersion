@@ -117,7 +117,7 @@ final class ArticlePutSuite extends FunSuite:
       assert(again.startsWith("200 ") && again.contains("\"Tidy\""), again)
       assertEquals(state.get().articles.get(Slug("zr_messy")).map(_.uid), uid)
     }
-    assertEquals(state.get().versions.map(_.slug), Vector(Slug("zr_messy")))
+    assertEquals(state.get().versions.map(_.version.slug), Vector(Slug("zr_messy")))
     assertEquals(state.get().links, Set.empty[Article.Link])
 
   test("put_article over MCP answers master's Markdown but for the attribution line"):

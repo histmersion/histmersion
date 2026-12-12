@@ -8,16 +8,29 @@ import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.nonempty.NonEmptyVector
 
 private[research] object VersionRow:
-  type Tuple = ((Slug, Article.Body, Option[Article.Summary]), (Article.Time, String, Article.Time))
+  type Tuple =
+    ((Article.Version.Id, Slug, Article.Body, Option[Article.Summary]), (Article.Time, String, Article.Time))
 
   def selected: Frag =
-    sql"SELECT slug, body, summary, updated_at, creator::text, created_at FROM article_versions"
+    sql"SELECT id, slug, body, summary, updated_at, creator::text, created_at FROM article_versions"
 
-  def decoded(rows: Vector[Tuple]): Either[Problems, Vector[Article.Version]] =
-    val read = rows.map { case ((slug, body, summary), (updated, creator, replaced)) =>
+  def decoded(rows: Vector[Tuple]): Either[Problems, Vector[Article.Version.Saved]] =
+    val read = rows.map { case ((id, slug, body, summary), (updated, creator, replaced)) =>
       StoredCreator
         .read(creator)
-        .map(by => Article.Version(slug, body, summary, updated, by, replaced))
+        .map(by =>
+          Article.Version.Saved(
+            id = id,
+            version = Article.Version(
+              slug = slug,
+              body = body,
+              summary = summary,
+              updated = updated,
+              creator = by,
+              replaced = replaced
+            )
+          )
+        )
         .toRight(
           DatabaseProblem.Unreadable(table = Schema.Table("article_versions"), column = Schema.Column("creator"))
         )

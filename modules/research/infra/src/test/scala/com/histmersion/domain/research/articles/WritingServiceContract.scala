@@ -60,7 +60,8 @@ abstract class WritingServiceContract extends FunSuite:
       aliases = Map(Slug("zr_old") -> walls.slug),
       links = Set(Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("zrbeta2001_harbour"))),
       critiques = Vector.empty,
-      versions = Vector.empty
+      versions = Vector.empty,
+      issued = None
     )
 
   final private case class Outcome(
@@ -75,7 +76,7 @@ abstract class WritingServiceContract extends FunSuite:
       Outcome(
         written = written(made, walls.slug, asked, gate),
         loaded = articles.load(walls.slug),
-        versions = articles.versions(walls.slug),
+        versions = history(articles, walls.slug),
         cites = articles.cites(walls.slug)
       )
     }
@@ -114,7 +115,7 @@ abstract class WritingServiceContract extends FunSuite:
       )
       assertEquals(created, Right(expected))
       assertEquals(articles.load(Slug("zr_new")), Right(Some(expected)))
-      assertEquals(articles.versions(Slug("zr_new")), Right(Vector.empty))
+      assertEquals(history(articles, Slug("zr_new")), Right(Vector.empty))
       assertEquals(
         articles.cites(Slug("zr_new")),
         Right(Vector(Article.Target("zralpha1990_walls"), Article.Target("zrgamma1975_kings")))
@@ -158,7 +159,7 @@ abstract class WritingServiceContract extends FunSuite:
       val renamedTo = written(made, Slug("zr_old"), fresh, WritingService.Gate.Lenient)
       assertEquals(renamedTo.map(_.slug), Right(walls.slug))
       assertEquals(articles.load(Slug("zr_old")), Right(None))
-      assertEquals(articles.versions(walls.slug).map(_.size), Right(1))
+      assertEquals(history(articles, walls.slug).map(_.size), Right(1))
     }
 
   test("strict refuses a formatting error and writes nothing; lenient writes it with the error"):
@@ -205,7 +206,7 @@ abstract class WritingServiceContract extends FunSuite:
         val refused = written(made, walls.slug, asked, WritingService.Gate.Lenient)
         assertEquals(refused.left.map(_.toVector), Left(Vector(problem)), problem.toString)
         assertEquals(articles.load(walls.slug), Right(Some(walls)), problem.toString)
-        assertEquals(articles.versions(walls.slug), Right(Vector.empty), problem.toString)
+        assertEquals(history(articles, walls.slug), Right(Vector.empty), problem.toString)
       }
     }
 
@@ -243,7 +244,7 @@ abstract class WritingServiceContract extends FunSuite:
 
   private def unchanged(articles: ArticleService, clue: String): Unit =
     assertEquals(articles.load(walls.slug), Right(Some(walls)), clue)
-    assertEquals(articles.versions(walls.slug), Right(Vector.empty), clue)
+    assertEquals(history(articles, walls.slug), Right(Vector.empty), clue)
     assertEquals(articles.critiques(walls.slug), Right(Vector.empty), clue)
 
   test("a patch changes only the named parts, keeps the replaced text as a version and derives the links again"):
@@ -274,7 +275,7 @@ abstract class WritingServiceContract extends FunSuite:
       assertEquals(done, Right(expected))
       assertEquals(articles.load(walls.slug), Right(Some(expected)))
       assertEquals(
-        articles.versions(walls.slug),
+        history(articles, walls.slug),
         Right(
           Vector(
             Article.Version(
@@ -318,7 +319,7 @@ abstract class WritingServiceContract extends FunSuite:
         .setTo(Some(walls.updated))
       assertEquals(patched(made, walls.slug, stated), Right(walls))
       assertEquals(articles.load(walls.slug), Right(Some(walls)))
-      assertEquals(articles.versions(walls.slug), Right(Vector.empty))
+      assertEquals(history(articles, walls.slug), Right(Vector.empty))
       assertEquals(
         articles.critiques(walls.slug),
         Right(
@@ -405,7 +406,7 @@ abstract class WritingServiceContract extends FunSuite:
         patched(made, walls.slug, asked).left.map(_.toVector),
         Left(Vector(Article.Problem.Stale(walls.slug, walls.updated)))
       )
-      assertEquals(articles.versions(walls.slug).map(_.size), Right(1))
+      assertEquals(history(articles, walls.slug).map(_.size), Right(1))
     }
 
   private def tagged(tag: Article.Tag): Article.Patch.Asked =
@@ -419,7 +420,7 @@ abstract class WritingServiceContract extends FunSuite:
         patched(racing, walls.slug, tagged(Article.Tag("mine"))).map(_.tags),
         Right(Vector(Article.Tag("rival"), Article.Tag("mine")))
       )
-      assertEquals(articles.versions(walls.slug).map(_.size), Right(2))
+      assertEquals(history(articles, walls.slug).map(_.size), Right(2))
     }
     withServices(stored) { (articles, made) =>
       val rival = () => patched(made, walls.slug, tagged(Article.Tag("rival")))
@@ -430,7 +431,7 @@ abstract class WritingServiceContract extends FunSuite:
         Left(Vector(Article.Problem.Stale(walls.slug, walls.updated)))
       )
       assertEquals(articles.load(walls.slug).map(_.map(_.tags)), Right(Some(Vector(Article.Tag("rival")))))
-      assertEquals(articles.versions(walls.slug).map(_.size), Right(1))
+      assertEquals(history(articles, walls.slug).map(_.size), Right(1))
     }
 
   test("after a rival write the retried patch writes its article and its critique reason together"):
@@ -449,7 +450,73 @@ abstract class WritingServiceContract extends FunSuite:
         Right(Vector(Article.Tag("rival"), Article.Tag("mine")))
       )
       assertEquals(articles.critiques(walls.slug).map(_.size), Right(1))
-      assertEquals(articles.versions(walls.slug).map(_.size), Right(2))
+      assertEquals(history(articles, walls.slug).map(_.size), Right(2))
+    }
+
+  private def newest(articles: ArticleService, most: Article.Version.Most): Vector[Article.Version.Saved] =
+    articles.versions(walls.slug, most) match
+      case Right(listed)  => listed
+      case Left(problems) => fail(problems.toString)
+
+  private def draft(number: Int): Article.Put.Asked =
+    val tally = Article.Body.joined(Vector.fill(number + 1)(Article.Body("I")))
+    val body = Article.Body.joined(
+      Vector(Article.Body("# Walls\n\nDraft "), tally, Article.Body(" [[zralpha1990_walls]].\n"))
+    )
+    fresh.modify(_.body).setTo(body)
+
+  test("versions list the newest first, at most the number asked; at one time the later id comes first"):
+    withServices(stored) { (articles, made) =>
+      val puts = Vector.tabulate(22)(draft).map(asked => written(made, walls.slug, asked, WritingService.Gate.Lenient))
+      val kept = puts.map(_.getOrElse(fail("put")))
+      val bodies = (walls.body +: kept.dropRight(1).map(_.body)).reverse
+      val listed = newest(articles, Article.Version.Most(20))
+      assertEquals(listed.map(_.version.body), bodies.take(20))
+      assertEquals(listed.map(_.version.replaced).distinct, Vector(Article.Time.of(putAt)))
+      assertEquals(listed.map(_.id), listed.map(_.id).distinct.sorted.reverse)
+      assertEquals(
+        articles.versions(walls.slug, Article.Version.Most(30)).map(_.map(_.version.body)),
+        Right(bodies)
+      )
+      assertEquals(articles.versions(walls.slug, Article.Version.Most(0)), Right(Vector.empty))
+      assertEquals(articles.versions(Slug("zr_new"), Article.Version.Most(20)), Right(Vector.empty))
+    }
+
+  test("a saved version keeps the whole replaced text; another article's id or an unknown one finds none"):
+    withServices(stored) { (articles, made) =>
+      val put = written(made, walls.slug, fresh, WritingService.Gate.Lenient).getOrElse(fail("put"))
+      val rewritten = untouched.modify(_.body).setTo(Some(Article.Body("Walls [[zralpha1990_walls]] again.")))
+      assert(patched(made, walls.slug, rewritten).isRight)
+      val noted = untouched
+        .modify(_.critiques)
+        .setTo(
+          Vector(
+            critique(
+              src = Critique.Name("zrgamma1975_kings"),
+              dst = Critique.Name("zrbeta2001_harbour"),
+              text = Article.Rationale("Trade.")
+            )
+          )
+        )
+      assert(patched(made, walls.slug, noted).isRight)
+      val listed = newest(articles, Article.Version.Most(20))
+      assertEquals(listed.map(_.version.body), Vector(put.body, walls.body))
+      assertEquals(listed.map(_.version.summary), Vector(put.summary, walls.summary))
+      listed.foreach(saved => assertEquals(articles.version(walls.slug, saved.id), Right(Some(saved))))
+      val oldest = listed.lastOption.getOrElse(fail("no version"))
+      assertEquals(
+        oldest.version,
+        Article.Version(
+          slug = walls.slug,
+          body = walls.body,
+          summary = walls.summary,
+          updated = walls.updated,
+          creator = manual,
+          replaced = Article.Time.of(putAt)
+        )
+      )
+      assertEquals(articles.version(Slug("zr_new"), oldest.id), Right(None))
+      assertEquals(articles.version(walls.slug, Article.Version.Id(999999L)), Right(None))
     }
 
 object WritingServiceContract:
@@ -466,7 +533,10 @@ object WritingServiceContract:
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = articles.known(slugs, uids)
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
       articles.unread(read, page)
-    def versions(slug: Slug): Either[Problems, Vector[Article.Version]] = articles.versions(slug)
+    def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]] =
+      articles.versions(slug, most)
+    def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
+      articles.version(slug, id)
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = articles.rewritten(rewrite, creator)
@@ -478,6 +548,9 @@ object WritingServiceContract:
       if raced.compareAndSet(false, true) then
         val _ = rival()
       articles.patched(patched, creator)
+
+  def history(articles: ArticleService, slug: Slug): Either[Problems, Vector[Article.Version]] =
+    articles.versions(slug, Article.Version.Most(100)).map(_.map(_.version))
 
   def untouched: Article.Patch.Asked = Article.Patch.Asked(
     title = None,
