@@ -83,9 +83,9 @@ final class PostgresEventSourceReferrer extends Source.Referrer:
           title = Some(Deletion.Title.lifted(actor))
         )
       ),
-      counts = Vector(
-        Deletion.Count(part = Deletion.Part.EventDatings, rows = Deletion.Rows.of(datings))
-      ),
+      counts = Vector(Deletion.Part.EventDatings -> datings).collect {
+        case (part, rows) if rows > 0 => Deletion.Count(part = part, rows = Deletion.Rows.of(rows))
+      },
       coverage = Vector.empty,
       mentions = Vector.empty
     )
