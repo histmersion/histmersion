@@ -32,23 +32,51 @@ final class CollectionsControllers(collections: Collections, sources: SourceServ
   def list: Either[Problems, Vector[Wire.Info]] = collections.list.map(_.map(info))
 
   def audit(name: Wire.Name): Either[Problems, Wire.Audit] =
-    collections.audit(Collection.Name.lift.carried(name)).map { found =>
-      Wire.Audit(
-        Wire.Count.lift.carried(found.checked),
-        found.findings.map { finding =>
-          Wire.Finding(
-            Wire.Id.lift.carried(finding.id),
-            finding.citekeys.map(WireCitekey.lift.carried(_)),
-            codes = finding.issues.map(issue => Wire.Text.lift.carried(Text.of(issue.toString))),
-            labels = finding.issues.map(label),
-            record = record(Collection.Metadata.of(finding.record)),
-            item = finding.item.map(item => record(item.metadata)),
-            fix = Option
-              .when(!finding.issues.contains(Audit.Issue.Missing))(WireCitekey.lift.carried(finding.record.citekey))
-          )
-        }
+    collections.audit(Collection.Name.lift.carried(name)).map(audited)
+
+  def auditLocal(snapshot: Wire.Snapshot): Either[Problems, Wire.Audit] =
+    collections.auditItems(snapshot.items.map(provided)).map(audited)
+
+  def receive(asked: Wire.Receive)(using Granted.LibraryWrite): Either[Problems, Wire.Imported] =
+    for
+      citekey <- asked.citekey.fold[Either[Problems, Option[Citekey]]](Right(None))(key => parsed(key).map(Some(_)))
+      found <- collections.receive(provided(asked.item), citekey, creator)
+    yield imported(asked.item.id, found)
+
+  private def provided(item: Wire.Provided): Collection.Item = Collection.Item(
+    Collection.Id.lift.carried(item.id),
+    Collection.Metadata(
+      title = item.metadata.title.map(Collection.Text.lift.carried(_)),
+      authors = item.metadata.authors.map(Collection.Text.lift.carried(_)),
+      published = item.metadata.published.map(Collection.Text.lift.carried(_)),
+      publisher = item.metadata.publisher.map(Collection.Text.lift.carried(_)),
+      description = item.metadata.description.map(Collection.Text.lift.carried(_)),
+      tags = item.metadata.tags.map(Collection.Text.lift.carried(_)),
+      identifiers = item.metadata.identifiers.map((name, value) =>
+        Collection.Text.lift.carried(name) -> Collection.Text.lift.carried(value)
       )
-    }
+    ),
+    item.formats.map(Upload.Extension.lift.carried(_)),
+    Vector.empty,
+    if item.lendingOnly == Wire.Flag(literal = true) then Collection.Access.LendingOnly else Collection.Access.Open
+  )
+
+  private def audited(found: Audit): Wire.Audit =
+    Wire.Audit(
+      Wire.Count.lift.carried(found.checked),
+      found.findings.map { finding =>
+        Wire.Finding(
+          Wire.Id.lift.carried(finding.id),
+          finding.citekeys.map(WireCitekey.lift.carried(_)),
+          codes = finding.issues.map(issue => Wire.Text.lift.carried(Text.of(issue.toString))),
+          labels = finding.issues.map(label),
+          record = record(Collection.Metadata.of(finding.record)),
+          item = finding.item.map(item => record(item.metadata)),
+          fix = Option
+            .when(!finding.issues.contains(Audit.Issue.Missing))(WireCitekey.lift.carried(finding.record.citekey))
+        )
+      }
+    )
 
   def updateAll(name: Wire.Name, asked: Wire.Apply)(using Granted.LibraryWrite): Either[Problems, Wire.UpdateAll] =
     collections.updateAll(Collection.Name.lift.carried(name), mode(asked.apply), creator).map { found =>

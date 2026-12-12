@@ -8,10 +8,10 @@ import kernel.boundary.text.Show.shown
 object CollectionMarkdown:
   def of[I, O](operation: CollectionsOperations[I, O], answer: O): Markdown = Markdown.lines(Vector(operation match
     case CollectionsOperations.Audit =>
-      s"### ${answer.checked.shown} Calibre entry(s) checked\n\n" + answer.findings
-        .map(row => s"- `${row.id.shown}`: ${row.labels.map(_.shown).mkString(", ")}")
-        .mkString("\n")
-    case CollectionsOperations.UpdateAll =>
+      audit(answer)
+    case CollectionsOperations.CalibreAudit   => audit(answer)
+    case CollectionsOperations.CalibreReceive => imported(answer)
+    case CollectionsOperations.UpdateAll      =>
       s"### ${answer.entries.size} Calibre update result(s)\n\n" + answer.entries
         .map(row => s"- `${row.id.shown}`: ${row.state.shown}")
         .mkString("\n")
@@ -51,6 +51,11 @@ object CollectionMarkdown:
     s"### ${found.title.shown} (`${found.name.shown}`)\n\n${found.description.shown}\n\n- can: ${found.capabilities.map(_.shown).mkString(", ")}\n- reachable: ${
         if found.reachable == Collection.Flag(literal = true) then "yes" else "no"
       }"
+
+  private def audit(answer: Collection.Audit): String =
+    s"### ${answer.checked.shown} Calibre entry(s) checked\n\n" + answer.findings
+      .map(row => s"- `${row.id.shown}`: ${row.labels.map(_.shown).mkString(", ")}")
+      .mkString("\n")
 
   private def imported(found: Collection.Imported): String =
     s"### Imported `${found.citekey.shown}`\n\n${found.title.shown}" + found.job.fold("")(job =>

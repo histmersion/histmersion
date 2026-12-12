@@ -6,11 +6,14 @@ package cli {
 
   import cli.kernel.{Exit, Shell, Transport}
   import util.console.Console
+  import util.plugins.guard.PluginLog
   import util.storage.Root
 
   import hearth.kindlings.optics.syntax.*
   import hearth.kindlings.sconfigderivation.ConfigReader
   import org.ekrich.config.ConfigValueFactory
+
+  import java.time.Clock
 
   import scala.jdk.CollectionConverters.*
 
@@ -26,12 +29,12 @@ package cli {
       finally stream.close()
     val reach = ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(configDirectory)) match
       case Left(refused) => Left(UserSettings.Unready.Undecoded(refused.getMessage))
-      case Right(root)   => UserSettings(reference, root, environment).reach
+      case Right(root)   => UserSettings(reference, root, environment).loaded
     val exit = reach match
       case Left(unready) =>
         console.problem(unready.sentence)
         unready.exit
-      case Right(reached) =>
+      case Right(ready) =>
         val options = Shell.Options.of(arguments.toVector)
         PeriodsFiles.arguments(options.rest) match
           case Left(sentence) =>
@@ -39,9 +42,27 @@ package cli {
             Exit.Usage
           case Right(rest) =>
             Transport.live(transport =>
-              Shell(transport, reached, CatalogueRendering.every, ProjectionFiles()).run(
-                options.modify(_.rest).setTo(rest)
-              )
+              val chosen = options.modify(_.rest).setTo(rest)
+              if chosen.selfCheck == Shell.Asked.Yes then Shell.selfCheck
+              else if CollectionCommands.local(rest) then
+                val logs = new PluginLog.Sink:
+                  def written(level: PluginLog.Level, text: PluginLog.Text): Unit = console.problem(text.toString)
+                CollectionProviders.configured(
+                  ready.layers.resolved,
+                  environment,
+                  classOf[UserSettings].getClassLoader,
+                  Clock.systemUTC(),
+                  logs
+                ) match
+                  case Left(error) =>
+                    console.problem(error.getMessage)
+                    Exit.Usage
+                  case Right(providers) =>
+                    val reached = Shell.Reach(chosen.server.orElse(ready.reach.server), ready.reach.key)
+                    CollectionServer.live(transport, reached)(server =>
+                      CollectionCommands(providers, server).run(chosen)
+                    )
+              else Shell(transport, ready.reach, CatalogueRendering.every, ProjectionFiles()).run(chosen)
             )
     if exit != Exit.Done then System.exit(exit.code)
 }

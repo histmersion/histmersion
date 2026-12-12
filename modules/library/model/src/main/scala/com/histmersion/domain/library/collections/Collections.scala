@@ -24,6 +24,10 @@ trait Collections extends SharedCapability:
       unlinked: Collections.Unlinked
   ): Either[Problems, Collection.Search]
   def item(name: Collection.Name, id: Collection.Id): Either[Problems, Collection.Item]
+  def receive(item: Collection.Item, requested: Option[Citekey], creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Collections.Imported]
+  def auditItems(items: Vector[Collection.Item]): Either[Problems, Audit]
   def importItem(name: Collection.Name, asked: Collection.Import, creator: Creator)(using
       Granted.LibraryWrite
   ): Either[Problems, Collections.Imported]
@@ -104,6 +108,14 @@ object Collections:
     def list: Either[Problems, Vector[Collection.Info]] = provider.list
     def info(name: Collection.Name): Either[Problems, Collection.Info] = provider.info(name)
     def item(name: Collection.Name, id: Collection.Id): Either[Problems, Collection.Item] = provider.item(name, id)
+
+    def auditItems(items: Vector[Collection.Item]): Either[Problems, Audit] =
+      linked.map(records => Audit.of(records, items))
+
+    def receive(item: Collection.Item, requested: Option[Citekey], creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Imported] =
+      received(Collection.Name.calibre, item, requested, creator)
 
     def linked: Either[Problems, Vector[Source]] = all.map(_.filter(_.calibre.flatMap(_.numeric).isDefined))
 
@@ -224,11 +236,10 @@ object Collections:
         creator
       )
 
-    def importItem(name: Collection.Name, asked: Collection.Import, creator: Creator)(using
-        Granted.LibraryWrite
+    private def received(name: Collection.Name, item: Collection.Item, requested: Option[Citekey], creator: Creator)(
+        using Granted.LibraryWrite
     ): Either[Problems, Imported] =
       for
-        item <- provider.item(name, asked.id)
         _ <- Either.cond(
           item.access == Collection.Access.Open,
           (),
@@ -239,7 +250,7 @@ object Collections:
           (),
           NonEmptyVector.one(Collection.Problem.MetadataRequired(item.id))
         )
-        citekey <- asked.citekey
+        citekey <- requested
           .orElse(item.metadata.proposed)
           .toRight(NonEmptyVector.one(Collection.Problem.NoCitekey(item.id)))
         existing <- sources.get(citekey) match
@@ -251,7 +262,7 @@ object Collections:
             Right(None)
           case Left(problems) => Left(problems)
         _ <- Either.cond(
-          name != Collection.Name.calibre || asked.citekey.isDefined || existing.isEmpty || existing
+          name != Collection.Name.calibre || requested.isDefined || existing.isEmpty || existing
             .flatMap(_.calibre)
             .contains(Source.CalibreId.lift.carried(item.id)),
           (),
@@ -260,21 +271,38 @@ object Collections:
         source <- existing match
           case None         => sources.put(citekey, Collections.put(name, item, citekey), creator)
           case Some(stored) => sources.patch(citekey, Collections.patch(name, item, stored), creator)
+      yield Imported(
+        source,
+        existing.flatMap(_.calibre).filterNot(value => value == Source.CalibreId.lift.carried(item.id)),
+        None,
+        Vector.empty,
+        if existing.isEmpty then Acquiring.Created.New else Acquiring.Created.Existing,
+        None
+      )
+
+    def importItem(name: Collection.Name, asked: Collection.Import, creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Imported] =
+      for
+        item <- provider.item(name, asked.id)
+        imported <- received(name, item, asked.citekey, creator)
       yield
         val conversion = if asked.convert == Collection.Mode.Apply then
           provider
             .original(name, item.id, asked.format)
             .flatMap(copy =>
-              queue.enqueue(Ingest(citekey, Ingest.Force.Safe, None), copy.upload, creator).map(job => (copy, job))
+              queue
+                .enqueue(Ingest(imported.source.citekey, Ingest.Force.Safe, None), copy.upload, creator)
+                .map(job => (copy, job))
             )
             .map(Some(_))
         else Right(None)
         Imported(
-          source,
-          existing.flatMap(_.calibre).filterNot(value => value == Source.CalibreId.lift.carried(item.id)),
+          imported.source,
+          imported.previous,
           conversion.toOption.flatten.map(_._2),
           conversion.left.toOption.toVector.flatMap(_.toVector),
-          if existing.isEmpty then Acquiring.Created.New else Acquiring.Created.Existing,
+          imported.created,
           conversion.toOption.flatten.map(_._1)
         )
 

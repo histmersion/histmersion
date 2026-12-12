@@ -37,6 +37,24 @@ object Collection:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  final case class Listed(entries: Vector[Info]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class Metadata(
+      title: Option[Text],
+      authors: Vector[Text],
+      published: Option[Text],
+      publisher: Option[Text],
+      description: Option[Text],
+      tags: Vector[Text],
+      identifiers: Map[Text, Text]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Provided(id: Id, metadata: Metadata, formats: Vector[Text], lendingOnly: Flag)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Receive(item: Provided, citekey: Option[Citekey]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Snapshot(items: Vector[Provided]) derives KindlingsJsonValueCodec, KindlingsSchema
+
   final case class Entry(
       id: Id,
       title: Text,

@@ -10,6 +10,10 @@ import operations.registry.Handlers
 final class Routes(controllers: CollectionsControllers, authorizer: Authorizer) extends Handlers[CollectionsOperations]:
   def answer[I, O](operation: CollectionsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
+      case CollectionsOperations.CalibreReceive =>
+        authorizer.lend(Grant.LibraryWrite, principal)(controllers.receive(input)).flatten
+      case CollectionsOperations.CalibreAudit =>
+        authorizer.lend(Grant.LibraryRead, principal)(controllers.auditLocal(input)).flatten
       case CollectionsOperations.Audit =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.audit(input)).flatten
       case CollectionsOperations.UpdateAll =>

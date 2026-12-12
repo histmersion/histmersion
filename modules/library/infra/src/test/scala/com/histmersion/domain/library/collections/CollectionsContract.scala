@@ -35,6 +35,30 @@ abstract class CollectionsContract extends FunSuite:
       assertEquals(world.collections.pending(Some(Collection.Limit(0))).left.map(_.head.outcome), Left(Outcome.Usage))
     }
 
+  test("CLI metadata uses the same proposal, collision, lending and preservation rules"):
+    withSources { sources =>
+      given Granted.LibraryWrite = writer
+      val world = Scenario(sources)
+      assertEquals(world.collections.receive(Shelf.lent, None, creator).left.map(_.head.outcome), Left(Outcome.Refused))
+      val received = value(world.collections.receive(Shelf.book, None, creator))
+      assertEquals(received.source.citekey, Shelf.metadata.proposed.getOrElse(fail("no proposed citekey")))
+      assertEquals(received.job, None)
+      val _ = value(
+        sources.patch(received.source.citekey, Patch.empty.modify(_.notes).setTo(Some(Source.Notes("keep"))), creator)
+      )
+      val second = value(world.collections.receive(Shelf.book, None, creator))
+      assertEquals(second.source.notes, Some(Source.Notes("keep")))
+      assertEquals(value(world.collections.auditItems(Vector(Shelf.book))).findings, Vector.empty)
+      assertEquals(
+        world.collections
+          .receive(Shelf.book.modify(_.id).setTo(Collection.Id("3")), None, creator)
+          .left
+          .map(_.head.outcome),
+        Left(Outcome.Conflict)
+      )
+      assertEquals(world.provider.written, Vector.empty)
+    }
+
   test("import stores metadata and links the source; a re-import preserves notes and a written summary"):
     withSources { sources =>
       given Granted.LibraryWrite = writer

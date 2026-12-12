@@ -341,44 +341,42 @@ The completion updates `ListenerSuite`'s inline About expectation only by adding
 definitions while next supplies them. The 35-block acquire replay checks their response fields; no frozen
 answer was edited or re-recorded.
 
-## 7. A3: collection server and plugin portion (2026-12-12)
+## 7. A3: collection providers (2026-12-12)
 
-This lane is incomplete: the CLI-side provider in `../design/plugins.md` §5 is not implemented. The owner has
-approved a database-free host split, the CLI's host/config compile edges and its Calibre runtime edge. The
-existing `util-plugins-infra` cannot supply that host: both its HTTP and process implementations reach
-`util-database-infra`. Server-side collection operations and their descriptor-based CLI rendering remain
-implemented independently of the local provider.
+The CLI now hosts the compiled-in Calibre provider through `CollectionProviders`, `ServiceLoader`, the normal
+plugin configuration, manifest grants and generation-scoped `CollectionCall`s. It imports no Calibre implementation.
+The database-free prerequisite and its validation are recorded in §1. The former eleven HTTP separation errors
+are resolved by byte copies and scoped values; the process reader returns immutable content before joining.
+No separation/capture deferral, compiler policy or `databaseFree` setting changed.
 
-A move-only HTTP prerequisite was tried on `enf-cli-collections` from `next-base` on 2026-12-12. The probe moved
-`Http.scala`, `Pinned.scala`, `Request.scala` and `Response.scala` unchanged from `util-http-infra` into a new
-`util-http-transport` infra part in the same `util.http` area. Its direct dependencies were `util-http-model`,
-`util-storage-infra`, `boundary-faults` and `boundary-http`; the old HTTP infra part depended on it. No compiler
-policy or `databaseFree` setting changed. The new part receives separation checking; the existing
-`util-http-infra` has a project-specific deferral in `project/enforcement/Flags.scala`.
+Local commands use `histmersion library calibre <action>`; server commands retain `library <action> calibre`.
+`library local list` inventories local providers. Supported local actions are `info`, `search` (including
+`--unlinked true`), `import`, `link`, `push`, `update`, `set`, `gaps`, `sync`, `audit` and `update-all`.
+Options and JSON bodies are the existing collection descriptors; `--json` precedes `library`.
+Calibre stays unconfigured until `histmersion.plugins.calibre.library-path` or `HISTMERSION_CALIBRE_LIBRARY_DIR`
+names a library. `enabled = false` removes its local collection; `write-back = false` withholds writes. Tool
+bounds come from the normal `histmersion.plugin-host` settings. There is no library discovery or new tool grant.
 
-`sbt --client "reload; util-http-transport/compile"` failed with 11 E007 errors. On the `next-base` sources,
-`Http.scala:123` reports `Found: Array[Byte]^{any.rd}` / `Required: Array[Byte]^{}` at sttp's body argument;
-`Http.scala:127` reports `Found: IArray[Byte]^{any}` / `Required: IArray[Byte]` when constructing `Content`.
-`Pinned.scala:28` and `:57` report `Capability fresh.rd outlives its scope`; its Java array arguments and
-immutable-byte conversions account for the remaining seven errors. This requires source changes beyond moving
-code, so the task's explicit stop condition applies. The probe was reversed, the worktree returned to `m4-a3`,
-and no enforcement or application change from it was committed. Local diagnostics are retained in
-`target/http-transport-split.log` and `target/http-transport-split.patch`.
+The local host has no network transport. Its source-side adapter uses authenticated server operations for
+metadata, gaps, records and id acknowledgements. Push records an added id only after the plugin succeeds;
+read-only refusal happens before downloading an original, and replacement does not rewrite the link.
+Unlinked searches filter before limiting; sync previews write nothing and apply skips missing originals.
+Batch metadata comparison remains in the plugin, with one library read per batch and shared links skipped.
 
-Continuing requires approval to fix the HTTP capture errors while preserving behavior and generated policy.
-The process grant also requires a database-free split: `GrantedProcesses` uses `util-process-infra`, whose
-generated dependencies include `util-database-infra`. No CLI edge or local provider was added, and no library,
-compiler policy, canary or enforcement rule was loosened.
+Two REST-only helpers receive local metadata (`POST /api/acquire/calibre/receive`, library.write) and audit a
+local snapshot (`POST /api/acquire/calibre/audit`, library.read). They work with no server collection registered.
+The former uses the existing import proposal, volume suffix, collision, lending and preservation rules; local
+file bytes then use W6's existing upload endpoint. The latter uses the existing audit classifier. Calibre
+parsing, conservative updates, file access and process commands remain solely in the plugin. No oracle or
+frozen contract is re-recorded for these additive helpers.
 
-Validation after restoring A3: root `Test/compile` passed with
-`sbt --server -batch -J-Xmx8g "Test/compile"`. The first run with the checkout's 4 GB heap failed with
-`java.lang.OutOfMemoryError: Java heap space`, followed by macro timeouts and a server disconnect; the larger-heap
-retry passed without source or build changes. Actual `testOnly *` runs passed for `cli`, `plugins-calibre`,
-`util-plugins-model`, `util-plugins-config`, `util-plugins-infra`, `util-plugins-surface`, `util-plugins-wire`,
-`util-plugins-wire-js`, `server` and `architecture`: 797 tests passed and the existing opt-in
-`server.RealConverterDbSuite` case was ignored. The test database setting names `histmersion_test` on port 55473.
-`scripts/enforcement/format-check.sh` passed, including its rejecting canary, and `git diff --check` passed.
-These checks validate the restored A3 tree, not the rejected split or the unimplemented CLI provider.
+CLI tests create fixture libraries only with `Files.temporary`, use scripted processes and remote calls, and
+never discover a personal library or contact a network service. Focused proofs cover runtime discovery,
+disabled/unconfigured providers, original bytes, tool withholding, search rendering, write guards, push/ack
+ordering, import/ingest ordering and refusal, sync preview/apply, batch previews and audit snapshots.
+Both source-service twins cover metadata received from a CLI, including proposal, collision, lending refusal
+and re-import preservation. Server handler tests exercise the helpers with an empty plugin set and verify
+anonymous and lending refusals before writes. Final branch-wide validation is recorded below.
 
 SPI generation 13 adds file names, advertised formats and byte sizes, explicit lending-only access, guarded
 metadata previews and batch updates. `Text.bytes` copies immutable input in the existing reviewed in-memory SPI value facility;
@@ -424,7 +422,8 @@ fixture also stays frozen; its comparison projects only the SPI generation field
 The MCP tool-list expectation adds the 18 descriptors explicitly, and the first-party boot assertion adds the
 archive collection.
 
-Validation on 2026-12-12: root `Test/compile` passed. Actual `testOnly *` runs passed for `plugin-api`,
+Earlier A3 validation, before the database-free CLI host (2026-12-12): root `Test/compile` passed.
+Actual `testOnly *` runs passed for `plugin-api`,
 `plugin-testkit`, `upstreams-archiveorg`, `plugins-calibre`, `plugins-fetchers`, `util-plugins-model`,
 `util-plugins-infra`, `library-model`, `library-infra`, `library-wire`, `library-wire-js`, `library-surface`,
 `cli`, `server` and `architecture`. The run completed 1,484 tests with no failures and one existing opt-in
@@ -440,3 +439,27 @@ The standalone format check passed, including its rejecting canary. The import-c
 generation 12 and every frozen REST/MCP contract answer are unchanged. The copied collection oracle matches
 `origin/master` byte-for-byte. `git diff --check` reports only its four inherited whitespace lines (one blank
 line and three Markdown line breaks); the diff excluding that frozen file is clean.
+
+Final database-free CLI host validation (2026-12-12, `m4-a3` rebased onto the two
+`enf-cli-collections` commits): root `Test/compile` passed with an 8 GB sbt server.
+Actual `testOnly *` runs passed for every `util-http-*`, `util-plugins-*` and `util-process-*` part,
+`cli`, `plugins-calibre`, `server` and `architecture`, plus `library-model`, `library-infra`,
+`library-surface`, `library-wire` and `library-wire-js`. The final run also included
+`enforcement-canaries/testOnly *GenerationSuite`: 1,510 cases, zero failures and one existing opt-in
+ignore (`server.RealConverterDbSuite`). The CLI completed 41 cases (14 local-provider cases and two
+remote-adapter cases), the server 656 (including two local-handoff handler cases), architecture ten,
+and the unchanged generation canaries nine. `CollectionsContract` passed nine cases on each twin;
+`CollectionWireSuite` passed four on JVM and four on JS, including local metadata/snapshot handoffs.
+
+An earlier server attempt encountered scratch-database interference (`FATAL: terminating connection due
+to administrator command`, SQL state `08006`, and `duplicate key value violates unique constraint
+"pg_database_datname_index"`). The unchanged prerequisite server rerun and final full matrix passed.
+All database suites used scratch `*_test` databases on port 55473. The standalone format script passed
+with its rejecting canary; the package/import audit inspected 102 changed Scala files with zero findings.
+The final working diff passes `git diff --check`. Evidence logs are `target/a3-final-verified.log` and
+`target/a3-final-verified-format.log`; prerequisite evidence is `target/a3-enforcement-compatibility.log`,
+`target/a3-enforcement-server-retry.log` and `target/a3-enforcement-compatibility-format.log`.
+The collection oracle retains master blob `4184a3e3247aacdd3645902ccae6aef0d726c8fb`, and the identifier
+oracle retains master blob `8a84f903c8ca5ed167df2f504820cb15237fc864`. No oracle or frozen contract was
+re-recorded. The only enforcement edit is the authorized architecture structure and edges; compiler policy,
+canary sources and `databaseFree` are unchanged. No capture/separation blocker or owner decision remains.

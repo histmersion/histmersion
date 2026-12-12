@@ -11,13 +11,16 @@ import api.kernel.operation.{
   Operation,
   Output,
   Permission,
+  Rationale,
   Rendered,
   Requires,
+  Surface,
   Surfaces
 }
 import api.library.Citekey
 import api.library.acquisition.Ingested
 import kernel.boundary.json.NewtypeJson.given
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -70,6 +73,12 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
   case object CalibrePushed
       extends CollectionsOperations[Collection.CalibrePush, Collection.Recorded]
       with Requires[Permission.LibraryWrite]
+  case object CalibreReceive
+      extends CollectionsOperations[Collection.Receive, Collection.Imported]
+      with Requires[Permission.LibraryWrite]
+  case object CalibreAudit
+      extends CollectionsOperations[Collection.Snapshot, Collection.Audit]
+      with Requires[Permission.LibraryRead]
   case object ArchiveSearch
       extends CollectionsOperations[(Collection.Text, Option[Collection.Limit]), Archive.Search]
       with Requires[Permission.LibraryRead]
@@ -117,28 +126,32 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
       archiveInfo,
       archiveImport,
       audit,
-      updateAll
+      updateAll,
+      declare(CalibreReceive),
+      declare(CalibreAudit)
     )
 
   override def words[I, O](declared: CollectionsOperations[I, O]): Vector[Command.Word] = declared match
-    case List          => Vector(Command.Word("library"), Command.Word("list"))
-    case Info          => Vector(Command.Word("library"), Command.Word("info"))
-    case Search        => Vector(Command.Word("library"), Command.Word("search"))
-    case Import        => Vector(Command.Word("library"), Command.Word("import"))
-    case Link          => Vector(Command.Word("library"), Command.Word("link"))
-    case Push          => Vector(Command.Word("library"), Command.Word("push"))
-    case Update        => Vector(Command.Word("library"), Command.Word("update"))
-    case SetFields     => Vector(Command.Word("library"), Command.Word("set"))
-    case Gaps          => Vector(Command.Word("library"), Command.Word("gaps"))
-    case Sync          => Vector(Command.Word("library"), Command.Word("sync"))
-    case CalibreGaps   => Vector(Command.Word("calibre"), Command.Word("gaps"))
-    case CalibreMeta   => Vector(Command.Word("calibre"), Command.Word("meta"))
-    case CalibrePushed => Vector(Command.Word("calibre"), Command.Word("pushed"))
-    case ArchiveSearch => Vector(Command.Word("archive"), Command.Word("search"))
-    case ArchiveInfo   => Vector(Command.Word("archive"), Command.Word("info"))
-    case ArchiveImport => Vector(Command.Word("archive"), Command.Word("import"))
-    case Audit         => Vector(Command.Word("library"), Command.Word("audit"))
-    case UpdateAll     => Vector(Command.Word("library"), Command.Word("update-all"))
+    case List           => Vector(Command.Word("library"), Command.Word("list"))
+    case Info           => Vector(Command.Word("library"), Command.Word("info"))
+    case Search         => Vector(Command.Word("library"), Command.Word("search"))
+    case Import         => Vector(Command.Word("library"), Command.Word("import"))
+    case Link           => Vector(Command.Word("library"), Command.Word("link"))
+    case Push           => Vector(Command.Word("library"), Command.Word("push"))
+    case Update         => Vector(Command.Word("library"), Command.Word("update"))
+    case SetFields      => Vector(Command.Word("library"), Command.Word("set"))
+    case Gaps           => Vector(Command.Word("library"), Command.Word("gaps"))
+    case Sync           => Vector(Command.Word("library"), Command.Word("sync"))
+    case CalibreGaps    => Vector(Command.Word("calibre"), Command.Word("gaps"))
+    case CalibreMeta    => Vector(Command.Word("calibre"), Command.Word("meta"))
+    case CalibrePushed  => Vector(Command.Word("calibre"), Command.Word("pushed"))
+    case CalibreReceive => Vector(Command.Word("calibre"), Command.Word("receive"))
+    case CalibreAudit   => Vector(Command.Word("calibre"), Command.Word("audit-local"))
+    case ArchiveSearch  => Vector(Command.Word("archive"), Command.Word("search"))
+    case ArchiveInfo    => Vector(Command.Word("archive"), Command.Word("info"))
+    case ArchiveImport  => Vector(Command.Word("archive"), Command.Word("import"))
+    case Audit          => Vector(Command.Word("library"), Command.Word("audit"))
+    case UpdateAll      => Vector(Command.Word("library"), Command.Word("update-all"))
 
   def markdown[I, O](declared: CollectionsOperations[I, O], asked: I, answer: O): Markdown =
     CollectionMarkdown.of(declared, answer)
@@ -146,6 +159,26 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
   private def named: Input[Collection.Name] = Input.capture(path[Collection.Name]("name")).at("api", "collections")
 
   def operation[I, O](declared: CollectionsOperations[I, O]): Operation[I, O] = declared match
+    case CalibreReceive =>
+      Operation(
+        Operation.Id("calibre_receive"),
+        Operation.Summary("import metadata supplied by a CLI-side collection provider"),
+        localProvider,
+        Exchange.post(
+          Input.body(Operation.json[Collection.Receive]).at("api", "acquire", "calibre", "receive"),
+          Output.body(Operation.json[Collection.Imported])
+        )
+      )
+    case CalibreAudit =>
+      Operation(
+        Operation.Id("calibre_audit_local"),
+        Operation.Summary("audit corpus links against a CLI-side collection snapshot"),
+        localProvider,
+        Exchange.post(
+          Input.body(Operation.json[Collection.Snapshot]).at("api", "acquire", "calibre", "audit"),
+          Output.body(Operation.json[Collection.Audit])
+        )
+      )
     case Audit =>
       Operation(
         Operation.Id("collection_audit"),
@@ -332,3 +365,8 @@ object CollectionsOperations extends Catalogue[CollectionsOperations], Rendered[
           Output.body(Operation.json[Ingested])
         )
       )
+
+  private def localProvider: Surfaces = Surfaces.Only(
+    NonEmptyVector.one(Surface.Rest),
+    Rationale("the CLI supplies its local provider's metadata over HTTP; file bytes use the existing ingest endpoint")
+  )
