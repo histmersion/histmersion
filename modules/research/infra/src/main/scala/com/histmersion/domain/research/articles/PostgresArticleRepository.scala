@@ -7,6 +7,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.library.sources.Rename as SourceRename
 import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, ReadingRow, VersionRow}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
@@ -208,6 +209,47 @@ final class PostgresArticleRepository extends Article.Repository:
       deleted = sql"DELETE FROM articles WHERE slug = $slug".update.written
       _ <- Either.cond(deleted == 1, (), NonEmptyVector.one(Article.Problem.Missing(slug)))
     yield found
+
+  def repointed(from: Citekey, to: Citekey)(using WriteTx): Either[Problems, Article.Rows] =
+    val source = ArticleRow.word(Article.Link.Kind.Source)
+    Right(
+      Article.Rows.of(
+        sql"UPDATE article_links SET target = $to WHERE target_kind = $source AND target = $from".update.written
+      )
+    )
+
+  def naming(needles: Vector[SourceRename.Needle])(using ReadTx): Either[Problems, Vector[Article]] =
+    sql"""${ArticleRow.selected}
+           WHERE EXISTS (SELECT 1 FROM unnest($needles::text[]) AS n(needle)
+                         WHERE strpos(lower(body || ' ' || coalesce(summary, '') || ' ' || coverage_reasons::text),
+                                      n.needle) > 0)
+           ORDER BY slug COLLATE "C""""
+      .query[ArticleRow.Tuple]
+      .rows
+      .map(_.map(ArticleRow.fromTuple))
+      .flatMap(decoded)
+
+  def links(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Article.Link]] =
+    val wanted = slugs.toVector
+    sql"""SELECT src_slug, target_kind, target FROM article_links WHERE src_slug = ANY($wanted::text[])
+           ORDER BY src_slug COLLATE "C", target_kind COLLATE "C", target COLLATE "C""""
+      .query[(Slug, String, Article.Target)]
+      .rows
+      .flatMap(ArticleRow.links)
+
+  def retext(retexts: Vector[Article.Rename.Retext], creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    retexted(retexts.toList, creator)
+
+  @tailrec
+  final def reasoned(changes: Vector[Article.Reasoned])(using WriteTx): Either[Problems, Unit] =
+    changes.headOption match
+      case None         => Right(())
+      case Some(change) =>
+        val reasons = CoverageStored.written(change.reasons)
+        val written = sql"""UPDATE articles SET coverage_reasons = $reasons::jsonb, updated_at = ${change.at}
+                            WHERE slug = ${change.slug} AND updated_at = ${change.expected}""".update.written
+        if written != 1 then Left(NonEmptyVector.one(Article.Problem.Stale(change.slug, change.expected)))
+        else reasoned(changes.drop(1))
 
   private def mentions(slug: Slug): Frag =
     sql"strpos(lower(body || ' ' || coalesce(summary, '') || ' ' || coverage_reasons::text), $slug) > 0"

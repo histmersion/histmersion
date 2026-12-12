@@ -241,7 +241,9 @@ object Source:
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using
         WriteTx
     ): Either[Problems, Referrer.Renamed]
-    def report(source: Source, keys: Vector[Citekey])(using ReadTx): Either[Problems, Deletion.Report]
+    def report(source: Source, keys: Vector[Citekey], shorts: Set[Citekey])(using
+        ReadTx
+    ): Either[Problems, Deletion.Report]
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit]
 
   object Referrer:
@@ -276,14 +278,14 @@ object Source:
                 case Right(found)   => loop(other, columns ++ found.columns, texts ++ found.texts)
         loop(all.toList, Vector.empty, Vector.empty)
 
-      def report(own: Deletion.Report, source: Source, keys: Vector[Citekey])(using
+      def report(own: Deletion.Report, source: Source, keys: Vector[Citekey], shorts: Set[Citekey])(using
           ReadTx
       ): Either[Problems, Deletion.Report] =
         @tailrec def loop(rest: List[Referrer], kept: Deletion.Report): Either[Problems, Deletion.Report] =
           rest match
             case Nil            => Right(kept)
             case first :: other =>
-              first.report(source, keys) match
+              first.report(source, keys, shorts) match
                 case Left(problems) => Left(problems)
                 case Right(found)   => loop(other, kept.and(found))
         loop(all.toList, own)
@@ -300,3 +302,38 @@ object Source:
 
     object Registry:
       def none: Registry = Registry(Vector.empty)
+
+    trait Held extends Referrer:
+      def saved: Saved
+
+    trait Saved:
+      def restore(): Unit
+
+    final class Holding(all: Vector[Held]):
+      private def registry: Registry = Registry(all)
+
+      def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator): Either[Problems, Renamed] =
+        val kept = all.map(_.saved)
+        given WriteTx = new WriteTx {}
+        restoredOn(kept, registry.renamed(rename, shorts, creator))
+
+      def report(own: Deletion.Report, source: Source, keys: Vector[Citekey], shorts: Set[Citekey]): Either[
+        Problems,
+        Deletion.Report
+      ] =
+        given ReadTx = new WriteTx {}
+        registry.report(own, source, keys, shorts)
+
+      def deleting(source: Source, keys: Vector[Citekey]): Either[Problems, Unit] =
+        val kept = all.map(_.saved)
+        given WriteTx = new WriteTx {}
+        restoredOn(kept, registry.deleting(source, keys))
+
+      private def restoredOn[A](kept: Vector[Saved], done: Either[Problems, A]): Either[Problems, A] =
+        done.left.map { problems =>
+          kept.foreach(_.restore())
+          problems
+        }
+
+    object Holding:
+      def none: Holding = Holding(Vector.empty)

@@ -3,6 +3,7 @@ package com.histmersion.domain.research.articles
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.domain.library.Citekey
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
@@ -129,8 +130,40 @@ final case class ResearchState(
       .modify(_.aliases)
       .setTo((aliases - rename.to).map((former, now) => former -> rename.after(now)))
 
+  def repointed(from: Citekey, to: Citekey): (ResearchState, Article.Rows) =
+    val (source, target) = (Article.Target.lift.carried(from), Article.Target.lift.carried(to))
+    val moving = links.filter(link => link.kind == Article.Link.Kind.Source && link.target == source)
+    def kept(citekey: Citekey): Citekey = if citekey == from then to else citekey
+    (
+      this
+        .modify(_.links)
+        .setTo(links -- moving ++ moving.map(link => Article.Link(from = link.from, kind = link.kind, target = target)))
+        .modify(_.critiques)
+        .setTo(
+          critiques.map(reason => reason.modify(_.src).setTo(kept(reason.src)).modify(_.dst).setTo(kept(reason.dst)))
+        ),
+      Article.Rows.of(moving.size)
+    )
+
+  def unsourced(citekey: Citekey): ResearchState =
+    this.modify(_.critiques).setTo(critiques.filterNot(reason => reason.src == citekey || reason.dst == citekey))
+
   @tailrec
-  private def retextedAll(rest: List[Article.Rename.Retext], creator: Creator): Either[Problems, ResearchState] =
+  final def reasoned(rest: List[Article.Reasoned]): Either[Problems, ResearchState] =
+    rest match
+      case Nil            => Right(this)
+      case change :: tail =>
+        articles.get(change.slug) match
+          case Some(article) if article.updated == change.expected =>
+            val written = article.modify(_.reasons).setTo(change.reasons).modify(_.updated).setTo(change.at)
+            this.modify(_.articles).setTo(articles.updated(change.slug, written)).reasoned(tail)
+          case Some(_) | None => Left(NonEmptyVector.one(Article.Problem.Stale(change.slug, change.expected)))
+
+  @tailrec
+  final private[articles] def retextedAll(
+      rest: List[Article.Rename.Retext],
+      creator: Creator
+  ): Either[Problems, ResearchState] =
     rest match
       case Nil            => Right(this)
       case retext :: tail =>

@@ -30,6 +30,7 @@ import com.histmersion.domain.research.articles.{
   ArticleService,
   FormattingService,
   PostgresArticleRepository,
+  ResearchReferrer,
   Slug,
   WritingService
 }
@@ -69,7 +70,7 @@ final class ReferrerSuite extends FunSuite:
         ids = Ids(TestComposition.clock, Random(41)),
         origin = origin
       ),
-      referrers = Source.Referrer.Registry.none
+      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
     )
 
   private def writing(
@@ -136,7 +137,7 @@ final class ReferrerSuite extends FunSuite:
   private def asked: BookmarkService.Asked =
     BookmarkService.Asked(shape = None, words = Words.everything, size = Paging.Size(100))
 
-  test("a deleted or renamed item of every referable kind leaves no bookmark or read mark dangling (G102)"):
+  test("a deleted or renamed item of every referable kind leaves no bookmark, read mark or article dangling (G102)"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
     TestDatabase.scratch("referrers") { settings =>
@@ -175,11 +176,14 @@ final class ReferrerSuite extends FunSuite:
         Vector(Kept, Moved, Gone).foreach { sample =>
           library.put(sample.citekey, written(sample.title), manual).fold(problems => fail(problems.toString), _ => ())
         }
-        Vector(KeptArticle, MovedArticle, GoneArticle).foreach { sample =>
+        Vector(MovedArticle, GoneArticle).foreach { sample =>
           research
             .put(sample.slug, article(sample.title), WritingService.Gate.Lenient, manual)
             .fold(problems => fail(problems.toString), _ => ())
         }
+        research
+          .put(KeptArticle.slug, citing, WritingService.Gate.Lenient, manual)
+          .fold(problems => fail(problems.toString), _ => ())
         Vector(Kept.item, Moved.item, Gone.item, KeptArticle.item, MovedArticle.item, GoneArticle.item).foreach {
           item =>
             bookmarks
@@ -192,6 +196,13 @@ final class ReferrerSuite extends FunSuite:
         val changes = changed(library, research)
         assertEquals(changes.keySet, owners.referables.kinds)
         assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
+        val kept = articles
+          .load(KeptArticle.slug)
+          .fold(problems => fail(problems.toString), identity)
+          .getOrElse(fail("the citing article is gone"))
+        assertEquals(articles.cites(KeptArticle.slug), Right(Vector(Article.Target("zqmoved2002_harbour"))))
+        assertEquals(kept.body, Article.Body("## Overview\n\nThe harbour [[zqmoved2002_harbour]].\n"))
+        assertEquals(kept.reasons.keySet, Set(Article.Target("zqmoved2002_harbour")))
         val stored = bookmarks
           .list(Personal.Owner.Local, asked)
           .fold(problems => fail(problems.toString), _.flatMap(found => Target.item(found.record.target)))
@@ -268,6 +279,22 @@ object ReferrerSuite:
     end = None,
     filter = None,
     reasons = Vector.empty
+  )
+
+  private def citing: Article.Put.Asked = Article.Put.Asked(
+    title = KeptArticle.title,
+    kind = Article.Kind.Word("concept"),
+    body = Article.Body("## Overview\n\nThe harbour [[zqmoved2001_harbour]].\n"),
+    summary = None,
+    tags = Vector.empty,
+    regions = Vector.empty,
+    start = None,
+    end = None,
+    filter = None,
+    reasons = Vector(
+      Article.Put.Reason(Article.Put.Reason.Name("zqmoved2001_harbour"), Article.Rationale("The harbour.")),
+      Article.Put.Reason(Article.Put.Reason.Name("zqgone2003_report"), Article.Rationale("The lost report."))
+    )
   )
 
   private def written(title: Source.Title): Put = Put(

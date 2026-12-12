@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.search.Filter as SearchFilter
-import com.histmersion.domain.library.sources.Source
+import com.histmersion.domain.library.sources.{Rename as SourceRename, Source}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -392,6 +392,12 @@ object Article:
     values.flatMap(_.split(",")).map(_.trim).filter(_.nonEmpty).distinct
 
   final case class Ref(slug: Slug, title: Title, summary: Option[Summary])
+
+  type Rows = Rows.T
+  object Rows extends Newtype[Int, Pure]:
+    private[articles] def of(rows: Int): Rows = carry(rows)
+
+  final case class Reasoned(slug: Slug, reasons: Map[Target, Rationale], expected: Time, at: Time)
 
   final case class Link(from: Slug, kind: Link.Kind, target: Target)
 
@@ -868,3 +874,8 @@ object Article:
     def mentioning(slug: Slug)(using ReadTx): Either[Problems, Vector[Article]]
     def rename(planned: Rename.Planned, creator: Creator)(using WriteTx): Either[Problems, Unit]
     def delete(slug: Slug)(using WriteTx): Either[Problems, Article]
+    def repointed(from: Citekey, to: Citekey)(using WriteTx): Either[Problems, Rows]
+    def naming(needles: Vector[SourceRename.Needle])(using ReadTx): Either[Problems, Vector[Article]]
+    def links(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Link]]
+    def retext(retexts: Vector[Rename.Retext], creator: Creator)(using WriteTx): Either[Problems, Unit]
+    def reasoned(changes: Vector[Reasoned])(using WriteTx): Either[Problems, Unit]

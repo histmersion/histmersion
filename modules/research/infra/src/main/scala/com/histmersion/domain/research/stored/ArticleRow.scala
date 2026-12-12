@@ -100,6 +100,17 @@ private[research] object ArticleRow:
     case Article.Link.Kind.Article => "article"
     case Article.Link.Kind.Source  => "source"
 
+  def links(rows: Vector[(Slug, String, Article.Target)]): Either[Problems, Vector[Article.Link]] =
+    val kinds = Map(
+      word(Article.Link.Kind.Article) -> Article.Link.Kind.Article,
+      word(Article.Link.Kind.Source) -> Article.Link.Kind.Source
+    )
+    val read = rows.map((from, kind, target) => kinds.get(kind).map(known => Article.Link(from, known, target)))
+    val refused: Vector[Problem] = read.collect { case None =>
+      DatabaseProblem.Unreadable(table = Schema.Table("article_links"), column = Schema.Column("target_kind"))
+    }
+    NonEmptyVector.from(refused).toLeft(read.flatten)
+
   def selected: Frag =
     sql"""SELECT slug, uid, title, kind, body, summary, tags, regions, period::text, coverage_filter::text,
                  coverage_reasons::text, creator::text, origin, created_at, updated_at FROM articles"""

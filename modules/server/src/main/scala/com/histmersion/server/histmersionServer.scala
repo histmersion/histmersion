@@ -60,7 +60,7 @@ import domain.personal.{
   PostgresReadMarkRepository,
   ReadingService
 }
-import domain.research.articles.{ArticleService, PostgresArticleRepository}
+import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
 import operations.grant.Grant
@@ -240,7 +240,7 @@ import scala.jdk.CollectionConverters.*
             ids = Ids(clock, SecureRandom()),
             origin = origin
           ),
-          referrers = Source.Referrer.Registry.none
+          referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), clock)))
         )
         opened
           .migrate()
