@@ -29,21 +29,7 @@ abstract class WritingServiceContract extends FunSuite:
 
   protected def writing(site: WritingService.Site): WritingService
 
-  protected def site(articles: ArticleService): WritingService.Site =
-    val world = CoverageWorld.coverageSite(articles, Search.Selection.Most(1000), renamed)
-    val sources = world.sources
-    WritingService.Site(
-      articles = articles,
-      sources = sources,
-      citations = world.citations,
-      formatting = FormattingService(
-        FormattingService.Site(articles, sources, FormattingServiceContract.plain, putAt)
-      ),
-      reasons = Article.Rationale.Chars(40),
-      ids = ids,
-      origin = origin,
-      clock = putAt
-    )
+  protected def site(articles: ArticleService): WritingService.Site = WritingServiceContract.over(articles)
 
   private def written(
       made: WritingService.Site,
@@ -520,8 +506,16 @@ abstract class WritingServiceContract extends FunSuite:
     }
 
 object WritingServiceContract:
-  final class Racing(articles: ArticleService, rival: () => Either[Problems, Article]) extends ArticleService:
+  final class Racing(articles: ArticleService, rival: () => Either[Problems, Article]) extends Delegating(articles):
     private val raced = AtomicBoolean(false)
+    override def patched(patched: Article.Patched, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article] =
+      if raced.compareAndSet(false, true) then
+        val _ = rival()
+      articles.patched(patched, creator)
+
+  abstract class Delegating(articles: ArticleService) extends ArticleService:
     def load(slug: Slug): Either[Problems, Option[Article]] = articles.load(slug)
     def canonical(slug: Slug): Either[Problems, Slug] = articles.canonical(slug)
     def slugs: Either[Problems, Vector[Slug]] = articles.slugs
@@ -544,10 +538,28 @@ object WritingServiceContract:
       articles.written(write, creator)
     def patched(patched: Article.Patched, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article] =
-      if raced.compareAndSet(false, true) then
-        val _ = rival()
-      articles.patched(patched, creator)
+    ): Either[Problems, Article] = articles.patched(patched, creator)
+    def mentioning(slug: Slug): Either[Problems, Vector[Article]] = articles.mentioning(slug)
+    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article.Rename.Done] = articles.renamed(planned, creator)
+    def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] = articles.deleted(slug)
+
+  def over(articles: ArticleService): WritingService.Site =
+    val world = CoverageWorld.coverageSite(articles, Search.Selection.Most(1000), renamed)
+    val sources = world.sources
+    WritingService.Site(
+      articles = articles,
+      sources = sources,
+      citations = world.citations,
+      formatting = FormattingService(
+        FormattingService.Site(articles, sources, FormattingServiceContract.plain, putAt)
+      ),
+      reasons = Article.Rationale.Chars(40),
+      ids = ids,
+      origin = origin,
+      clock = putAt
+    )
 
   def history(articles: ArticleService, slug: Slug): Either[Problems, Vector[Article.Version]] =
     articles.versions(slug, Article.Version.Most(100)).map(_.map(_.version))

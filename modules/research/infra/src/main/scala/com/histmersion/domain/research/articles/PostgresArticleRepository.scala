@@ -1,6 +1,6 @@
 package com.histmersion.domain.research.articles
 
-import com.augustnagro.magnum.sql
+import com.augustnagro.magnum.{sql, Frag}
 import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
 import com.histmersion.domain.kernel.entity.Id
@@ -15,6 +15,7 @@ import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
+import scala.annotation.tailrec
 
 final class PostgresArticleRepository extends Article.Repository:
   def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]] =
@@ -170,6 +171,75 @@ final class PostgresArticleRepository extends Article.Repository:
         }
         patched.changes.foreach(noted(patched.slug, _, patched.at))
       }
+
+  def mentioning(slug: Slug)(using ReadTx): Either[Problems, Vector[Article]] =
+    sql"""${ArticleRow.selected} WHERE ${mentions(slug)} ORDER BY slug COLLATE "C""""
+      .query[ArticleRow.Tuple]
+      .rows
+      .map(_.map(ArticleRow.fromTuple))
+      .flatMap(decoded)
+
+  def rename(planned: Article.Rename.Planned, creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    val rename = planned.rename
+    val stale: Problems = NonEmptyVector.one(Article.Problem.Stale(rename.from, planned.expected))
+    for
+      _ <- locked(rename.from)
+      taken <- sql"SELECT slug FROM articles WHERE slug = ${rename.to}".query[Slug].rows
+      _ <- Either.cond(taken.isEmpty, (), NonEmptyVector.one(Article.Problem.Taken(rename.to)))
+      aliased <- sql"SELECT slug FROM article_aliases WHERE alias = ${rename.to}".query[Slug].rows
+      _ <- aliased
+        .find(_ != rename.from)
+        .fold[Either[Problems, Unit]](Right(()))(other =>
+          Left(NonEmptyVector.one(Article.Problem.Aliased(slug = rename.to, other = other)))
+        )
+      mentioned <- sql"""SELECT slug FROM articles WHERE ${mentions(rename.from)} ORDER BY slug COLLATE "C"
+                         FOR UPDATE""".query[Slug].rows
+      _ <- Either.cond(mentioned.toSet == planned.mentioning, (), stale)
+      _ = moved(rename)
+      _ <- retexted(planned.retexts.toList, creator)
+    yield
+      val _ = sql"""INSERT INTO article_aliases (alias, slug) VALUES (${rename.from}, ${rename.to})
+                    ON CONFLICT (alias) DO UPDATE SET slug = EXCLUDED.slug""".update.written
+
+  def delete(slug: Slug)(using WriteTx): Either[Problems, Article] =
+    for
+      stored <- load(slug)
+      found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+      deleted = sql"DELETE FROM articles WHERE slug = $slug".update.written
+      _ <- Either.cond(deleted == 1, (), NonEmptyVector.one(Article.Problem.Missing(slug)))
+    yield found
+
+  private def mentions(slug: Slug): Frag =
+    sql"strpos(lower(body || ' ' || coalesce(summary, '') || ' ' || coverage_reasons::text), $slug) > 0"
+
+  private def moved(rename: Article.Rename)(using WriteTx): Unit =
+    val article = ArticleRow.word(Article.Link.Kind.Article)
+    val _ = sql"DELETE FROM article_aliases WHERE alias = ${rename.to}".update.written
+    val _ = sql"UPDATE articles SET slug = ${rename.to} WHERE slug = ${rename.from}".update.written
+    val _ = sql"""UPDATE article_links SET target = ${rename.to}
+                  WHERE target_kind = $article AND target = ${rename.from}
+                    AND NOT EXISTS (SELECT 1 FROM article_links other
+                                    WHERE other.src_slug = article_links.src_slug AND other.target_kind = $article
+                                      AND other.target = ${rename.to})""".update.written
+    val _ = sql"DELETE FROM article_links WHERE target_kind = $article AND target = ${rename.from}".update.written
+
+  @tailrec
+  private def retexted(rest: List[Article.Rename.Retext], creator: Creator)(using WriteTx): Either[Problems, Unit] =
+    rest match
+      case Nil            => Right(())
+      case retext :: tail =>
+        val stale: Problems = NonEmptyVector.one(Article.Problem.Stale(retext.slug, retext.expected))
+        val reasons = CoverageStored.written(retext.text.reasons)
+        val _ = sql"""INSERT INTO article_versions (slug, body, summary, updated_at, creator, created_at)
+                      SELECT slug, body, summary, updated_at, ${StoredCreator.written(creator)}::jsonb, ${retext.at}
+                      FROM articles WHERE slug = ${retext.slug} AND updated_at = ${retext.expected}""".update.written
+        val written = sql"""UPDATE articles SET body = ${retext.text.body}, summary = ${retext.text.summary},
+                              coverage_reasons = $reasons::jsonb, updated_at = ${retext.at}
+                            WHERE slug = ${retext.slug} AND updated_at = ${retext.expected}""".update.written
+        if written != 1 then Left(stale)
+        else
+          relinked(retext.slug, retext.links)
+          retexted(tail, creator)
 
   private def locked(slug: Slug)(using WriteTx): Either[Problems, Article.Time] =
     sql"SELECT updated_at FROM articles WHERE slug = $slug FOR UPDATE"

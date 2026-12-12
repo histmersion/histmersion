@@ -8,7 +8,7 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.citations.{CitationService, Cited}
 import domain.library.sources.SourceService
-import util.identity.{Origin, Record}
+import util.identity.{Origin, Record, RecordService, Referable}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -23,6 +23,8 @@ trait WritingService:
   def patch(slug: Slug, asked: Article.Patch.Asked, gate: WritingService.Gate, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, Article]
+  def rename(slug: Slug, to: Slug, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article.Rename.Done]
+  def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug]
 
 object WritingService:
   enum Gate derives CanEqual:
@@ -50,14 +52,76 @@ object WritingService:
     def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
+    def rename(slug: Slug, to: Slug, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article.Rename.Done] = renaming(site, slug = slug, to = to, creator)
+    def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug] = deleting(site, slug).map(_.slug)
 
-  final class InMemory(site: Site) extends WritingService:
+  final class InMemory(site: Site, records: RecordService.InMemory) extends WritingService:
     def put(slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = putting(site, slug, asked, gate, creator)
     def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
+    def rename(slug: Slug, to: Slug, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article.Rename.Done] = renaming(site, slug = slug, to = to, creator)
+    def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug] =
+      deleting(site, slug).map { gone =>
+        records.remove(gone.uid, Referable.Removed.of(site.clock))
+        gone.slug
+      }
+
+  private def deleting(site: Site, slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
+    site.articles.canonical(slug).flatMap(site.articles.deleted)
+
+  private def renaming(site: Site, slug: Slug, to: Slug, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article.Rename.Done] =
+    @tailrec
+    def attempt(): Either[Problems, Article.Rename.Done] =
+      renamedOnce(site, slug = slug, to = to, creator) match
+        case Left(problems) if lost(problems) => attempt()
+        case done                             => done
+    attempt()
+
+  private def renamedOnce(site: Site, slug: Slug, to: Slug, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article.Rename.Done] =
+    for
+      current <- site.articles.canonical(slug)
+      loaded <- site.articles.load(current)
+      article <- loaded.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+      rename <- Article.Rename.of(from = article.slug, to = to)
+      mentioning <- site.articles.mentioning(rename.from)
+      texts = mentioning.flatMap(found => rename.retexted(found).map(found -> _))
+      canonical <- canonical(site, texts.flatMap((_, text) => text.body.targets.flatMap(_.citekey)).toSet)
+      done <- site.articles.renamed(
+        Article.Rename.Planned(
+          rename = rename,
+          mentioning = mentioning.map(_.slug).toSet,
+          retexts = texts.map((found, text) => retext(site, rename.after(found.slug), found, text, canonical)),
+          expected = article.updated
+        ),
+        creator
+      )
+    yield done
+
+  private def retext(
+      site: Site,
+      slug: Slug,
+      found: Article,
+      text: Article.Rename.Text,
+      canonical: Map[Citekey, Citekey]
+  ): Article.Rename.Retext =
+    Article.Rename.Retext(
+      slug = slug,
+      text = text,
+      links = Article.Link.of(slug, text.body, canonical),
+      expected = found.updated,
+      at = Article.Time.following(found.updated, site.clock)
+    )
 
   private def putting(site: Site, slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
       Granted.ResearchWrite

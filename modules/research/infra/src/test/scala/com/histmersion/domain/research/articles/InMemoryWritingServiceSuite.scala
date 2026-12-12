@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.research.articles
 
+import util.identity.{Record, RecordService}
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryWritingServiceSuite extends WritingServiceContract:
@@ -8,4 +10,5 @@ final class InMemoryWritingServiceSuite extends WritingServiceContract:
     val articles = ArticleService.InMemory(AtomicReference(research))
     use(articles, site(articles))
 
-  protected def writing(site: WritingService.Site): WritingService = WritingService.InMemory(site)
+  protected def writing(site: WritingService.Site): WritingService =
+    WritingService.InMemory(site, RecordService.InMemory(AtomicReference(Record.Fates.none)))

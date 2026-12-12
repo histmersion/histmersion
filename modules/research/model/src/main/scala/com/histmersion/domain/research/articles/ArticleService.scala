@@ -27,6 +27,11 @@ trait ArticleService:
   def rewritten(rewrite: Article.Rewrite, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
   def patched(patched: Article.Patched, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article]
+  def mentioning(slug: Slug): Either[Problems, Vector[Article]]
+  def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+      Granted.ResearchWrite
+  ): Either[Problems, Article.Rename.Done]
+  def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article]
 
 object ArticleService:
   def apply(transactor: Transactor, repository: Article.Repository): ArticleService =
@@ -79,6 +84,18 @@ object ArticleService:
           found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(patched.slug)))
         yield found
       )
+    def mentioning(slug: Slug): Either[Problems, Vector[Article]] = transactor.read(repository.mentioning(slug))
+    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article.Rename.Done] =
+      val rename = planned.rename
+      transactor
+        .write(repository.rename(planned, creator))
+        .map(_ =>
+          Article.Rename.Done(from = rename.from, to = rename.to, rewritten = planned.retexts.map(_.slug).sorted)
+        )
+    def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
+      transactor.write(repository.delete(slug))
 
   final class InMemory(state: AtomicReference[ResearchState]) extends ArticleService:
     def load(slug: Slug): Either[Problems, Option[Article]] = Right(state.get().articles.get(slug))
@@ -158,4 +175,23 @@ object ArticleService:
         kept.patched(patched, creator) match
           case Left(problems)            => Left(problems)
           case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
+      attempt()
+    def mentioning(slug: Slug): Either[Problems, Vector[Article]] = Right(state.get().mentioning(slug))
+    def renamed(planned: Article.Rename.Planned, creator: Creator)(using
+        Granted.ResearchWrite
+    ): Either[Problems, Article.Rename.Done] =
+      @tailrec
+      def attempt(): Either[Problems, Article.Rename.Done] =
+        val kept = state.get()
+        kept.renamed(planned, creator) match
+          case Left(problems)         => Left(problems)
+          case Right((written, done)) => if state.compareAndSet(kept, written) then Right(done) else attempt()
+      attempt()
+    def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
+      @tailrec
+      def attempt(): Either[Problems, Article] =
+        val kept = state.get()
+        kept.deleted(slug) match
+          case Left(problems)         => Left(problems)
+          case Right((written, gone)) => if state.compareAndSet(kept, written) then Right(gone) else attempt()
       attempt()

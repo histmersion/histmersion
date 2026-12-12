@@ -186,6 +186,34 @@ object Article:
           carry(if crlf then joined.replace("\n", "\r\n") else joined)
         }
 
+      def retargeted(from: Target, to: Target): Option[Body] =
+        val text = unwrap(body)
+        val next = unwrap(lift.carried(to))
+        def moving(found: Regex.Match): Option[String] =
+          Option(found.group(2))
+            .filter(raw => !Option(found.group(1)).exists(_.nonEmpty) && normalised(raw).contains(from))
+        Option.when(link.findAllMatchIn(text).exists(moving(_).nonEmpty))(
+          carry(
+            link.replaceSomeIn(
+              text,
+              found =>
+                moving(found).map { raw =>
+                  val matched = text.substring(found.start, found.end)
+                  val name = raw.takeWhile(char => char != '|' && char != '#')
+                  val lead = name.takeWhile(_.isWhitespace)
+                  val trail = name.reverse.takeWhile(_.isWhitespace).reverse
+                  val rewritten = lead + next + trail + raw.drop(name.length)
+                  val (start, end) = (found.start(2) - found.start, found.end(2) - found.start)
+                  Regex.quoteReplacement(matched.take(start) + rewritten + matched.drop(end))
+                }
+            )
+          )
+        )
+
+    private[articles] def mentioning(texts: Vector[Body], name: Target): Boolean =
+      val needle = unwrap(lift.carried(name)).toLowerCase(Locale.ROOT)
+      texts.exists(text => unwrap(text).toLowerCase(Locale.ROOT).contains(needle))
+
     private def normalised(raw: String): Option[Target] =
       val name = raw.takeWhile(_ != '|').takeWhile(_ != '#').trim.toLowerCase(Locale.ROOT)
       Option.when(name.nonEmpty && slugShaped.matches(name))(Target.lift.carried(carry(name)))
@@ -443,6 +471,73 @@ object Article:
             )
           )
         )
+
+  final case class Rename private (from: Slug, to: Slug):
+    def after(slug: Slug): Slug = if slug == from then to else slug
+
+    def retexted(article: Article): Option[Rename.Text] =
+      val (moved, next) = (Target.lift.carried(from), Target.lift.carried(to))
+      val body = article.body.retargeted(from = moved, to = next)
+      val summary = article.summary.map(text =>
+        Body.lift.carried(text).retargeted(from = moved, to = next).fold(text)(Summary.lift.carried(_))
+      )
+      val rekeyed = article.reasons.contains(moved)
+      Option.when(body.nonEmpty || summary != article.summary || rekeyed)(
+        Rename.Text(
+          body = body.getOrElse(article.body),
+          summary = summary,
+          reasons = article.reasons.map((target, text) => (if target == moved then next else target) -> text)
+        )
+      )
+
+  object Rename:
+    def of(from: Slug, to: Slug): Either[Problems, Rename] =
+      Either.cond(from != to, new Rename(from = from, to = to), NonEmptyVector.one(Problem.Taken(to)))
+
+    private[articles] def mentions(slug: Slug, article: Article): Boolean =
+      val texts = article.body +: (article.summary.map(Body.lift.carried(_)).toVector ++
+        article.reasons.toVector.flatMap((target, text) => Vector(Body.lift.carried(target), Body.lift.carried(text))))
+      Body.mentioning(texts, Target.lift.carried(slug))
+
+    final case class Text(body: Body, summary: Option[Summary], reasons: Map[Target, Rationale])
+
+    final case class Retext(
+        slug: Slug,
+        text: Text,
+        links: Set[Link],
+        expected: Time,
+        at: Time
+    )
+
+    object Retext:
+      def applied(article: Article, retext: Retext, creator: Creator): Either[Problems, (Article, Version)] =
+        Either.cond(
+          article.updated == retext.expected,
+          (
+            article
+              .modify(_.body)
+              .setTo(retext.text.body)
+              .modify(_.summary)
+              .setTo(retext.text.summary)
+              .modify(_.reasons)
+              .setTo(retext.text.reasons)
+              .modify(_.updated)
+              .setTo(retext.at),
+            Version(
+              slug = article.slug,
+              body = article.body,
+              summary = article.summary,
+              updated = article.updated,
+              creator = creator,
+              replaced = retext.at
+            )
+          ),
+          NonEmptyVector.one(Problem.Stale(article.slug, retext.expected))
+        )
+
+    final case class Planned(rename: Rename, mentioning: Set[Slug], retexts: Vector[Retext], expected: Time)
+
+    final case class Done(from: Slug, to: Slug, rewritten: Vector[Slug])
 
   final case class Put private (
       title: Title,
@@ -745,10 +840,12 @@ object Article:
     case OverlongCritique(src: Critique.Name, dst: Critique.Name, length: Rationale.Chars, most: Rationale.Chars)
     case Undisputed(one: Citekey, other: Citekey)
     case Unversioned(slug: Slug, id: Version.Id)
+    case Taken(slug: Slug)
+    case Aliased(slug: Slug, other: Slug)
 
     def outcome: Outcome = this match
       case Missing(_) | Sectionless(_) | Unversioned(_, _)                    => Outcome.NotFound
-      case Stale(_, _)                                                        => Outcome.Conflict
+      case Stale(_, _) | Taken(_) | Aliased(_, _)                             => Outcome.Conflict
       case Untitled | Unkind(_) | HalfPeriod | StandIn(_) | Unnamed(_)        => Outcome.Usage
       case Overlong(_, _, _) | UnknownStatus(_) | Inverted(_, _) | Unanchored => Outcome.Usage
       case Unsourced(_) | OverlongCritique(_, _, _, _) | Undisputed(_, _)     => Outcome.Usage
@@ -768,3 +865,6 @@ object Article:
     def rewrite(rewrite: Rewrite, creator: Creator)(using WriteTx): Either[Problems, Unit]
     def put(written: Written, creator: Creator)(using WriteTx): Either[Problems, Unit]
     def patch(patched: Patched, creator: Creator)(using WriteTx): Either[Problems, Unit]
+    def mentioning(slug: Slug)(using ReadTx): Either[Problems, Vector[Article]]
+    def rename(planned: Rename.Planned, creator: Creator)(using WriteTx): Either[Problems, Unit]
+    def delete(slug: Slug)(using WriteTx): Either[Problems, Article]

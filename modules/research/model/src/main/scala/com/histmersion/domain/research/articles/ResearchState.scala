@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
+import scala.annotation.tailrec
 
 final case class ResearchState(
     articles: Map[Slug, Article],
@@ -73,6 +74,103 @@ final case class ResearchState(
           .setTo(Critique.changed(rewritten.critiques, patched.slug, patched.changes))
         (noted, article)
       }
+
+  def mentioning(slug: Slug): Vector[Article] =
+    articles.values.filter(Article.Rename.mentions(slug, _)).toVector.sortBy(_.slug)
+
+  def renamed(
+      planned: Article.Rename.Planned,
+      creator: Creator
+  ): Either[Problems, (ResearchState, Article.Rename.Done)] =
+    val rename = planned.rename
+    for
+      article <- articles.get(rename.from).toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(rename.from)))
+      _ <- Either.cond(!articles.contains(rename.to), (), NonEmptyVector.one(Article.Problem.Taken(rename.to)))
+      _ <- aliases
+        .get(rename.to)
+        .filter(_ != rename.from)
+        .fold[Either[Problems, Unit]](Right(()))(other =>
+          Left(NonEmptyVector.one(Article.Problem.Aliased(slug = rename.to, other = other)))
+        )
+      _ <- Either.cond(
+        mentioning(rename.from).map(_.slug).toSet == planned.mentioning,
+        (),
+        NonEmptyVector.one(Article.Problem.Stale(rename.from, planned.expected))
+      )
+      retexted <- moved(rename, article).retextedAll(planned.retexts.toList, creator)
+    yield (
+      retexted.modify(_.aliases).using(_.updated(rename.from, rename.to)),
+      Article.Rename.Done(from = rename.from, to = rename.to, rewritten = planned.retexts.map(_.slug).sorted)
+    )
+
+  private def moved(rename: Article.Rename, article: Article): ResearchState =
+    val (from, to) = (Article.Target.lift.carried(rename.from), Article.Target.lift.carried(rename.to))
+    this
+      .modify(_.articles)
+      .setTo(articles.removed(rename.from).updated(rename.to, article.modify(_.slug).setTo(rename.to)))
+      .modify(_.versions)
+      .setTo(
+        versions.map(saved =>
+          if saved.version.slug == rename.from then saved.modify(_.version.slug).setTo(rename.to) else saved
+        )
+      )
+      .modify(_.links)
+      .setTo(
+        links.map(link =>
+          link
+            .modify(_.from)
+            .setTo(rename.after(link.from))
+            .modify(_.target)
+            .setTo(if link.kind == Article.Link.Kind.Article && link.target == from then to else link.target)
+        )
+      )
+      .modify(_.critiques)
+      .setTo(critiques.map(reason => reason.modify(_.slug).setTo(rename.after(reason.slug))))
+      .modify(_.aliases)
+      .setTo((aliases - rename.to).map((former, now) => former -> rename.after(now)))
+
+  @tailrec
+  private def retextedAll(rest: List[Article.Rename.Retext], creator: Creator): Either[Problems, ResearchState] =
+    rest match
+      case Nil            => Right(this)
+      case retext :: tail =>
+        retexted(retext, creator) match
+          case Left(problems) => Left(problems)
+          case Right(next)    => next.retextedAll(tail, creator)
+
+  private def retexted(retext: Article.Rename.Retext, creator: Creator): Either[Problems, ResearchState] =
+    articles
+      .get(retext.slug)
+      .toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(retext.slug)))
+      .flatMap(article => Article.Rename.Retext.applied(article, retext, creator))
+      .map((written, version) =>
+        saved(Some(version))
+          .modify(_.articles)
+          .setTo(articles.updated(written.slug, written))
+          .modify(_.links)
+          .setTo(links.filterNot(_.from == written.slug) ++ retext.links)
+      )
+
+  def deleted(slug: Slug): Either[Problems, (ResearchState, Article)] =
+    articles
+      .get(slug)
+      .toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
+      .map(article =>
+        (
+          this
+            .modify(_.articles)
+            .setTo(articles.removed(slug))
+            .modify(_.versions)
+            .setTo(versions.filterNot(_.version.slug == slug))
+            .modify(_.links)
+            .setTo(links.filterNot(_.from == slug))
+            .modify(_.aliases)
+            .setTo(aliases.filterNot((_, now) => now == slug))
+            .modify(_.critiques)
+            .setTo(critiques.filterNot(_.slug == slug)),
+          article
+        )
+      )
 
   def history(slug: Slug, most: Article.Version.Most): Vector[Article.Version.Saved] =
     most.first(versions.filter(_.version.slug == slug).sorted(using Article.Version.Saved.newestFirst))
