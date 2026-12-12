@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.sources.Rename as SourceRename
-import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, ReadingRow, VersionRow}
+import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, ListingRow, ReadingRow, VersionRow}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb.given
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
@@ -65,6 +65,28 @@ final class PostgresArticleRepository extends Article.Repository:
            ORDER BY target COLLATE "C""""
       .query[Article.Target]
       .rows
+
+  def cited(using ReadTx): Either[Problems, Vector[Citekey]] =
+    val source = ArticleRow.word(Article.Link.Kind.Source)
+    sql"""SELECT target FROM article_links WHERE target_kind = $source GROUP BY target ORDER BY target COLLATE "C""""
+      .query[Article.Target]
+      .rows
+      .map(_.flatMap(_.citekey))
+
+  def listed(query: Listing.Query)(using ReadTx): Either[Problems, Listing] =
+    val selected = PostgresArticleRepository.where(query)
+    for
+      totals <- sql"SELECT count(*)::int FROM articles a WHERE $selected".query[Paging.Total].rows
+      tallies <- sql"SELECT a.kind, count(*)::int FROM articles a WHERE $selected GROUP BY a.kind"
+        .query[(Article.Kind.Word, Listing.Count)]
+        .rows
+      kinds <- ListingRow.tallied(tallies)
+      read <- sql"""${ListingRow.selected} WHERE $selected ${PostgresArticleRepository.ordered(query)}
+                     LIMIT ${query.page.size} OFFSET ${query.page.from}"""
+        .query[ListingRow.Tuple]
+        .rows
+      rows <- ListingRow.decoded(read.map(ListingRow.fromTuple))
+    yield Listing(rows = rows, total = totals.headOption.getOrElse(Paging.Total(0)), kinds = kinds)
 
   def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]] =
     sql"""SELECT src, dst, reason, set_by FROM article_critique_reasons WHERE slug = $slug
@@ -322,3 +344,31 @@ final class PostgresArticleRepository extends Article.Repository:
 
   private def decoded(rows: Vector[ArticleRow]): Either[Problems, Vector[Article]] =
     ArticleRow.decoded(rows.map(_.article))
+
+object PostgresArticleRepository:
+  private[articles] def where(query: Listing.Query): Frag =
+    val source = ArticleRow.word(Article.Link.Kind.Source)
+    val parts = query.kind
+      .flatMap(kind => Article.Kind.Word.asked(Article.Kind.word(kind)))
+      .map(word => sql"lower(a.kind) = $word")
+      .toVector ++
+      query.title.map(part => sql"a.title ILIKE ${containing(sql"$part")} ESCAPE '#'").toVector ++
+      query.text
+        .map(text => sql"(a.tsv @@ ${searched(text)} OR a.title ILIKE ${containing(sql"$text")} ESCAPE '#')")
+        .toVector ++
+      query.citing.map { members =>
+        val citekeys = members.toVector.sorted
+        sql"""EXISTS (SELECT 1 FROM article_links al WHERE al.src_slug = a.slug AND al.target_kind = $source
+                       AND al.target = ANY($citekeys::text[]))"""
+      }.toVector
+    parts.reduceLeftOption((one, other) => sql"$one AND $other").getOrElse(sql"TRUE")
+
+  private[articles] def ordered(query: Listing.Query): Frag = query.text match
+    case Some(text) =>
+      sql"""ORDER BY ts_rank_cd(a.tsv, ${searched(text)}) DESC, a.title COLLATE "C", a.slug COLLATE "C""""
+    case None => sql"""ORDER BY a.kind COLLATE "C", a.title COLLATE "C", a.slug COLLATE "C""""
+
+  private def searched(text: Listing.Text): Frag = sql"websearch_to_tsquery('english', $text)"
+
+  private def containing(part: Frag): Frag =
+    sql"('%' || replace(replace(replace($part, '#', '##'), '%', '#%'), '_', '#_') || '%')"

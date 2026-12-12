@@ -17,8 +17,11 @@ import api.kernel.operation.{
   Surface,
   Surfaces
 }
+import api.kernel.time.Year
 import api.library.Citekey
+import api.library.findings.Finding
 import api.library.formatting.{FormatMarkdown, FormatReport}
+import api.library.search.Search
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
@@ -32,6 +35,10 @@ sealed trait ArticleOperations[I, O]
 object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleOperations]:
   case object Slugs extends ArticleOperations[Unit, Vector[Slug]] with Requires[Permission.ResearchRead]
   case object SourceArticles extends ArticleOperations[Citekey, Vector[Backlink]] with Requires[Permission.ResearchRead]
+  case object ListArticles extends ArticleOperations[Listing.Asked, Listing] with Requires[Permission.ResearchRead]
+  case object GetArticle
+      extends ArticleOperations[(Slug, Article.Brief, Option[Article.Parts]), Article.Shown]
+      with Requires[Permission.ResearchRead]
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
   case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
   case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
@@ -54,6 +61,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object ArticleReview extends ArticleOperations[Slug, Review] with Requires[Permission.ResearchRead]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
+    case ListArticles  => Vector(Command.Word("article"), Command.Word("list"))
+    case GetArticle    => Vector(Command.Word("article"), Command.Word("get"))
     case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
     case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
     case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
@@ -65,6 +74,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Slugs            => Markdown.lines(answer.map(_.shown))
     case SourceArticles   => citing(asked, answer)
+    case ListArticles     => Listing.markdown(answer)
+    case GetArticle       => Article.Shown.markdown(answer, asked._3)
     case CoverageOf       => Coverage.markdown(answer)
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
@@ -83,6 +94,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   def operations: Vector[Catalogue.Declared[ArticleOperations, ?, ?]] =
     val slugs: Catalogue.Declared[ArticleOperations, ?, ?] = declare(Slugs)
     val citing: Catalogue.Declared[ArticleOperations, ?, ?] = declare(SourceArticles)
+    val list: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ListArticles)
+    val get: Catalogue.Declared[ArticleOperations, ?, ?] = declare(GetArticle)
     val coverage: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CoverageOf)
     val lint: Catalogue.Declared[ArticleOperations, ?, ?] = declare(LintArticle)
     val fixed: Catalogue.Declared[ArticleOperations, ?, ?] = declare(FixArticleFormat)
@@ -93,9 +106,36 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val rename: Catalogue.Declared[ArticleOperations, ?, ?] = declare(RenameArticle)
     val delete: Catalogue.Declared[ArticleOperations, ?, ?] = declare(DeleteArticle)
     val review: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleReview)
-    Vector(slugs, citing, put, patch, rename, delete, coverage, review, versions, version, lint, fixed)
+    Vector(slugs, citing, list, get, put, patch, rename, delete, coverage, review, versions, version, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
+    case ListArticles =>
+      Some(
+        Operation.Guidance(
+          "List/search the compiled articles. `kind` filters to concept|myth|culture|region|timeline|report|index, " +
+            "`title` to a title substring, `text` is full text over the article's title, summary and body " +
+            "(websearch syntax: \"phrase\", -not, or) plus a title substring, so an unfinished word still finds a " +
+            "title; the other filters (`q`, `tag`, `topic`, `status`, `author`, `place`, years, `from`/`to`) select " +
+            "the SOURCES as search does, and the list keeps the articles citing at least one of them. Ranked by " +
+            "relevance with `text`, else by kind and title; `total` counts every match, `limit`/`offset` page it. " +
+            "Start here before compiling anything: an article on the topic may already exist, in which case you " +
+            "extend it with patch_article rather than starting a new one."
+        )
+      )
+    case GetArticle =>
+      Some(
+        Operation.Guidance(
+          "Fetch one compiled article by slug (an old slug reads the article it was renamed to; case is ignored). " +
+            "`parts` (default: all) selects which sections to return: body (the Markdown prose), summary (the " +
+            "one-paragraph lede), cited (sources it cites with title/year/status — teasers truncated to 200 chars, " +
+            "markdown stripped), backlinks (other articles linking TO it — same teaser format), coverage (the " +
+            "generated Not used list and Method note, from the article's recorded filter; see article_coverage). " +
+            "Pass a comma-separated list to get several parts (e.g. `parts: \"body,cited\"`); a part it does not " +
+            "know is left out. `brief` leaves out the formatting check and the coverage, the cheap read a preview " +
+            "needs. Links are Obsidian wikilinks: [[citekey]] cites a source, [[other_slug]] points at another " +
+            "article. Read the article before patching it; extend it with patch_article, never by re-uploading it."
+        )
+      )
     case CoverageOf =>
       Some(
         Operation.Guidance(
@@ -188,6 +228,78 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
 
+  private def listing: Input[Listing.Asked] =
+    Input
+      .pair(
+        Input.triple(
+          Input.sextuple(
+            Input.query(
+              query[Option[Search.Words]]("q").description("The cited sources' full text, as search's q")
+            ),
+            Input.query(query[List[Search.Tag]]("tag").description("A cited source carries ALL of them")),
+            Input.query(query[List[Search.Author]]("author").description("A cited source's author, ANY of them")),
+            Input.query(query[List[Search.Place]]("place").description("A cited source's place, ANY of them")),
+            Input.query(query[List[Search.Topic]]("topic").description("A cited source's topics, ALL of them")),
+            Input.query(query[List[Search.Status]]("status").description("A cited source's status, ANY of them"))
+          ),
+          Input.sextuple(
+            Input.query(query[Option[Year]]("yearFrom").description("A cited source's earliest publication year")),
+            Input.query(query[Option[Year]]("yearTo").description("A cited source's latest publication year")),
+            Input.query(query[Option[Year]]("from").description("A cited source's deep-time start, signed year")),
+            Input.query(query[Option[Year]]("to").description("A cited source's deep-time end, signed year")),
+            Input.query(query[Option[Finding.Degrees]]("minLon").description("West longitude of a cited finding")),
+            Input.query(query[Option[Finding.Degrees]]("minLat").description("South latitude of a cited finding"))
+          ),
+          Input.sextuple(
+            Input.query(query[Option[Finding.Degrees]]("maxLon").description("East longitude of a cited finding")),
+            Input.query(query[Option[Finding.Degrees]]("maxLat").description("North latitude of a cited finding")),
+            Input.query(query[Option[Search.Count]]("limit").description("Articles per page, capped by configuration")),
+            Input.query(query[Option[Search.Count]]("offset").description("Skip this many articles")),
+            Input.query(query[Option[Search.TitlePart]]("title").description("The article's title, a substring")),
+            Input.query(query[Option[Article.Kind]]("kind").description("concept|myth|culture|region|timeline|…"))
+          )
+        ),
+        Input.query(
+          query[Option[Listing.Text]]("text").description("Full text over the article's title, summary and body")
+        )
+      )
+      .map(tuple =>
+        Listing.Asked(
+          sources = Search.Asked(
+            q = tuple._1._1._1,
+            tag = tuple._1._1._2,
+            author = tuple._1._1._3,
+            place = tuple._1._1._4,
+            topic = tuple._1._1._5,
+            status = tuple._1._1._6,
+            yearFrom = tuple._1._2._1,
+            yearTo = tuple._1._2._2,
+            from = tuple._1._2._3,
+            to = tuple._1._2._4,
+            minLon = tuple._1._2._5,
+            minLat = tuple._1._2._6,
+            maxLon = tuple._1._3._1,
+            maxLat = tuple._1._3._2,
+            sort = None,
+            limit = tuple._1._3._3,
+            offset = tuple._1._3._4,
+            title = tuple._1._3._5
+          ),
+          kind = tuple._1._3._6,
+          text = tuple._2
+        )
+      )(asked =>
+        val sources = asked.sources
+        (
+          (
+            (sources.q, sources.tag, sources.author, sources.place, sources.topic, sources.status),
+            (sources.yearFrom, sources.yearTo, sources.from, sources.to, sources.minLon, sources.minLat),
+            (sources.maxLon, sources.maxLat, sources.limit, sources.offset, sources.title, asked.kind)
+          ),
+          asked.text
+        )
+      )
+
   private def listed: KindlingsJsonValueCodec[Vector[Slug]] = summon[KindlingsJsonValueCodec[Vector[Slug]]]
   private def shape: KindlingsSchema[Vector[Slug]] = summon[KindlingsSchema[Vector[Slug]]]
   private def backlinksListed: KindlingsJsonValueCodec[Vector[Backlink]] =
@@ -220,6 +332,37 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
         exchange = Exchange.get(
           Input.capture(path[Citekey]("citekey")).at("api", "sources").followedBy("articles"),
           Output.body(Operation.json[Vector[Backlink]](using backlinksListed, backlinksShape))
+        )
+      )
+    case ListArticles =>
+      Operation(
+        id = Operation.Id("list_articles"),
+        summary = Operation.Summary(
+          "the compiled articles by kind, title and full text, or citing the sources a filter selects, with the total"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(listing.at("api", "articles"), Output.body(Operation.json[Listing]))
+      )
+    case GetArticle =>
+      Operation(
+        id = Operation.Id("get_article"),
+        summary =
+          Operation.Summary("one article with its backlinks, the sources it cites, its formatting and coverage"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input.triple(
+            Input.capture(path[Slug]("slug").description("The article's slug")).at("api", "articles"),
+            Input.query(
+              query[Article.Brief]("brief")
+                .default(Article.Brief(literal = false))
+                .description("true leaves out the formatting check and the coverage")
+            ),
+            Input.query(
+              query[Option[Article.Parts]]("parts")
+                .description("body, summary, coverage, cited, backlinks: the Markdown's parts, comma-separated")
+            )
+          ),
+          Output.body(Operation.json[Article.Shown])
         )
       )
     case CoverageOf =>

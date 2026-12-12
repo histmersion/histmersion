@@ -228,10 +228,14 @@ final class ResearchOracleReplaySuite extends FunSuite:
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
   private def asked(capture: ResearchOracle.Capture): String =
-    val written = Vector("\"name\":\"put_article\"" -> "\"article\":", "\"name\":\"patch_article\"" -> "\"patch\":")
-    written
+    val renamed = Vector(
+      "\"name\":\"put_article\"" -> ("\"article\":" -> "\"body\":"),
+      "\"name\":\"patch_article\"" -> ("\"patch\":" -> "\"body\":"),
+      "\"name\":\"list_articles\"" -> ("\"query\":" -> "\"text\":")
+    )
+    renamed
       .collectFirst { case (tool, argument) if capture.path == "/mcp" && capture.body.contains(tool) => argument }
-      .fold(capture.body)(argument => capture.body.replace(argument, "\"body\":"))
+      .fold(capture.body)((master, next) => capture.body.replace(master, next))
 
   private def refusal(entry: ResearchOracle.Entry): Boolean =
     entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
@@ -893,7 +897,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertEquals(gone, referredRows(connection, Vector.empty))
     }
 
-  test("notYet R2: after next's own rename, the brief views by the old slug and of the index are master's"):
+  test("R2/R9a: after next's own rename, the brief views by the old slug and of the index are master's"):
     val captures = checkedCaptures
     val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
     withReads("renamed") { (connection, reads) =>
@@ -919,7 +923,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
-  test("notYet R2: after next's own source rename, the walls' brief view is master's"):
+  test("R2/R9c: after next's own source rename, the walls' brief view is master's"):
     val captures = checkedCaptures
     val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
     withReads("source_renamed") { (connection, reads) =>
@@ -943,7 +947,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertNoDiff(names.of(200, brief), entry(file = "articles", heading = heading).block.body, heading)
     }
 
-  test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
+  test("R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
     val captures = checkedCaptures
     val cases = Vector(
       ("articles", "== GET /api/articles/zr_walls", "== GET /api/articles/zr_walls", WireSlug("zr_walls")),
@@ -1014,13 +1018,15 @@ final class ResearchOracleReplaySuite extends FunSuite:
       "SELECT ROW(id, kind, state, subject)::text FROM public.approvals ORDER BY id"
     ).map(lines(connection, _))
 
-  test("R10b: the populated review over REST and MCP is master's whole, over the automation's own projection"):
+  test("R10b/R2: the populated review and the list's rows over REST and MCP are master's whole"):
     val captures = checkedCaptures
     val capture = captures.find(_.database == "review").getOrElse(fail("no populated review fixture"))
     val answers = reviewAnswers
     assertEquals(answers.size, 6)
-    val reads = answers.filter(answer => answer.path.endsWith("/review") || answer.path == "/mcp")
-    assertEquals(reads.size, 4)
+    val reads = answers.filter(answer =>
+      answer.path.endsWith("/review") || answer.path == "/mcp" || answer.path.startsWith("/api/articles?")
+    )
+    assertEquals(reads.size, 5)
     withServer("review") { (connection, port, client) =>
       restore(connection, capture, tables(captures))
       val before = reviewRows(connection)

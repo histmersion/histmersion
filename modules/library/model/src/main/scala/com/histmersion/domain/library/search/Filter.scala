@@ -39,6 +39,27 @@ final case class Filter(
 
   private[library] def placeCriteria: Boolean = box.isDefined || places.nonEmpty || tags.nonEmpty
 
+  def narrowing: Option[Filter] =
+    Option.when(
+      words.isDefined || title.isDefined || tags.nonEmpty || authors.nonEmpty || places.nonEmpty || topics.nonEmpty ||
+        statuses.nonEmpty || years.bounded || span.bounded || box.isDefined
+    )(this)
+
+  def untitled: Filter =
+    Filter(
+      words = words,
+      title = None,
+      tags = tags,
+      authors = authors,
+      places = places,
+      topics = topics,
+      statuses = statuses,
+      years = years,
+      span = span,
+      box = box,
+      sort = sort
+    )
+
   private[library] def spanning(bounds: Filter.Bounds): Filter =
     Filter(
       words = words,

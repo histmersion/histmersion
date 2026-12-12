@@ -6,6 +6,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.paging.Paging
+import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Words
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -19,6 +20,8 @@ trait ArticleService:
   def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]]
   def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]]
   def cites(slug: Slug): Either[Problems, Vector[Article.Target]]
+  def cited: Either[Problems, Vector[Citekey]]
+  def listed(query: Listing.Query): Either[Problems, Listing]
   def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]]
   def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known]
   def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]]
@@ -45,6 +48,8 @@ object ArticleService:
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       transactor.read(repository.backlinks(target, kind))
     def cites(slug: Slug): Either[Problems, Vector[Article.Target]] = transactor.read(repository.cites(slug))
+    def cited: Either[Problems, Vector[Citekey]] = transactor.read(repository.cited)
+    def listed(query: Listing.Query): Either[Problems, Listing] = transactor.read(repository.listed(query))
     def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] =
       transactor.read(repository.critiques(slug))
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] =
@@ -130,6 +135,25 @@ object ArticleService:
           .toVector
           .sorted
       )
+    def cited: Either[Problems, Vector[Citekey]] =
+      Right(sourceTargets(state.get()).flatMap(_.target.citekey).distinct.sorted)
+    def listed(query: Listing.Query): Either[Problems, Listing] =
+      val kept = state.get()
+      val citing = sourceTargets(kept).groupMap(_.from)(_.target)
+      val chosen = kept.articles.values.toVector
+        .filter(article => query.selects(article, citing.getOrElse(article.slug, Vector.empty).flatMap(_.citekey)))
+        .map(query.ranked)
+        .sorted(using query.ordering)
+      val page = query.page.of(chosen)
+      Right(
+        Listing(
+          rows = page.items.map(ranked => Listing.Row.of(ranked.article)),
+          total = page.total,
+          kinds = Listing.Tally.of(chosen.map(_.article.kind))
+        )
+      )
+    private def sourceTargets(kept: ResearchState): Vector[Article.Link] =
+      kept.links.toVector.filter(_.kind == Article.Link.Kind.Source)
     def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] =
       Right(state.get().critiques.filter(_.slug == slug).sortBy(reason => (reason.src, reason.dst)))
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = Right(
