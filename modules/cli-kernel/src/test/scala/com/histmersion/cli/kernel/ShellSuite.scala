@@ -30,8 +30,47 @@ final class ShellSuite extends FunSuite:
       reach: Shell.Reach
   ): (Exit, Vector[String], Vector[String]) =
     val recorded = Recorded()
-    val exit = Shell(transport, reach, Shell.Rendering.raw).run(arguments)(using recorded)
+    val exit = Shell(transport, reach, Shell.Rendering.raw, Shell.Following.none).run(arguments)(using recorded)
     (exit, recorded.lines.toVector, recorded.problems.toVector)
+
+  final private class Polling extends Shell.Following:
+    val asked: ArrayBuffer[(String, Shell.Asked)] = ArrayBuffer.empty
+    def followed(invocation: Invocation, body: String, asking: Shell.Asking, json: Shell.Asked)(using
+        console: Console
+    ): Option[Exit] =
+      asked += (body -> json)
+      asking.get(Vector("api", "jobs", "j1")) match
+        case Right(answer) =>
+          console.line(answer.body)
+          Some(Exit.Unknown)
+        case Left(_) => Some(Exit.Unreachable)
+
+  private def following(arguments: Vector[String]): (Exit, Vector[String], Vector[(String, Shell.Asked)]) =
+    val polling = Polling()
+    val recorded = Recorded()
+    val transport = Transport.scripted { request =>
+      request.url.toString match
+        case "http://127.0.0.1:1/api/commands" => Right(Transport.Answer(200, listing))
+        case "http://127.0.0.1:1/api/version"  => Right(Transport.Answer(200, """{"id":"j1"}"""))
+        case "http://127.0.0.1:1/api/jobs/j1"  => Right(Transport.Answer(200, """{"id":"j1","status":"running"}"""))
+        case other                             => Right(Transport.Answer(404, s"no $other"))
+    }
+    val exit = Shell(transport, nowhere, Shell.Rendering.raw, polling).run(arguments)(using recorded)
+    (exit, recorded.lines.toVector, polling.asked.toVector)
+
+  test("a command's answer goes to the following, which asks the same server and decides the exit"):
+    assertEquals(
+      following(Vector("--server", "http://127.0.0.1:1", "--json", "version")),
+      (Exit.Unknown, Vector("""{"id":"j1","status":"running"}"""), Vector("""{"id":"j1"}""" -> Shell.Asked.Yes))
+    )
+
+  test("--no-wait, wherever it is written, prints the answer and follows nothing"):
+    assertEquals(
+      following(Vector("--server", "http://127.0.0.1:1", "version", "--no-wait")),
+      (Exit.Done, Vector("""{"id":"j1"}"""), Vector.empty)
+    )
+    assertEquals(Shell.Options.of(Vector("--no-wait", "version")).noWait, Shell.Asked.Yes)
+    assertEquals(Shell.Options.of(Vector("version")).noWait, Shell.Asked.No)
 
   private def nowhere: Shell.Reach = Shell.Reach(server = None, key = None)
 

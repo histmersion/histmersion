@@ -30,7 +30,9 @@ command prints, on stdout, the body a failed API request answers — `{"problems
   or `cli.follow-timeout-seconds` (`HISTMERSION_FOLLOW_TIMEOUT`) seconds; a status check that fails for a moment (the server
   restarting) is asked again after 1, 2, 4, 8 s, up to five times in a row. Work still running at the
   end of the wait, or checks that keep failing, exit 8 (outcome unknown) with the last state seen: the
-  job goes on on the server, and `histmersion jobs` shows how it ends.
+  job goes on on the server, and `histmersion jobs` shows how it ends. `--no-wait` prints the job
+  as it started and returns at once. The checks' interval, their longest wait and how many may fail
+  are `cli.follow-poll-millis`, `cli.follow-backoff-seconds` and `cli.follow-failed-polls`.
 - Exit codes: see below. Each failure's code follows from the kind of problem it is, so a script can
   tell what to do next.
 

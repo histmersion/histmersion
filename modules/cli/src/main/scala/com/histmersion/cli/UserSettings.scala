@@ -11,7 +11,7 @@ import com.histmersion.util.storage.{Files, Key, Location, Root, StorageProblem}
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class UserSettings(reference: String, directory: Root, environment: Map[String, String]):
-  def reach: Either[UserSettings.Unready, Shell.Reach] =
+  def reach: Either[UserSettings.Unready, UserSettings.Reached] =
     val stored = UserSettings.Stored(directory)
     for
       written <- stored.read.left.map(UserSettings.Unready.Unread(_))
@@ -20,11 +20,16 @@ final class UserSettings(reference: String, directory: Root, environment: Map[St
         .of(reference, Layers.UserFile.of(path = None, written = written, included = included), environment)
         .left
         .map(UserSettings.Unready.Unsettled(_))
-      cli <- CliConfig.settings(layers.resolved).left.map(refused => UserSettings.Unready.Undecoded(refused.getMessage))
-      key <- UserSettings.chosen(environment.get("HISTMERSION_TOKEN"), UserSettings.token(cli.tokenFile))
-    yield Shell.Reach(server = Some(cli.serverUrl.spelled), key = key)
+      read <- CliConfig.read(layers.resolved).left.map(refused => UserSettings.Unready.Undecoded(refused.getMessage))
+      key <- UserSettings.chosen(environment.get("HISTMERSION_TOKEN"), UserSettings.token(read.cli.tokenFile))
+    yield UserSettings.Reached(
+      reach = Shell.Reach(server = Some(read.cli.serverUrl.spelled), key = key),
+      following = read.following
+    )
 
 object UserSettings:
+  final case class Reached(reach: Shell.Reach, following: Cli.Following)
+
   enum Unready derives CanEqual:
     case Unread(problems: Problems)
     case Unsettled(problem: Setting.Problem)

@@ -34,6 +34,11 @@ import scala.jdk.CollectionConverters.*
           Exit.Usage
         case Right(rest) =>
           Transport.live(transport =>
-            Shell(transport, reached, CatalogueRendering.every).run(options.modify(_.rest).setTo(rest))
+            Shell(
+              transport,
+              reached.reach,
+              CatalogueRendering.every,
+              JobFollowing.every(reached.following, JobFollowing.Pause.waiting)
+            ).run(options.modify(_.rest).setTo(rest))
           )
   if exit != Exit.Done then System.exit(exit.code)
