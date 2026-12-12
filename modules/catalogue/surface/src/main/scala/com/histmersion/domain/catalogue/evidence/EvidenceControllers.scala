@@ -68,25 +68,39 @@ final class EvidenceControllers(
         links
           .links(Event.Id.lift.carried(id))(using creator(write.principal))(using read, write)
           .map(found => WireEventLinks.Answer(links = Some(wireLinks(found)), leads = None))
-      case None =>
-        val mapped: EventsOperations.ListInput = (
-          None,
-          Vector.empty,
-          Vector.empty,
-          input._2.map(y => WireYear.lift.carried(y)),
-          input._3.map(y => WireYear.lift.carried(y)),
-          input._4.map(l => EventsOperations.Limit.lift.carried(l)),
-          input._5.map(o => EventsOperations.Offset.lift.carried(o)),
-          None,
-          None,
-          None,
-          None,
-          None,
-          None,
-          None,
-          None
-        )
-        events.current.leads(mapped).map(page => WireEventLinks.Answer(links = None, leads = Some(page)))
+      case None => leadsQuery(input)
+
+  def leadsQuery(input: EvidenceOperations.LinksInput)(using
+      read: Granted.CatalogueRead
+  ): Either[Problems, WireEventLinks.Answer] =
+    val mapped: EventsOperations.ListInput = (
+      None,
+      Vector.empty,
+      Vector.empty,
+      input._2.map(y => WireYear.lift.carried(y)),
+      input._3.map(y => WireYear.lift.carried(y)),
+      input._4.map(l => EventsOperations.Limit.lift.carried(l)),
+      input._5.map(o => EventsOperations.Offset.lift.carried(o)),
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None
+    )
+    events.current.leads(mapped).map(page => WireEventLinks.Answer(links = None, leads = Some(page)))
+
+  def storedLinksQuery(input: EvidenceOperations.LinksInput)(using
+      read: Granted.CatalogueRead
+  ): Either[Problems, Option[WireEventLinks.Answer]] =
+    input._1 match
+      case Some(id) =>
+        links
+          .storedLinks(Event.Id.lift.carried(id))
+          .map(_.map(found => WireEventLinks.Answer(links = Some(wireLinks(found)), leads = None)))
+      case None => leadsQuery(input).map(answer => Some(answer))
 
   def linksFor(id: EvidenceOperations.EventId)(using
       read: Granted.CatalogueRead,
@@ -95,6 +109,11 @@ final class EvidenceControllers(
     links
       .links(Event.Id.lift.carried(id))(using creator(write.principal))(using read, write)
       .map(wireLinks)
+
+  def storedLinksFor(id: EvidenceOperations.EventId)(using
+      read: Granted.CatalogueRead
+  ): Either[Problems, Option[WireEventLinks]] =
+    links.storedLinks(Event.Id.lift.carried(id)).map(_.map(wireLinks))
 
   def applyLinks(input: (EvidenceOperations.EventId, WireEventLinks.ApplyRequest))(using
       read: Granted.CatalogueRead,

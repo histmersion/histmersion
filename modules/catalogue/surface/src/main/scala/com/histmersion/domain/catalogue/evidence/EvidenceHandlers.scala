@@ -23,15 +23,23 @@ final class EvidenceHandlers(controllers: EvidenceControllers, authorizer: Autho
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.remove(input)).flatten
       case EvidenceOperations.LinksQuery =>
         authorizer
-          .lend(Grant.CatalogueRead, principal)(
-            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.linksQuery(input)).flatten
-          )
+          .lend(Grant.CatalogueRead, principal) {
+            controllers.storedLinksQuery(input) match
+              case Right(Some(answer)) => Right(answer)
+              case Right(None)         =>
+                authorizer.lend(Grant.CatalogueWrite, principal)(controllers.linksQuery(input)).flatten
+              case Left(problems) => Left(problems)
+          }
           .flatten
       case EvidenceOperations.LinksForEvent =>
         authorizer
-          .lend(Grant.CatalogueRead, principal)(
-            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.linksFor(input)).flatten
-          )
+          .lend(Grant.CatalogueRead, principal) {
+            controllers.storedLinksFor(input) match
+              case Right(Some(answer)) => Right(answer)
+              case Right(None)         =>
+                authorizer.lend(Grant.CatalogueWrite, principal)(controllers.linksFor(input)).flatten
+              case Left(problems) => Left(problems)
+          }
           .flatten
       case EvidenceOperations.ApplyLinks =>
         authorizer
