@@ -2,11 +2,16 @@ package com.histmersion
 package domain.catalogue.places
 
 import domain.catalogue.evidence.Attestation
-import domain.catalogue.events.Event
+import domain.catalogue.events.{Event, EventImportService}
 import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.problem.Problems
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.concurrent.atomic.AtomicReference
+
+import scala.annotation.tailrec
 
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
@@ -42,10 +47,27 @@ final case class CatalogueState(
     clippedPlaceGeometry: Map[Place.Id, Place.Geometry] = Map.empty,
     candidates: Map[Event.Id, Vector[Event.Candidate]] = Map.empty,
     catalogueRecords: Map[Event.Id, Vector[Event.CatalogueRecord]] = Map.empty,
-    importParts: Map[String, Map[String, Int]] = Map.empty
+    importParts: Map[Event.Catalogue, Map[EventImportService.Part, EventImportService.Count]] = Map.empty,
+    lastCorrectionId: CatalogueState.LastCorrectionId = CatalogueState.LastCorrectionId.counted(0)
 )
 
 object CatalogueState:
+  private[catalogue] def changed[A](state: AtomicReference[CatalogueState])(
+      step: CatalogueState => Either[Problems, (CatalogueState, A)]
+  ): Either[Problems, A] =
+    @tailrec
+    def attempt(): Either[Problems, A] =
+      val kept = state.get()
+      step(kept) match
+        case Left(problems)           => Left(problems)
+        case Right((written, answer)) => if state.compareAndSet(kept, written) then Right(answer) else attempt()
+    attempt()
+
+  type LastCorrectionId = LastCorrectionId.T
+  object LastCorrectionId extends Newtype[Long, Pure]:
+    private[catalogue] def counted(raw: Long): LastCorrectionId = carry(raw)
+    private[catalogue] def rawOf(value: LastCorrectionId): Long = unwrap(value)
+
   type LastAttestationId = LastAttestationId.T
   object LastAttestationId extends Newtype[Long, Pure]:
     private[catalogue] def counted(raw: Long): LastAttestationId = carry(raw)

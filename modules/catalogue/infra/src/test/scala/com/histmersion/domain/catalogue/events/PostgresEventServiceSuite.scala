@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.places.Place
+import domain.catalogue.stored.CatalogueRecordJson
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -32,7 +33,8 @@ final class PostgresEventServiceSuite extends EventServiceContract:
       ),
       sources = sources,
       catalogues = catalogues,
-      geometry = GeometryCodec()
+      geometry = GeometryCodec(),
+      clock = clock
     )
 
   test("list, map and leads propagate source-filter failures"):
@@ -139,9 +141,9 @@ final class PostgresEventServiceSuite extends EventServiceContract:
             ('zz_battle', 'zz_war', 'associated', 'zzvolc2004_ash')""".update.written,
               sql"""INSERT INTO event_participants (event_id, actor, role) VALUES
             ('zz_battle', 'A defenders', 'defender'), ('zz_battle', 'Z attackers', 'attacker')""".update.written,
-              sql"""INSERT INTO corrections (id, target_kind, target_id, field, value, upstream_value, status, creator) VALUES
-              (5, 'event', 'gvp_13879', 'kind', '"eruption"', 'null', 'conflict', '{"kind":"unattributed","surface":"rest"}'),
-              (4, 'event', 'gvp_13879', 'citekey', '"zzorder2026"', 'null', 'active', '{"kind":"unattributed","surface":"rest"}')""".update.written,
+              sql"""INSERT INTO corrections (id, target_kind, target_id, field, value, upstream, upstream_value, status, creator) VALUES
+              (5, 'event', 'gvp_13879', 'kind', '"eruption"', 'gvp', '"original"', 'conflict', '{"kind":"unattributed","surface":"rest"}'),
+              (4, 'event', 'gvp_13879', 'geometry', '{"type": "Point", "coordinates": [25.4, 36.4]}', 'gvp', 'null', 'active', '{"kind":"unattributed","surface":"rest"}')""".update.written,
               sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, creator) VALUES
             ('gvp_13879', 'zzhill1990_battle', 0.4, 'proposed', '{"kind":"unattributed","surface":"rest"}'),
             ('gvp_13879', 'zzorder2026', 0.9, 'proposed', '{"kind":"unattributed","surface":"rest"}')""".update.written,
@@ -243,14 +245,15 @@ final class PostgresEventServiceSuite extends EventServiceContract:
           sql"""INSERT INTO event_participants (event_id, actor, role, citekey)
                 VALUES ('zz_battle', 'Zzhill defenders', 'defender', 'zzhill1990_battle')""".update.written,
           sql"""INSERT INTO corrections (id, target_kind, target_id, field, value, upstream, upstream_value, status, creator) VALUES
-                (1, 'event', 'gvp_13879', 'description', '"edited"', 'gvp', '"original"', 'active', $creator::jsonb),
+                (1, 'event', 'gvp_13879', 'historicity', '"legendary"', 'gvp', '"attested"', 'active', $creator::jsonb),
                 (2, 'event', 'gvp_13879', 'label', '"agreed label"', 'gvp', '"original"', 'agreed', $creator::jsonb),
-                (3, 'event', 'gvp_13879', 'central', '"conflicting"', 'gvp', '"original"', 'conflict', $creator::jsonb)""".update.written,
+                (3, 'event', 'gvp_13879', 'description', '"conflicting"', 'gvp', '"original"', 'conflict', $creator::jsonb)""".update.written,
           sql"""INSERT INTO event_link_candidates (event_id, citekey, score, status, findings, passages, reasons, creator) VALUES
                 ('gvp_13879', 'zzvolc2004_ash', 0.4, 'proposed', '{zzvolc2004_ash#0}', '[{"name":"Eruption","quote":"eruption","start":7,"end":15,"context":"Sample eruption nearby."}]', '{near}', $creator::jsonb),
                 ('zz_battle', 'zzhill1990_battle', 0.9, 'confirmed', '{}', '[]', '{}', $creator::jsonb)""".update.written,
           sql"""INSERT INTO event_catalogue (provider, provider_id, event_id, url, label, kind, vei, record)
-                VALUES ('gvp', '13879', 'gvp_13879', 'gvp-url', 'Eruption of Santorini', 'eruption', 7, '{"provider":"gvp","providerId":"13879","label":"Eruption of Santorini","kind":"eruption","timeSpan":{"notBefore":-1624,"beginBy":null,"endFrom":null,"notAfter":-1596},"central":-1610,"plusMinus":14,"datingMethod":"Isotopic: 14C (calibrated)","historicity":"attested","description":"Confirmed Eruption at Santorini; VEI 7"}')""".update.written
+                VALUES ('gvp', '13879', 'gvp_13879', 'gvp-url', 'Eruption of Santorini', 'eruption', 7,
+                        ${CatalogueRecordJson.written(gvpRecord)}::jsonb)""".update.written
         ).sum
       )
     )

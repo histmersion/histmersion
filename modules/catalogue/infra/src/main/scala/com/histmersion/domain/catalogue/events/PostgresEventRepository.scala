@@ -1,14 +1,24 @@
 package com.histmersion
 package domain.catalogue.events
 
-import domain.catalogue.events.stored.{EventCorrectionRow, EventDatingRow, EventGeoRow, EventLeadRow, EventRow}
+import domain.catalogue.events.stored.{
+  AssetLinkTarget,
+  EventCorrectionRow,
+  EventDatingRow,
+  EventGeoRow,
+  EventLeadRow,
+  EventRow
+}
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.Place
+import domain.catalogue.stored.{CatalogueRecordJson, CorrectionJson}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
@@ -17,6 +27,8 @@ import com.augustnagro.magnum.{sql, Frag}
 import hearth.kindlings.optics.syntax.*
 
 import java.util.Locale
+
+import scala.annotation.tailrec
 
 final class PostgresEventRepository(
     catalogues: Vector[Event.CatalogueInfo],
@@ -282,7 +294,7 @@ final class PostgresEventRepository(
               .query[Option[String]]
               .rows
               .map(_.headOption.flatten.map(Event.Wikidata.lifted(_)))
-            creatorCreated <- sql"SELECT e.creator::text, e.created_at::text FROM events e WHERE e.id = $id"
+            creatorCreated <- sql"SELECT e.creator::text, ${second(sql"e.created_at")} FROM events e WHERE e.id = $id"
               .query[(Option[String], Option[String])]
               .rows
               .map(_.headOption)
@@ -333,36 +345,40 @@ final class PostgresEventRepository(
             )
     yield entry
 
-  private[catalogue] def correctionsOf(id: Event.Id)(using
-      ReadTx
-  ): Either[Problems, Vector[Event.Correction]] =
-    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, NULL::text FROM corrections c WHERE c.target_kind = 'event' AND c.target_id = $id ORDER BY c.field, c.id"
-      .query[EventCorrectionRow.Tuple]
-      .rows
-      .map(_.map(EventCorrectionRow.fromTuple).flatMap(_.correction))
+  private def second(column: Frag): Frag = sql"""to_char($column AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')"""
+
+  private val correctionCols =
+    sql"""c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream,
+          c.upstream_now::text, ${second(sql"c.created_at")}, ${second(sql"c.checked_at")}"""
+
+  private val eventTarget = Event.Correction.TargetKind.Event
+
+  private def correctionsWhere(status: Option[Event.Correction.Status], event: Option[Event.Id]): Frag =
+    val target = event.fold(sql"")(e => sql" AND c.target_id = $e")
+    val stated =
+      status.fold(sql" AND c.status <> ${Event.Correction.Status.Agreed.wire}")(s => sql" AND c.status = ${s.wire}")
+    sql"c.target_kind = $eventTarget$target$stated"
 
   private def correctionsQuery(
       status: Option[Event.Correction.Status],
       event: Option[Event.Id],
       limit: Int,
       offset: Int
-  )(using ReadTx): Either[Problems, Vector[EventCorrectionRow]] =
-    val st = status.map(statusWire)
-    val where = sql"c.target_kind = 'event'${event.fold(sql"")(e => sql" AND c.target_id = $e")}${st.fold(
-        sql" AND c.status <> 'agreed'"
-      )(s => sql" AND c.status = $s")}"
-    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, e.label FROM corrections c LEFT JOIN events e ON c.target_kind = 'event' AND e.id = c.target_id WHERE $where ORDER BY c.status = 'conflict' DESC, c.target_id, c.field, c.id LIMIT ${limit.max(1)} OFFSET ${offset.max(0)}"
+  )(using ReadTx): Either[Problems, Vector[Event.Correction]] =
+    val where = correctionsWhere(status, event)
+    sql"""SELECT $correctionCols, e.label FROM corrections c
+          LEFT JOIN events e ON c.target_kind = $eventTarget AND e.id = c.target_id
+          WHERE $where
+          ORDER BY c.status = ${Event.Correction.Status.Conflict.wire} DESC, c.target_id COLLATE "C",
+                   c.field COLLATE "C", c.id
+          LIMIT ${limit.max(1)} OFFSET ${offset.max(0)}"""
       .query[EventCorrectionRow.Tuple]
       .rows
-      .map(_.map(EventCorrectionRow.fromTuple))
-
-  private def statusWire(status: Event.Correction.Status): String = status match
-    case Event.Correction.Status.Active   => "active"
-    case Event.Correction.Status.Agreed   => "agreed"
-    case Event.Correction.Status.Conflict => "conflict"
+      .flatMap(EventCorrectionRow.corrections)
 
   private def catalogueRefsOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.CatalogueRef]] =
-    sql"SELECT provider, provider_id, url, vei, magnitude, deaths, retrieved_at::text FROM event_catalogue WHERE event_id = $id ORDER BY provider, provider_id"
+    sql"""SELECT provider, provider_id, url, vei, magnitude, deaths, ${second(sql"retrieved_at")}
+          FROM event_catalogue WHERE event_id = $id ORDER BY provider COLLATE "C", provider_id COLLATE "C""""
       .query[((String, String, Option[String], Option[Int]), (Option[Double], Option[Long], Option[String]))]
       .rows
       .map(_.map { case ((provider, providerId, url, vei), (magnitude, deaths, retrievedAt)) =>
@@ -524,19 +540,15 @@ final class PostgresEventRepository(
         limit = EventService.Limit.rawOf(limit),
         offset = EventService.Offset.rawOf(offset)
       )
-    yield Event.Correction.Page(
-      Event.Correction.Page.Total.counted(total),
-      rows.map(_.correction).collect { case Some(c) => c }
-    )
+    yield Event.Correction.Page(Event.Correction.Page.Total.counted(total), rows)
 
   private def correctionsCount(status: Option[Event.Correction.Status], event: Option[Event.Id])(using
       ReadTx
   ): Either[Problems, Int] =
-    val st = status.map(statusWire)
-    val where = sql"c.target_kind = 'event'${event.fold(sql"")(e => sql" AND c.target_id = $e")}${st.fold(
-        sql" AND c.status <> 'agreed'"
-      )(s => sql" AND c.status = $s")}"
-    sql"SELECT count(*)::int FROM corrections c WHERE $where".query[Int].rows.map(_.headOption.getOrElse(0))
+    sql"SELECT count(*)::int FROM corrections c WHERE ${correctionsWhere(status, event)}"
+      .query[Int]
+      .rows
+      .map(_.headOption.getOrElse(0))
 
   def leads(
       query: Event.Query,
@@ -635,13 +647,28 @@ final class PostgresEventRepository(
   private val sameSpan =
     sql"(events.not_before, events.begin_by, events.end_from, events.not_after) IS NOT DISTINCT FROM (EXCLUDED.not_before, EXCLUDED.begin_by, EXCLUDED.end_from, EXCLUDED.not_after)"
 
-  def put(id: Event.Id, in: Event.Put)(using WriteTx, Creator): Either[Problems, Unit] =
+  def missing(references: Vector[Event.Link])(using ReadTx): Either[Problems, Vector[Event.Link]] =
+    val places = references.collect { case Event.Link.ToPlace(id) => id }
+    val events = references.collect { case Event.Link.ToEvent(id) => id }
+    for
+      foundPlaces <-
+        if places.isEmpty then Right(Vector.empty[Place.Id])
+        else sql"SELECT id FROM places WHERE id = ANY($places::text[]) ORDER BY id".query[Place.Id].rows
+      foundEvents <-
+        if events.isEmpty then Right(Vector.empty[Event.Id])
+        else sql"SELECT id FROM events WHERE id = ANY($events::text[]) ORDER BY id".query[Event.Id].rows
+    yield references.filter {
+      case Event.Link.ToPlace(id) => !foundPlaces.contains(id)
+      case Event.Link.ToEvent(id) => !foundEvents.contains(id)
+    }
+
+  def put(id: Event.Id, in: Event.Put, at: Event.CreatedAt)(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
-    val geom = in.geometry.map(Event.Geometry.rawOf(_).trim).filter(_.nonEmpty)
-    val scale = in.scale.map(Event.Scale.rawOf(_))
+    val geom = in.geometry
+    val scale = in.scale
     val _ =
       sql"""INSERT INTO events (id, label, kind, not_before, begin_by, end_from, not_after,
-                              historicity, geom, place_id, parent_id, description, citekey, scale, creator)
+                              historicity, geom, place_id, parent_id, description, citekey, scale, creator, created_at)
           VALUES ($id, ${in.label}, ${in.kind},
                   ${in.timeSpan.notBefore}, ${in.timeSpan.beginBy},
                   ${in.timeSpan.endFrom}, ${in.timeSpan.notAfter},
@@ -649,7 +676,7 @@ final class PostgresEventRepository(
                   CASE WHEN $geom::text IS NULL THEN NULL
                        ELSE ST_SetSRID(ST_GeomFromGeoJSON($geom::text), 4326) END,
                   ${in.placeId}, ${in.parentId}, ${in.description}, ${in.citekey}, $scale,
-                  ${StoredCreator.written(creator)}::jsonb)
+                  ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
           ON CONFLICT (id) DO UPDATE SET
             label = EXCLUDED.label, kind = EXCLUDED.kind,
             not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by,
@@ -690,21 +717,23 @@ final class PostgresEventRepository(
     }
     Right(())
 
-  def patch(id: Event.Id, p: Event.Patch)(using WriteTx, Creator): Either[Problems, Unit] =
+  def patch(id: Event.Id, p: Event.Patch)(using WriteTx): Either[Problems, Unit] =
     p.label.foreach(v => sql"UPDATE events SET label = $v WHERE id = $id".update.written)
     p.kind.foreach(v => sql"UPDATE events SET kind = $v WHERE id = $id".update.written)
     p.historicity.foreach(v => sql"UPDATE events SET historicity = $v WHERE id = $id".update.written)
     p.placeId.foreach(v => sql"UPDATE events SET place_id = $v WHERE id = $id".update.written)
     p.parentId.foreach(v => sql"UPDATE events SET parent_id = $v WHERE id = $id".update.written)
-    p.description.foreach(v => sql"UPDATE events SET description = $v WHERE id = $id".update.written)
+    p.description.map(Event.Patch.Change.kept).foreach { v =>
+      val _ = sql"UPDATE events SET description = $v WHERE id = $id".update.written
+    }
     p.citekey.foreach(v => sql"UPDATE events SET citekey = $v WHERE id = $id".update.written)
-    p.scale.foreach(v => sql"UPDATE events SET scale = ${Event.Scale.rawOf(v)} WHERE id = $id".update.written)
-    p.wikidata.map(w => Event.Wikidata.rawOf(w).trim).foreach { q =>
-      val v = Option(q).filter(_.nonEmpty)
+    p.scale.map(Event.Patch.Change.kept).foreach { v =>
+      val _ = sql"UPDATE events SET scale = $v WHERE id = $id".update.written
+    }
+    p.wikidata.map(Event.Patch.Change.kept).foreach { v =>
       val _ = sql"UPDATE events SET wikidata = $v WHERE id = $id".update.written
     }
-    p.geometry.map(g => Event.Geometry.rawOf(g).trim).foreach { raw =>
-      val g = Option(raw).filter(_.nonEmpty)
+    p.geometry.map(Event.Patch.Change.kept).foreach { g =>
       val _ =
         sql"""UPDATE events SET geom = CASE WHEN $g::text IS NULL THEN NULL
             ELSE ST_SetSRID(ST_GeomFromGeoJSON($g::text), 4326) END WHERE id = $id""".update.written
@@ -745,60 +774,106 @@ final class PostgresEventRepository(
     Right(())
 
   def rename(from: Event.Id, to: Event.Id)(using WriteTx): Either[Problems, Unit] =
-    for
-      existsFrom <- exists(from)
-      existsTo <- exists(to)
-      aliasOf <- sql"SELECT event_id FROM event_aliases WHERE alias = $to".query[Event.Id].rows.map(_.headOption)
-      result <-
-        if !existsFrom then Left(NonEmptyVector.one(Event.Problem.Missing(from)))
-        else if existsTo then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to)))
-        else if aliasOf.exists(_ != from) then Left(NonEmptyVector.one(Event.Problem.Aliased(to, aliasOf.get)))
-        else
-          val _ = sql"DELETE FROM event_aliases WHERE alias = $to".update.written
-          val _ = sql"UPDATE events SET id = $to WHERE id = $from".update.written
-          val _ =
-            sql"UPDATE attestations SET target_id = $to WHERE target_type = 'event' AND target_id = $from".update.written
-          val _ =
-            sql"""INSERT INTO event_aliases (alias, event_id) VALUES ($from, $to)
-                  ON CONFLICT (alias) DO UPDATE SET event_id = EXCLUDED.event_id""".update.written
-          Right(())
-    yield result
+    val _ = sql"DELETE FROM event_aliases WHERE alias = $to".update.written
+    val _ = sql"UPDATE events SET id = $to WHERE id = $from".update.written
+    val _ =
+      sql"""UPDATE attestations SET target_id = $to
+            WHERE target_type = ${Attestation.TargetType.Event.wire} AND target_id = $from""".update.written
+    val _ =
+      sql"""UPDATE asset_links SET target_id = $to
+            WHERE target_type = ${AssetLinkTarget.Event.wire} AND target_id = $from""".update.written
+    val _ =
+      sql"""INSERT INTO event_aliases (alias, event_id) VALUES ($from, $to)
+            ON CONFLICT (alias) DO UPDATE SET event_id = EXCLUDED.event_id""".update.written
+    Right(())
 
   def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean] =
     Right(sql"DELETE FROM events WHERE id = $id".update.written > 0)
 
-  def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[(Event.Correction.Upstream, String)]] =
-    sql"SELECT provider, record::text FROM event_catalogue WHERE event_id = $id ORDER BY retrieved_at DESC, provider_id LIMIT 1"
-      .query[(String, String)]
-      .rows
-      .map(_.headOption.map((p, r) => (Event.Correction.Upstream.lifted(p), r)))
+  def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.CatalogueRecord]] =
+    for
+      catalogue <- sql"SELECT catalogue FROM events WHERE id = $id"
+        .query[Option[Event.Catalogue]]
+        .rows
+        .map(_.headOption.flatten)
+      rows <- catalogue match
+        case None        => Right(Vector.empty)
+        case Some(owned) =>
+          sql"""SELECT provider, provider_id, record::text FROM event_catalogue
+                WHERE event_id = $id AND provider = $owned ORDER BY provider_id COLLATE "C""""
+            .query[(Event.Catalogue, Event.CatalogueRecord.ProviderId, String)]
+            .rows
+      owner = catalogue.flatMap(owned =>
+        Event.CatalogueRecord.owner(
+          id,
+          owned,
+          rows.map((provider, providerId, _) => Event.CatalogueRecord.Key(provider, providerId))
+        )
+      )
+      record <- owner.flatMap(key =>
+        rows.find((provider, providerId, _) => Event.CatalogueRecord.Key(provider, providerId) == key)
+      ) match
+        case None                 => Right(None)
+        case Some((_, _, stored)) =>
+          CatalogueRecordJson
+            .read(stored)
+            .map(Some(_))
+            .toRight(
+              NonEmptyVector.one(
+                DatabaseProblem.Unreadable(table = Schema.Table("event_catalogue"), column = Schema.Column("record"))
+              )
+            )
+    yield record
 
-  def recordCorrection(
-      targetId: Event.Id,
-      field: Event.Correction.Field,
-      value: Event.Correction.Value,
-      upstreamValue: Event.Correction.UpstreamValue,
-      upstream: Event.Correction.Upstream
+  def correctionsOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Correction]] =
+    sql"""SELECT $correctionCols, NULL::text FROM corrections c
+          WHERE c.target_kind = $eventTarget AND c.target_id = $id
+          ORDER BY c.field COLLATE "C", c.id"""
+      .query[EventCorrectionRow.Tuple]
+      .rows
+      .flatMap(EventCorrectionRow.corrections)
+
+  def writeCorrections(
+      id: Event.Id,
+      writes: Vector[Event.Correction.Write],
+      upstream: Event.Catalogue,
+      at: Event.Correction.CreatedAt
   )(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
-    val v = Event.Correction.Value.rawOf(value)
-    val u = Event.Correction.UpstreamValue.rawOf(upstreamValue)
-    val _ =
-      sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value, creator)
-            VALUES ('event', $targetId, $field, $v::jsonb, ${Event.Correction.Upstream.rawOf(
-          upstream
-        )}, $u::jsonb, ${StoredCreator.written(creator)}::jsonb)
-            ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
-              upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value, upstream_now = NULL,
-              status = 'active', updated_at = now(), checked_at = NULL""".update.written
-    Right(())
+    @tailrec
+    def loop(rest: List[Event.Correction.Write]): Either[Problems, Unit] =
+      rest match
+        case Nil                                        => Right(())
+        case Event.Correction.Write.Drop(field) :: tail =>
+          val _ =
+            sql"""DELETE FROM corrections
+                  WHERE target_kind = $eventTarget AND target_id = $id AND field = ${field.wire}""".update.written
+          loop(tail)
+        case Event.Correction.Write.Upsert(value, upstreamValue) :: tail =>
+          val written =
+            for
+              stated <- CorrectionJson.written(value)
+              catalogued <- CorrectionJson.written(upstreamValue)
+            yield sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value,
+                                                 creator, created_at)
+                        VALUES ($eventTarget, $id, ${value.field.wire}, $stated::jsonb, $upstream,
+                                $catalogued::jsonb, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
+                        ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
+                          upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value,
+                          upstream_now = NULL, status = ${Event.Correction.Status.Active.wire},
+                          updated_at = now(), checked_at = NULL""".update.written
+          written match
+            case Left(problems) => Left(problems)
+            case Right(_)       => loop(tail)
+    loop(writes.toList)
 
-  def dropCorrection(targetId: Event.Id, field: Event.Correction.Field)(using
-      WriteTx
-  ): Either[Problems, Unit] =
-    val _ =
-      sql"DELETE FROM corrections WHERE target_kind = 'event' AND target_id = $targetId AND field = $field".update.written
-    Right(())
+  def conflicts(using ReadTx): Either[Problems, Vector[Event.Correction]] =
+    sql"""SELECT $correctionCols, NULL::text FROM corrections c
+          WHERE c.target_kind = $eventTarget AND c.status = ${Event.Correction.Status.Conflict.wire}
+          ORDER BY c.target_id COLLATE "C", c.field COLLATE "C", c.id"""
+      .query[EventCorrectionRow.Tuple]
+      .rows
+      .flatMap(EventCorrectionRow.corrections)
 
   def labelsOf(ids: Set[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, Event.Label]] =
     if ids.isEmpty then Right(Map.empty)
@@ -808,9 +883,9 @@ final class PostgresEventRepository(
         .rows
         .map(_.toMap)
 
-  def aliases(using ReadTx): Either[Problems, Map[String, Event.Id]] =
-    sql"SELECT alias, event_id FROM event_aliases ORDER BY alias"
-      .query[(String, Event.Id)]
+  def aliases(using ReadTx): Either[Problems, Map[Event.Id, Event.Id]] =
+    sql"SELECT alias, event_id FROM event_aliases ORDER BY alias COLLATE \"C\""
+      .query[(Event.Id, Event.Id)]
       .rows
       .map(_.toMap)
 

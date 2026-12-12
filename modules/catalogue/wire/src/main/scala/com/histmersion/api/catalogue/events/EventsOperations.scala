@@ -362,9 +362,11 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
       Operation(
         id = Operation.Id("patch_event"),
         summary = Operation.Summary(
-          "change the given fields of one event (404 when it is not there); an imported event's differing fields are kept as corrections"
+          "change the given fields of one event (404 when it is not there): its own geometry as GeoJSON or a point as " +
+            "lat/lon, scale local|regional|auto (auto forgets the stated scale), wikidata \"\" clears the item; an " +
+            "imported event's differing fields are kept as corrections"
         ),
-        surfaces = writable,
+        surfaces = Surfaces.All,
         exchange = Exchange.patch(
           Input.pair(
             Input.capture(path[Event.Id]("id")).at("api", "events"),
@@ -458,7 +460,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale(
-        "the event writes need catalogue.write — master had none of them as MCP tools"
+        "the event put, rename, delete and the jobs need catalogue.write — master had no MCP tool for them; patch_event is one"
       )
     )
 

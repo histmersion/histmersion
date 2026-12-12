@@ -4,6 +4,8 @@ package domain.catalogue.evidence
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{Event, EventService}
 import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 
 import com.augustnagro.magnum.{sql, Frag}
@@ -168,6 +170,14 @@ object EvidenceSamples:
       .setTo(CatalogueState.LastAttestationId.counted(2L))
       .modify(_.eventFindings)
       .setTo(Vector(nearFinding))
+
+  def filtered(filter: Event.Query.Filter): Option[Vector[Event.Citekey]] =
+    Option.when(filter.q.isDefined)(Vector(Event.Citekey.lifted("zzvolc2004_ash")))
+
+  def sourceFilter: Event.Query.SourceFilter = new Event.Query.SourceFilter:
+    def sourceKeys(filter: Event.Query.Filter, scope: Place.Scope)(using
+        ReadTx
+    ): Either[Problems, Option[Vector[Event.Citekey]]] = Right(filtered(filter))
 
   def creatorJson: String = """{"kind": "manual", "surface": "rest"}"""
 

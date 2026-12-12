@@ -14,6 +14,7 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
         state = new AtomicReference(CatalogueState.empty),
         geometry = GeometryCodec(),
         proximity = proximity,
+        clock = clock,
         catalogues = catalogues
       )
     )
@@ -53,6 +54,7 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
       state = new AtomicReference(state),
       geometry = GeometryCodec(),
       proximity = proximity,
+      clock = clock,
       catalogues = catalogues,
       sources = q => EventServiceContract.sourceKeysOf(q),
       source = ck => EventServiceContract.sourceTitles.get(Event.Citekey.rawOf(ck))

@@ -8,7 +8,6 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 
 final case class EventCandidatesReport(
     events: EventReports.Count,
-    computed: EventReports.Count,
     candidates: EventReports.Count
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema,

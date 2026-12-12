@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.evidence
 
 import domain.catalogue.stored.CandidatePassageJson
-import domain.catalogue.events.{Event, EventImportService, EventService, PostgresEventRepository}
+import domain.catalogue.events.{Event, EventService, PostgresEventRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
@@ -133,12 +133,6 @@ final class PostgresEventLinkRepository(
   def labelOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Label]] =
     sql"SELECT e.label FROM events e WHERE e.id = $id".query[Event.Label].rows.map(_.headOption)
 
-  def citekeyOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Citekey]] =
-    sql"SELECT e.citekey FROM events e WHERE e.id = $id"
-      .query[Option[Event.Citekey]]
-      .rows
-      .map(_.headOption.flatten)
-
   def renamedTo(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]] =
     events.renamedTo(id)
 
@@ -149,25 +143,22 @@ final class PostgresEventLinkRepository(
       .map(_.nonEmpty)
 
   def eventsToCheck(
-      all: EventImportService.All,
-      event: Option[Event.Id],
-      limit: Option[Int],
-      query: Event.Query,
-      sources: Event.Query.SourceFilter
+      selection: EventLinkService.Selection,
+      limit: Option[EventLinkService.Limit],
+      keys: Option[Vector[Event.Citekey]]
   )(using ReadTx): Either[Problems, Vector[Event.Id]] =
-    for
-      keys <- sources.sourceKeys(query.filter, query.scope)
-      size = limit.getOrElse(1000).max(1)
-      where = event match
-        case Some(one) => sql"e.id = $one"
-        case None      =>
-          val notChecked =
-            if EventImportService.All.rawOf(all) then sql"TRUE"
-            else sql"NOT EXISTS (SELECT 1 FROM event_link_checks k WHERE k.event_id = e.id)"
-          keys match
-            case Some(found) =>
-              sql"""($notChecked AND (e.citekey = ANY($found::text[]) OR EXISTS
-                    (SELECT 1 FROM attestations a WHERE a.target_type = ${Attestation.TargetType.Event.wire} AND a.target_id = e.id AND a.citekey = ANY($found::text[]))))"""
-            case None => notChecked
-      ids <- sql"SELECT e.id FROM events e WHERE $where ORDER BY e.id COLLATE \"C\" LIMIT $size".query[Event.Id].rows
-    yield ids
+    val due = selection match
+      case EventLinkService.Selection.All => sql"TRUE"
+      case EventLinkService.Selection.Due =>
+        sql"NOT EXISTS (SELECT 1 FROM event_link_checks k WHERE k.event_id = e.id)"
+    val sourced = keys match
+      case None        => sql"TRUE"
+      case Some(found) =>
+        sql"""(e.citekey = ANY($found::text[]) OR EXISTS
+              (SELECT 1 FROM attestations a WHERE a.target_type = ${Attestation.TargetType.Event.wire}
+                 AND a.target_id = e.id AND a.citekey = ANY($found::text[])))"""
+    val bounded = limit.fold(sql"")(size => sql" LIMIT ${EventLinkService.Limit.rawOf(size).max(1)}")
+    sql"""SELECT e.id FROM events e WHERE $due AND $sourced
+          ORDER BY e.catalogue IS NULL, e.id COLLATE "C"$bounded"""
+      .query[Event.Id]
+      .rows

@@ -35,6 +35,8 @@ object EventReports:
 
   final case class ByKind(key: Text, n: Count) derives KindlingsJsonValueCodec, KindlingsSchema, CanEqual
 
+  final case class Precision(key: Text, n: Count) derives KindlingsJsonValueCodec, KindlingsSchema, CanEqual
+
   final case class Corrections(kept: Count, retired: Count, conflicts: Count)
       derives KindlingsJsonValueCodec,
         KindlingsSchema,

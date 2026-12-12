@@ -2,12 +2,16 @@ package com.histmersion
 package domain.catalogue.events
 
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
-import domain.catalogue.places.{CatalogueState, PlaceScopeService}
+import api.kernel.time.Year as WireYear
+import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.kernel.time.Year
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
+import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
 final class EventsControllersSuite extends FunSuite:
@@ -36,24 +40,27 @@ final class EventsControllersSuite extends FunSuite:
     createdAt = None
   )
 
-  test("leads preserve the requested page size and offset"):
-    val records = Vector(event(Event.Id("a")), event(Event.Id("b")), event(Event.Id("c")))
-    val state = AtomicReference(CatalogueState(events = records.map(record => record.id -> record).toMap))
-    val geometry = new Event.Geometry.Codec:
-      def parse(document: Event.Geometry) = fail("the paging fixture has no geometry")
-      def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =
-        fail("the paging fixture has no geometry")
-    val controllers = EventsControllers(
+  private val pointCodec: Event.Geometry.Codec = new Event.Geometry.Codec:
+    def parse(document: Event.Geometry) =
+      Right(Event.Geometry.Shape(kind = Event.Geometry.Shape.Kind.Point, points = Vector.empty))
+    def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =
+      fail("the controller fixture has no outlines")
+    def point(at: Place.Point) =
+      Event.Geometry.lifted(s"point ${Place.Lat.rawOf(at.lat)} ${Place.Lon.rawOf(at.lon)}")
+
+  private def controllers(state: AtomicReference[CatalogueState]): EventsControllers =
+    EventsControllers(
       events = EventService.InMemory(
         state,
-        geometry = geometry,
+        geometry = pointCodec,
         proximity = EventService.Proximity(
           linksKm = EventService.Tolerance.Km(150.0),
           linksYears = EventService.Tolerance.Years(100L),
           findingsLimit = EventService.Limit(12),
           leadsKm = EventService.Tolerance.Km(300.0),
           leadsYears = EventService.Tolerance.Years(100L)
-        )
+        ),
+        clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC)
       ),
       placeScope = PlaceScopeService.InMemory(state),
       limits = EventsControllers.Limits(
@@ -65,8 +72,40 @@ final class EventsControllersSuite extends FunSuite:
         outlineTolerance = EventsControllers.Limits.OutlineTolerance(0.01),
         leadsKm = EventsControllers.Limits.LeadsKm(300.0),
         leadsYears = EventsControllers.Limits.LeadsYears(100L)
-      )
+      ),
+      geometry = pointCodec
     )
+
+  private def patch: WireEvent.Patch = WireEvent.Patch(
+    label = None,
+    kind = None,
+    timeSpan = None,
+    historicity = None,
+    geometry = None,
+    lat = None,
+    lon = None,
+    placeId = None,
+    parentId = None,
+    description = None,
+    citekey = None,
+    scale = None,
+    wikidata = None,
+    datings = None,
+    edges = None,
+    participants = None
+  )
+
+  private def stated(scale: Event.Scale): Event = event(Event.Id("a"))
+    .modify(_.scale)
+    .setTo(scale)
+    .modify(_.scaleStated)
+    .setTo(Event.ScaleStated.Stated)
+    .modify(_.wikidata)
+    .setTo(Some(Event.Wikidata("Q1")))
+
+  test("leads preserve the requested page size and offset"):
+    val records = Vector(event(Event.Id("a")), event(Event.Id("b")), event(Event.Id("c")))
+    val state = AtomicReference(CatalogueState(events = records.map(record => record.id -> record).toMap))
     val input: EventsOperations.ListInput = (
       None,
       Vector.empty,
@@ -85,4 +124,161 @@ final class EventsControllersSuite extends FunSuite:
       None
     )
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-    assertEquals(controllers.leads(input).map(_.leads.map(_.eventId)), Right(Vector(WireEvent.Id("b"))))
+    assertEquals(controllers(state).leads(input).map(_.leads.map(_.eventId)), Right(Vector(WireEvent.Id("b"))))
+
+  test("a patch's point becomes the event's own geometry, auto forgets the stated scale, an empty item clears it"):
+    val state = AtomicReference(CatalogueState(events = Map(Event.Id("a") -> stated(Event.Scale.Regional))))
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val changed = controllers(state)
+      .patch(
+        (
+          WireEvent.Id("a"),
+          patch
+            .modify(_.lat)
+            .setTo(Some(WireEvent.Lat(34.5)))
+            .modify(_.lon)
+            .setTo(Some(WireEvent.Lon(36.6)))
+            .modify(_.scale)
+            .setTo(Some(WireEvent.Scale("auto")))
+            .modify(_.wikidata)
+            .setTo(Some(WireEvent.Wikidata("")))
+        )
+      )
+      .getOrElse(fail("patch"))
+    assertEquals(changed.geometry, Some(WireEvent.Geometry("point 34.5 36.6")))
+    assertEquals(changed.event.scaleStated, WireEvent.ScaleStated(literal = false))
+    assertEquals(changed.wikidata, None)
+
+  test("a patch refuses a half point, a point beside a geometry, a malformed item and an unknown scale"):
+    val state = AtomicReference(CatalogueState(events = Map(Event.Id("a") -> event(Event.Id("a")))))
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val asked = controllers(state)
+    def refused(body: WireEvent.Patch) = asked.patch((WireEvent.Id("a"), body)).left.map(_.toVector)
+    assertEquals(
+      refused(patch.modify(_.lat).setTo(Some(WireEvent.Lat(34.5)))),
+      Left(Vector(Event.Problem.PartialPoint))
+    )
+    assertEquals(
+      refused(
+        patch
+          .modify(_.geometry)
+          .setTo(Some(WireEvent.Geometry("""{"type":"Point","coordinates":[1,2]}""")))
+          .modify(_.lat)
+          .setTo(Some(WireEvent.Lat(1.0)))
+          .modify(_.lon)
+          .setTo(Some(WireEvent.Lon(2.0)))
+      ),
+      Left(Vector(Event.Problem.GeometryAndPoint))
+    )
+    assertEquals(
+      refused(patch.modify(_.lat).setTo(Some(WireEvent.Lat(95.0))).modify(_.lon).setTo(Some(WireEvent.Lon(2.0)))),
+      Left(Vector(Place.Problem.PointOutOfRange(Place.Lat(95.0), Place.Lon(2.0))))
+    )
+    assertEquals(
+      refused(patch.modify(_.wikidata).setTo(Some(WireEvent.Wikidata("not an item")))),
+      Left(Vector(Event.Problem.MalformedWikidata(Event.Malformed("not an item"))))
+    )
+    assertEquals(
+      refused(patch.modify(_.scale).setTo(Some(WireEvent.Scale("huge")))).map(_ => ()).left.map(_.size),
+      Left(1)
+    )
+
+  test("a correction's values render as JSON text whatever their characters"):
+    assertEquals(
+      EventsControllers.correctionText(
+        Event.Correction.Value.Description(Some(Event.Description("one\ntwo\t\"three\"")))
+      ),
+      "\"one\\ntwo\\t\\\"three\\\"\""
+    )
+    assertEquals(EventsControllers.correctionText(Event.Correction.Value.Description(None)), "null")
+    assertEquals(
+      EventsControllers.correctionText(
+        Event.Correction.Value.Geometry(Some(Event.Geometry("""{ "type": "Point", "coordinates": [25.4, 36.4] }""")))
+      ),
+      """{"type":"Point","coordinates":[25.4,36.4]}"""
+    )
+    assertEquals(
+      EventsControllers.correctionText(
+        Event.Correction.Value.TimeSpan(Event.TimeSpan(notBefore = Some(Year(-1650L)), notAfter = Some(Year(-1600L))))
+      ),
+      """{"notBefore":-1650,"beginBy":null,"endFrom":null,"notAfter":-1600}"""
+    )
+
+  test("a conflict reads as master's lint line, scalars unquoted and cut at 60 characters"):
+    val conflict = Event.Correction(
+      id = Event.Correction.Id(3L),
+      targetKind = Event.Correction.TargetKind.Event,
+      targetId = Event.Correction.TargetId("gvp_13879"),
+      value = Event.Correction.Value.Label(Event.Label("Thera, by a person")),
+      upstream = Some(Event.Catalogue("gvp")),
+      upstreamValue = Event.Correction.Value.Label(Event.Label("Eruption of Santorini")),
+      upstreamNow = Some(Event.Correction.Value.Label(Event.Label.lifted("x" * 70))),
+      status = Event.Correction.Status.Conflict,
+      label = None,
+      createdAt = Event.Correction.CreatedAt("2026-12-12T10:00:00Z"),
+      checkedAt = None
+    )
+    val line = EventsControllers.Conflict.of(conflict)
+    assertEquals(line.target, WireEvent.TargetId("gvp_13879"))
+    assertEquals(
+      line.detail,
+      EventsControllers.Conflict.Detail.lifted(
+        "label: kept “Thera, by a person” by hand; the catalogue (gvp) said “Eruption of Santorini” and now says “" +
+          ("x" * 60) + "”"
+      )
+    )
+
+  test("the import skips read as master's reasons"):
+    assertEquals(
+      Vector(
+        EventJobs.Skip.OutsideArea,
+        EventJobs.Skip.VeiBelowOutside(EventJobs.Vei(4)),
+        EventJobs.Skip.MagnitudeBelowRegion(EventJobs.Magnitude(6.5)),
+        EventJobs.Skip.NoPosition,
+        EventJobs.Skip.After(Year(499L)),
+        EventJobs.Skip.OverLimit
+      ).map(EventsControllers.skipText),
+      Vector(
+        "outside --bbox",
+        "VEI below 4 outside the region",
+        "magnitude below 6.5",
+        "no position",
+        "after 499",
+        "over --limit"
+      )
+    )
+
+  test("an import of a configured catalogue no plugin serves is Unavailable before any job is created"):
+    val state = AtomicReference(CatalogueState.empty)
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    val rig = EventsJobRunnerSuite.Rig(state, EventJobs.Catalogues.unregistered, None)
+    val asked = WireEvent.ImportRequest(
+      provider = WireEvent.Provider("gvp"),
+      dryRun = WireEvent.DryRun(literal = false),
+      limit = None,
+      bbox = None,
+      from = Some(WireYear(-2000L)),
+      to = None,
+      minVei = None,
+      minMagnitude = None,
+      refresh = WireEvent.Refresh(literal = false)
+    )
+    assertEquals(
+      controllers(state).importJob(asked, rig.writes).left.map(_.toVector),
+      Left(Vector(Event.Problem.CatalogueUnavailable(Event.Catalogue("gvp"))))
+    )
+    assertEquals(
+      controllers(state)
+        .importJob(asked.modify(_.provider).setTo(WireEvent.Provider("nowhere")), rig.writes)
+        .left
+        .map(_.toVector.size),
+      Left(1)
+    )
+    assertEquals(rig.created, 0)
+    assertEquals(
+      controllers(state)
+        .importJob(asked.modify(_.bbox).setTo(Some(WireEvent.Bbox("not a box"))), rig.writes)
+        .left
+        .map(_.toVector),
+      Left(Vector(Event.Problem.MalformedArea(Event.Malformed("not a box"))))
+    )

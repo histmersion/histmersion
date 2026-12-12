@@ -1,9 +1,7 @@
 package com.histmersion
 package domain.catalogue.events
 
-import domain.kernel.problem.Problems
 import util.jobs.Job
-import util.nonempty.NonEmptyVector
 
 object EventsJobKinds:
   def EventsImport: Job.Kinds.Entry =
@@ -24,14 +22,5 @@ object EventsJobKinds:
     Job.Kinds.Entry(
       Job.Kind("events-candidates"),
       Job.Kinds.Name("Find sources for events"),
-      Job.Kinds.Stoppable.No
+      Job.Kinds.Stoppable.Yes
     )
-
-  def staticControls: Vector[Job.Control] = Vector(new Static(EventsRederive), new Static(EventsCandidates))
-
-  final private class Static(entry: Job.Kinds.Entry) extends Job.Control:
-    def definition: Job.Kinds.Entry = entry
-    def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
-      Left(
-        NonEmptyVector.one(Job.Control.Problem.Refused(job.id, action, Job.Control.Refusal.NotStoppable))
-      )

@@ -328,7 +328,13 @@ object McpContractSuite:
     "event_links: only next offers it" ->
       ("master's event_links tool took the event id and kind/recompute/confirm/reject/createdBy; the snapshot holds " +
         "the tools ported in M1-M3 only, and next's takes the id for GET /api/events/links or GET /api/events/{id}/links, " +
-        "with the confirm/reject/recompute write as apply_event_links (S10)"),
+        "with the confirm/reject/recompute write as the tool event_links_apply (S9, S10)"),
+    "event_links_apply: only next offers it" ->
+      ("master's event_links tool with confirm/reject/recompute; next serves the write as its own operation " +
+        "(POST /api/events/{id}/links) on REST, MCP and the CLI, its body {recompute, confirm, reject} (S9)"),
+    "patch_event: only next offers it" ->
+      ("master's patch_event took the fields flat; the snapshot holds the tools ported in M1-M3 only, and next's tool is " +
+        "the projection of PATCH /api/events/{id}: the id and the patch as body, lat/lon, scale auto and wikidata \"\" in it (S9)"),
     "put_attestation: only next offers it" ->
       ("master's attestations tool with add; the snapshot holds the tools ported in M1-M3 only, and next serves the write " +
         "as its own operation (POST /api/attestations) on REST, MCP and the CLI (S10)"),

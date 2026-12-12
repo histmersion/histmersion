@@ -5,16 +5,19 @@ import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id as EntityId
+import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
 import util.identity.{Record, Referable as IdentityReferable, Reference}
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 
+import scala.annotation.tailrec
 import scala.math.hypot
 
 final case class Event(
@@ -43,9 +46,6 @@ final case class Event(
 )
 
 object Event:
-  private[catalogue] def jsonString(raw: String): String =
-    "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-
   type RawYear = RawYear.T
   object RawYear extends Newtype[Long, Pure]:
     private[catalogue] def lifted(raw: Long): RawYear = carry(raw)
@@ -139,11 +139,19 @@ object Event:
   object Catalogue extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Catalogue = carry(raw)
     private[catalogue] def rawOf(value: Catalogue): String = unwrap(value)
+    val Wikidata: Catalogue = carry("wikidata")
+
+  final case class Renamed(from: Id, to: Id)
 
   type Wikidata = Wikidata.T
   object Wikidata extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Wikidata = carry(raw)
     private[catalogue] def rawOf(value: Wikidata): String = unwrap(value)
+
+    def checked(value: Wikidata): Either[Problems, Wikidata] =
+      val trimmed = unwrap(value).trim
+      if trimmed.matches("Q[1-9][0-9]*") then Right(carry(trimmed))
+      else Left(NonEmptyVector.one(Problem.MalformedWikidata(Malformed.lifted(trimmed))))
 
   type Geometry = Geometry.T
   object Geometry extends Newtype[String, Pure]:
@@ -153,13 +161,37 @@ object Event:
     trait Codec:
       def parse(document: Geometry): Either[Problems, Shape]
       def outline(document: Geometry, tolerance: EventService.GeoTolerance): Either[Problems, Geo.Outline]
+      def point(at: Place.Point): Geometry
+
+    def same(one: Geometry, other: Geometry, codec: Codec): Either[Problems, Boolean] =
+      for
+        first <- codec.parse(one)
+        second <- codec.parse(other)
+      yield first == second
+
+    def stated(
+        geometry: Option[Geometry],
+        lat: Option[Place.Lat],
+        lon: Option[Place.Lon],
+        codec: Codec
+    ): Either[Problems, Option[Geometry]] =
+      (geometry.filter(document => unwrap(document).trim.nonEmpty), lat, lon) match
+        case (Some(_), Some(_), _) | (Some(_), _, Some(_)) => Left(NonEmptyVector.one(Problem.GeometryAndPoint))
+        case (Some(document), None, None)                  => Right(Some(document))
+        case (None, Some(latitude), Some(longitude))       =>
+          val latOk = Place.Lat.rawOf(latitude) >= -90.0 && Place.Lat.rawOf(latitude) <= 90.0
+          val lonOk = Place.Lon.rawOf(longitude) >= -180.0 && Place.Lon.rawOf(longitude) <= 180.0
+          if latOk && lonOk then Right(Some(codec.point(Place.Point(latitude, longitude))))
+          else Left(NonEmptyVector.one(Place.Problem.PointOutOfRange(latitude, longitude)))
+        case (None, None, None)                            => Right(None)
+        case (None, Some(_), None) | (None, None, Some(_)) => Left(NonEmptyVector.one(Problem.PartialPoint))
 
     final case class Shape(
         kind: Shape.Kind,
         points: Vector[Place.Point] = Vector.empty,
         lines: Vector[Vector[Place.Point]] = Vector.empty,
         areas: Vector[Vector[Vector[Place.Point]]] = Vector.empty
-    ):
+    ) derives CanEqual:
       private def vertices: Vector[Place.Point] = points ++ lines.flatten ++ areas.flatten.flatten
 
       private[events] def hasOutline: Boolean = kind == Shape.Kind.Polygon || kind == Shape.Kind.MultiPolygon
@@ -297,56 +329,97 @@ object Event:
       datings: Vector[Event.Dating],
       edges: Vector[Event.Edge],
       participants: Vector[Event.Participant]
-  )
+  ):
+    def stated: Vector[Correction.Value] =
+      Vector(
+        Correction.Value.Label(label),
+        Correction.Value.Kind(EventTaxonomy.canonical(kind)),
+        Correction.Value.TimeSpan(timeSpan),
+        Correction.Value.Historicity(historicity),
+        Correction.Value.Description(description),
+        Correction.Value.Geometry(geometry)
+      )
+
+    def lastOfEach: Put =
+      this
+        .modify(_.datings)
+        .setTo(Event.lastOfEach(datings)(_.citekey))
+        .modify(_.edges)
+        .setTo(Event.lastOfEach(edges)(edge => (edge.srcId, edge.dstId, edge.kind)))
+        .modify(_.participants)
+        .setTo(Event.lastOfEach(participants)(participant => (participant.actor, participant.role)))
+
+    def references: Vector[Link] = Event.referencesOf(placeId, parentId, edges)
 
   final case class Patch(
       label: Option[Event.Label],
       kind: Option[Event.Kind],
       timeSpan: Option[Event.TimeSpan],
       historicity: Option[Event.Historicity],
-      geometry: Option[Event.Geometry],
+      geometry: Option[Patch.Change[Event.Geometry]],
       placeId: Option[Place.Id],
       parentId: Option[Event.Id],
-      description: Option[Event.Description],
+      description: Option[Patch.Change[Event.Description]],
       citekey: Option[Event.Citekey],
-      scale: Option[Event.Scale],
-      wikidata: Option[Event.Wikidata],
+      scale: Option[Patch.Change[Event.Scale]],
+      wikidata: Option[Patch.Change[Event.Wikidata]],
       datings: Option[Vector[Event.Dating]],
       edges: Option[Vector[Event.Edge]],
       participants: Option[Vector[Event.Participant]]
   ):
-    def fields: Vector[(Event.Correction.Field, Event.Correction.Value)] =
+    def stated: Vector[Correction.Value] =
       Vector(
-        label.map(v => "label" -> Event.jsonString(Event.Label.rawOf(v))),
-        kind.map(v => "kind" -> Event.jsonString(Event.Kind.rawOf(v))),
-        description.map(v => "description" -> Event.jsonString(Event.Description.rawOf(v))),
-        citekey.map(v => "citekey" -> Event.jsonString(Event.Citekey.rawOf(v))),
-        timeSpan.map(ts =>
-          "timeSpan" ->
-            (s"""{"notBefore":${ts.notBefore.map(_.rawValue.toString).getOrElse("null")},""" +
-              s""""beginBy":${ts.beginBy.map(_.rawValue.toString).getOrElse("null")},""" +
-              s""""endFrom":${ts.endFrom.map(_.rawValue.toString).getOrElse("null")},""" +
-              s""""notAfter":${ts.notAfter.map(_.rawValue.toString).getOrElse("null")}}""")
-        ),
-        historicity.map(v => "historicity" -> Event.jsonString(Event.Historicity.rawOf(v))),
-        placeId.map(v => "placeId" -> Event.jsonString(Place.Id.rawOf(v))),
-        parentId.map(v => "parentId" -> Event.jsonString(Event.Id.rawOf(v))),
-        scale.map(v => "scale" -> Event.jsonString(Event.Scale.rawOf(v))),
-        wikidata.map(v => "wikidata" -> Event.jsonString(Event.Wikidata.rawOf(v)))
-      ).collect { case Some(pair) => (Event.Correction.Field.lifted(pair._1), Event.Correction.Value.lifted(pair._2)) }
+        label.map(Correction.Value.Label(_)),
+        kind.map(value => Correction.Value.Kind(EventTaxonomy.canonical(value))),
+        timeSpan.map(Correction.Value.TimeSpan(_)),
+        historicity.map(Correction.Value.Historicity(_)),
+        description.map(change => Correction.Value.Description(Patch.Change.kept(change))),
+        geometry.map(change => Correction.Value.Geometry(Patch.Change.kept(change)))
+      ).flatten
+
+    def duplicates: Vector[Problem] =
+      datings.toVector.flatMap(rows => Event.repeated(rows)(_.citekey).map(Problem.DuplicateDating(_))) ++
+        edges.toVector.flatMap(rows =>
+          Event
+            .repeated(rows)(edge => (edge.srcId, edge.dstId, edge.kind))
+            .map((src, dst, kind) => Problem.DuplicateEdge(src, dst, kind))
+        ) ++
+        participants.toVector.flatMap(rows =>
+          Event
+            .repeated(rows)(participant => (participant.actor, participant.role))
+            .map((actor, role) => Problem.DuplicateParticipant(actor, role))
+        )
+
+    def references: Vector[Link] = Event.referencesOf(placeId, parentId, edges.getOrElse(Vector.empty))
 
   object Patch:
-    def fieldsOfPut(in: Event.Put): Vector[(Event.Correction.Field, Event.Correction.Value)] =
-      Vector(
-        "label" -> Event.jsonString(Event.Label.rawOf(in.label)),
-        "kind" -> Event.jsonString(Event.Kind.rawOf(in.kind)),
-        "description" -> in.description.map(v => Event.jsonString(Event.Description.rawOf(v))).getOrElse("null"),
-        "citekey" -> in.citekey.map(v => Event.jsonString(Event.Citekey.rawOf(v))).getOrElse("null"),
-        "historicity" -> Event.jsonString(Event.Historicity.rawOf(in.historicity)),
-        "placeId" -> in.placeId.map(v => Event.jsonString(Place.Id.rawOf(v))).getOrElse("null"),
-        "parentId" -> in.parentId.map(v => Event.jsonString(Event.Id.rawOf(v))).getOrElse("null"),
-        "scale" -> in.scale.map(v => Event.jsonString(Event.Scale.rawOf(v))).getOrElse("null")
-      ).map((f, v) => (Event.Correction.Field.lifted(f), Event.Correction.Value.lifted(v)))
+    enum Change[+A]:
+      case Set(value: A)
+      case Clear
+
+    object Change:
+      def kept[A](change: Change[A]): Option[A] = change match
+        case Change.Set(value) => Some(value)
+        case Change.Clear      => None
+
+  enum Link derives CanEqual:
+    case ToPlace(id: Place.Id)
+    case ToEvent(id: Event.Id)
+
+  private def referencesOf(
+      placeId: Option[Place.Id],
+      parentId: Option[Event.Id],
+      edges: Vector[Edge]
+  ): Vector[Link] =
+    (placeId.map(Link.ToPlace(_)).toVector ++ parentId.map(Link.ToEvent(_)).toVector ++
+      edges.flatMap(edge => Vector(Link.ToEvent(edge.srcId), Link.ToEvent(edge.dstId)))).distinct
+
+  private def lastOfEach[A, K](rows: Vector[A])(key: A -> K): Vector[A] =
+    rows.reverse.distinctBy(key).reverse
+
+  private def repeated[A, K](rows: Vector[A])(key: A -> K): Vector[K] =
+    val keys = rows.map(key)
+    keys.diff(keys.distinct).distinct
 
   final case class Page(total: Page.Total, events: Vector[Event], offset: Page.Offset, next: Option[Page.Offset])
 
@@ -611,16 +684,16 @@ object Event:
       id: Correction.Id,
       targetKind: Correction.TargetKind,
       targetId: Correction.TargetId,
-      field: Correction.Field,
       value: Correction.Value,
-      upstream: Option[Correction.Upstream],
-      upstreamValue: Correction.UpstreamValue,
-      upstreamNow: Option[Correction.UpstreamNow],
+      upstream: Option[Event.Catalogue],
+      upstreamValue: Correction.Value,
+      upstreamNow: Option[Correction.Value],
       status: Correction.Status,
       label: Option[Correction.Label],
       createdAt: Correction.CreatedAt,
       checkedAt: Option[Correction.CheckedAt]
-  )
+  ):
+    def field: Correction.Field = value.field
 
   object Correction:
     type Id = Id.T
@@ -638,67 +711,207 @@ object Event:
     object TargetId extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): TargetId = carry(raw)
       private[catalogue] def rawOf(value: TargetId): String = unwrap(value)
+      def of(id: Event.Id): TargetId = carry(Event.Id.rawOf(id))
 
-    type Field = Field.T
-    object Field extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Field = carry(raw)
-      private[catalogue] def rawOf(value: Field): String = unwrap(value)
+    enum Field(val wire: Field.Wire) derives CanEqual:
+      case Label extends Field(Field.Wire("label"))
+      case Kind extends Field(Field.Wire("kind"))
+      case TimeSpan extends Field(Field.Wire("timeSpan"))
+      case Historicity extends Field(Field.Wire("historicity"))
+      case Description extends Field(Field.Wire("description"))
+      case Geometry extends Field(Field.Wire("geometry"))
 
-    type Value = Value.T
-    object Value extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Value = carry(raw)
-      private[catalogue] def rawOf(value: Value): String = unwrap(value)
+    object Field:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]
 
-    type Upstream = Upstream.T
-    object Upstream extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Upstream = carry(raw)
-      private[catalogue] def rawOf(value: Upstream): String = unwrap(value)
+      def parse(wire: Wire): Option[Field] = values.find(_.wire == wire)
 
-    type UpstreamValue = UpstreamValue.T
-    object UpstreamValue extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): UpstreamValue = carry(raw)
-      private[catalogue] def rawOf(value: UpstreamValue): String = unwrap(value)
+    enum Value derives CanEqual:
+      case Label(value: Event.Label)
+      case Kind(value: Event.Kind)
+      case TimeSpan(value: Event.TimeSpan)
+      case Historicity(value: Event.Historicity)
+      case Description(value: Option[Event.Description])
+      case Geometry(value: Option[Event.Geometry])
 
-    type UpstreamNow = UpstreamNow.T
-    object UpstreamNow extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): UpstreamNow = carry(raw)
-      private[catalogue] def rawOf(value: UpstreamNow): String = unwrap(value)
+      def field: Field = this match
+        case Value.Label(_)       => Field.Label
+        case Value.Kind(_)        => Field.Kind
+        case Value.TimeSpan(_)    => Field.TimeSpan
+        case Value.Historicity(_) => Field.Historicity
+        case Value.Description(_) => Field.Description
+        case Value.Geometry(_)    => Field.Geometry
 
-    enum Status derives CanEqual:
-      case Active, Agreed, Conflict
+    object Value:
+      def upstreamOf(record: CatalogueRecord, codec: Event.Geometry.Codec): Vector[Value] =
+        Vector(
+          Label(record.label),
+          Kind(EventTaxonomy.canonical(record.kind)),
+          TimeSpan(record.timeSpan),
+          Historicity(record.historicity),
+          Description(record.description),
+          Geometry(record.point.map(codec.point))
+        )
+
+      def same(one: Value, other: Value, codec: Event.Geometry.Codec): Either[Problems, Boolean] =
+        (one, other) match
+          case (Geometry(Some(first)), Geometry(Some(second))) =>
+            Event.Geometry.same(one = first, other = second, codec = codec)
+          case _ => Right(one == other)
+
+    enum Status(val wire: Status.Wire) derives CanEqual:
+      case Active extends Status(Status.Wire("active"))
+      case Agreed extends Status(Status.Wire("agreed"))
+      case Conflict extends Status(Status.Wire("conflict"))
 
     object Status:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]
+
       type Raw = Raw.T
       object Raw extends Newtype[String, Pure]:
         private[catalogue] def lifted(raw: String): Raw = carry(raw)
         private[catalogue] def rawOf(value: Raw): String = unwrap(value)
 
       def parse(raw: Raw): Option[Status] =
-        Raw.rawOf(raw).trim.toLowerCase(Locale.ROOT) match
-          case "active"   => Some(Status.Active)
-          case "agreed"   => Some(Status.Agreed)
-          case "conflict" => Some(Status.Conflict)
-          case _          => None
+        val asked = Raw.rawOf(raw).trim.toLowerCase(Locale.ROOT)
+        values.find(status => Raw.lift.carried(status.wire) == Raw.lifted(asked))
 
-      def known: Vector[Raw] = Vector(Raw.lifted("active"), Raw.lifted("agreed"), Raw.lifted("conflict"))
+      def ofWire(wire: Wire): Option[Status] = values.find(_.wire == wire)
+
+      def known: Vector[Raw] = values.toVector.map(status => Raw.lift.carried(status.wire))
+
+      def applied: Vector[Status] = Vector(Active, Conflict)
 
     enum Outcome derives CanEqual:
       case Keep, Retire, Conflict
 
     def reconcile(
-        value: Event.Correction.Value,
-        upstreamThen: Event.Correction.UpstreamValue,
-        upstreamNow: Event.Correction.UpstreamValue
-    ): Outcome =
-      if Event.Correction.UpstreamValue.rawOf(upstreamNow) == Event.Correction.Value.rawOf(value) then Outcome.Retire
-      else if Event.Correction.UpstreamValue.rawOf(upstreamNow) == Event.Correction.UpstreamValue.rawOf(upstreamThen)
-      then Outcome.Keep
-      else Outcome.Conflict
+        value: Value,
+        upstreamThen: Value,
+        upstreamNow: Value,
+        codec: Event.Geometry.Codec
+    ): Either[Problems, Outcome] =
+      Value.same(one = upstreamNow, other = value, codec = codec).flatMap { agrees =>
+        if agrees then Right(Outcome.Retire)
+        else
+          Value
+            .same(one = upstreamNow, other = upstreamThen, codec = codec)
+            .map(unchanged => if unchanged then Outcome.Keep else Outcome.Conflict)
+      }
 
     def statusOf(outcome: Outcome): Status = outcome match
       case Outcome.Keep     => Status.Active
       case Outcome.Retire   => Status.Agreed
       case Outcome.Conflict => Status.Conflict
+
+    final case class Reconciled(correction: Correction, outcome: Outcome)
+
+    final case class Applied(reconciled: Vector[Reconciled], kept: Vector[Value]):
+      def counts: Counts = Counts.of(reconciled.map(_.outcome))
+
+    def applied(
+        corrections: Vector[Correction],
+        upstream: Vector[Value],
+        checkedAt: CheckedAt,
+        codec: Event.Geometry.Codec
+    ): Either[Problems, Applied] =
+      @tailrec
+      def loop(rest: List[Correction], done: Vector[Reconciled]): Either[Problems, Vector[Reconciled]] =
+        rest match
+          case Nil                                                               => Right(done)
+          case correction :: tail if !Status.applied.contains(correction.status) => loop(tail, done)
+          case correction :: tail                                                =>
+            upstream.find(_.field == correction.field) match
+              case None      => loop(tail, done)
+              case Some(now) =>
+                reconcile(
+                  value = correction.value,
+                  upstreamThen = correction.upstreamValue,
+                  upstreamNow = now,
+                  codec = codec
+                ) match
+                  case Left(problems) => Left(problems)
+                  case Right(outcome) =>
+                    val checked = correction
+                      .modify(_.status)
+                      .setTo(statusOf(outcome))
+                      .modify(_.upstreamNow)
+                      .setTo(Some(now))
+                      .modify(_.checkedAt)
+                      .setTo(Some(checkedAt))
+                    loop(tail, done :+ Reconciled(checked, outcome))
+      loop(corrections.toList, Vector.empty).map { reconciled =>
+        Applied(
+          reconciled,
+          reconciled.collect { case Reconciled(correction, outcome) if outcome != Outcome.Retire => correction.value }
+        )
+      }
+
+    enum Write derives CanEqual:
+      case Drop(field: Field)
+      case Upsert(value: Value, upstreamValue: Value)
+
+    def written(
+        stated: Vector[Value],
+        upstream: Vector[Value],
+        codec: Event.Geometry.Codec
+    ): Either[Problems, Vector[Write]] =
+      @tailrec
+      def loop(rest: List[Value], done: Vector[Write]): Either[Problems, Vector[Write]] =
+        rest match
+          case Nil           => Right(done)
+          case value :: tail =>
+            upstream.find(_.field == value.field) match
+              case None             => loop(tail, done)
+              case Some(catalogued) =>
+                Value.same(one = value, other = catalogued, codec = codec) match
+                  case Left(problems) => Left(problems)
+                  case Right(agrees)  =>
+                    val write =
+                      if agrees then Write.Drop(value.field)
+                      else Write.Upsert(value = value, upstreamValue = catalogued)
+                    loop(tail, done :+ write)
+      loop(stated.toList, Vector.empty)
+
+    final case class Counts(kept: Counts.Kept, retired: Counts.Retired, conflicts: Counts.Conflicts):
+      def plus(other: Counts): Counts =
+        Counts(
+          Counts.Kept.counted(Counts.Kept.rawOf(kept) + Counts.Kept.rawOf(other.kept)),
+          Counts.Retired.counted(Counts.Retired.rawOf(retired) + Counts.Retired.rawOf(other.retired)),
+          Counts.Conflicts.counted(Counts.Conflicts.rawOf(conflicts) + Counts.Conflicts.rawOf(other.conflicts))
+        )
+
+    object Counts:
+      type Kept = Kept.T
+      object Kept extends Newtype[Int, Pure]:
+        private[catalogue] def counted(raw: Int): Kept = carry(raw)
+        private[catalogue] def rawOf(value: Kept): Int = unwrap(value)
+
+      type Retired = Retired.T
+      object Retired extends Newtype[Int, Pure]:
+        private[catalogue] def counted(raw: Int): Retired = carry(raw)
+        private[catalogue] def rawOf(value: Retired): Int = unwrap(value)
+
+      type Conflicts = Conflicts.T
+      object Conflicts extends Newtype[Int, Pure]:
+        private[catalogue] def counted(raw: Int): Conflicts = carry(raw)
+        private[catalogue] def rawOf(value: Conflicts): Int = unwrap(value)
+
+      def none: Counts = Counts(Kept.counted(0), Retired.counted(0), Conflicts.counted(0))
+
+      def of(outcomes: Vector[Outcome]): Counts =
+        Counts(
+          Kept.counted(outcomes.count(_ == Outcome.Keep)),
+          Retired.counted(outcomes.count(_ == Outcome.Retire)),
+          Conflicts.counted(outcomes.count(_ == Outcome.Conflict))
+        )
+
+    def conflictOrder(corrections: Vector[Correction]): Vector[Correction] =
+      corrections
+        .filter(_.status == Status.Conflict)
+        .sortBy(correction => (correction.targetId, correction.field.wire))
 
     type Label = Label.T
     object Label extends Newtype[String, Pure]:
@@ -724,7 +937,7 @@ object Event:
         private[catalogue] def rawOf(value: Total): Int = unwrap(value)
 
   final case class CatalogueRecord(
-      provider: CatalogueRecord.Provider,
+      provider: Event.Catalogue,
       providerId: CatalogueRecord.ProviderId,
       url: Option[CatalogueRecord.Url],
       label: Event.Label,
@@ -743,14 +956,31 @@ object Event:
       names: Vector[Event.Names],
       wikidata: Option[Event.Wikidata],
       group: Option[CatalogueRecord.Group],
-      raw: CatalogueRecord.Raw
-  )
+      raw: Option[CatalogueRecord.Raw]
+  ):
+    def key: CatalogueRecord.Key = CatalogueRecord.Key(provider, providerId)
+
+    def point: Option[Place.Point] = lat.zip(lon).map((latitude, longitude) => Place.Point(latitude, longitude))
+
+    def eventId: Event.Id = CatalogueRecord.eventIdOf(key)
 
   object CatalogueRecord:
-    type Provider = Provider.T
-    object Provider extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Provider = carry(raw)
-      private[catalogue] def rawOf(value: Provider): String = unwrap(value)
+    final case class Key(provider: Event.Catalogue, providerId: ProviderId) derives CanEqual
+
+    object Key:
+      given Ordering[Key] = Ordering.by(key => (key.provider, key.providerId))
+
+    def eventIdOf(key: Key): Event.Id =
+      Event.Id.lifted(
+        (Event.Catalogue.rawOf(key.provider) + "_" + ProviderId.rawOf(key.providerId))
+          .toLowerCase(Locale.ROOT)
+          .replaceAll("[^a-z0-9]+", "_")
+          .stripSuffix("_")
+      )
+
+    def owner(eventId: Event.Id, catalogue: Event.Catalogue, keys: Vector[Key]): Option[Key] =
+      val own = keys.filter(_.provider == catalogue).distinct.sortBy(_.providerId)
+      own.find(key => eventIdOf(key) == eventId).orElse(own.headOption)
 
     type ProviderId = ProviderId.T
     object ProviderId extends Newtype[String, Pure]:
@@ -1130,24 +1360,51 @@ object Event:
     case UnknownScale(raw: Malformed, known: Vector[Malformed])
     case AlreadyExists(id: Id)
     case Aliased(id: Id, current: Id)
+    case UnknownPlace(id: Place.Id)
+    case UnknownEvent(id: Id)
+    case DuplicateDating(citekey: Citekey)
+    case DuplicateEdge(src: Id, dst: Id, kind: Edge.Kind)
+    case DuplicateParticipant(actor: Participant.Actor, role: Participant.Role)
+    case MalformedWikidata(raw: Malformed)
+    case PartialPoint
+    case GeometryAndPoint
+    case MalformedArea(raw: Malformed)
+    case UnknownCatalogue(id: Catalogue, known: Vector[Catalogue])
+    case CatalogueUnavailable(id: Catalogue)
 
     def outcome: Outcome = this match
-      case Missing(_)          => Outcome.NotFound
-      case UnknownStatus(_, _) => Outcome.Usage
-      case MalformedYear(_)    => Outcome.Usage
-      case MalformedGeometry   => Outcome.Usage
-      case UnknownScale(_, _)  => Outcome.Usage
-      case AlreadyExists(_)    => Outcome.Conflict
-      case Aliased(_, _)       => Outcome.Conflict
+      case Missing(_)                 => Outcome.NotFound
+      case UnknownStatus(_, _)        => Outcome.Usage
+      case MalformedYear(_)           => Outcome.Usage
+      case MalformedGeometry          => Outcome.Usage
+      case UnknownScale(_, _)         => Outcome.Usage
+      case AlreadyExists(_)           => Outcome.Conflict
+      case Aliased(_, _)              => Outcome.Conflict
+      case UnknownPlace(_)            => Outcome.Usage
+      case UnknownEvent(_)            => Outcome.Usage
+      case DuplicateDating(_)         => Outcome.Usage
+      case DuplicateEdge(_, _, _)     => Outcome.Usage
+      case DuplicateParticipant(_, _) => Outcome.Usage
+      case MalformedWikidata(_)       => Outcome.Usage
+      case PartialPoint               => Outcome.Usage
+      case GeometryAndPoint           => Outcome.Usage
+      case MalformedArea(_)           => Outcome.Usage
+      case UnknownCatalogue(_, _)     => Outcome.NotFound
+      case CatalogueUnavailable(_)    => Outcome.Unavailable
 
-  final class Referable(events: EventService) extends IdentityReferable.Owner:
+  final class Referable(events: EventService, reading: Referable.Reading) extends IdentityReferable.Owner:
     def kind: Reference.Kind = Reference.Kind.Event
 
     def known(
         keys: Set[Reference.Key],
         uids: Set[EntityId[Record]]
     ): Either[Problems, IdentityReferable.Known] =
-      val ids: Set[Event.Id] = keys.flatMap(key => Event.Id.lift.parsed(key).toOption)
+      reading.lent(knownWith(keys))
+
+    private def knownWith(keys: Set[Reference.Key])(using
+        Granted.CatalogueRead
+    ): Either[Problems, IdentityReferable.Known] =
+      val ids: Set[Event.Id] = keys.map(key => Event.Id.lift.carried(key))
       for
         labels <- events.knownLabels(ids)
         aliases <- events.aliasMap
@@ -1158,7 +1415,10 @@ object Event:
             title = Reference.Label.lift.carried(label)
           )
         ),
-        aliases = aliases.map((alias, current) =>
-          Reference.Key.lift.carried(Event.Id.lifted(alias)) -> Reference.Key.lift.carried(current)
-        )
+        aliases =
+          aliases.map((alias, current) => Reference.Key.lift.carried(alias) -> Reference.Key.lift.carried(current))
       )
+
+  object Referable:
+    trait Reading:
+      def lent[A](work: Granted.CatalogueRead ?-> Either[Problems, A]): Either[Problems, A]

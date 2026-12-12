@@ -533,6 +533,8 @@ object Event:
       timeSpan: Option[TimeSpan],
       historicity: Option[Historicity],
       geometry: Option[Geometry],
+      lat: Option[Lat],
+      lon: Option[Lon],
       placeId: Option[Place.Id],
       parentId: Option[Id],
       description: Option[Description],

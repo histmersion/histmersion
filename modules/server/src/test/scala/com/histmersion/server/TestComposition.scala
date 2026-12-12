@@ -13,7 +13,7 @@ import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher}
 import domain.catalogue.evidence.passages.Passage
-import domain.catalogue.events.{EventImportService, EventsControllers, EventService, GeometryCodec}
+import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -27,6 +27,7 @@ import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.kernel.entity.Id
+import domain.kernel.principal.Principal
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
@@ -62,6 +63,7 @@ import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, 
 import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
 import kernel.Secret
+import operations.grant.{Authorizer, Grant}
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
 import server.views.{ArticleMentioning, ArticleTitles}
@@ -187,7 +189,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventImports: EventImportService = TestComposition.eventImports(catalogue),
+      eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     memory(
@@ -207,7 +209,7 @@ final case class TestComposition(
       eventsLimits = eventsLimits,
       attestations = attestations,
       eventLinks = eventLinks,
-      eventImports = eventImports,
+      eventJobs = eventJobs,
       sourcesOverride = sourcesOverride
     )
 
@@ -233,7 +235,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventImports: EventImportService = TestComposition.eventImports(catalogue),
+      eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     val originals =
@@ -292,7 +294,7 @@ final case class TestComposition(
       eventsLimits = eventsLimits,
       attestations = attestations,
       eventLinks = eventLinks,
-      eventImports = eventImports
+      eventJobs = eventJobs
     )
 
   def serving(
@@ -331,7 +333,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventImports: EventImportService = TestComposition.eventImports(catalogue)
+      eventJobs: EventJobs = TestComposition.eventJobs(catalogue)
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -359,7 +361,13 @@ final case class TestComposition(
     )
     val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
     val owners = PersonalOwners
-      .of(sources, articles, events, RecordService.InMemory(AtomicReference(Record.Fates.none)))
+      .of(
+        sources,
+        articles,
+        events,
+        TestComposition.eventReading,
+        RecordService.InMemory(AtomicReference(Record.Fates.none))
+      )
       .fold(problems => throw AssertionError(problems.toString), identity)
     val worklist = acquireItems.getOrElse(
       WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
@@ -445,7 +453,7 @@ final case class TestComposition(
       eventsLimits = eventsLimits,
       attestations = attestations,
       eventLinks = eventLinks,
-      eventImports = eventImports,
+      eventJobs = eventJobs,
       gazetteer = gazetteer,
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
@@ -621,6 +629,7 @@ object TestComposition:
         leadsKm = EventService.Tolerance.Km(300.0),
         leadsYears = EventService.Tolerance.Years(100L)
       ),
+      clock = clock,
       catalogues = Composition.catalogueInfos(bundledEvents)
     )
 
@@ -660,16 +669,37 @@ object TestComposition:
     EventLinkService.InMemory(
       state,
       GeometryCodec(),
-      proximity,
       settings = Live.fixed(linkSettings)
     )
 
-  def eventImports(state: AtomicReference[CatalogueState]): EventImportService =
-    EventImportService.InMemory(
-      state,
-      EventImportService.CatalogueReader.none,
-      Composition.catalogueInfos(bundledEvents),
+  def eventJobs(state: AtomicReference[CatalogueState]): EventJobs =
+    eventJobs(
+      EventImportService.InMemory(
+        state = state,
+        geometry = GeometryCodec(),
+        clock = clock,
+        catalogues = Composition.catalogueInfos(bundledEvents)
+      ),
       eventLinks(state)
+    )
+
+  def eventJobs(store: EventImportService, links: EventLinkService): EventJobs =
+    EventJobs(
+      store = store,
+      catalogues = EventJobs.Catalogues.unregistered,
+      links = links,
+      settings = Live.fixed(
+        EventComponents.jobSettings(bundledEvents).fold(problems => throw AssertionError(problems.toString), identity)
+      ),
+      clock = clock
+    )
+
+  def eventReading: Event.Referable.Reading =
+    EventReading(
+      Authorizer(
+        new Authorizer.Policy:
+          def permits(principal: Principal): Set[Grant.Name] = Set(Grant.CatalogueRead.name)
+      )
     )
 
   def eventsLimits: EventsControllers.Limits =

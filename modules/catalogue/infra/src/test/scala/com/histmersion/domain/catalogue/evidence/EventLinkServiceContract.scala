@@ -5,6 +5,9 @@ import domain.catalogue.events.Event
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+
+import hearth.kindlings.optics.syntax.*
 
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
@@ -12,6 +15,7 @@ import munit.FunSuite
 abstract class EventLinkServiceContract extends FunSuite:
   protected def withSeeded[A](use: EventLinkService => A): A
   protected def withAttesting[A](use: EventLinkService => A): A
+  protected def withFiltered[A](use: EventLinkService => A): A
   protected def withLiveSettings[A](
       use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
   ): A
@@ -148,7 +152,7 @@ abstract class EventLinkServiceContract extends FunSuite:
         case Right(_)       => fail("expected Missing")
       links.apply(
         missing,
-        EventLinkService.Apply(EventLinkService.Recompute.lifted(false), Vector.empty, Vector.empty)
+        EventLinkService.Apply(EventLinkService.Recompute.Reuse, confirm = Vector.empty, reject = Vector.empty)
       ) match
         case Left(problems) => assertEquals(problems.head, Event.Problem.Missing(missing))
         case Right(_)       => fail("expected Missing")
@@ -198,15 +202,16 @@ abstract class EventLinkServiceContract extends FunSuite:
       )
     }
 
-  protected def passageOf: Event.Candidate.Passage = Event.Candidate.Passage(
-    name = Event.Candidate.Passage.Name("Eruption"),
-    quote = Event.Candidate.Passage.Quote("eruption"),
-    start = Event.Candidate.Passage.Start(7L),
-    end = Event.Candidate.Passage.End(15L),
-    context = Event.Candidate.Passage.Context("Sample eruption nearby.")
-  )
+  private def apply(
+      links: EventLinkService,
+      id: Event.Id,
+      confirm: Vector[Event.Citekey],
+      reject: Vector[Event.Citekey]
+  )(using Granted.CatalogueRead, Granted.CatalogueWrite): Either[Problems, EventLinkService.Result] =
+    given Creator = web
+    links.apply(id, EventLinkService.Apply(EventLinkService.Recompute.Reuse, confirm = confirm, reject = reject))
 
-  test("apply confirms a passage-bearing candidate into an attestation, refuses an already attested one and rejects"):
+  test("confirm reads the source's text now, attests the passage naming the event and confirms the candidate"):
     withAttesting { links =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
@@ -217,94 +222,103 @@ abstract class EventLinkServiceContract extends FunSuite:
         .save(
           EvidenceSamples.zzWar.id,
           Vector(
-            candidate(EvidenceSamples.zzWar.id, ck, 0.9, Event.Candidate.Status.Proposed)
-              .copy(passages = Vector(passageOf)),
+            candidate(EvidenceSamples.zzWar.id, ck, 0.9, Event.Candidate.Status.Proposed),
             candidate(EvidenceSamples.zzWar.id, other, 0.5, Event.Candidate.Status.Proposed)
           )
         )
         .getOrElse(fail("save"))
-      val applied = links
-        .apply(
-          EvidenceSamples.zzWar.id,
-          EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(false),
-            confirm = Vector(ck),
-            reject = Vector(other)
-          )
-        )
+      val applied = apply(
+        links,
+        EvidenceSamples.zzWar.id,
+        confirm = Vector(ck),
+        reject = Vector(other, Event.Citekey("zznever"))
+      )
         .getOrElse(fail("apply"))
       assertEquals(
         applied.attested.map(a =>
           (
             Event.Citekey.rawOf(a.citekey),
             Attestation.TargetId.rawOf(a.targetId),
-            a.quote.map(Attestation.Quote.rawOf)
+            a.quote.map(Attestation.Quote.rawOf),
+            a.charStart.map(Attestation.CharStart.rawOf),
+            a.charEnd.map(Attestation.CharEnd.rawOf)
           )
         ),
-        Vector(("zzhill1990_battle", "zz_war", Some("eruption")))
+        Vector(("zzhill1990_battle", "zz_war", Some("The Zzmarch war"), Some(25), Some(40)))
       )
-      assertEquals(applied.refused, Vector.empty[EventLinkService.Result.Refused])
-      assertEquals(applied.rejected.map(Event.Citekey.rawOf), Vector("zzvolc2004_ash"))
+      assertEquals(applied.refused, Vector.empty[EventLinkService.Refusal])
+      assertEquals(applied.rejected, Vector(other))
       assertEquals(
-        applied.links.candidates.map(c => (Event.Citekey.rawOf(c.citekey), c.status)),
-        Vector(("zzhill1990_battle", Event.Candidate.Status.Confirmed))
+        applied.links.candidates.map(c => (c.citekey, c.status)),
+        Vector((ck, Event.Candidate.Status.Confirmed))
       )
-      val again = links
-        .apply(
-          EvidenceSamples.zzWar.id,
-          EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(false),
-            confirm = Vector(ck),
-            reject = Vector.empty
-          )
+      assertEquals(
+        apply(links, EvidenceSamples.zzWar.id, confirm = Vector(ck), reject = Vector.empty).map(_.refused),
+        Right(Vector(EventLinkService.Refusal.AlreadyAttests(ck)))
+      )
+    }
+
+  test("confirm without a candidate adds one confirmed by hand; unknown sources and silent texts are refused"):
+    withAttesting { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val ck = Event.Citekey.lifted("zzhill1990_battle")
+      val ash = Event.Citekey.lifted("zzvolc2004_ash")
+      val applied = apply(
+        links,
+        EvidenceSamples.zzWar.id,
+        confirm = Vector(Event.Citekey(" zzhill1990_battle "), ck, Event.Citekey("zznone2000"), ash),
+        reject = Vector.empty
+      ).getOrElse(fail("apply"))
+      assertEquals(applied.attested.map(_.citekey), Vector(ck))
+      assertEquals(
+        applied.refused,
+        Vector(
+          EventLinkService.Refusal.NoSuchSource(Event.Citekey("zznone2000")),
+          EventLinkService.Refusal.NoPassage(ash, Vector(Event.Candidate.Passage.Name("The Zzmarch war")))
         )
-        .getOrElse(fail("apply again"))
-      assertEquals(again.attested, Vector.empty[Attestation])
-      assertEquals(
-        again.refused.map(EventLinkService.Result.Refused.rawOf),
-        Vector("zzhill1990_battle: already attests it")
       )
-      val noPassage = links
-        .apply(
-          EvidenceSamples.zzWar.id,
-          EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(false),
-            confirm = Vector(other),
-            reject = Vector.empty
-          )
-        )
-        .getOrElse(fail("apply no passage"))
+      val byHand = applied.links.candidates.find(_.citekey == ck).getOrElse(fail("no candidate"))
+      assertEquals(byHand.status, Event.Candidate.Status.Confirmed)
+      assertEquals(byHand.reasons, Vector(Event.Candidate.Reason("confirmed by hand")))
       assertEquals(
-        noPassage.refused.map(EventLinkService.Result.Refused.rawOf),
-        Vector("zzvolc2004_ash: no passage names it")
+        apply(links, EvidenceSamples.zzBattle.id, confirm = Vector(Event.Citekey("zzold_ash")), reject = Vector.empty)
+          .map(_.refused),
+        Right(Vector(EventLinkService.Refusal.AlreadyAttests(ash)))
       )
-      val seeded = links
-        .apply(
-          EvidenceSamples.zzBattle.id,
-          EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(false),
-            confirm = Vector(other),
-            reject = Vector.empty
-          )
-        )
-        .getOrElse(fail("apply seeded"))
+    }
+
+  test("events to check follow the selection, the source filter and the catalogue-first order"):
+    withFiltered { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
       assertEquals(
-        seeded.refused.map(EventLinkService.Result.Refused.rawOf),
-        Vector("zzvolc2004_ash: already attests it")
+        links.eventsToCheck(EventLinkService.Selection.All, None, None, Event.Query()),
+        Right(Vector(EvidenceSamples.gvp.id, EvidenceSamples.zzBattle.id, EvidenceSamples.zzWar.id))
       )
-      val own = links
-        .apply(
-          EvidenceSamples.zzBattle.id,
-          EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(false),
-            confirm = Vector(ck),
-            reject = Vector.empty
-          )
-        )
-        .getOrElse(fail("apply own"))
       assertEquals(
-        own.refused.map(EventLinkService.Result.Refused.rawOf),
-        Vector("zzhill1990_battle: already attests it")
+        links.eventsToCheck(
+          EventLinkService.Selection.All,
+          None,
+          Some(EventLinkService.Limit(1)),
+          Event.Query()
+        ),
+        Right(Vector(EvidenceSamples.gvp.id))
+      )
+      val ash = Event.Query(filter = Event.Query.Filter(q = Some(Event.Query.Filter.Q("Ash"))))
+      assertEquals(
+        links.eventsToCheck(EventLinkService.Selection.All, None, None, ash),
+        Right(Vector(EvidenceSamples.zzBattle.id))
+      )
+      val _ = links.recompute(EvidenceSamples.gvp.id).getOrElse(fail("recompute"))
+      assertEquals(
+        links.eventsToCheck(EventLinkService.Selection.Due, None, None, Event.Query()),
+        Right(Vector(EvidenceSamples.zzBattle.id, EvidenceSamples.zzWar.id))
+      )
+      assertEquals(
+        links.eventsToCheck(EventLinkService.Selection.Due, Some(Event.Id("zz_ash")), None, Event.Query()),
+        Right(Vector(EvidenceSamples.gvp.id))
       )
     }
 
@@ -317,7 +331,7 @@ abstract class EventLinkServiceContract extends FunSuite:
         .apply(
           EvidenceSamples.zzBattle.id,
           EventLinkService.Apply(
-            recompute = EventLinkService.Recompute.lifted(true),
+            recompute = EventLinkService.Recompute.Recompute,
             confirm = Vector.empty,
             reject = Vector.empty
           )
@@ -328,7 +342,7 @@ abstract class EventLinkServiceContract extends FunSuite:
         Vector("zzvolc2004_ash")
       )
       assertEquals(applied.attested, Vector.empty[Attestation])
-      assertEquals(applied.refused, Vector.empty[EventLinkService.Result.Refused])
+      assertEquals(applied.refused, Vector.empty[EventLinkService.Refusal])
     }
 
   test(
@@ -427,7 +441,7 @@ abstract class EventLinkServiceContract extends FunSuite:
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Creator = web
       val strict =
-        settings.get().copy(weights = settings.get().weights.copy(minScore = EventMatcher.Weights.MinScore.lifted(5.0)))
+        settings.get().modify(_.weights.minScore).setTo(EventMatcher.Weights.MinScore.lifted(5.0))
       settings.set(strict)
       val first = links.links(EvidenceSamples.zzBattle.id).getOrElse(fail("links strict"))
       assertEquals(first.candidates, Vector.empty)

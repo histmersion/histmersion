@@ -92,6 +92,21 @@ final class GeometryCodec extends Event.Geometry.Codec:
         case _                     => None
     case _ => None
 
+  def point(at: Place.Point): Event.Geometry =
+    Event.Geometry.lifted(
+      writeToString(
+        Json.obj(
+          "type" -> Json.fromString("Point"),
+          "coordinates" -> Json.fromValues(
+            Vector(
+              Json.fromBigDecimal(BigDecimal(Place.Lon.rawOf(at.lon))),
+              Json.fromBigDecimal(BigDecimal(Place.Lat.rawOf(at.lat)))
+            )
+          )
+        )
+      )
+    )
+
   def parse(document: Event.Geometry): Either[Problems, Event.Geometry.Shape] =
     Try(readFromString[Json](Event.Geometry.rawOf(document))).toOption
       .flatMap(shape)

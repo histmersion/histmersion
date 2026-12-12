@@ -10,6 +10,7 @@ import api.catalogue.evidence.{
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.events.{Event, EventsControllers}
+import domain.catalogue.gazetteer.RawText
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -120,9 +121,9 @@ final class EvidenceControllers(
   ): Either[Problems, WireEventLinks.ApplyResult] =
     val (id, body) = input
     val request = EventLinkService.Apply(
-      recompute = body.recompute.fold(EventLinkService.Recompute.lifted(raw = false))(r =>
-        EventLinkService.Recompute.lift.carried(r)
-      ),
+      recompute =
+        if body.recompute.contains(WireEventLinks.Recompute(literal = true)) then EventLinkService.Recompute.Recompute
+        else EventLinkService.Recompute.Reuse,
       confirm = body.confirm.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck)),
       reject = body.reject.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck))
     )
@@ -132,7 +133,7 @@ final class EvidenceControllers(
         WireEventLinks.ApplyResult(
           links = wireLinks(result.links),
           attested = result.attested.map(wireOf),
-          refused = result.refused.map(r => WireEventLinks.Refused.lift.carried(r)),
+          refused = result.refused.map(refusalOf),
           rejected = result.rejected.map(ck => WireEvent.Citekey.lift.carried(ck))
         )
       )
@@ -218,6 +219,15 @@ final class EvidenceControllers(
       offset = WireAttestation.Page.Offset.lift.carried(page.offset),
       next = page.next.map(WireAttestation.Page.Offset.lift.carried(_))
     )
+
+  private def refusalOf(refusal: EventLinkService.Refusal): WireEventLinks.Refused =
+    val text = refusal match
+      case EventLinkService.Refusal.NoSuchSource(citekey)     => s"${Event.Citekey.rawOf(citekey)}: no such source"
+      case EventLinkService.Refusal.AlreadyAttests(citekey)   => s"${Event.Citekey.rawOf(citekey)}: already attests it"
+      case EventLinkService.Refusal.NoPassage(citekey, names) =>
+        s"${Event.Citekey.rawOf(citekey)}: no passage of its text names the event " +
+          s"(${names.map(Event.Candidate.Passage.Name.rawOf).mkString(", ")}) — not attested"
+    WireEventLinks.Refused.lift.carried(RawText.lifted(text))
 
   private def wireLinks(found: EventLinkService.Links): WireEventLinks =
     WireEventLinks(

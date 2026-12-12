@@ -17,10 +17,11 @@ object PersonalOwners:
       sources: SourceService,
       articles: ArticleService,
       events: EventService,
+      reading: Event.Referable.Reading,
       records: RecordService
   ): Either[Problems, PersonalOwners] =
     of(
-      Vector(Source.Referable(sources), ArticleReferable(articles), Event.Referable(events)),
+      Vector(Source.Referable(sources), ArticleReferable(articles), Event.Referable(events, reading)),
       Vector(Source.Readable(sources), ArticleReadable(articles)),
       records
     )

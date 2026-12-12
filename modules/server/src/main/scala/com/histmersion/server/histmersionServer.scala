@@ -25,6 +25,7 @@ import domain.catalogue.evidence.{
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{
   EventImportService,
+  EventJobs,
   EventService,
   GeometryCodec,
   PostgresEventImportRepository,
@@ -98,7 +99,7 @@ import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
-import operations.grant.Grant
+import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin}
 import server.views.{ArticleMentioning, ArticleTitles}
@@ -314,8 +315,10 @@ import scala.jdk.CollectionConverters.*
                   ),
                   PostgresEventSourceFilter(),
                   Vector.empty,
-                  GeometryCodec()
+                  GeometryCodec(),
+                  clock
                 ),
+                EventReading(Authorizer(ServerPolicy(roles))),
                 RecordService(opened.transactor, PostgresRecordRepository())
               )
               .map(owners => (schema, origin, owners, sources, articles))
@@ -345,7 +348,7 @@ import scala.jdk.CollectionConverters.*
                     candidateLimits <- Composition.candidateLimits(graph)
                     acquirePolicy <- Composition.acquirePolicy(graph)
                     fetchSettings <- Composition.fetchSettings(graph)
-                    eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor))
+                    eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor, clock))
                   yield (
                     listLimit,
                     noteLength,
@@ -595,7 +598,6 @@ import scala.jdk.CollectionConverters.*
                             )
                             val passageSource = PostgresPassageSource(PostgresSourceRepository(), clock)
                             val eventsSettings = eventComponents.current.settings
-                            val linksConf = eventsSettings.links
                             val linkSettings: Live[EventLinkService.Settings] = new Live[EventLinkService.Settings]:
                               def current: EventLinkService.Settings =
                                 val links = eventComponents.current.settings.links
@@ -617,19 +619,14 @@ import scala.jdk.CollectionConverters.*
                                   passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift
                                     .carried(eventComponents.current.paging.limits.time)
                                 )
-                            val evidenceEvents = PostgresEventRepository(
-                              catalogues = Composition.catalogueInfos(eventsSettings),
-                              linksKm = EventService.Tolerance.Km.lift.carried(linksConf.km),
-                              linksYears = EventService.Tolerance.Years.lift.carried(linksConf.years),
-                              nearFindingsLimit = EventService.Limit.lift.carried(linksConf.nearFindings),
-                              leadsKm = EventService.Tolerance.Km.lift.carried(eventsSettings.leads.km),
-                              leadsYears = EventService.Tolerance.Years.lift.carried(eventsSettings.leads.years)
-                            )
+                            val evidenceEvents = EventComponents.repository(eventsSettings)
                             val eventLinksService = EventLinkService(
-                              opened.transactor,
-                              PostgresEventLinkRepository(evidenceEvents),
-                              passageSource,
-                              linkSettings
+                              transactor = opened.transactor,
+                              repository = PostgresEventLinkRepository(evidenceEvents),
+                              sources = passageSource,
+                              settings = linkSettings,
+                              attestations = PostgresAttestationRepository(),
+                              filter = PostgresEventSourceFilter()
                             )
                             val composition = Composition(
                               openWork = domain.automation.subjects.OpenWorkService(
@@ -787,13 +784,19 @@ import scala.jdk.CollectionConverters.*
                               attestations =
                                 AttestationService(opened.transactor, PostgresAttestationRepository(), passageSource),
                               eventLinks = eventLinksService,
-                              eventImports = EventImportService(
-                                opened.transactor,
-                                PostgresEventImportRepository(evidenceEvents),
-                                EventImportService.CatalogueReader.none,
-                                Composition.catalogueInfos(eventsSettings),
-                                eventLinksService,
-                                PostgresEventSourceFilter()
+                              eventJobs = EventJobs(
+                                store = EventImportService(
+                                  transactor = opened.transactor,
+                                  repository = PostgresEventImportRepository(evidenceEvents),
+                                  geometry = GeometryCodec(),
+                                  clock = clock
+                                ),
+                                catalogues = EventJobs.Catalogues.unregistered,
+                                links = eventLinksService,
+                                settings = new Live[EventJobs.Settings]:
+                                  def current: EventJobs.Settings = eventComponents.current.jobs
+                                ,
+                                clock = clock
                               ),
                               liveEvents = Some(eventComponents),
                               noteLength = noteLength,
@@ -898,13 +901,10 @@ import scala.jdk.CollectionConverters.*
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(
                                       composition.authorizer
-                                        .lend(Grant.CatalogueRead, Principal.Local)(
-                                          composition.authorizer
-                                            .lend(Grant.CatalogueWrite, Principal.Local) {
-                                              composition.runner.drain()
-                                              composition.refinement.drain()
-                                            }
-                                        )
+                                        .lend(Grant.CatalogueWrite, Principal.Local) {
+                                          composition.runner.drain()
+                                          composition.refinement.drain()
+                                        }
                                         .left
                                         .foreach(problems =>
                                           Logger.root.error(s"a background job failed: ${problems.toString}")
@@ -926,6 +926,21 @@ import scala.jdk.CollectionConverters.*
                                         .left
                                         .foreach(problems =>
                                           Logger.root.warn(s"the acquisition recheck failed: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.CatalogueRead, Principal.Local)(
+                                          composition.authorizer
+                                            .lend(Grant.CatalogueWrite, Principal.Local)(
+                                              composition.eventsRunner.drain()
+                                            )
+                                            .flatMap(identity)
+                                        )
+                                        .flatMap(identity)
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.error(s"an events job failed: ${problems.toString}")
                                         )
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(

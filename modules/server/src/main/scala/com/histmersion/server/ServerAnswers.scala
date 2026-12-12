@@ -718,6 +718,76 @@ object ServerAnswers:
         WireProblem.Case("Aliased"),
         ServerAnswers.text(s"`${id.shown}` is an old id of `${current.shown}`")
       )
+    case Event.Problem.UnknownPlace(id) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("UnknownPlace"),
+        ServerAnswers.text(s"no place has this id `${id.shown}`")
+      )
+    case Event.Problem.UnknownEvent(id) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("UnknownEvent"),
+        ServerAnswers.text(s"no event has this id `${id.shown}` to refer to")
+      )
+    case Event.Problem.DuplicateDating(citekey) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("DuplicateDating"),
+        ServerAnswers.text(s"two datings by `${citekey.shown}`: an event has one dating per source")
+      )
+    case Event.Problem.DuplicateEdge(src, dst, kind) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("DuplicateEdge"),
+        ServerAnswers.text(s"the edge `${src.shown}` ${kind.shown} `${dst.shown}` is given twice")
+      )
+    case Event.Problem.DuplicateParticipant(actor, role) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("DuplicateParticipant"),
+        ServerAnswers.text(s"the participant ${actor.shown} as ${role.shown} is given twice")
+      )
+    case Event.Problem.MalformedWikidata(raw) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("MalformedWikidata"),
+        ServerAnswers.text(s"${raw.shown} is not a Wikidata item id (Q1234; \"\" clears it)")
+      )
+    case Event.Problem.PartialPoint =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("PartialPoint"),
+        ServerAnswers.text("lat and lon go together")
+      )
+    case Event.Problem.GeometryAndPoint =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("GeometryAndPoint"),
+        ServerAnswers.text("give the geometry or a point as lat/lon, not both")
+      )
+    case Event.Problem.MalformedArea(raw) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("MalformedArea"),
+        ServerAnswers.text(s"${raw.shown} is not a box: minLon,minLat,maxLon,maxLat")
+      )
+    case Event.Problem.UnknownCatalogue(id, known) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("UnknownCatalogue"),
+        ServerAnswers.text(
+          s"no event catalogue is called `${id.shown}` (one of: ${known.map(_.shown).mkString(", ")})"
+        )
+      )
+    case Event.Problem.CatalogueUnavailable(id) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("CatalogueUnavailable"),
+        ServerAnswers.text(
+          s"the event catalogue `${id.shown}` cannot be read: no catalogue plugin serves it in this build"
+        )
+      )
 
   private def catalogueAttestation(problem: Attestation.Problem): WireProblem = problem match
     case Attestation.Problem.Missing(id) =>

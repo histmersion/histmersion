@@ -5,7 +5,7 @@ import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperation
 import api.catalogue.events.Event as WireEvent
 import domain.catalogue.events.{Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
-import domain.catalogue.places.{CatalogueState, PlaceScopeService}
+import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import util.nonempty.NonEmptyVector
@@ -13,6 +13,7 @@ import util.runtime.Live
 
 import munit.FunSuite
 
+import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
 
 final class EvidenceControllersSuite extends FunSuite:
@@ -41,17 +42,18 @@ final class EvidenceControllersSuite extends FunSuite:
       def parse(document: Event.Geometry) = fail("no geometry in this suite")
       def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =
         fail("no geometry in this suite")
+      def point(at: Place.Point) = fail("no geometry in this suite")
     val events = EventsControllers(
-      events = EventService.InMemory(state, geometry, proximity),
+      events = EventService.InMemory(state, geometry, proximity, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
       placeScope = PlaceScopeService.InMemory(state),
-      limits = limits
+      limits = limits,
+      geometry = geometry
     )
     EvidenceControllers(
       attestations = AttestationService.InMemory(state),
       links = EventLinkService.InMemory(
         state,
         geometry,
-        proximity,
         settings = Live.fixed(
           EventLinkService.Settings(
             weights = EventMatcher.Weights(

@@ -176,26 +176,45 @@ final class EventReadSuite extends FunSuite:
       )
     ),
     corrections = Vector(
-      correction(Event.Correction.Id(1L), Event.Correction.Status.Active, "description"),
-      correction(Event.Correction.Id(2L), Event.Correction.Status.Agreed, "label"),
-      correction(Event.Correction.Id(3L), Event.Correction.Status.Conflict, "central")
+      correction(
+        Event.Correction.Id(1L),
+        Event.Correction.Status.Active,
+        Event.Correction.Value.Historicity(Event.Historicity("kept")),
+        Event.Correction.Value.Historicity(Event.Historicity("original"))
+      ),
+      correction(
+        Event.Correction.Id(2L),
+        Event.Correction.Status.Agreed,
+        Event.Correction.Value.Label(Event.Label("kept")),
+        Event.Correction.Value.Label(Event.Label("original"))
+      ),
+      correction(
+        Event.Correction.Id(3L),
+        Event.Correction.Status.Conflict,
+        Event.Correction.Value.Description(Some(Event.Description("kept"))),
+        Event.Correction.Value.Description(None)
+      )
     )
   )
 
-  private def correction(id: Event.Correction.Id, status: Event.Correction.Status, field: String): Event.Correction =
+  private def correction(
+      id: Event.Correction.Id,
+      status: Event.Correction.Status,
+      value: Event.Correction.Value,
+      upstreamValue: Event.Correction.Value
+  ): Event.Correction =
     Event.Correction(
-      id,
-      Event.Correction.TargetKind("event"),
-      Event.Correction.TargetId("review_eruption"),
-      Event.Correction.Field.lift.carried(ServerText.lifted(field)),
-      Event.Correction.Value("\"kept\""),
-      None,
-      Event.Correction.UpstreamValue("null"),
-      None,
-      status,
-      Some(Event.Correction.Label("Review eruption")),
-      Event.Correction.CreatedAt("2026-01-01T00:00:00Z"),
-      None
+      id = id,
+      targetKind = Event.Correction.TargetKind("event"),
+      targetId = Event.Correction.TargetId("review_eruption"),
+      value = value,
+      upstream = None,
+      upstreamValue = upstreamValue,
+      upstreamNow = None,
+      status = status,
+      label = Some(Event.Correction.Label("Review eruption")),
+      createdAt = Event.Correction.CreatedAt("2026-01-01T00:00:00Z"),
+      checkedAt = None
     )
 
   private def memory(settings: EventsConfig): EventService = EventService.InMemory(
@@ -208,6 +227,7 @@ final class EventReadSuite extends FunSuite:
       EventService.Tolerance.Km.lift.carried(settings.leads.km),
       EventService.Tolerance.Years.lift.carried(settings.leads.years)
     ),
+    TestComposition.clock,
     Composition.catalogueInfos(settings),
     sources = query =>
       if query.filter.tags.isEmpty && query.filter.q.isEmpty && query.filter.places.isEmpty then None
@@ -243,9 +263,9 @@ final class EventReadSuite extends FunSuite:
         ('review_finding', 'review_a', 'Nearby review finding', ST_GeomFromText('POINT (25.5 36.4)', 4326), int8range(-1610, -1600, '[]'), '{"kind":"unattributed","surface":"rest"}'),
         ('review_late', 'review_a', 'Later review finding', ST_GeomFromText('POINT (25.4 36.4)', 4326), int8range(-1500, -1490, '[]'), '{"kind":"unattributed","surface":"rest"}')""".update.written
       val _ = sql"""INSERT INTO corrections (id, target_kind, target_id, field, value, upstream_value, status, creator) VALUES
-        (1, 'event', 'review_eruption', 'description', '"kept"', 'null', 'active', '{"kind":"unattributed","surface":"rest"}'),
-        (2, 'event', 'review_eruption', 'label', '"kept"', 'null', 'agreed', '{"kind":"unattributed","surface":"rest"}'),
-        (3, 'event', 'review_eruption', 'central', '"kept"', 'null', 'conflict', '{"kind":"unattributed","surface":"rest"}')""".update.written
+        (1, 'event', 'review_eruption', 'historicity', '"kept"', '"original"', 'active', '{"kind":"unattributed","surface":"rest"}'),
+        (2, 'event', 'review_eruption', 'label', '"kept"', '"original"', 'agreed', '{"kind":"unattributed","surface":"rest"}'),
+        (3, 'event', 'review_eruption', 'description', '"kept"', 'null', 'conflict', '{"kind":"unattributed","surface":"rest"}')""".update.written
       Right(())
     }
     assertEquals(inserted, Right(()))
@@ -258,7 +278,7 @@ final class EventReadSuite extends FunSuite:
           val _ = database.migrate().getOrElse(fail("migration"))
           seed(database.transactor)
           use(
-            EventComponents.postgres(database.transactor),
+            EventComponents.postgres(database.transactor, TestComposition.clock),
             PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
           )
         }

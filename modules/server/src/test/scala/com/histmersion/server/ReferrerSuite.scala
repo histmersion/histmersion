@@ -88,7 +88,8 @@ final class ReferrerSuite extends FunSuite:
       ),
       PostgresEventSourceFilter(),
       Vector.empty,
-      GeometryCodec()
+      GeometryCodec(),
+      TestComposition.clock
     )
 
   private def writing(
@@ -168,7 +169,13 @@ final class ReferrerSuite extends FunSuite:
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
         val research = writing(database, library, articles, here)
         val owners = PersonalOwners
-          .of(library, articles, events(database), RecordService(database.transactor, PostgresRecordRepository()))
+          .of(
+            library,
+            articles,
+            events(database),
+            TestComposition.eventReading,
+            RecordService(database.transactor, PostgresRecordRepository())
+          )
           .fold(problems => fail(problems.toString), identity)
         val bookmarks = BookmarkService(
           transactor = database.transactor,

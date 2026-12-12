@@ -85,6 +85,9 @@ object EventScale:
       case "polygon" | "multipolygon" => Some(Event.Scale.Regional)
       case _                          => None
 
+  private[catalogue] def geometryTypeOf(geometry: Event.Geometry): Option[String] =
+    geometryType(Event.Geometry.rawOf(geometry))
+
   private def geometryType(geojson: String): Option[String] =
     "\"type\"\s*:\s*\"([^\"]+)\"".r.findFirstMatchIn(geojson).flatMap(m => Option(m.group(1)))
 

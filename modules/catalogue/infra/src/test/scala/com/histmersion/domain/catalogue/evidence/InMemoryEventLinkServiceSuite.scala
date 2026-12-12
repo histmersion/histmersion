@@ -10,33 +10,36 @@ import java.util.concurrent.atomic.AtomicReference
 final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
   private def service(
       state: AtomicReference[CatalogueState],
-      attester: EventLinkService.Attester,
-      settings: Live[EventLinkService.Settings] = Live.fixed(EvidenceSamples.linkSettings)
+      settings: Live[EventLinkService.Settings] = Live.fixed(EvidenceSamples.linkSettings),
+      sources: Event.Query -> Option[Vector[Event.Citekey]] = _ => None
   ): EventLinkService =
     EventLinkService.InMemory(
       state = state,
       geometry = GeometryCodec(),
-      proximity = EvidenceSamples.proximity,
+      sources = sources,
       naming = _ => Vector.empty,
-      find = (_, _) => Vector.empty,
+      find = TestPassageSource.found,
       titles = citekey =>
         Event.Citekey.rawOf(citekey) match
           case "zzvolc2004_ash"    => Some(Event.Candidate.Title.lifted("Ash over Zzport"))
           case "zzhill1990_battle" => Some(Event.Candidate.Title.lifted("Battle of Zzhill, 1290 BCE"))
           case _                   => None,
-      settings = settings,
-      attester = attester
+      settings = settings
     )
 
-  private def attester(state: AtomicReference[CatalogueState]): EventLinkService.Attester =
-    EventLinkService.Attester.of(AttestationService.InMemory(state = state))
-
   protected def withSeeded[A](use: EventLinkService => A): A =
-    use(service(new AtomicReference(EvidenceSamples.state), EventLinkService.Attester.none))
+    use(service(new AtomicReference(EvidenceSamples.state)))
 
   protected def withAttesting[A](use: EventLinkService => A): A =
-    val state = new AtomicReference(EvidenceSamples.state)
-    use(service(state, attester(state)))
+    use(service(new AtomicReference(EvidenceSamples.state)))
+
+  protected def withFiltered[A](use: EventLinkService => A): A =
+    use(
+      service(
+        new AtomicReference(EvidenceSamples.state),
+        sources = query => EvidenceSamples.filtered(query.filter)
+      )
+    )
 
   protected def withLiveSettings[A](
       use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
@@ -45,4 +48,4 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
     val settings = new AtomicReference(EvidenceSamples.linkSettings)
     val live = new Live[EventLinkService.Settings]:
       def current: EventLinkService.Settings = settings.get()
-    use(service(state, EventLinkService.Attester.none, live), settings)
+    use(service(state, live), settings)

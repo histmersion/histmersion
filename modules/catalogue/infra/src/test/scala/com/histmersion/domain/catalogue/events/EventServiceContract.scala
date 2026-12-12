@@ -10,13 +10,17 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
+import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Locale
 
 abstract class EventServiceContract extends FunSuite:
+  protected def clock: Clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC)
+
   protected def withService[A](use: EventService => A): A
   protected def withSeeded[A](use: EventService => A): A
   protected def withUndated[A](use: EventService => A): A
@@ -230,7 +234,7 @@ abstract class EventServiceContract extends FunSuite:
   )
 
   protected val gvpRecord: Event.CatalogueRecord = Event.CatalogueRecord(
-    provider = Event.CatalogueRecord.Provider.lifted("gvp"),
+    provider = Event.Catalogue("gvp"),
     providerId = Event.CatalogueRecord.ProviderId.lifted("13879"),
     url = Some(Event.CatalogueRecord.Url.lifted("gvp-url")),
     label = Event.Label("Eruption of Santorini"),
@@ -249,9 +253,7 @@ abstract class EventServiceContract extends FunSuite:
     names = Vector(Event.Names("Santorini eruption")),
     wikidata = None,
     group = Some(Event.CatalogueRecord.Group.lifted("volcano:212040")),
-    raw = Event.CatalogueRecord.Raw.lifted(
-      """{"provider":"gvp","providerId":"13879","label":"Eruption of Santorini","kind":"eruption","timeSpan":{"notBefore":-1624,"beginBy":null,"endFrom":null,"notAfter":-1596},"central":-1610,"plusMinus":14,"datingMethod":"Isotopic: 14C (calibrated)","historicity":"attested","description":"Confirmed Eruption at Santorini; VEI 7"}"""
-    )
+    raw = None
   )
 
   protected def seededState: CatalogueState =
@@ -304,9 +306,24 @@ abstract class EventServiceContract extends FunSuite:
       .modify(_.corrections)
       .using(
         _ ++ Vector(
-          correction(1L, Event.Correction.Status.Active, "description", "\"edited\""),
-          correction(2L, Event.Correction.Status.Agreed, "label", "\"agreed label\""),
-          correction(3L, Event.Correction.Status.Conflict, "central", "\"conflicting\"")
+          correction(
+            1L,
+            Event.Correction.Status.Active,
+            Event.Correction.Value.Historicity(Event.Historicity("legendary")),
+            Event.Correction.Value.Historicity(Event.Historicity("attested"))
+          ),
+          correction(
+            2L,
+            Event.Correction.Status.Agreed,
+            Event.Correction.Value.Label(Event.Label("agreed label")),
+            Event.Correction.Value.Label(Event.Label("original"))
+          ),
+          correction(
+            3L,
+            Event.Correction.Status.Conflict,
+            Event.Correction.Value.Description(Some(Event.Description("conflicting"))),
+            Event.Correction.Value.Description(Some(Event.Description("original")))
+          )
         )
       )
       .modify(_.catalogueRecords)
@@ -358,15 +375,19 @@ abstract class EventServiceContract extends FunSuite:
         ))
       )
 
-  protected def correction(id: Long, status: Event.Correction.Status, field: String, value: String): Event.Correction =
+  protected def correction(
+      id: Long,
+      status: Event.Correction.Status,
+      value: Event.Correction.Value,
+      upstreamValue: Event.Correction.Value
+  ): Event.Correction =
     Event.Correction(
       id = Event.Correction.Id.lifted(id),
       targetKind = Event.Correction.TargetKind("event"),
       targetId = Event.Correction.TargetId("gvp_13879"),
-      field = Event.Correction.Field.lifted(field),
-      value = Event.Correction.Value.lifted(value),
-      upstream = Some(Event.Correction.Upstream("gvp")),
-      upstreamValue = Event.Correction.UpstreamValue("\"original\""),
+      value = value,
+      upstream = Some(Event.Catalogue("gvp")),
+      upstreamValue = upstreamValue,
       upstreamNow = None,
       status = status,
       label = Some(Event.Correction.Label("An eruption, named by a person")),
@@ -432,8 +453,18 @@ abstract class EventServiceContract extends FunSuite:
     .modify(_.corrections)
     .using(
       _ ++ Vector(
-        correction(5L, Event.Correction.Status.Conflict, "kind", "\"eruption\""),
-        correction(4L, Event.Correction.Status.Active, "citekey", "\"zzorder2026\"")
+        correction(
+          5L,
+          Event.Correction.Status.Conflict,
+          Event.Correction.Value.Kind(Event.Kind("eruption")),
+          Event.Correction.Value.Kind(Event.Kind("original"))
+        ),
+        correction(
+          4L,
+          Event.Correction.Status.Active,
+          Event.Correction.Value.Geometry(Some(Event.Geometry("""{"type":"Point","coordinates":[25.4,36.4]}"""))),
+          Event.Correction.Value.Geometry(None)
+        )
       )
     )
     .modify(_.candidates)
@@ -1137,7 +1168,7 @@ abstract class EventServiceContract extends FunSuite:
       val patched = events
         .patch(
           zzWar.id,
-          emptyPatch.modify(_.description).setTo(Some(Event.Description("a new description")))
+          emptyPatch.modify(_.description).setTo(Some(Event.Patch.Change.Set(Event.Description("a new description"))))
         )
         .getOrElse(fail("patch"))
       assertEquals(patched.event.description, Some(Event.Description("a new description")))
@@ -1171,9 +1202,10 @@ abstract class EventServiceContract extends FunSuite:
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
       assertEquals(
         events.rename(zzWar.id, Event.Id("zz_war2")).getOrElse(fail("rename")),
-        (zzWar.id, Event.Id("zz_war2"))
+        Event.Renamed(from = zzWar.id, to = Event.Id("zz_war2"))
       )
       val moved = events.get(zzWar.id).toOption.get.getOrElse(fail("alias"))
       assertEquals(moved.event.id, Event.Id("zz_war2"))
@@ -1199,7 +1231,8 @@ abstract class EventServiceContract extends FunSuite:
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
-      assertEquals(events.delete(zzFire.id).getOrElse(fail("delete")), true)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      assertEquals(events.delete(zzFire.id).getOrElse(fail("delete")), zzFire.id)
       assertEquals(events.get(zzFire.id).toOption.get.isEmpty, true)
       val again = events.delete(zzFire.id).left.getOrElse(fail("delete should refuse"))
       assert(again.exists {
@@ -1208,45 +1241,218 @@ abstract class EventServiceContract extends FunSuite:
       })
     }
 
-  test("patching an imported event records an active correction against the catalogue record"):
+  private def all(events: EventService, id: Event.Id)(using Granted.CatalogueRead): Vector[Event.Correction] =
+    Event.Correction.Status.values.toVector.flatMap(status =>
+      events
+        .corrections(Some(status), Some(id), EventService.Limit(100), EventService.Offset(0))
+        .fold(problems => fail(problems.toString), _.corrections)
+    )
+
+  private def byField(corrections: Vector[Event.Correction]): Map[Event.Correction.Field, Event.Correction] =
+    corrections.map(c => c.field -> c).toMap
+
+  test("patching an imported event records corrections only for the fields its owner record states"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val point = Event.Geometry("""{"type":"Point","coordinates":[25.5,36.5]}""")
+      val span = Event.TimeSpan(notBefore = Some(Year(-1650L)), notAfter = Some(Year(-1600L)))
+      val text = Event.Description("line one\nline\ttwo \"quoted\"")
+      val _ = events
+        .patch(
+          gvp.id,
+          emptyPatch
+            .modify(_.label)
+            .setTo(Some(Event.Label("A person's name")))
+            .modify(_.timeSpan)
+            .setTo(Some(span))
+            .modify(_.geometry)
+            .setTo(Some(Event.Patch.Change.Set(point)))
+            .modify(_.description)
+            .setTo(Some(Event.Patch.Change.Set(text)))
+            .modify(_.citekey)
+            .setTo(Some(Event.Citekey("zzvolc2004_ash")))
+        )
+        .getOrElse(fail("patch"))
+      val found = byField(all(events, gvp.id))
+      assertEquals(
+        found.keySet,
+        Set(
+          Event.Correction.Field.Label,
+          Event.Correction.Field.TimeSpan,
+          Event.Correction.Field.Geometry,
+          Event.Correction.Field.Description,
+          Event.Correction.Field.Historicity
+        )
+      )
+      val label = found(Event.Correction.Field.Label)
+      assertEquals(label.status, Event.Correction.Status.Active)
+      assertEquals(label.value, Event.Correction.Value.Label(Event.Label("A person's name")))
+      assertEquals(label.upstreamValue, Event.Correction.Value.Label(Event.Label("Eruption of Santorini")))
+      assertEquals(label.upstream, Some(Event.Catalogue("gvp")))
+      val dated = found(Event.Correction.Field.TimeSpan)
+      assertEquals(dated.value, Event.Correction.Value.TimeSpan(span))
+      assertEquals(dated.upstreamValue, Event.Correction.Value.TimeSpan(gvpRecord.timeSpan))
+      assertEquals(dated.createdAt, Event.Correction.CreatedAt("2026-12-12T10:00:00Z"))
+      assertEquals(dated.checkedAt, None)
+      assertEquals(dated.upstreamNow, None)
+      val placed = found(Event.Correction.Field.Geometry)
+      assertEquals(placed.value, Event.Correction.Value.Geometry(Some(point)))
+      assertEquals(
+        placed.upstreamValue,
+        Event.Correction.Value.Geometry(Some(Event.Geometry("""{"type":"Point","coordinates":[25.4,36.4]}""")))
+      )
+      assertEquals(found(Event.Correction.Field.Description).value, Event.Correction.Value.Description(Some(text)))
+      assertEquals(found(Event.Correction.Field.Description).status, Event.Correction.Status.Active)
+    }
+
+  test("a patch equal to the catalogue's value drops the correction"):
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Creator = Creator.Manual(Creator.Part.Unrecorded)
       val _ = events
-        .patch(gvp.id, emptyPatch.modify(_.label).setTo(Some(Event.Label("A person's name"))))
+        .patch(gvp.id, emptyPatch.modify(_.historicity).setTo(Some(Event.Historicity("attested"))))
         .getOrElse(fail("patch"))
-      val page = events
-        .corrections(
-          status = Some(Event.Correction.Status.Active),
-          event = Some(gvp.id),
-          limit = EventService.Limit(10),
-          offset = EventService.Offset(0)
-        )
-        .toOption
-        .get
-      val label = page.corrections
-        .find(c => Event.Correction.Field.rawOf(c.field) == "label")
-        .getOrElse(fail("no label correction"))
-      assertEquals(label.status, Event.Correction.Status.Active)
-      assertEquals(Event.Correction.Value.rawOf(label.value), "\"A person's name\"")
-      assertEquals(
-        Event.Correction.UpstreamValue.rawOf(label.upstreamValue),
-        "\"Eruption of Santorini\""
-      )
-      assertEquals(label.upstream.map(Event.Correction.Upstream.rawOf), Some("gvp"))
+      assertEquals(byField(all(events, gvp.id)).contains(Event.Correction.Field.Historicity), false)
     }
 
-  test("correction reconciliation retires when upstream agrees, keeps when it is unchanged, conflicts otherwise"):
-    def outcome(value: String, was: String, now: String): Event.Correction.Outcome =
-      Event.Correction.reconcile(
-        value = Event.Correction.Value.lifted(value),
-        upstreamThen = Event.Correction.UpstreamValue.lifted(was),
-        upstreamNow = Event.Correction.UpstreamValue.lifted(now)
+  test("an event no catalogue created records no corrections"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val _ = events
+        .patch(zzWar.id, emptyPatch.modify(_.label).setTo(Some(Event.Label("Another war"))))
+        .getOrElse(fail("patch"))
+      assertEquals(all(events, zzWar.id), Vector.empty)
+    }
+
+  test("put over an imported event records every stated field that differs from its owner record"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val _ = events
+        .put(gvp.id, newPut("Renamed eruption", gvpRecord.timeSpan))
+        .getOrElse(fail("put"))
+      val found = byField(all(events, gvp.id))
+      assertEquals(
+        found.keySet,
+        Set(
+          Event.Correction.Field.Label,
+          Event.Correction.Field.Kind,
+          Event.Correction.Field.Description,
+          Event.Correction.Field.Geometry
+        )
       )
-    assertEquals(outcome(value = "v", was = "t", now = "v"), Event.Correction.Outcome.Retire)
-    assertEquals(outcome(value = "v", was = "t", now = "t"), Event.Correction.Outcome.Keep)
-    assertEquals(outcome(value = "v", was = "t", now = "other"), Event.Correction.Outcome.Conflict)
+      assertEquals(found(Event.Correction.Field.Geometry).value, Event.Correction.Value.Geometry(None))
+    }
+
+  test("scale auto clears the stated scale and an empty Wikidata item clears it"):
+    withSeeded { events =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val cleared = events
+        .patch(zzWar.id, emptyPatch.modify(_.scale).setTo(Some(Event.Patch.Change.Clear)))
+        .getOrElse(fail("patch scale"))
+      assertEquals(cleared.event.scaleStated, Event.ScaleStated.Inferred)
+      val named = events
+        .patch(zzWar.id, emptyPatch.modify(_.wikidata).setTo(Some(Event.Patch.Change.Set(Event.Wikidata("Q42")))))
+        .getOrElse(fail("patch wikidata"))
+      assertEquals(named.event.wikidata, Some(Event.Wikidata("Q42")))
+      val unnamed = events
+        .patch(zzWar.id, emptyPatch.modify(_.wikidata).setTo(Some(Event.Patch.Change.Clear)))
+        .getOrElse(fail("clear wikidata"))
+      assertEquals(unnamed.event.wikidata, None)
+    }
+
+  test("duplicate rows and unknown references are refused before anything is written"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val dating = Event.Dating(
+        eventId = zzWar.id,
+        citekey = Event.Citekey("zzhill1990_battle"),
+        timeSpan = Event.TimeSpan(),
+        method = None,
+        note = None
+      )
+      assertEquals(
+        events.patch(
+          zzWar.id,
+          emptyPatch
+            .modify(_.label)
+            .setTo(Some(Event.Label("never stored")))
+            .modify(_.datings)
+            .setTo(Some(Vector(dating, dating)))
+        ),
+        Left(NonEmptyVector.one(Event.Problem.DuplicateDating(Event.Citekey("zzhill1990_battle"))))
+      )
+      assertEquals(
+        events.patch(zzWar.id, emptyPatch.modify(_.parentId).setTo(Some(Event.Id("zz_nowhere")))),
+        Left(NonEmptyVector.one(Event.Problem.UnknownEvent(Event.Id("zz_nowhere"))))
+      )
+      assertEquals(
+        events.patch(zzWar.id, emptyPatch.modify(_.placeId).setTo(Some(Place.Id("zz_nowhere")))),
+        Left(NonEmptyVector.one(Event.Problem.UnknownPlace(Place.Id("zz_nowhere"))))
+      )
+      assertEquals(
+        events.put(
+          Event.Id("zz_orphan"),
+          newPut("Orphan", Event.TimeSpan()).modify(_.parentId).setTo(Some(Event.Id("zz_nowhere")))
+        ),
+        Left(NonEmptyVector.one(Event.Problem.UnknownEvent(Event.Id("zz_nowhere"))))
+      )
+      val kept = events.get(zzWar.id).fold(problems => fail(problems.toString), identity).getOrElse(fail("war"))
+      assertEquals(kept.event.label, zzWar.label)
+      assertEquals(kept.event.parentId, None)
+      assertEquals(events.get(Event.Id("zz_orphan")).map(_.isDefined), Right(false))
+    }
+
+  test("rename carries the corrections, datings and aliases to the new id"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val before = all(events, gvp.id).map(_.id).sorted
+      val _ = events.rename(Event.Id("zz_ash"), Event.Id("gvp_moved")).getOrElse(fail("rename by alias"))
+      assertEquals(all(events, Event.Id("gvp_moved")).map(_.id).sorted, before)
+      val moved = events.get(gvp.id).fold(problems => fail(problems.toString), identity).getOrElse(fail("alias"))
+      assertEquals(moved.event.id, Event.Id("gvp_moved"))
+      assertEquals(moved.datings.map(_.citekey), Vector(Event.Citekey("zzvolc2004_ash")))
+      assertEquals(
+        events.aliasMap,
+        Right(Map(Event.Id("zz_ash") -> Event.Id("gvp_moved"), gvp.id -> Event.Id("gvp_moved")))
+      )
+    }
+
+  test("delete cascades: children lose their parent, edges, aliases and corrections go"):
+    withSeeded { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val _ = events.delete(zzBattle.id).getOrElse(fail("delete battle"))
+      val fire = events.get(zzFire.id).fold(problems => fail(problems.toString), identity).getOrElse(fail("fire"))
+      assertEquals(fire.event.parentId, None)
+      assertEquals(fire.parent, None)
+      assertEquals(fire.edges, Vector.empty)
+      val _ = events.delete(gvp.id).getOrElse(fail("delete eruption"))
+      assertEquals(all(events, gvp.id), Vector.empty)
+      assertEquals(events.aliasMap, Right(Map.empty[Event.Id, Event.Id]))
+      assertEquals(events.correctionConflicts, Right(Vector.empty))
+    }
+
+  test("the correction conflicts are listed by target and field"):
+    withRelations { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      assertEquals(
+        events.correctionConflicts.map(_.map(_.id)),
+        Right(Vector(Event.Correction.Id(3L), Event.Correction.Id(5L)))
+      )
+    }
 
 object EventServiceContract:
   private[events] def sourceFilter: Event.Query.SourceFilter = new Event.Query.SourceFilter:

@@ -39,16 +39,8 @@ final class EventsHandlers(
       case EventsOperations.Delete =>
         authorizer.lend(Grant.CatalogueWrite, principal)(current.delete(input)).flatten
       case EventsOperations.Import =>
-        authorizer
-          .lend(Grant.CatalogueRead, principal)(
-            authorizer.lend(Grant.CatalogueWrite, principal)(current.importJob(input, writes)).flatten
-          )
-          .flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(current.importJob(input, writes)).flatten
       case EventsOperations.Rederive =>
-        authorizer
-          .lend(Grant.CatalogueRead, principal)(
-            authorizer.lend(Grant.CatalogueWrite, principal)(current.rederiveJob(input, writes)).flatten
-          )
-          .flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(current.rederiveJob(input, writes)).flatten
       case EventsOperations.Candidates =>
         authorizer.lend(Grant.CatalogueWrite, principal)(current.candidatesJob(input, writes)).flatten

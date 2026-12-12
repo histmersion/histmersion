@@ -170,7 +170,7 @@ object EvidenceOperations extends Catalogue[EvidenceOperations], Rendered[Eviden
           "apply the link decisions for one event: optionally recompute its candidates, confirm some (attesting their " +
             "first passage) and reject others"
         ),
-        surfaces = writableWithoutMcp,
+        surfaces = Surfaces.All,
         exchange = Exchange.post(
           Input.pair(
             Input.capture(path[EventId]("id")).at("api", "events").followedBy("links"),

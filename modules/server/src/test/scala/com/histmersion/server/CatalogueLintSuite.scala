@@ -1,6 +1,10 @@
 package com.histmersion.server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import com.histmersion.domain.catalogue.events.{EventsControllers, GeometryCodec}
+import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.database.{Instance, TestDatabase}
 import hearth.kindlings.jsoniterjson.Json
@@ -76,7 +80,58 @@ final class CatalogueLintSuite extends FunSuite:
       }
     }
 
+  test("the event-correction-conflict rule reads the events service over the fixture and answers data.txt's row"):
+    TestDatabase.scratch("catalogue_lint_conflicts") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("catalogue-lint-conflicts")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val connection = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
+        try
+          val statement = connection.createStatement()
+          try
+            val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
+          finally statement.close()
+        finally connection.close()
+        val events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+        val controllers = EventsControllers(
+          events,
+          PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
+          TestComposition.eventsLimits,
+          GeometryCodec()
+        )
+        given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+        val items = controllers.conflicts().fold(problems => fail(problems.toString), identity)
+        val answered = Json.fromJsonObject(
+          hearth.kindlings.jsoniterjson.JsonObject(
+            Vector(
+              "rule" -> Json.fromString("event-correction-conflict"),
+              "description" -> Json.fromString(conflictDescription),
+              "count" -> Json.fromInt(items.size),
+              "items" -> Json.fromValues(
+                items.map(item =>
+                  Json.fromJsonObject(
+                    hearth.kindlings.jsoniterjson.JsonObject(
+                      Vector(
+                        "citekey" -> Json.fromString(item.target.shown),
+                        "detail" -> Json.fromString(item.detail.shown)
+                      )
+                    )
+                  )
+                )
+              )
+            )
+          )
+        )
+        assertEquals(canonical(answered), canonical(recorded("event-correction-conflict")))
+      }
+    }
+
 object CatalogueLintSuite:
+  def conflictDescription: String =
+    "catalogue events a person corrected by hand whose catalogue has since changed the same field to something " +
+      "else — the person's value is still applied; review each (`histmersion events corrections --status conflict`) " +
+      "and either keep it (patch it again) or take the catalogue's (patch the field to the catalogue's value, which " +
+      "retires the correction)"
+
   final case class Rule(name: String, description: String, query: String)
 
   def placeRules: Vector[Rule] = Vector(

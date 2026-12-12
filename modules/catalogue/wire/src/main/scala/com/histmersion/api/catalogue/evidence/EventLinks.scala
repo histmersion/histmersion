@@ -41,7 +41,6 @@ object EventLinks:
   type Recompute = Recompute.T
   object Recompute extends Newtype[Boolean, Pure]:
     private[evidence] def rawOf(value: Recompute): Boolean = unwrap(value)
-
   final case class ApplyRequest(
       recompute: Option[Recompute],
       confirm: Option[Vector[Event.Citekey]],
