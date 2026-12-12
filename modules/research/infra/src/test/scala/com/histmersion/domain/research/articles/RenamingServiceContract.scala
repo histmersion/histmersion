@@ -6,6 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
+import domain.research.articles.review.{Ledger, LedgerService, ReviewWorld}
 import util.identity.{Ids, Record}
 
 import hearth.kindlings.optics.syntax.*
@@ -266,6 +267,22 @@ abstract class RenamingServiceContract extends FunSuite:
       assert(next.forall(found => issued.forall(old => ids.lt(old.id, found.id))), (issued ++ next).toString)
     }
 
+  test("the review ledger follows a rename, keeping what it stored, and goes with a delete"):
+    withServices(stored) { services =>
+      val kept = services.ledgers.ledger(walls.slug)
+      assertEquals(kept, Right(Some(ledger)))
+      val _ = retitled(services)
+      assert(renamed(services, slug = walls.slug, to = Slug("zr_city_walls")).isRight)
+      assertEquals(services.ledgers.ledger(walls.slug), Right(None))
+      assertEquals(services.ledgers.ledger(Slug("zr_city_walls")), kept)
+      assertEquals(
+        services.ledgers.ledgers(Set(walls.slug, Slug("zr_city_walls"), harbour.slug)).map(_.keySet),
+        Right(Set(Slug("zr_city_walls")))
+      )
+      assertEquals(deleted(services, walls.slug), Right(Slug("zr_city_walls")))
+      assertEquals(services.ledgers.ledger(Slug("zr_city_walls")), Right(None))
+    }
+
   private def snapshot(services: Services): Snapshot =
     val articles = services.articles
     val slugs = Vector(walls.slug, harbour.slug, index.slug, plain.slug, Slug("zr_city_walls"), Slug("zr_other"))
@@ -286,8 +303,11 @@ object RenamingServiceContract:
       articles: ArticleService,
       site: WritingService.Site,
       tombstoned: Set[Id[Record]] => Either[Problems, Set[Id[Record]]],
-      writing: WritingService.Site => WritingService
+      writing: WritingService.Site => WritingService,
+      ledgers: LedgerService
   )
+
+  def ledger: Ledger = ReviewWorld.history.modify(_.slug).setTo(walls.slug)
 
   final case class Snapshot(
       articles: Vector[(Slug, Option[Article])],
@@ -361,7 +381,8 @@ object RenamingServiceContract:
       ),
       critiques = Vector(CoverageWorld.reason),
       versions = Vector.empty,
-      issued = None
+      issued = None,
+      ledgers = Map(walls.slug -> ledger)
     )
 
   private def uid(seed: Long): Id[Record] = Ids(WritingServiceContract.putAt, Random(seed)).next[Record]()

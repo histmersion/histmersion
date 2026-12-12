@@ -4,6 +4,7 @@ import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.Citekey
+import com.histmersion.domain.research.articles.review.Ledger
 import com.histmersion.util.identity.Record
 import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
@@ -15,7 +16,8 @@ final case class ResearchState(
     links: Set[Article.Link],
     critiques: Vector[Critique.Reason],
     versions: Vector[Article.Version.Saved],
-    issued: Option[Article.Version.Id]
+    issued: Option[Article.Version.Id],
+    ledgers: Map[Slug, Ledger] = Map.empty
 ):
   def canonical(slug: Slug): Slug =
     if articles.contains(slug) then slug else aliases.getOrElse(slug, slug)
@@ -129,6 +131,8 @@ final case class ResearchState(
       .setTo(critiques.map(reason => reason.modify(_.slug).setTo(rename.after(reason.slug))))
       .modify(_.aliases)
       .setTo((aliases - rename.to).map((former, now) => former -> rename.after(now)))
+      .modify(_.ledgers)
+      .setTo(ledgers.map((slug, ledger) => rename.after(slug) -> ledger))
 
   def repointed(from: Citekey, to: Citekey): (ResearchState, Article.Rows) =
     val (source, target) = (Article.Target.lift.carried(from), Article.Target.lift.carried(to))
@@ -200,7 +204,9 @@ final case class ResearchState(
             .modify(_.aliases)
             .setTo(aliases.filterNot((_, now) => now == slug))
             .modify(_.critiques)
-            .setTo(critiques.filterNot(_.slug == slug)),
+            .setTo(critiques.filterNot(_.slug == slug))
+            .modify(_.ledgers)
+            .setTo(ledgers.removed(slug)),
           article
         )
       )

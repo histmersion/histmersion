@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.sources.Source
-import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored}
+import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, LedgerStored}
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
 import com.histmersion.kernel.boundary.db.PeriodDb
 import com.histmersion.kernel.boundary.db.TextArrayDb.given
@@ -44,6 +44,12 @@ final case class ResearchFixture(state: ResearchState):
         case Article.Link.Kind.Source  => "source"
       val _ =
         sql"INSERT INTO article_links (src_slug, target_kind, target) VALUES (${link.from}, $kind, ${link.target})".update.written
+    }
+    state.ledgers.toVector.sortBy((slug, _) => slug).foreach { (slug, ledger) =>
+      val document = LedgerStored.written(ledger)
+      val creator = StoredCreator.written(Creator.Manual(Creator.Part.Known(Creator.Surface.Rest)))
+      val _ = sql"""INSERT INTO review_ledgers (slug, ledger, creator)
+                    VALUES ($slug, $document::jsonb, $creator::jsonb)""".update.written
     }
     if state.critiques.nonEmpty then
       val _ = sql"SET LOCAL session_replication_role = replica".update.written
