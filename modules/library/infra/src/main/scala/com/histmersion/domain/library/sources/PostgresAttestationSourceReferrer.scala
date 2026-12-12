@@ -56,7 +56,7 @@ final class PostgresAttestationSourceReferrer extends Source.Referrer:
         texts = Vector.empty
       )
 
-  def report(source: Source, keys: Vector[Citekey])(using
+  def report(source: Source, keys: Vector[Citekey], shorts: Set[Citekey])(using
       ReadTx
   ): Either[Problems, Deletion.Report] =
     val ck = source.citekey

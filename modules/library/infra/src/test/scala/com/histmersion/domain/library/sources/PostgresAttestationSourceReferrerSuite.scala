@@ -149,7 +149,7 @@ final class PostgresAttestationSourceReferrerSuite extends FunSuite:
           case Some(found) => found
           case None        => fail("the old source vanished")
         val report = database.transactor
-          .read(referrer.report(source, Vector(old)))
+          .read(referrer.report(source, Vector(old), Set.empty))
           .getOrElse(fail("report"))
         assertEquals(
           report.counts.map(c => (c.part, c.rows)),
@@ -169,7 +169,7 @@ final class PostgresAttestationSourceReferrerSuite extends FunSuite:
           case Some(found) => found
           case None        => fail("the old source vanished")
         val report = database.transactor
-          .read(referrer.report(source, Vector(old)))
+          .read(referrer.report(source, Vector(old), Set.empty))
           .getOrElse(fail("report"))
         assertEquals(
           report.counts.map(c => (c.part, c.rows)),
@@ -187,7 +187,7 @@ final class PostgresAttestationSourceReferrerSuite extends FunSuite:
           )
         )
         val after = database.transactor
-          .read(referrer.report(source, Vector(old)))
+          .read(referrer.report(source, Vector(old), Set.empty))
           .getOrElse(fail("report after"))
         assertEquals(after.counts.map(c => (c.part, c.rows)), Vector((Deletion.Part.Attestations, Deletion.Rows.of(1))))
       }

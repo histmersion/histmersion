@@ -174,7 +174,7 @@ final class ArticlePersonalSuite extends FunSuite:
       articles = articles
     ).composition
     val owners = PersonalOwners
-      .of(composition.sources, articles, RecordService.InMemory(fates))
+      .of(composition.sources, articles, composition.events, RecordService.InMemory(fates))
       .getOrElse(fail("owners"))
     val writing = WritingService.InMemory(
       WritingService.Site(

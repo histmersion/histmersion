@@ -40,7 +40,9 @@ final class PostgresEventSourceReferrer extends Source.Referrer:
     )
     Right(Source.Referrer.Renamed(columns = columns.filter(_.rows != Rename.Count.zero), texts = Vector.empty))
 
-  def report(source: Source, keys: Vector[Citekey])(using ReadTx): Either[Problems, Deletion.Report] =
+  def report(source: Source, keys: Vector[Citekey], shorts: Set[Citekey])(using
+      ReadTx
+  ): Either[Problems, Deletion.Report] =
     for
       events <-
         sql"SELECT id, label FROM events WHERE citekey = ANY($keys::text[]) ORDER BY id"

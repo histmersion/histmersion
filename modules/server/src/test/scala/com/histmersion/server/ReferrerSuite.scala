@@ -23,7 +23,9 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
+import com.histmersion.domain.catalogue.events.{EventService, GeometryCodec, PostgresEventRepository}
 import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.search.PostgresEventSourceFilter
 import com.histmersion.domain.library.formatting.MarkdownParser
 import com.histmersion.domain.research.articles.{
   Article,
@@ -71,6 +73,22 @@ final class ReferrerSuite extends FunSuite:
         origin = origin
       ),
       referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
+    )
+
+  private def events(database: Database): EventService =
+    EventService(
+      database.transactor,
+      PostgresEventRepository(
+        catalogues = Vector.empty,
+        linksKm = EventService.Tolerance.Km(0.0),
+        linksYears = EventService.Tolerance.Years(0L),
+        nearFindingsLimit = EventService.Limit(0),
+        leadsKm = EventService.Tolerance.Km(0.0),
+        leadsYears = EventService.Tolerance.Years(0L)
+      ),
+      PostgresEventSourceFilter(),
+      Vector.empty,
+      GeometryCodec()
     )
 
   private def writing(
@@ -150,7 +168,7 @@ final class ReferrerSuite extends FunSuite:
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
         val research = writing(database, library, articles, here)
         val owners = PersonalOwners
-          .of(library, articles, RecordService(database.transactor, PostgresRecordRepository()))
+          .of(library, articles, events(database), RecordService(database.transactor, PostgresRecordRepository()))
           .fold(problems => fail(problems.toString), identity)
         val bookmarks = BookmarkService(
           transactor = database.transactor,
