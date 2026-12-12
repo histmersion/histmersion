@@ -80,6 +80,13 @@ the policy when implemented; no Scala is copied from `master`.
 
 ### JSON facility (SPI generation 9)
 
+SPI generation 13 also supplies `Zip.first` and root-locale `Text.lower`. Like JSON and text decoding, these
+reviewed API main entries operate only on supplied in-memory values. ZIP decoding skips directories and Mac
+metadata, returns the first usable entry as immutable bytes, and closes its stream before returning. It obtains
+no file, network, process or registry authority and retains no callback or grant. A missing usable entry or corrupt
+archive returns `Broken(Garbled)`. Plugins call this value facility under their existing safe-mode policy; no
+plugin or upstream is granted a trust annotation. Generation 12's public surface record remains unchanged.
+
 `Json.parse` accepts immutable bytes or text and returns `Either[Plugin.Failure, Json]`; malformed JSON is
 `Broken(Garbled)`. The API wraps Kindlings' JSON AST and uses its codec with jsoniter core. Callers navigate
 objects and arrays and read strings, booleans, integral `Int`/`Long` values and exact decimals through API-owned

@@ -1,6 +1,6 @@
 # SPI generations
 
-`12/plugin-api-api.txt` pins generation 12's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`13/plugin-api-api.txt` pins generation 13's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
@@ -23,3 +23,9 @@ python3 scripts/dev/plugin-api-snapshot.py --classes target/out/jvm/scala-3.10.2
 The generator refuses to replace a different record under the same generation. Commit the API, generation and
 record together. Generation 12 adds event catalogues and gazetteer sources to the generation-scoped registries.
 These kinds return data only; the host lends their implementations and any per-call HTTP handle within the guard.
+
+Generation 13 adds `Zip.first` and root-locale `Text.lower`. Both are reviewed value facilities in API main:
+they process only supplied bytes or text and return data, obtain no host authority, and retain no grant or callback.
+The ZIP reader closes its in-memory stream, skips directories and Mac metadata, and returns the first usable
+entry or `Broken(Garbled)`. Plugins and upstreams keep safe mode, separation checking and explicit nulls.
+Generation 12's record is retained unchanged.
