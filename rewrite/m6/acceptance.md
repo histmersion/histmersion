@@ -19,13 +19,15 @@ missing and why. "CI" is the `next` workflow.
 | **S8** events: model, store, reads | met on branch `m6-s9` (rebased on `next`, 2026-12-12), pending its pull request | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the restored-copy read equivalence on the newest backup: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check") |
 | **S9** events writes/import | reworked on branch `m6-s9` after the "do not land" review (2026-12-12); met except the import's live read, which waits for S7 | Writes, corrections, import loop, rederive, candidates, links apply and lint reworked against master (commits `a86467754`..`fe06a880d`): typed corrections of master's six fields reconciled on both twins (`CorrectionSuite` 8); master's `CatalogMerge` as the pure `EventMerge` (`EventMergeSuite` 9); `EventDatingSuite` 3; `EventImportServiceContract` on both twins (InMemory 10, Postgres 12: per-part transactions, parts skipped/refreshed, limit across parts, re-import Keep/Conflict re-check, rederive batches); `EventsJobRunnerSuite` 4 (run, pause, resume, cancel at a part boundary, asserting the data written); `EventLinkServiceContract` (InMemory 12, Postgres 13: confirm in one transaction, nothing written on failure, typed refusals); `EventServiceContract` (InMemory 36, Postgres 37: put/patch/rename/delete parity, asset links moved, `scale: auto`, the `event-correction-conflict` read); `CatalogueLintSuite` against `data.txt`'s row; `ReferrerSuite` (G102) with events; MCP `patch_event` and `event_links_apply`. `events import` answers Unavailable until S7 brings the catalogue plugins and the host's HTTP lending (§6); `written.txt`'s `events import gvp` and `event patch imported` are `NotYet("S7")`. Write equivalence on a live copy for an import plus a patch waits for S7 too |
 | **S10** attestations, leads, passages | met on branch `m6-s9` after the review's fixes, verified 2026-12-12 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; the source references now owned by the catalogue (`Attestation.SourceReferences`, `Event.SourceReferences`) with in-memory twins registered in the test composition (`AttestationSourceReferencesContract` on both twins 3+3, `AttestationTargetSuite` 3, the moved Postgres referrer suites); `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines; §6 records the evidence-surface differences |
-| **S11** tiles | codec foundation implemented on `m6-s11`; integration held at the architecture edge | `boundary-raster.Mvt` supports catalogue doubles and flags, omits empty layers and preserves first-use dictionaries; `MvtSuite` 13 cases, including the unchanged `sites/11/1220/775` oracle length and SHA-256; §7 records the integration and ETag decisions still needed. The tile service and live-density gates are not met |
+| **S11** tiles | implemented on `m6-s11`; owner-approved captured ordering rule recorded; cold interactive latency remains open | The tile service, request/version ETags, both layers, filters and repeated-write invalidation are integrated (§8). The owner approved decoded equivalence only for proven feature-order differences on 2026-12-12 (`migration.md` §6); all other captures retain the length/SHA gate. Full restored-density measurements are recorded below, including first-read outliers up to 1,255 ms against the owner's 100 ms interactive target; the live runner's strict byte gate remains open |
 
-Against the roadmap's acceptance (2026-12-12): of `oracle/catalogue/*`, `periods.txt`, `places.txt`, `gazetteer.txt`
-and the place lines of `written.txt` are replayed; `events.txt`, `evidence.txt`, `passages.txt`, `map.txt`,
-`data.txt` and `exchange.txt` wait for S8–S11 (and M8 for the exchange). `map.txt`'s reads are classed as waiting for
-"M3+S2" (`CatalogueOracle`), both of which have landed: they are not replayed yet and should be re-classified. Tile equivalence on the live copy and the map
-budgets at live density need S11 and have not been run.
+Against the roadmap's acceptance (continuation 2026-12-13), the S8–S10 replay evidence is
+recorded in §6 and the S11 integration and restored-density measurements in §8.
+`map.txt`'s twenty feed/aggregate reads and four tool captures now run as `Same` in
+`CatalogueOracle`; the sites/events tile responses are classified individually by the replay.
+Only media tiles remain `notYet` for M7. The catalogue lint rows replay through the test-side
+runner; bundle/exchange work remains M8's. Passing tile p95 measurements do not close the
+cold interactive target, and the live runner's byte differences remain separately recorded.
 
 ## 2. Deferred items
 
@@ -779,10 +781,14 @@ representative world tiles have these captured orders:
 
 Master's candidate SQL has no total `ORDER BY`; its feature order depends on the
 query plan. Next currently uses a total Unicode code-point order in memory and
-`COLLATE "C"` in Postgres. The S11 row expressly requires exact captured hashes
-and says a SHA difference is a defect, not a §6 line. The owner was asked
-directly whether stable shared order and proven order-only differences may be
-accepted. No such decision or exemption is assumed; S11 is not accepted.
+`COLLATE "C"` in Postgres. The owner approved the narrow feature-order rule on
+2026-12-12, now recorded in `migration.md` §6 and the S11 plan. A differing tile
+may be `intended` only after decoding proves identical layers, layer metadata
+and feature multisets (geometry, id and every property, with duplicates retained),
+and next's order equals the deterministic InMemory twin order. Every other tile
+still requires the captured SHA-256 and length byte for byte. The failing runs
+below precede implementation of this decision; the continuation below records
+the new checks. Cold interactive latency remains open.
 
 Root `Test/compile` passed with an 8 GB sbt heap. A preceding 4 GB run disconnected
 after sustained GC; no source or enforcement rule was weakened to pass it.
@@ -822,9 +828,10 @@ and the subsequent catalogue replay still fails only at the 76 tile hashes.
 The final format script passes its unparseable canary and all tracked sources.
 The import audit inspected 61 changed Scala files: all 60 lane-owned files pass.
 The sole remaining diagnostic is the approved cherry-pick's
-`RasterEdgesSuite.scala: package/import convention mismatch`; its pre-existing
-combined package declaration is retained because this task permits exactly that
-enforcement commit and no other enforcement edit.
+`RasterEdgesSuite.scala: package/import convention mismatch`. CI's workflows,
+enforcement scripts and build do not invoke `ImportConventions.scala`; the audit
+is advisory. Per the owner's continuation brief, the cherry-picked file remains
+identical to #506, including its combined package declaration.
 
 Each project below ran `testOnly *` without cached test results or ignored cases:
 
@@ -923,8 +930,17 @@ no leftovers. The strict byte gate keeps the runner's exit status at 1.
 
 Both tile layers meet the 100 ms p95 check for first and warm reads in this
 corrected full run. This is a p95 result: the slowest next first read still took
-1,255 ms. No claim is made that every cold tile completes within 100 ms. The
-earlier miss remains recorded above. The final metadata and logs are
+1,255 ms. **Open S11 acceptance item against the owner's 100 ms interactive
+target:** cold first reads exceed that target, despite passing p95 in this run.
+The slowest request was `sites/0/0/0?siteType=settlement`: next 1,255.02 ms,
+master 1,016.82 ms. The same filter at `sites/1/1/0` took 926.74 ms on next
+and 775.02 ms on master; `sites/2/2/1` took 855.70 ms and 714.01 ms.
+These are broad, low-zoom site cuts over the restored corpus. The HTTP
+measurements include startup, uncached cutting and shared-machine effects,
+but provide no per-query, encoding, JIT or I/O breakdown; they cannot establish
+which cost causes the outliers. Profiling and reducing cold first-read latency
+remain required before claiming the interactive target. The earlier p95 miss
+remains recorded above. The final metadata and logs are
 `target/s11/full-corrected-measurements.json` and
 `target/s11/full-corrected-run.log`; the corrected sites-only proof is
 `target/s11/sites-corrected-measurements.json`.
@@ -942,3 +958,87 @@ The final integration, runner and report steps have these file groups:
 | `0173a01a7` — Serve catalogue vector tiles through the operation registry | `modules/catalogue/wire/.../events/EventsOperations.scala`, `.../maptiles/MapTilesOperations.scala`; `modules/catalogue/surface/.../events/EventsControllers.scala`, `.../maptiles/{MapTilesAnswers,MapTilesControllers,MapTilesHandlers}.scala`; `modules/server/.../{Composition,MapTilesComponents,ServerAnswers,histmersionServer}.scala`; server tests `CatalogueOracleSuite.scala`, `TestComposition.scala`; `modules/library/model/.../search/Histogram.scala`, its `HistogramSuite.scala`, and `modules/library/surface/.../SearchControllers.scala` preserve the captured aggregate refusal |
 | `8c4927909` — Compare catalogue tiles on restored live-volume copies | `scripts/dev/tiles-read-equivalence.py`, `scripts/dev/test-tiles-read-equivalence.py` |
 | Report S11 replay and live-density measurements | `docs/user-guide/reference/{rest-api,configuration}.md`; `rewrite/m6/{plan,acceptance}.md`; `.git-blame-ignore-revs` records the formatting-only commit |
+
+## 9. S11 owner decision continuation (2026-12-13)
+
+The owner approved the captured feature-order rule on 2026-12-12. The replay now
+classifies each successful sites/events tile as `Same` or `Intended`, after
+checking status and ETag and exercising its weak conditional 304. A differing
+payload must prove the complete rule in `migration.md` §6; there is no blanket
+exemption for a layer, request or hash mismatch.
+
+The copied capture contains lengths and hashes rather than MVT bodies.
+`CapturedTileOrder` therefore reconstructs the captured bytes by permuting the
+features and rebuilding the first-use dictionaries. An identity round-trip is
+required first, and a reconstructed payload must have both the captured length
+and SHA-256. The replay decodes both payloads, retains all tile/layer metadata
+and dictionary multiplicities, and compares feature multisets including geometry,
+protobuf ids and every typed property. Only feature order may differ. The
+reconstruction is bounded to the captured single-layer tiles of at most eight
+features; a tile outside that proof still requires exact length and SHA-256.
+
+All 76 differing captures contain item features, identified by matching `k` and
+`id` properties. Their next order must equal the result of `TileCell.cells`, the
+public pure operation the InMemory twin calls, with the same item keys and no
+clustering. This uses the twin's ordering implementation directly. A separate
+regression exercises the actual InMemory service with case, accented and non-BMP
+keys. Clustered tiles receive no exemption from this item-order check.
+
+The focused regressions also refuse changed geometry, protobuf ids, properties,
+duplicate feature counts, layer names, versions, extents, extra layers or tile
+metadata, malformed protobuf and property indices, and incorrectly ordered next
+features. No oracle answer, fixture, snapshot or contract was re-recorded.
+
+The import audit is advisory in this checkout: neither CI workflow nor the
+enforcement/build entry points run `ImportConventions.scala`. The four changed
+Scala files pass that audit; `RasterEdgesSuite.scala` remains identical to #506.
+The existing full-density measurement records are retained, without a new live
+restore or a claimed resolution of their strict byte gate. Cold first-read
+outliers remain an open acceptance item against the owner's 100 ms target (§8).
+
+Required continuation validation passed: root `Test/compile` with an 8 GB heap,
+then uncached `testOnly *` runs for every project below. All 1,193 cases across
+122 suites pass, with no ignored cases. The final server run enables the real
+converter database suite and uses the existing converter environment with an
+identical `app.py`; that case passed too. Database suites use only port 55473
+and names ending in `_test`. The replay now proves 106 byte-identical successful
+tile responses and 76 individually checked ordering-only `Intended` responses,
+plus the three checked refusals. Every successful response exercises its weak
+conditional 304.
+
+| Project | Suites | Cases | Result |
+|---|---:|---:|---|
+| `catalogue-model` | 11 | 44 | pass |
+| `catalogue-infra` | 25 | 285 | pass |
+| `catalogue-wire` | 3 | 11 | pass |
+| `catalogue-wire-js` | 3 | 11 | pass |
+| `catalogue-surface` | 7 | 67 | pass |
+| `catalogue-config` | 3 | 8 | pass |
+| `boundary-raster` | 5 | 101 | pass |
+| `architecture` | 3 | 8 | pass |
+| `server` | 62 | 658 | pass |
+
+The first required run exposed a crafted test fixture whose dictionary did not
+follow first-use order: `CapturedTileOrderSuite` reported
+`munit.ComparisonFailException`, obtaining `None` instead of `Some(master)`.
+The fixture now uses first-use dictionaries, and a separate assertion verifies
+that the original layout is refused. Root compilation and the full server suite
+were rerun after this correction. The initially disabled converter case was
+then enabled for another complete server run; the table uses that final run.
+`npm ci` installed jsdom with its cache under the writable cache directory.
+`scripts/enforcement/format-check.sh` passes its malformed-source canary and
+all tracked sources; the import audit passes all four changed Scala files.
+No implementation blocker or further owner decision remains for the captured
+ordering rule.
+
+The logs are `target/s11/owner-required.log` (the catalogue/raster/architecture
+passes and initial fixture failure), `target/s11/owner-final-server.log` (the
+final root compile and corrected server checks),
+`target/s11/owner-server-with-converter.log` (the final server run with no
+ignored cases), `target/s11/owner-final-format-check.log` and
+`target/s11/owner-imports-final.log`.
+
+| Commit subject | Files |
+|---|---|
+| Honor the approved feature-order rule in tile replay | `modules/server/src/test/scala/com/histmersion/server/CapturedTileOrder.scala`, `CapturedTileOrderSuite.scala`, `CatalogueOracle.scala`, `CatalogueOracleSuite.scala`; `rewrite/m6/plan.md`; `rewrite/migration.md` |
+| Record S11 replay closure and open latency targets | `rewrite/m6/acceptance.md` |
