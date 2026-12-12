@@ -2,6 +2,7 @@ package com.histmersion.kernel.boundary.yaml
 
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+import java.lang.{Boolean as JavaBoolean, Number as JavaNumber}
 import java.nio.charset.StandardCharsets
 import java.util.{List as JavaList, Map as JavaMap}
 import org.yaml.snakeyaml.{LoaderOptions, Yaml as Snake}
@@ -65,29 +66,29 @@ object Document:
 
   given text: From[String] = value =>
     value match
-      case written: String          => Some(written).filter(_.nonEmpty)
-      case number: java.lang.Number => Some(number.toString)
-      case truth: java.lang.Boolean => Some(truth.toString)
-      case binary: Array[Byte]      => Some(String(binary, StandardCharsets.UTF_8)).filter(_.nonEmpty)
-      case _                        => None
+      case written: String     => Some(written).filter(_.nonEmpty)
+      case number: JavaNumber  => Some(number.toString)
+      case truth: JavaBoolean  => Some(truth.toString)
+      case binary: Array[Byte] => Some(String(binary, StandardCharsets.UTF_8)).filter(_.nonEmpty)
+      case _                   => None
 
   given long: From[Long] = value =>
     value match
-      case number: java.lang.Number => Some(number.longValue)
-      case written: String          => written.trim.toLongOption
-      case _                        => None
+      case number: JavaNumber => Some(number.longValue)
+      case written: String    => written.trim.toLongOption
+      case _                  => None
 
   given int: From[Int] = value =>
     value match
-      case number: java.lang.Number => Some(number.intValue)
-      case written: String          => written.trim.toIntOption
-      case _                        => None
+      case number: JavaNumber => Some(number.intValue)
+      case written: String    => written.trim.toIntOption
+      case _                  => None
 
   given double: From[Double] = value =>
     value match
-      case number: java.lang.Number => Some(number.doubleValue)
-      case written: String          => written.trim.toDoubleOption
-      case _                        => None
+      case number: JavaNumber => Some(number.doubleValue)
+      case written: String    => written.trim.toDoubleOption
+      case _                  => None
 
   given listed: [A] => (element: From[A]) => From[Vector[A]] = value =>
     value match

@@ -17,7 +17,7 @@ final class PagesLawSuite extends FunSuite:
 
   test("the page count covers every row, its last page holds one at least, and no rows means no pages"):
     holds(Prop.forAll(totals, sizes) { (total, size) =>
-      val count = Pages.count(total, size)
+      val count = Pages.count(total = total, size = size)
       count >= 0 && (
         !(total >= 0 && size >= 1) ||
           (count * size >= total && (count == 0 || (count - 1) * size < total) && (count == 0) == (total == 0))
@@ -26,13 +26,17 @@ final class PagesLawSuite extends FunSuite:
 
   test("the last page starts on a page boundary and is never empty"):
     holds(Prop.forAll(totals, sizes) { (total, size) =>
-      val last = Pages.last(total, size)
+      val last = Pages.last(total = total, size = size)
       if total >= 1 && size >= 1 then last % size == 0 && last < total && total <= last + size else last == 0
     })
 
   test("a next page follows only while rows remain after this one"):
     holds(Prop.forAll(totals, sizes, totals) { (from, size, total) =>
-      Pages.follows(from, size, total) == (from >= 0 && size >= 1 && total >= 0 && from + size < total)
+      Pages.follows(
+        from = from,
+        size = size,
+        total = total
+      ) == (from >= 0 && size >= 1 && total >= 0 && from + size < total)
     })
 
   test("examples: 0, 1,000 and 1,001 rows in pages of 1,000"):

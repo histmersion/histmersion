@@ -42,10 +42,10 @@ final class Tool private (
     captures.find(capture => Tool.argument(arguments, capture).isEmpty) match
       case Some(missing) => Left(Tool.Result.Refused(s"the argument $missing is missing"))
       case None          =>
-        val segments = command.path.map { segment =>
+        val segments = command.path.flatMap { segment =>
           segment.role match
-            case Command.Segment.Role.Fixed   => segment.text.shown
-            case Command.Segment.Role.Capture => Tool.argument(arguments, segment.text.shown).getOrElse("")
+            case Command.Segment.Role.Fixed   => Some(segment.text.shown)
+            case Command.Segment.Role.Capture => Tool.argument(arguments, segment.text.shown)
         }
         val query = QueryParams.fromMultiSeq(
           command.parameters.flatMap(parameter =>
@@ -71,7 +71,7 @@ final class Tool private (
         val asked = Asked(
           captures = command.path
             .filter(_.role == Command.Segment.Role.Capture)
-            .map(segment => Tool.argument(arguments, segment.text.shown).getOrElse("")),
+            .flatMap(segment => Tool.argument(arguments, segment.text.shown)),
           parameters = query.toSeq.toVector,
           body = body
         )

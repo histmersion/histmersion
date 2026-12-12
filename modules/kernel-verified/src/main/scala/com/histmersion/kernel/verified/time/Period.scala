@@ -35,7 +35,7 @@ object Period:
   def overlaps(a: Period, b: Period): Boolean = {
     a.start.value <= b.end.value && b.start.value <= a.end.value
   }.ensuring(result =>
-    result == intersection(a, b).isDefined &&
+    result == intersection(a = a, b = b).isDefined &&
       result == (b.start.value <= a.end.value && a.start.value <= b.end.value)
   )
 
