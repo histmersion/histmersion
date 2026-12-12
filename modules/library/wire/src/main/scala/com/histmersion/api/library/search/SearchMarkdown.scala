@@ -55,7 +55,7 @@ object SearchMarkdown:
       )
 
   def facets(facets: Vector[Facet], field: Facet.Field): Markdown =
-    if facets.isEmpty then Markdown.lines(Vector("_No values in the current filter._"))
+    if facets.isEmpty then Markdown.lines(Vector(s"_No ${field.shown} in the current filter._"))
     else Markdown.lines(Vector(s"### ${field.shown} (${facets.size.toString})\n\n${facets.map(_.line).mkString("\n")}"))
 
   def facets(facets: Vector[Facet]): Markdown =

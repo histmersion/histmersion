@@ -45,6 +45,10 @@ final class SearchMarkdownSuite extends FunSuite:
     )
     assertEquals(SearchMarkdown.facets(facets, Facet.Field("tags")).shown, "### tags (1)\n\n- kings (1)")
 
+  test("an empty facet list names the field asked, as master's did"):
+    assertEquals(SearchMarkdown.facets(Vector.empty, Facet.Field("tags")).shown, "_No tags in the current filter._")
+    assertEquals(SearchMarkdown.facets(Vector.empty, Facet.Field("status")).shown, "_No status in the current filter._")
+
   test("the whole set is headed by its count, without a footer; a source without a year is n.d."):
     val all = Search.Found.of(
       total = Search.Count(1),
