@@ -33,3 +33,9 @@ final class EvidenceHandlers(controllers: EvidenceControllers, authorizer: Autho
             authorizer.lend(Grant.CatalogueWrite, principal)(controllers.linksFor(input)).flatten
           )
           .flatten
+      case EvidenceOperations.ApplyLinks =>
+        authorizer
+          .lend(Grant.CatalogueRead, principal)(
+            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.applyLinks(input)).flatten
+          )
+          .flatten

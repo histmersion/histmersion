@@ -96,6 +96,27 @@ final class EvidenceControllers(
       .links(Event.Id.lift.carried(id))(using creator(write.principal))(using read, write)
       .map(wireLinks)
 
+  def applyLinks(input: (EvidenceOperations.EventId, WireEventLinks.ApplyRequest))(using
+      read: Granted.CatalogueRead,
+      write: Granted.CatalogueWrite
+  ): Either[Problems, WireEventLinks.ApplyResult] =
+    val (id, body) = input
+    val request = EventLinkService.Apply(
+      recompute = EventLinkService.Recompute.lifted(body.recompute.exists(_.shown.toBoolean)),
+      confirm = body.confirm.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck)),
+      reject = body.reject.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck))
+    )
+    links
+      .apply(Event.Id.lift.carried(id), request)(using creator(write.principal))(using read, write)
+      .map(result =>
+        WireEventLinks.ApplyResult(
+          links = wireLinks(result.links),
+          attested = result.attested.map(wireOf),
+          refused = result.refused.map(r => WireEventLinks.Refused.lift.carried(r)),
+          rejected = result.rejected.map(ck => WireEvent.Citekey.lift.carried(ck))
+        )
+      )
+
   private def targetTypeOf(
       raw: Option[WireAttestation.TargetType]
   ): Either[Problems, Option[Attestation.TargetType]] =

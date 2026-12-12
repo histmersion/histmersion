@@ -3,21 +3,32 @@ package domain.catalogue.events
 
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.catalogue.places.Place as WirePlace
+import api.jobs.{EventCandidatesReport, EventImportReport, EventRederiveReport, EventReports, JobDetail, JobInfo}
 import api.kernel.Markdown
 import api.kernel.creator.Creation
+import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
+import domain.catalogue.gazetteer.{CatalogueJobs, RawText}
 import domain.catalogue.places.{Place, PlaceScopeService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
+
+import scala.caps.SharedCapability
+import scala.util.Try
 
 final class EventsControllers(
     events: EventService,
@@ -30,7 +41,8 @@ final class EventsControllers(
     case EventsOperations.Events =>
       answer.markdownList(Some(WireEvent.Page.FullSetMax.lift.carried(limits.fullSetMax)))
     case EventsOperations.Geo | EventsOperations.Show | EventsOperations.Corrections | EventsOperations.Catalogues |
-        EventsOperations.Leads =>
+        EventsOperations.Leads | EventsOperations.Put | EventsOperations.Patch | EventsOperations.Rename |
+        EventsOperations.Delete | EventsOperations.Import | EventsOperations.Rederive | EventsOperations.Candidates =>
       EventsOperations.markdown(operation, input, answer)
 
   private def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =
@@ -145,7 +157,433 @@ final class EventsControllers(
       )
     yield wireLeadPage(found)
 
+  def put(input: (WireEvent.Id, WireEvent.Put))(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WireEvent.Entry] =
+    val (id, body) = input
+    for
+      scale <- scaleOf(body.scale)
+      in <- putOf(Event.Id.lift.carried(id), body, scale)
+      entry <- events.put(Event.Id.lift.carried(id), in)(using creator(granted.principal))(using granted)
+    yield wireEntry(entry)
+
+  def patch(input: (WireEvent.Id, WireEvent.Patch))(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WireEvent.Entry] =
+    val (id, body) = input
+    for
+      scale <- scaleOf(body.scale)
+      in <- patchOf(Event.Id.lift.carried(id), body, scale)
+      entry <- events.patch(Event.Id.lift.carried(id), in)(using creator(granted.principal))(using granted)
+    yield wireEntry(entry)
+
+  def rename(input: (WireEvent.Id, WireEvent.RenameBody))(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WireEvent.Renamed] =
+    val (id, body) = input
+    events
+      .rename(Event.Id.lift.carried(id), Event.Id.lift.carried(body.to))(using granted)
+      .map((from, to) =>
+        WireEvent.Renamed(
+          entity = WireEvent.Entity.lift.carried(RawText.lifted("event")),
+          from = WireEvent.Id.lift.carried(from),
+          to = WireEvent.Id.lift.carried(to),
+          rewritten = Vector.empty
+        )
+      )
+
+  def delete(id: WireEvent.Id)(using granted: Granted.CatalogueWrite): Either[Problems, WireEvent.Deleted] =
+    events.delete(Event.Id.lift.carried(id))(using granted).map { had =>
+      WireEvent.Deleted(id = id, deleted = WireEvent.Deleted.Flag.lift.carried(EventImportService.DryRun.lifted(had)))
+    }
+
+  def importJob(body: WireEvent.ImportRequest, writes: EventsControllers.Writes)(using
+      read: Granted.CatalogueRead,
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, JobInfo] =
+    for
+      provider <- providerOf(body.provider)
+      title <- titleOf(provider)
+      job <- startEventJob(
+        writes,
+        kind = JobInfo.Kind.EventsImport,
+        subject = title.map(t => s"$t events"),
+        request = Some(writeToString(body)(using summon[KindlingsJsonValueCodec[WireEvent.ImportRequest]]))
+      )(using creator(granted.principal))
+    yield wireJob(job)
+
+  def rederiveJob(body: WireEvent.RederiveRequest, writes: EventsControllers.Writes)(using
+      read: Granted.CatalogueRead,
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, JobInfo] =
+    for
+      provider <- body.provider
+        .map(providerOf(_))
+        .fold[Either[Problems, Option[Event.CatalogueInfo.Id]]](Right(None))(_.map(Some(_)))
+      title <- provider
+        .map(titleOf(_))
+        .getOrElse(Right(None))
+      subject = title.getOrElse("every catalogue's events")
+      job <- startEventJob(
+        writes,
+        kind = JobInfo.Kind.EventsRederive,
+        subject = Some(subject),
+        request = Some(writeToString(body)(using summon[KindlingsJsonValueCodec[WireEvent.RederiveRequest]]))
+      )(using creator(granted.principal))
+    yield wireJob(job)
+
+  def candidatesJob(body: WireEvent.CandidatesRequest, writes: EventsControllers.Writes)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, JobInfo] =
+    for
+      request <- candidatesRequestOf(body)
+      subject = request.event.fold("the events not checked yet")(id => s"candidates of ${Event.Id.rawOf(id)}")
+      job <- startEventJob(
+        writes,
+        kind = JobInfo.Kind.EventsCandidates,
+        subject = Some(subject),
+        request = Some(writeToString(body)(using summon[KindlingsJsonValueCodec[WireEvent.CandidatesRequest]]))
+      )(using creator(granted.principal))
+    yield wireJob(job)
+
+  private def creator(principal: Principal): Creator = principal match
+    case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
+    case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
+    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
+
+  private def scaleOf(raw: Option[WireEvent.Scale]): Either[Problems, Option[Event.Scale]] =
+    raw match
+      case None        => Right(None)
+      case Some(value) =>
+        val text = value.shown.trim
+        if text.equalsIgnoreCase("auto") then Right(None)
+        else
+          EventScale.parse(EventScale.Raw.lifted(text)) match
+            case Some(found) => Right(Some(found))
+            case None        =>
+              Left(
+                NonEmptyVector.one(
+                  Event.Problem.UnknownScale(
+                    Event.Malformed.lifted(text),
+                    Vector("local", "regional", "auto").map(Event.Malformed.lifted)
+                  )
+                )
+              )
+
+  private def timeSpanOf(asked: Option[WireEvent.TimeSpan]): Either[Problems, Event.TimeSpan] =
+    asked match
+      case None        => Right(Event.TimeSpan())
+      case Some(value) =>
+        for
+          notBefore <- yearOf(value.notBefore)
+          beginBy <- yearOf(value.beginBy)
+          endFrom <- yearOf(value.endFrom)
+          notAfter <- yearOf(value.notAfter)
+        yield Event.TimeSpan(notBefore = notBefore, beginBy = beginBy, endFrom = endFrom, notAfter = notAfter)
+
+  private def datingOf(id: Event.Id, d: WireEvent.Dating): Either[Problems, Event.Dating] =
+    timeSpanOf(Some(d.timeSpan)).map { span =>
+      Event.Dating(
+        eventId = id,
+        citekey = Event.Citekey.lift.carried(d.citekey),
+        timeSpan = span,
+        method = d.method.map(m => Event.Dating.Method.lift.carried(m)),
+        note = d.note.map(n => Event.Dating.Note.lift.carried(n))
+      )
+    }
+
+  private def allOf[A](results: Vector[Either[Problems, A]]): Either[Problems, Vector[A]] =
+    results.foldLeft(Right(Vector.empty[A]): Either[Problems, Vector[A]]) { (acc, result) =>
+      acc.flatMap(values => result.map(values :+ _))
+    }
+
+  private def putOf(id: Event.Id, body: WireEvent.Put, scale: Option[Event.Scale]): Either[Problems, Event.Put] =
+    for
+      span <- timeSpanOf(body.timeSpan)
+      datings <- allOf(body.datings.getOrElse(Vector.empty).map(datingOf(id, _)))
+    yield Event.Put(
+      label = Event.Label.lift.carried(body.label),
+      kind = body.kind.map(k => Event.Kind.lift.carried(k)).getOrElse(Event.Kind.lifted("event")),
+      timeSpan = span,
+      historicity = body.historicity.map(h => Event.Historicity.lift.carried(h)).getOrElse(Event.Historicity.Attested),
+      geometry = body.geometry.map(g => Event.Geometry.lift.carried(g)),
+      placeId = body.placeId.map(p => Place.Id.lift.carried(p)),
+      parentId = body.parentId.map(p => Event.Id.lift.carried(p)),
+      description = body.description.map(d => Event.Description.lift.carried(d)),
+      citekey = body.citekey.map(c => Event.Citekey.lift.carried(c)),
+      scale = scale,
+      datings = datings,
+      edges = body.edges
+        .getOrElse(Vector.empty)
+        .map(e =>
+          Event.Edge(
+            srcId = Event.Id.lift.carried(e.srcId),
+            dstId = Event.Id.lift.carried(e.dstId),
+            kind = Event.Edge.Kind.lift.carried(e.kind),
+            citekey = Event.Citekey.lift.carried(e.citekey),
+            note = e.note.map(n => Event.Edge.Note.lift.carried(n))
+          )
+        ),
+      participants = body.participants
+        .getOrElse(Vector.empty)
+        .map(p =>
+          Event.Participant(
+            eventId = id,
+            actor = Event.Participant.Actor.lift.carried(p.actor),
+            role = Event.Participant.Role.lift.carried(p.role),
+            citekey = p.citekey.map(c => Event.Citekey.lift.carried(c))
+          )
+        )
+    )
+
+  private def patchOf(
+      id: Event.Id,
+      body: WireEvent.Patch,
+      scale: Option[Event.Scale]
+  ): Either[Problems, Event.Patch] =
+    for
+      span <- body.timeSpan.fold[Either[Problems, Option[Event.TimeSpan]]](Right(None))(ts =>
+        timeSpanOf(Some(ts)).map(Some(_))
+      )
+      datings <- body.datings.fold[Either[Problems, Option[Vector[Event.Dating]]]](Right(None))(ds =>
+        allOf(ds.map(datingOf(id, _))).map(Some(_))
+      )
+    yield Event.Patch(
+      label = body.label.map(l => Event.Label.lift.carried(l)),
+      kind = body.kind.map(k => Event.Kind.lift.carried(k)),
+      timeSpan = span,
+      historicity = body.historicity.map(h => Event.Historicity.lift.carried(h)),
+      geometry = body.geometry.map(g => Event.Geometry.lift.carried(g)),
+      placeId = body.placeId.map(p => Place.Id.lift.carried(p)),
+      parentId = body.parentId.map(p => Event.Id.lift.carried(p)),
+      description = body.description.map(d => Event.Description.lift.carried(d)),
+      citekey = body.citekey.map(c => Event.Citekey.lift.carried(c)),
+      scale = scale,
+      wikidata = body.wikidata.map(w => Event.Wikidata.lift.carried(w)),
+      datings = datings,
+      edges = body.edges.map(es =>
+        es.map(e =>
+          Event.Edge(
+            srcId = Event.Id.lift.carried(e.srcId),
+            dstId = Event.Id.lift.carried(e.dstId),
+            kind = Event.Edge.Kind.lift.carried(e.kind),
+            citekey = Event.Citekey.lift.carried(e.citekey),
+            note = e.note.map(n => Event.Edge.Note.lift.carried(n))
+          )
+        )
+      ),
+      participants = body.participants.map(ps =>
+        ps.map(p =>
+          Event.Participant(
+            eventId = id,
+            actor = Event.Participant.Actor.lift.carried(p.actor),
+            role = Event.Participant.Role.lift.carried(p.role),
+            citekey = p.citekey.map(c => Event.Citekey.lift.carried(c))
+          )
+        )
+      )
+    )
+
+  private def catalogueOf(raw: WireEvent.Provider)(using
+      granted: Granted.CatalogueRead
+  ): Either[Problems, Option[Event.CatalogueInfo]] =
+    val id = Event.CatalogueInfo.Id.lift.carried(raw)
+    events.catalogues.map(_.find(c => Event.CatalogueInfo.Id.rawOf(c.id) == Event.CatalogueInfo.Id.rawOf(id)))
+
+  private def providerOf(raw: WireEvent.Provider)(using
+      granted: Granted.CatalogueRead
+  ): Either[Problems, Event.CatalogueInfo.Id] =
+    val id = Event.CatalogueInfo.Id.lift.carried(raw)
+    catalogueOf(raw).flatMap {
+      case Some(_) => Right(id)
+      case None    => Left(NonEmptyVector.one(Event.Problem.Missing(Event.Id.lifted(Event.CatalogueInfo.Id.rawOf(id)))))
+    }
+
+  private def titleOf(provider: Event.CatalogueInfo.Id)(using
+      granted: Granted.CatalogueRead
+  ): Either[Problems, Option[String]] =
+    events.catalogues.map(
+      _.find(c => Event.CatalogueInfo.Id.rawOf(c.id) == Event.CatalogueInfo.Id.rawOf(provider)).map(c =>
+        Event.CatalogueInfo.Title.rawOf(c.title)
+      )
+    )
+
+  private def startEventJob(
+      writes: EventsControllers.Writes,
+      kind: JobInfo.Kind,
+      subject: Option[String],
+      request: Option[String]
+  )(using creator: Creator): Either[Problems, Job] =
+    val detail = JobDetail(
+      about = None,
+      basemap = None,
+      eventImport = None,
+      eventRederive = None,
+      events = subject.map(s => JobDetail.Raw.lift.carried(RawText.lifted(s))),
+      init = None,
+      media = None,
+      planHash = None,
+      recheck = None,
+      skippedPeriodCount = JobDetail.SkippedCount.lift.carried(EventImportService.Count.counted(0)),
+      skippedPeriods = Vector.empty,
+      vacuum = None
+    )
+    for job <- writes.jobs.create(
+        kind = Job.Kind.lift.carried(kind),
+        creator = creator,
+        detail = Some(Job.Detail.lift.carried(RawText.lifted(writeToString(detail)(using detailCodec))))
+      )
+    yield
+      writes.runner.enqueue(job.id, request.map(RawText.lifted))
+      job
+
+  private def detailCodec: KindlingsJsonValueCodec[JobDetail] = summon[KindlingsJsonValueCodec[JobDetail]]
+
 object EventsControllers:
+  final case class Writes(
+      imports: EventImportService,
+      jobs: JobService,
+      runner: CatalogueJobs^
+  ) extends SharedCapability
+
+  private[catalogue] def requestOf(body: WireEvent.ImportRequest): Either[Problems, EventImportService.Request] =
+    for
+      from <- yearOf(body.from)
+      to <- yearOf(body.to)
+    yield EventImportService.Request(
+      provider = Event.CatalogueInfo.Id.lift.carried(body.provider),
+      dryRun = EventImportService.DryRun.lifted(body.dryRun.shown.toBoolean),
+      from = from,
+      to = to,
+      limit = body.limit.map(l => EventImportService.Request.Limit.lifted(l.shown.toInt)),
+      bbox = body.bbox.map(b => EventImportService.Request.Bbox.lifted(b.shown)),
+      minVei = body.minVei.map(v => EventImportService.Request.MinVei.lifted(v.shown.toInt)),
+      minMagnitude = body.minMagnitude.map(m => EventImportService.Request.MinMagnitude.lifted(m.shown.toDouble)),
+      refresh = EventImportService.DryRun.lifted(body.refresh.shown.toBoolean)
+    )
+
+  private[catalogue] def rederiveRequestOf(
+      body: WireEvent.RederiveRequest
+  ): Either[Problems, EventImportService.RederiveRequest] =
+    Right(
+      EventImportService.RederiveRequest(
+        provider = body.provider.map(p => Event.CatalogueInfo.Id.lift.carried(p)),
+        dryRun = EventImportService.DryRun.lifted(body.dryRun.shown.toBoolean)
+      )
+    )
+
+  private[catalogue] def candidatesRequestOf(
+      body: WireEvent.CandidatesRequest
+  ): Either[Problems, EventImportService.CandidatesRequest] =
+    Right(
+      EventImportService.CandidatesRequest(
+        all = EventImportService.All.lifted(body.all.shown.toBoolean),
+        event = body.event.map(e => Event.Id.lift.carried(e)),
+        limit = body.limit.map(l => EventImportService.Request.Limit.lifted(l.shown.toInt))
+      )
+    )
+
+  private def countOf(value: EventImportService.Count): EventReports.Count =
+    EventReports.Count.lift.carried(value)
+
+  private def skippedNOf(value: EventImportService.Report.Skipped.N): EventReports.Count =
+    EventReports.Count.lift.carried(value)
+
+  private def byKindNOf(value: EventImportService.Report.ByKind.N): EventReports.Count =
+    EventReports.Count.lift.carried(value)
+
+  private[catalogue] def wireImportReport(report: EventImportService.Report): EventImportReport =
+    EventImportReport(
+      provider = EventReports.Provider.lift.carried(report.provider),
+      licence = EventReports.Licence.lift.carried(report.licence),
+      citation = EventReports.Citation.lift.carried(report.citation),
+      dryRun = EventReports.DryRun.lift.carried(report.dryRun),
+      records = countOf(report.records),
+      kept = countOf(report.kept),
+      created = countOf(report.created),
+      merged = countOf(report.merged),
+      matched = countOf(report.matched),
+      updated = countOf(report.updated),
+      pending = countOf(report.pending),
+      failed = report.failed.map(f => EventReports.Text.lift.carried(f)),
+      skipped = report.skipped.map(s =>
+        EventReports.Skipped(
+          key = EventReports.Text.lift.carried(s.key),
+          n = skippedNOf(s.n)
+        )
+      ),
+      byKind = report.byKind.map(b =>
+        EventReports.ByKind(
+          key = EventReports.Text.lift.carried(b.key),
+          n = byKindNOf(b.n)
+        )
+      ),
+      parts = countOf(report.parts),
+      requests = countOf(report.requests),
+      corrections = EventReports.Corrections(
+        kept = countOf(report.corrections.kept),
+        retired = countOf(report.corrections.retired),
+        conflicts = countOf(report.corrections.conflicts)
+      ),
+      matchedEvents = report.matchedEvents.map(id => EventReports.EventId.lift.carried(id))
+    )
+
+  private[catalogue] def wireRederiveReport(report: EventImportService.RederiveReport): EventRederiveReport =
+    EventRederiveReport(
+      providers = report.providers.map(p => EventReports.Provider.lift.carried(p)),
+      records = countOf(report.records),
+      changed = countOf(report.changed),
+      updated = countOf(report.updated),
+      corrections = EventReports.Corrections(
+        kept = countOf(report.corrections.kept),
+        retired = countOf(report.corrections.retired),
+        conflicts = countOf(report.corrections.conflicts)
+      ),
+      examples = report.examples.map(e => EventReports.Text.lift.carried(e))
+    )
+
+  private[catalogue] def wireCandidatesReport(
+      report: EventImportService.CandidatesReport
+  ): EventCandidatesReport =
+    EventCandidatesReport(
+      events = countOf(report.events),
+      computed = countOf(report.computed),
+      candidates = countOf(report.candidates)
+    )
+
+  private[catalogue] def wireJob(job: Job): JobInfo =
+    JobInfo(
+      id = JobInfo.Id.lift.carried(RawText.lifted(job.id.shown)),
+      kind = JobInfo.Kind.lift.carried(RawText.lifted(job.kind.shown)),
+      status = JobInfo.Status.lift.carried(RawText.lifted(stageWire(job.stage))),
+      citekey = None,
+      progress = job.progress.map(note => JobInfo.Progress.lift.carried(RawText.lifted(note.shown))),
+      problems = job.problems.map(entries =>
+        entries.map(entry =>
+          WireProblem(
+            group = WireProblem.Group.lift.carried(RawText.lifted(entry.group.shown)),
+            `case` = WireProblem.Case.lift.carried(RawText.lifted(entry.`case`.shown)),
+            text = WireProblem.Text.lift.carried(RawText.lifted(entry.text.shown))
+          )
+        )
+      ),
+      sha256 = None,
+      createdAt = JobInfo.CreatedAt.lift.carried(RawText.lifted(job.created.shown)),
+      updatedAt = JobInfo.UpdatedAt.lift.carried(RawText.lifted(job.updated.shown)),
+      acquireItem = None,
+      detail = job.detail.flatMap(raw =>
+        Try(readFromString[JobDetail](raw.shown)(using summon[KindlingsJsonValueCodec[JobDetail]])).toOption
+      )
+    )
+
+  private def stageWire(stage: Stage): String = stage match
+    case Stage.Queued    => "queued"
+    case Stage.Running   => "running"
+    case Stage.Paused    => "paused"
+    case Stage.Done      => "done"
+    case Stage.Failed    => "failed"
+    case Stage.Cancelled => "cancelled"
+
   final case class Limits(
       pageSize: Limits.PageSize,
       correctionsPageSize: Limits.PageSize,

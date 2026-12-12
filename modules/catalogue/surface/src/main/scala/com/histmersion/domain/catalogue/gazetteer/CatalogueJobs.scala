@@ -1,8 +1,10 @@
 package com.histmersion
 package domain.catalogue.gazetteer
 
+import api.catalogue.events.Event as WireEvent
 import api.catalogue.periods.HistoricalPeriod as WirePeriod
-import api.jobs.{InitPlan, JobDetail, SkippedPeriod}
+import api.jobs.{EventImportReport, EventRederiveReport, InitPlan, JobDetail, SkippedPeriod}
+import domain.catalogue.events.{Event, EventImportService, EventsControllers, EventsJobKinds}
 import domain.catalogue.periods.{
   Dataset as PeriodDataset,
   PeriodoDataset,
@@ -30,7 +32,9 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.Clock
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicReference
 import java.util.zip.GZIPInputStream
 
 import scala.caps.SharedCapability
@@ -47,15 +51,51 @@ final class CatalogueJobs(
     bounds: PeriodoDataset.Bounds,
     clock: Clock,
     settings: CatalogueJobs.Settings,
+    imports: EventImportService,
     contributions: Gazetteer.Contributions^ = Gazetteer.Contributions.empty
-) extends SharedCapability:
+) extends SharedCapability,
+      Job.Control:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
+  private val requests = new ConcurrentHashMap[Id[Job], RawText]()
+  private val stopRequested = new ConcurrentHashMap[Id[Job], Job.Stop]()
 
-  def enqueue(job: Id[Job]): Unit =
+  def definition: Job.Kinds.Entry = EventsJobKinds.EventsImport
+
+  def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
+    def refused(reason: Job.Control.Refusal): Either[Problems, Job] =
+      Left(NonEmptyVector.one(Job.Control.Problem.Refused(job.id, action, reason)))
+    if job.kind != definition.kind then refused(Job.Control.Refusal.NotStoppable)
+    else if Stage.isTerminal(job.stage) then refused(Job.Control.Refusal.Ended)
+    else
+      (action, job.stage) match
+        case (Job.Control.Action.Pause, Stage.Running) =>
+          val _ = stopRequested.put(job.id, Job.Stop.Pause)
+          Right(job)
+        case (Job.Control.Action.Pause, Stage.Queued) =>
+          jobs.stop(job = job.id, expected = Stage.Queued, stop = Job.Stop.Pause)
+        case (Job.Control.Action.Pause, Stage.Paused)  => refused(Job.Control.Refusal.AlreadyPaused)
+        case (Job.Control.Action.Pause, _)             => refused(Job.Control.Refusal.NotStarted)
+        case (Job.Control.Action.Resume, Stage.Paused) =>
+          val _ = stopRequested.remove(job.id)
+          for queued <- jobs.transition(job = job.id, expected = Stage.Paused, to = Stage.Queued)
+          yield
+            val _ = pending.add(job.id)
+            queued
+        case (Job.Control.Action.Resume, _)     => refused(Job.Control.Refusal.NotPaused)
+        case (Job.Control.Action.Cancel, stage) =>
+          val _ = stopRequested.put(job.id, Job.Stop.Cancel)
+          jobs.stop(job = job.id, expected = stage, stop = Job.Stop.Cancel).map { stopped =>
+            val _ = pending.removeIf(id => id == job.id)
+            val _ = requests.remove(job.id)
+            stopped
+          }
+
+  def enqueue(job: Id[Job], request: Option[RawText] = None): Unit =
+    request.foreach(raw => requests.put(job, raw))
     pending.add(job)
     ()
 
-  def drain()(using granted: Granted.CatalogueWrite): Unit =
+  def drain()(using Granted.CatalogueRead, Granted.CatalogueWrite): Unit =
     def loop(): Unit =
       Option(pending.poll()) match
         case None      => ()
@@ -64,11 +104,14 @@ final class CatalogueJobs(
           loop()
     loop()
 
-  private def run(job: Id[Job])(using Granted.CatalogueWrite): Unit =
+  private def run(job: Id[Job])(using Granted.CatalogueRead, Granted.CatalogueWrite): Unit =
     jobs.transition(job = job, expected = Stage.Queued, to = Stage.Running) match
       case Left(_)        => ()
       case Right(running) =>
         if running.kind.shown == "places-hierarchy" then runHierarchy(running)
+        else if running.kind.shown == "events-import" then runEventsImport(running)
+        else if running.kind.shown == "events-rederive" then runEventsRederive(running)
+        else if running.kind.shown == "events-candidates" then runEventsCandidates(running)
         else
           val plan = running.detail
             .flatMap(raw => Try(readFromString[JobDetail](raw.shown)(using detailCodec)).toOption)
@@ -77,6 +120,157 @@ final class CatalogueJobs(
           runPlan(running, plan)
 
   private def detailCodec: KindlingsJsonValueCodec[JobDetail] = summon[KindlingsJsonValueCodec[JobDetail]]
+  private def importRequestCodec: KindlingsJsonValueCodec[WireEvent.ImportRequest] =
+    summon[KindlingsJsonValueCodec[WireEvent.ImportRequest]]
+  private def rederiveRequestCodec: KindlingsJsonValueCodec[WireEvent.RederiveRequest] =
+    summon[KindlingsJsonValueCodec[WireEvent.RederiveRequest]]
+  private def candidatesRequestCodec: KindlingsJsonValueCodec[WireEvent.CandidatesRequest] =
+    summon[KindlingsJsonValueCodec[WireEvent.CandidatesRequest]]
+
+  private def stopJob(job: Job, stop: Job.Stop): Unit =
+    val _ = jobs.stop(job = job.id, expected = Stage.Running, stop = stop)
+    val _ = stopRequested.remove(job.id)
+    val _ = requests.remove(job.id)
+    ()
+
+  private def noteOf(
+      service: JobService,
+      requested: ConcurrentHashMap[Id[Job], Job.Stop],
+      job: Id[Job],
+      last: AtomicReference[String]
+  ): EventImportService.Progress -> Unit =
+    (progress: EventImportService.Progress) =>
+      val text = EventImportService.Progress.rawOf(progress)
+      last.set(text)
+      val _ = service.progress(job = job, note = Job.Progress.lift.carried(RawText.lifted(text)))
+      Option(requested.get(job)) match
+        case None       => ()
+        case Some(stop) => throw CatalogueJobs.Stopped(stop)
+
+  private def eventEntries(problems: Problems): NonEmptyVector[Job.Entry] =
+    problems.map { problem =>
+      val (group, problemCase, text) = problem match
+        case event: Event.Problem =>
+          val caseName = event match
+            case Event.Problem.Missing(_)          => "Missing"
+            case Event.Problem.UnknownStatus(_, _) => "UnknownStatus"
+            case Event.Problem.MalformedYear(_)    => "MalformedYear"
+            case Event.Problem.MalformedGeometry   => "MalformedGeometry"
+            case Event.Problem.UnknownScale(_, _)  => "UnknownScale"
+            case Event.Problem.AlreadyExists(_)    => "AlreadyExists"
+            case Event.Problem.Aliased(_, _)       => "Aliased"
+          ("event", caseName, event.toString)
+        case other => ("server", "Unclassified", other.toString)
+      Job.Entry(
+        group = Job.Entry.Group.lift.carried(RawText.lifted(group)),
+        `case` = Job.Entry.Case.lift.carried(RawText.lifted(problemCase)),
+        text = Job.Entry.Text.lift.carried(RawText.lifted(text))
+      )
+    }
+
+  private def failWith(job: Job, summary: String, problems: Problems): Unit =
+    val entries = eventEntries(problems)
+    val _ = jobs.failed(
+      job = job.id,
+      summary = Job.Progress.lift.carried(RawText.lifted(summary)),
+      problems = entries
+    )
+    val _ = requests.remove(job.id)
+    ()
+
+  private def amendDetail(
+      job: Job,
+      eventImport: Option[EventImportReport],
+      eventRederive: Option[EventRederiveReport]
+  ): Unit =
+    job.detail match
+      case None      => ()
+      case Some(raw) =>
+        Try(readFromString[JobDetail](raw.shown)(using detailCodec)).toOption.foreach { detail =>
+          val amended = detail
+            .modify(_.eventImport)
+            .setTo(eventImport)
+            .modify(_.eventRederive)
+            .setTo(eventRederive)
+          val _ = jobs.detail(
+            job = job.id,
+            detail = Job.Detail.lift.carried(RawText.lifted(writeToString(amended)(using detailCodec)))
+          )
+        }
+    ()
+
+  private def runEventsImport(job: Job)(using Granted.CatalogueWrite): Unit =
+    given Creator = job.creator
+    val raw = Option(requests.get(job.id)).map(_.shown)
+    val parsed =
+      raw.flatMap(text => Try(readFromString[WireEvent.ImportRequest](text)(using importRequestCodec)).toOption)
+    parsed match
+      case None =>
+        failWith(job, "the job's import request is not readable", NonEmptyVector.one(Job.Problem.Missing(job.id)))
+      case Some(body) =>
+        EventsControllers.requestOf(body) match
+          case Left(problems) => failWith(job, "the job's import request does not parse", problems)
+          case Right(request) =>
+            val last = new AtomicReference[String]("")
+            try
+              imports.importCatalogue(request, noteOf(jobs, stopRequested, job.id, last)) match
+                case Left(problems) => failWith(job, "the import failed", problems)
+                case Right(report)  =>
+                  amendDetail(
+                    job,
+                    eventImport = Some(EventsControllers.wireImportReport(report)),
+                    eventRederive = None
+                  )
+                  val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(RawText.lifted(last.get())))
+                  val _ = requests.remove(job.id)
+            catch case CatalogueJobs.Stopped(stop) => stopJob(job, stop)
+
+  private def runEventsRederive(job: Job)(using Granted.CatalogueWrite): Unit =
+    given Creator = job.creator
+    val raw = Option(requests.get(job.id)).map(_.shown)
+    val parsed =
+      raw.flatMap(text => Try(readFromString[WireEvent.RederiveRequest](text)(using rederiveRequestCodec)).toOption)
+    parsed match
+      case None =>
+        failWith(job, "the job's rederive request is not readable", NonEmptyVector.one(Job.Problem.Missing(job.id)))
+      case Some(body) =>
+        EventsControllers.rederiveRequestOf(body) match
+          case Left(problems) => failWith(job, "the job's rederive request does not parse", problems)
+          case Right(request) =>
+            val last = new AtomicReference[String]("")
+            try
+              imports.rederive(request, noteOf(jobs, stopRequested, job.id, last)) match
+                case Left(problems) => failWith(job, "the rederive failed", problems)
+                case Right(report)  =>
+                  amendDetail(
+                    job,
+                    eventImport = None,
+                    eventRederive = Some(EventsControllers.wireRederiveReport(report))
+                  )
+                  val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(RawText.lifted(last.get())))
+                  val _ = requests.remove(job.id)
+            catch case CatalogueJobs.Stopped(stop) => stopJob(job, stop)
+
+  private def runEventsCandidates(job: Job)(using Granted.CatalogueRead, Granted.CatalogueWrite): Unit =
+    given Creator = job.creator
+    val raw = Option(requests.get(job.id)).map(_.shown)
+    val parsed =
+      raw.flatMap(text => Try(readFromString[WireEvent.CandidatesRequest](text)(using candidatesRequestCodec)).toOption)
+    parsed match
+      case None =>
+        failWith(job, "the job's candidates request is not readable", NonEmptyVector.one(Job.Problem.Missing(job.id)))
+      case Some(body) =>
+        EventsControllers.candidatesRequestOf(body) match
+          case Left(problems) => failWith(job, "the job's candidates request does not parse", problems)
+          case Right(request) =>
+            val last = new AtomicReference[String]("")
+            try
+              imports.candidates(request, noteOf(jobs, stopRequested, job.id, last)) match
+                case Left(problems) => failWith(job, "the candidates run failed", problems)
+                case Right(_)       =>
+                  val _ = jobs.done(job = job.id, summary = Job.Progress.lift.carried(RawText.lifted(last.get())))
+                  val _ = requests.remove(job.id)
+            catch case CatalogueJobs.Stopped(stop) => stopJob(job, stop)
 
   private def runPlan(job: Job, plan: InitPlan)(using Granted.CatalogueWrite): Unit =
     given Creator = job.creator
@@ -652,6 +846,8 @@ final class CatalogueJobs(
     else textOf(bytes)
 
 object CatalogueJobs:
+  final case class Stopped(stop: Job.Stop) extends RuntimeException
+
   final case class Settings(
       batch: GazetteerService.BatchSize,
       toleranceKm: GazetteerService.ToleranceKm,

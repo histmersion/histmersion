@@ -1,9 +1,13 @@
 package com.histmersion.domain.catalogue.gazetteer
 
 import com.histmersion.api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
+import com.histmersion.api.jobs.JobInfo
+import com.histmersion.domain.catalogue.events.{Event, EventImportService, EventService, EventsJobKinds}
+import com.histmersion.domain.catalogue.evidence.{EventLinkService, EventMatcher}
 import com.histmersion.domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import com.histmersion.domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources}
 import com.histmersion.domain.catalogue.places.CatalogueState
+import com.histmersion.domain.kernel.creator.Creator
 import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
@@ -13,6 +17,7 @@ import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.{Job, JobService}
+import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
 import java.nio.charset.StandardCharsets
 import java.security.{MessageDigest, SecureRandom}
@@ -207,6 +212,37 @@ final class GazetteerControllersSuite extends FunSuite:
         batch = GazetteerService.BatchSize(1000),
         toleranceKm = GazetteerService.ToleranceKm(10.0),
         pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
+      ),
+      imports = EventImportService.InMemory(
+        AtomicReference(CatalogueState.empty),
+        EventImportService.CatalogueReader.none,
+        Vector.empty,
+        EventLinkService.InMemory(
+          AtomicReference(CatalogueState.empty),
+          new Event.Geometry.Codec:
+            def parse(document: Event.Geometry) = fail("the gazetteer suite never parses geometry")
+            def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =
+              fail("the gazetteer suite never outlines geometry")
+          ,
+          EventService.Proximity(
+            linksKm = EventService.Tolerance.Km(150.0),
+            linksYears = EventService.Tolerance.Years(100L),
+            findingsLimit = EventService.Limit(12),
+            leadsKm = EventService.Tolerance.Km(300.0),
+            leadsYears = EventService.Tolerance.Years(100L)
+          ),
+          weights = EventMatcher.Weights(
+            km = EventMatcher.Weights.Km(1.0),
+            years = EventMatcher.Weights.Years(1L),
+            name = EventMatcher.Weights.Name(1.0),
+            finding = EventMatcher.Weights.Finding(1.0),
+            minScore = EventMatcher.Weights.MinScore(0.0),
+            minNameChars = EventMatcher.Weights.MinNameChars(0),
+            maxCandidates = EventMatcher.Weights.MaxCandidates(10),
+            sourcesPerName = EventMatcher.Weights.SourcesPerName(3),
+            nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit(12)
+          )
+        )
       )
     )
     val controllers: GazetteerControllers = GazetteerControllers(
@@ -311,6 +347,7 @@ final class GazetteerControllersSuite extends FunSuite:
     assertEquals(result.unlocated.shown, "0")
 
   test("a dry load of a pinned extract runs to done as a job"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val rig = geonamesRig
     val answered =
@@ -329,6 +366,7 @@ final class GazetteerControllersSuite extends FunSuite:
     assert(job.progress.exists(note => note.shown.contains("2 new place(s)")), job.progress.toString)
 
   test("a load of a missing pinned extract fails the job with ExtractMissing"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val rig = tgnRig
     val answered = rig.handlers.answer(
@@ -350,6 +388,7 @@ final class GazetteerControllersSuite extends FunSuite:
     assert(text.contains("its pin has no download url"), text)
 
   test("build-hierarchy runs as a job and reports the edges"):
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val rig = emptyRig
     val importedRegions = rig.handlers.answer(
@@ -373,3 +412,63 @@ final class GazetteerControllersSuite extends FunSuite:
     assertEquals(job.stage.toString, "Done")
     assert(job.progress.exists(note => note.shown.contains("edges from")), job.progress.toString)
     assert(job.progress.exists(note => note.shown.contains("polygons")), job.progress.toString)
+
+  test("events-import is the stoppable job kind and its control pauses a running job and cancels it"):
+    val rig = emptyRig
+    val creator = Creator.Manual(Creator.Part.Unrecorded)
+    assertEquals(EventsJobKinds.EventsImport.stoppable, Job.Kinds.Stoppable.Yes)
+    assertEquals(EventsJobKinds.EventsImport.kind.shown, "events-import")
+    val created = rig.jobs
+      .create(kind = Job.Kind.lift.carried(JobInfo.Kind.EventsImport), creator = creator, detail = None)
+      .getOrElse(fail("create"))
+    assertEquals(created.stage.toString, "Queued")
+    val queuedPause = rig.runner.control(created, Job.Control.Action.Pause)
+    assert(queuedPause.isLeft, queuedPause.toString)
+    val queuedResume = rig.runner.control(created, Job.Control.Action.Resume)
+    assert(
+      queuedResume.left.toOption.exists(_.exists {
+        case Job.Control.Problem.Refused(_, _, Job.Control.Refusal.NotPaused) => true
+        case _                                                                => false
+      }),
+      queuedResume.toString
+    )
+    val running = rig.jobs
+      .transition(job = created.id, expected = Stage.Queued, to = Stage.Running)
+      .getOrElse(fail("running"))
+    val paused = rig.runner.control(running, Job.Control.Action.Pause)
+    assert(paused.isRight, paused.toString)
+    val cancelled = rig.runner.control(running, Job.Control.Action.Cancel).getOrElse(fail("cancel"))
+    assertEquals(cancelled.stage.toString, "Cancelled")
+    val ended = rig.runner.control(cancelled, Job.Control.Action.Pause)
+    assert(
+      ended.left.toOption.exists(_.exists {
+        case Job.Control.Problem.Refused(_, _, Job.Control.Refusal.Ended) => true
+        case _                                                            => false
+      }),
+      ended.toString
+    )
+
+  test("the rederive and candidates job kinds are registered and refuse control"):
+    val rig = emptyRig
+    val creator = Creator.Manual(Creator.Part.Unrecorded)
+    assertEquals(
+      EventsJobKinds.staticControls.map(control => control.definition.kind.shown).sorted,
+      Vector("events-candidates", "events-rederive")
+    )
+    EventsJobKinds.staticControls.foreach { control =>
+      assertEquals(control.definition.stoppable, Job.Kinds.Stoppable.No)
+    }
+    val rederive = rig.jobs
+      .create(kind = Job.Kind.lift.carried(JobInfo.Kind.EventsRederive), creator = creator, detail = None)
+      .getOrElse(fail("create"))
+    val control = EventsJobKinds.staticControls.find(_.definition.kind == rederive.kind) match
+      case Some(found) => found
+      case None        => fail("control")
+    val refused = control.control(rederive, Job.Control.Action.Pause)
+    assert(
+      refused.left.toOption.exists(_.exists {
+        case Job.Control.Problem.Refused(_, _, Job.Control.Refusal.NotStoppable) => true
+        case _                                                                   => false
+      }),
+      refused.toString
+    )
