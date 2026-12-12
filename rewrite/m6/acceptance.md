@@ -603,6 +603,8 @@ The finalizer stopped both servers, dropped the copy (zero databases named
 
 ## 7. S11 codec foundation and integration gates (2026-12-12)
 
+This checkpoint precedes the owner's two decisions and the continuation in §8.
+
 The approved binary-format boundary exists on this branch and on `next-base`
 (`0a1dca702`). `Architecture.scala` declares `PartKind.Format` and assigns it to
 `boundary-raster`; the existing `Mvt.extent` owns the fixed extent 4096 there.
@@ -689,4 +691,254 @@ installation route was used.
 canary and the tracked-source check. `ImportConventions.scala --check` inspected
 both changed Scala files with zero required changes. `git diff --check` passed.
 Local command output is retained under `target/s11/`; no captured answer was
-re-recorded. The changes remain uncommitted.
+re-recorded. The codec changes were uncommitted at this checkpoint.
+
+## 8. S11 integration continuation (2026-12-12)
+
+The codec foundation is signed in `11563747b` (the boundary and its thirteen
+cases) and `f08c92758` (the preceding checkpoint). The owner's exact approved
+dependency commit `f525993694e972cbc3ab3f86726b7454d1139203` was fetched from
+`enf-owner-edges` and cherry-picked as `5ad813e96`. Its only enforcement paths
+are `project/enforcement/Architecture.scala` and the architecture raster-edge
+test. No additional enforcement path was changed. Request headers now compose
+through the operation input in `b1f894d18`; the checked atomic-state refactor
+and its fixtures are in `18dfad976`.
+
+The model, infrastructure and typed settings are signed in `a9dc15c0a`, after
+their full suites passed. `0173a01a7` connects the endpoint composition and strict
+HTTP replay, including the captured aggregate refusal. The measurement runner
+and its sixteen cases are signed in `8c4927909`. The acceptance record and public
+reference updates are grouped in the file manifest below.
+The repeated-write regression is signed in `391a8e135`; `13d6386a7` fixes and
+checks an empty-first site filter that could poison the in-memory default cache.
+`f15c0faca` retains fixed predicates for the adopted partial indexes. The sites
+controller resolves only its time inputs, avoiding an unused place-name search
+when a request carries an events-only place filter (ADR 0066).
+`0b48ceed1` isolates scratch database and query-role identities by worktree and
+suite after concurrent runs exposed collisions (ADR 0067).
+`92ba8101b` normalizes operation-header declarations through the existing import
+refactor. `1bac4ce17` fixes the bound PostgreSQL regex for uninformative labels
+and adds the fourteenth tile-contract case on both twins, including rebuilt reads.
+
+The owner selected master's request/version ETags. The S11 row now states that
+decision. The service hashes the original request parameters and the ordered
+`map_changes` generations, before cutting a tile. It preserves weak/list/`*`
+conditional matching, empty 304 bodies, and the distinction between an omitted
+context and explicit `context=false`. Normalized selection and original request
+identity are separate values. No payload-derived ETag was introduced.
+
+The catalogue owns the coordinate/grid algebra, counted cells, property records,
+codec port, cache, layer port and service. Infrastructure supplies the boundary
+codec adapter, total SQL ordering, site classification, `TileRepo` and
+`UndatedSiteRepo`. The stored build's version/grid/zoom must match before it is
+used; otherwise reads count live cells. Background upkeep rebuilds stale cells
+and compacts change generations under transaction advisory locks. Reads perform
+no upkeep writes. The in-memory writers record generations through the shared
+catalogue state adapter, including imports, evidence and source-reference writes.
+
+The shared tile contract has fourteen cases on each twin: full typed properties,
+total case/accent/non-BMP order, time/type/layer filters, explicit undated data,
+304 variants, write invalidation and refused writes, crowded cells, rebuilt
+counts and deep ungrouped tiles, coordinate refusals, omitted/false context
+identity, missing media with a wildcard conditional, point overrides and dated
+evidence without duplicate undated sites, and a repeated event write that changes
+the ETag while retaining identical tile bytes, and empty/blank site filters before
+the default key is cached, and omission of uninformative labels while retaining
+descriptive unnamed labels before and after a kept-cell rebuild. Additional pure tests cover projection,
+parent/child tile ownership, grid conservation, grouping order, the cache's byte
+budget and recency, every site-type classification word and its precedence.
+Modern-site properties are decoded structurally, including whitespace and nested
+unrelated JSON, and retain the `modern` MVT basis.
+
+The endpoint is registered through the catalogue operation, controller and
+handler, with typed map settings and the server graph. The media port remains
+unregistered until M7, as the S11 row specifies. The public REST/configuration
+references describe undated requests, conditional responses and stale-cell reads.
+
+The HTTP replay now uses the real Postgres tile and search services. All twenty
+`map.txt` GET feed/aggregate captures and all four tool captures pass. The 182
+successful sites/events tile responses match every captured status, byte length
+and ETag, with weak conditional 304 checks on each. Three captured refusals have
+the expected 400 status and checked `Usage`/`maptiles` problem cases; their new
+wire Error bodies are not claimed byte-identical to master's old problem shape.
+No copied answer file was changed or re-recorded, and no ledger status was
+advanced while the tile byte gate remains failing.
+
+The replay fails with `munit.ComparisonFailException` in
+`CatalogueOracleSuite`: 76 of the 182 successful tile SHA values differ. All 76
+captured hashes are reproduced exactly by permuting features and rebuilding the
+first-use dictionaries. An identity round-trip is required before that diagnostic
+tries permutations; it does not replace the strict SHA assertion. Three
+representative world tiles have these captured orders:
+
+| Request | Captured feature order |
+|---|---|
+| sites, dated | `zz_hill`, `zz_mound`, `zz_well`, `zz_port`, `zz_camp_north` |
+| events, dated | `zz_fire`, `zz_battle`, `zz_ashfall`, `gvp_13879`, `zz_war` |
+| events, with undated | `zz_battle`, `zz_fire`, `zz_war`, `zz_ashfall`, `gvp_13879` |
+
+Master's candidate SQL has no total `ORDER BY`; its feature order depends on the
+query plan. Next currently uses a total Unicode code-point order in memory and
+`COLLATE "C"` in Postgres. The S11 row expressly requires exact captured hashes
+and says a SHA difference is a defect, not a §6 line. The owner was asked
+directly whether stable shared order and proven order-only differences may be
+accepted. No such decision or exemption is assumed; S11 is not accepted.
+
+Root `Test/compile` passed with an 8 GB sbt heap. A preceding 4 GB run disconnected
+after sustained GC; no source or enforcement rule was weakened to pass it.
+JavaScript setup still prints `Error: Cannot find module 'jsdom'`, although the
+catalogue Scala.js suites pass. The requested
+`npm ci --no-audit --no-fund --ignore-scripts` failed with `EPERM` creating its
+cache; the required escalated retry returned `approval request failed`.
+Metals 2's build import failed with `Future timed out after [2 minutes]`; its
+generated sbt-bloop build definitions were removed after the build correctly
+refused them with `E-GRAPH`. Compiler diagnostics supplied the subsequent checks.
+
+The initial full server `testOnly *` run executed 653 cases across 61 suites:
+60 suites passed and `CatalogueOracleSuite` failed at the tile SHA gate. A later
+broad run passed every catalogue/boundary/architecture suite but failed three
+server cases: the same SHA gate and two shared fixture collisions. The latter
+reported `FATAL: terminating connection due to administrator command` and a
+database that had just been dropped or renamed. After fixture isolation, the
+source-referral and subject-service suites passed all eleven cases. The database
+infrastructure's nine suites passed all 47 cases, including three identity tests;
+the query-role suite passed both cases. No case was ignored; the real converter's
+database case passed. Local logs are under `target/s11/`.
+
+The final required run after the label fix passed 120 of 121 suites: 1,188 cases,
+one failed case, none ignored. All sixty catalogue/boundary/architecture suites
+passed; the server's sixty other suites passed, including the real converter.
+`CatalogueOracleSuite` alone still fails at the same 76 captured SHA differences,
+each reproduced exactly by a feature permutation in the final run. The two
+fixture failures did not recur.
+
+The map replay also exposed the old generic grouping refusal's incorrect
+`citekey`/`year` wording. The library now retains the unknown grouping word and
+the server states master's captured `unsupported by='nonsense' — use time |
+region | time,region | region,time`. The model's seven histogram cases and all
+six library surface suites (75 cases) pass. Root `Test/compile` passed again,
+and the subsequent catalogue replay still fails only at the 76 tile hashes.
+
+The final format script passes its unparseable canary and all tracked sources.
+The import audit inspected 61 changed Scala files: all 60 lane-owned files pass.
+The sole remaining diagnostic is the approved cherry-pick's
+`RasterEdgesSuite.scala: package/import convention mismatch`; its pre-existing
+combined package declaration is retained because this task permits exactly that
+enforcement commit and no other enforcement edit.
+
+Each project below ran `testOnly *` without cached test results or ignored cases:
+
+| Project | Suites | Cases | Result |
+|---|---:|---:|---|
+| `catalogue-model` | 11 | 44 | pass |
+| `catalogue-infra` | 25 | 285 | pass |
+| `catalogue-wire` | 3 | 11 | pass |
+| `catalogue-wire-js` | 3 | 11 | pass |
+| `catalogue-surface` | 7 | 67 | pass |
+| `catalogue-config` | 3 | 8 | pass |
+| `boundary-raster` | 5 | 101 | pass |
+| `architecture` | 3 | 8 | pass |
+| `server` | 61 | 653 | one SHA replay failure |
+
+The latest full infrastructure run passed all 285 cases, including all 28 cases
+of the fourteen-case tile contract on both twins.
+
+The measurement runner's sixteen tests cover tile coordinates, polar/dateline
+bounds, parent ownership, latency quantiles, the 100 ms boundary, bulk-index
+ordering, strict protobuf field diagnostics, dictionary-width changes, exact
+captured-hash permutations and cleanup ownership. Its cleanup
+drops only databases created by that invocation, refuses pre-existing copies,
+and checks for leftovers. A scratch tree belonging to another invocation is
+refused and never removed. All database suites and restore commands use only
+55473 and names ending in `_test`.
+
+The first live-copy attempt restored both copies but stopped at the sampler's
+SQL with `ERROR: syntax error at or near "AS"`; both copies and scratch were
+removed. The query was corrected and all sampler queries were checked against
+the empty restored schema before repeating data loading. Secondary indexes are
+built after loading, with the original keys, constraints and final indexes
+retained; the runner restores sequence values explicitly as well.
+
+The first completed full live-volume run used backup
+`histmersion-20261212T025347Z.dump`, the newest available when the run started.
+It restored 1,818,744 places, 17,841,486 place names, 4,247 events, 16,663
+findings and 1,816,711 finding-place links into each copy. The three densest
+zoom-6 buckets held 60,717, 54,802 and 46,526 sites. The runner compared 726
+requests across zooms 0–14 and three warm reads per request, followed by weak
+conditional reads. Both copies and the scratch tree were dropped afterwards.
+
+| Endpoint | Master first p50 / p95 ms | Next first p50 / p95 ms | Next warm p50 / p95 ms |
+|---|---:|---:|---:|
+| sites tiles | 5.25 / 216.46 | 4.74 / 198.77 | 1.95 / 6.09 |
+| events tiles | 2.91 / 14.07 | 3.39 / 28.21 | 1.07 / 14.15 |
+| findings feed | 2.85 / 5.41 | 8.46 / 52.76 | 3.09 / 3.94 |
+| events geo feed | 3.25 / 3.35 | 8.53 / 12.87 | 4.26 / 5.45 |
+
+These are observed HTTP latencies, including startup effects and shared-machine
+load. The sites first-read p95 misses 100 ms. An earlier isolated sites run
+measured 87.97 ms p95, which does not establish a robust pass in light of this
+full run. Cold world-tile outliers exceeded one second on both apps.
+
+Statuses and ETags matched, repeated reads were stable, and no conditional read
+failed. The events layer had 83 order-only SHA differences. Sites had 258 SHA
+differences: 176 order-only and 82 still differing in decoded fields. Those
+field differences were investigated in an isolated sites run. The diagnostic retains
+exact MVT geometry and value encodings and normalizes only ordering; it does
+not weaken either SHA gate. That run records detailed field counts without
+storing live feature labels or values. It reproduced all 82 responses and traced
+the differences to counts, bounds and centroids, rather than float-bit noise.
+The shared PostgreSQL label pattern was over-escaped inside a triple-quoted
+string, admitting `Untitled` and generic `Unnamed` sites that master and the
+in-memory twin omit. The corrected pattern and shared regression are committed.
+
+That isolated pre-fix run measured sites first p50/p95 of 3.58/83.26 ms against
+master's 4.26/50.17 ms; next's warm p50/p95 was 1.08/2.51 ms. Both copies and
+scratch were removed. It restored all site/evidence rows and the full schema;
+unused place-name data was omitted, as §4 permits for runs that do not need it.
+
+The corrected isolated run then compared all 360 sites requests with three warm
+reads and weak conditionals apiece. All decoded fields now match exactly; the
+82 field-difference responses are resolved. Its remaining 258 raw byte
+differences are all ordering-only. Next's first p50/p95 was 3.62/82.40 ms against
+master's 4.27/61.55 ms; next's warm p50/p95 was 1.05/2.48 ms. No conditional or
+latency-budget check failed. Both changed-cell probes passed again and both
+copies and scratch were removed. The process still exits nonzero because the
+strict byte comparison remains unsatisfied.
+
+The final corrected full run restored all 17,841,486 name rows and the same
+catalogue/evidence corpus into each copy. No builds ran during its measurements.
+It compared all 726 requests with three warm reads and weak conditionals. There
+are no decoded-field, status, ETag, stability or conditional differences. The
+remaining 258 sites and 83 events byte differences are all ordering-only; the
+other 385 responses are byte-identical. Both changed-cell probes passed again.
+Both test copies and the scratch tree were removed and the cleanup query found
+no leftovers. The strict byte gate keeps the runner's exit status at 1.
+
+| Endpoint | Master first p50 / p95 ms | Next first p50 / p95 ms | Next warm p50 / p95 ms |
+|---|---:|---:|---:|
+| sites tiles | 4.11 / 59.58 | 3.48 / 89.69 | 0.99 / 2.47 |
+| events tiles | 2.39 / 12.34 | 2.60 / 25.00 | 0.69 / 12.97 |
+| findings feed | 1.36 / 3.40 | 5.76 / 43.87 | 3.23 / 3.80 |
+| events geo feed | 3.28 / 3.29 | 8.45 / 11.43 | 3.84 / 5.58 |
+
+Both tile layers meet the 100 ms p95 check for first and warm reads in this
+corrected full run. This is a p95 result: the slowest next first read still took
+1,255 ms. No claim is made that every cold tile completes within 100 ms. The
+earlier miss remains recorded above. The final metadata and logs are
+`target/s11/full-corrected-measurements.json` and
+`target/s11/full-corrected-run.log`; the corrected sites-only proof is
+`target/s11/sites-corrected-measurements.json`.
+
+Changed-cell probes passed on both copies. Updating one site's label advanced
+the `places` generation from 5466 to 5467 and `undated` from 0 to 1; the old ETag
+then returned changed bytes with 200, and the new weak ETag returned an empty
+304. Before/after bytes and ETags matched between apps for this probe. Other
+generations remained unchanged.
+
+The final integration, runner and report steps have these file groups:
+
+| Commit subject | Files |
+|---|---|
+| `0173a01a7` — Serve catalogue vector tiles through the operation registry | `modules/catalogue/wire/.../events/EventsOperations.scala`, `.../maptiles/MapTilesOperations.scala`; `modules/catalogue/surface/.../events/EventsControllers.scala`, `.../maptiles/{MapTilesAnswers,MapTilesControllers,MapTilesHandlers}.scala`; `modules/server/.../{Composition,MapTilesComponents,ServerAnswers,histmersionServer}.scala`; server tests `CatalogueOracleSuite.scala`, `TestComposition.scala`; `modules/library/model/.../search/Histogram.scala`, its `HistogramSuite.scala`, and `modules/library/surface/.../SearchControllers.scala` preserve the captured aggregate refusal |
+| `8c4927909` — Compare catalogue tiles on restored live-volume copies | `scripts/dev/tiles-read-equivalence.py`, `scripts/dev/test-tiles-read-equivalence.py` |
+| Report S11 replay and live-density measurements | `docs/user-guide/reference/{rest-api,configuration}.md`; `rewrite/m6/{plan,acceptance}.md`; `.git-blame-ignore-revs` records the formatting-only commit |

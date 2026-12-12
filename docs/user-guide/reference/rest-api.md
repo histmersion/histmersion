@@ -368,6 +368,11 @@ with its own status until it is retired; a refused settings change (`settings_re
 | `GET` | `/api/places/{id}/children` | `asOf` | `[PlaceSummary]` — with `asOf`, only the children the time rule shows |
 | `GET` | `/api/places/{id}/tree` | `asOf`, `depth` | `[PlaceTreeRow]` — the subtree, depth-tagged (the indented list MCP prints); with `asOf`, the time rule decides each node |
 
+Tile requests accept `undated=true` to include sites or events whose dates are unknown.
+The ETag identifies the canonical request and the versions of the layer's inputs; two
+requests can return the same bytes with different tags. `If-None-Match` accepts weak
+tags, comma-separated tags and `*`; a matching tag returns 304 with an empty body.
+
 **The time rule** (`asOf` on the place endpoints above; `PlaceTimeBasis`): a view at a time shows what
 was there then. A place whose own period overlaps the year is shown (`dated`; an unknown start uses its
 stored window); a physical feature — a seed place of kind `feature` or a Natural Earth physical region —
