@@ -212,6 +212,8 @@ object McpContractSuite:
       "M5 R8 adds this operation; the frozen M2 master contract contains no research tools",
     "article_version: only next offers it" ->
       "M5 R8 adds this operation; the frozen M2 master contract contains no research tools",
+    "check_edits: only next offers it" ->
+      "M5 R11 adds this operation; the frozen M2 master contract contains no research tools",
     "article_review: only next offers it" ->
       "M5 R10b adds this operation; the frozen M2 master contract contains no research tools",
     "acquire_add: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",

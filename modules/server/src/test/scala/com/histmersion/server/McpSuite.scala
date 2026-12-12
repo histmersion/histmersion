@@ -112,6 +112,7 @@ final class McpSuite extends FunSuite:
         "get_article",
         "put_article",
         "patch_article",
+        "check_edits",
         "article_coverage",
         "article_review",
         "article_versions",

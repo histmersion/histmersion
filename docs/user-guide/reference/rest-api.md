@@ -87,6 +87,23 @@ and the `approvals` about it waiting for a person. It only reads: no review is s
 reads the article it was renamed to; an unknown article is 404 (`article`, `Missing`); a stored
 review ledger that no longer reads is a fault (`review`, `Unreadable`), never an empty history.
 
+On `next`, `POST /api/articles/{slug}/check` (MCP `check_edits`, CLI `article check <slug> --body
+'{…}'`) requires `research.read` and checks a draft as the review checks a fixer's answer, writing
+nothing. The body is `{edits, body, kind}` with exactly one of `edits` and `body` (else 400, `draft`,
+`Undrafted` or `Overdrafted`; a blank `body` counts as none). `edits` (`{op: replace | insertAfter |
+insertBefore | delete, anchor, text}`) apply in order to the stored body, an old slug naming the
+article it was renamed to; an anchor must occur once, matched exactly or else with its whitespace
+normalised; an edit whose anchor is missing or ambiguous, a replace without text, an insert without
+text or a text linking to nothing is reported and skipped. Edits to an article not stored are 404
+(`article`, `Missing`); a whole `body` may be a new article's. The answer's `kind` is the one asked,
+else the stored kind, else `concept`; no check depends on it. The answer is `{slug, kind, body, edits[{index, op,
+anchor, text, problem}], problems, fatal, wordsBefore, wordsAfter}`: each problem is `{group: draft,
+case, text}` — links to nothing and escaped links, a hand-written Sources cited heading, a
+hand-written Not used section or Method note when the article records a filter (or is new), up to
+three uncited paragraphs, banned filler, and the formatting errors the draft brings — and `fatal`
+says the draft would never be written (an empty body, or a link problem the stored body did not
+have). The MCP tool takes the request as its argument `body`, beside `slug`.
+
 On `next`, `GET /api/articles` (MCP `list_articles`, CLI `article list`) requires `research.read`
 and lists the compiled articles: `kind` (any case), `title` (a substring of the article's own
 title, `%` and `_` taken literally), `text` (full text over the article's title, summary and body
