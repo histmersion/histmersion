@@ -1,12 +1,16 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.library.Citekey
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Duration, Instant}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
@@ -20,6 +24,25 @@ object Worklist:
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
+    def browser(work: Work, doi: Work.Doi, citekey: Citekey): Text =
+      def written[A, C](value: A)(using lift: Newtype.Lift[A, String, C]): String =
+        Work.Written.lift.carried(value).text
+      val who =
+        work.authors.headOption.map(author => written(author) + (if work.authors.size > 1 then " et al." else ""))
+      val head = (who.toVector ++ work.year.map(year => s"(${year.rawValue.toString})")).mkString(" ")
+      val title = work.title.map(written(_).trim).filter(_.nonEmpty).getOrElse(written(doi))
+      val oa = work.oaStatus
+        .map(written(_).trim.toLowerCase(Locale.ROOT))
+        .filter(_.nonEmpty)
+        .fold("open access")(status => s"$status open access")
+      val at = work.oaUrl
+        .map(written(_).trim)
+        .filter(url => url.nonEmpty && !url.toLowerCase(Locale.ROOT).contains(written(doi)))
+        .fold("")(url => s" at $url")
+      carry(
+        s"${if head.isEmpty then "" else s"$head. "}$title. https://doi.org/${written(doi)} — $oa$at, but no script may download it: download it in the browser, then histmersion ingest <file> --citekey ${written(citekey)}"
+      )
+
     def identifier(text: Text): Verdict.Identifier =
       val named = "(?i)(10\\.\\d{4,9}/[^\\s<>]+|arxiv[:/ ]+(?:\\d{4}\\.\\d{4,5}|[a-z-]+/\\d{7}))".r
       if named.findFirstIn(unwrap(text)).isDefined then Verdict.Identifier.Named else Verdict.Identifier.Missing

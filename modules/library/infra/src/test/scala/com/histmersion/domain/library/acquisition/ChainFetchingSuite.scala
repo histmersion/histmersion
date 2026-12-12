@@ -95,6 +95,32 @@ final class ChainFetchingSuite extends FunSuite:
     val _ = fetching.fetch(wanted, Fetching.Path.LegalOnly)
     assertEquals(order.get(), Vector("second", "first"))
 
+  test("an attempt's generation follows the live fetcher order and legal gate settings"):
+    val asked = AtomicReference(Vector.empty[String])
+    val steps = Vector(
+      step("first", SourceFetcher.Access.Open, missing(SourceFetcher.Absence.NotHeld), asked),
+      step("second", SourceFetcher.Access.Open, missing(SourceFetcher.Absence.NotHeld), asked)
+    )
+    val settings =
+      AtomicReference(ChainFetching.Settings(Vector(Registry.Id("first")), FetchOrder.Unauthorised.Withheld))
+    val live = new Live[ChainFetching.Settings]:
+      def current: ChainFetching.Settings = settings.get()
+    val fetching = ChainFetching(
+      guarded,
+      silent,
+      HostDownload(offline, CopyLimit(1048576L)),
+      UpstreamBudget.Lender.withheld,
+      Live.fixed(PluginSet.empty.modify(_.fetchers).setTo(steps)),
+      live
+    )
+    val first = fetching.generation
+    settings.set(ChainFetching.Settings(Vector(Registry.Id("second")), FetchOrder.Unauthorised.Withheld))
+    val reversed = fetching.generation
+    assertNotEquals(first, reversed)
+    settings.set(ChainFetching.Settings(Vector(Registry.Id("second")), FetchOrder.Unauthorised.Allowed))
+    assertNotEquals(reversed, fetching.generation)
+    assertEquals(asked.get(), Vector.empty)
+
   test("the work the fetchers see carries the wanted identifiers and catalogue data"):
     val work = ChainFetching.work(
       Fetching.Wanted(

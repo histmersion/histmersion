@@ -1,9 +1,11 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Attempt(
@@ -21,7 +23,12 @@ final case class Attempt(
 
 object Attempt:
   type Generation = Generation.T
-  object Generation extends Newtype[String, Pure]
+  object Generation extends Newtype[String, Pure]:
+    type Part = Part.T
+    object Part extends Newtype[String, Pure]:
+      private[Generation] def framed(part: Part): String = s"${unwrap(part).length}:${unwrap(part)}"
+
+    def chain(parts: Vector[Part]): Generation = carry(parts.map(Part.framed).mkString)
   type Citekey = Citekey.T
   object Citekey extends Newtype[String, Pure]
   type Provider = Provider.T

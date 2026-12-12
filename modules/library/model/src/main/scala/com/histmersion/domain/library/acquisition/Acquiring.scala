@@ -12,6 +12,7 @@ import domain.library.sources.{Patch, Put, Source, SourceService}
 import kernel.Newtype
 import util.jobs.Job
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -23,20 +24,22 @@ final class Acquiring(
     discovery: Discovery,
     fetching: Fetching,
     queue: Ingest.Queue,
-    policy: Acquiring.Policy
+    settings: Live[Acquiring.Policy],
+    browser: BrowserAcquiring
 ) extends SharedCapability:
   import Acquiring.*
 
   def ingest(asked: Asked, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Report] =
+    val policy = settings.current
     for
-      path <- Acquiring.path(asked.caller, asked.chain, policy)
+      path <- Acquiring.path(asked.caller, asked.chain)
       identifier <- Identifier.parse(asked.id)
       aim <- aimed(identifier, asked.arxiv)
       found = aim.doi.flatMap(doi => discovery.meta(Work.Written.lift.carried(doi)).toOption)
       citekey <- Acquiring
         .named(asked.citekey, found, aim.existing)
         .toRight(NonEmptyVector.one(Problem.NoRecord(asked.id)))
-      report <- acquired(asked, aim, found.map(_.work), citekey, path, creator)
+      report <- acquired(asked, aim, found.map(_.work), citekey, path, Acquiring.declared(path, policy), creator)
     yield report
 
   private def aimed(identifier: Identifier, arxiv: Option[Work.ArxivId]): Either[Problems, Aim] = identifier match
@@ -54,6 +57,7 @@ final class Acquiring(
       work: Option[Work],
       citekey: Citekey,
       path: Path,
+      legalOnly: Option[Step],
       creator: Creator
   )(using Granted.LibraryWrite): Either[Problems, Report] =
     for
@@ -83,10 +87,22 @@ final class Acquiring(
         .fold[Either[Problems, Option[Source.Licensed]]](Right(None))(licence =>
           sources.licensed(source.citekey, licence).map(Some(_))
         )
+      offered <- (work, aim.doi) match
+        case (Some(known), Some(doi)) if known.access == Work.Access.Open && copy.isEmpty && skipped.isEmpty =>
+          browser
+            .offer(
+              known,
+              doi,
+              source.citekey,
+              fetched.collect { case Fetching.Fetched.Missing(answers) => answers }.getOrElse(Vector.empty),
+              creator
+            )
+            .map(Some(_))
+        case _ => Right(None)
       assessment <- assessed(source.citekey, aim.doi, created, creator)
     yield
       val steps = Vector(Step.Metadata(work, aim.doi, asked.id)) ++
-        skipped.fold(Acquiring.declared(path, policy))(_ => None) ++
+        skipped.fold(legalOnly)(_ => None) ++
         Vector(Acquiring.fetchStep(copy, original, skipped, source.citekey, aim)) ++
         fetched.collect { case Fetching.Fetched.Missing(answers) if answers.nonEmpty => Step.Answered(answers) } ++
         Vector(
@@ -94,6 +110,7 @@ final class Acquiring(
           Step.Stored(created, job.map(_.id))
         ) ++
         licensed.collect { case Source.Licensed.Recorded(licence) => Step.Licensed(licence) } ++
+        offered.map(Step.Acquire(_)) ++
         assessment.map(found => Step.Assessed(found.verdict, found.applied))
       Report(
         citekey = source.citekey,
@@ -175,7 +192,7 @@ object Acquiring:
 
   final case class Path(caller: Caller, chain: Fetching.Path) derives CanEqual
 
-  final case class Policy(unauthorised: Allowance, agents: Allowance)
+  final case class Policy(unauthorised: Allowance)
 
   final case class Asked(
       id: Work.Written,
@@ -205,13 +222,15 @@ object Acquiring:
     case References(listed: Count, resolved: Count)
     case Stored(created: Created, job: Option[Id[Job]])
     case Licensed(licence: Source.Licence)
+    case Acquire(offered: BrowserAcquiring.Offered)
     case Assessed(verdict: Assessment.Verdict, applied: Option[Source.Status])
 
     def ok: Step.Ok = this match
       case Metadata(work, _, _)    => if work.isDefined then Step.Ok.Passed else Step.Ok.Failed
       case Missed(_) | Answered(_) => Step.Ok.Failed
       case References(listed, _)   => if listed == Count.zero then Step.Ok.Failed else Step.Ok.Passed
-      case LegalOnly | Fetched(_, _) | Skipped(_, _) | Stored(_, _) | Licensed(_) | Assessed(_, _) => Step.Ok.Passed
+      case LegalOnly | Fetched(_, _) | Skipped(_, _) | Stored(_, _) | Licensed(_) | Acquire(_) | Assessed(_, _) =>
+        Step.Ok.Passed
 
   object Step:
     enum Ok derives CanEqual:
@@ -250,20 +269,19 @@ object Acquiring:
 
   final private case class Written(created: Created, source: Source)
 
-  def path(caller: Caller, chain: Chain, policy: Policy): Either[Problems, Path] = (caller, chain) match
+  def path(caller: Caller, chain: Chain): Either[Problems, Path] = (caller, chain) match
     case (_, Chain.LegalOnly)              => Right(Path(caller, Fetching.Path.LegalOnly))
     case (Caller.Person, Chain.Everything) => Right(Path(caller, Fetching.Path.AnyAllowed))
-    case (Caller.Agent, Chain.Everything)  =>
-      policy.agents match
-        case Allowance.Allowed  => Right(Path(caller, Fetching.Path.AnyAllowed))
-        case Allowance.Withheld => Left(NonEmptyVector.one(Problem.LegalOnly))
+    case (Caller.Agent, Chain.Everything)  => Left(NonEmptyVector.one(Problem.LegalOnly))
 
   def declared(path: Path, policy: Policy): Option[Step] = (path, policy.unauthorised) match
     case (Path(Caller.Person, Fetching.Path.LegalOnly), Allowance.Allowed) => Some(Step.LegalOnly)
     case _                                                                 => None
 
   def named(explicit: Option[Citekey], found: Option[Work.Found], existing: Option[Citekey]): Option[Citekey] =
-    explicit.orElse(found.flatMap(_.citekey)).orElse(existing)
+    explicit
+      .orElse(found.flatMap(work => work.held.filter(work.work.candidates.contains).orElse(work.work.proposed)))
+      .orElse(existing)
 
   def applied(verdict: Assessment.Verdict, created: Created): Option[Source.Status] =
     if created == Created.New || verdict == Assessment.Verdict.Retracted then verdict.status else None

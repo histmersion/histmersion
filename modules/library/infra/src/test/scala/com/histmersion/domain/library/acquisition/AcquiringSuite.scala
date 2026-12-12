@@ -15,6 +15,7 @@ import domain.library.stored.StoredIngest
 import util.identity.Ids
 import util.jobs.{Job, JobService}
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 import util.storage.{Content, Files, Location}
 
 import hearth.kindlings.optics.syntax.*
@@ -94,11 +95,13 @@ final class AcquiringSuite extends FunSuite:
       report(world.ingest(asked(Work.Written("10.5555/zq.licensed"), refetch = Acquiring.Refetch.Refetch)))
     assertEquals(names(again), Vector("metadata", "fetched", "references", "store", "assess"))
 
-  test("a held DOI is ingested into its holder by citekey too; an explicit citekey names a new source"):
+  test(
+    "metadata proposes the ingest name even when the identifier is a differently named holder; an explicit name wins"
+  ):
     val world = World(closedPolicy)
     val held = report(world.ingest(asked(Work.Written("zqnone2000_x"))))
-    assertEquals(held.citekey, Samples.bare.citekey)
-    assertEquals(held.created, Acquiring.Created.Existing)
+    assertEquals(held.citekey, Citekey("zqmaker1995_copper"))
+    assertEquals(held.created, Acquiring.Created.New)
     val named = report(world.ingest(asked(Work.Written("10.5555/zq.ref1"), citekey = Some(Citekey("zqa_named")))))
     assertEquals(named.citekey, Citekey("zqa_named"))
     assertEquals(named.created, Acquiring.Created.New)
@@ -114,26 +117,47 @@ final class AcquiringSuite extends FunSuite:
     assertEquals(byHand.steps.headOption.map(_.ok), Some(Acquiring.Step.Ok.Failed))
     assertEquals(world.sources.get(Citekey("zqa_byhand")).map(_.title), Right(Source.Title("zqa_byhand")))
 
-  test("an agent asks the legal chain; asking more is refused unless a person allowed it"):
+  test("an agent asks the legal chain; asking more is refused even when unauthorised fetchers are allowed"):
     val world = World(closedPolicy)
     val more =
       asked(Work.Written("10.5555/zq.closed"), chain = Acquiring.Chain.Everything, caller = Acquiring.Caller.Agent)
     assertEquals(problems(world.ingest(more)), Vector[Problem](Acquiring.Problem.LegalOnly))
     assertEquals(world.shelf.paths, Vector.empty)
     val allowed =
-      World(Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld, agents = Acquiring.Allowance.Allowed))
-    val _ = allowed.ingest(more)
-    assertEquals(allowed.shelf.paths, Vector(Fetching.Path.AnyAllowed))
+      World(Acquiring.Policy(unauthorised = Acquiring.Allowance.Allowed))
+    assertEquals(problems(allowed.ingest(more)), Vector[Problem](Acquiring.Problem.LegalOnly))
+    assertEquals(allowed.shelf.paths, Vector.empty)
 
   test("a person's legal-only ingest says so when unauthorised fetchers are allowed, and not otherwise"):
     val lax =
-      World(Acquiring.Policy(unauthorised = Acquiring.Allowance.Allowed, agents = Acquiring.Allowance.Withheld))
+      World(Acquiring.Policy(unauthorised = Acquiring.Allowance.Allowed))
     val legal = report(lax.ingest(asked(Work.Written("10.5555/zq.closed"))))
     assertEquals(names(legal).take(2), Vector("metadata", "legal-only"))
     val everything =
       report(lax.ingest(asked(Work.Written("10.5555/zq.closed"), chain = Acquiring.Chain.Everything)))
     assertEquals(names(everything).take(2), Vector("metadata", "missed"))
     assertEquals(lax.shelf.paths, Vector(Fetching.Path.LegalOnly, Fetching.Path.AnyAllowed))
+
+  test("an open work without a copy queues one browser download with its attempt and reuses an existing item"):
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    val world = World(closedPolicy)
+    val first = report(world.ingest(asked(Work.Written("10.5555/zq.gold"))))
+    assertEquals(
+      first.steps.collect { case Acquiring.Step.Acquire(offered) => offered },
+      Vector(BrowserAcquiring.Offered.Added(Worklist.Id(1)))
+    )
+    val second = report(world.ingest(asked(Work.Written("10.5555/zq.gold"))))
+    assertEquals(
+      second.steps.collect { case Acquiring.Step.Acquire(offered) => offered },
+      Vector(BrowserAcquiring.Offered.Existing(Worklist.Id(1)))
+    )
+    assertEquals(world.worklist.list(Worklist.Scope.Open).map(_.size), Right(1))
+    val recorded: Map[Worklist.Id, Vector[Attempt]] =
+      world.attempts.of(Vector(Worklist.Id(1))).fold(problem => fail(problem.toString), identity)
+    val attempts = recorded.get(Worklist.Id(1)).toVector.flatten
+    assertEquals(attempts.map(_.outcome), Vector(Attempt.Outcome.NoCopy))
+    assertEquals(attempts.map(_.generation), Vector(Attempt.Generation("fixture")))
+    assertEquals(attempts.flatMap(_.answers.map(_.said)), Vector(Attempt.Said.NotHeld))
 
 object AcquiringSuite:
   private def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
@@ -143,7 +167,7 @@ object AcquiringSuite:
   private def cited: Work.Doi = Work.Doi("10.5555/zq.ref1")
 
   private def closedPolicy: Acquiring.Policy =
-    Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld, agents = Acquiring.Allowance.Withheld)
+    Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld)
 
   private def work(doi: Work.Doi, title: Work.Title, author: Work.Author, year: Year, count: Work.Count): Work =
     Work
@@ -158,6 +182,13 @@ object AcquiringSuite:
       .setTo(Some(count))
 
   private def works: Map[Work.Doi, Work] = Map(
+    Work.Doi("10.5555/zq.gold") -> work(
+      Work.Doi("10.5555/zq.gold"),
+      Work.Title("Gold open access on a refusing host"),
+      Work.Author("Fay Zqgold"),
+      Year(2022L),
+      Work.Count(9)
+    ).modify(_.access).setTo(Work.Access.Open),
     open -> work(open, Work.Title("Tin roads of Zqland"), Work.Author("Ann Zqauthor"), Year(2019L), Work.Count(120)),
     closed ->
       work(closed, Work.Title("A closed study of Zqtell"), Work.Author("Di Zqreader"), Year(2021L), Work.Count(5)),
@@ -185,6 +216,7 @@ object AcquiringSuite:
     case Acquiring.Step.References(_, _)  => "references"
     case Acquiring.Step.Stored(_, _)      => "store"
     case Acquiring.Step.Licensed(_)       => "licence"
+    case Acquiring.Step.Acquire(_)        => "acquire"
     case Acquiring.Step.Assessed(_, _)    => "assess"
   }
 
@@ -215,6 +247,7 @@ object AcquiringSuite:
     def retractions(): Either[Problems, Retraction.Csv] = Left(none)
 
   final private class Shelf extends Fetching:
+    def generation: Attempt.Generation = Attempt.Generation("fixture")
     private val asked: AtomicReference[Vector[Fetching.Path]] = AtomicReference(Vector.empty)
     def paths: Vector[Fetching.Path] = asked.get()
     def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched =
@@ -267,7 +300,16 @@ object AcquiringSuite:
         assessment = Assessment.Settings(Work.Count(50), Work.Count(3), Year(2018L))
       )
     )
-    private val acquiring = Acquiring(sources, discovery, shelf, queue, policy)
+    val worklist: WorklistService = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), site.clock)
+    val attempts: AttemptService = AttemptService.InMemory(AtomicReference(Map.empty), worklist)
+    private val acquiring = Acquiring(
+      sources,
+      discovery,
+      shelf,
+      queue,
+      Live.fixed(policy),
+      BrowserAcquiring(worklist, attempts, shelf, site.clock)
+    )
 
     def ingest(asked: Acquiring.Asked): Either[Problems, Acquiring.Report] = acquiring.ingest(asked, creator)
 

@@ -10,6 +10,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 
 trait Fetching extends SharedCapability:
+  def generation: Attempt.Generation
   def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched
 
 object Fetching:

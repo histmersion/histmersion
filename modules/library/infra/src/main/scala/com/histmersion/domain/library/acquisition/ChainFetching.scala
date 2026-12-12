@@ -15,6 +15,25 @@ final class ChainFetching(
     plugins: Live[PluginSet],
     settings: Live[ChainFetching.Settings]
 ) extends Fetching:
+  def generation: Attempt.Generation =
+    val registered = plugins.current
+    val chosen = settings.current
+    Attempt.Generation.chain(
+      Vector(Attempt.Generation.Part("plugins")) ++ registered.plugins.flatMap(entry =>
+        Vector(
+          Attempt.Generation.Part.lift.carried(entry.info.id),
+          Attempt.Generation.Part.lift.carried(entry.info.version)
+        )
+      ) ++ Vector(Attempt.Generation.Part("order")) ++
+        FetchOrder
+          .of(registered.fetchers, chosen.order)
+          .steps
+          .map(step => Attempt.Generation.Part.lift.carried(step.id)) ++
+        Vector(chosen.unauthorised match
+          case FetchOrder.Unauthorised.Allowed  => Attempt.Generation.Part("unauthorised:allowed")
+          case FetchOrder.Unauthorised.Withheld => Attempt.Generation.Part("unauthorised:withheld"))
+    )
+
   def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched =
     val generation = plugins.current
     val chosen = settings.current
