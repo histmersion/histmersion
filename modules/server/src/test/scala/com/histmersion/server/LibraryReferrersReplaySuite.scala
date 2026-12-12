@@ -27,6 +27,10 @@ final class LibraryReferrersReplaySuite extends FunSuite:
     case "edges"            => sql"SELECT to_jsonb(x)::text FROM (SELECT * FROM edges) x"
     case "unresolved_edges" => sql"SELECT to_jsonb(x)::text FROM (SELECT * FROM unresolved_edges) x"
     case "source_chunks"    => sql"SELECT to_jsonb(x)::text FROM (SELECT citekey, ord, heading FROM source_chunks) x"
+    case "articles"         =>
+      sql"SELECT to_jsonb(x)::text FROM (SELECT slug, body, summary, coverage_reasons FROM articles) x"
+    case "article_links"    => sql"SELECT to_jsonb(x)::text FROM (SELECT * FROM article_links) x"
+    case "article_versions" => sql"SELECT to_jsonb(x)::text FROM (SELECT slug, body FROM article_versions) x"
     case _                  => sql"SELECT to_jsonb(x)::text FROM (SELECT kind FROM tombstones) x"
 
   private def dumped(database: Database): Map[String, String] =
@@ -83,6 +87,10 @@ final class LibraryReferrersReplaySuite extends FunSuite:
         val master = LibraryWrittenReplay.trimmed(block.answer, fields)
         val next = LibraryWrittenReplay.trimmed(ours, fields)
         Option.when(next != master)(s"${block.name}\n--- master, trimmed\n$master\n--- next, trimmed\n$next")
+      case LibraryReferrersReplay.Expected.Researched(_) =>
+        val master = LibraryReferrersReplay.researched(block.answer)
+        val next = LibraryReferrersReplay.researched(ours)
+        Option.when(next != master)(s"${block.name}\n--- master, research's\n$master\n--- next\n$next")
       case LibraryReferrersReplay.Expected.LibraryParts(_) =>
         val master = LibraryReferrersReplay.ofLibrary(block.answer)
         val next = LibraryReferrersReplay.ofLibrary(ours)
@@ -130,7 +138,4 @@ final class LibraryReferrersReplaySuite extends FunSuite:
         case LibraryReferrersReplay.Step.Skipped(_) => true
         case _                                      => false
     }
-    assertEquals(
-      skipped,
-      Vector("GET /api/resolve/zqalpha1990_tell (an old citekey)", "delete zqeps1999_cited: refused")
-    )
+    assertEquals(skipped, Vector("GET /api/resolve/zqalpha1990_tell (an old citekey)"))

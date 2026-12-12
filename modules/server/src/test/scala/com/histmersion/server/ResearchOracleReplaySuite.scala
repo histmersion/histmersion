@@ -10,6 +10,7 @@ import com.histmersion.domain.library.findings.{FindingService, PostgresFindingR
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.library.formatting.MarkdownParser
 import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.kernel.grant.Granted
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.research.articles.{
@@ -22,6 +23,7 @@ import com.histmersion.domain.research.articles.{
   FormattingService,
   PostgresArticleRepository,
   PutControllers,
+  ResearchReferrer,
   Slug,
   WritingService
 }
@@ -116,7 +118,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
       ),
-      referrers = Source.Referrer.Registry.none
+      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
     )
     val citations = CitationService(
       transactor = database.transactor,
@@ -806,6 +808,74 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertEquals(deletedRows(connection), gone)
     }
 
+  private def referredRows(connection: Connection, rewritten: Vector[String]): Vector[Vector[String]] =
+    val asked = if rewritten.isEmpty then "(NULL)" else rewritten.map(_ => "?").mkString("(", ", ", ")")
+    Vector(
+      boundEach(
+        connection,
+        query =
+          s"""SELECT ROW(slug, uid, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
+                       creator, origin, created_at, CASE WHEN slug IN $asked THEN NULL ELSE updated_at END)::text
+            FROM public.articles ORDER BY slug COLLATE "C"""",
+        slugs = rewritten
+      ),
+      lines(
+        connection,
+        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+           ORDER BY slug COLLATE "C", updated_at, id"""
+      ),
+      lines(
+        connection,
+        """SELECT ROW(citekey, uid, title, summary, notes, origin)::text FROM public.sources
+           ORDER BY citekey COLLATE "C""""
+      ),
+      lines(connection, """SELECT ROW(alias, citekey)::text FROM public.source_aliases ORDER BY alias COLLATE "C"""")
+    ) ++ researchRows(connection).drop(2) ++ identityRows(connection)
+
+  test("R9c: next's own source rename and deletes, on master's state before each, answer master's and leave its rows"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    def step(heading: String): (ResearchOracle.Entry, ResearchOracle.Capture, ResearchOracle.Capture) =
+      val found = entry(file = "articles", heading = heading)
+      val index =
+        captures.indexWhere(capture => capture.database == "art" && capture.step == heading.stripPrefix("== "))
+      assert(index >= 0, s"no capture for $heading")
+      val after = captures.drop(index + 1).find(_.database == "art").getOrElse(fail(s"no state after $heading"))
+      (found, captures(index), after)
+    val rewritten = Vector("zr_city_walls", "zr_culture", "zr_imported", "zr_messy")
+    withServer("referrers") { (connection, port, client) =>
+      val (rename, renaming, renamed) = step("== rename alpha (cited)")
+      restore(connection, renaming, selected)
+      val versions = lines(connection, "SELECT id::text FROM public.article_versions ORDER BY id").size
+      val (status, body, _) = request(client, port, renaming.method, renaming.path, renaming.body)
+      assertNoDiff(names.of(status, body), rename.block.body)
+      val mine = referredRows(connection, rewritten)
+      val written = lines(connection, "SELECT creator::text FROM public.article_versions ORDER BY id")
+      assertEquals(written.drop(versions).map(_.contains("\"manual\"")), Vector(true, true, true, true))
+      restore(connection, renamed, selected)
+      assertEquals(mine, referredRows(connection, rewritten))
+      val (refusal, cited, _) = step("== delete eps refused (cited)")
+      restore(connection, cited, selected)
+      val unchanged = referredRows(connection, Vector.empty)
+      val (refusedStatus, refusedBody, _) = request(client, port, cited.method, cited.path, cited.body)
+      assertEquals(refusedStatus.toString, refusal.block.body.take(3))
+      assertEquals(problemCases(refusedBody), Vector("Referenced"))
+      assertEquals(referredRows(connection, Vector.empty), unchanged)
+      val (delete, deleting, deleted) = step("== delete eps")
+      assertEquals(deleted.step, "rows after the renames and deletes")
+      restore(connection, deleting, selected)
+      val (deleteStatus, deleteBody, _) = request(client, port, deleting.method, deleting.path, deleting.body)
+      assertNoDiff(
+        OracleAnswer.without(names.of(deleteStatus, deleteBody), Set("logEntry")),
+        OracleAnswer.without(delete.block.body, Set("logEntry"))
+      )
+      val gone = referredRows(connection, Vector.empty)
+      assertEquals(gone.headOption.map(_.size), Some(7))
+      restore(connection, deleted, selected)
+      assertEquals(gone, referredRows(connection, Vector.empty))
+    }
+
   test("notYet R2: after next's own rename, the brief views by the old slug and of the index are master's"):
     val captures = checkedCaptures
     val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
@@ -830,6 +900,30 @@ final class ResearchOracleReplaySuite extends FunSuite:
         val brief = writeToString(PutControllers.wire(view, Vector.empty, None))
         assertNoDiff(names.of(200, brief), entry(file = "articles", heading = heading).block.body, heading)
       }
+    }
+
+  test("notYet R2: after next's own source rename, the walls' brief view is master's"):
+    val captures = checkedCaptures
+    val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    withReads("source_renamed") { (connection, reads) =>
+      val renaming = ResearchOracle
+        .captured(entry(file = "articles", heading = "== rename alpha (cited)"), captures)
+        .orElse(captures.find(capture => capture.database == "art" && capture.step == "rename alpha (cited)"))
+        .getOrElse(fail("no source rename checkpoint"))
+      restore(connection, renaming, tables(captures))
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val done = reads.sources.rename(
+        citekey = Citekey("zralpha1990_walls"),
+        to = Citekey("zralpha1991_walls"),
+        creator = Creator.Manual(Creator.Part.Unrecorded)
+      )
+      assert(done.isRight, done.toString)
+      val heading = "== GET walls after the source's rename"
+      val view = ArticlesControllers(reads.articles, reads.sources)
+        .view(Slug.Asked("zr_city_walls"))
+        .getOrElse(fail(s"no view in $heading"))
+      val brief = writeToString(PutControllers.wire(view, Vector.empty, None))
+      assertNoDiff(names.of(200, brief), entry(file = "articles", heading = heading).block.body, heading)
     }
 
   test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):

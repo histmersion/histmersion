@@ -16,6 +16,7 @@ object LibraryReferrersReplay:
   enum Expected:
     case Same
     case Without(fields: Set[String], reason: String)
+    case Researched(reason: String)
     case LibraryParts(reason: String)
     case SameStatus(reason: String)
     case Unread(reason: String)
@@ -44,18 +45,34 @@ object LibraryReferrersReplay:
     }
 
   private def referred: Expected =
-    Expected.Without(
-      Set("articles", "columns", "links"),
-      "articles, their links and the other areas' columns follow a rename through their Source.Referrer: research " +
-        "(M5), media (M7), catalogue (M6), automation (M9)"
+    Expected.Researched(
+      "the other areas' columns follow a rename through their Source.Referrer: media (M7), catalogue (M6), " +
+        "automation (M9); research's articles, links and article_links.target are compared"
     )
+
+  private def research: String = "article_links.target"
+
+  def researched(answer: String): String =
+    val (status, body) = answer.splitAt(4)
+    def kept(json: Json): Json = json match
+      case Json.Obj(fields) =>
+        Json.Obj(JsonObject(fields.fields.map {
+          case ("columns", Json.Arr(columns)) => "columns" -> Json.Arr(columns.filter(ofResearch))
+          case (key, value)                   => key -> kept(value)
+        }))
+      case other => other
+    Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption
+      .fold(answer)(parsed => status + OracleAnswer.laidOut(kept(parsed)))
+
+  private def ofResearch(column: Json): Boolean =
+    column.asObject.flatMap(_("table")).flatMap(_.asString).contains(research)
 
   private def refusal: Expected =
     Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
 
   private def libraryOnly: Expected =
     Expected.LibraryParts(
-      "blockers, coverage, mentions and the other areas' counts come from their Source.Referrer (M5–M9), " +
+      "the other areas' blockers, mentions and counts come from their Source.Referrer (M6–M9), " +
         "logEntry from the automation's log (M9); finding places are written by S6a's Placement (lane 2), which " +
         "master's patch ran again"
     )
@@ -101,7 +118,13 @@ object LibraryReferrersReplay:
         Step.Sent(_, Expected.Unread("master's oracle recorded no answer"))
       )
     case "delete zqeps1999_cited: refused" =>
-      Step.Skipped("its blockers are an article (research, M5) and an event (catalogue, M6): next would delete it")
+      Step.Sent(
+        post(path = "/api/sources/zqeps1999_cited/delete", body = """{"apply":true}"""),
+        Expected.SameStatus(
+          "research's article refuses it as master's did; the event's blocker is the catalogue's (M6), and a " +
+            "refusal's body is next's problem (migration.md §6)"
+        )
+      )
     case "delete zqnone2000_x: unknown" =>
       deleted(name).fold(Step.Skipped(s"no request for '$name'"))(Step.Sent(_, refusal))
     case delete if delete.startsWith("delete ") =>
@@ -118,7 +141,10 @@ object LibraryReferrersReplay:
       "edges",
       "unresolved_edges",
       "source_chunks",
-      "tombstones"
+      "tombstones",
+      "articles",
+      "article_links",
+      "article_versions"
     )
 
   def sections(rows: String): Map[String, String] =
@@ -154,11 +180,10 @@ object LibraryReferrersReplay:
       "attestations",
       "attestations-of",
       "event-datings",
-      "goal-links",
-      "coverage-reasons"
+      "goal-links"
     )
 
-  private def libraryCounts: Set[String] = Set("blockers", "coverage", "mentions", "logEntry")
+  private def libraryCounts: Set[String] = Set("mentions", "logEntry")
 
   def ofLibrary(answer: String): String =
     val (status, body) = answer.splitAt(4)
@@ -166,10 +191,14 @@ object LibraryReferrersReplay:
       case Some(Json.Obj(fields)) =>
         val kept = fields.fields.collect {
           case ("counts", Json.Arr(counts))                 => "counts" -> Json.Arr(counts.filterNot(ofAnother))
+          case ("blockers", Json.Arr(blockers))             => "blockers" -> Json.Arr(blockers.filter(byArticle))
           case (key, value) if !libraryCounts.contains(key) => key -> value
         }
         status + OracleAnswer.laidOut(Json.Obj(JsonObject(kept)))
       case _ => answer
+
+  private def byArticle(blocker: Json): Boolean =
+    blocker.asObject.flatMap(_("kind")).flatMap(_.asString).contains("article")
 
   private def ofAnother(count: Json): Boolean = count match
     case Json.Obj(fields) =>
@@ -178,8 +207,5 @@ object LibraryReferrersReplay:
 
   def unreferred(text: String): String =
     text.linesIterator
-      .filterNot(line =>
-        line.startsWith("- articles rewritten") || line.startsWith("- `[[links]]` rewritten") ||
-          line.startsWith("- other columns") || line.startsWith("  - ")
-      )
+      .filterNot(line => line.startsWith("  - ") && !line.startsWith(s"  - $research:"))
       .mkString("\n")

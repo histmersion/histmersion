@@ -10,6 +10,7 @@ import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
+import domain.research.articles.{PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
 import util.identity.Ids
 import util.runtime.Scope
@@ -117,5 +118,5 @@ object LibraryOracleServer:
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
       ),
-      referrers = Source.Referrer.Registry.none
+      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
     )

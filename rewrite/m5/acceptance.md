@@ -511,7 +511,7 @@ entries, the clock and attribution of rewritten versions, replanning instead of 
 `docs/user-guide/reference/cli.md` is generated and does not show the two commands yet (R17's CLI audit). Not done:
 goal links following a renamed article (master's `UPDATE goal_links`) belong to the automation's tables; with no
 automation goal service on `next` yet, M9 must register that follow-up (an article-rename port) when goals land.
-R9c (`ArticleSourceReferrer`, source rename/delete through research) is not started.
+R9c (`ArticleSourceReferrer`, source rename/delete through research): see its section below.
 
 Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
 `-verified` and `architecture` `testOnly *`: 29 suites, 176 tests, 0 failed, 0 ignored (research 27 suites/169 tests).
@@ -525,3 +525,34 @@ PR #482 re-captured master's research checkpoints with `source_chunks`, `finding
 `patch zr_walls: critique reasons` (4051) and `patch zr_walls: by the old slug` (5945) now answer master's whole and are
 `same`; the exclusions that covered the gap (`coverage.searches` in the R3 test, its `_Method:` filter, R7's
 `searchless`) are gone. Ledger: 41 `same`, 24 `intended`, 362 `notYet`. `ResearchOracleReplaySuite`: 444 passing.
+
+## R9c: source referrers and mentions (implemented; article citations for acquisition open)
+
+Branch `m5-r9c` (2026-12-12), stacked on `m5-r9`, rebased onto `next` after PR #482.
+
+| item | implementation | proof |
+|---|---|---|
+| the referrer | `ResearchReferrer` (research-model; the name `ArticleSourceReferrer` is refused by the prefix rule), research's `Source.Referrer`, registered by the composition (`histmersionServer`). Rename: the source link rows repointed (`article_links.target`, master's column count), the articles whose body, summary or coverage text holds the old citekey's leading word read in slug order, each one's `[[links]]` to the citekey or a short form resolving to it rewritten in body and summary (labels, anchors, spacing kept, embeds not; the library's `Rename.Text`), its coverage-reason keys moved, its links following (`ResearchReferrer.retexted`), saved with one version under a compare-and-set on `updated_at` (R9a's retext), inside the library's transaction; critique reasons follow by their foreign keys (Postgres) and in the twin. The answer's `articles`, `links` and column are master's. Delete: blockers are the articles citing the source by a link row, its citekey, an alias or a short form (no override), `coverage` the articles whose reasons name a key, with master's `coverage-reasons` count; an applied delete removes those keys (no version, `updated_at` moved); critique reasons go with the source | `ResearchReferrerSuite` (model, 6); `SourceReferralContract` on `InMemorySourceReferralSuite` and `PostgresSourceReferralSuite` (5 each): rename, rename back (the short form written whole), refused and planned deletes, coverage and critique cleanup without a version, a referrer failing after research's rolling the source and the articles back together |
+| the library's port | `Source.Referrer.report` is given the short forms resolving to the source (`shortsOf`, as the rename had them); `SourceService.InMemory` runs the referrers through `Source.Referrer.Holding` (`Held` referrers save their state and are restored when one fails), and refuses an applied delete with blockers as the store does | the contract above on both twins; library suites unchanged and passing |
+| G102 | no article names a renamed or deleted source | `ReferrerSuite` (scratch database): an article citing the renamed source and naming the deleted one in its coverage points at the new citekey in body, links and reasons, the deleted one gone |
+| `ArticleMentions` (M3) | already implemented by `server.views.ArticleMentioning` and registered (R1/R2) | `LibraryReferrersReplaySuite` and the library's source views |
+
+Oracle (`articles.txt`): `rename alpha (cited)` (6257) is `same` (the generic replay and the "R9c" test compare it whole);
+`delete eps refused (cited)` (6402) is `intended` (409 equal, next's `Error`, `Referenced`); `delete eps` (6439) stays
+`notYet` only for master's `logEntry` (the automation's log, M9). The "R9c" replay test restores master's checkpoint
+before each step and sends master's request: after the rename every article column but the four rewritten articles'
+`updated_at`, every version by slug, body, summary and replaced time (the four new ones `manual`), links, aliases,
+critique reasons, the sources and source aliases and the identity tables equal master's checkpoint after it; the
+refusal changes nothing; after `delete eps` the answer is master's but for `logEntry` and every row equals master's row
+checkpoint `rows after the renames and deletes` (6467), its two tombstones included (the row entries stay `notYet`: row
+checkpoints have no request). `notYet R2`: after next's own source rename, `GET walls after the source's rename`'s
+brief view is master's (6323; the GET route is R2's). `library/referrers.txt`, reopened with research registered in the
+library's oracle server: every rename answers master's `articles`, `links` and `article_links.target` (the other areas'
+columns trimmed), `rename_source`'s tool text keeps its article lines, the deletes answer master's article blockers,
+coverage and `coverage-reasons` counts, `delete zqeps1999_cited: refused` is replayed (409 as master; the event's blocker
+is the catalogue's, M6), and the `articles`, `article_links` and `article_versions` rows equal master's after every
+phase (rename, rename back, delete); only the resolve view stays skipped.
+
+Ledger: 42 `same`, 25 `intended`, 360 `notYet`. Open: article citations for acquisition — `next` has no
+acquisition consumer of article citations (master's `CandidateSearch` and its `ArticleCitations` port are not ported;
+M4 A4), so there is no port for research to implement; registering `ArticleCitedSources` belongs with that port.
