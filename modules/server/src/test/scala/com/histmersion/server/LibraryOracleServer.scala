@@ -10,7 +10,7 @@ import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
 import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
-import domain.research.articles.{PostgresArticleRepository, ResearchReferrer}
+import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
 import util.identity.Ids
 import util.runtime.Scope
@@ -65,7 +65,12 @@ object LibraryOracleServer:
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
     database.queryAccess { reader =>
-      val composition = TestComposition(bundled, Vector(loopback), TestComposition.owner)
+      val composition = TestComposition(
+        bundled,
+        Vector(loopback),
+        TestComposition.owner,
+        articles = ArticleService(database.transactor, PostgresArticleRepository())
+      )
         .serving(
           sources = sources,
           findings = findings,

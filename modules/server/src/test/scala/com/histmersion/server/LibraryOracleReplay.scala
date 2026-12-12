@@ -79,13 +79,14 @@ object LibraryOracleReplay:
       Expected.Refused("a refusal's text is next's problem (migration.md §6)")
     case "export_source"                                                     => Expected.Same
     case "search" | "facets" | "geo_when" | "histogram" | "query" | "schema" => Expected.Same
-    case _ => Expected.NotYet("the writes and the checks: M4")
+    case "lint" => Expected.NotYet("the combined lint tool's routing is M8's (migration.md §6, lint_source)")
+    case _      => Expected.NotYet("the writes and the checks: M4")
 
   private def renderedFromAnswer: String =
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 139, "without" -> 2, "status" -> 16, "reworded" -> 7, "refused" -> 8, "not yet" -> 6)
+    Map("same" -> 143, "without" -> 2, "status" -> 17, "reworded" -> 7, "refused" -> 8, "not yet" -> 1)
 
   private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
@@ -106,7 +107,9 @@ object LibraryOracleReplay:
       case passages if passages.startsWith("/passages") && refused.contains(path) =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
       case passages if passages.startsWith("/passages") => Expected.Same
-      case "/articles"              => Expected.NotYet("the articles that cite a source: research, M5")
+      case "/articles" if citekey == "zqnone2000_x"     =>
+        Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
+      case "/articles"              => Expected.Same
       case "/lint"                  => Expected.Same
       case "/export"                => Expected.Same
       case "/view?section=nonsense" =>
@@ -170,7 +173,5 @@ object LibraryOracleReplay:
     (file, path(step)) match
       case ("search", _) => search(step)
       case (_, None)     => call(step).fold(Expected.NotYet("the writes and the checks: M4"))(tool)
-      case (_, Some(source)) if source.startsWith("/api/sources/")   => sourceRead(source)
-      case (_, Some(resolve)) if resolve.startsWith("/api/resolve/") =>
-        Expected.NotYet("the resolve view joins every domain's names")
-      case _ => Expected.Same
+      case (_, Some(source)) if source.startsWith("/api/sources/") => sourceRead(source)
+      case _                                                       => Expected.Same
