@@ -1,5 +1,6 @@
 package com.histmersion.util.log
 
+import com.histmersion.util.log.Event.Page
 import com.histmersion.util.storage.{Content, Files, Key, Location}
 import java.time.{Duration, Instant}
 import munit.FunSuite
