@@ -8,8 +8,9 @@ continuously, with the owner's reviews), which is a planning figure and not a co
 ## How agents work in the rewrite
 
 - **Where:** the branch `next` (decision D1), developed in lanes: one git worktree and one branch per lane, a PR into
-  `next` per slice, enqueued in GitHub's merge queue when CI is green (squash: one GitHub-signed commit per PR, linear;
-  since 2026-12-05, `m0/integrity.md`).
+  `next` per slice, landed when its required checks are green as a signed fast-forward, its steps as commits
+  (`../docs/contributing/branches-and-landing/SKILL.md`). The merge queue of `m0/integrity.md` (2026-12-05) is
+  designed but not applied (`m0/acceptance.md` §4).
 - **How many:** at most four lanes at once (owner feedback on concurrency and memory); a native build and the full
   DB suites only when free memory allows (owner feedback on heavy jobs).
 - **CI on every PR:** format, compile (which runs the compiler plugin and the library checks), unit and contract
@@ -49,6 +50,10 @@ continuously, with the owner's reviews), which is a planning figure and not a co
 | **M11** | Packaging | both native images with generated metadata, Sloth, the bundle, installers, relink kit, JVM mode, signing and provenance, the install's Maven repository and plugin templates, `smoke.sh`, the docs site and reference pages generated from the registry | `inventory/packaging.md`; `smoke.sh` beside the live install; `plugin-template-check.sh` | 4–6 | M9 |
 | **M12** | Verification and cut-over | the full §4 verification on a fresh restore, two rehearsals, the §6 decisions, the cut-over and the rollback window, the docs refresh (#87) | `migration.md` §4 and §5 | 3–4 | all |
 | **M13+** | Planned features after the cut-over | the "after" lines of `inventory/planned.md`, each as its own issue: accounts (#99), notifications (#95), assistants (#112, #113), Docker, external Postgres, S3, OpenTelemetry (#103, #108–#110), offline web (#64), OCR plugins (#107), Windows bundles (#77), TACIT as an agent runtime if D18 adopts it, separation checking and capture checking in `plugin-api` once they are stable (`design/capabilities.md` §2, §6), … | per issue | — | M12 |
+
+Where each milestone stands against its acceptance column: `STATUS.md` (2026-12-12: M0–M6 started, none accepted
+whole; M8 and M10 only through pieces earlier slices needed — `util.data`'s storage figures and credits, the web
+shell; M7, M9, M11–M13 not started), with the evidence in `m<N>/acceptance.md`.
 
 **Total M0–M12: about 73–101 lane-weeks** (estimate; capture checking adds about a week to M0 and the tool grants and
 the TACIT spike about two to M9; Stainless adds about five to seven and a half: 1–1.5 in M0 for the skeleton and the
