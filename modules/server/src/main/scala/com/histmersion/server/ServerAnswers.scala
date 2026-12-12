@@ -467,7 +467,10 @@ object ServerAnswers:
       entry(
         WireProblem.Group("library"),
         WireProblem.Case("Malformed"),
-        WireProblem.Text("the request names a citekey or a year the library cannot hold")
+        WireProblem.Text(
+          "the request names a value the library cannot hold: a citekey, a year, a coordinate, or a word outside " +
+            "its vocabulary (a status, sort, facet field, histogram axis or unit)"
+        )
       )
     case LibraryControllers.Problem.HalfPeriod =>
       entry(
