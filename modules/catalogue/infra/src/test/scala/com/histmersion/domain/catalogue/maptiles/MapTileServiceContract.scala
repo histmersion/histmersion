@@ -199,6 +199,21 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
       assert(f.tiles.tile(world().modify(_.zoom).setTo(TileCoord.Zoom(12))).isLeft)
     }
 
+  test("a repeated event write advances its tag even when the tile bytes stay the same"):
+    withFixture { f =>
+      seed(f)
+      val span = Event.TimeSpan(notBefore = Some(Year(-1310L)), notAfter = Some(Year(-1290L)))
+      Vector("one", "two", "three", "four", "repeat").foreach { suffix =>
+        put(f, Event.Id.lifted(s"tile_$suffix"), span)
+      }
+      val query = world(MapTileService.Layer.Events)
+      val before = answer(f, query)
+      put(f, Event.Id("tile_repeat"), span)
+      val after = answer(f, query)
+      assertEquals(after.bytes, before.bytes)
+      assertNotEquals(after.etag, before.etag)
+    }
+
   test("an explicit false context retains its request tag while selecting the same events"):
     withFixture { f =>
       seed(f)
