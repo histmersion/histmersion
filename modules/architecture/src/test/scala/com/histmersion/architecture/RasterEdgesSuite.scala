@@ -1,6 +1,8 @@
-package com.histmersion.architecture
+package com.histmersion
+package architecture
 
 import munit.FunSuite
+
 import scala.io.Source
 
 final class RasterEdgesSuite extends FunSuite:
