@@ -41,6 +41,7 @@ import java.sql.{Connection, DriverManager}
 import java.util.Random
 import munit.FunSuite
 import scala.concurrent.duration.Duration
+import scala.util.Try
 import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -228,13 +229,48 @@ final class ResearchOracleReplaySuite extends FunSuite:
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
   private def asked(capture: ResearchOracle.Capture): String =
-    val written = Vector("\"name\":\"put_article\"" -> "\"article\":", "\"name\":\"patch_article\"" -> "\"patch\":")
-    written
+    val renamed = Vector(
+      "\"name\":\"put_article\"" -> ("\"article\":" -> "\"body\":"),
+      "\"name\":\"patch_article\"" -> ("\"patch\":" -> "\"body\":"),
+      "\"name\":\"list_articles\"" -> ("\"query\":" -> "\"text\":")
+    )
+    val argued = renamed
       .collectFirst { case (tool, argument) if capture.path == "/mcp" && capture.body.contains(tool) => argument }
-      .fold(capture.body)(argument => capture.body.replace(argument, "\"body\":"))
+      .fold(capture.body)((master, next) => capture.body.replace(master, next))
+    if capture.path == "/mcp" && argued.contains("\"name\":\"check_edits\"") then
+      "(\"arguments\":\\{\"slug\":\"[^\"]*\"),".r
+        .replaceFirstIn(argued, "$1,\"body\":{")
+        .stripSuffix("}}}") + "}}}}"
+    else argued
 
   private def refusal(entry: ResearchOracle.Entry): Boolean =
     entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
+
+  private def masterProblem: Set[String] = Set("case", "data", "group", "text")
+  private def nextProblem: Set[String] = Set("case", "group", "text")
+
+  private def sentenced(json: Json, shape: Set[String]): Json = json match
+    case Json.Obj(fields) if fields.fields.map(_._1).toSet == shape =>
+      Json.Obj(JsonObject(fields.fields.filter(_._1 == "text")))
+    case Json.Obj(fields) => Json.Obj(JsonObject(fields.fields.map((key, value) => key -> sentenced(value, shape))))
+    case Json.Arr(values) => Json.Arr(values.map(sentenced(_, shape)))
+    case other            => other
+
+  private def shaped(json: Json): Boolean = json match
+    case Json.Obj(fields) =>
+      fields.fields.map(_._1).toSet == masterProblem || fields.fields.exists((_, value) => shaped(value))
+    case Json.Arr(values) => values.exists(shaped)
+    case _                => false
+
+  private def problemShaped(entry: ResearchOracle.Entry): Boolean =
+    entry.block.body.startsWith("200 ") &&
+      Try(readFromString(entry.block.body.drop(4))(using JsonCodec.jsonValueCodec)).toOption.exists(shaped)
+
+  private def bySentence(answer: String, shape: Set[String]): String =
+    val (status, body) = answer.splitAt(4)
+    status + OracleAnswer.laidOut(
+      OracleAnswer.sorted(sentenced(readFromString(body)(using JsonCodec.jsonValueCodec), shape))
+    )
 
   private def toolRefusal(entry: ResearchOracle.Entry): Boolean =
     val text = entry.block.body.trim
@@ -292,7 +328,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
         case "same"     => assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
         case "intended" =>
           assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
-          assert(refusal(entry), s"${entry.block.heading}: only a refusal's body differs, by migration.md §6")
+          assert(
+            refusal(entry) || problemShaped(entry),
+            s"${entry.block.heading}: only a refusal's body or a 200 answer's problem shape differs, by migration.md §6"
+          )
         case other => fail(s"R0 has no owner-decided migration difference for $other")
   }
 
@@ -359,6 +398,13 @@ final class ResearchOracleReplaySuite extends FunSuite:
             case "intended" if toolRefusal(entry) =>
               assertEquals(status, 200, entry.block.heading)
               assert(toolError(body).nonEmpty, s"${entry.block.heading}: no refusal in $body")
+            case "intended" if problemShaped(entry) =>
+              assertEquals(status, 200, entry.block.heading)
+              assertNoDiff(
+                bySentence(answers.of(status, body), nextProblem),
+                bySentence(entry.block.body, masterProblem),
+                entry.block.heading
+              )
             case "intended" =>
               assertEquals(status.toString, entry.block.body.take(3), entry.block.heading)
               val error = readFromString(body)(using JsonCodec.jsonValueCodec).asObject
@@ -893,7 +939,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertEquals(gone, referredRows(connection, Vector.empty))
     }
 
-  test("notYet R2: after next's own rename, the brief views by the old slug and of the index are master's"):
+  test("R2/R9a: after next's own rename, the brief views by the old slug and of the index are master's"):
     val captures = checkedCaptures
     val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
     withReads("renamed") { (connection, reads) =>
@@ -919,7 +965,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
-  test("notYet R2: after next's own source rename, the walls' brief view is master's"):
+  test("R2/R9c: after next's own source rename, the walls' brief view is master's"):
     val captures = checkedCaptures
     val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
     withReads("source_renamed") { (connection, reads) =>
@@ -943,7 +989,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       assertNoDiff(names.of(200, brief), entry(file = "articles", heading = heading).block.body, heading)
     }
 
-  test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
+  test("R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
     val captures = checkedCaptures
     val cases = Vector(
       ("articles", "== GET /api/articles/zr_walls", "== GET /api/articles/zr_walls", WireSlug("zr_walls")),
@@ -1014,13 +1060,15 @@ final class ResearchOracleReplaySuite extends FunSuite:
       "SELECT ROW(id, kind, state, subject)::text FROM public.approvals ORDER BY id"
     ).map(lines(connection, _))
 
-  test("R10b: the populated review over REST and MCP is master's whole, over the automation's own projection"):
+  test("R10b/R2: the populated review and the list's rows over REST and MCP are master's whole"):
     val captures = checkedCaptures
     val capture = captures.find(_.database == "review").getOrElse(fail("no populated review fixture"))
     val answers = reviewAnswers
     assertEquals(answers.size, 6)
-    val reads = answers.filter(answer => answer.path.endsWith("/review") || answer.path == "/mcp")
-    assertEquals(reads.size, 4)
+    val reads = answers.filter(answer =>
+      answer.path.endsWith("/review") || answer.path == "/mcp" || answer.path.startsWith("/api/articles?")
+    )
+    assertEquals(reads.size, 5)
     withServer("review") { (connection, port, client) =>
       restore(connection, capture, tables(captures))
       val before = reviewRows(connection)
@@ -1059,5 +1107,42 @@ final class ResearchOracleReplaySuite extends FunSuite:
           OracleAnswer.laidOut(OracleAnswer.sorted(field(row, "review"))),
           slug
         )
+      }
+    }
+
+  test("R11: every check of a draft answers master's (problems by their sentences) and writes nothing"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    val checks = ResearchOracle.ledger.filter(found => found.owner == "R11")
+    assertEquals(checks.size, 9)
+    def rows(connection: Connection): Vector[Vector[String]] =
+      writtenRows(connection, "") ++ Vector(
+        lines(connection, "SELECT ROW(slug, ledger, updated_at)::text FROM public.review_ledgers ORDER BY slug"),
+        lines(connection, "SELECT ROW(uid, kind)::text FROM public.tombstones ORDER BY uid")
+      )
+    withServer("checks") { (connection, port, client) =>
+      checks.foreach { step =>
+        val capture = ResearchOracle.captured(step, captures).getOrElse(fail(step.block.heading))
+        restore(connection, capture, selected)
+        val before = rows(connection)
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked(capture))
+        val heading = step.block.heading
+        if capture.path == "/mcp" then assertNoDiff(toolText(body), step.block.body, heading)
+        else if status >= 400 then
+          assertEquals(status.toString, step.block.body.take(3), heading)
+          val expected = field(answered(step), "problems").asArray.toVector.flatten
+            .map(found => field(found, "text").asString.getOrElse(fail("text")))
+          val actual = field(readFromString(body)(using JsonCodec.jsonValueCodec), "problems").asArray.toVector.flatten
+            .map(found => field(found, "text").asString.getOrElse(fail("text")))
+          if status == 400 then assertEquals(actual, expected, heading)
+          else assertEquals(problemCases(body), Vector("Missing"), heading)
+        else
+          assertNoDiff(
+            bySentence(answers.of(status, body), nextProblem),
+            bySentence(step.block.body, masterProblem),
+            heading
+          )
+        assertEquals(rows(connection), before, heading)
       }
     }

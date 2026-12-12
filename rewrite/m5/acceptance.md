@@ -233,24 +233,44 @@ write-equivalence claim is made.
 Validation on 2026-12-11: see the final report of this lane (compile of every part, main and test;
 `research-*`, `library-surface`, `server` and `architecture` suites; the format check).
 
-## R2: list and get surfaces (not started: dependencies; R3 and R12 have landed since, R10a/R10b have not)
+## R2: list and get surfaces (implemented; the tool's unknown-slug refusal owed to the replay policy)
 
-No R2 surface is landed. Every R2 answer carries a field another slice owns, so none could be compared whole
-and an interim answer would serve a wrong field:
+Branch `m5-r2` (2026-12-12), stacked on `m5-r10`.
 
-- `GET /api/articles/{slug}` (full and `brief=true`) carries `coverage` (`null` or master's record): its wire
-  type and computation are R3's. The full view's `formatting` is R12's (the shared `Format` rules already take
-  `Purpose.Article`, so R12 can compute it without new rules).
-- `get_article` (`all`, `coverage`) needs R3; its `body`, `summary`, `cited`, `backlinks` parts need only R1's
-  view and master's Markdown, but the tool's schema and default part (`all`) are one declaration with them.
-- Every `list_articles`/`GET /api/articles` row carries `review` (R10b). The list's `q`, `tag`, `topic`,
-  `status`, `from`/`to` select articles citing the library's filtered sources: the library has no unbounded
-  filter-membership read (`SearchService.sources` is paged), so a library-owned port with exact totals is a
-  prerequisite (plan §1.1).
+| item | implementation | proof |
+|---|---|---|
+| the list's rules | `Listing` (research-model): `Listing.kind` (trimmed, lower-cased, a word no kind names a kind of its own, blank none), `Listing.Text` (terms: folded words, quotes, `-exclusions` and `or`/`and` dropped; a match is every term a word of the title, summary or body, or the whole text a substring of the title, so an unfinished word finds a title; the twin's rank weighs a title word 1.0, a summary word 0.4, a body word 0.2, Postgres's default `ts_rank_cd` weights), `Listing.TitlePart` (a substring of the article's own title, any case), `Listing.Tally` (count, most first, then the kind's word), `Listing.Query.ordering` (kind, title by code point, slug; with a text the rank first) | `ListingSuite` (8) |
+| the store | `ArticleService.listed` and `cited` on both twins; Postgres `PostgresArticleRepository.where` (`lower(a.kind) = ?`, `ILIKE` with `%`, `_` and `#` escaped, `tsv @@ websearch_to_tsquery('english', ?) OR` the title, `EXISTS` over research's own `article_links` with the selected citekeys as one array) and `ordered` (`ts_rank_cd … DESC` or `a.kind COLLATE "C"`, then `a.title COLLATE "C"`, `a.slug COLLATE "C"`), `count(*)` and `GROUP BY a.kind` over the same `WHERE`, `LIMIT`/`OFFSET` | `ArticleSqlSuite` (8: master's `ArticleSqlSuite` cases re-expressed on the fragments, both orders end with the slug, every statement planned by Postgres on the migrated schema) |
+| the filter's sources | `ListingService` (both twins over `ArticleService` and the library's `SearchService`): a filter that narrows (`Filter.narrowing`, library-model; the title moved out by `Filter.untitled`) reads the citekeys research's links name (`ArticleService.cited`) and asks `SearchService.membership` once; research names no library table | `ListingServiceContract` on `InMemoryListingServiceSuite` and `PostgresListingServiceSuite` (6 each, the library's twin as the controlled lower area): kinds and exact totals, titles differing by case, accents, punctuation, a full-width mark and a non-BMP character on a scratch database with an ICU collation, a title tie by slug, a page and a page past the end, kind in any case, `%`/`_` literal, rank order and the unfinished word, tag/status filters and text with a filter; `FilterSuite` +1 |
+| list operation | `list_articles`: REST `GET /api/articles` (master's parameters: search's filter, `kind`, `text`, `limit`/`offset` at search's page size), MCP (argument `text`), CLI `article list`, `research.read`; `ListControllers` parses the filter through the library's own parse (`ListControllers.Filtering`, implemented by `server.views.ArticleFilters` over `SearchControllers.parsed`), reads every row's review badge in one `ReviewService.badges` call (`ReviewControllers.badge`), answers master's `{articles, kinds, next, offset, total}` and master's Markdown (`Listing.markdown`) | `ListingMarkdownSuite` (8); server `ArticleReadsSuite` (4: in-memory composition, kind/title/text/paging, 403 for a reader) |
+| get operation | `get_article`: REST `GET /api/articles/{slug}?brief&parts`, MCP, CLI `article get`, `research.read`; `GetControllers`: R1's view (any case, old slug), the full view through `PutControllers.shown` (formatting R12, coverage R3), `brief` the cheap path without either; `parts` selects master's sections in master's order (`Article.Shown.markdown(shown, parts)`: summary stripped of Markdown, body with its meta line, coverage, backlinks and cited as 200-character teasers, the formatting notice of the parts asked; an unknown part left out, none left is "no parts selected") | `ListingMarkdownSuite`, `ArticleReadsSuite` |
+| source backlinks | `SourceService.noting` (library, both twins): the sources whose notes hold `[[slug]]` or `[[slug|…]]`, by citekey; the view lists them after the article backlinks with `kind` `source` (master's `UNION ALL … ORDER BY 1, 2`); the wire `Backlink.id` is its own newtype | `SourceServiceContract` +1 on both twins; `ArticlesControllersSuite`; `ArticleReadsSuite` |
+| links | master's `ArticleLinksSuite` re-expressed over `Article.Body.targets` and `Article.Link.of`: labels and anchors, escaped links, embeds and anchor-only links, non-slug names, two on a line, a known name a source (a former citekey and a unique short form under the current citekey, a source winning over an article of the same name), else an article, dangling or not, no self link | `ArticleLinksSuite` (9) |
 
-Recommended order: R3 (coverage wire and service, including the empty-filter `null`) and R10a/R10b before
-R2's surfaces, with the library's filter-membership port; then R2 lands GET, `get_article` and the list on
-R1's `ArticlesControllers.view` and replays 844–2969 whole.
+Oracle (`articles.txt`): every GET, `get_article` and `list_articles` step of 844–2969 but two is `same` (32): the
+generic replay restores master's checkpoint and compares the whole answer, including `text=walls`'s rank order,
+the tag/status/q/period/topic filters and both pages. `GET /api/articles/zr_nothing` (1580) is `intended` (404,
+next's `Error`, `Missing`). `tool get_article unknown` (1700) stays `notYet`: next answers an MCP error result with
+its problem sentence, but master's refusal is an italic line followed by the hint "Find a slug with
+list_articles.", which the replay policy (an italic-only refusal or a 4xx) does not admit; extending the policy is
+a decision for the coordinator. The brief GETs R9 left (5867, 6222, 6323) are `same` in the generic replay; the
+R2/R9a and R2/R9c replay tests still compare them after next's own renames. The R10b replay now also compares the
+populated review fixture's list answer whole over the route. The MCP list call renames master's `query` to `text`.
+
+Not ported: master's `ArticleQuerySuite` tests page rendering (`ArticleHtml.toggle`, `matchNav`, highlighting a
+rendered article), no list or get surface: the source page's toggle and marks are the library's
+(`SourcePagesSuite`), the article page's highlighting is R16's. Proposed migration.md §6 line R2 (the tool's
+arguments, the total order, the membership port, `brief`/`parts` on both surfaces, the refusals).
+
+Ledger: 79 `same`, 27 `intended`, 321 `notYet`.
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` `testOnly *`: 39 suites, 260 tests, 0 failed, 0 ignored. `library-model` and `library-infra`
+`testOnly *`: 48 suites, 379 tests; `PostgresSearchServiceSuite` failed six cases once on a scratch database another
+lane's run was creating on the shared cluster (duplicate `pg_database` name, a closed connection) and passed 19 of 19
+on its own re-run. `architecture` `testOnly *`: 2 suites, 7 tests. `server/testOnly *`: 58 suites, 644 tests, 0
+failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 447 passing.
+`scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
 
 ## R3: coverage (landed in #476; two whole answers wait on the R0 capture)
 
@@ -581,3 +601,64 @@ route itself (R2) and the populated `/article` page (R16, `review-answers.jsonl`
 line R10. No restored-copy or density claim is made.
 
 Ledger: 44 `same`, 26 `intended`, 357 `notYet`.
+
+## R11: check a draft (met)
+
+Branch `m5-r11` (2026-12-12), stacked on `m5-r2`, both rebased onto `next` at `0beb593ec`.
+
+| item | implementation | proof |
+|---|---|---|
+| exactly edits or body | `Draft.of` (research-model): `Draft.Edits` or `Draft.Whole`, a blank body counting as none; neither `Draft.Problem.Undrafted`, both `Overdrafted` (400, master's sentence "give exactly one of edits, body") | `DraftSuite` |
+| edits on the stored body | `Draft.applied`: in order on the stored body (an old slug names its article), each anchor found exactly once, else with whitespace normalised over master's position map; `replace`/`insertBefore`/`insertAfter`/`delete` (master's joint rule for a cut); a missing anchor, an ambiguous one (its count), a replace without text, a missing anchor or insert text, and an edit whose text links to nothing (`Place.Refused`) are reported against that edit (`Draft.Result`, labelled `edit n (op "head")` with master's 48-character head) and skipped | `DraftSuite` (master's `ArticleEditsSuite` cases: each op, null/blank text, whitespace but not case, missing and ambiguous anchors with the third edit applied, sequential anchors, a refused text) |
+| a new whole draft, the kind | `DraftService.checked`: edits to an article not stored are `Article.Problem.Missing` (404); a whole draft needs none (before is empty); the answer's kind is the one asked (trimmed), else the stored one, else `concept` (no check depends on it, as in master) | `DraftSuite`, `DraftServiceContract` |
+| the checks | `Draft.checked`, master's `ReviewArticle.checkBody`: link problems (`[[x]]` neither a source by citekey, former citekey or unique short form nor an article or old slug, resolved once through `SourceService.linked` and `ArticleService.known`; escaped links), a hand-written Sources cited heading, a hand-written Not used section or `_Method` note when the article records a filter or is new, at most three uncited paragraphs (master's lint paragraphs: list lead-ins, fences, quotes, tables and `_notes_` apart; a citekey-shaped link cites), banned filler (master's 25 phrases), and the formatting errors (`FormattingService.issues`, R12's article rules) the draft brings that the stored body did not have, by rule, detail and excerpt; fatal: an empty body or a link problem the stored body did not have | `DraftSuite` (master's `ReviewArticleSuite` `checkBody` cases: a whole draft with a dangling link and a Sources cited heading, a clean draft, an old link problem not fatal, an emptied body, Not used and Method only with a filter); `DraftServiceContract` (old slug, missing, new draft, page resolution, a formatting error brought versus kept) |
+| read only, both twins | `DraftService` (`Implementation` and `InMemory` over `ArticleService`, the library's `SourceService` and `FormattingService`): no transaction writes, no version, timestamp or ledger | `DraftServiceContract` on `InMemoryDraftServiceSuite` (the shared `ResearchState` unchanged after every case) and `PostgresDraftServiceSuite` (5 cases each): slugs, the stored article and its history unchanged after a check where one edit applies and another fails |
+| wire and Markdown | `api.research.articles.Draft`: `Asked.Check` (`{edits, body, kind}`, an unknown key refused), `Checked` (master's `{body, edits[{anchor, index, op, problem, text}], fatal, kind, problems, slug, wordsAfter, wordsBefore}`), each problem `{group: draft, case, text}` with master's sentence (`Draft.Sentence`), master's Markdown (`Draft.Checked.markdown`) | `DraftMarkdownSuite` (every sentence, filler's "(+n more)", a formatting error's rule, message and excerpt, the three Markdown shapes) |
+| operation | `check_edits`: REST `POST /api/articles/{slug}/check`, MCP (the request as argument `body`), CLI `article check <slug> --body '{…}'`, `research.read`; `DraftControllers` the parse boundary; the formatting error's words through `FormattingControllers.Wording` (`server.views.ArticleFormatWording`) | server `ArticleChecksSuite` (in-memory composition: a partial success writes nothing, the two refusals, a missing article, a new draft, an unknown key, MCP Markdown, 403 for a reader); `McpSuite`, `McpContractSuite` (the tool added) |
+
+Oracle (`articles.txt` 5204–5386): `check walls: edits`, `a draft as an index`, `check a new article's draft` and `tool
+check_edits` are `same` (the generic replay compares the whole answers; the MCP call is master's with its `edits`, `body`
+and `kind` moved under the argument `body`); `refused: both`, `refused: neither` (400, master's sentence) and `check an
+unknown article's edits` (404, `Missing`) are `intended`. `check walls: an anchor not found` and `a whole draft` are
+`intended` under the owner's rule of 2026-12-12 (migration.md §6, problems inside a 200 answer): their problems are
+next's `{group, case, text}` where master wrote its `Problem` ADT's `{case, data, group, text}`, and the generic replay
+reduces exactly those two shapes to their sentences and compares the rest of the answer whole. The "R11" replay test restores master's checkpoint before each of the nine
+steps, sends master's request, compares each answer whole with the problems' `case`, `data` and `group` left out (every
+sentence compared, both `notYet` answers included), and shows the research tables, review ledgers and tombstones
+unchanged after each step.
+
+Not done here: the CLI's file inputs (`--edits-file`, `--body-file`, a note's frontmatter dropped) are R15b's. M9's
+fixer validation (`checkFix`: majors decided, quoted rejections, the pairing repair and regressions) calls
+`DraftService.checked`; it is not built.
+
+Ledger: 83 `same`, 32 `intended`, 312 `notYet` (all slices on this branch).
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` and `architecture` `testOnly *`: 45 suites, 295 tests, 0 failed, 0 ignored. `server/testOnly *`: 59 suites,
+649 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing.
+`scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
+
+## R5: verified pairing decision and bridge (proved; native image not rebuilt in this lane)
+
+Branch `m5-r5` (2026-12-12), stacked on `m5-r11`. The specification is the owner's decision of 2026-12-07 (plan §2.3,
+[pairing-scope.md](pairing-scope.md)); `../design/verification.md` §3.1 now states it.
+
+| item | implementation | proof |
+|---|---|---|
+| the checklist decision | `research-verified` `critique.Checklist.of`/`decided` over opaque `Work` tokens, `Link(src, dst, Kind)`, prose units and reasons (`Pair`): the eligible links (a disagreeing kind, `src ≠ dst`, an end cited) gathered into an ascending list of `Check(src, dst, challenges, refutes, updates, superseded, state)` | Stainless: the result is strictly ascending and unique; every check is attested by an eligible link (`allAttested`); its four kinds are exactly those of its eligible links and its state is addressed (both in one unit) before reasoned (a reason either way round) before open (`allValid`); `complete`: a pair is listed iff an eligible link attests it; `kinded`: an attested pair has a kind; `at` reads an element proved valid and attested, `ordered` proves read order. A work may appear in several pairs |
+| the repairs decision | `critique.Repairs.of`/`decided` per prose unit over the unit's works, the works cited anywhere, the cited works' names, the links and name evidence (`Evidence(partner, name, Strong/Weak)`, the first non-conflicting name, computed outside) | Stainless: hits strictly ascending by partner, unique; each hit's partner is eligible (not cited in the unit, joined by a disagreement to a work it cites, with evidence), its critic is in the unit, joined to it and is `criticOf`'s, its name the evidence's, mechanical exactly when cited elsewhere and strong or unshared (`allValid`); `complete`: a partner is named iff eligible; `lowest`: the critic is the lowest joined work the unit cites; `at`/`ordered` as above |
+| M-VERIFY | the part's own task, as for every verified part | 949 verification conditions valid, termination included; re-run with the cache off (`-Dhistmersion.verify.fresh`, 32 s): 949 valid. No escape, no public `require` (invariants are class invariants, as `Bins`) |
+| the bridge | `Critique.checklist` and `Pairing.of` (research-model) feed the verified builders (`Ranks`: citekeys in their sort order, so token order is the checklist's; names by first appearance) and read the decision back by index; titles, years, mentions, `where`, each hit's display links and the text analysis stay unverified. R4's algorithms are gone from production | `CritiqueBridgeSuite`: the shipped decisions equal R4's algorithms (kept in the test as the reference model) exhaustively: 60,236 checklists (every edge set of up to two of 27 links over three works and three kinds, duplicates, a four-kind reciprocal set; 37 unit sets; four reason sets, a blank reason among them) and 2,304 pairings (every subset of eight links: self, reciprocal, unrelated kinds; nine bodies: empty, an alias, shared names, two critics for one partner, several partners, list items) |
+| M-LAW | `CritiqueLawSuite` (research-verified tests) | the shipped bytecode of both decisions against brute-force models on 2,000 generated inputs each |
+| R3/R4 fields | unchanged contracts and replay | `CritiqueSuite`, `PairingSuite`, `CritiqueServiceContract`, `CoverageServiceContract` on both twins; `ResearchOracleReplaySuite`'s checklist (844, 4870) and `lint.txt` pairing (524, 1060) fields pass through the proved decision |
+
+Not done here: the native image was not rebuilt in this lane, so "the native image uses the same source's product
+bytecode" is owed to the next native build (the verified part is plain JVM bytecode without reflection, as the other
+verified parts). Ranking for prompts (`Critique.ranked`, `bearing`)
+is presentation, not part of the decision, and stays unverified.
+
+Ledger: 83 `same`, 32 `intended`, 312 `notYet` (no step changes: R5 adds no surface).
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified`, `architecture` and `server` `testOnly *`: 106 suites, 948 tests, 0 failed, 1 ignored
+(`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing. `scripts/enforcement/format-check.sh` passed.

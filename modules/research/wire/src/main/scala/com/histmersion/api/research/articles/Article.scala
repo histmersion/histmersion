@@ -50,6 +50,28 @@ object Article:
   type Strict = Strict.T
   object Strict extends Newtype[Boolean, Pure]
 
+  type Brief = Brief.T
+  object Brief extends Newtype[Boolean, Pure]
+
+  enum Part derives CanEqual:
+    case Body, Summary, Coverage, Cited, Backlinks
+
+  type Parts = Parts.T
+  object Parts extends Newtype[String, Pure]:
+    def words(parts: Parts): Vector[Part] =
+      unwrap(parts)
+        .split(',')
+        .toVector
+        .map(_.trim.toLowerCase(Locale.ROOT))
+        .flatMap {
+          case "body"      => Some(Part.Body)
+          case "summary"   => Some(Part.Summary)
+          case "coverage"  => Some(Part.Coverage)
+          case "cited"     => Some(Part.Cited)
+          case "backlinks" => Some(Part.Backlinks)
+          case _           => None
+        }
+
   final case class Row(
       slug: Slug,
       title: Title,
@@ -89,22 +111,68 @@ object Article:
   object Shown:
     def markdown(shown: Shown): Markdown = Markdown.lines(Vector(full(shown)))
 
+    def markdown(shown: Shown, parts: Option[Parts]): Markdown =
+      parts.fold(markdown(shown))(asked => Markdown.lines(Vector(selected(shown, Parts.words(asked)))))
+
     private def full(shown: Shown): String =
       val row = shown.article
-      val body = row.body.shown.trim
-      val line = meta(row)
-      val head =
-        if !titled(body) then s"# ${row.title.shown}\n\n" + (if line.isEmpty then "" else s"$line\n\n") + body
-        else if line.isEmpty then body
-        else
-          body.indexOf('\n') match
-            case -1    => s"$body\n\n$line"
-            case first => s"${body.take(first)}\n\n$line${body.drop(first)}"
-      val footer = cited(shown.sourcesCited)
+      val head = headed(row)
+      val footer = cited(shown.sourcesCited, Teaser.Whole)
       val trimmed = if footer.isEmpty then head else withoutSources(head)
       val created = s"\n\n_${row.creator.line(row.createdAt.map(_.shown))}_"
       val covered = shown.coverage.fold("")(coverage => s"\n\n${Coverage.sections(coverage).shown}")
-      trimmed + created + covered + backlinks(shown.backlinks) + footer + FormatMarkdown.notice(shown.formatting).shown
+      trimmed + created + covered + backlinks(shown.backlinks, Teaser.Whole) + footer +
+        FormatMarkdown.notice(shown.formatting).shown
+
+    private def selected(shown: Shown, parts: Vector[Part]): String =
+      val row = shown.article
+      val summary = Option
+        .when(parts.contains(Part.Summary))(row.summary.map(_.shown.trim).filter(_.nonEmpty))
+        .flatten
+        .map(found => s"_${stripped(found).take(teaser)}_")
+      val body = Option.when(parts.contains(Part.Body))(headed(row))
+      val coverage = Option.when(parts.contains(Part.Coverage))(shown.coverage).flatten.map(Coverage.sections(_).shown)
+      val linked =
+        Option.when(parts.contains(Part.Backlinks))(backlinks(shown.backlinks, Teaser.Cut)).filter(_.nonEmpty)
+      val sourced = Option.when(parts.contains(Part.Cited))(cited(shown.sourcesCited, Teaser.Cut)).filter(_.nonEmpty)
+      val fields = Vector(
+        Option.when(parts.contains(Part.Body))(FormatIssue.Field.Body),
+        Option.when(parts.contains(Part.Summary))(FormatIssue.Field.Summary)
+      ).flatten
+      val issues = shown.formatting.filter(issue =>
+        fields.contains(if issue.field == FormatIssue.Field.Summary then FormatIssue.Field.Summary
+        else FormatIssue.Field.Body)
+      )
+      val notice = Option.when(issues.nonEmpty)(FormatMarkdown.notice(issues).shown.trim)
+      val result = Vector(summary, body, coverage, linked, sourced, notice).flatten
+      if result.isEmpty then s"# ${row.title.shown}\n\n_(no parts selected)_" else result.mkString("\n\n")
+
+    private def headed(row: Row): String =
+      val body = row.body.shown.trim
+      val line = meta(row)
+      if !titled(body) then s"# ${row.title.shown}\n\n" + (if line.isEmpty then "" else s"$line\n\n") + body
+      else if line.isEmpty then body
+      else
+        body.indexOf('\n') match
+          case -1    => s"$body\n\n$line"
+          case first => s"${body.take(first)}\n\n$line${body.drop(first)}"
+
+    private def teaser: Int = 200
+
+    private enum Teaser derives CanEqual:
+      case Whole, Cut
+
+    private def teased(text: String, teaser: Teaser): String = teaser match
+      case Teaser.Whole => text
+      case Teaser.Cut   => stripped(text).take(this.teaser)
+
+    private def stripped(text: String): String =
+      text
+        .replaceAll("""\[\[([^\]|]+)\|([^\]]+)\]\]""", "$2")
+        .replaceAll("""\[\[([^\]]+)\]\]""", "$1")
+        .replaceAll("""\[([^\]]+)\]\([^)]+\)""", "$1")
+        .replaceAll("""[*_]{1,2}""", "")
+        .replaceAll("`", "")
 
     private def titled(body: String): Boolean =
       body.linesIterator
@@ -150,17 +218,17 @@ object Article:
           )
           if listed then lines.take(found).mkString("\n").stripTrailing else head
 
-    private def backlinks(rows: Vector[Backlink]): String =
+    private def backlinks(rows: Vector[Backlink], teaser: Teaser): String =
       if rows.isEmpty then ""
       else
-        val items = rows.map(row => s"- [[${row.id.shown}]] — ${row.title.shown}")
+        val items = rows.map(row => s"- [[${row.id.shown}]] — ${teased(row.title.shown, teaser)}")
         s"\n\n## Backlinks (${rows.size.toString})\n\n${items.mkString("\n")}"
 
-    private def cited(rows: Vector[Cited]): String =
+    private def cited(rows: Vector[Cited], teaser: Teaser): String =
       if rows.isEmpty then ""
       else
         val items = rows.map { row =>
-          val title = row.title.fold("_(not in the corpus)_")(found => s"_${found.shown}_")
+          val title = row.title.fold("_(not in the corpus)_")(found => s"_${teased(found.shown, teaser)}_")
           val byline = Vector(authors(row.authors.map(_.shown)), row.year.fold("")(_.shown)).filter(_.nonEmpty)
           val status = row.status.fold("")(found => s"**${word(found)}**")
           s"- [[${row.citekey.shown}]] — ${(Vector(byline.mkString(" "), title, status).filter(_.nonEmpty)).mkString(" · ")}"

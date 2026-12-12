@@ -17,6 +17,8 @@ object ArticleMentions:
 
   final case class Mention(slug: Slug, title: Option[Title])
 
+  final case class Noting(citekey: Citekey, title: Source.Title)
+
   def none: ArticleMentions = Known(Map.empty)
 
   final class Known(mentioned: Map[Citekey, Vector[Mention]]) extends ArticleMentions:

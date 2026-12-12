@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.search.Filter as SearchFilter
-import com.histmersion.domain.library.sources.{Rename as SourceRename, Source}
+import com.histmersion.domain.library.sources.{ArticleMentions, Rename as SourceRename, Source}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -49,6 +49,8 @@ object Article:
 
     def listed: Ordering[Title] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
 
+    private[articles] def tokens(title: Title): Vector[Listing.Token] = Listing.Token.split(unwrap(title))
+
     private def before(one: String, other: String): Boolean =
       @tailrec
       def from(at: Int): Boolean =
@@ -69,6 +71,8 @@ object Article:
     private def emphasis: Vector[String] = Vector("**", "__", "*", "_")
 
     def joined(parts: Vector[Body]): Body = carry(parts.map(unwrap).mkString)
+
+    private[articles] def tokens(body: Body): Vector[Listing.Token] = Listing.Token.split(unwrap(body))
 
     extension (body: Body)
       def appended(text: Body, section: Option[Patch.Section]): Either[Problems, Body] =
@@ -254,6 +258,8 @@ object Article:
         Left(NonEmptyVector.one(Problem.StandIn(summary)))
       else Right(Some(carry(text)))
 
+    private[articles] def tokens(summary: Summary): Vector[Listing.Token] = Listing.Token.split(unwrap(summary))
+
     private def previewCodePoints: Int = 200
 
     extension (summary: Summary)
@@ -315,6 +321,9 @@ object Article:
       private[articles] def named(kind: Kind): Word = carry(kind.toString.toLowerCase(Locale.ROOT))
       private[articles] def written(word: Word): Option[Word] =
         Option(unwrap(word).trim.toLowerCase(Locale.ROOT)).filter(shaped.matches).map(carry)
+      private[articles] def stated(word: Word): Option[Word] = Option(unwrap(word).trim).filter(_.nonEmpty).map(carry)
+      private[articles] def asked(word: Word): Option[Word] =
+        Option(unwrap(word).trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(carry)
       private def shaped: Regex = "[a-z][a-z0-9_-]*".r
 
     def known: Vector[Kind] = Vector(Concept, Myth, Culture, Region, Timeline, Report, Index)
@@ -827,7 +836,12 @@ object Article:
 
   final case class Read(slugs: Set[Slug], uids: Set[Id[Record]])
 
-  final case class View(article: Article, backlinks: Vector[Backlink], cited: Vector[Cited])
+  final case class View(
+      article: Article,
+      backlinks: Vector[Backlink],
+      noted: Vector[ArticleMentions.Noting],
+      cited: Vector[Cited]
+  )
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(slug: Slug)
@@ -863,6 +877,8 @@ object Article:
     def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Ref]]
     def backlinks(target: Target, kind: Link.Kind)(using ReadTx): Either[Problems, Vector[Backlink]]
     def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Target]]
+    def cited(using ReadTx): Either[Problems, Vector[Citekey]]
+    def listed(query: Listing.Query)(using ReadTx): Either[Problems, Listing]
     def critiques(slug: Slug)(using ReadTx): Either[Problems, Vector[Critique.Reason]]
     def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Entry]]

@@ -17,40 +17,40 @@ articles	784	== put refused: an overlong reason	step	R6	R6-WritingService+R0-pin
 articles	807	== put refused: strict, a formatting error	step	R6	R6-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad?strict=true	before named request
 articles	821	== tool put_article (a culture)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	835	== tool put_article refused (an unknown key)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	844	== GET /api/articles/zr_walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_walls	before named request
-articles	1120	== GET /api/articles/zr_walls?brief=true	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_walls?brief=true	before named request
-articles	1198	== GET /api/articles/zr_harbour	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_harbour	before named request
-articles	1249	== GET /api/articles/zr_index	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_index	before named request
-articles	1304	== GET /api/articles/ZR_WALLS	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/ZR_WALLS	before named request
-articles	1580	== GET /api/articles/zr_nothing	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles/zr_nothing	before named request
-articles	1595	== tool get_article (all)	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1633	== tool get_article body	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1650	== tool get_article summary	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1652	== tool get_article coverage	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1660	== tool get_article cited	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1668	== tool get_article backlinks	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1675	== tool get_article body,cited	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1700	== tool get_article unknown	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	1704	== GET /api/articles	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles	before named request
-articles	1883	== GET /api/articles?kind=myth	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?kind=myth	before named request
-articles	1922	== GET /api/articles?kind=concept	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?kind=concept	before named request
-articles	1962	== GET /api/articles?text=walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?text=walls	before named request
-articles	2087	== GET /api/articles?text=hero	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?text=hero	before named request
-articles	2126	== GET /api/articles?tag=zr-trade	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?tag=zr-trade	before named request
-articles	2195	== GET /api/articles?tag=zr-kings	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?tag=zr-kings	before named request
-articles	2262	== GET /api/articles?title=harbour	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?title=harbour	before named request
-articles	2301	== GET /api/articles?status=superseded	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?status=superseded	before named request
-articles	2368	== GET /api/articles?q=walls	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?q=walls	before named request
-articles	2519	== GET /api/articles?from=-2000&to=-1700	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?from=-2000&to=-1700	before named request
-articles	2670	== GET /api/articles?topic=trade	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?topic=trade	before named request
-articles	2739	== GET /api/articles?limit=2	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?limit=2	before named request
-articles	2823	== GET /api/articles?limit=2&offset=2	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	GET	/api/articles?limit=2&offset=2	before named request
-articles	2906	== tool list_articles {}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2925	== tool list_articles {"kind":"myth"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2931	== tool list_articles {"query":"walls"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2945	== tool list_articles {"tag":"zr-trade"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2954	== tool list_articles {"title":"harbour"}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
-articles	2960	== tool list_articles {"limit":2,"offset":1}	step	R2	R1+R3+R4+R10b+R12+library-read-ports	notYet	POST	/mcp	before named request
+articles	844	== GET /api/articles/zr_walls	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls	before named request
+articles	1120	== GET /api/articles/zr_walls?brief=true	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls?brief=true	before named request
+articles	1198	== GET /api/articles/zr_harbour	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_harbour	before named request
+articles	1249	== GET /api/articles/zr_index	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_index	before named request
+articles	1304	== GET /api/articles/ZR_WALLS	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/ZR_WALLS	before named request
+articles	1580	== GET /api/articles/zr_nothing	step	R2	R2-ListingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing	before named request
+articles	1595	== tool get_article (all)	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1633	== tool get_article body	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1650	== tool get_article summary	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1652	== tool get_article coverage	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1660	== tool get_article cited	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1668	== tool get_article backlinks	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1675	== tool get_article body,cited	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	1700	== tool get_article unknown	step	R2	R2-ListingService+replay-policy-for-a-refusal-with-a-hint	notYet	POST	/mcp	before named request
+articles	1704	== GET /api/articles	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles	before named request
+articles	1883	== GET /api/articles?kind=myth	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?kind=myth	before named request
+articles	1922	== GET /api/articles?kind=concept	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?kind=concept	before named request
+articles	1962	== GET /api/articles?text=walls	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?text=walls	before named request
+articles	2087	== GET /api/articles?text=hero	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?text=hero	before named request
+articles	2126	== GET /api/articles?tag=zr-trade	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?tag=zr-trade	before named request
+articles	2195	== GET /api/articles?tag=zr-kings	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?tag=zr-kings	before named request
+articles	2262	== GET /api/articles?title=harbour	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?title=harbour	before named request
+articles	2301	== GET /api/articles?status=superseded	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?status=superseded	before named request
+articles	2368	== GET /api/articles?q=walls	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?q=walls	before named request
+articles	2519	== GET /api/articles?from=-2000&to=-1700	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?from=-2000&to=-1700	before named request
+articles	2670	== GET /api/articles?topic=trade	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?topic=trade	before named request
+articles	2739	== GET /api/articles?limit=2	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?limit=2	before named request
+articles	2823	== GET /api/articles?limit=2&offset=2	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?limit=2&offset=2	before named request
+articles	2906	== tool list_articles {}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	2925	== tool list_articles {"kind":"myth"}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	2931	== tool list_articles {"query":"walls"}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	2945	== tool list_articles {"tag":"zr-trade"}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	2954	== tool list_articles {"title":"harbour"}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	2960	== tool list_articles {"limit":2,"offset":1}	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	2970	== patch zr_harbour: title	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3021	== patch zr_harbour: summary	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3072	== patch zr_harbour: body	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
@@ -92,15 +92,15 @@ articles	5157	== tool article_coverage (no filter)	step	R3	R3-CoverageService+R0
 articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	same	GET	/api/articles/zr_walls/review	before named request
 articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	intended	GET	/api/articles/zr_nothing/review	before named request
 articles	5196	== tool article_review	step	R10b	R10a+automation-read-adapter+populated-review-fixture	same	POST	/mcp	before named request
-articles	5204	== check walls: edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5224	== check walls: an anchor not found	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5269	== check walls: a whole draft	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5294	== check walls: a draft as an index	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5307	== check walls: refused: both	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5327	== check walls: refused: neither	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
-articles	5347	== check a new article's draft	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_new/check	before named request
-articles	5360	== check an unknown article's edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_new/check	before named request
-articles	5375	== tool check_edits	step	R11	R1+R4+M4-W4	notYet	POST	/mcp	before named request
+articles	5204	== check walls: edits	step	R11	R1+R4+M4-W4	same	POST	/api/articles/zr_walls/check	before named request
+articles	5224	== check walls: an anchor not found	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_walls/check	before named request
+articles	5269	== check walls: a whole draft	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_walls/check	before named request
+articles	5294	== check walls: a draft as an index	step	R11	R1+R4+M4-W4	same	POST	/api/articles/zr_walls/check	before named request
+articles	5307	== check walls: refused: both	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_walls/check	before named request
+articles	5327	== check walls: refused: neither	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_walls/check	before named request
+articles	5347	== check a new article's draft	step	R11	R1+R4+M4-W4	same	POST	/api/articles/zr_new/check	before named request
+articles	5360	== check an unknown article's edits	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_new/check	before named request
+articles	5375	== tool check_edits	step	R11	R1+R4+M4-W4	same	POST	/mcp	before named request
 articles	5387	== put messy (formatting to repair)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	5442	== lint messy	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
 articles	5461	== lint/fix messy	step	R12	R12-FormattingService+R12-guarded-rewrite+M4-W4-Format+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_messy/lint/fix	before named request
@@ -137,11 +137,11 @@ articles	5806	== rename walls	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-
 articles	5816	== rename refused: taken	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
 articles	5831	== rename refused: invalid	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
 articles	5852	== rename refused: unknown	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_nothing/rename	before named request
-articles	5867	== GET by the old slug	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_walls?brief=true	before named request
+articles	5867	== GET by the old slug	step	R9a	R2+R9a+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls?brief=true	before named request
 articles	5945	== patch zr_walls: by the old slug	step	R7	R7-WritingService+R9a-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
-articles	6222	== GET the index after the rename	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_index?brief=true	before named request
+articles	6222	== GET the index after the rename	step	R9a	R2+R9a+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_index?brief=true	before named request
 articles	6257	== rename alpha (cited)	step	M4-W3+R9c	M4-W3-SourceService+R9c-ResearchReferrer+R0-pinned-master-HTTP-replay	same	POST	/api/sources/zralpha1990_walls/rename	before named request
-articles	6323	== GET walls after the source's rename	step	R9c	R2+M4-W3+source-referrer-transaction	notYet	GET	/api/articles/zr_city_walls?brief=true	before named request
+articles	6323	== GET walls after the source's rename	step	R9c	R2+R9c+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_city_walls?brief=true	before named request
 articles	6402	== delete eps refused (cited)	step	M4-W3+R9c	M4-W3-SourceService+R9c-ResearchReferrer+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/sources/zreps1999_lost/delete	before named request
 articles	6419	== delete the citing article	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay	same	DELETE	/api/articles/zr_lost	before named request
 articles	6424	== delete it again	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	DELETE	/api/articles/zr_lost	before named request

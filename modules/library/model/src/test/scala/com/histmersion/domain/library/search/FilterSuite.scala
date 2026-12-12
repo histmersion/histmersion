@@ -56,3 +56,24 @@ final class FilterSuite extends FunSuite:
   test("normalised is idempotent"):
     assertEquals(Filter.normalised(Filter.normalised(asked)), Filter.normalised(asked))
     assertEquals(Filter.normalised(Filter.everything), Filter.normalised(Filter.normalised(Filter.everything)))
+
+  test("a filter narrows when any criterion is set; the sort alone is no criterion"):
+    assertEquals(Filter.everything.narrowing, None)
+    assertEquals(asked.narrowing, Some(asked))
+    val titled = Filter(
+      words = None,
+      title = Some(Filter.TitlePart("walls")),
+      tags = Vector.empty,
+      authors = Vector.empty,
+      places = Vector.empty,
+      topics = Vector.empty,
+      statuses = Vector.empty,
+      years = Filter.Bounds.open,
+      span = Filter.Bounds.open,
+      box = None,
+      sort = Filter.Sort.Title
+    )
+    assertEquals(titled.narrowing, Some(titled))
+    assertEquals(titled.untitled.narrowing, None)
+    assertEquals(titled.untitled.sort, Filter.Sort.Title)
+    assertEquals(asked.untitled, asked)

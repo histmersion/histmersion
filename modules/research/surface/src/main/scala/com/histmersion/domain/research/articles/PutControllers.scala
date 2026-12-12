@@ -95,7 +95,7 @@ object PutControllers:
   def wire(view: Article.View, issues: Vector[FormatIssue], covered: Option[Coverage]): WireArticle.Shown =
     WireArticle.Shown(
       article = row(view.article),
-      backlinks = view.backlinks.map(ArticlesControllers.wire),
+      backlinks = view.backlinks.map(ArticlesControllers.wire) ++ view.noted.map(ArticlesControllers.wire),
       sourcesCited = view.cited.map(cited),
       formatting = issues,
       coverage = covered.map(CoverageControllers.wire)

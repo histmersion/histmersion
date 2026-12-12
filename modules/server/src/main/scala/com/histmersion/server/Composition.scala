@@ -71,8 +71,13 @@ import domain.research.articles.{
   CoverageControllers,
   CoverageService,
   DeleteControllers,
+  DraftControllers,
+  DraftService,
   FormattingControllers,
   FormattingService,
+  GetControllers,
+  ListControllers,
+  ListingService,
   PatchControllers,
   PutControllers,
   RenameControllers,
@@ -82,7 +87,7 @@ import domain.research.articles.{
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.automation.subjects.SubjectService
-import server.views.{ArticleFormatWording, ResolveControllers, ResolveHandlers}
+import server.views.{ArticleFilters, ArticleFormatWording, ResolveControllers, ResolveHandlers}
 import config.research.ResearchConfig
 import domain.kernel.entity.{Id, IdSource}
 import util.identity.Origin
@@ -352,6 +357,12 @@ final class Composition(
   lazy val deleteControllers: DeleteControllers = DeleteControllers(articleWriting)
   lazy val reviews: ReviewService = ReviewService(ReviewService.Site(articles, ledgers, subjects))
   lazy val reviewControllers: ReviewControllers = ReviewControllers(reviews)
+  lazy val drafts: DraftService = DraftService(DraftService.Site(articles, sources, articleFormatting))
+  lazy val draftControllers: DraftControllers = DraftControllers(drafts, ArticleFormatWording())
+  lazy val listings: ListingService = ListingService(ListingService.Site(articles, search))
+  lazy val listControllers: ListControllers =
+    ListControllers(listings, reviews, ArticleFilters(), searchLimits)
+  lazy val getControllers: GetControllers = GetControllers(articlesControllers, putControllers)
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]

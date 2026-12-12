@@ -63,6 +63,15 @@ final class PostgresSourceRepository extends Source.Repository:
   def citekeys(using ReadTx): Either[Problems, Vector[Citekey]] =
     sql"""SELECT citekey FROM sources ORDER BY citekey COLLATE "C"""".query[Citekey].rows
 
+  def noting(slug: ArticleMentions.Slug)(using ReadTx): Either[Problems, Vector[ArticleMentions.Noting]] =
+    sql"""SELECT citekey, title FROM sources
+           WHERE strpos(coalesce(notes, ''), '[[' || $slug || ']]') > 0
+              OR strpos(coalesce(notes, ''), '[[' || $slug || '|') > 0
+           ORDER BY citekey COLLATE "C""""
+      .query[(Citekey, Source.Title)]
+      .rows
+      .map(_.map((citekey, title) => ArticleMentions.Noting(citekey, title)))
+
   def aliases(using ReadTx): Either[Problems, Vector[Source.Alias]] =
     sql"""SELECT alias, citekey FROM source_aliases ORDER BY alias COLLATE "C""""
       .query[(Citekey, Citekey)]

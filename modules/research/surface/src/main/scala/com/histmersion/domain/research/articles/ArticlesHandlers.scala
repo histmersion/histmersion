@@ -9,6 +9,8 @@ import operations.registry.Handlers
 
 final class ArticlesHandlers(
     controllers: ArticlesControllers,
+    lists: ListControllers,
+    gets: GetControllers,
     coverage: CoverageControllers,
     formatting: FormattingControllers,
     puts: PutControllers,
@@ -17,6 +19,7 @@ final class ArticlesHandlers(
     renames: RenameControllers,
     deletes: DeleteControllers,
     reviews: ReviewControllers,
+    drafts: DraftControllers,
     authorizer: Authorizer
 ) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -24,6 +27,10 @@ final class ArticlesHandlers(
       case ArticleOperations.Slugs          => authorizer.lend(Grant.ResearchRead, principal)(controllers.slugs).flatten
       case ArticleOperations.SourceArticles =>
         authorizer.lend(Grant.ResearchRead, principal)(controllers.sourceArticles(input)).flatten
+      case ArticleOperations.ListArticles =>
+        authorizer.lend(Grant.ResearchRead, principal)(lists.list(input)).flatten
+      case ArticleOperations.GetArticle =>
+        authorizer.lend(Grant.ResearchRead, principal)(gets.get(input._1, input._2)).flatten
       case ArticleOperations.CoverageOf =>
         authorizer.lend(Grant.ResearchRead, principal)(coverage.coverage(input)).flatten
       case ArticleOperations.LintArticle =>
@@ -44,3 +51,5 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchWrite, principal)(deletes.delete(input)).flatten
       case ArticleOperations.ArticleReview =>
         authorizer.lend(Grant.ResearchRead, principal)(reviews.review(input)).flatten
+      case ArticleOperations.CheckDraft =>
+        authorizer.lend(Grant.ResearchRead, principal)(drafts.check(input._1, input._2)).flatten

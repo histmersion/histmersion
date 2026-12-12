@@ -523,6 +523,8 @@ object WritingServiceContract:
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       articles.backlinks(target, kind)
     def cites(slug: Slug): Either[Problems, Vector[Article.Target]] = articles.cites(slug)
+    def cited: Either[Problems, Vector[Citekey]] = articles.cited
+    def listed(query: Listing.Query): Either[Problems, Listing] = articles.listed(query)
     def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] = articles.critiques(slug)
     def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = articles.known(slugs, uids)
     def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
