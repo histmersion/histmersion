@@ -1,0 +1,101 @@
+package com.histmersion.domain.automation.subjects
+
+import com.augustnagro.magnum.sql
+import com.histmersion.domain.kernel.database.ReadTx
+import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.kernel.boundary.db.NewtypeDb.given
+import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import com.histmersion.util.database.{DatabaseProblem, Schema}
+import com.histmersion.util.database.Sql.rows
+import com.histmersion.util.nonempty.NonEmptyVector
+
+final class PostgresSubjectRepository extends Subject.Repository:
+  def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject])(using
+      ReadTx
+  ): Either[Problems, Vector[Item]] =
+    val wanted = targets.toVector
+    sql"""SELECT id, manager_id, kind, target, status, outcome, attempts, run_id, updated_at FROM manager_items
+           WHERE manager_id = $manager AND kind = $kind AND target = ANY($wanted::text[])
+           ORDER BY target COLLATE "C", id"""
+      .query[
+        (
+            (Item.Id, Item.Manager, Item.Kind),
+            (Subject, Item.Status.Wire, Option[Item.Outcome]),
+            (Item.Attempts, Option[Run.Id], Item.Time)
+        )
+      ]
+      .rows
+      .flatMap(found =>
+        val read = found.map { case ((id, manager, kind), (target, status, outcome), (attempts, run, updated)) =>
+          Item.Status
+            .read(status)
+            .map(known =>
+              Item(
+                id = id,
+                manager = manager,
+                kind = kind,
+                target = target,
+                status = known,
+                outcome = outcome,
+                attempts = attempts,
+                run = run,
+                updated = updated
+              )
+            )
+        }
+        Either.cond(
+          read.forall(_.isDefined),
+          read.flatten,
+          NonEmptyVector
+            .one(DatabaseProblem.Unreadable(PostgresSubjectRepository.items, PostgresSubjectRepository.status))
+        )
+      )
+
+  def steps(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run.Step]] =
+    val wanted = runs.toVector
+    sql"""SELECT job_id, name FROM agent_steps WHERE job_id = ANY($wanted::text[]) AND name LIKE ${Run.Step.Name.snapshots}
+           ORDER BY job_id COLLATE "C", seq, attempt"""
+      .query[(Run.Id, Run.Step.Name)]
+      .rows
+      .map(_.map((run, name) => Run.Step(run, name)))
+
+  def runs(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run]] =
+    val wanted = runs.toVector
+    sql"""SELECT id, created_at FROM jobs WHERE kind = ${Run.Kind.agent} AND id = ANY($wanted::text[])
+           ORDER BY id COLLATE "C""""
+      .query[(Run.Id, Run.Start)]
+      .rows
+      .map(_.map((id, started) => Run(id, started)))
+
+  def linked(kind: Goal.Link.Kind, refs: Set[Subject])(using ReadTx): Either[Problems, Vector[Goal.Linked]] =
+    val wanted = refs.toVector
+    sql"""SELECT l.ref, g.slug, g.title, g.status FROM goal_links l JOIN goals g ON g.slug = l.goal_slug
+           WHERE l.kind = ${kind.wire} AND l.ref = ANY($wanted::text[])
+           ORDER BY l.ref COLLATE "C", g.slug COLLATE "C""""
+      .query[(Subject, Goal.Slug, Goal.Title, Goal.Status.Wire)]
+      .rows
+      .flatMap(found =>
+        val read = found.map((ref, slug, title, status) =>
+          Goal.Status.read(status).map(known => Goal.Linked(ref, Goal(slug, title, known)))
+        )
+        Either.cond(
+          read.forall(_.isDefined),
+          read.flatten,
+          NonEmptyVector
+            .one(DatabaseProblem.Unreadable(PostgresSubjectRepository.goals, PostgresSubjectRepository.status))
+        )
+      )
+
+  def waiting(kinds: Set[Approval.Kind], subjects: Set[Subject])(using ReadTx): Either[Problems, Vector[Approval]] =
+    val (asked, about) = (kinds.toVector, subjects.toVector)
+    sql"""SELECT id, kind, subject, state FROM approvals
+           WHERE state = ${Approval.State.open} AND kind = ANY($asked::text[]) AND subject = ANY($about::text[])
+           ORDER BY id"""
+      .query[(Approval.Id, Approval.Kind, Subject, Approval.State)]
+      .rows
+      .map(_.map((id, kind, subject, state) => Approval(id, kind, subject, state)))
+
+object PostgresSubjectRepository:
+  private def items: Schema.Table = Schema.Table("manager_items")
+  private def goals: Schema.Table = Schema.Table("goals")
+  private def status: Schema.Column = Schema.Column("status")

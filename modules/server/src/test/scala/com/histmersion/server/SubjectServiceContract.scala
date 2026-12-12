@@ -1,0 +1,159 @@
+package com.histmersion.server
+
+import com.histmersion.domain.automation.subjects.{Approval, Goal, Item, Run, Subject, SubjectService, SubjectState}
+import com.histmersion.kernel.Newtype
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import java.time.Instant
+import munit.FunSuite
+
+abstract class SubjectServiceContract extends FunSuite:
+  import SubjectServiceContract.*
+
+  protected def withService[A](state: SubjectState)(use: SubjectService => A): A
+
+  test("the one item of a manager's kind for each target, whole; other managers and kinds stay apart"):
+    withService(world) { service =>
+      assertEquals(
+        service.items(review, articleReview, Set(walls, harbour, kings, Subject("zr_absent"))),
+        Right(Map(walls -> newer, harbour -> tied, kings -> other))
+      )
+      assertEquals(service.items(review, articleReview, Set.empty), Right(Map.empty))
+      assertEquals(service.items(Item.Manager("enrich"), articleReview, Set(walls)), Right(Map(walls -> enriching)))
+    }
+
+  test("a run's round is the highest snapshot step it took; other steps and other runs do not count"):
+    withService(world) { service =>
+      assertEquals(service.rounds(Set(first, second, Run.Id("zz-run-none"))), Right(Map(first -> Run.Round(12))))
+      assertEquals(service.rounds(Set.empty), Right(Map.empty))
+    }
+
+  test("a run's start is when it was created; an unknown run has none"):
+    withService(world) { service =>
+      assertEquals(
+        service.starts(Set(first, second, Run.Id("zz-run-none"))),
+        Right(Map(first -> at("2026-10-01T10:00:00.123456Z"), second -> at("2026-10-02T10:00:00Z")))
+      )
+    }
+
+  test("the goals linked to a subject by kind, in code point order of their slugs"):
+    withService(world) { service =>
+      assertEquals(
+        service.goals(Goal.Link.Kind.Article, Set(walls, harbour)),
+        Right(Map(walls -> goals.sortBy(_.slug)(using Goal.Slug.listed)))
+      )
+      assertEquals(service.goals(Goal.Link.Kind.Source, Set(walls)), Right(Map.empty))
+      assertEquals(
+        service.goals(Goal.Link.Kind.Source, Set(harbour)),
+        Right(Map(harbour -> goals.filter(_.slug == Goal.Slug("Zeta"))))
+      )
+    }
+
+  test("the approvals waiting for a person about a subject, of the asked kinds, by id"):
+    withService(world) { service =>
+      assertEquals(
+        service.waiting(Set(filter, publish), Set(walls, harbour)),
+        Right(Map(walls -> Vector(publishing, filtering), harbour -> Vector(harbouring)))
+      )
+      assertEquals(service.waiting(Set(publish), Set(walls)), Right(Map(walls -> Vector(publishing))))
+      assertEquals(service.waiting(Set.empty, Set(walls)), Right(Map.empty))
+    }
+
+object SubjectServiceContract:
+  private object Moment extends Newtype[Instant, Pure]:
+    def at(text: String): T = carry(Instant.parse(text))
+
+  def at(text: String): Run.Start = Run.Start.lift.carried(Moment.at(text))
+  def when(text: String): Item.Time = Item.Time.lift.carried(Moment.at(text))
+
+  def review: Item.Manager = Item.Manager("review")
+  def articleReview: Item.Kind = Item.Kind("article-review")
+  def walls: Subject = Subject("zr_walls")
+  def harbour: Subject = Subject("zr_harbour")
+  def kings: Subject = Subject("zr_kings")
+  def first: Run.Id = Run.Id("zz-run-a")
+  def second: Run.Id = Run.Id("zz-run-b")
+  def filter: Approval.Kind = Approval.Kind("article-filter")
+  def publish: Approval.Kind = Approval.Kind("article-publish")
+
+  private def item(id: Item.Id, target: Subject, status: Item.Status, updated: Item.Time): Item =
+    Item(
+      id = id,
+      manager = review,
+      kind = articleReview,
+      target = target,
+      status = status,
+      outcome = None,
+      attempts = Item.Attempts(1),
+      run = Some(first),
+      updated = updated
+    )
+
+  def newer: Item =
+    item(Item.Id(2L), walls, Item.Status.Active, when("2026-12-02T10:00:00.000001Z"))
+      .modify(_.outcome)
+      .setTo(Some(Item.Outcome("stopped: x")))
+  def tied: Item = item(Item.Id(4L), harbour, Item.Status.Held, when("2026-12-03T10:00:00Z"))
+  def other: Item = item(Item.Id(5L), kings, Item.Status.Stopped, when("2026-12-01T10:00:00Z"))
+  def enriching: Item =
+    Item(
+      id = Item.Id(6L),
+      manager = Item.Manager("enrich"),
+      kind = articleReview,
+      target = walls,
+      status = Item.Status.Failed,
+      outcome = Some(Item.Outcome("failed: no model")),
+      attempts = Item.Attempts(0),
+      run = None,
+      updated = when("2026-12-05T10:00:00Z")
+    )
+  def otherKind: Item =
+    Item(
+      id = Item.Id(7L),
+      manager = review,
+      kind = Item.Kind("article-seed"),
+      target = walls,
+      status = Item.Status.Pending,
+      outcome = None,
+      attempts = Item.Attempts(0),
+      run = None,
+      updated = when("2026-12-09T10:00:00Z")
+    )
+
+  def goals: Vector[Goal] = Vector(
+    Goal(Goal.Slug("alpha"), Goal.Title("Alpha"), Goal.Status.Planned),
+    Goal(Goal.Slug("Ålpha"), Goal.Title("Accented"), Goal.Status.Seeding),
+    Goal(Goal.Slug("Zeta"), Goal.Title("Upper"), Goal.Status.Compiled),
+    Goal(Goal.Slug("a-b"), Goal.Title("Dashed"), Goal.Status.Reviewed),
+    Goal(Goal.Slug("ab"), Goal.Title("Plain"), Goal.Status.Done)
+  )
+
+  def publishing: Approval = Approval(Approval.Id(3L), publish, walls, Approval.State.open)
+  def filtering: Approval = Approval(Approval.Id(9L), filter, walls, Approval.State.open)
+  def harbouring: Approval = Approval(Approval.Id(4L), filter, harbour, Approval.State.open)
+
+  def world: SubjectState = SubjectState(
+    items = Vector(newer, tied, other, enriching, otherKind),
+    steps = Vector(
+      Run.Step(first, Run.Step.Name("ledger")),
+      Run.Step(first, Run.Step.Name("snapshot-1")),
+      Run.Step(first, Run.Step.Name("snapshot-12")),
+      Run.Step(first, Run.Step.Name("snapshot-2-retry")),
+      Run.Step(first, Run.Step.Name("snapshot-x3")),
+      Run.Step(first, Run.Step.Name("snapshots-40")),
+      Run.Step(Run.Id("zz-run-c"), Run.Step.Name("snapshot-50"))
+    ),
+    runs = Vector(Run(first, at("2026-10-01T10:00:00.123456Z")), Run(second, at("2026-10-02T10:00:00Z"))),
+    goals = goals,
+    links = goals.map(goal => Goal.Link(goal.slug, Goal.Link.Kind.Article, walls)) ++ Vector(
+      Goal.Link(Goal.Slug("Zeta"), Goal.Link.Kind.Source, harbour),
+      Goal.Link(Goal.Slug("zz-gone"), Goal.Link.Kind.Article, harbour)
+    ),
+    approvals = Vector(
+      filtering,
+      publishing,
+      harbouring,
+      Approval(Approval.Id(5L), filter, walls, Approval.State("approved")),
+      Approval(Approval.Id(6L), Approval.Kind("source-status"), walls, Approval.State.open)
+    )
+  )
