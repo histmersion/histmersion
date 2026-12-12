@@ -54,7 +54,7 @@ import util.database.{Database, DatabaseSettings, Instance, TestDatabase}
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 import util.plugins.Grants
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 import util.settings.Access
 import util.storage.{Content, Files, Key, Location, Root}
 
@@ -436,7 +436,7 @@ final class CatalogueOracleSuite extends FunSuite:
         database.transactor,
         PostgresEventLinkRepository(eventRepository),
         passageSource,
-        TestComposition.linkWeights
+        Live.fixed(TestComposition.linkSettings)
       )
       val eventImports = EventImportService(
         database.transactor,
@@ -798,7 +798,7 @@ final class CatalogueOracleSuite extends FunSuite:
           database.transactor,
           PostgresEventLinkRepository(eventRepository),
           passageSource,
-          TestComposition.linkWeights
+          Live.fixed(TestComposition.linkSettings)
         )
         val eventImports = EventImportService(
           database.transactor,

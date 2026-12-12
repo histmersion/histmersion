@@ -6,6 +6,7 @@ import domain.catalogue.evidence.{EventLinkService, EvidenceSamples, PostgresEve
 import domain.kernel.database.ReadTx
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import util.runtime.Live
 import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.{rows, written}
 
@@ -42,7 +43,7 @@ final class PostgresEventImportServiceSuite extends EventImportServiceContract:
       transactor = database.transactor,
       repository = PostgresEventLinkRepository(eventRepository),
       sources = passageSource,
-      weights = EvidenceSamples.weights
+      settings = Live.fixed(EvidenceSamples.linkSettings)
     )
     Env(
       imports = EventImportService(

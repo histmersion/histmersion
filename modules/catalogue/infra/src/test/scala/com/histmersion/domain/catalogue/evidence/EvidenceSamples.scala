@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.evidence
 
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{Event, EventService}
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.time.Year
@@ -9,6 +10,11 @@ import com.augustnagro.magnum.{sql, Frag}
 import hearth.kindlings.optics.syntax.*
 
 object EvidenceSamples:
+  def linkSettings: EventLinkService.Settings = EventLinkService.Settings(
+    weights = weights,
+    passageTimeoutMs = Passage.Source.Search.TimeoutMs.of(2000L)
+  )
+
   def weights: EventMatcher.Weights = EventMatcher.Weights(
     km = EventMatcher.Weights.Km.lifted(150.0),
     years = EventMatcher.Weights.Years.lifted(100L),

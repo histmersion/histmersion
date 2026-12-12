@@ -3,11 +3,16 @@ package domain.catalogue.evidence
 
 import domain.catalogue.events.{Event, GeometryCodec}
 import domain.catalogue.places.{CatalogueState, Place}
+import util.runtime.Live
 
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
-  private def service(state: AtomicReference[CatalogueState], attester: EventLinkService.Attester): EventLinkService =
+  private def service(
+      state: AtomicReference[CatalogueState],
+      attester: EventLinkService.Attester,
+      settings: Live[EventLinkService.Settings] = Live.fixed(EvidenceSamples.linkSettings)
+  ): EventLinkService =
     EventLinkService.InMemory(
       state = state,
       geometry = GeometryCodec(),
@@ -19,7 +24,7 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
           case "zzvolc2004_ash"    => Some(Event.Candidate.Title.lifted("Ash over Zzport"))
           case "zzhill1990_battle" => Some(Event.Candidate.Title.lifted("Battle of Zzhill, 1290 BCE"))
           case _                   => None,
-      weights = EvidenceSamples.weights,
+      settings = settings,
       attester = attester
     )
 

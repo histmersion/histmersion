@@ -11,8 +11,11 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
+
+import hearth.kindlings.optics.syntax.*
 
 import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
@@ -24,6 +27,8 @@ trait EventLinkService:
       Granted.CatalogueRead,
       Granted.CatalogueWrite
   ): Either[Problems, EventLinkService.Links]
+
+  def storedLinks(id: Event.Id)(using Granted.CatalogueRead): Either[Problems, Option[EventLinkService.Links]]
   def recompute(id: Event.Id)(using
       Creator
   )(using
@@ -57,6 +62,11 @@ trait EventLinkService:
 
 object EventLinkService:
   final case class Links(eventId: Event.Id, label: Event.Label, candidates: Vector[Event.Candidate])
+
+  final case class Settings(
+      weights: Weights,
+      passageTimeoutMs: Passage.Source.Search.TimeoutMs
+  )
 
   enum Rejected derives CanEqual:
     case Hidden, Listed
@@ -171,14 +181,14 @@ object EventLinkService:
       transactor: Transactor,
       repository: Repository,
       sources: Passage.Source,
-      weights: Weights,
+      settings: Live[Settings],
       attester: Attester = Attester.none
   ): EventLinkService =
     Implementation(
       transactor = transactor,
       repository = repository,
       sources = sources,
-      weights = weights,
+      settings = settings,
       attester = attester
     )
 
@@ -186,9 +196,21 @@ object EventLinkService:
       transactor: Transactor,
       repository: Repository,
       sources: Passage.Source,
-      weights: Weights,
+      settings: Live[Settings],
       attester: Attester
   ) extends EventLinkService:
+    private def currentOf(id: Event.Id)(using ReadTx): Either[Problems, Event.Id] =
+      for
+        current <- repository.renamedTo(id).map(_.getOrElse(id))
+        label <- repository.labelOf(current)
+        _ <- label match
+          case Some(_) => Right(())
+          case None    => Left(NonEmptyVector.one(Event.Problem.Missing(id)))
+      yield current
+
+    private def aliasOf(id: Event.Id)(using ReadTx): Either[Problems, Event.Id] =
+      repository.renamedTo(id).map(_.getOrElse(id))
+
     private def listOf(id: Event.Id)(using ReadTx): Either[Problems, Links] =
       for
         label <- repository.labelOf(id)
@@ -200,6 +222,7 @@ object EventLinkService:
       )
 
     private def compute(id: Event.Id)(using WriteTx, Creator): Either[Problems, Unit] =
+      val weights = settings.current.weights
       for
         namesOpt <- repository.namesOf(id)
         names = namesOpt.getOrElse(Vector.empty)
@@ -208,7 +231,7 @@ object EventLinkService:
           id,
           EventLinkService.kmOf(weights),
           EventLinkService.yearsOf(weights),
-          EventService.Limit.lifted(500)
+          EventService.Limit.lifted(EventMatcher.Weights.NearFindingsLimit.rawOf(weights.nearFindingsLimit))
         )
         namedCks = searchNames
           .flatMap(n =>
@@ -249,7 +272,7 @@ object EventLinkService:
                 limit = Passage.Source.Limit.of(5),
                 context = Passage.Source.Search.Context.of(160),
                 maxMatches = Passage.Source.Search.MaxMatches.of(50),
-                timeoutMs = Passage.Source.Search.TimeoutMs.of(2000L)
+                timeoutMs = settings.current.passageTimeoutMs
               )
             )
             .toOption
@@ -279,11 +302,20 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
-      transactor.read(repository.isChecked(id)).flatMap { isChecked =>
-        transactor.read(repository.candidates(id, Rejected.Hidden)).flatMap { stored =>
-          if isChecked && stored.nonEmpty then transactor.read(listOf(id))
-          else transactor.write(compute(id)).flatMap(_ => transactor.read(listOf(id)))
+      transactor.read(currentOf(id)).flatMap { current =>
+        transactor.read(repository.isChecked(current)).flatMap { isChecked =>
+          if isChecked then transactor.read(listOf(current))
+          else transactor.write(compute(current)).flatMap(_ => transactor.read(listOf(current)))
         }
+      }
+
+    def storedLinks(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Links]] =
+      transactor.read {
+        for
+          current <- currentOf(id)
+          isChecked <- repository.isChecked(current)
+          found <- if isChecked then listOf(current).map(Some(_)) else Right(None)
+        yield found
       }
 
     def recompute(id: Event.Id)(using
@@ -292,7 +324,9 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
-      transactor.write(compute(id)).flatMap(_ => transactor.read(listOf(id)))
+      transactor.read(currentOf(id)).flatMap { current =>
+        transactor.write(compute(current)).flatMap(_ => transactor.read(listOf(current)))
+      }
 
     def eventsToCheck(
         all: EventImportService.All,
@@ -357,43 +391,44 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Result] =
-      val current = transactor.read(repository.renamedTo(id)).toOption.flatten.getOrElse(id)
-      for
-        _ <- if Recompute.rawOf(request.recompute) then transactor.write(compute(current)) else Right(())
-        ownCitekey <- transactor.read(repository.citekeyOf(current))
-        worked <- confirmAll(current, ownCitekey, request.confirm)
-        _ <- request.reject.foldLeft(Right(()): Either[Problems, Unit]) { (acc, citekey) =>
-          acc.flatMap(_ =>
-            transactor.write(repository.setStatus(current, citekey, Event.Candidate.Status.Rejected)).map(_ => ())
-          )
-        }
-        listed <- transactor.read(listOf(current))
-      yield Result(
-        links = listed,
-        attested = worked._1,
-        refused = worked._2,
-        rejected = request.reject
-      )
+      transactor.read(currentOf(id)).flatMap { current =>
+        for
+          _ <- if Recompute.rawOf(request.recompute) then transactor.write(compute(current)) else Right(())
+          ownCitekey <- transactor.read(repository.citekeyOf(current))
+          worked <- confirmAll(current, ownCitekey, request.confirm)
+          _ <- request.reject.foldLeft(Right(()): Either[Problems, Unit]) { (acc, citekey) =>
+            acc.flatMap(_ =>
+              transactor.write(repository.setStatus(current, citekey, Event.Candidate.Status.Rejected)).map(_ => ())
+            )
+          }
+          listed <- transactor.read(listOf(current))
+        yield Result(
+          links = listed,
+          attested = worked._1,
+          refused = worked._2,
+          rejected = request.reject
+        )
+      }
 
     def candidates(id: Event.Id, rejected: Rejected)(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[Event.Candidate]] =
-      transactor.read(repository.candidates(id, rejected))
+      transactor.read(aliasOf(id)).flatMap(current => transactor.read(repository.candidates(current, rejected)))
 
     def save(id: Event.Id, cs: Vector[Event.Candidate])(using
         creator: Creator
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
-      transactor.write(repository.saveCandidates(id, cs))
+      transactor.read(aliasOf(id)).flatMap(current => transactor.write(repository.saveCandidates(current, cs)))
 
     def setStatus(id: Event.Id, citekey: Event.Citekey, status: Event.Candidate.Status)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Boolean] =
-      transactor.write(repository.setStatus(id, citekey, status))
+      transactor.read(aliasOf(id)).flatMap(current => transactor.write(repository.setStatus(current, citekey, status)))
 
     def checked(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Boolean] =
-      transactor.read(repository.isChecked(id))
+      transactor.read(aliasOf(id)).flatMap(current => transactor.read(repository.isChecked(current)))
 
   final class InMemory(
       state: AtomicReference[CatalogueState],
@@ -404,7 +439,7 @@ object EventLinkService:
       naming: Passage.Source.Name => Vector[Event.Citekey] = _ => Vector.empty,
       find: (Event.Citekey, Passage.Source.Search) => Vector[Passage] = (_, _) => Vector.empty,
       titles: Event.Citekey => Option[Event.Candidate.Title] = _ => None,
-      weights: Weights,
+      settings: Live[Settings],
       catalogues: Vector[Event.CatalogueInfo] = Vector.empty,
       attester: Attester = Attester.none
   ) extends EventLinkService:
@@ -413,9 +448,18 @@ object EventLinkService:
 
     private def catalogue: CatalogueState = state.get()
 
+    private def currentOf(id: Event.Id): Either[Problems, Event.Id] =
+      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+      catalogue.events.get(current) match
+        case Some(_) => Right(current)
+        case None    => Left(NonEmptyVector.one(Event.Problem.Missing(id)))
+
+    private def aliasOf(id: Event.Id): Event.Id =
+      catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+
     private def stored(id: Event.Id): Vector[Event.Candidate] =
       catalogue.candidates.getOrElse(id, Vector.empty).map { c =>
-        if c.title.isEmpty then c.copy(title = titles(c.citekey)) else c
+        if c.title.isEmpty then c.modify(_.title).setTo(titles(c.citekey)) else c
       }
 
     private def ordered(rows: Vector[Event.Candidate]): Vector[Event.Candidate] =
@@ -433,16 +477,21 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
-      val isChecked = catalogue.linkChecks.contains(id)
-      val storedNow = ordered(stored(id).filter(_.status != Event.Candidate.Status.Rejected))
-      if isChecked && storedNow.nonEmpty then Right(answerOf(id))
-      else
-        compute(id)
-        Right(answerOf(id))
+      currentOf(id).map { current =>
+        val isChecked = catalogue.linkChecks.contains(current)
+        if isChecked then answerOf(current)
+        else
+          compute(current)
+          answerOf(current)
+      }
+
+    def storedLinks(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Links]] =
+      currentOf(id).map { current =>
+        if catalogue.linkChecks.contains(current) then Some(answerOf(current)) else None
+      }
 
     private def answerOf(id: Event.Id): Links =
-      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
-      val label = catalogue.events.get(current).map(_.label).getOrElse(Event.Label.lifted(Event.Id.rawOf(id)))
+      val label = catalogue.events.get(id).map(_.label).getOrElse(Event.Label.lifted(Event.Id.rawOf(id)))
       Links(
         eventId = id,
         label = label,
@@ -450,8 +499,8 @@ object EventLinkService:
       )
 
     private def compute(id: Event.Id): Unit =
-      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
-      catalogue.events.get(current).foreach { event =>
+      val weights = settings.current.weights
+      catalogue.events.get(id).foreach { event =>
         val names = EventMatcher.searchNames(
           Event.Label.rawOf(event.label) +: event.names.map(Event.Names.rawOf),
           weights.minNameChars
@@ -460,7 +509,7 @@ object EventLinkService:
           id,
           EventLinkService.kmOf(weights),
           EventLinkService.yearsOf(weights),
-          EventService.Limit.lifted(500)
+          EventService.Limit.lifted(EventMatcher.Weights.NearFindingsLimit.rawOf(weights.nearFindingsLimit))
         )
         val namedCks = names.flatMap(n => naming(Passage.Source.Name.of(n))).distinct
         val named = namedCks
@@ -480,12 +529,15 @@ object EventLinkService:
             if at >= 0 then
               acc.updated(
                 at,
-                acc(at).copy(
-                  score = c.score,
-                  findings = c.findings,
-                  passages = c.passages,
-                  reasons = c.reasons
-                )
+                acc(at)
+                  .modify(_.score)
+                  .setTo(c.score)
+                  .modify(_.findings)
+                  .setTo(c.findings)
+                  .modify(_.passages)
+                  .setTo(c.passages)
+                  .modify(_.reasons)
+                  .setTo(c.reasons)
               )
             else acc :+ c
           }
@@ -509,7 +561,7 @@ object EventLinkService:
               limit = Passage.Source.Limit.of(5),
               context = Passage.Source.Search.Context.of(160),
               maxMatches = Passage.Source.Search.MaxMatches.of(50),
-              timeoutMs = Passage.Source.Search.TimeoutMs.of(2000L)
+              timeoutMs = settings.current.passageTimeoutMs
             )
           )
             .flatMap { h =>
@@ -533,7 +585,8 @@ object EventLinkService:
     def candidates(id: Event.Id, rejected: Rejected)(using
         grant: Granted.CatalogueRead
     ): Either[Problems, Vector[Event.Candidate]] =
-      val rows = stored(id).filter(c => rejected == Rejected.Listed || c.status != Event.Candidate.Status.Rejected)
+      val current = aliasOf(id)
+      val rows = stored(current).filter(c => rejected == Rejected.Listed || c.status != Event.Candidate.Status.Rejected)
       Right(ordered(rows))
 
     def save(id: Event.Id, cs: Vector[Event.Candidate])(using
@@ -541,25 +594,29 @@ object EventLinkService:
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
+      val current = aliasOf(id)
       val _ = state.updateAndGet { s =>
-        val kept = s.candidates.getOrElse(id, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
+        val kept = s.candidates.getOrElse(current, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
         val merged = cs.foldLeft(kept) { (acc, c) =>
           val at = acc.indexWhere(o => o.citekey == c.citekey)
           if at >= 0 then
             acc.updated(
               at,
-              acc(at).copy(
-                score = c.score,
-                findings = c.findings,
-                passages = c.passages,
-                reasons = c.reasons
-              )
+              acc(at)
+                .modify(_.score)
+                .setTo(c.score)
+                .modify(_.findings)
+                .setTo(c.findings)
+                .modify(_.passages)
+                .setTo(c.passages)
+                .modify(_.reasons)
+                .setTo(c.reasons)
             )
-          else acc :+ c.copy(eventId = id, status = Event.Candidate.Status.Proposed)
+          else acc :+ c.modify(_.eventId).setTo(current).modify(_.status).setTo(Event.Candidate.Status.Proposed)
         }
         s.copy(
-          candidates = s.candidates.updated(id, merged),
-          linkChecks = s.linkChecks + id
+          candidates = s.candidates.updated(current, merged),
+          linkChecks = s.linkChecks + current
         )
       }
       Right(())
@@ -567,21 +624,22 @@ object EventLinkService:
     def setStatus(id: Event.Id, citekey: Event.Citekey, status: Event.Candidate.Status)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Boolean] =
-      val had = catalogue.candidates.getOrElse(id, Vector.empty).exists(_.citekey == citekey)
+      val current = aliasOf(id)
+      val had = catalogue.candidates.getOrElse(current, Vector.empty).exists(_.citekey == citekey)
       val _ = state.updateAndGet(s =>
         s.copy(candidates =
           s.candidates.updated(
-            id,
+            current,
             s.candidates
-              .getOrElse(id, Vector.empty)
-              .map(c => if c.citekey == citekey then c.copy(status = status) else c)
+              .getOrElse(current, Vector.empty)
+              .map(c => if c.citekey == citekey then c.modify(_.status).setTo(status) else c)
           )
         )
       )
       Right(had)
 
     def checked(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Boolean] =
-      Right(catalogue.linkChecks.contains(id))
+      Right(catalogue.linkChecks.contains(aliasOf(id)))
 
     def recompute(id: Event.Id)(using
         creator: Creator
@@ -589,9 +647,10 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Links] =
-      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
-      compute(current)
-      Right(answerOf(current))
+      currentOf(id).map { current =>
+        compute(current)
+        answerOf(current)
+      }
 
     def eventsToCheck(
         all: EventImportService.All,
@@ -601,7 +660,7 @@ object EventLinkService:
     )(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.Id]] =
       val ids = event match
         case Some(one) =>
-          Vector(catalogue.eventAliases.get(Event.Id.rawOf(one)).getOrElse(one))
+          Vector(aliasOf(one))
         case None =>
           catalogue.events.keys.toVector
             .filter(id => EventImportService.All.rawOf(all) || !catalogue.linkChecks.contains(id))
@@ -627,7 +686,9 @@ object EventLinkService:
                 current,
                 s.candidates
                   .getOrElse(current, Vector.empty)
-                  .map(c => if c.citekey == citekey then c.copy(status = Event.Candidate.Status.Confirmed) else c)
+                  .map(c =>
+                    if c.citekey == citekey then c.modify(_.status).setTo(Event.Candidate.Status.Confirmed) else c
+                  )
               )
             )
           }
@@ -671,22 +732,25 @@ object EventLinkService:
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, Result] =
-      val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
-      if Recompute.rawOf(request.recompute) then compute(current)
-      val ownCitekey = catalogue.events.get(current).flatMap(_.citekey)
-      val worked = confirmAll(current, ownCitekey, request.confirm)
-      val _ = request.reject.foreach { citekey =>
-        val _ = state.updateAndGet { s =>
-          s.copy(candidates =
-            s.candidates.updated(
-              current,
-              s.candidates
-                .getOrElse(current, Vector.empty)
-                .map(c => if c.citekey == citekey then c.copy(status = Event.Candidate.Status.Rejected) else c)
+      currentOf(id).flatMap { current =>
+        if Recompute.rawOf(request.recompute) then compute(current)
+        val ownCitekey = catalogue.events.get(current).flatMap(_.citekey)
+        val worked = confirmAll(current, ownCitekey, request.confirm)
+        val _ = request.reject.foreach { citekey =>
+          val _ = state.updateAndGet { s =>
+            s.copy(candidates =
+              s.candidates.updated(
+                current,
+                s.candidates
+                  .getOrElse(current, Vector.empty)
+                  .map(c =>
+                    if c.citekey == citekey then c.modify(_.status).setTo(Event.Candidate.Status.Rejected) else c
+                  )
+              )
             )
-          )
+          }
         }
-      }
-      worked.map { (attested, refused) =>
-        Result(links = answerOf(current), attested = attested, refused = refused, rejected = request.reject)
+        worked.map { (attested, refused) =>
+          Result(links = answerOf(current), attested = attested, refused = refused, rejected = request.reject)
+        }
       }

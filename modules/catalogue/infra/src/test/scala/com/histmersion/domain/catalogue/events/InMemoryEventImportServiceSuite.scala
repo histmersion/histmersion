@@ -4,6 +4,8 @@ package domain.catalogue.events
 import domain.catalogue.evidence.{EventLinkService, EvidenceSamples}
 import domain.catalogue.places.CatalogueState
 
+import util.runtime.Live
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventImportServiceSuite extends EventImportServiceContract:
@@ -18,7 +20,7 @@ final class InMemoryEventImportServiceSuite extends EventImportServiceContract:
           case "zzvolc2004_ash"    => Some(Event.Candidate.Title.lifted("Ash over Zzport"))
           case "zzhill1990_battle" => Some(Event.Candidate.Title.lifted("Battle of Zzhill, 1290 BCE"))
           case _                   => None,
-      weights = EvidenceSamples.weights
+      settings = Live.fixed(EvidenceSamples.linkSettings)
     )
     Env(
       imports = EventImportService.InMemory(

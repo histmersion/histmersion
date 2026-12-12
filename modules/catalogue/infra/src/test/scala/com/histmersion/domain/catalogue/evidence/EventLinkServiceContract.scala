@@ -76,21 +76,32 @@ abstract class EventLinkServiceContract extends FunSuite:
       assertEquals(page.candidates.map(_.status), Vector(Event.Candidate.Status.Confirmed))
     }
 
-  test("links recomputes when checked but nothing is stored, and a rejected row stays rejected and hidden"):
+  test(
+    "links lists the stored candidates of a checked event, even when none is stored, and a rejected row stays rejected and hidden"
+  ):
     withSeeded { links =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Creator = web
       val ck = Event.Citekey.lifted("zzvolc2004_ash")
-      val _ = links.save(EvidenceSamples.zzBattle.id, Vector.empty).getOrElse(fail("save empty"))
-      assertEquals(links.checked(EvidenceSamples.zzBattle.id).getOrElse(false), true)
+      val _ = links.save(EvidenceSamples.zzWar.id, Vector.empty).getOrElse(fail("save empty"))
+      assertEquals(links.checked(EvidenceSamples.zzWar.id).getOrElse(false), true)
       assertEquals(
-        links.candidates(EvidenceSamples.zzBattle.id, EventLinkService.Rejected.Hidden).getOrElse(fail("candidates")),
+        links.candidates(EvidenceSamples.zzWar.id, EventLinkService.Rejected.Hidden).getOrElse(fail("candidates")),
         Vector.empty
       )
-      val computed = links.links(EvidenceSamples.zzBattle.id).getOrElse(fail("links"))
-      assertEquals(computed.candidates.map(_.citekey), Vector(ck))
+      val listed = links.links(EvidenceSamples.zzWar.id).getOrElse(fail("links"))
+      assertEquals(listed.candidates, Vector.empty, "a checked event is listed as stored, never recomputed")
+      assertEquals(
+        links
+          .candidates(EvidenceSamples.zzWar.id, EventLinkService.Rejected.Listed)
+          .getOrElse(fail("listed")),
+        Vector.empty,
+        "the list did not recompute behind the caller's back"
+      )
 
+      val computed = links.links(EvidenceSamples.zzBattle.id).getOrElse(fail("links battle"))
+      assertEquals(computed.candidates.map(_.citekey), Vector(ck))
       assertEquals(
         links.setStatus(EvidenceSamples.zzBattle.id, ck, Event.Candidate.Status.Rejected).getOrElse(false),
         true
@@ -115,6 +126,35 @@ abstract class EventLinkServiceContract extends FunSuite:
           .map(_.status),
         Vector(Event.Candidate.Status.Rejected)
       )
+    }
+
+  test("links refuses a missing event with Missing and follows a rename to the current event"):
+    withSeeded { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val missing = Event.Id.lifted("zz_none")
+      links.links(missing) match
+        case Left(problems) =>
+          assertEquals(problems.length, 1)
+          assertEquals(problems.head, Event.Problem.Missing(missing))
+        case Right(_) => fail("expected Missing")
+      links.recompute(missing) match
+        case Left(problems) => assertEquals(problems.head, Event.Problem.Missing(missing))
+        case Right(_)       => fail("expected Missing")
+      links.apply(
+        missing,
+        EventLinkService.Apply(EventLinkService.Recompute.lifted(false), Vector.empty, Vector.empty)
+      ) match
+        case Left(problems) => assertEquals(problems.head, Event.Problem.Missing(missing))
+        case Right(_)       => fail("expected Missing")
+
+      val alias = Event.Id.lifted("zz_ash")
+      val renamed = links.links(alias).getOrElse(fail("links of a renamed event"))
+      assertEquals(renamed.eventId, EvidenceSamples.gvp.id)
+      assertEquals(renamed.label, EvidenceSamples.gvp.label)
+      assertEquals(links.checked(alias).getOrElse(false), true, "the check was recorded under the current id")
+      assertEquals(links.candidates(alias, EventLinkService.Rejected.Listed).getOrElse(fail("candidates")).size, 0)
     }
 
   test("setStatus refuses an unknown citekey and a later save keeps a confirmed status"):

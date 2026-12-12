@@ -12,6 +12,7 @@ import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher, LeadService}
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{EventImportService, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
@@ -640,25 +641,33 @@ object TestComposition:
       leadsYears = EventService.Tolerance.Years(100L)
     )
 
-  def linkWeights: EventMatcher.Weights =
+  def linkSettings: EventLinkService.Settings =
     val links = bundledEvents.links
-    EventMatcher.Weights(
-      km = EventMatcher.Weights.Km.lift.carried(links.km),
-      years = EventMatcher.Weights.Years.lift.carried(links.years),
-      name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
-      finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
-      minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
-      minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
-      maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
-      sourcesPerName = EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
-      nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
+    EventLinkService.Settings(
+      weights = EventMatcher.Weights(
+        km = EventMatcher.Weights.Km.lift.carried(links.km),
+        years = EventMatcher.Weights.Years.lift.carried(links.years),
+        name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
+        finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
+        minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
+        minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
+        maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
+        sourcesPerName = EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
+        nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
+      ),
+      passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(passages.time)
     )
 
   def attestations: AttestationService =
     AttestationService.InMemory(AtomicReference(CatalogueState.empty))
 
   def eventLinks: EventLinkService =
-    EventLinkService.InMemory(AtomicReference(CatalogueState.empty), GeometryCodec(), proximity, weights = linkWeights)
+    EventLinkService.InMemory(
+      AtomicReference(CatalogueState.empty),
+      GeometryCodec(),
+      proximity,
+      settings = Live.fixed(linkSettings)
+    )
 
   def eventImports: EventImportService =
     EventImportService.InMemory(

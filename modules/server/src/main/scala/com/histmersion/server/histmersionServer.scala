@@ -23,6 +23,7 @@ import domain.catalogue.evidence.{
   PostgresAttestationRepository,
   PostgresEventLinkRepository
 }
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{
   EventImportService,
   EventService,
@@ -596,19 +597,27 @@ import scala.jdk.CollectionConverters.*
                             val passageSource = PostgresPassageSource(PostgresSourceRepository(), clock)
                             val eventsSettings = eventComponents.current.settings
                             val linksConf = eventsSettings.links
-                            val linkWeights = EventMatcher.Weights(
-                              km = EventMatcher.Weights.Km.lift.carried(linksConf.km),
-                              years = EventMatcher.Weights.Years.lift.carried(linksConf.years),
-                              name = EventMatcher.Weights.Name.lift.carried(linksConf.nameWeight),
-                              finding = EventMatcher.Weights.Finding.lift.carried(linksConf.findingWeight),
-                              minScore = EventMatcher.Weights.MinScore.lift.carried(linksConf.minScore),
-                              minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(linksConf.minNameChars),
-                              maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(linksConf.maxCandidates),
-                              sourcesPerName =
-                                EventMatcher.Weights.SourcesPerName.lift.carried(linksConf.sourcesPerName),
-                              nearFindingsLimit =
-                                EventMatcher.Weights.NearFindingsLimit.lift.carried(linksConf.nearFindings)
-                            )
+                            val linkSettings: Live[EventLinkService.Settings] = new Live[EventLinkService.Settings]:
+                              def current: EventLinkService.Settings =
+                                val links = eventComponents.current.settings.links
+                                EventLinkService.Settings(
+                                  weights = EventMatcher.Weights(
+                                    km = EventMatcher.Weights.Km.lift.carried(links.km),
+                                    years = EventMatcher.Weights.Years.lift.carried(links.years),
+                                    name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
+                                    finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
+                                    minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
+                                    minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
+                                    maxCandidates =
+                                      EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
+                                    sourcesPerName =
+                                      EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
+                                    nearFindingsLimit =
+                                      EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
+                                  ),
+                                  passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift
+                                    .carried(eventComponents.current.paging.limits.time)
+                                )
                             val evidenceEvents = PostgresEventRepository(
                               catalogues = Composition.catalogueInfos(eventsSettings),
                               linksKm = EventService.Tolerance.Km.lift.carried(linksConf.km),
@@ -621,7 +630,7 @@ import scala.jdk.CollectionConverters.*
                               opened.transactor,
                               PostgresEventLinkRepository(evidenceEvents),
                               passageSource,
-                              linkWeights
+                              linkSettings
                             )
                             val composition = Composition(
                               openWork = domain.automation.subjects.OpenWorkService(
