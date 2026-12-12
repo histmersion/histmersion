@@ -39,6 +39,10 @@ object Histogram:
 
   type AxisWord = AxisWord.T
   object AxisWord extends Newtype[String, Pure]:
+    def parsed(word: Option[AxisWord]): Either[Refusal, Grouping] = word match
+      case None      => Right(Grouping.Time)
+      case Some(raw) => grouping(Some(raw)).toRight(Refusal.UnknownGrouping(raw))
+
     def grouping(word: Option[AxisWord]): Option[Grouping] =
       word.map(asked => unwrap(asked).trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty) match
         case None         => Some(Grouping.Time)
@@ -52,6 +56,12 @@ object Histogram:
 
   enum Grouping derives CanEqual:
     case Time, Region, TimeRegion, RegionTime
+
+    def word: AxisWord = this match
+      case Time       => AxisWord("time")
+      case Region     => AxisWord("region")
+      case TimeRegion => AxisWord("time,region")
+      case RegionTime => AxisWord("region,time")
 
     private[search] def barred: Boolean = this match
       case Time | TimeRegion   => true
@@ -120,9 +130,11 @@ object Histogram:
 
   enum Refusal extends Problem derives CanEqual:
     case TooManyBins(needed: BigInt, width: Width, most: Count)
+    case UnknownGrouping(word: AxisWord)
 
     def outcome: Outcome = this match
       case TooManyBins(_, _, _) => Outcome.Usage
+      case UnknownGrouping(_)   => Outcome.Usage
 
   def window(asked: Filter.Bounds, limits: Limits): (Year, Year) =
     val one = asked.lower.getOrElse(limits.window.from)

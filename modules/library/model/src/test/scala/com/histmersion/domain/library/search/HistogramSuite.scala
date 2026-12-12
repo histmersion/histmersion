@@ -80,6 +80,16 @@ final class HistogramSuite extends FunSuite:
     assertEquals(grouping(","), None)
     assertEquals(grouping("nonsense"), None)
 
+  test("a refused grouping retains the requested word and every known grouping parses"):
+    assertEquals(
+      Histogram.AxisWord.parsed(Some(Histogram.AxisWord("nonsense"))),
+      Left(Histogram.Refusal.UnknownGrouping(Histogram.AxisWord("nonsense")))
+    )
+    assertEquals(Histogram.AxisWord.parsed(None), Right(Histogram.Grouping.Time))
+    Histogram.Grouping.values.foreach(grouping =>
+      assertEquals(Histogram.AxisWord.parsed(Some(grouping.word)), Right(grouping))
+    )
+
   test("the tree's depth is the one asked, else the configured one, within 1 to 3; its samples within 0 to 5"):
     assertEquals(Histogram.Depth.chosen(None, Histogram.Depth(2)), Histogram.Depth(2))
     assertEquals(Histogram.Depth.chosen(Some(Histogram.Depth(0)), Histogram.Depth(2)), Histogram.Depth(2))

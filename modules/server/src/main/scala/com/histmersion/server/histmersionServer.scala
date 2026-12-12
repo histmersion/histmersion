@@ -15,15 +15,6 @@ import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
-import domain.catalogue.evidence.{
-  AttestationService,
-  EventLinkService,
-  EventMatcher,
-  PostgresAttestationRepository,
-  PostgresAttestationSourceReferences,
-  PostgresEventLinkRepository
-}
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{
   EventImportService,
   EventJobs,
@@ -33,6 +24,15 @@ import domain.catalogue.events.{
   PostgresEventRepository,
   PostgresEventSourceReferences
 }
+import domain.catalogue.evidence.{
+  AttestationService,
+  EventLinkService,
+  EventMatcher,
+  PostgresAttestationRepository,
+  PostgresAttestationSourceReferences,
+  PostgresEventLinkRepository
+}
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -351,6 +351,7 @@ import scala.jdk.CollectionConverters.*
                     acquirePolicy <- Composition.acquirePolicy(graph)
                     fetchSettings <- Composition.fetchSettings(graph)
                     eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor, clock))
+                    mapTiles <- MapTilesComponents.live(graph, opened.transactor)
                   yield (
                     listLimit,
                     noteLength,
@@ -366,7 +367,8 @@ import scala.jdk.CollectionConverters.*
                     candidateLimits,
                     acquirePolicy,
                     fetchSettings,
-                    eventComponents
+                    eventComponents,
+                    mapTiles
                   )
                 hot match
                   case Left(problems) =>
@@ -388,7 +390,8 @@ import scala.jdk.CollectionConverters.*
                           candidateLimits,
                           acquirePolicy,
                           fetchSettings,
-                          eventComponents
+                          eventComponents,
+                          mapTiles
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -782,6 +785,7 @@ import scala.jdk.CollectionConverters.*
                               listLimit = listLimit,
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               events = eventComponents.current.service,
+                              mapTiles = mapTiles,
                               eventsLimits = eventComponents.current.limits,
                               attestations =
                                 AttestationService(opened.transactor, PostgresAttestationRepository(), passageSource),
@@ -899,6 +903,17 @@ import scala.jdk.CollectionConverters.*
                                         .left
                                         .foreach(problems =>
                                           Logger.root.error(s"the database is no longer held: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.CatalogueWrite, Principal.Local)(
+                                          composition.mapTiles.current.rebuild
+                                        )
+                                        .flatMap(identity)
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.error(s"map tile upkeep failed: ${problems.toString}")
                                         )
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(

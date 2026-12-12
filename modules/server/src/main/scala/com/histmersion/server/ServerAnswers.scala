@@ -5,6 +5,7 @@ import api.kernel.problem.Problem as WireProblem
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
+import domain.catalogue.maptiles.{MapTilesAnswers, MapTileService}
 import domain.catalogue.periods.HistoricalPeriod
 import domain.catalogue.places.Place
 import domain.kernel.problem.Problem
@@ -25,6 +26,7 @@ import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
 import domain.library.notes.SourceNote
+import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
@@ -43,6 +45,14 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case Histogram.Refusal.UnknownGrouping(word) =>
+      ServerAnswers.entry(
+        WireProblem.Group("library"),
+        WireProblem.Case("UnknownGrouping"),
+        ServerAnswers.text(
+          s"unsupported by='${word.shown}' — use ${Histogram.Grouping.values.toVector.map(_.word.shown).mkString(" | ")}"
+        )
+      )
     case Grant.Problem.NotPermitted(_, _) =>
       ServerAnswers.entry(
         WireProblem.Group("grant"),
@@ -138,6 +148,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unreadable"),
         Sentence.unreadable(table, column)
       )
+    case tile: MapTileService.Problem => MapTilesAnswers.wire(tile)
     case basemap: Basemap.Problem     => BasemapAnswers.wire(basemap)
     case job: Job.Problem             => JobsAnswers.wire(job)
     case control: Job.Control.Problem => JobsAnswers.wire(control)

@@ -15,11 +15,11 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
-import operations.registry.Answers
 import domain.kernel.time.{Period, Year}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
+import operations.registry.Answers
 import util.jobs.Job
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
@@ -52,7 +52,7 @@ final class EventsControllers(
         EventsOperations.Delete | EventsOperations.Import | EventsOperations.Rederive | EventsOperations.Candidates =>
       EventsOperations.markdown(operation, input, answer)
 
-  private def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =
+  private[catalogue] def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =
     val (q, tags, places, from, to, limit, offset, title, text, kind, historicity, placeId, tier, context, area) =
       input
     for

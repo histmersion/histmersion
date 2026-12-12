@@ -6,6 +6,7 @@ import api.catalogue.events.EventCataloguesOperations
 import api.catalogue.events.EventsOperations
 import api.catalogue.evidence.EvidenceOperations
 import api.catalogue.gazetteer.GazetteerOperations
+import api.catalogue.maptiles.MapTilesOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.credits.CreditOperations
@@ -57,6 +58,7 @@ import domain.catalogue.events.{
 import domain.catalogue.evidence.{AttestationService, EventLinkService, EvidenceControllers, EvidenceHandlers}
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
+import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesHandlers}
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
 import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.catalogue.places.refinement.Service
@@ -215,6 +217,7 @@ final class Composition(
     val placesLimits: PlacesControllers.Limits,
     val placeScope: PlaceScopeService,
     val events: EventService,
+    val mapTiles: Live[MapTileService],
     val eventsLimits: EventsControllers.Limits,
     val attestations: AttestationService,
     val eventLinks: EventLinkService,
@@ -391,6 +394,7 @@ final class Composition(
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       EventsOperations.requirements ++
+      MapTilesOperations.requirements ++
       EvidenceOperations.requirements ++
       GazetteerOperations.requirements ++
       EventCataloguesOperations.requirements ++
@@ -497,6 +501,14 @@ final class Composition(
         case Some(live) => live.current.controllers(scope)
         case None       => fixed
   def eventsControllers: EventsControllers = eventControllers.current
+
+  private lazy val mapTilesControllers: Live[MapTilesControllers] =
+    val services = mapTiles
+    val queries = eventControllers
+    new Live[MapTilesControllers]:
+      def current: MapTilesControllers = MapTilesControllers(services.current, queries.current)
+
+  private lazy val mapTilesHandlers: MapTilesHandlers = MapTilesHandlers(mapTilesControllers, authorizer)
   private lazy val eventRendering: Tool.Rendering[EventsOperations] =
     val controllers = eventControllers
     new Tool.Rendering[EventsOperations]:
@@ -662,7 +674,8 @@ final class Composition(
       registry.documented[DiscoveryOperations](DiscoveryOperations) ++
       registry.documented[AcquireOperations](AcquireOperations) ++
       registry.documented[CollectionsOperations](CollectionsOperations) ++
-      registry.documented[BasemapOperations](BasemapOperations)
+      registry.documented[BasemapOperations](BasemapOperations) ++
+      registry.documented[MapTilesOperations](MapTilesOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -693,7 +706,8 @@ final class Composition(
       registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
       registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
       registry.rest[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
-      registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
+      registry.rest[BasemapOperations](BasemapOperations, basemapHandlers) ++
+      registry.rest[MapTilesOperations](MapTilesOperations, mapTilesHandlers)
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++

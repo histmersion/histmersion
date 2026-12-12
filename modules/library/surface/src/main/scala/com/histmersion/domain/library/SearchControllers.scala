@@ -72,8 +72,9 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
   def histogram(asked: WireHistogram.Asked): Either[Problems, WireHistogram] =
     for
       grouping <- Histogram.AxisWord
-        .grouping(asked.by.map(Histogram.AxisWord.lift.carried(_)))
-        .toRight(refused(Histogram.AxisWord.typeName))
+        .parsed(asked.by.map(Histogram.AxisWord.lift.carried(_)))
+        .left
+        .map(NonEmptyVector.one)
       unit <- Histogram.UnitWord
         .unit(asked.unit.map(Histogram.UnitWord.lift.carried(_)))
         .toRight(refused(Histogram.UnitWord.typeName))

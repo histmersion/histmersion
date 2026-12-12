@@ -188,7 +188,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
   private def jobCodec: JsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
   private def jobShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]
 
-  private def listInputs: Input[ListInput] =
+  private[catalogue] def listInputs: Input[ListInput] =
     Input
       .triple(
         Input.sextuple(

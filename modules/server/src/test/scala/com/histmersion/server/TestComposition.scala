@@ -4,7 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
-import config.catalogue.EventsConfig
+import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.plugins.PluginHostConfig
@@ -12,9 +12,9 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
+import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService, EventMatcher}
 import domain.catalogue.evidence.passages.Passage
-import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -23,13 +23,15 @@ import domain.catalogue.gazetteer.{
   Geocode,
   StorageGazetteerFiles
 }
+import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import domain.catalogue.places.refinement.Service as RefinementService
+import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.entity.Id
-import domain.kernel.principal.Principal
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.LibraryState
@@ -127,7 +129,8 @@ final case class TestComposition(
     liveEvents: Option[Live[EventComponents]] = None,
     livePageSize: Option[Live[Paging.Size]] = None,
     runtimeGraph: Option[Graph[Layers, Http^{}]] = None,
-    runtimeSettings: Option[LayeredSettings] = None
+    runtimeSettings: Option[LayeredSettings] = None,
+    tileService: Option[MapTileService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
   val catalogue: AtomicReference[CatalogueState] = AtomicReference(CatalogueState.empty)
@@ -191,7 +194,8 @@ final case class TestComposition(
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
       eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
-      sourcesOverride: Option[SourceService] = None
+      sourcesOverride: Option[SourceService] = None,
+      searchOverride: Option[SearchService] = None
   ): Composition^ =
     memory(
       TestComposition.noConverter,
@@ -211,7 +215,8 @@ final case class TestComposition(
       attestations = attestations,
       eventLinks = eventLinks,
       eventJobs = eventJobs,
-      sourcesOverride = sourcesOverride
+      sourcesOverride = sourcesOverride,
+      searchOverride = searchOverride
     )
 
   def converting(converter: Converter): Composition^ = memory(converter)
@@ -237,7 +242,8 @@ final case class TestComposition(
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
       eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
-      sourcesOverride: Option[SourceService] = None
+      sourcesOverride: Option[SourceService] = None,
+      searchOverride: Option[SearchService] = None
   ): Composition^ =
     val originals =
       StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
@@ -263,12 +269,14 @@ final case class TestComposition(
     )
     serving(
       sources = sources,
-      search = SearchService.InMemory(
-        state = library,
-        placed = AtomicReference(Vector.empty),
-        site = SearchService.Site(
-          places = TestComposition.placeScope(catalogue),
-          snippet = TestComposition.searching.snippet.words
+      search = searchOverride.getOrElse(
+        SearchService.InMemory(
+          state = library,
+          placed = AtomicReference(Vector.empty),
+          site = SearchService.Site(
+            places = TestComposition.placeScope(catalogue),
+            snippet = TestComposition.searching.snippet.words
+          )
         )
       ),
       findings = FindingService.InMemory(library, sources),
@@ -452,6 +460,18 @@ final case class TestComposition(
       periods = periods,
       periodsSources = periodsSources,
       periodsBounds = TestComposition.periodsBounds,
+      mapTiles = Live.fixed(
+        tileService.getOrElse(
+          MapTileService.InMemory(
+            catalogue,
+            MvtWriter(),
+            Live.fixed(TestComposition.tileSettings),
+            events,
+            GeometryCodec(),
+            SiteTypeDecoder()
+          )
+        )
+      ),
       places = places,
       siteTypes = siteTypes,
       placesLimits = placesLimits,
@@ -581,6 +601,12 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
 
 object TestComposition:
+  def tileSettings: MapTileService.Settings =
+    val config = ConfigFactory.parseString(LibraryOracleServer.bundled).resolve()
+    val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
+    val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
+    MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
+
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
   def searching: Search.Limits = Search.Limits(

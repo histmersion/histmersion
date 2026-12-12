@@ -2,13 +2,6 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
-import domain.catalogue.evidence.{
-  AttestationService,
-  EventLinkService,
-  PostgresAttestationRepository,
-  PostgresAttestationSourceReferences,
-  PostgresEventLinkRepository
-}
 import domain.catalogue.events.{
   EventImportService,
   EventService,
@@ -17,6 +10,13 @@ import domain.catalogue.events.{
   PostgresEventRepository,
   PostgresEventSourceReferences
 }
+import domain.catalogue.evidence.{
+  AttestationService,
+  EventLinkService,
+  PostgresAttestationRepository,
+  PostgresAttestationSourceReferences,
+  PostgresEventLinkRepository
+}
 import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerService,
@@ -24,6 +24,7 @@ import domain.catalogue.gazetteer.{
   PostgresGazetteerRepository,
   StorageGazetteerFiles
 }
+import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCoord, TileFeatures, TileRepo}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources, PostgresPeriodRepository}
 import domain.catalogue.places.{
   Place,
@@ -35,7 +36,8 @@ import domain.catalogue.places.{
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
-import domain.library.search.PostgresEventSourceFilter
+import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
+import domain.library.sources.Source as LibrarySource
 import domain.library.sources.{
   ArticleMentions,
   AttestationSourceReferrer,
@@ -45,7 +47,6 @@ import domain.library.sources.{
   PostgresSourceRepository,
   SourceService
 }
-import domain.library.sources.Source as LibrarySource
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
@@ -69,8 +70,11 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 import java.sql.{Connection, DriverManager}
 import java.util.Random
+import java.util.{Base64, HexFormat}
 
 import scala.annotation.tailrec
 import scala.io.Source
@@ -399,7 +403,20 @@ final class CatalogueOracleSuite extends FunSuite:
           )
         )
       val composition =
-        TestComposition(reference, Vector(loopback), TestComposition.owner, plugins = TestComposition.bundledPlugins)
+        TestComposition(
+          reference,
+          Vector(loopback),
+          TestComposition.owner,
+          plugins = TestComposition.bundledPlugins,
+          tileService = Some(
+            MapTileService(
+              database.transactor,
+              TileRepo(eventRepository, PostgresEventSourceFilter(), None),
+              MvtWriter(),
+              Live.fixed(TestComposition.tileSettings)
+            )
+          )
+        )
           .composition(
             places,
             TestComposition.placesLimits,
@@ -415,7 +432,17 @@ final class CatalogueOracleSuite extends FunSuite:
             attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource),
             eventLinks = eventLinks,
             eventJobs = eventJobs,
-            sourcesOverride = Some(postgresSources)
+            sourcesOverride = Some(postgresSources),
+            searchOverride = Some(
+              SearchService(
+                transactor = database.transactor,
+                repository = PostgresSearchRepository(),
+                site = SearchService.Site(
+                  places = placeScope,
+                  snippet = TestComposition.searching.snippet.words
+                )
+              )
+            )
           )
       val options = composition.options
       val served = composition.served.toList
@@ -437,6 +464,7 @@ final class CatalogueOracleSuite extends FunSuite:
           CatalogueOracle.plan
             .collect {
               case (step, CatalogueOracle.Verdict.Same) if step.file != "written" && step.file != "gazetteer" => step
+              case (step, CatalogueOracle.Verdict.NotYet("M3+S2")) if step.file == "map"                      => step
             }
             .foreach { step =>
               step.header match
@@ -475,9 +503,23 @@ final class CatalogueOracleSuite extends FunSuite:
                     val (group, problemCase) =
                       if step.file == "events" then ("event", "UnknownStatus")
                       else if step.file == "evidence" then ("attestation", "UnknownTarget")
+                      else if step.file == "map" then ("library", "UnknownGrouping")
                       else ("place", "UnknownPick")
                     assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                     assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
+                    if step.file == "map" then
+                      val recorded = parsed(expectedBody).asObject
+                        .flatMap(_("problems"))
+                        .flatMap(_.asArray)
+                        .flatMap(_.headOption)
+                        .flatMap(_.asObject)
+                        .flatMap(_("text"))
+                        .flatMap(_.asString)
+                      assertEquals(
+                        problem("text").flatMap(_.asString),
+                        recorded,
+                        actual
+                      )
                   else
                     assertEquals(
                       canonical(normalised(parsed(actual))),
@@ -565,8 +607,102 @@ final class CatalogueOracleSuite extends FunSuite:
                     case kv               => kv
                   }))
                   assertEquals(mcp("passages", arguments), step.body.stripSuffix("\n"), s"tool passages $args")
+                case s"tool geo_when $args" =>
+                  assertEquals(mcp("geo_when", parsed(args)), step.body.stripSuffix("\n"), s"tool geo_when $args")
+                case s"tool histogram $args" =>
+                  assertEquals(mcp("histogram", parsed(args)), step.body.stripSuffix("\n"), s"tool histogram $args")
                 case other => fail(s"unknown same-planned block: $other")
             }
+          val generation = connection.createStatement()
+          try
+            val _ = generation.execute(
+              "DELETE FROM map_changes; INSERT INTO map_changes (grp, weight) VALUES ('places', 14), ('corpus', 9), ('events', 18)"
+            )
+          finally generation.close()
+          val tileLines = CatalogueOracle
+            .steps("map")
+            .find(_.header.startsWith("tiles:"))
+            .getOrElse(fail("no tile capture"))
+            .body
+            .linesIterator
+            .toVector
+          val differences = tileLines.filterNot(_.startsWith("media/")).flatMap { line =>
+            val expected = line.split(" ")
+            val path = expected(0)
+            val target =
+              Uri.parse(s"http://127.0.0.1:${binding.port}/api/tiles/$path").getOrElse(fail(s"bad tile path $path"))
+            val response = basicRequest.get(target).response(sttp.client4.asByteArrayAlways).send(backend)
+            val bytes = response.body
+            val sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+            val tag = response.header("etag").getOrElse("-")
+            if response.code.code == 200 then
+              val conditional = basicRequest
+                .get(target)
+                .header("If-None-Match", s"W/$tag")
+                .response(sttp.client4.asByteArrayAlways)
+                .send(backend)
+              assertEquals(conditional.code.code, 304, path)
+              assertEquals(conditional.body.length, 0, path)
+            val actual = s"$path ${response.code.code} ${bytes.length} $sha $tag"
+            if expected(1) == "400" then
+              assertEquals(response.code.code, 400, actual)
+              val error = parsed(String(bytes, UTF_8)).asObject.getOrElse(fail(s"no tile error: $actual"))
+              assertEquals(error("outcome").flatMap(_.asString), Some("Usage"), actual)
+              val problems = error("problems").flatMap(_.asArray).toVector.flatten
+              assertEquals(problems.size, 1, actual)
+              val problem = problems.head.asObject.getOrElse(fail(s"no tile problem: $actual"))
+              val expectedCase = if path.startsWith("nonsense/") then "UnknownLayer"
+              else if path.startsWith("sites/40/") then "ZoomWithin"
+              else "TileWithin"
+              assertEquals(problem("group").flatMap(_.asString), Some("maptiles"), actual)
+              assertEquals(problem("case").flatMap(_.asString), Some(expectedCase), actual)
+              Vector.empty
+            else if actual == line then Vector.empty
+            else
+              Vector(
+                s"expected $line\nactual   $actual\nMVT-PERMUTATION $path ${expected(3)} ${Base64.getEncoder.encodeToString(bytes)}"
+              )
+          }
+          val orders = Vector(
+            (
+              MapTileService.Layer.Sites,
+              MapTileService.Undated.Exclude,
+              "ecf87984aa2b5178b1ac96867df9ea7f4030788a2bedab340262f9afe9ff0f40"
+            ),
+            (
+              MapTileService.Layer.Events,
+              MapTileService.Undated.Exclude,
+              "06d4feb22aa25d4533b45b410d62054dc7a552fd25b6062b3bae311b059f1ad0"
+            ),
+            (
+              MapTileService.Layer.Events,
+              MapTileService.Undated.Include,
+              "12eabb887e58ac5f0addc7e380feb87c51448e1ba8d1f23435e1ed04ce7b51e3"
+            )
+          ).map { (layer, undated, captured) =>
+            val c = TileCoord
+              .of(z = TileCoord.Zoom(0), x = TileCoord.Column(0L), y = TileCoord.Row(0L), maximum = TileCoord.Zoom(11))
+              .toOption
+              .get
+            val q = MapTileService.Query(layer, c.z, c.x, c.y, undated = undated)
+            val repo = TileRepo(eventRepository, PostgresEventSourceFilter(), None)
+            val features = database.transactor.read(repo.cut(q, c, TestComposition.tileSettings)).toOption.get
+            val matched = features.points.permutations
+              .filter { points =>
+                val bytes = MvtWriter().encode(layer, TileFeatures(points)).toOption.get.toArray
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)) == captured
+              }
+              .map(
+                _.map(
+                  _.properties
+                    .collectFirst { case (TileFeatures.Key.Id, TileFeatures.Value.Text(id)) => id.shown }
+                    .getOrElse("cell")
+                )
+              )
+              .toVector
+            s"${layer.toString} ${undated.toString} captured feature orders: ${matched.toString}"
+          }
+          assertEquals(differences, Vector.empty, orders.mkString("\n"))
         finally backend.close()
       }
     }
