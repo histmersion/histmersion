@@ -2,8 +2,8 @@ package com.histmersion
 package domain.catalogue.evidence
 
 import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperations}
-import api.catalogue.events.{Event as WireEvent}
-import domain.catalogue.events.{Event, EventService, EventsControllers}
+import api.catalogue.events.Event as WireEvent
+import domain.catalogue.events.{Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, PlaceScopeService}
 import domain.kernel.grant.Granted
