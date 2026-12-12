@@ -1,0 +1,7 @@
+package example
+
+object Fixture:
+  def change = state.updateAndGet { before => before }
+  def compare = state.compareAndSet(before, after)
+  def unrelated = other.updateAndGet(identity)
+  def text = "state.updateAndGet"
