@@ -434,3 +434,30 @@ Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`,
 `-verified` and `architecture` `testOnly *`: 24 suites, 145 tests, 0 failed, 0 ignored. `server/testOnly *`: 50 suites,
 600 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 441 passing.
 `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
+
+## R8: versions (implemented)
+
+Branch `m5-r8` (2026-12-12), stacked on `m5-r7`.
+
+| item | implementation | proof |
+|---|---|---|
+| saved versions with ids | `Article.Version.Saved(id, version)`; `Article.Version.Id` (the twin issues `Id.after(issued)`, a counter in `ResearchState.issued` that never reuses an id, as the sequence); every write that replaces text saves one, creation and a critique-only patch none | `ArticleVersionSuite` (ids), contracts below |
+| newest first, bounded, total order | `ArticleService.versions(slug, most)`: Postgres `ORDER BY created_at DESC, id DESC LIMIT most`, the twin `Saved.newestFirst` (archive time, then id, both descending) and `Most.first`; `most` is the new setting `limits.article-versions` (20, master's constant) | `ArticleVersionSuite` (tie at one time), `WritingServiceContract` on both twins (+2 cases): 22 puts at one fixed time list the newest 20, ids strictly descending, 30 lists all 22, 0 none; `ResearchConfigSuite` |
+| one version whole | `ArticleService.version(slug, id)` (a version of another article is none) | contract: each listed id reads back equal, the oldest keeps the whole replaced body, summary and times after a replacement PUT, a body patch and a critique-only patch (two versions, not three); another article's id and an unknown id read none |
+| word count and summary preview | `Article.Body.wordCount` (spaces trimmed, any Unicode whitespace run splits, empty ends kept) and `Summary.preview` (200 code points), worked out in the domain for both twins | `ArticleVersionSuite`; `PostgresVersionTextSuite` compares both with master's SQL (`array_length(regexp_split_to_array(trim(body), '\s+'), 1)`, `left(summary, 200)`) on the test cluster, NBSP, em and ideographic spaces, a surrogate pair at the cut and accented letters included (the first run found NBSP splits there; the rule follows) |
+| operations | `article_versions` (`GET /api/articles/{slug}/versions`) and `article_version` (`GET …/versions/{versionId}`), REST, MCP and CLI (`article versions`, `article version`), `research.read`; `VersionsControllers`: canonical slug (old slugs followed), the article known else `Missing` (404), an unknown version `Unversioned` (404); master's Markdown (`Article.Version.markdown`: the asked slug in the list heading, 120-character summaries, `saved …, archived …`) | server `ArticleVersionsSuite` (in-memory composition): creation saves none, three writes list three newest first, a version whole; both refusals with their own case; both tools; 403 for a reader; `McpSuite`, `McpContractSuite` |
+
+Oracle: the six R8 steps (`articles.txt` 4677–4869). `GET versions of harbour` (exactly fifteen listed), `GET the first
+version`, `tool article_versions` and `tool article_version` are `same` (the generic replay compares whole answers);
+`GET an unknown version` and `GET versions of an unknown article` are `intended` (404 equal; next's `Error{outcome,
+problems}`, migration.md §6). The separate "R8" replay test runs all six on master's checkpoint, compares the answers
+whole, checks the two refusals name `Unversioned` and `Missing`, the fifteen versions, and that every research table
+is unchanged after each read. Proposed migration.md §6 line R8 (the setting, the domain's text rules, the refusals).
+
+Ledger: 34 `same`, 20 `intended`, 373 `notYet`.
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified`, `util-settings-config`, `architecture` and `server` `testOnly *`: 87 suites, 821 tests, 0 failed, 1 ignored
+(`RealConverterDbSuite`); of them research 24 suites/149 tests, architecture 2/7, server 51/605 with
+`ResearchOracleReplaySuite` 442 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or
+capture changed.

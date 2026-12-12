@@ -77,12 +77,12 @@ articles	4588	== patch zr_nothing: unknown article	step	R7	R7-WritingService+R0-
 articles	4603	== patch zr_harbour: filter cleared	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	4657	== tool patch_article (append)	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-MCP-argument-body	same	POST	/mcp	before named request
 articles	4675	== tool patch_article refused (stale)	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-MCP-refusal-text	intended	POST	/mcp	before named request
-articles	4677	== GET versions of harbour	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions	before named request
-articles	4800	== GET the first version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/1	before named request
-articles	4809	== GET an unknown version	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_harbour/versions/999999	before named request
-articles	4824	== GET versions of an unknown article	step	R8	R1+R6+R7	notYet	GET	/api/articles/zr_nothing/versions	before named request
-articles	4839	== tool article_versions	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
-articles	4857	== tool article_version	step	R8	R1+R6+R7	notYet	POST	/mcp	before named request
+articles	4677	== GET versions of harbour	step	R8	R8-ArticleService.versions+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_harbour/versions	before named request
+articles	4800	== GET the first version	step	R8	R8-ArticleService.version+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_harbour/versions/1	before named request
+articles	4809	== GET an unknown version	step	R8	R8-ArticleService.version+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_harbour/versions/999999	before named request
+articles	4824	== GET versions of an unknown article	step	R8	R8-ArticleService.versions+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/versions	before named request
+articles	4839	== tool article_versions	step	R8	R8-ArticleService.versions+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
+articles	4857	== tool article_version	step	R8	R8-ArticleService.version+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	4870	== GET coverage of zr_walls	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-capture-source_chunks+M6-event-leads-open	notYet	GET	/api/articles/zr_walls/coverage	before named request
 articles	5070	== GET coverage of zr_harbour	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_harbour/coverage	before named request
 articles	5091	== GET coverage of zr_kings	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_kings/coverage	before named request

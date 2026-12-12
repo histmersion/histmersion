@@ -674,6 +674,41 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
+  test("R8: master's history reads answer master's, write nothing, list fifteen and tell the two refusals apart"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val reads = ResearchOracle.ledger.filter(entry => entry.owner == "R8" && entry.kind == "step")
+    assertEquals(reads.size, 6)
+    val refusals = Map(
+      "== GET an unknown version" -> "Unversioned",
+      "== GET versions of an unknown article" -> "Missing"
+    )
+    withServer("versions") { (connection, port, client) =>
+      reads.foreach { entry =>
+        val heading = entry.block.heading
+        val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+        val capture = ResearchOracle.captured(entry, captures).getOrElse(fail(s"no checkpoint $heading"))
+        restore(connection, capture, selected)
+        val before = researchRows(connection)
+        val (status, body, _) = request(client, port, capture.method, capture.path, asked(capture))
+        refusals.get(heading) match
+          case Some(problem) =>
+            assertEquals(status.toString, entry.block.body.take(3), heading)
+            val problems = field(readFromString(body)(using JsonCodec.jsonValueCodec), "problems").asArray.toVector
+            assertEquals(
+              problems.flatten.map(found => field(found, "case").asString.getOrElse(fail("case"))),
+              Vector(problem),
+              heading
+            )
+          case None if capture.path == "/mcp" =>
+            assertNoDiff(names.of(status, toolText(body)).stripPrefix(s"$status "), entry.block.body, heading)
+          case None => assertNoDiff(names.of(status, body), entry.block.body, heading)
+        assertEquals(researchRows(connection), before, heading)
+        if heading == "== GET versions of harbour" then
+          assertEquals(readFromString(body)(using JsonCodec.jsonValueCodec).asArray.map(_.size), Some(15))
+      }
+    }
+
   test("notYet R2/R6: the formatting field of master's full views and article puts is next's, links resolved"):
     val captures = checkedCaptures
     val cases = Vector(
