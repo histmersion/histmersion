@@ -16,7 +16,7 @@ abstract class EventImportServiceContract extends FunSuite:
   protected def part(name: String, records: Vector[Event.CatalogueRecord]): EventImportService.CataloguePart =
     EventImportService.CataloguePart(EventImportService.CataloguePart.Name.lifted(name), records)
 
-  protected final class ScriptedReader:
+  final protected class ScriptedReader:
     private val current: AtomicReference[List[EventImportService.CataloguePart]] =
       new AtomicReference(List.empty[EventImportService.CataloguePart])
 
@@ -28,7 +28,7 @@ abstract class EventImportServiceContract extends FunSuite:
   protected trait PartsProbe:
     def partsOf(provider: String): Map[String, Int]
 
-  protected final class Env(
+  final protected class Env(
       val imports: EventImportService,
       val events: EventService,
       val links: EventLinkService,
@@ -349,7 +349,8 @@ abstract class EventImportServiceContract extends FunSuite:
         .getOrElse(fail("patch"))
       val dry = env.imports
         .rederive(
-          EventImportService.RederiveRequest(provider = Some(gvpProvider), dryRun = EventImportService.DryRun.lifted(true)),
+          EventImportService
+            .RederiveRequest(provider = Some(gvpProvider), dryRun = EventImportService.DryRun.lifted(true)),
           _ => ()
         )
         .getOrElse(fail("dry rederive"))
@@ -359,7 +360,8 @@ abstract class EventImportServiceContract extends FunSuite:
       assertEquals(env.events.get(gvpId).toOption.flatten.get.event.label, Event.Label("A person's name"))
       val report = env.imports
         .rederive(
-          EventImportService.RederiveRequest(provider = Some(gvpProvider), dryRun = EventImportService.DryRun.lifted(false)),
+          EventImportService
+            .RederiveRequest(provider = Some(gvpProvider), dryRun = EventImportService.DryRun.lifted(false)),
           _ => ()
         )
         .getOrElse(fail("rederive"))

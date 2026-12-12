@@ -65,7 +65,9 @@ final class PostgresEventImportServiceSuite extends EventImportServiceContract:
       parts = new PartsProbe:
         def partsOf(provider: String): Map[String, Int] =
           database.transactor
-            .read(sql"SELECT part, records FROM event_import_parts WHERE provider = $provider".query[(String, Int)].rows)
+            .read(
+              sql"SELECT part, records FROM event_import_parts WHERE provider = $provider".query[(String, Int)].rows
+            )
             .map(_.toMap)
             .getOrElse(Map.empty)
     )

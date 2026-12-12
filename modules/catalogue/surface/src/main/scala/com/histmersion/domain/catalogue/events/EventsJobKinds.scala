@@ -29,7 +29,7 @@ object EventsJobKinds:
 
   def staticControls: Vector[Job.Control] = Vector(new Static(EventsRederive), new Static(EventsCandidates))
 
-  private final class Static(entry: Job.Kinds.Entry) extends Job.Control:
+  final private class Static(entry: Job.Kinds.Entry) extends Job.Control:
     def definition: Job.Kinds.Entry = entry
     def control(job: Job, action: Job.Control.Action): Either[Problems, Job] =
       Left(

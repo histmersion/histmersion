@@ -13,4 +13,3 @@ final case class EventCandidatesReport(
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema,
       CanEqual
-

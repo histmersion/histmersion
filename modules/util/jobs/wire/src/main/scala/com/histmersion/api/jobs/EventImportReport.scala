@@ -28,4 +28,3 @@ final case class EventImportReport(
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema,
       CanEqual
-
