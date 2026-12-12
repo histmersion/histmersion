@@ -56,6 +56,9 @@ object Source:
   type Author = Author.T
   object Author extends Newtype[String, Pure]
 
+  type Isbn = Isbn.T
+  object Isbn extends Newtype[String, Pure]
+
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]:
     type Resolver = Resolver.T
@@ -82,7 +85,8 @@ object Source:
   object Count extends Newtype[Int, Pure]
 
   type Summary = Summary.T
-  object Summary extends Newtype[String, Pure]
+  object Summary extends Newtype[String, Pure]:
+    extension (summary: Summary) def present: Option[Summary] = Option.when(unwrap(summary).trim.nonEmpty)(summary)
 
   type Notes = Notes.T
   object Notes extends Newtype[String, Pure]:
@@ -221,6 +225,7 @@ object Source:
     def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
 
   trait Repository:
+    def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Isbn]]
     def holders(sha256: Sha256)(using ReadTx): Either[Problems, Vector[Citekey]]
     def holdingDois(dois: Vector[Doi])(using ReadTx): Either[Problems, Vector[(Doi, Citekey)]]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]

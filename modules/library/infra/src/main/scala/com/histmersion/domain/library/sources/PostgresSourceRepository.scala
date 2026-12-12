@@ -26,6 +26,10 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresSourceRepository extends Source.Repository:
+  def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Source.Isbn]] =
+    sql"""SELECT value FROM source_identifiers WHERE source_uid = $uid AND scheme = 'isbn'
+          ORDER BY value COLLATE "C" LIMIT 1""".query[Source.Isbn].rows.map(_.headOption)
+
   def holders(sha256: Source.Sha256)(using ReadTx): Either[Problems, Vector[Citekey]] =
     sql"""SELECT citekey FROM sources WHERE sha256 = $sha256 ORDER BY citekey COLLATE "C"""".query[Citekey].rows
 

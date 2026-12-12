@@ -54,6 +54,10 @@ object Work:
     .setTo(first.arxiv.orElse(next.arxiv))
     .modify(_.openalex)
     .setTo(first.openalex.orElse(next.openalex))
+
+  def propose(authors: Vector[Author], year: Option[Year], title: Option[Title]): Option[Citekey] =
+    Proposal.citekey(authors, year, title, Folding.Folded)
+
   type Written = Written.T
   object Written extends Newtype[String, Pure]:
     extension (written: Written)

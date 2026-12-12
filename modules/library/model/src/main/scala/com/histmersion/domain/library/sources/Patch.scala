@@ -1,11 +1,13 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 
 final case class Patch(
@@ -75,6 +77,20 @@ final case class Patch(
       .setTo(at)
 
 object Patch:
+  def empty: Patch = Patch(
+    metadata = Metadata.unchanged,
+    summary = None,
+    body = None,
+    notes = None,
+    topics = None,
+    regions = None,
+    period = None,
+    tags = None,
+    findings = None,
+    edges = None,
+    expected = None
+  )
+
   enum Field derives CanEqual:
     case Year, Venue, Doi, Provenance, Calibre
 

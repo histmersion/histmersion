@@ -1,8 +1,11 @@
-package com.histmersion.domain.library
+package com.histmersion
+package domain.library
 
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.sources.{Body, Source}
+import domain.kernel.entity.Id
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import domain.library.sources.{Body, Source}
+import util.identity.Record
 
 final case class LibraryState(
     sources: Map[Citekey, Source],
@@ -11,7 +14,8 @@ final case class LibraryState(
     scans: Map[Citekey, Body.Text],
     edges: Vector[Edge],
     unresolved: Vector[Edge.Unresolved],
-    findings: Vector[Finding]
+    findings: Vector[Finding],
+    isbns: Map[Id[Record], Vector[Source.Isbn]] = Map.empty
 )
 
 object LibraryState:

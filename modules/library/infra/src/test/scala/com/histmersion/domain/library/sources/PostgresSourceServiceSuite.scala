@@ -1,16 +1,18 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
+
+import domain.library.LibraryState
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.library.LibraryState
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.written
 
 final class PostgresSourceServiceSuite extends SourceServiceContract:
   private def application: Instance.Holder = Instance.Holder("source-service-suite")
 
   protected def withService[A](seeded: LibraryState)(use: SourceService => A): A =
-    TestDatabase.scratch("sources") { settings =>
+    TestDatabase.scratch("sources", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor.write(Right(SourceSeed.written(seeded))).getOrElse(fail("the seed was refused"))

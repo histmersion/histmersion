@@ -10,6 +10,7 @@ import domain.kernel.problem.{Problem, Problems}
 import domain.kernel.time.Year
 import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
+import domain.library.collections.Collection
 import domain.library.findings.Finding
 import util.identity.{Readable, Record, RecordService, Referable, Reference}
 
@@ -21,7 +22,48 @@ import java.util.concurrent.atomic.AtomicReference
 abstract class SourceServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState)(use: SourceService => A): A
 
-  private val library = LibraryState(
+  test("ISBN reads have a total binary value order and follow a source's uid through a rename"):
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    val source = Samples.bare
+    val seeded =
+      Samples.only(source).modify(_.isbns).setTo(Map(source.uid -> Vector(Source.Isbn("9781"), Source.Isbn("978-1"))))
+    withService(seeded) { sources =>
+      assertEquals(sources.isbn(source.citekey), Right(Some(Source.Isbn("978-1"))))
+      val isbn = sources.isbn(source.citekey).fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        Collection.Metadata.of(source, isbn).identifiers.get(Collection.Text("isbn")),
+        Some(Collection.Text("978-1"))
+      )
+      val _ = sources
+        .patch(
+          source.citekey,
+          Patch.empty.modify(_.metadata.title).setTo(Some(Source.Title("Metadata with an ISBN"))),
+          source.creator
+        )
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(sources.isbn(source.citekey), Right(Some(Source.Isbn("978-1"))))
+      val renamed = sources
+        .rename(source.citekey, Citekey("zq_isbn_renamed"), source.creator)
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(sources.isbn(source.citekey), Right(Some(Source.Isbn("978-1"))))
+      assertEquals(sources.isbn(renamed.source.citekey), Right(Some(Source.Isbn("978-1"))))
+      val deleted = sources
+        .delete(renamed.source.citekey, Deletion.Mode.Apply, source.creator)
+        .fold(problems => fail(problems.toString), identity)
+      assert(
+        deleted.report.counts.exists(count => count.part == Deletion.Part.Identifiers && count.rows == Deletion.Rows(2))
+      )
+      assert(sources.isbn(renamed.source.citekey).isLeft)
+      assert(sources.isbn(Citekey("zq_missing_isbn")).isLeft)
+    }
+
+  test("a source with no ISBN returns none, while an unknown source is missing"):
+    withService(Samples.only(Samples.bare)) { sources =>
+      assertEquals(sources.isbn(Samples.bare.citekey), Right(None))
+      assert(sources.isbn(Citekey("zq_unknown_isbn")).isLeft)
+    }
+
+  private def library: LibraryState = LibraryState(
     sources = Map(Samples.tell.citekey -> Samples.tell, Samples.bare.citekey -> Samples.bare),
     renamed = Map(Citekey("zqalpha1989_walls") -> Samples.tell.citekey),
     bodies = Map(Samples.tell.citekey -> Samples.tellBody),

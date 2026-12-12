@@ -1,16 +1,20 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
+
+import domain.kernel.database.WriteTx
+import domain.kernel.entity.Id
+import domain.library.{Citekey, LibraryState}
+import domain.library.citations.Edge
+import domain.library.citations.stored.KindWord
+import domain.library.sources.stored.SourceRow
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.PeriodDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.written
+import util.database.stored.StoredCreator
+import util.identity.Record
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.WriteTx
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.citations.stored.KindWord
-import com.histmersion.domain.library.sources.stored.SourceRow
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.PeriodDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.database.stored.StoredCreator
 
 object SourceSeed:
   def written(library: LibraryState)(using WriteTx): Int =
@@ -19,7 +23,14 @@ object SourceSeed:
       library.bodies.toVector.flatMap((citekey, body) => body.chunks.map(chunk => chunked(citekey, chunk))).sum +
       library.scans.toVector.map((citekey, scan) => scanned(citekey = citekey, scan = scan)).sum +
       library.edges.map(edged).sum +
-      library.unresolved.map(parked).sum
+      library.unresolved.map(parked).sum +
+      library.isbns.toVector
+        .flatMap((uid: Id[Record], values: Vector[Source.Isbn]) =>
+          values.distinct.map(value =>
+            sql"INSERT INTO source_identifiers (source_uid, scheme, value) VALUES ($uid, 'isbn', $value)".update.written
+          )
+        )
+        .sum
 
   private def edged(edge: Edge)(using WriteTx): Int =
     sql"""INSERT INTO edges (src, dst, kind, creator, created_at)

@@ -35,6 +35,8 @@ object Upload:
   object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     def copied(bytes: IArray[Byte]): Bytes = carry(ArraySeq.from(bytes))
 
+    def vector(bytes: Bytes): Vector[Byte] = unwrap(bytes).toVector
+
     extension (bytes: Bytes) def size: Size = Size.of(unwrap(bytes).length.toLong)
 
   type Size = Size.T

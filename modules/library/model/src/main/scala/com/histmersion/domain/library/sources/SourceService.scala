@@ -20,6 +20,7 @@ import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
+  def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]]
   def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]]
   def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]]
   def get(citekey: Citekey): Either[Problems, Source]
@@ -126,6 +127,9 @@ object SourceService:
 
     def get(citekey: Citekey): Either[Problems, Source] =
       transactor.read(found(citekey))
+
+    def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]] =
+      transactor.read(found(citekey).flatMap(source => repository.isbn(source.uid)))
 
     def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
       transactor.read(located(citekey).map(_.map(_.citekey)))
@@ -435,6 +439,10 @@ object SourceService:
     def get(citekey: Citekey): Either[Problems, Source] =
       found(state.get(), citekey)
 
+    def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]] =
+      val library = state.get()
+      found(library, citekey).map(source => library.isbns.getOrElse(source.uid, Vector.empty).sorted.headOption)
+
     def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
       Right(located(state.get(), citekey).map(_.citekey))
 
@@ -711,7 +719,9 @@ object SourceService:
           Deletion.Part.EdgesIn -> citing.size,
           Deletion.Part.Chunks -> library.bodies.get(key).fold(0)(_.chunks.size),
           Deletion.Part.Aliases -> library.renamed.count((_, now) => now == key),
-          Deletion.Part.Identifiers -> (current.doi.flatMap(_.present).size + current.sha256.size)
+          Deletion.Part.Identifiers -> (current.doi
+            .flatMap(_.present)
+            .size + current.sha256.size + library.isbns.getOrElse(current.uid, Vector.empty).distinct.size)
         ).map((part, rows) => Deletion.Count(part, Deletion.Rows.of(rows)))
         val aliases = library.renamed.collect { case (former, now) if now == key => former }.toVector.sorted
         val shared = library.sources.valuesIterator.exists(source =>
@@ -747,6 +757,8 @@ object SourceService:
         now
           .modify(_.sources)
           .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
+          .modify(_.isbns)
+          .using(_ - planned.source.uid)
           .modify(_.findings)
           .using(_.filterNot(_.citekey == key))
           .modify(_.bodies)
