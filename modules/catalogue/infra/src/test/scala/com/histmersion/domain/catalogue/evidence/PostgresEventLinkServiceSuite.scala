@@ -7,6 +7,8 @@ import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.written
 import util.runtime.Live
 
+import java.util.concurrent.atomic.AtomicReference
+
 final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
   private def application: Instance.Holder = Instance.Holder("event-link-service-suite")
 
@@ -58,5 +60,20 @@ final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
           )
         )
         use(service(database, attester))
+      }
+    }
+
+  protected def withLiveSettings[A](
+      use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
+  ): A =
+    TestDatabase.scratch("catalogue_event_links_live") { db =>
+      TestDatabase.opened(db, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val inserted = database.transactor.write(Right(EvidenceSamples.seed.map(_.update.written).sum))
+        assertEquals(inserted, Right(14))
+        val settings = new AtomicReference(EvidenceSamples.linkSettings)
+        val live = new Live[EventLinkService.Settings]:
+          def current: EventLinkService.Settings = settings.get()
+        use(service(database, EventLinkService.Attester.none, live), settings)
       }
     }

@@ -55,3 +55,12 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
   protected def withAttesting[A](use: EventLinkService => A): A =
     val state = new AtomicReference(EvidenceSamples.state)
     use(service(state, attester(state)))
+
+  protected def withLiveSettings[A](
+      use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
+  ): A =
+    val state = new AtomicReference(EvidenceSamples.state)
+    val settings = new AtomicReference(EvidenceSamples.linkSettings)
+    val live = new Live[EventLinkService.Settings]:
+      def current: EventLinkService.Settings = settings.get()
+    use(service(state, EventLinkService.Attester.none, live), settings)

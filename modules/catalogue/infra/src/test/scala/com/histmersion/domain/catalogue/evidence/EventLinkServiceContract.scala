@@ -6,11 +6,15 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 
+import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 abstract class EventLinkServiceContract extends FunSuite:
   protected def withSeeded[A](use: EventLinkService => A): A
   protected def withAttesting[A](use: EventLinkService => A): A
+  protected def withLiveSettings[A](
+      use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
+  ): A
 
   protected val web: Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
 
@@ -325,4 +329,43 @@ abstract class EventLinkServiceContract extends FunSuite:
       )
       assertEquals(applied.attested, Vector.empty[Attestation])
       assertEquals(applied.refused, Vector.empty[EventLinkService.Result.Refused])
+    }
+
+  test(
+    "storedLinks answers read-only: the stored list of a checked event, None when a compute is needed, Missing otherwise"
+  ):
+    withSeeded { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val ck = Event.Citekey.lifted("zzhill1990_battle")
+      assertEquals(links.storedLinks(EvidenceSamples.zzWar.id).getOrElse(fail("stored war")), None)
+      assertEquals(links.storedLinks(Event.Id.lifted("zz_ash")).getOrElse(fail("stored alias")), None)
+      links.storedLinks(Event.Id.lifted("zz_none")) match
+        case Left(problems) => assertEquals(problems.head, Event.Problem.Missing(Event.Id.lifted("zz_none")))
+        case Right(_)       => fail("expected Missing")
+      val _ = links
+        .save(
+          EvidenceSamples.zzWar.id,
+          Vector(candidate(EvidenceSamples.zzWar.id, ck, 0.9, Event.Candidate.Status.Proposed))
+        )
+        .getOrElse(fail("save"))
+      val stored = links.storedLinks(EvidenceSamples.zzWar.id).getOrElse(fail("stored after save"))
+      assertEquals(stored.map(_.candidates.map(_.citekey)), Some(Vector(ck)))
+      assertEquals(stored.map(_.eventId), Some(EvidenceSamples.zzWar.id))
+    }
+
+  test("links reads the link settings live on every compute"):
+    withLiveSettings { (links, settings) =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val strict =
+        settings.get().copy(weights = settings.get().weights.copy(minScore = EventMatcher.Weights.MinScore.lifted(5.0)))
+      settings.set(strict)
+      val first = links.links(EvidenceSamples.zzBattle.id).getOrElse(fail("links strict"))
+      assertEquals(first.candidates, Vector.empty)
+      settings.set(EvidenceSamples.linkSettings)
+      val second = links.recompute(EvidenceSamples.zzBattle.id).getOrElse(fail("recompute"))
+      assertEquals(second.candidates.map(_.citekey), Vector(Event.Citekey.lifted("zzvolc2004_ash")))
     }
