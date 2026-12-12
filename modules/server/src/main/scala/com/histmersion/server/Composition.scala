@@ -15,6 +15,7 @@ import api.kernel.time.Year
 import api.library.LibraryOperations
 import api.library.acquisition.DiscoveryOperations
 import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
+import api.library.collections.CollectionsOperations
 import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
@@ -84,6 +85,7 @@ import domain.library.acquisition.{
   WorklistService
 }
 import domain.library.citations.{Articles, CitationService}
+import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
@@ -148,7 +150,7 @@ import util.identity.Origin
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
-import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers}
+import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
@@ -168,7 +170,7 @@ import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
-import java.time.Clock
+import java.time.{Clock, Duration}
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
@@ -250,7 +252,8 @@ final class Composition(
     val fetching: Fetching,
     val acquirePolicy: Live[Acquiring.Policy],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
-    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
+    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
+    private val collectionCallBudget: Duration = Duration.ofSeconds(60L)
 ) extends SharedCapability:
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
@@ -358,6 +361,7 @@ final class Composition(
       registry.commands[SweepOperations](SweepOperations) ++
       registry.commands[DiscoveryOperations](DiscoveryOperations) ++
       registry.commands[AcquireOperations](AcquireOperations) ++
+      registry.commands[CollectionsOperations](CollectionsOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
@@ -379,6 +383,7 @@ final class Composition(
       SweepOperations.requirements ++
       DiscoveryOperations.requirements ++
       AcquireOperations.requirements ++
+      CollectionsOperations.requirements ++
       BasemapOperations.requirements
   )
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
@@ -572,6 +577,15 @@ final class Composition(
   lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
   lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
 
+  lazy val collections: Collections = Collections(
+    sources,
+    PluginCollections(plugins, Guarded(collectionCallBudget, clock, ProviderCalled.Journal.none)),
+    originals,
+    ingestQueue
+  )
+  lazy val collectionsControllers: CollectionsControllers = CollectionsControllers(collections, sources, answers)
+  lazy val collectionsHandlers: CollectionsRoutes = CollectionsRoutes(collectionsControllers, authorizer)
+
   private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
@@ -601,6 +615,7 @@ final class Composition(
       registry.documented[SweepOperations](SweepOperations) ++
       registry.documented[DiscoveryOperations](DiscoveryOperations) ++
       registry.documented[AcquireOperations](AcquireOperations) ++
+      registry.documented[CollectionsOperations](CollectionsOperations) ++
       registry.documented[BasemapOperations](BasemapOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
@@ -629,6 +644,7 @@ final class Composition(
       registry.rest[SweepOperations](SweepOperations, sweepHandlers) ++
       registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
       registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
+      registry.rest[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 
   private[server] def tools: Vector[Tool] =
@@ -652,7 +668,8 @@ final class Composition(
       registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
       registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations)) ++
       registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
-      registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations))
+      registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations)) ++
+      registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints

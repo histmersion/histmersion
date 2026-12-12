@@ -12,6 +12,7 @@ import api.library.LibraryOperations
 import api.library.acquisition.AcquireOperations
 import api.library.acquisition.AcquisitionOperations
 import api.library.acquisition.DiscoveryOperations
+import api.library.collections.CollectionsOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.personal.PersonalOperations
@@ -53,7 +54,7 @@ object CatalogueRendering:
         QueryOperations
       ) ++ of(
         AcquisitionOperations
-      ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(AcquireOperations) ++ of(
+      ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(AcquireOperations) ++ of(CollectionsOperations) ++ of(
         BasemapOperations
       )
     )

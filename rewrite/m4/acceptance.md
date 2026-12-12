@@ -64,7 +64,7 @@ compile and test scope rather than CI's complete root `testOnly *` run; no datab
 | P2 upstreams and fetchers | landed (#370, #374, #395, #397) | `plugins/fetchers`: archive-org, oa-unpaywall, oa-openalex, oa-core (on the host's CORE budget), oa-landing, pmc, arxiv, each with a testkit suite over recordings (`ArchiveOrgKitSuite`, `OpenAccessKitSuite`, `CoreKitSuite`, `LandingKitSuite`, `PmcKitSuite`, `FetcherPluginsKitSuite`); the fetch chain with its order and legal gate in `util.plugins`; `FirstPartyPluginsSuite` (server). The allow-list scan runs on each first-party plugin through E-PLUGINSCAN |
 | A1 acquisition reads and assessment | landed on the `m4-a1` branch (2026-12-12); `licence.txt`'s fill-licences lines not built | `library-model`: `Identifier` (DOI, arXiv, citekey-shaped name), `Work` (the proposed citekey, folded and legacy; `Found.marked` by DOI then citekey), `Deposited.resolved` (a deposited reference by DOI, proposed citekey, one prefix), `Followup` (master's cue classification, ranking, `since`), `Assessment` (verdict, recommendation, status decision with `Force`), `Retraction` (the export's CSV, its `Mirror`: asked, run by the server's ticker, failure kept), `Wikirefs`, the `Scholarly` port, `Discovery` (search, meta, wikirefs, references and follow-ups with `Apply` through W1's patch and W2's edges, assess recording and applying a status), `AssessmentService` (`assessments`, `retraction_watch`) on both twins; `SourceService.holdingDois` on both twins. `library-infra`: `HttpScholarly` over `util.http` (OpenAlex, Crossref fallback with Unpaywall, Semantic Scholar with OpenAlex fallback, Wikipedia, the Retraction Watch export), `PostgresAssessmentRepository`, `StoredNotices`. `library-wire`/`library-surface`: `DiscoveryOperations` (`discover`, `work_meta`, `wikirefs`, `refs`, `followups`, `assess`, `retractions`, `update_retractions` on REST, MCP and CLI), master's Markdown, `DiscoveryWording`. `library-config`: `DiscoveryConfig`. Tests: `WorkSuite` 5, `RulesSuite` 7, `HttpScholarlySuite` 4, `AssessmentServiceContract` 2 on both twins, `SourceServiceContract` +1 on both twins, `DiscoveryConfigSuite` 2, `DiscoveryMarkdownSuite` 2, `DiscoveryHandlersSuite` 3. Oracle: `discovery.txt` (copied unchanged from master) replayed by `DiscoveryReplaySuite` over HTTP on a scratch database with master's fake upstreams scripted in-process (no network): 26 steps answer master's answer, the 5 puts without `illustration`/`creator`/`uid` (as `written.txt`), 7 refusals master's status, 2 MCP steps elsewhere (master's multi-argument tools, `../migration.md` §6), and every step asks the upstreams exactly as master asked them; afterwards `edges` holds the one `cites` edge `--apply` wrote and `assessments` 4 rows. Upstream quotas: the CORE budget (`UpstreamQuotaService`) was already on `next`; A1 calls no metered upstream. Not built: `POST /api/media/fill-licences` (`licence.txt`, needs A2's ingest of a licensed copy), Semantic Scholar's key (§6) |
 | A2 ingest by identifier | implemented on `m4-a2` (2026-12-12); verification below | `Acquiring` reuses A1's `Discovery`, `Identifier.parse` and proposed citekeys. `ChainFetching` uses the hot plugin generation, configured order followed by other registrations, one memo and the shared CORE lender. Fetched bytes go to W6's `Ingest.Queue`, whose worker stores the original, body and chunks. Existing originals are kept unless refetched; metadata-only sources retain the drop-in instructions; reference edges, assessment and a copy's licence are stored. REST `POST /api/acquire/ingest`, MCP `ingest_doi` (`body`, legal-only even if the legacy agent switch is on), generated CLI `ingest --body …`, typed refusals and Markdown are wired in production. ADR 0038's per-fetcher miss logging is shared by every caller. `SourceServiceContract` runs licence recording on both twins; `AcquiringSuite` and `ChainFetchingSuite` cover the domain and adapter. `IdentifierIngestReplaySuite` uses first-party plugins, scripted HTTP, Postgres under an ICU collation, W6's worker and master's unchanged `ingest.txt`; §5 names the compared fields and differences. The media licence fill still needs M7's assets service, not another fetch operation. |
-| A3 collections | partly landed (the stack under #428) | the collection kind in the SPI and testkit; `plugins/calibre` (calibredb through granted roots and bounded tools; `CalibreKitSuite`); its settings in the settings contract. Not on `next`: `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`, archive.org's collection, `oracle/acquisition/collections.txt` |
+| A3 collections | prerequisites landed under #428; server/plugin implementation in `m4-a3`, CLI provider incomplete | guarded Calibre previews and archive.org collections; collection metadata, imports, links, original push/replace, update, batch preview/apply, explicit fields, audit, gaps and sync; `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`; unchanged `collections.txt` replay on Postgres. The CLI renders the descriptors but does not yet host a local provider; see §7. |
 | A4 the acquire worklist and candidates | implementation gaps closed on `m4-a4` (2026-12-13); shared wire limitation remains: §6 | acquire mutations, legal manual/scheduled rechecks and restart resumption; candidate sweeps, marks and watches; full research state and acquisition history on all three surfaces. Postgres/InMemory twins share contracts and total ordering. All 35 replayable acquire blocks pass unchanged; three goal writes are synthetic master prerequisites. All 454 restored-copy reads match except the recorded `Problem.data` omission; strict comparison still fails. §6 records evidence and required checks. |
 
 
@@ -340,3 +340,73 @@ The completion updates `ListenerSuite`'s inline About expectation only by adding
 `upstreams`, and explicitly checks that the unchanged frozen M2 excerpt lacks the two inspection schema
 definitions while next supplies them. The 35-block acquire replay checks their response fields; no frozen
 answer was edited or re-recorded.
+
+## 7. A3: collection server and plugin portion (2026-12-12)
+
+This lane is incomplete: the CLI-side provider in `../design/plugins.md` §5 is not implemented. The existing CLI
+architecture depends on wire, storage and configuration parts, without the guarded plugin host. The task limits
+enforcement edits to those explicitly listed, and lists no CLI edge. The lane asked the owner directly to permit
+CLI dependencies on `util-plugins-infra` and `util-plugins-config`, with `plugins-calibre` available at runtime.
+No enforcement file has been changed. Server-side collection operations and their descriptor-based CLI rendering
+are implemented independently of that decision.
+
+SPI generation 13 adds file names, advertised formats and byte sizes, explicit lending-only access, guarded
+metadata previews and batch updates. `Text.bytes` copies immutable input in the existing reviewed in-memory SPI value facility;
+no new trust annotation or host authority is introduced. Generation 12's signature record is unchanged.
+Calibre's previews use its conservative metadata rules and never write. Author cleanup preserves the given name
+Ed, removes editorial roles and life dates, and retains suffixes. Trimmed equal titles and case-insensitive equal
+DOIs produce no write. Batch preview and apply read the library once, keep missing-entry results and write only
+changed metadata. Applying while busy refuses without SQLite write fallback; the host refuses a read-only batch
+before starting a process. Its fixture-library suite covers
+machine reads, SQLite fallback, write-back, busy and read-only refusals, path confinement and withheld tools.
+No test discovers or opens a personal Calibre library.
+
+archive.org registers a read-only collection beside its fetcher under the manifest's `source-collections` grant.
+Search enriches the ordered results with item metadata, retaining the search stub if metadata is unavailable,
+as master did. Detail URLs resolve to opaque item ids. Original reads resolve the item again, refuse lending-only
+items before download and use the granted HTTP handle. Creators, dates, descriptions and file details are parsed
+through the SPI's JSON value facility; the existing fetcher remains covered by its replay suite.
+
+Collection orchestration calls the existing source service, originals store and W6 ingest queue, with a guarded
+adapter borrowing the current plugin generation for each operation. Pending and linked sources have one total
+citekey order. Re-imports preserve findings, notes and a nonblank written summary; a blank summary can be filled.
+Implicit Calibre citekey collisions refuse; explicit re-linking is reported. Generated volume citekeys retain
+decimal or Roman volume suffixes. Sync previews write nothing; apply pushes only available originals. Batch
+updates skip shared entries, and the audit judges a shared entry against its best matching source. CLI-side
+metadata export and pushed-id acknowledgement work without a server-side Calibre registration.
+
+The source service's ISBN read uses the existing `source_identifiers` table, ordered by value with `COLLATE "C"`;
+the InMemory twin uses the same binary order. ISBNs stay attached to the source uid across renames and aliases,
+survive metadata updates, and are removed with the source. Calibre pushes, updates and metadata exports use that
+read. No migration is introduced. The source and collection contracts use an ICU English test database, so their
+punctuation-sensitive order cases exercise a different default collation from the required binary order.
+
+`CollectionsReplaySuite` copies `oracle/acquisition/collections.txt` byte-for-byte from `origin/master` and
+exercises all 24 recorded blocks over HTTP against a scratch Postgres database on port 55473. Source fixtures
+come from the frozen gap records. Calibre uses a temporary fixture root and a scripted process launcher;
+archive.org uses in-process canned HTTP. The server binds port 0. The archive original has master's exact fixture
+bytes and recorded SHA-256, enters the normal queue and is processed by a stub converter. The replay compares
+successful JSON and MCP Markdown, and separately checks typed refusal outcomes and the absence of lending
+downloads. It projects only the intended differences in `../migration.md` §6: opaque formats, the private-path-free
+Calibre description and explicit capabilities, typed errors, descriptor tool names and the existing spool-path
+and job-progress differences. No oracle or frozen REST/MCP contract answer is re-recorded. The plugin-listing
+fixture also stays frozen; its comparison projects only the SPI generation fields to the current generation.
+The MCP tool-list expectation adds the 18 descriptors explicitly, and the first-party boot assertion adds the
+archive collection.
+
+Validation on 2026-12-12: root `Test/compile` passed. Actual `testOnly *` runs passed for `plugin-api`,
+`plugin-testkit`, `upstreams-archiveorg`, `plugins-calibre`, `plugins-fetchers`, `util-plugins-model`,
+`util-plugins-infra`, `library-model`, `library-infra`, `library-wire`, `library-wire-js`, `library-surface`,
+`cli`, `server` and `architecture`. The run completed 1,484 tests with no failures and one existing opt-in
+ignore (`server.RealConverterDbSuite`). The server completed 645 tests, the CLI 25 and architecture seven.
+All database contracts ran against scratch databases on port 55473; they were not skipped.
+
+Focused proofs in that run: `CalibreSuite` seven, `CalibreCollectionSuite` five, `CalibreKitSuite` nine;
+`CalibreAuditSuite` six; `ArchiveOrgCollectionSuite` four; `CollectionsContract` eight on each twin;
+`SourceServiceContract` 45 InMemory and 46 Postgres cases; `CollectionsReplaySuite` one scenario covering all
+24 blocks; `CollectionWireSuite` two on each platform; all 13 SPI tests and the SPI surface check.
+The standalone format check passed, including its rejecting canary. The import-conventions audit passed on all
+54 touched Scala files. No enforcement file changed. Generation 13 is a deliberate new SPI signature record;
+generation 12 and every frozen REST/MCP contract answer are unchanged. The copied collection oracle matches
+`origin/master` byte-for-byte. `git diff --check` reports only its four inherited whitespace lines (one blank
+line and three Markdown line breaks); the diff excluding that frozen file is clean.

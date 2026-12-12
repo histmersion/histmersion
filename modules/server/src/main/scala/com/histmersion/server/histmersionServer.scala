@@ -769,7 +769,8 @@ import scala.jdk.CollectionConverters.*
                               fetching = fetching,
                               acquirePolicy = acquirePolicy,
                               converterSupervisor = supervisor,
-                              ocrParallelism = ocr.converter.parallelism
+                              ocrParallelism = ocr.converter.parallelism,
+                              collectionCallBudget = pluginHost.callSeconds.period
                             )
                             Scope.supervisedWith(composition) {
                               composition

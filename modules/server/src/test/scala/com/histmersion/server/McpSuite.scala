@@ -139,7 +139,25 @@ final class McpSuite extends FunSuite:
         "assess",
         "retractions",
         "update_retractions",
-        "ingest_doi"
+        "ingest_doi",
+        "collection_list",
+        "collection_info",
+        "collection_search",
+        "collection_import",
+        "collection_link",
+        "collection_push",
+        "collection_update",
+        "collection_set",
+        "collection_gaps",
+        "collection_sync",
+        "calibre_gaps",
+        "calibre_meta",
+        "calibre_pushed",
+        "archive_search",
+        "archive_info",
+        "archive_import",
+        "collection_audit",
+        "collection_update_all"
       )
     )
 

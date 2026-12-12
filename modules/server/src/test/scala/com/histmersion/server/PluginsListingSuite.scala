@@ -51,6 +51,14 @@ final class PluginsListingSuite extends FunSuite:
     try parsed(source.mkString)
     finally source.close()
 
+  private def currentSpi(json: Json): Json = json match
+    case Json.Obj(fields) =>
+      Json.obj(fields.fields.map { (key, value) =>
+        key -> (if key == "spiVersion" then parsed(Plugin.Spi.current.plain.toString) else currentSpi(value))
+      }*)
+    case Json.Arr(values)                                     => Json.Arr(values.map(currentSpi))
+    case Json.Null | Json.Bool(_) | Json.Num(_) | Json.Str(_) => json
+
   test("plugins.json lists catalogue, gazetteer and refiner kinds through the real HTTP composition"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(
@@ -78,7 +86,7 @@ final class PluginsListingSuite extends FunSuite:
     }
     assertEquals(
       writeToString(found)(using JsonCodec.jsonValueCodec),
-      writeToString(fixture)(using JsonCodec.jsonValueCodec)
+      writeToString(currentSpi(fixture))(using JsonCodec.jsonValueCodec)
     )
 
   test("the plugins MCP tool executes the listing and includes all three contribution kinds"):

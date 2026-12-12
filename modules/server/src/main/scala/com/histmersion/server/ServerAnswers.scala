@@ -19,6 +19,7 @@ import domain.library.acquisition.{
   Worklist
 }
 import domain.library.citations.Edge
+import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
 import domain.library.notes.SourceNote
@@ -73,6 +74,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("GoalRequired"),
         WireProblem.Text("goal is required")
       )
+    case collection: Collection.Problem      => CollectionWording.problem(collection)
     case owner: Personal.Problem             => ServerAnswers.owner(owner)
     case target: Target.Problem              => ServerAnswers.target(target)
     case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)

@@ -69,7 +69,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
     )
     assertEquals(set.catalogues.map(_.id).toSet, Set(Registry.Id("gvp"), Registry.Id("noaa"), Registry.Id("wikidata")))
     assertEquals(set.refiners.map(_.id), Vector(Registry.Id("wikidata")))
-    assertEquals(set.collections, Vector.empty)
+    assertEquals(set.collections.map(_.id), Vector(Registry.Id("archive-org")))
     assertEquals(
       set.fetchers.map(_.id).toSet,
       Set(
