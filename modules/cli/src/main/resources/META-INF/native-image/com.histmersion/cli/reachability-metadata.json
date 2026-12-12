@@ -2768,6 +2768,17 @@
       ]
     },
     {
+      "type": "com.histmersion.api.kernel.problem.Error$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.api.kernel.problem.Problem$",
       "fields": [
         {
@@ -7042,6 +7053,22 @@
       ]
     },
     {
+      "type": "com.histmersion.cli.kernel.Transport$Answer$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.cli.kernel.Transport$Answer$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.config.settings.CliConfig$",
       "fields": [
         {
@@ -7481,6 +7508,17 @@
       "type": "org.ekrich.config.impl.AbstractConfigObject[]"
     },
     {
+      "type": "scala.Option[]"
+    },
+    {
+      "type": "scala.StringContext",
+      "fields": [
+        {
+          "name": "s$lzy1"
+        }
+      ]
+    },
+    {
       "type": "scala.collection.immutable.ArraySeq$",
       "fields": [
         {
@@ -7493,6 +7531,20 @@
       "fields": [
         {
           "name": "_tailUpdater$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.NumericRange",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "isEmpty$lzy1"
+        },
+        {
+          "name": "length$lzy1"
         }
       ]
     },
@@ -7531,6 +7583,20 @@
       "fields": [
         {
           "name": "sttp$client4$internal$httpclient$InputStreamBodyFromHttpClient$$inputStreamBodyFromResponseAs$lzy1"
+        },
+        {
+          "name": "bodyFromResponseAs$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.Header$",
+      "fields": [
+        {
+          "name": "GMT$lzy1"
+        },
+        {
+          "name": "Rfc850DatetimeFormat$lzy1"
         }
       ]
     },
@@ -7544,6 +7610,9 @@
           "name": "toStringCache$lzy1"
         }
       ]
+    },
+    {
+      "type": "sttp.model.UriInterpolator$Token[]"
     },
     {
       "type": "sttp.tapir.Codec$",
@@ -7993,6 +8062,17 @@
     {
       "module": "java.base",
       "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
+    },
+    {
+      "glob": "META-INF/services/java.net.spi.InetAddressResolverProvider"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/uprops.icu"
+    },
+    {
+      "module": "java.base",
+      "glob": "sun/net/idn/uidna.spp"
     }
   ]
 }

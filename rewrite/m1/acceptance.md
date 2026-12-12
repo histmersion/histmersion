@@ -1,5 +1,7 @@
 # M1 acceptance (2026-12-04, lane 1; audited against `next` on 2026-12-12)
 
+The current product pin is GraalVM CE 25.6 / JDK 25.0.5.1; earlier native runs below retain their measured versions.
+
 The M1 row of `../roadmap.md`, item by item: the evidence that it holds on `next`, what is in flight, and what is
 missing and why. "CI" is the `next` workflow, as in `../m0/acceptance.md`.
 

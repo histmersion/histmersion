@@ -1,5 +1,7 @@
 # Spike: Scala safety checks beyond capture checking
 
+The current product pin is GraalVM CE 25.6 / JDK 25.0.5.1; the versions below record the original experiment.
+
 Run on 2026-12-06 in `spike-safety`, based on `3fe622755d9d10824f59dc010167de7baff281df`.
 All experiments are outside the product build in [`spikes/safety/`](../../spikes/safety/README.md).
 No product source, enforcement rule, decision, compiler pin or Git state was changed.

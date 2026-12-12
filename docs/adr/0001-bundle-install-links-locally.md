@@ -50,8 +50,8 @@ minutes; not every machine has them. An install must never leave the user withou
   checked against the release's own checksum. GraalVM CE is GPLv2 with the Classpath Exception. `toolchain preflight`
   checks everything but GraalVM before an installer downloads its ~340 MB.
 - **Finding a GraalVM home** tries, best first: the explicit one, the provisioned one, `GRAALVM_HOME`/`JAVA_HOME`, then
-  sdkman's candidates. sdkman names a GraalVM CE build by its release (`25.5.5.0+3-graalce`), while the pins' URLs use
-  its tag (`graal-25.5.5.0.3`), so each candidate is matched by its `release` file.
+  sdkman's candidates. sdkman names a GraalVM CE build by its release (`25.6.5.1-graalce`), while the pins' URLs use
+  its tag (`graal-25.6.5.1`), so each candidate is matched by its `release` file.
 - **Memory** is the total on macOS, which has no trustworthy "available" figure, and `MemAvailable` on Linux.
 - **The installers stop a running instance first**, because it holds the database cluster open. The previous install
   is moved aside and kept until the build step, so its binary can be reused.

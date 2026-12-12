@@ -9,7 +9,7 @@ Sources: `scripts/bundle/`, `scripts/ci/`, `scripts/dev/`, `justfile`, `.github/
 - [ ] both binaries (server, CLI) are GraalVM native images built by the project's own `nativeImage` task over the
       `Runtime` class path (ADR 0035); one `reachability-metadata.json` per module, regenerated with the tracing agent on
       the pinned JDK; no legacy split metadata files
-- [ ] the JDK pin: GraalVM CE 25.5 (`.sdkmanrc`, `scripts/bundle/graalvm-pins.txt` with URLs and SHA-256); 25.6 planned (#120)
+- [ ] the JDK pin: GraalVM CE 25.6 (`.sdkmanrc`, `scripts/bundle/graalvm-pins.txt` with URLs and SHA-256); full native validation (#120)
 - [ ] Sloth rewrites pre-3.8 Scala lazy vals before native-image, verified by `SlothVerify.java` (ADR 0004)
 - [ ] `--self-check` (time zones from the JDK's tzdb, resources)
 - [ ] netty: unpooled allocator, pure-Java NIO transport; config loaded eagerly on the main thread

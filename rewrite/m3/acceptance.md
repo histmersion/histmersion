@@ -1,5 +1,7 @@
 # M3 acceptance (started 2026-12-05, lane 1)
 
+The current product pin is GraalVM CE 25.6 / JDK 25.0.5.1; earlier native runs below retain their measured versions.
+
 The port of #337 and #347 onto current `next` retains the proved filter and catalogue
 scope already landed, and adds their production bridge, histogram bins, name lookup,
 search/findings/facet/aggregate operations and the dedicated query role with query/schema

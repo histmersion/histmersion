@@ -13,5 +13,5 @@ Run on 2026-12-04, macOS ARM64.
 
 ## Decision for the plan
 
-No blocker: `next` can start on 25.6 (pins file, `.sdkmanrc` `java=25.6.5.1+2-graalce` if sdkman publishes it under
-that name, CI). The pin move is lane A's (the build skeleton), with #120's checklist.
+No blocker: `next` can start on 25.6 (pins file, `.sdkmanrc` `java=25.6.5.1-graalce`, verified in SDKMAN's
+DarwinARM64 listing on 2026-12-12, CI). The pin move is lane A's (the build skeleton), with #120's checklist.

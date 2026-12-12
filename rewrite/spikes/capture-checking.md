@@ -1,5 +1,7 @@
 # Spike: capture checking on stable Scala 3.10 (M0, `design/capabilities.md` §5)
 
+The current product pin is GraalVM CE 25.6 / JDK 25.0.5.1; the versions below record the original experiment.
+
 Run on 2026-12-04, macOS ARM64, GraalVM CE 25.5.5 (JDK 25.0.5). Sources: branch `m0-spikes`,
 `spikes/capture-checking/` (`caps/` the capabilities, `canaries/` one misuse per file, `libs/` the libraries' macro
 output, `web/` Laminar on Scala.js, `hello/` the native image, `run-canaries.sh`, `libs.sh`).
