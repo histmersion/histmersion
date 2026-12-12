@@ -1,13 +1,16 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
-import com.histmersion.util.http.{Http as Outbound, Response, Status, Url}
-import com.histmersion.util.plugins.guard.{Guarded, HostDownload, PluginLog}
-import com.histmersion.util.storage.Content
-import com.histmersion.util.plugins.guard.probe.ChainProbe
+import plugin.api.{Log, Plugin, Registry, SourceFetcher}
+import util.http.{Http as Outbound, Response, Status, Url}
+import util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import util.plugins.guard.probe.ChainProbe
+import util.storage.Content
+
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class FetchChainSuite extends FunSuite:
   private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
@@ -69,6 +72,48 @@ final class FetchChainSuite extends FunSuite:
       )
     )
     assertEquals(foundBy(outcome), Some(Registry.Id("open")))
+
+  test("every non-copy answer is logged once with its fetcher and reason; a refusal is never retried"):
+    val calls = AtomicReference(0)
+    val logs = AtomicReference(Vector.empty[PluginLog.Text])
+    val sink = new PluginLog.Sink:
+      def written(level: PluginLog.Level, text: PluginLog.Text): Unit =
+        val _ = logs.updateAndGet(_ :+ text)
+    val refusal = new SourceFetcher:
+      def access: SourceFetcher.Access = SourceFetcher.Access.Open
+      def fetch(work: SourceFetcher.Work, context: SourceFetcher.Context): SourceFetcher.Fetched =
+        val _ = calls.updateAndGet(_ + 1)
+        ChainProbe.refusing
+    val chain = FetchChain(
+      Guarded(Duration.ofSeconds(5L), clock, ProviderCalled.Journal.none),
+      sink,
+      HostDownload(
+        Outbound.scripted(_ => Right(Response(Status(404), Vector.empty, Content.utf8("")))),
+        CopyLimit(1048576L)
+      )
+    )
+    val outcome = chain.fetch(
+      FetchOrder(
+        Vector(
+          step(Registry.Id("miss"), ChainProbe.open(ChainProbe.missing)),
+          step(Registry.Id("refuse"), refusal),
+          step(Registry.Id("found"), ChainProbe.open(SourceFetcher.Fetched.Found(ChainProbe.pdf)))
+        ),
+        Vector.empty
+      ),
+      work,
+      FetchOrder.Path.LegalOnly,
+      FetchOrder.Unauthorised.Withheld
+    )
+    assertEquals(foundBy(outcome), Some(Registry.Id("found")))
+    assertEquals(calls.get(), 1)
+    assertEquals(
+      logs.get(),
+      Vector(
+        Log.Line("zq-chain: acquire: miss: no copy — the upstream holds no copy"),
+        Log.Line("zq-chain: acquire: refuse: no copy — a challenge page")
+      ).map(PluginLog.Text.lift.carried(_))
+    )
 
   test("a fallback runs through the guard; a thrown failure does not stop the next fetcher"):
     val fallback = new SourceFetcher.Fallback:
@@ -139,7 +184,7 @@ final class FetchChainSuite extends FunSuite:
         FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.Broken(Plugin.Failure.Breakage.Garbled))
       )
     )
-    assertEquals(levels, Vector(PluginLog.Level.Info))
+    assertEquals(levels, Vector(PluginLog.Level.Info, PluginLog.Level.Info))
 
   test("an unauthorised fetcher is withheld on the legal path, and unless allowed; asked, with a warning, otherwise"):
     val unauthorised =
@@ -157,7 +202,7 @@ final class FetchChainSuite extends FunSuite:
         ),
         (path, allowance).toString
       )
-      assertEquals(levels, Vector.empty)
+      assertEquals(levels, Vector(PluginLog.Level.Info))
     }
     val (asked, levels) = run(unauthorised, FetchOrder.Path.AnyAllowed, FetchOrder.Unauthorised.Allowed)
     assertEquals(foundBy(asked), Some(Registry.Id("shadow")))

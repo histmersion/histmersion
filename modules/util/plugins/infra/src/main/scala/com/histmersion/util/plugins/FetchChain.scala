@@ -27,7 +27,11 @@ final class FetchChain(
       rest match
         case Nil           => FetchOutcome.Missing(answers)
         case step :: later =>
-          def noted(said: FetchOutcome.Said) = answers :+ FetchOutcome.Answer(step.id, said)
+          def noted(said: FetchOutcome.Said) =
+            PluginLog(step.plugin, sink).info(
+              Log.Line.of(s"acquire: ${step.id.plain}: no copy — ${FetchChain.reason(said).plain}")
+            )
+            answers :+ FetchOutcome.Answer(step.id, said)
           guarded.access(step) match
             case Left(problems) => next(later, noted(FetchOutcome.Said.Failed(problems)))
             case Right(access)  =>
@@ -54,3 +58,18 @@ final class FetchChain(
                         noted(FetchOutcome.Said.Missed(SourceFetcher.Absence.NotHeld, Plugin.Failure.NotFound))
                       )
     next(order.steps.toList, Vector.empty)
+
+object FetchChain:
+  private def reason(said: FetchOutcome.Said): Log.Line = said match
+    case FetchOutcome.Said.Missed(_, failure)  => failed(failure)
+    case FetchOutcome.Said.Refused(_, failure) => failed(failure)
+    case FetchOutcome.Said.Withheld(_)         => Log.Line("not asked: the settings mark it unauthorised")
+    case FetchOutcome.Said.Failed(_)           => Log.Line("the plugin's guarded call failed")
+
+  private def failed(failure: Plugin.Failure): Log.Line = failure match
+    case Plugin.Failure.Unreachable       => Log.Line("the upstream could not be reached")
+    case Plugin.Failure.RateLimited(_, _) => Log.Line("the upstream asked to slow down")
+    case Plugin.Failure.Refused(reason)   => Log.Line.of(reason.plain)
+    case Plugin.Failure.NotFound          => Log.Line("the upstream holds no copy")
+    case Plugin.Failure.Invalid(field)    => Log.Line.of(s"${field.plain} is required")
+    case Plugin.Failure.Broken(kind)      => Log.Line.of(s"the plugin could not do its work: ${kind.toString}")
