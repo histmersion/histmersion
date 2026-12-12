@@ -6,6 +6,7 @@ import com.histmersion.api.personal.{
   Note as WireNote,
   ReadMark as WireReadMark,
   ReadOpened as WireReadOpened,
+  Seen as WireSeen,
   Target as WireTarget,
   UnreadPage as WireUnreadPage
 }
@@ -25,10 +26,21 @@ final class MarksControllers(
     bookmarks: BookmarkService,
     notes: NoteService,
     reading: ReadingService,
+    seen: SeenService,
     listLimit: Live[Paging.Size],
     noteLength: Live[Note.Length]
 ):
   import MarksControllers.*
+
+  def markSeen(board: WireSeen.Board, mark: WireSeen.Mark)(using
+      granted: Granted.PersonalWrite
+  ): Either[Problems, WireSeen.Counters] =
+    for
+      _ <- Personal.Owner.of(granted.principal)
+      window <- Seen.Window.of(Seen.Board.lift.carried(board))
+      _ <- seen.mark(window.board, mark.at.map(Personal.Time.lift.carried(_)))
+      marks <- seen.marks()
+    yield WireSeen.Counters(Seen.marked(marks).map(counter))
 
   def reading(
       kind: Option[WireTarget.Kind],
@@ -184,6 +196,12 @@ final class MarksControllers(
 
 object MarksControllers:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private def counter(marked: Seen.Marked): WireSeen.Counter =
+    WireSeen.Counter(
+      key = WireSeen.Board.lift.carried(marked.window.board),
+      seen = marked.seen.map(WireSeen.At.lift.carried(_))
+    )
 
   def shape(kind: WireTarget.Kind): Target.Shape = kind match
     case WireTarget.Kind.Source  => Target.Shape.Item(Reference.Kind.Source)

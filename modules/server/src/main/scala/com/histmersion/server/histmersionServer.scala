@@ -95,7 +95,9 @@ import domain.personal.{
   PostgresBookmarkRepository,
   PostgresNoteRepository,
   PostgresReadMarkRepository,
-  ReadingService
+  PostgresSeenRepository,
+  ReadingService,
+  SeenService
 }
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
@@ -709,6 +711,11 @@ import scala.jdk.CollectionConverters.*
                                   referables = owners.referables,
                                   readables = owners.readables
                                 )
+                              ),
+                              seen = SeenService(
+                                transactor = opened.transactor,
+                                repository = PostgresSeenRepository(),
+                                clock = clock
                               ),
                               periods =
                                 PeriodService(transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),

@@ -62,7 +62,18 @@ import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
 import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
-import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
+import domain.personal.{
+  Bookmark,
+  BookmarkService,
+  Note,
+  NoteService,
+  Personal,
+  ReadingService,
+  ReadMark,
+  Seen,
+  SeenService,
+  Target
+}
 import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
 import kernel.Secret
@@ -457,6 +468,10 @@ final case class TestComposition(
           referables = owners.referables,
           readables = owners.readables
         )
+      ),
+      seen = SeenService.InMemory(
+        state = AtomicReference(Map.empty[Seen.Board, Personal.Time]),
+        clock = TestComposition.clock
       ),
       periods = periods,
       periodsSources = periodsSources,
