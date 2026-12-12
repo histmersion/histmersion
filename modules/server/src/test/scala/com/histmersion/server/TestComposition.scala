@@ -410,7 +410,8 @@ final case class TestComposition(
       candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
       research = ResearchConfig(
         coverageSources = Search.Selection.Most(1000),
-        coverageReasonChars = Article.Rationale.Chars(500)
+        coverageReasonChars = Article.Rationale.Chars(500),
+        articleVersions = Article.Version.Most(20)
       ),
       ids = Ids(TestComposition.clock, Random(31)),
       origin = TestComposition.origin

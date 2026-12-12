@@ -224,6 +224,7 @@ The settings of backups and portable bundles are listed with them, in
 | `limits.asset-bytes` | `HISTMERSION_ASSET_BYTES` | `16777216` | largest single stored figure (16 MB) |
 | `limits.coverage-sources` | `HISTMERSION_COVERAGE_SOURCES` | `1000` | the most sources of an article's filter its coverage reads (citekey order) to list under the generated Not used; the counts stay exact |
 | `limits.coverage-reason-chars` | `HISTMERSION_COVERAGE_REASON_CHARS` | `500` | the longest reason an article may give for leaving one source of its filter out; a longer one refuses the write |
+| `limits.article-versions` | `HISTMERSION_ARTICLE_VERSIONS` | `20` | the most saved versions an article's history (`article_versions`) lists, newest first |
 | `ui.base-map-source` | `HISTMERSION_UI_BASE_MAP_SOURCE` | `auto` | which base maps the web page offers ([Working offline](../how-to/offline.md)): `local` — only the maps drawn from this server's own download, and the page asks no other host for anything; `online` — also the online maps below (`ui.tiles`, its Muted and Dark variants), the online Standard first; `auto` — `local` once the download can draw Readable or Physical whole, else `online`. `/api/config` answers it resolved |
 | `ui.tiles` | `HISTMERSION_TILES` | OSM tile URL | the online Standard map's tiles (and its Dark variant's); offered only when `ui.base-map-source` is online — the local maps need no tile server at all |
 | `ui.tiles-max-zoom` | — | `12` | |

@@ -66,6 +66,16 @@ formatting error in the article as patched. The answer is the article's full vie
 patches the article it was renamed to. An unknown key is refused; the MCP tool takes the patch
 as its `body` argument.
 
+On `next`, `GET /api/articles/{slug}/versions` (MCP `article_versions`, CLI `article versions
+<slug>`) requires `research.read` and lists the text an article's writes replaced, newest first
+(the time it was archived, then the later id), at most `limits.article-versions` (20): each
+version's `id`, `slug`, the first 200 characters of its `summary`, `updatedAt` (when the replaced
+text was saved), `createdAt` (when it was archived) and `wordCount`. Creating an article saves no
+version; a patch of critique reasons alone saves none. `GET /api/articles/{slug}/versions/{versionId}`
+(MCP `article_version`, CLI `article version <slug> <versionId>`) answers one version whole, its
+body included. An old slug reads the article it was renamed to; an unknown article is 404
+(`article`, `Missing`), an unknown version of a known article 404 (`article`, `Unversioned`).
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

@@ -16,6 +16,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.db.instance-lock-server",
     "histmersion.data.credits",
     "histmersion.limits.coverage-reason-chars",
+    "histmersion.limits.article-versions",
     "histmersion.limits.graph.depth",
     "histmersion.limits.graph.max-depth",
     "histmersion.personal.list-limit",

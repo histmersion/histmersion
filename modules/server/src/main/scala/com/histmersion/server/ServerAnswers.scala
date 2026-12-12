@@ -411,6 +411,12 @@ object ServerAnswers:
             s"[[${other.shown}]] — a reason is for a recorded disagreement (add the edge first)"
         )
       )
+    case Article.Problem.Unversioned(slug, id) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Unversioned"),
+        text(s"no version id '${id.shown}' of article '${slug.shown}'")
+      )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
     case Coverage.Problem.Unrecorded(_) =>

@@ -180,6 +180,50 @@ object Article:
     private def word[E](value: E)(using codec: JsonValueCodec[E]): String =
       writeToString(value).stripPrefix("\"").stripSuffix("\"")
 
+  final case class Version(
+      id: Version.Id,
+      slug: Slug,
+      summary: Option[Summary],
+      updatedAt: At,
+      createdAt: At,
+      wordCount: Version.WordCount
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Version:
+    type Id = Id.T
+    object Id extends Newtype[Long, Pure]
+
+    type WordCount = WordCount.T
+    object WordCount extends Newtype[Int, Pure]
+
+    final case class Full(id: Id, slug: Slug, body: Body, summary: Option[Summary], updatedAt: At, createdAt: At)
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    def markdown(asked: Slug, listed: Vector[Version]): Markdown =
+      if listed.isEmpty then Markdown.lines(Vector(s"_No versions recorded for **${asked.shown}**._"))
+      else
+        val items = listed.map { version =>
+          val summary = version.summary.fold("")(found => s" — ${previewed(found.shown, 120)}")
+          s"- **${version.id.shown}** · ${version.updatedAt.shown} · ${words(version.wordCount)}$summary"
+        }
+        Markdown.lines(Vector(s"### ${listed.size.toString} version(s) of ${asked.shown}", "") ++ items)
+
+    def markdown(full: Full): Markdown =
+      val summary = full.summary.fold("")(found => s"\n\n_${previewed(found.shown, 200)}_")
+      Markdown.lines(
+        Vector(
+          s"### Version ${full.id.shown} of ${full.slug.shown}\n\n" +
+            s"_saved ${full.updatedAt.shown}, archived ${full.createdAt.shown}_$summary\n\n---\n\n${full.body.shown}"
+        )
+      )
+
+    private def words(count: WordCount): String = if count == WordCount(1) then "1 word" else s"${count.shown} words"
+
+    private def previewed(text: String, most: Int): String =
+      text.substring(0, text.offsetByCodePoints(0, most.min(text.codePointCount(0, text.length))))
+
   export Asked.{Patch, Put}
 
   object Asked:

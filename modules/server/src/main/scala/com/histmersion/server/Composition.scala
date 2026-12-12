@@ -69,6 +69,7 @@ import domain.research.articles.{
   FormattingService,
   PatchControllers,
   PutControllers,
+  VersionsControllers,
   WritingService
 }
 import server.views.{ArticleFormatWording, ResolveControllers, ResolveHandlers}
@@ -330,6 +331,7 @@ final class Composition(
   lazy val putControllers: PutControllers =
     PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage)
   lazy val patchControllers: PatchControllers = PatchControllers(articlesControllers, articleWriting, putControllers)
+  lazy val versionsControllers: VersionsControllers = VersionsControllers(articles, research.articleVersions)
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]

@@ -41,11 +41,18 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object PatchArticle
       extends ArticleOperations[(Slug, Article.Patch, Article.Strict), Article.Shown]
       with Requires[Permission.ResearchWrite]
+  case object ArticleVersions
+      extends ArticleOperations[Slug, Vector[Article.Version]]
+      with Requires[Permission.ResearchRead]
+  case object ArticleVersion
+      extends ArticleOperations[(Slug, Article.Version.Id), Article.Version.Full]
+      with Requires[Permission.ResearchRead]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
     case PutArticle   => Vector(Command.Word("article"), Command.Word("put"))
     case PatchArticle => Vector(Command.Word("article"), Command.Word("patch"))
-    case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat => Command.Word.of(operation(declared).id)
+    case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat | ArticleVersions | ArticleVersion =>
+      Command.Word.of(operation(declared).id)
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Slugs            => Markdown.lines(answer.map(_.shown))
@@ -55,6 +62,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case FixArticleFormat => FormatMarkdown.report(answer)
     case PutArticle       => Article.Shown.markdown(answer)
     case PatchArticle     => Article.Shown.markdown(answer)
+    case ArticleVersions  => Article.Version.markdown(asked, answer)
+    case ArticleVersion   => Article.Version.markdown(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -68,7 +77,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val fixed: Catalogue.Declared[ArticleOperations, ?, ?] = declare(FixArticleFormat)
     val put: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PutArticle)
     val patch: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PatchArticle)
-    Vector(slugs, citing, put, patch, coverage, lint, fixed)
+    val versions: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleVersions)
+    val version: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleVersion)
+    Vector(slugs, citing, put, patch, coverage, versions, version, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
     case CoverageOf =>
@@ -115,6 +126,25 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "patched article refuses the write. An unknown key is refused, naming it."
         )
       )
+    case ArticleVersions =>
+      Some(
+        Operation.Guidance(
+          "List the edit history of one article (newest first, at most limits.article-versions, 20 by default): " +
+            "version id, the " +
+            "time the replaced text was saved and archived, its word count and the first 200 characters of its " +
+            "summary. Use it to see how an article changed over time, or to find the version id of a body you want " +
+            "to recover with `article_version`. An old slug lists the article it was renamed to; an unknown " +
+            "article is not found, an article never rewritten has no versions."
+        )
+      )
+    case ArticleVersion =>
+      Some(
+        Operation.Guidance(
+          "Fetch the full body and summary of one historical version of an article, by the version id " +
+            "`article_versions` lists. Use it to read what the article said before a rewrite, or to recover text " +
+            "that a bad patch overwrote. An unknown article and an unknown version are told apart."
+        )
+      )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
 
   private def listed: KindlingsJsonValueCodec[Vector[Slug]] = summon[KindlingsJsonValueCodec[Vector[Slug]]]
@@ -122,6 +152,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   private def backlinksListed: KindlingsJsonValueCodec[Vector[Backlink]] =
     summon[KindlingsJsonValueCodec[Vector[Backlink]]]
   private def backlinksShape: KindlingsSchema[Vector[Backlink]] = summon[KindlingsSchema[Vector[Backlink]]]
+  private def versionsListed: KindlingsJsonValueCodec[Vector[Article.Version]] =
+    summon[KindlingsJsonValueCodec[Vector[Article.Version]]]
+  private def versionsShape: KindlingsSchema[Vector[Article.Version]] = summon[KindlingsSchema[Vector[Article.Version]]]
 
   def operation[I, O](declared: ArticleOperations[I, O]): Operation[I, O] = declared match
     case Slugs =>
@@ -208,6 +241,35 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             Input.query(query[Article.Strict]("strict").default(Article.Strict(literal = false)))
           ),
           Output.body(Operation.json[Article.Shown])
+        )
+      )
+    case ArticleVersions =>
+      Operation(
+        id = Operation.Id("article_versions"),
+        summary = Operation.Summary("the newest saved versions of an article, newest first"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input
+            .capture(path[Slug]("slug").description("The article's slug"))
+            .at("api", "articles")
+            .followedBy("versions"),
+          Output.body(Operation.json[Vector[Article.Version]](using versionsListed, versionsShape))
+        )
+      )
+    case ArticleVersion =>
+      Operation(
+        id = Operation.Id("article_version"),
+        summary = Operation.Summary("one saved version of an article, its whole body"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input.pair(
+            Input
+              .capture(path[Slug]("slug").description("The article's slug"))
+              .at("api", "articles")
+              .followedBy("versions"),
+            Input.capture(path[Article.Version.Id]("versionId").description("The version id from article_versions"))
+          ),
+          Output.body(Operation.json[Article.Version.Full])
         )
       )
     case FixArticleFormat =>
