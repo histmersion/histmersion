@@ -714,7 +714,8 @@ object EventService:
               event = event,
               lat = point.lat,
               lon = point.lon,
-              anchor = Event.Geo.Anchor.lifted(if event.geometry.isDefined then "event" else "place"),
+              anchor =
+                if event.geometry.isDefined then Event.Geo.Anchor.OwnGeometry else Event.Geo.Anchor.PlaceGeometry,
               placeLabel = event.placeId.flatMap(p => catalogue.places.get(p).map(_.label)),
               outline = projected.get(event.id),
               size = EventLeads.size(

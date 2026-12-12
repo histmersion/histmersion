@@ -7,7 +7,7 @@ final case class EventGeoRow(
     id: Event.Id,
     lat: Double,
     lon: Double,
-    src: String,
+    ownGeometry: Boolean,
     placeLabel: Option[String],
     hasArea: Boolean,
     vei: Option[Int],
@@ -16,7 +16,7 @@ final case class EventGeoRow(
 
 object EventGeoRow:
   type Tuple = (
-      (Event.Id, Double, Double, String),
+      (Event.Id, Double, Double, Boolean),
       (Option[String], Boolean, Option[Int], Option[Double])
   )
 
@@ -25,7 +25,7 @@ object EventGeoRow:
       id = tuple._1._1,
       lat = tuple._1._2,
       lon = tuple._1._3,
-      src = tuple._1._4,
+      ownGeometry = tuple._1._4,
       placeLabel = tuple._2._1,
       hasArea = tuple._2._2,
       vei = tuple._2._3,

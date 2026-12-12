@@ -127,11 +127,15 @@ final class GeometryCodec extends Event.Geometry.Codec:
       val areas: Vector[Json] =
         if parsed.kind == Event.Geometry.Shape.Kind.Polygon then Vector(Json.fromValues(coordinates)) else coordinates
       def rounded(position: Json): Json = Json.fromValues(position.asArray.toVector.flatten.map { ordinate =>
-        val number =
-          ordinate.asNumber.flatMap(_.toBigDecimal).getOrElse(throw ArithmeticException("non-numeric coordinate"))
-        Json.fromBigDecimal(
-          BigDecimal(number.setScale(4, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString)
-        )
+        ordinate.asNumber
+          .flatMap(_.toBigDecimal)
+          .fold(ordinate)(number =>
+            Json.fromBigDecimal(
+              BigDecimal(
+                number.setScale(4, BigDecimal.RoundingMode.HALF_UP).bigDecimal.stripTrailingZeros.toPlainString
+              )
+            )
+          )
       })
       val simplified: Vector[Json] = indices.indices.toVector.map { areaIndex =>
         val source: Vector[Json] = areas(areaIndex).asArray.getOrElse(Vector.empty)

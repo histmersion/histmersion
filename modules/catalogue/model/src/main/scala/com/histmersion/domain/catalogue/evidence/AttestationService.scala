@@ -163,12 +163,11 @@ object AttestationService:
       transactor.write {
         for
           found <- repository.get(id)
-          _ <- found match
-            case Some(_) => Right(())
-            case None    => Left(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+          _ <- found.toRight(NonEmptyVector.one(Attestation.Problem.Missing(id)))
           _ <- repository.update(id, edit)
           after <- repository.get(id)
-        yield after.getOrElse(found.get)
+          patched <- after.toRight(NonEmptyVector.one(Attestation.Problem.Missing(id)))
+        yield patched
       }
 
     def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =

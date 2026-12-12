@@ -452,6 +452,8 @@ object Event:
     object Anchor extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Anchor = carry(raw)
       private[catalogue] def rawOf(value: Anchor): String = unwrap(value)
+      val OwnGeometry: Anchor = carry("event")
+      val PlaceGeometry: Anchor = carry("place")
 
     type Outline = Outline.T
     object Outline extends Newtype[String, Pure]:

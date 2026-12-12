@@ -44,7 +44,7 @@ final class PostgresEventRepository(
   private val fromEvents = sql"events e LEFT JOIN places ep ON ep.id = e.place_id"
 
   private val tierSql =
-    sql"CASE WHEN e.citekey IS NOT NULL OR EXISTS (SELECT 1 FROM attestations ta WHERE ta.target_type = 'event' AND ta.target_id = e.id) THEN ${Event.Tier.Attested} ELSE ${Event.Tier.Catalogue} END"
+    sql"CASE WHEN e.citekey IS NOT NULL OR EXISTS (SELECT 1 FROM attestations ta WHERE ta.target_type = ${Attestation.TargetType.Event.wire} AND ta.target_id = e.id) THEN ${Event.Tier.Attested} ELSE ${Event.Tier.Catalogue} END"
 
   private val catalogueOnly = sql"($tierSql) = ${Event.Tier.Catalogue}"
 
@@ -67,7 +67,7 @@ final class PostgresEventRepository(
     keys match
       case Some(found) =>
         val selected = List.newBuilder[Frag]
-        selected += sql"(e.citekey = ANY($found::text[]) OR EXISTS (SELECT 1 FROM attestations ea WHERE ea.target_type = 'event' AND ea.target_id = e.id AND ea.citekey = ANY($found::text[])))"
+        selected += sql"(e.citekey = ANY($found::text[]) OR EXISTS (SELECT 1 FROM attestations ea WHERE ea.target_type = ${Attestation.TargetType.Event.wire} AND ea.target_id = e.id AND ea.citekey = ANY($found::text[])))"
         selected ++= inPeriod
         val sel = selected.result().reduceLeft((a, b) => sql"($a AND $b)")
         if query.context == Event.Query.Context.On then
@@ -156,13 +156,13 @@ final class PostgresEventRepository(
       size = Event.Geo.Limit.rawOf(limit).max(1)
       tol = EventService.GeoTolerance.rawOf(tolerance)
       geoFrom = sql"""$fromEvents
-            CROSS JOIN LATERAL (SELECT coalesce(e.geom, ep.geom) AS g, CASE WHEN e.geom IS NOT NULL THEN 'event' ELSE 'place' END AS src) s
+            CROSS JOIN LATERAL (SELECT coalesce(e.geom, ep.geom) AS g, e.geom IS NOT NULL AS own) s
             CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(s.g) = 'POINT' THEN s.g ELSE ST_PointOnSurface(s.g) END AS pt) a"""
       tuples <- sql"SELECT $summaryCols FROM $geoFrom WHERE s.g IS NOT NULL AND $where ORDER BY $orderBy LIMIT $size"
         .query[EventRow.Tuple]
         .rows
       geoRows <-
-        sql"""SELECT e.id, ST_Y(a.pt), ST_X(a.pt), s.src, ep.label, GeometryType(s.g) IN ('POLYGON', 'MULTIPOLYGON'),
+        sql"""SELECT e.id, ST_Y(a.pt), ST_X(a.pt), s.own, ep.label, GeometryType(s.g) IN ('POLYGON', 'MULTIPOLYGON'),
                           (SELECT max(c.vei) FROM event_catalogue c WHERE c.event_id = e.id),
                           (SELECT max(c.magnitude) FROM event_catalogue c WHERE c.event_id = e.id)
                        FROM $geoFrom WHERE s.g IS NOT NULL AND $where ORDER BY $orderBy LIMIT $size"""
@@ -210,7 +210,7 @@ final class PostgresEventRepository(
           event = row.event,
           lat = Place.Lat.lifted(x.lat),
           lon = Place.Lon.lifted(x.lon),
-          anchor = Event.Geo.Anchor.lifted(x.src),
+          anchor = if x.ownGeometry then Event.Geo.Anchor.OwnGeometry else Event.Geo.Anchor.PlaceGeometry,
           placeLabel = x.placeLabel.map(Place.Label.lifted(_)),
           outline = outlines.get(row.id),
           size = EventLeads.size(x.vei, x.magnitude),
@@ -409,15 +409,15 @@ final class PostgresEventRepository(
   private def candidatesOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Candidate]] =
     for
       rows <-
-        sql"SELECT c.event_id, c.citekey, c.score, c.status, s.title FROM event_link_candidates c LEFT JOIN sources s ON s.citekey = c.citekey WHERE c.event_id = $id AND c.status = 'proposed' ORDER BY c.score DESC, c.citekey"
+        sql"SELECT c.event_id, c.citekey, c.score, c.status, s.title FROM event_link_candidates c LEFT JOIN sources s ON s.citekey = c.citekey WHERE c.event_id = $id AND c.status = ${Event.Candidate.Status.Proposed.wire} ORDER BY c.score DESC, c.citekey"
           .query[((Event.Id, Event.Citekey, Double, String), Option[String])]
           .rows
       findings <-
-        sql"SELECT c.citekey, f FROM event_link_candidates c, unnest(c.findings) f WHERE c.event_id = $id AND c.status = 'proposed'"
+        sql"SELECT c.citekey, f FROM event_link_candidates c, unnest(c.findings) f WHERE c.event_id = $id AND c.status = ${Event.Candidate.Status.Proposed.wire}"
           .query[(String, String)]
           .rows
       passages <-
-        sql"SELECT c.citekey, p->>'name', p->>'quote', (p->>'start')::bigint, (p->>'end')::bigint, p->>'context' FROM event_link_candidates c, jsonb_array_elements(c.passages) p WHERE c.event_id = $id AND c.status = 'proposed'"
+        sql"SELECT c.citekey, p->>'name', p->>'quote', (p->>'start')::bigint, (p->>'end')::bigint, p->>'context' FROM event_link_candidates c, jsonb_array_elements(c.passages) p WHERE c.event_id = $id AND c.status = ${Event.Candidate.Status.Proposed.wire}"
           .query[
             (
                 (Event.Citekey, Event.Candidate.Passage.Name, Event.Candidate.Passage.Quote),
@@ -426,7 +426,7 @@ final class PostgresEventRepository(
           ]
           .rows
       reasons <-
-        sql"SELECT c.citekey, r FROM event_link_candidates c, unnest(c.reasons) r WHERE c.event_id = $id AND c.status = 'proposed'"
+        sql"SELECT c.citekey, r FROM event_link_candidates c, unnest(c.reasons) r WHERE c.event_id = $id AND c.status = ${Event.Candidate.Status.Proposed.wire}"
           .query[(String, String)]
           .rows
     yield
@@ -456,7 +456,7 @@ final class PostgresEventRepository(
           .query[(Event.Citekey, Option[String], Option[Int])]
           .rows
       att <-
-        sql"SELECT DISTINCT ON (a.citekey) a.citekey, s.title, s.year, a.quote FROM attestations a JOIN sources s ON s.citekey = a.citekey WHERE a.target_type = 'event' AND a.target_id = $id ORDER BY a.citekey, a.id"
+        sql"SELECT DISTINCT ON (a.citekey) a.citekey, s.title, s.year, a.quote FROM attestations a JOIN sources s ON s.citekey = a.citekey WHERE a.target_type = ${Attestation.TargetType.Event.wire} AND a.target_id = $id ORDER BY a.citekey, a.id"
           .query[(Event.Citekey, Option[String], Option[Int], Option[String])]
           .rows
     yield
@@ -565,7 +565,7 @@ final class PostgresEventRepository(
       keys <- sources.sourceKeys(query.filter, query.scope)
       kmValue = EventService.Tolerance.Km.rawOf(km)
       where =
-        sql"${listWhere(query, keys)} AND $catalogueOnly AND NOT EXISTS (SELECT 1 FROM event_link_candidates eligible WHERE eligible.event_id = e.id AND eligible.status = 'confirmed')"
+        sql"${listWhere(query, keys)} AND $catalogueOnly AND NOT EXISTS (SELECT 1 FROM event_link_candidates eligible WHERE eligible.event_id = e.id AND eligible.status = ${Event.Candidate.Status.Confirmed.wire})"
       yearsValue = EventService.Tolerance.Years.rawOf(years)
       size = EventService.Limit.rawOf(limit).max(1)
       off = EventService.Offset.rawOf(offset).max(0)
@@ -604,8 +604,8 @@ final class PostgresEventRepository(
                      AND f.geom && ST_Expand(a.pt, $dy / greatest(cos(radians(ST_Y(a.pt))), 0.05), $dy)
                      AND ST_DWithin(f.geom::geography, a.pt::geography, $meters)
                      AND f.period && int8range(lower(e.outer_span) - $years, upper(e.outer_span) - 1 + $years, '[]')),
-                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = 'proposed'),
-                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = 'confirmed')
+                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = ${Event.Candidate.Status.Proposed.wire}),
+                 (SELECT count(*)::int FROM event_link_candidates k WHERE k.event_id = e.id AND k.status = ${Event.Candidate.Status.Confirmed.wire})
                FROM events e LEFT JOIN places ep ON ep.id = e.place_id
                CROSS JOIN LATERAL (SELECT $anchorSql AS pt) a
                WHERE $where
