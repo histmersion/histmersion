@@ -94,7 +94,13 @@ object Repairs:
   )
 
   def decided(asked: Asked): Repairs = {
-    of(unit = asked.unit, anywhere = asked.anywhere, names = asked.names, links = asked.links, evidence = asked.evidence)
+    of(
+      unit = asked.unit,
+      anywhere = asked.anywhere,
+      names = asked.names,
+      links = asked.links,
+      evidence = asked.evidence
+    )
   }.ensuring(result =>
     ascending(result.hits) && unique(result.hits) && allValid(
       hits = result.hits,
@@ -145,7 +151,13 @@ object Repairs:
       at(repairs, first, fallback).partner.id < at(repairs, second, fallback).partner.id)
   )
 
-  def of(unit: List[Work], anywhere: List[Work], names: List[Name], links: List[Link], evidence: List[Evidence]): Repairs = {
+  def of(
+      unit: List[Work],
+      anywhere: List[Work],
+      names: List[Name],
+      links: List[Link],
+      evidence: List[Evidence]
+  ): Repairs = {
     assert(Link.reflexive(links))
     val hits = collected(
       all = links,
@@ -189,8 +201,8 @@ object Repairs:
   )
 
   @ghost def lowest(unit: List[Work], links: List[Link], partner: Work, critic: Work): Boolean = {
-    if Work.holds(unit, critic) && !Work.holds(unit, partner) && joinedBy(links, partner = partner, critic = critic) then
-      below(links, unit, partner = partner, critic = critic)
+    if Work.holds(unit, critic) && !Work.holds(unit, partner) && joinedBy(links, partner = partner, critic = critic)
+    then below(links, unit, partner = partner, critic = critic)
     else true
   }.ensuring(result =>
     result && (!(Work.holds(unit, critic) && !Work.holds(unit, partner) &&
@@ -199,7 +211,8 @@ object Repairs:
   )
 
   private[research] def joins(link: Link, partner: Work, critic: Work): Boolean =
-    Link.disagreement(link) && ((Work.same(one = link.src, other = critic) && Work.same(one = link.dst, other = partner)) ||
+    Link.disagreement(link) && ((Work
+      .same(one = link.src, other = critic) && Work.same(one = link.dst, other = partner)) ||
       (Work.same(one = link.src, other = partner) && Work.same(one = link.dst, other = critic)))
 
   private[research] def joinedBy(links: List[Link], partner: Work, critic: Work): Boolean = links match
@@ -367,14 +380,26 @@ object Repairs:
         if partner.isDefined && evidenceOf(evidence, partner.get).isDefined then
           assert(reached(all, link, unit, partner.get))
           insert(
-            hitFor(all = all, unit = unit, anywhere = anywhere, names = names, evidence = evidence, partner = partner.get),
+            hitFor(
+              all = all,
+              unit = unit,
+              anywhere = anywhere,
+              names = names,
+              evidence = evidence,
+              partner = partner.get
+            ),
             later
           )
         else later
       case _ => Nil[Hit]()
   }.ensuring(result => ascending(result))
 
-  private[research] def offered(pending: List[Link], unit: List[Work], evidence: List[Evidence], partner: Work): Boolean =
+  private[research] def offered(
+      pending: List[Link],
+      unit: List[Work],
+      evidence: List[Evidence],
+      partner: Work
+  ): Boolean =
     pending match
       case Cons(link, rest) =>
         val other = partnerOf(link, unit)
@@ -433,7 +458,9 @@ object Repairs:
   }.ensuring(result => result && reachable(all, unit, partner))
 
   @ghost private def below(links: List[Link], unit: List[Work], partner: Work, critic: Work): Boolean = {
-    require(Work.holds(unit, critic) && !Work.holds(unit, partner) && joinedBy(links, partner = partner, critic = critic))
+    require(
+      Work.holds(unit, critic) && !Work.holds(unit, partner) && joinedBy(links, partner = partner, critic = critic)
+    )
     links match
       case Cons(link, rest) =>
         if joins(link, partner = partner, critic = critic) then true
@@ -468,7 +495,8 @@ object Repairs:
         if hit.partner.id <= head.partner.id then true else inserted(hit, tail, partner)
       case _ => true
   }.ensuring(result =>
-    result && holds(insert(hit, hits), partner) == (Work.same(one = hit.partner, other = partner) || holds(hits, partner))
+    result && holds(insert(hit, hits), partner) == (Work
+      .same(one = hit.partner, other = partner) || holds(hits, partner))
   )
 
   @ghost private def insertedValid(
@@ -490,7 +518,14 @@ object Repairs:
         else insertedValid(hit, tail, all = all, unit = unit, anywhere = anywhere, names = names, evidence = evidence)
       case _ => true
   }.ensuring(result =>
-    result && allValid(insert(hit, hits), all = all, unit = unit, anywhere = anywhere, names = names, evidence = evidence)
+    result && allValid(
+      insert(hit, hits),
+      all = all,
+      unit = unit,
+      anywhere = anywhere,
+      names = names,
+      evidence = evidence
+    )
   )
 
   @ghost private def collectedHolds(
@@ -548,7 +583,14 @@ object Repairs:
         val later =
           collected(all = all, unit = unit, anywhere = anywhere, names = names, evidence = evidence, pending = rest)
         val other = partnerOf(link, unit)
-        collectedValid(all = all, unit = unit, anywhere = anywhere, names = names, evidence = evidence, pending = rest) &&
+        collectedValid(
+          all = all,
+          unit = unit,
+          anywhere = anywhere,
+          names = names,
+          evidence = evidence,
+          pending = rest
+        ) &&
         (!(other.isDefined && evidenceOf(evidence, other.get).isDefined) || (reached(
           all,
           link,

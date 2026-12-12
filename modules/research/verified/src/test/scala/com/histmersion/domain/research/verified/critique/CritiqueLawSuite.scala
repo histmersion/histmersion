@@ -6,7 +6,8 @@ import org.scalacheck.{Gen, Prop, Test}
 import stainless.collection.{Cons, List as Proved, Nil}
 
 final class CritiqueLawSuite extends FunSuite:
-  private def proved[A](items: Vector[A]): Proved[A] = items.foldRight[Proved[A]](Nil[A]())((item, rest) => Cons(item, rest))
+  private def proved[A](items: Vector[A]): Proved[A] =
+    items.foldRight[Proved[A]](Nil[A]())((item, rest) => Cons(item, rest))
 
   private def ids: Gen[BigInt] = Gen.choose(0, 5).map(BigInt(_))
   private def works: Gen[Work] = ids.map(Work(_))
@@ -24,24 +25,26 @@ final class CritiqueLawSuite extends FunSuite:
 
   private def disagreeing(kind: Kind): Boolean = kind match
     case Kind.Challenges | Kind.Refutes | Kind.Updates | Kind.SupersededBy => true
-    case Kind.Unrelated                                                     => false
+    case Kind.Unrelated                                                    => false
 
   private def checks(checklist: Checklist): Vector[Check] =
-    Vector.range(0, Checklist.count(checklist).toInt).map(index =>
-      Checklist.at(
-        checklist,
-        BigInt(index),
-        Check(
-          src = Work(-1),
-          dst = Work(-1),
-          challenges = false,
-          refutes = false,
-          updates = false,
-          superseded = false,
-          state = State.Open
+    Vector
+      .range(0, Checklist.count(checklist).toInt)
+      .map(index =>
+        Checklist.at(
+          checklist,
+          BigInt(index),
+          Check(
+            src = Work(-1),
+            dst = Work(-1),
+            challenges = false,
+            refutes = false,
+            updates = false,
+            superseded = false,
+            state = State.Open
+          )
         )
       )
-    )
 
   test("the checklist lists every eligible directed disagreement once, in order, with its kinds and its state"):
     holds(Prop.forAll(units, links, pairs) { (cited, all, reasons) =>
@@ -73,7 +76,10 @@ final class CritiqueLawSuite extends FunSuite:
 
   private def evidence: Gen[Vector[Evidence]] =
     Gen
-      .listOfN(4, Gen.zip(works, Gen.choose(0, 2).map(id => Name(BigInt(id))), Gen.oneOf(Strength.Strong, Strength.Weak)))
+      .listOfN(
+        4,
+        Gen.zip(works, Gen.choose(0, 2).map(id => Name(BigInt(id))), Gen.oneOf(Strength.Strong, Strength.Weak))
+      )
       .map(_.toVector.map((partner, name, strength) => Evidence(partner, name, strength)))
 
   test("the repairs name each eligible partner once, its lowest critic, its evidence and master's mechanical rule"):
@@ -96,9 +102,9 @@ final class CritiqueLawSuite extends FunSuite:
           .filter(partner => !here(partner) && critics(partner).nonEmpty && first(partner).nonEmpty)
           .sorted
         val decided = Repairs.of(proved(cited), proved(anywhere), proved(names), proved(all), proved(found))
-        val listed = Vector.range(0, Repairs.count(decided).toInt).map(index =>
-          Repairs.at(decided, BigInt(index), Hit(Work(-1), Work(-1), Name(-1), false))
-        )
+        val listed = Vector
+          .range(0, Repairs.count(decided).toInt)
+          .map(index => Repairs.at(decided, BigInt(index), Hit(Work(-1), Work(-1), Name(-1), false)))
         listed.map(_.partner.id) == partners && listed.forall { hit =>
           val partner = hit.partner.id
           val evidenced = first(partner).get

@@ -87,7 +87,13 @@ object Checklist:
       before(check = at(checklist, first, fallback), other = at(checklist, second, fallback)))
   )
 
-  @ghost def complete(units: List[List[Work]], links: List[Link], reasons: List[Pair], src: Work, dst: Work): Boolean = {
+  @ghost def complete(
+      units: List[List[Work]],
+      links: List[Link],
+      reasons: List[Pair],
+      src: Work,
+      dst: Work
+  ): Boolean = {
     Link.reflexive(links) &&
     collectedHolds(all = links, units = units, reasons = reasons, pending = links, src = src, dst = dst)
   }.ensuring(result =>
@@ -145,7 +151,10 @@ object Checklist:
       check.updates == carries(links = all, units = units, src = check.src, dst = check.dst, kind = Kind.Updates) &&
       check.superseded ==
       carries(links = all, units = units, src = check.src, dst = check.dst, kind = Kind.SupersededBy) &&
-      State.same(state = check.state, other = stateOf(units = units, reasons = reasons, src = check.src, dst = check.dst))
+      State.same(
+        state = check.state,
+        other = stateOf(units = units, reasons = reasons, src = check.src, dst = check.dst)
+      )
 
   private[research] def allValid(
       checks: List[Check],
@@ -363,7 +372,11 @@ object Checklist:
       all = all,
       units = units,
       reasons = reasons
-    ) && allAttested(checks = collected(all = all, units = units, reasons = reasons, pending = pending), all = all, units = units)
+    ) && allAttested(
+      checks = collected(all = all, units = units, reasons = reasons, pending = pending),
+      all = all,
+      units = units
+    )
   )
 
   @ghost private def absent(check: Check, checks: List[Check]): Boolean = {

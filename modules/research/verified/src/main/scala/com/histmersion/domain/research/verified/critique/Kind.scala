@@ -16,5 +16,5 @@ object Kind:
 
   private[research] def same(kind: Kind, other: Kind): Boolean = (kind, other) match
     case (Challenges, Challenges) | (Refutes, Refutes) | (Updates, Updates) => true
-    case (SupersededBy, SupersededBy) | (Unrelated, Unrelated)               => true
+    case (SupersededBy, SupersededBy) | (Unrelated, Unrelated)              => true
     case _                                                                  => false
