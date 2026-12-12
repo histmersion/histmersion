@@ -84,7 +84,7 @@ object CandidateService:
       val incoming =
         Candidate.fresh(candidate, Candidate.Id.following(before.candidates.map(_.id)), Worklist.Time.of(clock))
       val existing = before.candidates.find(c => c.goal == incoming.goal && c.doi == incoming.doi)
-      val next = existing.fold(incoming)(Candidate.refreshed(_, incoming))
+      val next = existing.fold(incoming)(current => Candidate.refreshed(current = current, incoming = incoming))
       state.set(
         before
           .modify(_.candidates)

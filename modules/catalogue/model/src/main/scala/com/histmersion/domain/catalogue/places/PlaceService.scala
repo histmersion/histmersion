@@ -247,8 +247,8 @@ object PlaceService:
     def rename(from: Place.Id, to: Place.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Place.Renamed] =
       transactor.write {
         for
-          rewritten <- referrers.renamed(resolved(from), to)
-          _ <- repository.rename(resolved(from), to)
+          rewritten <- referrers.renamed(resolved(from), to = to)
+          _ <- repository.rename(resolved(from), to = to)
         yield Place.Renamed(
           entity = Place.Renamed.Entity.lifted("place"),
           from = from,
@@ -513,7 +513,7 @@ object PlaceService:
           asked.time match
             case Place.Geo.Time.Always          => true
             case Place.Geo.Time.At(year)        => p.period.contains(year)
-            case Place.Geo.Time.Within(f, t, _) => p.period.overlaps(Place.Period(Some(f), Some(t)))
+            case Place.Geo.Time.Within(f, t, _) => p.period.overlaps(Place.Period(start = Some(f), end = Some(t)))
         )
       val shown =
         within match
@@ -537,8 +537,8 @@ object PlaceService:
       val features = shown.take(n).map { p =>
         val windowFields = within match
           case Some(Place.Geo.Time.Within(_, _, _)) =>
-            p.period.start.map(v => s""","periodStart":${yearText(v)}""").getOrElse("") +
-              p.period.end.map(v => s""","periodEnd":${yearText(v)}""").getOrElse("")
+            (p.period.start.map(v => s""","periodStart":${yearText(v)}""") ++
+              p.period.end.map(v => s""","periodEnd":${yearText(v)}""")).mkString
           case None => ""
         val props =
           s"""{"id":${jsonString(idOf(p))},"label":${jsonString(labelOf(p))},"kind":${jsonString(kindOf(p.kind))},""" +
@@ -555,11 +555,11 @@ object PlaceService:
       else
         """\"coordinates\":\[([-0-9.eE]+),([-0-9.eE]+)\]""".r
           .findFirstMatchIn(Place.Geometry.rawOf(geometry))
-          .map(m =>
-            Place.Point(
-              lat = Place.Lat.lifted(m.group(2).nn.toDouble),
-              lon = Place.Lon.lifted(m.group(1).nn.toDouble)
-            )
+          .flatMap(m =>
+            for
+              lon <- Option(m.group(1))
+              lat <- Option(m.group(2))
+            yield Place.Point(lat = Place.Lat.lifted(lat.toDouble), lon = Place.Lon.lifted(lon.toDouble))
           )
 
     private def syncExtent(

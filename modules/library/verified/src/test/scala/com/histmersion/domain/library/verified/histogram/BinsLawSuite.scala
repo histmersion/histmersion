@@ -27,7 +27,7 @@ final class BinsLawSuite extends FunSuite:
 
   test("the bins start on a multiple of the width at or before the range, as master's floorDiv"):
     holds(Prop.forAll(bins) { made =>
-      Bins.first(made) == masterFirst(made.lowest, made.width) && Bins.first(made) <= made.lowest &&
+      Bins.first(made) == masterFirst(lowest = made.lowest, width = made.width) && Bins.first(made) <= made.lowest &&
       made.lowest <= Bins.end(made, BigInt(0))
     })
 

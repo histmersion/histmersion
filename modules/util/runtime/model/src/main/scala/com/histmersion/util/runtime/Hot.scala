@@ -22,7 +22,7 @@ final class Hot[A] private[runtime] (
   private[runtime] def held(generation: Generation.Number): Option[A] =
     versions
       .get()
-      .filter(version => Generation.Number.atOrBefore(version.generation, generation))
+      .filter(version => Generation.Number.atOrBefore(one = version.generation, other = generation))
       .lastOption
       .map(_.value)
 
@@ -41,9 +41,14 @@ final class Hot[A] private[runtime] (
   private[runtime] def sweep(live: Set[Generation.Number], current: Generation.Number): Unit =
     val held = versions.get()
     val needed = live.flatMap(generation =>
-      held.filter(version => Generation.Number.atOrBefore(version.generation, generation)).lastOption
+      held.filter(version => Generation.Number.atOrBefore(one = version.generation, other = generation)).lastOption
     )
-    retire(taken(versions, version => Generation.Number.atOrBefore(version.generation, current) && !needed(version)))
+    retire(
+      taken(
+        versions,
+        version => Generation.Number.atOrBefore(one = version.generation, other = current) && !needed(version)
+      )
+    )
 
   private[runtime] def settle(): Unit =
     released(taken(retired, version => release.use(version.value) == Hot.Use.Idle))

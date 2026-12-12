@@ -9,7 +9,7 @@ import sttp.model.StatusCode
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
-import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
+import sttp.tapir.{extractFromRequest, headers, statusCode, AnyEndpoint}
 
 final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]^): Vector[ServerEndpoint[Any, Identity]] =
@@ -42,10 +42,10 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
       .endpoint(tools, about)
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
-    DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
+    DefaultDecodeFailureHandler.respond(context).map { (refused, refusedHeaders) =>
       val (status, error) = answers.error(Undecodable.of(context))
       val response = if refused.code == StatusCode.PayloadTooLarge.code then refused else status
-      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (response, headers, error))
+      ValuedEndpointOutput(statusCode.and(headers).and(Operation.json[Error]), (response, refusedHeaders, error))
     }
   }
 

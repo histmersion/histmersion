@@ -29,7 +29,7 @@ final class PluginBlock private[plugins] (
   def settings: Settings = this
 
   def asked: Either[Problems, Map[Credential.Setting, PluginSet.Reference]] =
-    val parsed = references.get().toVector.sortBy(_._1).map((path, text) => path -> reference(path, text))
+    val parsed = references.get().toVector.sortBy(_._1).map((path, text) => path -> reference(path = path, text = text))
     NonEmptyVector.from(parsed.flatMap(_._2.left.toOption)) match
       case Some(problems) => Left(problems)
       case None           =>

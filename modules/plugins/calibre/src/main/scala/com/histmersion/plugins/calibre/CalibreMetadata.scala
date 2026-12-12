@@ -45,9 +45,9 @@ object CalibreMetadata:
 
   def extra(metadata: SourceCollection.Metadata): Vector[SourceCollection.Field] =
     Vector(
-      metadata.publisher.map(value => field("publisher", value.plain)),
-      metadata.published.map(value => field("pubdate", value.plain)),
-      metadata.description.map(value => field("comments", value.plain))
+      metadata.publisher.map(value => field(name = "publisher", value = value.plain)),
+      metadata.published.map(value => field(name = "pubdate", value = value.plain)),
+      metadata.description.map(value => field(name = "comments", value = value.plain))
     ).flatten
 
   def changes(

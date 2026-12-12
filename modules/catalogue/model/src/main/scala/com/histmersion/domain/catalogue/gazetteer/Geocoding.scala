@@ -6,14 +6,21 @@ import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.catalogue.gazetteer.Geocode.{Attempt, Candidate, KindHint, Resolution}
 import com.histmersion.domain.catalogue.places.{CatalogueState, Place}
 import com.histmersion.domain.kernel.problem.Problems
+import scala.util.matching.Regex
 
 object Geocoding:
   private def Pair = """(-?[0-9]+(?:\.[0-9]+)?)[\s,]+(-?[0-9]+(?:\.[0-9]+)?)""".r
 
+  private def coordinates(found: Regex.Match): Option[(Double, Double)] =
+    for
+      first <- Option(found.group(1))
+      second <- Option(found.group(2))
+    yield (first.toDouble, second.toDouble)
+
   private def overlaps(a: String, b: String): Boolean =
     def box(text: String): Option[(Double, Double, Double, Double)] =
       val pts: Vector[(Double, Double)] =
-        Pair.findAllMatchIn(text).map(m => (m.group(1).nn.toDouble, m.group(2).nn.toDouble)).toVector
+        Pair.findAllMatchIn(text).flatMap(coordinates).toVector
       if pts.isEmpty then None
       else
         val xs = pts.map(_._1)
@@ -118,14 +125,16 @@ object Geocoding:
               within.forall(w =>
                 state.places
                   .get(w)
-                  .exists(wp => wp.geometry.exists(wg => overlaps(Place.Geometry.rawOf(wg), Place.Geometry.rawOf(g))))
+                  .exists(wp =>
+                    wp.geometry.exists(wg => overlaps(a = Place.Geometry.rawOf(wg), b = Place.Geometry.rawOf(g)))
+                  )
               )
             )
             geom.map { g =>
               val pts: Vector[(Double, Double)] =
                 Pair
                   .findAllMatchIn(Place.Geometry.rawOf(g))
-                  .map(m => (m.group(1).nn.toDouble, m.group(2).nn.toDouble))
+                  .flatMap(coordinates)
                   .toVector
               val (lon, lat) = pts.headOption.getOrElse((0.0, 0.0))
               val dimension = if Place.Geometry.rawOf(g).contains("Polygon") then 2 else 0

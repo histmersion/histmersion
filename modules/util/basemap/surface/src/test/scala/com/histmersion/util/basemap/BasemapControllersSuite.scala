@@ -207,7 +207,7 @@ final class BasemapControllersSuite extends FunSuite:
           BasemapStore.Bytes.lifted(bytes.length.toLong),
           BasemapService.sha256(bytes),
           opened.toOption.map(_.header),
-          opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString))
+          error = opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString))
         )
       })
 

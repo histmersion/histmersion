@@ -46,7 +46,7 @@ final class PeriodsOracleSuite extends FunSuite:
     val starts = lines.indices.filter(lines(_).startsWith("== "))
     starts.map { start =>
       val end = starts.find(_ > start).getOrElse(lines.size)
-      Block(lines(start).stripPrefix("== ").trim, lines.slice(start + 1, end).mkString("\n"))
+      Block(lines(start).stripPrefix("== ").trim, body = lines.slice(start + 1, end).mkString("\n"))
     }.toVector
 
   private def canonical(json: Json): String =

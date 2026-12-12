@@ -49,8 +49,8 @@ final class StorageBasemapStore(
                   Left(
                     NonEmptyVector.one(
                       Basemap.Problem.UnreadablePath(
-                        Basemap.Text.lifted(Basemap.Layer.File.rawOf(layer.file)),
-                        Basemap.Text.lifted("the archive changed while it was indexed")
+                        at = Basemap.Text.lifted(Basemap.Layer.File.rawOf(layer.file)),
+                        damage = Basemap.Text.lifted("the archive changed while it was indexed")
                       )
                     )
                   )
@@ -62,9 +62,9 @@ final class StorageBasemapStore(
                       BasemapStore.Bytes.lift.carried(stamp.size),
                       version,
                       opened.toOption.map(_.header),
-                      opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString)),
+                      error = opened.left.toOption.map(problem => Basemap.Text.lifted(problem.toString)),
                       opened.toOption.flatMap(index => document.flatMap(provenance(index.header, _))),
-                      document
+                      attribution = document
                         .flatMap(_.asObject.flatMap(_("attribution")).flatMap(_.asString))
                         .map(Basemap.Text.lifted)
                     ),
@@ -96,8 +96,8 @@ final class StorageBasemapStore(
         )
       )
       BasemapStore.Provenance(
-        mine("build").flatMap(_.asString).orElse(mine("source").flatMap(_.asString)).map(Basemap.Text.lifted),
-        mine("fetchedAt").flatMap(_.asString).map(Basemap.Text.lifted),
+        build = mine("build").flatMap(_.asString).orElse(mine("source").flatMap(_.asString)).map(Basemap.Text.lifted),
+        fetchedAt = mine("fetchedAt").flatMap(_.asString).map(Basemap.Text.lifted),
         policy
       )
     }

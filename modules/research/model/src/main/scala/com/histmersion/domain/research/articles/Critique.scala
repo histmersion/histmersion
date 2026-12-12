@@ -210,7 +210,8 @@ object Critique:
       .sorted
       .map { (src, dst) =>
         val grouped = relevant.filter(edge => edge.from == src && edge.to == dst)
-        val stored = reasons.find(reason => reason.pairs(src, dst) && Article.Rationale.stated(reason.text))
+        val stored =
+          reasons.find(reason => reason.pairs(one = src, other = dst) && Article.Rationale.stated(reason.text))
         val state =
           if units.exists(unit => unit(src) && unit(dst)) then State.Addressed
           else if stored.isDefined then State.Reasoned

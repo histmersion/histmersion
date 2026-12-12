@@ -127,7 +127,9 @@ final class ColumnSuite extends FunSuite:
   test("uuid[] crosses as an array, in order, and back, and a NULL element is refused"):
     withTable { database =>
       final class Stored
-      val ids = Vector(2L, 1L, 2L).map(low => Id.v7[Stored](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(1L, low)))
+      val ids = Vector(2L, 1L, 2L).map(low =>
+        Id.v7[Stored](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = low))
+      )
       assertEquals(
         database.transactor.read(sql"SELECT $ids::uuid[]".query[Vector[Id[Stored]]].rows),
         Right(Vector(ids))

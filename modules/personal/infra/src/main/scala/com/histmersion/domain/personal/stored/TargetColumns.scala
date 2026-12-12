@@ -21,7 +21,7 @@ final case class TargetColumns(
     for
       stored <- StoredTarget.of(kind).toRight(Malformed.UnknownKind)
       at <- TargetColumns.place(latitude, longitude)
-      period <- TargetColumns.span(start, end)
+      period <- TargetColumns.span(start = start, end = end)
       target <- shaped(stored, at, period)
     yield target
 

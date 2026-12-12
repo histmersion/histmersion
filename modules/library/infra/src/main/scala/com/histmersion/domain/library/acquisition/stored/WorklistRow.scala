@@ -28,7 +28,20 @@ final case class WorklistRow(
       actor <- actor.fold[Either[Problems, Option[Worklist.Actor]]](Right(None))(raw =>
         Worklist.Actor.values.find(_.wire == raw).toRight(WorklistRow.unreadable(Schema.Column("actor"))).map(Some(_))
       )
-    yield Worklist.Item(id, text, topic, status, reason, created, done, goal, createdBy, closedBy, creator, actor)
+    yield Worklist.Item(
+      id,
+      text,
+      topic,
+      status,
+      reason,
+      created,
+      done,
+      goal,
+      createdBy = createdBy,
+      closedBy = closedBy,
+      creator,
+      actor
+    )
 
 object WorklistRow:
   type Tuple = (

@@ -89,9 +89,9 @@ private[places] object PlaceGeoQueries:
             )},"kind":${PlaceService.jsonString(
               Place.Kind.rawOf(row.kind)
             )},"hasBoundary":${row.hasBoundary},"dating":"${row.dating}","basis":"${row.basis}"""" +
-            row.periodStart.map(v => s""","periodStart":${yearText(v)}""").getOrElse("") +
-            row.periodEnd.map(v => s""","periodEnd":${yearText(v)}""").getOrElse("") +
-            row.siteType.map(t => s""","siteType":${PlaceService.jsonString(t)}""").getOrElse("") +
+            (row.periodStart.map(v => s""","periodStart":${yearText(v)}""") ++
+              row.periodEnd.map(v => s""","periodEnd":${yearText(v)}""") ++
+              row.siteType.map(t => s""","siteType":${PlaceService.jsonString(t)}""")).mkString +
             "}"
         val _ = out
           .append(if i == 0 then "" else ",")

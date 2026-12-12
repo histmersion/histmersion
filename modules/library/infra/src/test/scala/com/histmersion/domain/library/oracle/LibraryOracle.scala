@@ -22,7 +22,7 @@ object LibraryOracle:
 
   def steps(file: String): Vector[Step] =
     resource(s"$file.txt").linesIterator.collect {
-      case line if line.startsWith("== ") => Step(file, line.drop(3))
+      case line if line.startsWith("== ") => Step(file = file, name = line.drop(3))
     }.toVector
 
   private def writePrefixes: Vector[String] =

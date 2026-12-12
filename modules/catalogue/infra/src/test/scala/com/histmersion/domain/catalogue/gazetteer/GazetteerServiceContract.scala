@@ -56,7 +56,7 @@ abstract class GazetteerServiceContract extends FunSuite:
       geometry = geom.map(geoJson),
       span = span,
       names = names.map((name, lang) =>
-        Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(name), lang = Gazetteer.GazName.Lang.lifted(lang))
+        Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(name), lang = Gazetteer.GazName.Lang.written(lang))
       ),
       links = links,
       relations = Vector.empty,
@@ -78,7 +78,7 @@ abstract class GazetteerServiceContract extends FunSuite:
       extractFiles: Map[String, String] = Map.empty,
       grants: Grants = Grants.none,
       answerStatus: Status = Status(200),
-      answerBody: Option[String] = None
+      answerBody: String = ""
   ): Gazetteer.Files =
     val folder = StorageFiles.inMemory(Location.GazetteerFolder)
     val extracts = StorageFiles.inMemory(Location.GazetteerExtracts)
@@ -93,9 +93,7 @@ abstract class GazetteerServiceContract extends FunSuite:
       extracts = extracts,
       drop = drop,
       seed = seed,
-      http = Http.scripted(request =>
-        Right(Response(answerStatus, request.headers, Content.utf8(answerBody.getOrElse(""))))
-      ),
+      http = Http.scripted(request => Right(Response(answerStatus, request.headers, Content.utf8(answerBody)))),
       grants = grants
     )
 
@@ -151,6 +149,26 @@ abstract class GazetteerServiceContract extends FunSuite:
       val _ = service.beginImport(geonames, GazetteerService.LoadApply.Apply)
       val first = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply)
       assertEquals(first.map(countOf), Right((1L, 1L, 1L, 1L)))
+      val second = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply)
+      assertEquals(second.map(counts => (countOf(counts), counts.unchanged)), Right(((1L, 0L, 0L, 0L), true)))
+    }
+
+  test("a name with a language and one without both land, and a re-import matches both"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      val rec = record(
+        ref = "1002",
+        id = "geonames_1002",
+        label = "Zzbeta",
+        kind = "site",
+        geom = Some(pointGeom),
+        span = openSpan,
+        names = Vector("Zzbeta" -> "en", "Zzbeta" -> "", "Zzbetaville" -> "  ")
+      )
+      val _ = service.beginImport(geonames, GazetteerService.LoadApply.Apply)
+      val first = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply)
+      assertEquals(first.map(countOf), Right((1L, 1L, 3L, 0L)))
       val second = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply)
       assertEquals(second.map(counts => (countOf(counts), counts.unchanged)), Right(((1L, 0L, 0L, 0L), true)))
     }
@@ -353,7 +371,7 @@ abstract class GazetteerServiceContract extends FunSuite:
       Vector.empty,
       Vector.empty
     )
-    val files = gazetteerFiles(grants = grants, answerStatus = Status(200), answerBody = Some(body))
+    val files = gazetteerFiles(grants = grants, answerStatus = Status(200), answerBody = body)
     assertEquals(files.fetchExtract(url, file), Right(()))
     assert(files.extractAt(file).isDefined)
     assertEquals(

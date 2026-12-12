@@ -100,7 +100,14 @@ final class Layers private (
             lock = lock
           )
         case None =>
-          Setting.Reading(setting, inFile, Layers.rendered(resolved, path), source, credential = None, lock = lock)
+          Setting.Reading(
+            setting,
+            inFile = inFile,
+            effective = Layers.rendered(resolved, path),
+            source,
+            credential = None,
+            lock = lock
+          )
     }
 
 object Layers:

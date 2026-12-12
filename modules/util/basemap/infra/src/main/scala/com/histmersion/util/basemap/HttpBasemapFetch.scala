@@ -26,6 +26,7 @@ import java.util.concurrent.locks.ReentrantLock
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
+import scala.collection.mutable.HashMap
 import scala.math.ceil
 import scala.util.Try
 
@@ -602,7 +603,11 @@ final class HttpBasemapFetch(
                 case Some(free) if BasemapStore.Bytes.rawOf(free) - need < minimum =>
                   Left(
                     NonEmptyVector.one(
-                      Basemap.Problem.Space(BasemapStore.Bytes.lifted(need), free, BasemapStore.Bytes.lifted(minimum))
+                      Basemap.Problem.Space(
+                        need = BasemapStore.Bytes.lifted(need),
+                        free = free,
+                        minimum = BasemapStore.Bytes.lifted(minimum)
+                      )
                     )
                   )
                 case _ =>
@@ -687,7 +692,11 @@ final class HttpBasemapFetch(
                 Left(
                   NonEmptyVector.one(
                     Basemap.Problem
-                      .Space(BasemapStore.Bytes.lifted(estimate * 2L), free, BasemapStore.Bytes.lifted(minimum))
+                      .Space(
+                        need = BasemapStore.Bytes.lifted(estimate * 2L),
+                        free = free,
+                        minimum = BasemapStore.Bytes.lifted(minimum)
+                      )
                   )
                 )
               case _ =>
@@ -995,7 +1004,8 @@ final class HttpBasemapFetch(
               overfetch
             )
             .flatMap { selected =>
-              val metadata = annotated(chosen, selected.header, index.header, originalMetadata, first)
+              val metadata =
+                annotated(chosen, local = selected.header, originalHeader = index.header, originalMetadata, first)
               val compressed = PmTiles.gzip(writeToString(metadata).getBytes(StandardCharsets.UTF_8).toVector)
               val directory = selected.entries.size.toLong * PmTilesLayout.Bytes.long(PmTilesLayout.maximumEntry)
               val capacity =
@@ -1172,7 +1182,7 @@ final class HttpBasemapFetch(
         val (part, key) = parts(partIndex)
         chunk -> (key, PmTiles.ByteOffset.lifted(offset - PmTiles.ByteOffset.rawOf(part.offset)))
       }.toMap
-      val prepared = scala.collection.mutable.HashMap.empty[PmTilesExtract.Chunk, Option[GeneratedArchive.Tile]]
+      val prepared = HashMap.empty[PmTilesExtract.Chunk, Option[GeneratedArchive.Tile]]
       val tiles = Vector.newBuilder[GeneratedArchive.Tile]
       val pendingTiles = plan.entries.iterator
       while pendingTiles.hasNext && result.isRight do

@@ -67,7 +67,7 @@ object Input:
       body,
       {
         case Entity.Binary(bytes) => Some(body.codec.decode(ByteBuffer.wrap(bytes.toArray)))
-        case _                    => None
+        case Entity.Multipart(_)  => None
       },
       value =>
         val buffer = body.codec.encode(value)
@@ -79,7 +79,7 @@ object Input:
       body,
       {
         case Entity.Multipart(parts) => Some(body.codec.decode(parts))
-        case _                       => None
+        case Entity.Binary(_)        => None
       },
       value => Entity.Multipart(body.codec.encode(value))
     )

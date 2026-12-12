@@ -2,7 +2,6 @@ package com.histmersion.enforcement.rules
 
 import dotty.tools.dotc.ast.tpd.*
 import dotty.tools.dotc.core.Contexts.{ctx, Context}
-import dotty.tools.dotc.core.Flags
 import dotty.tools.dotc.report
 import dotty.tools.dotc.transform.{PatternMatcher, TypeTestsCasts}
 
@@ -32,10 +31,7 @@ object CastRules:
             case _ => ()
 
       def traverse(tree: Tree)(using Context): Unit =
-        val entered = tree match
-          case definition: MemberDef =>
-            definition.symbol.is(Flags.Synthetic) && !definition.symbol.name.toString.contains("$package")
-          case _ => false
+        val entered = WrittenCode.compilerMade(tree)
         if entered then synthetic += 1
         try
           if (patterns || synthetic == 0) && WrittenCode(tree) then

@@ -29,9 +29,11 @@ final class AddressSuite extends FunSuite:
       (240, 0, 0, 1),
       (255, 255, 255, 255)
     )
-    internal.foreach((a, b, c, d) => assertEquals(v4(a, b, c, d), Address.Reach.Internal, s"$a.$b.$c.$d"))
+    internal.foreach((a, b, c, d) =>
+      assertEquals(v4(a = a, b = b, c = c, d = d), Address.Reach.Internal, s"$a.$b.$c.$d")
+    )
     Seq((8, 8, 8, 8), (93, 184, 216, 34), (100, 63, 0, 1), (100, 128, 0, 1), (172, 32, 0, 1), (192, 169, 0, 1))
-      .foreach((a, b, c, d) => assertEquals(v4(a, b, c, d), Address.Reach.Public, s"$a.$b.$c.$d"))
+      .foreach((a, b, c, d) => assertEquals(v4(a = a, b = b, c = c, d = d), Address.Reach.Public, s"$a.$b.$c.$d"))
 
   test("IPv6: unspecified, loopback, unique-local, link-local, multicast and documentation are internal"):
     assertEquals(v6(0, 0, 0, 0, 0, 0, 0, 0), Address.Reach.Internal)

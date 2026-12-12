@@ -139,7 +139,9 @@ final class GraphSuite extends FunSuite:
     val world = World()
     import world.given
     val pool = world.poolNode
-    assert(world.graph.node[Pool](Name("pool"), Vector.empty, Vector.empty)(_ => Right(Pool(1, 1))).isLeft)
+    assert(
+      world.graph.node[Pool](Name("pool"), Vector.empty, Vector.empty)(_ => Right(Pool(size = 1, serial = 1))).isLeft
+    )
     val _ = intercept[IllegalArgumentException](
       world.graph.node[Client](Name("sneaky"), Vector.empty, Vector.empty)(building =>
         Right(Client(building(pool), "x"))

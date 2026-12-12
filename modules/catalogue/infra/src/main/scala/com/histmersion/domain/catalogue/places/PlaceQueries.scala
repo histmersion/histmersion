@@ -264,7 +264,7 @@ private[places] object PlaceQueries:
         .query[CountsRow.Tuple]
         .rows
         .map(_.map(CountsRow.fromTuple))
-        .map(_.headOption.getOrElse(CountsRow(0, 0, 0, 0)))
+        .map(_.headOption.getOrElse(CountsRow(sources = 0, findings = 0, articles = 0, events = 0)))
     yield
       val CountsRow(sources, findings, articles, events) = counted
       Place.Entry.Counts(

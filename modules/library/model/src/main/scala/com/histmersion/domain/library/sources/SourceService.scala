@@ -268,12 +268,13 @@ object SourceService:
           _ <- taken.fold[Either[Problems, Unit]](Right(()))(_ => Left(refused(Rename.Problem.Taken(to))))
           aliased <- repository.renamed(to)
           back <- aliased match
-            case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(to, other)))
-            case itself                                  => Right(itself.isDefined)
+            case Some(other) if other != current.citekey =>
+              Left(refused(Rename.Problem.Aliased(name = to, other = other)))
+            case itself => Right(itself.isDefined)
           collision <- repository.collision(to)
           _ <- collision.fold[Either[Problems, Unit]](Right(()))(id => Left(refused(Rename.Problem.Collides(id, to))))
           shorts <- shortsOf(rename)
-          _ <- if back then repository.unalias(to, current.citekey, at) else Right(())
+          _ <- if back then repository.unalias(name = to, current = current.citekey, at) else Right(())
           findings <- repository.rekey(rename, at)
           referred <- referrers.renamed(rename, shorts, creator)
           promoted <- promotedTo(to, at)
@@ -544,7 +545,7 @@ object SourceService:
           .modify(_.unresolved)
           .using(_.filterNot(gone))
           .modify(_.edges)
-          .using(edges => joined(edges, moved.map(_.resolved)))
+          .using(edges => joined(edges = edges, added = moved.map(_.resolved)))
           .modify(_.sources)
           .using(touched(_, moved.map(_.resolved.from).toSet, at))
       )
@@ -560,8 +561,9 @@ object SourceService:
         rename <- Rename.of(from = current.citekey, to = to)
         _ <- if library.sources.contains(to) then Left(refused(Rename.Problem.Taken(to))) else Right(())
         back <- library.renamed.get(to) match
-          case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(to, other)))
-          case itself                                  => Right(itself.isDefined)
+          case Some(other) if other != current.citekey =>
+            Left(refused(Rename.Problem.Aliased(name = to, other = other)))
+          case itself => Right(itself.isDefined)
         _ <- library.findings
           .find(_.id.renamed(from = to, to = to).isDefined)
           .fold[Either[Problems, Unit]](Right(()))(finding => Left(refused(Rename.Problem.Collides(finding.id, to))))
@@ -783,7 +785,7 @@ object SourceService:
       val _ = state.updateAndGet((now: LibraryState) =>
         now
           .modify(_.edges)
-          .using(edges => joined(edges.filterNot(_.from == source.citekey) ++ wired.resolved, promoted))
+          .using(edges => joined(edges.filterNot(_.from == source.citekey) ++ wired.resolved, added = promoted))
           .modify(_.unresolved)
           .using(parked =>
             parked.filterNot(edge => edge.from == source.citekey || waiting.contains(edge)) ++ wired.parked

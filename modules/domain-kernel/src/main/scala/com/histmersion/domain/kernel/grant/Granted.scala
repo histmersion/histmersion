@@ -112,9 +112,8 @@ object Granted:
       packageName.equals(operations) || packageName.startsWith(s"$operations.")
 
     private def inTestSources: Boolean =
-      Environment.currentPosition.file
-        .map(_.toString.replace('\\', '/'))
-        .exists(path => path.contains("/src/test/") && !path.contains("/src/main/"))
+      val path = q.reflect.Position.ofMacroExpansion.sourceFile.path.replace('\\', '/')
+      path.contains("/src/test/") && !path.contains("/src/main/")
 
     def checkedSite: Expr[Unit] =
       val site = enclosingPackage

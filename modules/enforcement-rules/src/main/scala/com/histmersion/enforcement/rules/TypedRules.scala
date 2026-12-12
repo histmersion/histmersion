@@ -87,10 +87,7 @@ final class TypedRules(placement: Placement, testSources: Boolean, entryPoint: B
     private var synthetic: Int = 0
 
     def traverse(tree: Tree)(using Context): Unit =
-      val enteredSynthetic = tree match
-        case definition: MemberDef =>
-          definition.symbol.is(Flags.Synthetic) && !definition.symbol.name.toString.contains("$package")
-        case _ => false
+      val enteredSynthetic = WrittenCode.compilerMade(tree)
       if enteredSynthetic then synthetic += 1
       try
         if synthetic == 0 && WrittenCode(tree) then inspect(tree)

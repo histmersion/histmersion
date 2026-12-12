@@ -229,7 +229,7 @@ object WritingControllers:
   def domain(asked: WireSource.Put): Either[Problems, Put] =
     for
       published <- year(asked.year)
-      period <- span(asked.periodStart, asked.periodEnd)
+      period <- span(start = asked.periodStart, end = asked.periodEnd)
       found <- findings(asked.findings.getOrElse(Vector.empty))
     yield Put(
       title = Source.Title.lift.carried(asked.title),
@@ -268,7 +268,7 @@ object WritingControllers:
       kept <- required(edit.flatMap(_.status), LibraryControllers.Problem.Required.Status)
       published <- year(edit.flatMap(_.year).flatten)
       period <- asked.period.fold[Either[Problems, Option[Period]]](Right(None))(written =>
-        span(Some(written.start), Some(written.end))
+        span(start = Some(written.start), end = Some(written.end))
       )
       added <- findings(asked.findings.flatMap(_.add).getOrElse(Vector.empty))
       replacing <- asked.findings

@@ -17,7 +17,7 @@ final class FindingOracleSuite extends FunSuite:
     TestDatabase.scratch("oraclefindings") { settings =>
       TestDatabase.opened(settings, Instance.Holder("finding-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("oraclefindings", LibraryOracle.resource("fixture-resolved.sql"))
+        TestDatabase.scripted(suite = "oraclefindings", script = LibraryOracle.resource("fixture-resolved.sql"))
         val sources =
           Samples.stored(database.transactor)
         val findings =

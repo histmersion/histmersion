@@ -154,8 +154,10 @@ import scala.jdk.CollectionConverters.*
       included <- LayeredSettings.included(written, stored).left.map(_.toString)
       userFile = Layers.UserFile.of(Some(s"$configDirectory/histmersion.conf"), written, included)
       layers <- Layers.of(reference, userFile, environment).left.map {
-        case unreadable: Setting.Problem.Unreadable => unreadable.toString
-        case refused                                => refused.sentence.toString
+        case unreadable @ Setting.Problem.Unreadable(_) => unreadable.toString
+        case refused @ (Setting.Problem.Mistyped(_, _) | Setting.Problem.Malformed(_) |
+            Setting.Problem.Undeclared(_)) =>
+          refused.sentence.toString
       }
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
       access <- AccessConfig.access(layers.resolved).left.map(_.toString)
@@ -269,7 +271,8 @@ import scala.jdk.CollectionConverters.*
                     noteLength <- Composition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     storageLimits <- Composition.storageLimits(graph)
-                    plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
+                    plugins <- PluginBoot(loader, pluginHost, environment, clock, Ids(clock, SecureRandom()))
+                      .node(graph)
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
                     candidateLimits <- Composition.candidateLimits(graph)
@@ -301,9 +304,9 @@ import scala.jdk.CollectionConverters.*
                       ) =>
                     GazetteerMounts.of(
                       environment,
-                      System.getProperty("user.home"),
+                      userHome = System.getProperty("user.home"),
                       dataRoot,
-                      layers.resolved.getString("histmersion.init.data-dir"),
+                      dataDir = layers.resolved.getString("histmersion.init.data-dir"),
                       placesConf
                     ) match
                       case Left(problems) =>
@@ -474,7 +477,7 @@ import scala.jdk.CollectionConverters.*
                                         case ConverterSupervisor.Event.Health(Right(_)) => ()
                                         case other => Logger.root.info(s"converter: ${other.toString}"),
                                     Duration.ofMillis(
-                                      math.max(1L, layers.resolved.getLong("histmersion.converter.health-cache-ms"))
+                                      layers.resolved.getLong("histmersion.converter.health-cache-ms").max(1L)
                                     )
                                   )
                                   .fold(
@@ -708,7 +711,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"the database is no longer held: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(Duration.ofSeconds(1))(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
                                         .left
@@ -716,7 +719,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"a background job failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(Duration.ofSeconds(1))(
                                       composition.authorizer
                                         .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
                                         .flatMap(identity)

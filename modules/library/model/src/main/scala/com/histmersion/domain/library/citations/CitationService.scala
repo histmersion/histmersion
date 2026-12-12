@@ -195,8 +195,8 @@ object CitationService:
         yield Contradiction(Cited.of(source), Some(Contradiction.Side(direction, kind, Cited.of(opposite))))
       val sides = disagreeing.flatMap(edge =>
         Vector(
-          side(edge.from, Neighbor.Direction.Out, edge.kind, edge.to),
-          side(edge.to, Neighbor.Direction.In, edge.kind, edge.from)
+          side(about = edge.from, Neighbor.Direction.Out, edge.kind, other = edge.to),
+          side(about = edge.to, Neighbor.Direction.In, edge.kind, other = edge.from)
         ).flatten
       )
       def order(contradiction: Contradiction) =

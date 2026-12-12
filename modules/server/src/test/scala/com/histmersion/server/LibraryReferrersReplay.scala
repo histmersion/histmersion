@@ -133,8 +133,8 @@ object LibraryReferrersReplay:
 
   private def libraryKinds: Set[String] = Set("{ \"kind\" : \"source\" }", "{ \"kind\" : \"finding\" }")
 
-  def comparable(table: String, section: String): String =
-    val rows = section.linesIterator.drop(1).toVector
+  def comparable(table: String, section: Option[String]): String =
+    val rows = section.fold(Vector.empty[String])(_.linesIterator.drop(1).toVector)
     val kept = table match
       case "edges" | "unresolved_edges" => rows.map(row => creator.replaceAllIn(row, ""))
       case "tombstones"                 => rows.filter(libraryKinds.contains)

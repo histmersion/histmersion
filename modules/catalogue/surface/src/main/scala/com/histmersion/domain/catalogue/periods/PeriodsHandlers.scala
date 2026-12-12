@@ -12,7 +12,7 @@ final class PeriodsHandlers(controllers: PeriodsControllers, authorizer: Authori
     operation match
       case PeriodsOperations.Search =>
         authorizer
-          .lend(Grant.CatalogueRead, principal)(controllers.search(input._1, input._2, input._3, input._4))
+          .lend(Grant.CatalogueRead, principal)(controllers.search(input._1, input._2, from = input._3, to = input._4))
           .flatten
       case PeriodsOperations.Show =>
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.show(input)).flatten

@@ -252,7 +252,7 @@ final class IngestSuite extends FunSuite:
       withServices(postgres, Vector(source)) { (sources, _, _, originals, files, acquired) =>
         val stored = originals.store(upload, sha).getOrElse(fail("no original"))
         assertEquals(acquired.write(Key("zqa_upload/paper.pdf"), Content.utf8("fetched")), Right(()))
-        assert(sources.rename(key, to = other, creator = creator)(using writer).isRight)
+        assert(sources.rename(citekey = key, to = other, creator = creator)(using writer).isRight)
         assert(files.exists(stored.key))
         assertEquals(sources.get(key).map(_.sha256), Right(Some(sha)))
         val dry = deletions(postgres, sources, originals)

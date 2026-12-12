@@ -125,9 +125,9 @@ final class ArticleSourcesSuite extends FunSuite:
       assertNoDiff(
         send(Method.GET, "/api/sources/zralpha1990_walls/articles", ""),
         Vector(
-          backlink("zr_messy", "Messy"),
-          backlink("zr_culture", "The Zr culture"),
-          backlink("zr_walls", "The walls of Zrtown")
+          backlink(slug = "zr_messy", title = "Messy"),
+          backlink(slug = "zr_culture", title = "The Zr culture"),
+          backlink(slug = "zr_walls", title = "The walls of Zrtown")
         ).mkString("200 [\n", ",\n", "\n]")
       )
       assertNoDiff(send(Method.GET, "/api/sources/zrdelta2010_survey/articles", ""), "200 [\n]")
@@ -141,16 +141,16 @@ final class ArticleSourcesSuite extends FunSuite:
       seeded(send)
       assertNoDiff(
         send(Method.GET, "/api/resolve/zralpha1990_walls", ""),
-        resolved("zralpha1990_walls", alpha("zralpha1990_walls"), "null")
+        resolved(id = "zralpha1990_walls", source = alpha("zralpha1990_walls"), article = "null")
       )
       val shadowed = send(Method.GET, "/api/resolve/zrdelta2010_survey", "")
       assert(shadowed.contains("\"article\" : null") && shadowed.contains("A Survey of Zrland"), shadowed)
       assertNoDiff(
         send(Method.GET, "/api/resolve/zr_city_walls", ""),
         resolved(
-          "zr_city_walls",
-          "null",
-          "{\n    \"slug\" : \"zr_walls\",\n    \"title\" : \"The walls of Zrtown\"\n  }"
+          id = "zr_city_walls",
+          source = "null",
+          article = "{\n    \"slug\" : \"zr_walls\",\n    \"title\" : \"The walls of Zrtown\"\n  }"
         )
       )
       val renamed =
@@ -158,10 +158,13 @@ final class ArticleSourcesSuite extends FunSuite:
       assert(renamed.startsWith("200 "), renamed)
       assertNoDiff(
         send(Method.GET, "/api/resolve/zralpha1990_walls", ""),
-        resolved("zralpha1990_walls", alpha("zralpha1991_walls"), "null")
+        resolved(id = "zralpha1990_walls", source = alpha("zralpha1991_walls"), article = "null")
       )
       Vector("zr_nothing", "ZR_WALLS").foreach { asked =>
-        assertNoDiff(send(Method.GET, s"/api/resolve/$asked", ""), resolved(asked, "null", "null"))
+        assertNoDiff(
+          send(Method.GET, s"/api/resolve/$asked", ""),
+          resolved(id = asked, source = "null", article = "null")
+        )
       }
     }
 

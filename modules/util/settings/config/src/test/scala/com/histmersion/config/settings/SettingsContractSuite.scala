@@ -87,14 +87,14 @@ final class SettingsContractSuite extends FunSuite:
   private val expected: List[Expected] =
     sections.flatMap(_.getConfigList("fields").asScala.toList).map { field =>
       Expected(
-        field.getString("key"),
-        field.getString("section"),
-        field.getString("kind"),
-        field.getString("doc"),
-        optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key"))),
-        optional(field, "envVar"),
-        optional(field, "restart"),
-        Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
+        key = field.getString("key"),
+        section = field.getString("section"),
+        kind = field.getString("kind"),
+        doc = field.getString("doc"),
+        default = optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key"))),
+        variable = optional(field, "envVar"),
+        restart = optional(field, "restart"),
+        credential = Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
       )
     }
 

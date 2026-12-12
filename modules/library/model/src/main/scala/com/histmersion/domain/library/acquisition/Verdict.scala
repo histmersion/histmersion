@@ -61,9 +61,9 @@ object Verdict:
                   case Attempt.Outcome.NoCopy      => last.answers.filter(_.said.unanswered).map(_.why)
                   case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.Legacy(_, _) =>
                     Vector.empty
-                if Failures.reaches(failures, settings.giveUpChecks) || Worklist.Time.due(
-                    Worklist.Time.plus(since, settings.giveUpAfter),
-                    now
+                if Failures.reaches(failures = failures, limit = settings.giveUpChecks) || Worklist.Time.due(
+                    at = Worklist.Time.plus(since, settings.giveUpAfter),
+                    now = now
                   )
                 then Stuck(failures, since, why)
                 else Retrying(failures, Worklist.Time.plus(last.attemptedAt, settings.retry), why)

@@ -3,6 +3,7 @@ package kernel.verified.time
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
+import scala.math.{max, min}
 
 final class DeepTimeLawSuite extends FunSuite:
   private val historical: Gen[Long] =
@@ -25,8 +26,8 @@ final class DeepTimeLawSuite extends FunSuite:
       b <- historical
     yield Period
       .from(
-        start = AstronomicalYear.fromHistorical(math.min(a, b)).get,
-        end = AstronomicalYear.fromHistorical(math.max(a, b)).get
+        start = AstronomicalYear.fromHistorical(min(a, b)).get,
+        end = AstronomicalYear.fromHistorical(max(a, b)).get
       )
       .get
 
@@ -81,8 +82,8 @@ final class DeepTimeLawSuite extends FunSuite:
   test("the span covers both periods"):
     holds(Prop.forAll(period, period) { (a, b) =>
       val span = Period.span(a = a, b = b)
-      span.start.value <= math.min(a.start.value, b.start.value) &&
-      span.end.value >= math.max(a.end.value, b.end.value)
+      span.start.value <= min(a.start.value, b.start.value) &&
+      span.end.value >= max(a.end.value, b.end.value)
     })
 
   test("a shifted period keeps its length, and shifting back restores it"):

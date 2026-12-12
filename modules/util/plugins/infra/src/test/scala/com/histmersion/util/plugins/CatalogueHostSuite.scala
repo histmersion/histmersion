@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins
 
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.Outcome
 import plugin.api.{CatalogueQuery, EventCatalogue, Http, Log, Plugin, Registry, SecretVault, Settings, Year}
 import util.http.{Http as Outbound, Response, Status}
@@ -28,7 +29,7 @@ final class CatalogueHostSuite extends FunSuite:
       def info(line: Log.Line): Unit = ()
       def warn(line: Log.Line): Unit = ()
     val wire = Outbound.scripted(_ => Right(Response(Status(200), Vector.empty, Content.utf8("{}"))))
-    (guarded, PluginHost(guarded, _ => log, wire, Processes.launching(Map.empty)))
+    (guarded, PluginHost(guarded, _ => log, wire, Processes.launching(Map.empty), IdSource.counting(clock.instant())))
 
   private def discovered(mode: CatalogueProbe.Mode): Guarded.Discovered =
     val plugin = CatalogueProbe(id, mode)
@@ -100,7 +101,7 @@ final class CatalogueHostSuite extends FunSuite:
     val attempts = events.map(name => (Registry.Id.of(name), Registry.Id("fixture-places"))) ++
       places.map(name => (Registry.Id("fixture-events"), Registry.Id.of(name)))
     attempts.foreach { (eventId, placeId) =>
-      val probe = CatalogueProbe(id, CatalogueProbe.Mode.Register, eventId, placeId)
+      val probe = CatalogueProbe(id, CatalogueProbe.Mode.Register, catalogue = eventId, gazetteer = placeId)
       val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
       val set = plugins.generation(found, configuration(extensions), PluginSet.empty, PluginSet.Rebuild.Everything)
       assertEquals(set.registered, Vector.empty, s"$eventId / $placeId")

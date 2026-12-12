@@ -320,6 +320,7 @@ object ServerAnswers:
       case Statement.Problem.Several(_)  => WireProblem.Case("Several")
       case Statement.Problem.Controls(_) => WireProblem.Case("Controls")
       case Statement.Problem.Failed(_)   => WireProblem.Case("Failed")
+      case Statement.Problem.Unrecorded  => WireProblem.Case("Unrecorded")
     entry(WireProblem.Group("query"), problemCase, WireProblem.Text.lift.carried(problem.sentence))
 
   private def article(problem: Article.Problem): WireProblem = problem match

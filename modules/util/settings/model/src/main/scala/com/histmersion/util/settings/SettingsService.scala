@@ -67,7 +67,7 @@ object SettingsService:
         _ <- write.unlocked(current.readings)
         _ <- write.expected
           .filter(_ != file.version)
-          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected, file.version)))
+          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected = expected, found = file.version)))
           .toLeft(())
       yield
         val edits = write.lastOfEach

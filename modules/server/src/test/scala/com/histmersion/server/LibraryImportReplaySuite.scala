@@ -81,7 +81,7 @@ final class LibraryImportReplaySuite extends FunSuite:
     TestDatabase.scratch("importreplay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-import-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("importreplay", LibraryOracle.resource("fixture-crafted.sql"))
+        TestDatabase.scripted(suite = "importreplay", script = LibraryOracle.resource("fixture-crafted.sql"))
         val blocks = OracleAnswer.blocks(LibraryOracle.resource("sources.txt")).map(block => block.name -> block).toMap
         LibraryOracleServer.served(database) { (client, port) =>
           val mismatches = steps.flatMap { (step, method, path, body) =>
@@ -97,7 +97,9 @@ final class LibraryImportReplaySuite extends FunSuite:
                 Option.when(ours != trimmed)(s"$step\n--- master, trimmed\n$trimmed\n--- next\n$ours")
               case LibraryWrittenReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                 Some(s"$step: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
-              case _ => None
+              case LibraryWrittenReplay.Expected.Same | LibraryWrittenReplay.Expected.SameStatus(_) |
+                  LibraryWrittenReplay.Expected.NotYet(_) =>
+                None
           }
           val edges = database.transactor
             .read(

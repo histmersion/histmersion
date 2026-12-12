@@ -12,6 +12,7 @@ import com.histmersion.util.identity.Record
 import com.histmersion.util.runtime.Scope
 import com.histmersion.util.settings.{Access, Roles}
 import io.github.iltotore.iron.constraint.any.Pure
+import java.net.URLDecoder
 import java.time.{Instant, LocalDate}
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
@@ -51,8 +52,8 @@ final class ServerPagesSuite extends FunSuite:
             .send(backend)
           Answered(
             answer.code.code,
-            answer.header(HeaderNames.Location),
-            answer.header(WebPage.policyHeader),
+            location = answer.header(HeaderNames.Location),
+            policy = answer.header(WebPage.policyHeader),
             answer.body.fold(identity, identity)
           )
         }
@@ -66,7 +67,7 @@ final class ServerPagesSuite extends FunSuite:
       .split('&')
       .toVector
       .filter(_.nonEmpty)
-      .map(pair => pair.takeWhile(_ != '=') -> java.net.URLDecoder.decode(pair.dropWhile(_ != '=').drop(1), "UTF-8"))
+      .map(pair => pair.takeWhile(_ != '=') -> URLDecoder.decode(pair.dropWhile(_ != '=').drop(1), "UTF-8"))
       .toMap
 
   test("a source's page is served in its shell, under the pages' policy; a fragment is the page alone"):

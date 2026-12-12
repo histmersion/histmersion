@@ -5,6 +5,7 @@ import domain.kernel.time.{Period, Year}
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
+import scala.math.{max, min}
 
 final class PeriodDbSuite extends FunSuite:
   private def holds(property: Prop): Unit =
@@ -19,8 +20,8 @@ final class PeriodDbSuite extends FunSuite:
       a <- historical
       b <- historical
     yield
-      val start = Year.lift.parse(math.min(a, b)).getOrElse(fail("not a year"))
-      val end = Year.lift.parse(math.max(a, b)).getOrElse(fail("not a year"))
+      val start = Year.lift.parse(min(a, b)).getOrElse(fail("not a year"))
+      val end = Year.lift.parse(max(a, b)).getOrElse(fail("not a year"))
       Period.from(start = start, end = end).getOrElse(fail("not a period"))
 
   private def period(start: Long, end: Long): Period =
@@ -28,7 +29,7 @@ final class PeriodDbSuite extends FunSuite:
       .parse(start)
       .toOption
       .zip(Year.lift.parse(end).toOption)
-      .flatMap((first, last) => Period.from(first, last).toOption)
+      .flatMap((first, last) => Period.from(start = first, end = last).toOption)
       .getOrElse(fail(s"[$start, $end] is not a period"))
 
   test("a period is stored half-open, its upper bound one past its end"):

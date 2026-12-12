@@ -2,6 +2,7 @@ package com.histmersion
 package plugin.testkit
 
 import config.plugins.PluginsConfig
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.{Problem, Problems}
 import kernel.{Newtype, Secret}
 import kernel.boundary.config.NewtypeConfig.given
@@ -242,7 +243,13 @@ object PluginHarness:
       grants = discovered.found
         .map(found => found.info.id -> configuration.grants(found.info, site.loader).getOrElse(Grants.none))
         .toMap
-      host = PluginHost(guarded, PluginLog(_, sink(lines)), wire.outbound, site.processes)
+      host = PluginHost(
+        guarded,
+        PluginLog(_, sink(lines)),
+        wire.outbound,
+        site.processes,
+        IdSource.counting(site.clock.instant())
+      )
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(
         PluginHarness(

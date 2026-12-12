@@ -148,7 +148,7 @@ final class RepositoryLandingSuite extends FunSuite:
     assertEquals(invenioFiles(body("""{"enabled":false,"entries":[]}""")), Right(Vector.empty))
 
   test("configured Invenio DOI prefixes require a complete record id"):
-    val configured = Word("invenio.example.org=10.7777")
+    val configured = Word("https://invenio.example.org=10.7777")
     assertEquals(
       InvenioRecord.of(Locator("10.7777/aa-bb"), configured).map(_.files),
       Some(Http.Url("https://invenio.example.org/api/records/aa-bb/files"))

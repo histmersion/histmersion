@@ -63,7 +63,7 @@ object ResearchOracle:
       line.startsWith("== ") || section(line) || line.matches("## \\w+ \\d+ rows")
     }.toVector
     starts.zip(starts.drop(1) :+ lines.size).map { (start, end) =>
-      Block(file, start + 1, lines(start), lines.slice(start + 1, end).mkString("\n"))
+      Block(file = file, start + 1, heading = lines(start), body = lines.slice(start + 1, end).mkString("\n"))
     }
 
   def ledger: Vector[Entry] =
@@ -75,7 +75,16 @@ object ResearchOracle:
           case Vector(file, number, heading, kind, owner, prerequisites, status, method, path, checkpoint) =>
             val block = all((file, number.toInt))
             require(block.heading == heading, s"ledger heading moved: $file:$number $heading")
-            Entry(block, kind, owner, prerequisites, status, method, path, checkpoint)
+            Entry(
+              block,
+              kind = kind,
+              owner = owner,
+              prerequisites = prerequisites,
+              status = status,
+              method = method,
+              path = path,
+              checkpoint = checkpoint
+            )
           case _ => throw IllegalArgumentException(s"malformed research ledger: $line")
       }
       .toVector
@@ -87,13 +96,13 @@ object ResearchOracle:
       def field(name: String): String =
         fields(name).flatMap(_.asString).getOrElse(throw IllegalArgumentException(s"capture has no $name"))
       Capture(
-        field("database"),
-        field("method"),
-        field("path"),
-        field("step"),
-        field("fixture"),
-        field("sha256"),
-        field("body")
+        database = field("database"),
+        method = field("method"),
+        path = field("path"),
+        step = field("step"),
+        fixture = field("fixture"),
+        sha256 = field("sha256"),
+        body = field("body")
       )
     }.toVector
 

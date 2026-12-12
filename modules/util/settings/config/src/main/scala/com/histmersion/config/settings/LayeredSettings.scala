@@ -37,7 +37,7 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
         found = text.fold(Page.File.Version.missing)(_.version)
         _ <- write.expected
           .filter(_ != found)
-          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected, found)))
+          .map(expected => NonEmptyVector.one(Write.Problem.Changed(expected = expected, found = found)))
           .toLeft(())
         edited <- SettingsText.edited(text.fold(SettingsText.header)(LayeredSettings.raw), write.lastOfEach, catalogue)
         written <-

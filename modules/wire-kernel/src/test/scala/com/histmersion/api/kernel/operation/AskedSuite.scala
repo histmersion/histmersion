@@ -31,7 +31,7 @@ final class AskedSuite extends FunSuite:
           Input.capture(path[String]("place")).at("api").followedBy("span"),
           Input
             .pair(Input.query(query[Int]("from")), Input.query(query[Int]("to")))
-            .map((from, to) => Span(from, to))(span => (span.from, span.to))
+            .map((from, to) => Span(from = from, to = to))(span => (span.from, span.to))
         ),
         Output.empty
       )

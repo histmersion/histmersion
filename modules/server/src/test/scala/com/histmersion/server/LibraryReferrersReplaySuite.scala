@@ -97,7 +97,7 @@ final class LibraryReferrersReplaySuite extends FunSuite:
     TestDatabase.scratch("referrersreplay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-referrers-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("referrersreplay", LibraryOracle.resource("fixture-referrers.sql"))
+        TestDatabase.scripted(suite = "referrersreplay", script = LibraryOracle.resource("fixture-referrers.sql"))
         LibraryOracleServer.served(database) { (client, port) =>
           blocks.flatMap { block =>
             LibraryReferrersReplay.step(block.name) match
@@ -105,8 +105,8 @@ final class LibraryReferrersReplaySuite extends FunSuite:
                 val ours = dumped(database)
                 val master = LibraryReferrersReplay.sections(block.answer)
                 LibraryReferrersReplay.tables.flatMap { table =>
-                  val theirs = LibraryReferrersReplay.comparable(table, master.getOrElse(table, ""))
-                  val mine = LibraryReferrersReplay.comparable(table, ours.getOrElse(table, ""))
+                  val theirs = LibraryReferrersReplay.comparable(table = table, section = master.get(table))
+                  val mine = LibraryReferrersReplay.comparable(table = table, section = ours.get(table))
                   Option.when(theirs != mine)(s"${block.name}: $table\n--- master\n$theirs\n--- next\n$mine")
                 }
               case LibraryReferrersReplay.Step.Sent(request, expected) =>
@@ -128,7 +128,9 @@ final class LibraryReferrersReplaySuite extends FunSuite:
     val skipped = blocks.map(_.name).filter { name =>
       LibraryReferrersReplay.step(name) match
         case LibraryReferrersReplay.Step.Skipped(_) => true
-        case _                                      => false
+        case LibraryReferrersReplay.Step.Rows(_) | LibraryReferrersReplay.Step.Sent(_, _) |
+            LibraryReferrersReplay.Step.Tool(_) =>
+          false
     }
     assertEquals(
       skipped,

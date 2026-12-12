@@ -191,8 +191,8 @@ object BasemapService:
               case Basemap.Layer.Labels     => None
               case Basemap.Layer.Bathymetry =>
                 val grid = source.acquisition match
-                  case Acquisition.Gebco(_) => "gebco"
-                  case _                    => "etopo1"
+                  case Acquisition.Gebco(_)                                                      => "gebco"
+                  case Acquisition.Etopo(_) | Acquisition.Archive | Acquisition.PhysicalNames(_) => "etopo1"
                 Some(s"$zoom (sea floor, $grid)")
           }
           .mkString(" / ")
@@ -461,8 +461,8 @@ object BasemapService:
             Basemap.LayerInfo.File.lifted("Basemap/terrain-focus/" + name + ".pmtiles"),
             Basemap.LayerInfo.Bytes.lift.carried(metadata.bytes),
             Basemap.LayerInfo.Bbox.lifted(bboxText(header)),
-            header.minZoom,
-            header.maxZoom,
+            minZoom = header.minZoom,
+            maxZoom = header.maxZoom,
             Basemap.LayerInfo.Tiles.lifted(PmTiles.Header.AddressedTiles.rawOf(header.addressedTiles)),
             metadata.provenance.flatMap(_.fetchedAt),
             metadata.version
@@ -662,13 +662,15 @@ object BasemapService:
           val ancestor = PmTiles.Zoom.lifted(target - depth)
           val column = PmTiles.TileColumn.lifted(PmTiles.TileColumn.rawOf(x) >> depth)
           val row = PmTiles.TileRow.lifted(PmTiles.TileRow.rawOf(y) >> depth)
-          val focused = focusTile(ancestor, column, row).toOption.flatten.collect {
-            case answer: Basemap.TileAnswer.Found => answer
-          }
+          val focused = focusTile(ancestor, column, row).toOption.flatten.flatMap(Basemap.TileAnswer.found)
           val parent =
-            focused.orElse(store.tile(Basemap.Layer.Terrain, ancestor, column, row).toOption.flatten.collect {
-              case answer: Basemap.TileAnswer.Found => answer
-            })
+            focused.orElse(
+              store
+                .tile(Basemap.Layer.Terrain, ancestor, column, row)
+                .toOption
+                .flatten
+                .flatMap(Basemap.TileAnswer.found)
+            )
           found = parent.map(value => (value, TerrainSampler.Depth.between(child = zoom, parent = ancestor)))
           depth += 1
         found.flatMap((parent, distance) => sampler.descendant(parent, distance, x, y))

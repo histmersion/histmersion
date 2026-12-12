@@ -34,7 +34,7 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
               InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
               Pinned.millis(client.connectTimeout)
             )
-            plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
+            plain.setSoTimeout(Pinned.readTimeoutMillis(client = client, request = request))
             def receive(socket: Socket): Either[Problems, Unit] =
               val output = socket.getOutputStream
               output.write(head)
@@ -63,7 +63,7 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
               InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
               Pinned.millis(client.connectTimeout)
             )
-            plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
+            plain.setSoTimeout(Pinned.readTimeoutMillis(client = client, request = request))
             val answer = target.transport match
               case Url.Transport.Http  => Pinned.exchanged(plain, head, request, largest.bytes)
               case Url.Transport.Https =>
@@ -178,7 +178,13 @@ object Pinned:
             case Url.Transport.Http  => 80)
           val path = Option(uri.getRawPath).filter(_.nonEmpty).getOrElse("/") +
             Option(uri.getRawQuery).fold("")(query => s"?$query")
-          Target(transport, host, port, explicit.fold(host)(number => s"$host:${number.toString}"), path)
+          Target(
+            transport,
+            host = host,
+            port,
+            authority = explicit.fold(host)(number => s"$host:${number.toString}"),
+            path = path
+          )
       catch case _: URISyntaxException => None
 
   private def reserved: Vector[Header.Name] =
@@ -226,6 +232,9 @@ object Pinned:
   private def literal(host: String): Boolean = host.contains(':') || host.forall(c => c.isDigit || c == '.')
 
   private def millis(seconds: Client.Seconds): Int = (BigInt(seconds.count) * 1000L).min(BigInt(Int.MaxValue)).toInt
+
+  private[http] def readTimeoutMillis(client: Client, request: Request): Int =
+    millis(request.timeout.getOrElse(client.readTimeout))
 
   private def exchanged(socket: Socket, head: Array[Byte], request: Request, room: Long): Option[Response] =
     val output = socket.getOutputStream

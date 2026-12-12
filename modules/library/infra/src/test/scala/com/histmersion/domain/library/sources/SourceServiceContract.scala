@@ -795,7 +795,7 @@ abstract class SourceServiceContract extends FunSuite:
       )
       assertEquals(
         renamed(sources)(roads -> Citekey("zqalpha1989_walls")).left.map(_.toVector),
-        Left(Vector[Problem](Rename.Problem.Aliased(Citekey("zqalpha1989_walls"), Samples.tell.citekey)))
+        Left(Vector[Problem](Rename.Problem.Aliased(Citekey("zqalpha1989_walls"), other = Samples.tell.citekey)))
       )
       assertEquals(
         renamed(sources)(roads -> roads).left.map(_.toVector),

@@ -146,7 +146,9 @@ object Histogram:
           .filter(_ >= 0)
           .groupMapReduce(identity)(_ => 1)(_ + _)
       case Unit.Sources | Unit.Findings =>
-        indices(bins).map(index => index -> ordered.count((start, end) => overlaps(bins, index, start, end))).toMap
+        indices(bins)
+          .map(index => index -> ordered.count((start, end) => overlaps(bins, index = index, start = start, end = end)))
+          .toMap
     indices(bins).map(index =>
       Bin(
         start = Edge.of(Bins.start(bins, index)),

@@ -103,7 +103,9 @@ final class PluginHarnessSuite extends FunSuite:
       (
         harness.fetch(Registry.Id("probe-fetcher"), preprint).map {
           case SourceFetcher.Fetched.Found(file) => file.bytes.plain.toVector
-          case other                             => fail(other.toString)
+          case other @ (SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
+              SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _)) =>
+            fail(other.toString)
         },
         harness.fetch(Registry.Id("probe-fetcher"), bare),
         harness.fetch(Registry.Id("elsewhere"), bare).left.map(_.head),

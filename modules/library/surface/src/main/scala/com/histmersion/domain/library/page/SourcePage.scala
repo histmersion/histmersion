@@ -16,7 +16,7 @@ import kernel.boundary.text.Show.shown
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.net.URLEncoder
+import java.net.{URLDecoder, URLEncoder}
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.regex.{Matcher, Pattern}
@@ -343,7 +343,7 @@ object SourcePage:
     images(markdown)((alt, target, title) =>
       figuresTarget.findFirstMatchIn(target).flatMap(found => Option(found.group(1))) match
         case Some(name) =>
-          s"![$alt]($assets${safeName(java.net.URLDecoder.decode(name, StandardCharsets.UTF_8))}$title)"
+          s"![$alt]($assets${safeName(URLDecoder.decode(name, StandardCharsets.UTF_8))}$title)"
         case None => s"![$alt]($target$title)"
     )
 

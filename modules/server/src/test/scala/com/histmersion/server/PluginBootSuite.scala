@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.config.plugins.PluginHostConfig
 import com.histmersion.config.settings.Layers
+import com.histmersion.domain.kernel.entity.IdSource
 import com.histmersion.util.http.Http
 import com.histmersion.util.plugins.PluginSet
 import com.histmersion.util.runtime.{Graph, Plan}
@@ -40,7 +41,14 @@ final class PluginBootSuite extends FunSuite:
       .settings(layers.resolved)
       .fold(
         problems => fail(problems.toString),
-        settings => PluginBoot(empty, settings, Map.empty, TestComposition.clock)
+        settings =>
+          PluginBoot(
+            empty,
+            settings,
+            Map.empty,
+            TestComposition.clock,
+            IdSource.counting(TestComposition.clock.instant())
+          )
       )
 
   test("the server's first plugin generation is built from its settings; none on the class path is no failure"):

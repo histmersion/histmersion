@@ -48,5 +48,7 @@ final class PostgresCheckRepository extends Check.Repository:
       findings = findings,
       edges = edges,
       parked = parked,
-      scans = scans.map((citekey, chars, chunks, figures) => Check.Scanned(citekey, chars, chunks, figures))
+      scans = scans.map((citekey, chars, chunks, figures) =>
+        Check.Scanned(citekey, chars = chars, chunks = chunks, figures = figures)
+      )
     )

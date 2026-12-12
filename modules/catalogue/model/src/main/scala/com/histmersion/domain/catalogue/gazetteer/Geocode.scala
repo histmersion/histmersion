@@ -31,7 +31,7 @@ object Geocode:
     Aside.replaceAllIn(text, " ").foreach { c =>
       if Apostrophes.contains(c) then ()
       else if Separators.contains(c) then b.append(' ')
-      else LatinFold.foldChar(c).foreach(f => b.append(f.toLowerCase(java.util.Locale.ROOT)))
+      else LatinFold.foldChar(c).foreach(f => b.append(f.toLowerCase(Locale.ROOT)))
       ()
     }
     val spaced = b.result().replaceAll(" {2,}", " ").dropWhile(_ == ' ').reverse.dropWhile(_ == ' ').reverse
@@ -199,7 +199,8 @@ object Geocode:
     else
       val asides = Asides
         .findAllMatchIn(n)
-        .map(_.group(1).nn.trim)
+        .flatMap(found => Option(found.group(1)))
+        .map(_.trim)
         .filter(a => Key.rawOf(key(a)).nonEmpty)
         .map(a => Attempt(Attempt.Name.lifted(a)))
         .toList

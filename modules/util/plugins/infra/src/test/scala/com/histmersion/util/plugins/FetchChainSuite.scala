@@ -83,8 +83,8 @@ final class FetchChainSuite extends FunSuite:
     )
     assertEquals(foundBy(outcome), Some(Registry.Id("next")))
     assert(said(outcome).exists(_.said match
-      case FetchOutcome.Said.Failed(_) => true
-      case _                           => false))
+      case FetchOutcome.Said.Failed(_)                                                                      => true
+      case FetchOutcome.Said.Missed(_, _) | FetchOutcome.Said.Refused(_, _) | FetchOutcome.Said.Withheld(_) => false))
 
   test("a fallback cannot recursively schedule another fallback"):
     val calls = AtomicReference(0)

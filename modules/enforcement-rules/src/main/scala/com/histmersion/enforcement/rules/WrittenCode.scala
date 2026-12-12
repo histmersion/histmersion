@@ -2,11 +2,22 @@ package com.histmersion.enforcement.rules
 
 import dotty.tools.dotc.ast.tpd.*
 import dotty.tools.dotc.core.Contexts.{ctx, Context}
+import dotty.tools.dotc.core.Flags
 
 object WrittenCode:
   def apply(tree: Tree)(using Context): Boolean =
     val position = tree.sourcePos
     enclosingInlineds.isEmpty && (position.source eq ctx.compilationUnit.source) && (position.outer eq null)
+
+  def compilerMade(tree: Tree)(using Context): Boolean = tree match
+    case definition: MemberDef =>
+      val symbol = definition.symbol
+      symbol.is(Flags.Synthetic) && !writtenLambda(definition) && !symbol.name.toString.contains("$package")
+    case _ => false
+
+  private def writtenLambda(definition: MemberDef)(using Context): Boolean =
+    val span = definition.span
+    definition.symbol.isAnonymousFunction && span.exists && span.start < span.end
 
   def traverseInline(tree: Inlined)(traverse: Context ?=> Tree => Unit)(using Context): Unit =
     traverse(tree.call)
