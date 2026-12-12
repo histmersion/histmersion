@@ -1,11 +1,15 @@
-package com.histmersion.kernel.boundary.yaml
+package com.histmersion
+package kernel.boundary.yaml
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
-import java.nio.charset.StandardCharsets
-import java.util.{List as JavaList, Map as JavaMap}
 import org.yaml.snakeyaml.{LoaderOptions, Yaml as Snake}
 import org.yaml.snakeyaml.constructor.SafeConstructor
+
+import java.nio.charset.StandardCharsets
+import java.util.{List as JavaList, Map as JavaMap}
+
 import scala.compiletime.asMatchable
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
@@ -13,6 +17,12 @@ import scala.util.Try
 final class Document private (fields: Map[String, Matchable]):
   def get[A](key: Yaml.Key)(using from: Document.From[A]): Option[A] =
     fields.get(Yaml.Key.lift.raw(key)).flatMap(from.read)
+
+  def mapping(key: Yaml.Key): Option[Document] =
+    fields.get(Yaml.Key.lift.raw(key)).flatMap(Document.of)
+
+  def entries[A](using from: Document.From[A]): Vector[(Yaml.Key, A)] =
+    fields.toVector.sortBy(_._1).flatMap((key, value) => from.read(value).map(Yaml.Key.read(key) -> _))
 
   def documents(key: Yaml.Key): Vector[Document] =
     fields.get(Yaml.Key.lift.raw(key)) match

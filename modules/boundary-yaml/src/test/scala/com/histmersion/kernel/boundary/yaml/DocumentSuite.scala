@@ -1,6 +1,8 @@
-package com.histmersion.kernel.boundary.yaml
+package com.histmersion
+package kernel.boundary.yaml
 
-import com.histmersion.kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
+import kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
+
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -59,3 +61,14 @@ final class DocumentSuite extends FunSuite:
 
   test("a YAML tag naming a Java class is refused, not constructed"):
     assertEquals(Document.note[Text, Body](Text("---\nx: !!java.io.File [\"/\"]\n---\n")), None)
+
+  test("nested mappings expose typed entries in key order and omit unreadable values"):
+    val note = Document
+      .note[Text, Body](Text("---\nreasons:\n  z: last\n  a: first\n  absent: null\n  list: []\n---\n"))
+      .getOrElse(fail("no note"))
+    assertEquals(
+      note.front.mapping(Key("reasons")).map(_.entries[Label]),
+      Some(Vector(Key("a") -> Label("first"), Key("z") -> Label("last")))
+    )
+    assertEquals(note.front.mapping(Key("missing")), None)
+    assertEquals(note.front.mapping(Key("reasons")).flatMap(_.mapping(Key("a"))), None)

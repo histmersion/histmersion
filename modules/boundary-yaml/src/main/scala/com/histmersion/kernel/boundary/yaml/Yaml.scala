@@ -1,10 +1,13 @@
-package com.histmersion.kernel.boundary.yaml
+package com.histmersion
+package kernel.boundary.yaml
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+import org.yaml.snakeyaml.{DumperOptions, Yaml as Snake}
+
 import java.lang.{Double as BoxedDouble, Integer as BoxedInt, Long as BoxedLong}
 import java.util.{ArrayList as JavaList, LinkedHashMap as JavaMap}
-import org.yaml.snakeyaml.{DumperOptions, Yaml as Snake}
 
 trait Yaml[A]:
   def node(value: A): Yaml.Node
@@ -13,7 +16,8 @@ object Yaml:
   final class Node private[yaml] (private[yaml] val written: AnyRef | Null)
 
   type Key = Key.T
-  object Key extends Newtype[String, Pure]
+  object Key extends Newtype[String, Pure]:
+    private[yaml] def read(key: String): Key = carry(key)
 
   final class Field private (private[yaml] val key: Key, private[yaml] val node: Node)
 
