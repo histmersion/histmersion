@@ -160,6 +160,28 @@ object EvidenceOperations extends Catalogue[EvidenceOperations], Rendered[Eviden
     def words: Vector[Command.Word] = Vector(Command.Word("events"), Command.Word("links"))
     def render(answer: EventLinks): Markdown = answer.markdown
 
+  case object ApplyLinks
+      extends EvidenceOperations[(EvidenceOperations.EventId, EventLinks.ApplyRequest), EventLinks.ApplyResult]
+      with Requires[Permission.CatalogueWrite]:
+    def operation: Operation[(EventId, EventLinks.ApplyRequest), EventLinks.ApplyResult] =
+      Operation(
+        id = Operation.Id("event_links_apply"),
+        summary = Operation.Summary(
+          "apply the link decisions for one event: optionally recompute its candidates, confirm some (attesting their " +
+            "first passage) and reject others"
+        ),
+        surfaces = writableWithoutMcp,
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[EventId]("id")).at("api", "events").followedBy("links"),
+            Input.body(Operation.json[EventLinks.ApplyRequest](using applyRequestCodec, applyRequestShape))
+          ),
+          Output.body(Operation.json[EventLinks.ApplyResult](using applyResultCodec, applyResultShape))
+        )
+      )
+    def words: Vector[Command.Word] = Vector(Command.Word("events"), Command.Word("links"), Command.Word("apply"))
+    def render(answer: EventLinks.ApplyResult): Markdown = answer.markdown
+
   def operations: Vector[Catalogue.Declared[EvidenceOperations, ?, ?]] =
     val attestations: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(Attestations)
     val show: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(AttestationShow)
@@ -168,7 +190,8 @@ object EvidenceOperations extends Catalogue[EvidenceOperations], Rendered[Eviden
     val delete: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(DeleteAttestation)
     val linksQuery: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(LinksQuery)
     val linksForEvent: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(LinksForEvent)
-    Vector(attestations, show, put, patch, delete, linksQuery, linksForEvent)
+    val applyLinks: Catalogue.Declared[EvidenceOperations, ?, ?] = declare(ApplyLinks)
+    Vector(attestations, show, put, patch, delete, linksQuery, linksForEvent, applyLinks)
 
   def operation[I, O](declared: EvidenceOperations[I, O]): Operation[I, O] = declared.operation
 
@@ -188,6 +211,14 @@ object EvidenceOperations extends Catalogue[EvidenceOperations], Rendered[Eviden
   private def linksShape: KindlingsSchema[EventLinks] = summon[KindlingsSchema[EventLinks]]
   private def answerCodec: JsonValueCodec[EventLinks.Answer] = summon[KindlingsJsonValueCodec[EventLinks.Answer]]
   private def answerShape: KindlingsSchema[EventLinks.Answer] = summon[KindlingsSchema[EventLinks.Answer]]
+  private def applyRequestCodec: JsonValueCodec[EventLinks.ApplyRequest] =
+    summon[KindlingsJsonValueCodec[EventLinks.ApplyRequest]]
+  private def applyRequestShape: KindlingsSchema[EventLinks.ApplyRequest] =
+    summon[KindlingsSchema[EventLinks.ApplyRequest]]
+  private def applyResultCodec: JsonValueCodec[EventLinks.ApplyResult] =
+    summon[KindlingsJsonValueCodec[EventLinks.ApplyResult]]
+  private def applyResultShape: KindlingsSchema[EventLinks.ApplyResult] =
+    summon[KindlingsSchema[EventLinks.ApplyResult]]
 
   private def listInputs: Input[ListInput] =
     Input

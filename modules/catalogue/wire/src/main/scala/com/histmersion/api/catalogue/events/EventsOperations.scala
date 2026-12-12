@@ -2,6 +2,7 @@ package com.histmersion
 package api.catalogue.events
 
 import api.catalogue.places.Place
+import api.jobs.JobInfo
 import api.kernel.Markdown
 import api.kernel.WireConfig.given
 import api.kernel.operation.{
@@ -57,6 +58,19 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
   case object Leads
       extends EventsOperations[EventsOperations.ListInput, Event.Lead.Page]
       with Requires[Permission.CatalogueRead]
+  case object Put extends EventsOperations[(Event.Id, Event.Put), Event.Entry] with Requires[Permission.CatalogueWrite]
+  case object Patch
+      extends EventsOperations[(Event.Id, Event.Patch), Event.Entry]
+      with Requires[Permission.CatalogueWrite]
+  case object Rename
+      extends EventsOperations[(Event.Id, Event.RenameBody), Event.Renamed]
+      with Requires[Permission.CatalogueWrite]
+  case object Delete extends EventsOperations[Event.Id, Event.Deleted] with Requires[Permission.CatalogueWrite]
+  case object Import extends EventsOperations[Event.ImportRequest, JobInfo] with Requires[Permission.CatalogueWrite]
+  case object Rederive extends EventsOperations[Event.RederiveRequest, JobInfo] with Requires[Permission.CatalogueWrite]
+  case object Candidates
+      extends EventsOperations[Event.CandidatesRequest, JobInfo]
+      with Requires[Permission.CatalogueWrite]
 
   override def words[I, O](declared: EventsOperations[I, O]): Vector[Command.Word] = declared match
     case Events      => Vector(Command.Word("events"))
@@ -65,6 +79,13 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     case Corrections => Vector(Command.Word("events"), Command.Word("corrections"))
     case Catalogues  => Vector(Command.Word("events"), Command.Word("catalogues"))
     case Leads       => Vector(Command.Word("events"), Command.Word("leads"))
+    case Put         => Vector(Command.Word("events"), Command.Word("put"))
+    case Patch       => Vector(Command.Word("events"), Command.Word("patch"))
+    case Rename      => Vector(Command.Word("events"), Command.Word("rename"))
+    case Delete      => Vector(Command.Word("events"), Command.Word("delete"))
+    case Import      => Vector(Command.Word("events"), Command.Word("import"))
+    case Rederive    => Vector(Command.Word("events"), Command.Word("rederive"))
+    case Candidates  => Vector(Command.Word("events"), Command.Word("candidates"))
 
   def operations: Vector[Catalogue.Declared[EventsOperations, ?, ?]] =
     val events: Catalogue.Declared[EventsOperations, ?, ?] = declare(Events)
@@ -73,7 +94,28 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     val corrections: Catalogue.Declared[EventsOperations, ?, ?] = declare(Corrections)
     val catalogues: Catalogue.Declared[EventsOperations, ?, ?] = declare(Catalogues)
     val leads: Catalogue.Declared[EventsOperations, ?, ?] = declare(Leads)
-    Vector(events, geo, corrections, catalogues, leads, show)
+    val put: Catalogue.Declared[EventsOperations, ?, ?] = declare(Put)
+    val patch: Catalogue.Declared[EventsOperations, ?, ?] = declare(Patch)
+    val rename: Catalogue.Declared[EventsOperations, ?, ?] = declare(Rename)
+    val delete: Catalogue.Declared[EventsOperations, ?, ?] = declare(Delete)
+    val importOp: Catalogue.Declared[EventsOperations, ?, ?] = declare(Import)
+    val rederive: Catalogue.Declared[EventsOperations, ?, ?] = declare(Rederive)
+    val candidates: Catalogue.Declared[EventsOperations, ?, ?] = declare(Candidates)
+    Vector(
+      events,
+      geo,
+      corrections,
+      catalogues,
+      leads,
+      show,
+      put,
+      patch,
+      rename,
+      delete,
+      importOp,
+      rederive,
+      candidates
+    )
 
   def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Events => answer.markdownList()
@@ -92,7 +134,21 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
             s"- **${c.title.shown}** `${c.id.shown}` — ${c.home.shown} · licence: ${c.licence.shown} · cite: ${c.citation.shown}"
           )
       )
-    case Leads => answer.markdown
+    case Leads      => answer.markdown
+    case Put        => answer.markdown
+    case Patch      => answer.markdown
+    case Rename     => answer.markdown
+    case Delete     => answer.markdown
+    case Import     => jobMarkdown(answer)
+    case Rederive   => jobMarkdown(answer)
+    case Candidates => jobMarkdown(answer)
+
+  private def jobMarkdown(job: JobInfo): Markdown =
+    val subject = JobInfo.Subject.of(job).map(value => s"subject: ${value.shown}")
+    val lines = Vector(s"job ${job.id.shown} · ${job.kind.shown} · ${job.status.shown}") ++
+      job.progress.map(note => s"progress: ${note.shown}").toVector ++
+      subject.toVector
+    Markdown.lines(lines)
 
   private def pageCodec: JsonValueCodec[Event.Page] = summon[KindlingsJsonValueCodec[Event.Page]]
   private def pageShape: KindlingsSchema[Event.Page] = summon[KindlingsSchema[Event.Page]]
@@ -109,6 +165,28 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     summon[KindlingsSchema[Vector[Event.CatalogueInfo]]]
   private def leadsCodec: JsonValueCodec[Event.Lead.Page] = summon[KindlingsJsonValueCodec[Event.Lead.Page]]
   private def leadsShape: KindlingsSchema[Event.Lead.Page] = summon[KindlingsSchema[Event.Lead.Page]]
+  private def putCodec: JsonValueCodec[Event.Put] = summon[KindlingsJsonValueCodec[Event.Put]]
+  private def putShape: KindlingsSchema[Event.Put] = summon[KindlingsSchema[Event.Put]]
+  private def patchCodec: JsonValueCodec[Event.Patch] = summon[KindlingsJsonValueCodec[Event.Patch]]
+  private def patchShape: KindlingsSchema[Event.Patch] = summon[KindlingsSchema[Event.Patch]]
+  private def renameCodec: JsonValueCodec[Event.RenameBody] = summon[KindlingsJsonValueCodec[Event.RenameBody]]
+  private def renameShape: KindlingsSchema[Event.RenameBody] = summon[KindlingsSchema[Event.RenameBody]]
+  private def renamedCodec: JsonValueCodec[Event.Renamed] = summon[KindlingsJsonValueCodec[Event.Renamed]]
+  private def renamedShape: KindlingsSchema[Event.Renamed] = summon[KindlingsSchema[Event.Renamed]]
+  private def deletedCodec: JsonValueCodec[Event.Deleted] = summon[KindlingsJsonValueCodec[Event.Deleted]]
+  private def deletedShape: KindlingsSchema[Event.Deleted] = summon[KindlingsSchema[Event.Deleted]]
+  private def importCodec: JsonValueCodec[Event.ImportRequest] = summon[KindlingsJsonValueCodec[Event.ImportRequest]]
+  private def importShape: KindlingsSchema[Event.ImportRequest] = summon[KindlingsSchema[Event.ImportRequest]]
+  private def rederiveCodec: JsonValueCodec[Event.RederiveRequest] =
+    summon[KindlingsJsonValueCodec[Event.RederiveRequest]]
+  private def rederiveShape: KindlingsSchema[Event.RederiveRequest] =
+    summon[KindlingsSchema[Event.RederiveRequest]]
+  private def candidatesCodec: JsonValueCodec[Event.CandidatesRequest] =
+    summon[KindlingsJsonValueCodec[Event.CandidatesRequest]]
+  private def candidatesShape: KindlingsSchema[Event.CandidatesRequest] =
+    summon[KindlingsSchema[Event.CandidatesRequest]]
+  private def jobCodec: JsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
+  private def jobShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]
 
   private def listInputs: Input[ListInput] =
     Input
@@ -264,11 +342,124 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
           Output.body(Operation.json[Event.Lead.Page](using leadsCodec, leadsShape))
         )
       )
+    case Put =>
+      Operation(
+        id = Operation.Id("put_event"),
+        summary = Operation.Summary(
+          "create or replace one event (label, kind, four-point time-span, and optionally place, parent, description, " +
+            "citekey, scale, geometry, datings, edges, participants); an imported event's differing fields are kept as corrections"
+        ),
+        surfaces = writable,
+        exchange = Exchange.put(
+          Input.pair(
+            Input.capture(path[Event.Id]("id")).at("api", "events"),
+            Input.body(Operation.json[Event.Put](using putCodec, putShape))
+          ),
+          Output.body(Operation.json[Event.Entry](using entryCodec, entryShape))
+        )
+      )
+    case Patch =>
+      Operation(
+        id = Operation.Id("patch_event"),
+        summary = Operation.Summary(
+          "change the given fields of one event (404 when it is not there); an imported event's differing fields are kept as corrections"
+        ),
+        surfaces = writable,
+        exchange = Exchange.patch(
+          Input.pair(
+            Input.capture(path[Event.Id]("id")).at("api", "events"),
+            Input.body(Operation.json[Event.Patch](using patchCodec, patchShape))
+          ),
+          Output.body(Operation.json[Event.Entry](using entryCodec, entryShape))
+        )
+      )
+    case Rename =>
+      Operation(
+        id = Operation.Id("event_rename"),
+        summary = Operation.Summary(
+          "give an event a new id; the old one stays an alias and every reference is rewritten"
+        ),
+        surfaces = writable,
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Event.Id]("id")).at("api", "events").followedBy("rename"),
+            Input.body(Operation.json[Event.RenameBody](using renameCodec, renameShape))
+          ),
+          Output.body(Operation.json[Event.Renamed](using renamedCodec, renamedShape))
+        )
+      )
+    case Delete =>
+      Operation(
+        id = Operation.Id("event_delete"),
+        summary = Operation.Summary("delete one event (404 when it is not there)"),
+        surfaces = writable,
+        exchange = Exchange.delete(
+          Input.capture(path[Event.Id]("id")).at("api", "events"),
+          Output.body(Operation.json[Event.Deleted](using deletedCodec, deletedShape))
+        )
+      )
+    case Import =>
+      Operation(
+        id = Operation.Id("events_import"),
+        summary = Operation.Summary(
+          "import one event catalogue (a stoppable job, kind events-import): read its parts, keep what passes the years " +
+            "and thresholds, create or match events, keep the corrections made by hand over its records"
+        ),
+        surfaces = writable,
+        exchange = Exchange.post(
+          Input.body(Operation.json[Event.ImportRequest](using importCodec, importShape)).at("api", "events", "import"),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
+      )
+    case Rederive =>
+      Operation(
+        id = Operation.Id("events_rederive"),
+        summary = Operation.Summary(
+          "re-derive the stored catalogue events' dating from their stored records (job events-rederive; nothing is downloaded)"
+        ),
+        surfaces = writable,
+        exchange = Exchange.post(
+          Input
+            .body(Operation.json[Event.RederiveRequest](using rederiveCodec, rederiveShape))
+            .at(
+              "api",
+              "events",
+              "rederive"
+            ),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
+      )
+    case Candidates =>
+      Operation(
+        id = Operation.Id("events_candidates"),
+        summary = Operation.Summary(
+          "compute the candidate sources of events (job events-candidates): those never checked, or all, through the event source filter"
+        ),
+        surfaces = writable,
+        exchange = Exchange.post(
+          Input
+            .body(Operation.json[Event.CandidatesRequest](using candidatesCodec, candidatesShape))
+            .at(
+              "api",
+              "events",
+              "candidates"
+            ),
+          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+        )
+      )
 
   private def readable: Surfaces =
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale("the events are read with catalogue.read; only the list, the show and the corrections are MCP tools")
+    )
+
+  private def writable: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.of(Surface.Rest, Surface.Cli),
+      Rationale(
+        "the event writes need catalogue.write — master had none of them as MCP tools"
+      )
     )
 
   type ListInput = (

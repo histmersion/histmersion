@@ -12,8 +12,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 final case class JobDetail(
     about: Option[JobDetail.About],
     basemap: Option[JobDetail.Raw],
-    eventImport: Option[JobDetail.Raw],
-    eventRederive: Option[JobDetail.Raw],
+    eventImport: Option[EventImportReport],
+    eventRederive: Option[EventRederiveReport],
     events: Option[JobDetail.Raw],
     init: Option[InitPlan],
     media: Option[JobDetail.Raw],

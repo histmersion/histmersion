@@ -510,6 +510,131 @@ object Event:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  final case class Put(
+      label: Label,
+      kind: Option[Kind],
+      timeSpan: Option[TimeSpan],
+      historicity: Option[Historicity],
+      geometry: Option[Geometry],
+      placeId: Option[Place.Id],
+      parentId: Option[Id],
+      description: Option[Description],
+      citekey: Option[Citekey],
+      scale: Option[Scale],
+      datings: Option[Vector[Dating]],
+      edges: Option[Vector[Edge]],
+      participants: Option[Vector[Participant]]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Patch(
+      label: Option[Label],
+      kind: Option[Kind],
+      timeSpan: Option[TimeSpan],
+      historicity: Option[Historicity],
+      geometry: Option[Geometry],
+      placeId: Option[Place.Id],
+      parentId: Option[Id],
+      description: Option[Description],
+      citekey: Option[Citekey],
+      scale: Option[Scale],
+      wikidata: Option[Wikidata],
+      datings: Option[Vector[Dating]],
+      edges: Option[Vector[Edge]],
+      participants: Option[Vector[Participant]]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class RenameBody(to: Id) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  type Entity = Entity.T
+  object Entity extends Newtype[String, Pure]
+
+  type Rewritten = Rewritten.T
+  object Rewritten extends Newtype[String, Pure]
+
+  final case class Renamed(
+      entity: Entity,
+      from: Id,
+      to: Id,
+      rewritten: Vector[Rewritten]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Renamed:
+    extension (renamed: Renamed)
+      def markdown: Markdown =
+        val rewritten =
+          if renamed.rewritten.isEmpty then ""
+          else s"\\n\\nrewritten in: ${renamed.rewritten.map(_.shown).mkString(", ")}"
+        Markdown.lines(
+          Vector(s"renamed `${renamed.from.shown}` to `${renamed.to.shown}` — the old id stays an alias$rewritten")
+        )
+
+  final case class Deleted(id: Id, deleted: Deleted.Flag) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  object Deleted:
+    type Flag = Flag.T
+    object Flag extends Newtype[Boolean, Pure]:
+      private[events] def rawOf(value: Flag): Boolean = unwrap(value)
+
+    extension (answer: Deleted)
+      def markdown: Markdown =
+        Markdown.lines(Vector(s"deleted `${answer.id.shown}`"))
+
+  type DryRun = DryRun.T
+  object DryRun extends Newtype[Boolean, Pure]:
+    private[events] def rawOf(value: DryRun): Boolean = unwrap(value)
+
+  type Refresh = Refresh.T
+  object Refresh extends Newtype[Boolean, Pure]:
+    private[events] def rawOf(value: Refresh): Boolean = unwrap(value)
+
+  type All = All.T
+  object All extends Newtype[Boolean, Pure]:
+    private[events] def rawOf(value: All): Boolean = unwrap(value)
+
+  type ImportLimit = ImportLimit.T
+  object ImportLimit extends Newtype[Int, Pure]:
+    private[events] def rawOf(value: ImportLimit): Int = unwrap(value)
+
+  type Bbox = Bbox.T
+  object Bbox extends Newtype[String, Pure]
+
+  type MinVei = MinVei.T
+  object MinVei extends Newtype[Int, Pure]:
+    private[events] def rawOf(value: MinVei): Int = unwrap(value)
+
+  type MinMagnitude = MinMagnitude.T
+  object MinMagnitude extends Newtype[Double, Pure]:
+    private[events] def rawOf(value: MinMagnitude): Double = unwrap(value)
+
+  final case class ImportRequest(
+      provider: Provider,
+      dryRun: DryRun,
+      limit: Option[ImportLimit],
+      bbox: Option[Bbox],
+      from: Option[Year],
+      to: Option[Year],
+      minVei: Option[MinVei],
+      minMagnitude: Option[MinMagnitude],
+      refresh: Refresh
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class RederiveRequest(
+      provider: Option[Provider],
+      dryRun: DryRun
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class CandidatesRequest(
+      all: All,
+      event: Option[Id],
+      limit: Option[ImportLimit]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
   final case class Lead(
       eventId: Id,
       label: Label,
