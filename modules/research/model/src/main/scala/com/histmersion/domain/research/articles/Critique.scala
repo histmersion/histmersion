@@ -6,6 +6,15 @@ import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.citations.{Cited, Edge}
 import domain.library.sources.Source
+import domain.research.verified.critique.{
+  Check as ProvedCheck,
+  Checklist,
+  Kind as ProvedKind,
+  Link as ProvedLink,
+  Pair as ProvedPair,
+  State as ProvedState,
+  Work
+}
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
@@ -202,24 +211,65 @@ object Critique:
         citing = if cited.contains(citekey) then Citing.Cited else Citing.Uncited,
         mentions = Mentions.of(mentions.getOrElse(citekey, 0))
       )
-    val relevant =
-      edges.filter(edge => kinds.contains(edge.kind) && edge.from != edge.to && (cited(edge.from) || cited(edge.to)))
-    relevant
-      .map(edge => (edge.from, edge.to))
-      .distinct
-      .sorted
-      .map { (src, dst) =>
-        val grouped = relevant.filter(edge => edge.from == src && edge.to == dst)
-        val stored = reasons.find(reason => reason.pairs(src, dst) && Article.Rationale.stated(reason.text))
-        val state =
-          if units.exists(unit => unit(src) && unit(dst)) then State.Addressed
-          else if stored.isDefined then State.Reasoned
-          else State.Open
-        Critique(
-          src = side(src),
-          kinds = kinds.filter(kind => grouped.exists(_.kind == kind)),
-          dst = side(dst),
-          state = state,
-          reason = stored
-        )
-      }
+    val stated = reasons.filter(reason => Article.Rationale.stated(reason.text))
+    val ranks = Ranks.of(
+      citekeys = units.flatMap(_.toVector) ++ edges.flatMap(edge => Vector(edge.from, edge.to)) ++
+        stated.flatMap(reason => Vector(reason.src, reason.dst)),
+      names = Vector.empty
+    )
+    val opened = fed(units.toList, Checklist.asked)((asked, unit) =>
+      Checklist.closing(fed(unit.toList, asked)((open, citekey) => Checklist.citing(open, ranks.work(citekey))))
+    )
+    val linked = fed(edges.toList, opened)((asked, edge) => Checklist.linking(asked, link(ranks, edge)))
+    val asked = fed(stated.toList, linked)((reasoned, reason) =>
+      Checklist.giving(reasoned, ProvedPair(src = ranks.work(reason.src), dst = ranks.work(reason.dst)))
+    )
+    val decided = Checklist.decided(asked)
+    Vector.range(0, Checklist.count(decided).toInt).map { index =>
+      val check = Checklist.at(decided, BigInt(index), unchecked)
+      val (src, dst) = (ranks.citekey(check.src), ranks.citekey(check.dst))
+      Critique(
+        src = side(src),
+        kinds = Vector(
+          Edge.Kind.Challenges -> check.challenges,
+          Edge.Kind.Refutes -> check.refutes,
+          Edge.Kind.Updates -> check.updates,
+          Edge.Kind.SupersededBy -> check.superseded
+        ).collect { case (kind, true) => kind },
+        dst = side(dst),
+        state = check.state match
+          case ProvedState.Addressed => State.Addressed
+          case ProvedState.Reasoned  => State.Reasoned
+          case ProvedState.Open      => State.Open,
+        reason = stated.find(reason => reason.pairs(src, dst))
+      )
+    }
+
+  @tailrec
+  private[articles] def fed[A, B](rest: List[A], asked: B)(step: (B, A) -> B): B = rest match
+    case Nil          => asked
+    case item :: tail => fed(tail, step(asked, item))(step)
+
+  private def unchecked: ProvedCheck =
+    val nobody = Work(BigInt(-1))
+    ProvedCheck(
+      src = nobody,
+      dst = nobody,
+      challenges = false,
+      refutes = false,
+      updates = false,
+      superseded = false,
+      state = ProvedState.Open
+    )
+
+  private[articles] def link(ranks: Ranks, edge: Cited.Graph.Link): ProvedLink =
+    ProvedLink(src = ranks.work(edge.from), dst = ranks.work(edge.to), kind = proved(edge.kind))
+
+  private def proved(found: Edge.Kind): ProvedKind = found match
+    case Edge.Kind.Challenges   => ProvedKind.Challenges
+    case Edge.Kind.Refutes      => ProvedKind.Refutes
+    case Edge.Kind.Updates      => ProvedKind.Updates
+    case Edge.Kind.SupersededBy => ProvedKind.SupersededBy
+    case Edge.Kind.References | Edge.Kind.Supersedes | Edge.Kind.Confirms | Edge.Kind.Cites |
+        Edge.Kind.FoundationalFor | Edge.Kind.CompilationOf | Edge.Kind.ReviewOf | Edge.Kind.Verifies =>
+      ProvedKind.Unrelated

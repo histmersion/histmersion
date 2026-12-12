@@ -5,6 +5,14 @@ import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.citations.Cited
 import domain.library.sources.Source
+import domain.research.verified.critique.{
+  Evidence,
+  Hit as ProvedHit,
+  Name as ProvedName,
+  Repairs,
+  Strength,
+  Work as ProvedWork
+}
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -71,63 +79,73 @@ object Pairing:
   ): Pairing =
     val disagreeing = edges.filter(edge => Critique.kinds.contains(edge.kind) && edge.from != edge.to)
     val paragraphs = body.paragraphs
-    val citedAnywhere = paragraphs.flatMap(_.text.targets.flatMap(resolve)).toSet
+    val citedAnywhere = paragraphs.flatMap(_.text.targets.flatMap(resolve)).distinct
     Pairing(paragraphs.flatMap { paragraph =>
       val cited = paragraph.text.targets.flatMap(resolve).distinct
       val prose = Prose.read(paragraph.text)
-      val touching = cited
-        .flatMap(critic =>
-          disagreeing
-            .filter(edge => edge.from == critic || edge.to == critic)
-            .map(edge => (critic, if edge.from == critic then edge.to else edge.from, edge))
-        )
-        .filterNot((_, partner, _) => cited.contains(partner))
-      val partners = touching
-        .map((critic, partner, _) => (critic, partner))
+      val ends = disagreeing
+        .filter(edge => cited.contains(edge.from) || cited.contains(edge.to))
+        .flatMap(edge => Vector(edge.from, edge.to))
         .distinct
-        .sorted
-        .map((critic, partner) =>
-          (critic, partner, touching.filter((one, other, _) => one == critic && other == partner).map(_._3))
-        )
-      val citedNames = cited.flatMap(works.get).flatMap(_.names).toSet
-      val candidates = partners.flatMap { (critic, partner, links) =>
+        .filterNot(cited.contains)
+      val evidence = ends.flatMap(partner =>
         works.get(partner).toVector.flatMap { work =>
           work.names
             .flatMap(name =>
-              Prose
-                .mention(prose, name, work.year)
-                .filterNot(_ == Mention.Conflict)
-                .map(mention => Candidate(critic, partner, links, name, mention))
+              Prose.mention(prose, name, work.year).filterNot(_ == Mention.Conflict).map(mention => (name, mention))
             )
             .headOption
+            .map((name, mention) => Found(partner, name, mention))
         }
-      }
-      candidates.map(_.partner).distinct.sorted.flatMap { partner =>
-        val found = candidates.filter(_.partner == partner)
-        found.headOption.map { first =>
-          val shared = candidates.filter(_.name == first.name).map(_.partner).distinct.size > 1 ||
-            citedNames.contains(first.name)
-          val mechanical = citedAnywhere.contains(partner) && (first.mention == Mention.Strong || !shared)
-          Hit(
-            paragraph = paragraph,
-            where = Prose.where(prose),
-            cited = first.critic,
-            missing = partner,
-            edges = found.flatMap(_.links).distinct,
-            named = first.name,
-            fix = if mechanical then Fix.Mechanical else Fix.Judged
+      )
+      val citedNames = cited.flatMap(works.get).flatMap(_.names)
+      val ranks = Ranks.of(
+        citekeys = cited ++ citedAnywhere ++ edges.flatMap(edge => Vector(edge.from, edge.to)),
+        names = evidence.map(_.name) ++ citedNames
+      )
+      val unit =
+        Critique.fed(cited.toList, Repairs.asked)((asked, citekey) => Repairs.citing(asked, ranks.work(citekey)))
+      val spread =
+        Critique.fed(citedAnywhere.toList, unit)((asked, citekey) => Repairs.spreading(asked, ranks.work(citekey)))
+      val named = Critique.fed(citedNames.toList, spread)((asked, name) => Repairs.naming(asked, ranks.name(name)))
+      val linked =
+        Critique.fed(edges.toList, named)((asked, edge) => Repairs.linking(asked, Critique.link(ranks, edge)))
+      val asked = Critique.fed(evidence.toList, linked)((evidenced, found) =>
+        Repairs.evidencing(
+          evidenced,
+          Evidence(
+            partner = ranks.work(found.partner),
+            name = ranks.name(found.name),
+            strength = if found.mention == Mention.Strong then Strength.Strong else Strength.Weak
           )
-        }
+        )
+      )
+      val decided = Repairs.decided(asked)
+      Vector.range(0, Repairs.count(decided).toInt).map { index =>
+        val hit = Repairs.at(decided, BigInt(index), unhit)
+        val (critic, partner) = (ranks.citekey(hit.critic), ranks.citekey(hit.partner))
+        Hit(
+          paragraph = paragraph,
+          where = Prose.where(prose),
+          cited = critic,
+          missing = partner,
+          edges = cited.sorted
+            .flatMap(one =>
+              disagreeing
+                .filter(edge => (edge.from == one && edge.to == partner) || (edge.to == one && edge.from == partner))
+            )
+            .distinct,
+          named = ranks.named(hit.name),
+          fix = if hit.mechanical then Fix.Mechanical else Fix.Judged
+        )
       }
     })
 
-  final private case class Candidate(
-      critic: Citekey,
-      partner: Citekey,
-      links: Vector[Cited.Graph.Link],
-      name: Name,
-      mention: Mention
-  )
+  private def unhit: ProvedHit =
+    val nobody = ProvedWork(BigInt(-1))
+    ProvedHit(partner = nobody, critic = nobody, name = ProvedName(BigInt(-1)), mechanical = false)
+
+  final private case class Found(partner: Citekey, name: Name, mention: Mention)
 
   type Prose = Prose.T
   object Prose extends Newtype[String, Pure]:
