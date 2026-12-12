@@ -86,6 +86,7 @@ import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService}
+import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
@@ -94,7 +95,7 @@ import util.plugins.ProviderCalled
 import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
-import util.storage.{Content, Files, Key, Location}
+import util.storage.{Content, Files, Key, Location, Root}
 
 import org.ekrich.config.ConfigFactory
 
@@ -587,7 +588,8 @@ final case class TestComposition(
       ),
       retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
       fetching = fetching,
-      acquirePolicy = Live.fixed(acquirePolicy)
+      acquirePolicy = Live.fixed(acquirePolicy),
+      log = TestComposition.log
     )
 
   def bundledUi: Ui =
@@ -901,6 +903,26 @@ object TestComposition:
     )
 
   def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
+
+  def recording: Recording =
+    Recording(
+      dir = Root("logs"),
+      retention =
+        Retention(ordinary = Retention.Days(30), problems = Retention.Days(90), largest = Retention.Bytes(1073741824L)),
+      queue = Recording.Queue(1000),
+      batch = Recording.Batch(500),
+      flush = Recording.Flush(200),
+      backlog = Recording.Backlog(1000),
+      pruneEvery = Retention.Minutes(60),
+      counted = Recording.Counted("/api/health")
+    )
+
+  def log: ServerLog =
+    val ids = Ids(clock, Random(37))
+    val journal = JournalFiles(Files.inMemory(Location.Logs))
+    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, clock, ids)
+    val inbox = LogInbox(recording, clock, ids)
+    ServerLog(service, LogWriter(inbox, service, journal, recording, clock), inbox, Tracing(ids), recording, clock)
 
   def site: BookmarkService.Site =
     BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)

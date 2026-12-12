@@ -166,7 +166,8 @@ final class McpSuite extends FunSuite:
         "archive_info",
         "archive_import",
         "collection_audit",
-        "collection_update_all"
+        "collection_update_all",
+        "log"
       )
     )
 
@@ -220,7 +221,8 @@ final class McpSuite extends FunSuite:
         "event_catalogues",
         "job",
         "data_credits",
-        "data_storage"
+        "data_storage",
+        "log"
       )
     )
     assertEquals(found(1)._1, 200, found(1)._2)

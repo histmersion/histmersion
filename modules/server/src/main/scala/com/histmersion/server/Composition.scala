@@ -22,6 +22,7 @@ import api.library.collections.CollectionsOperations
 import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
+import api.log.LogOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
@@ -163,6 +164,7 @@ import util.database.Schema
 import util.http.Http
 import util.identity.Origin
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
+import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
@@ -273,6 +275,7 @@ final class Composition(
     val retractions: Retraction.Mirror,
     val fetching: Fetching,
     val acquirePolicy: Live[Acquiring.Policy],
+    val log: ServerLog,
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
@@ -285,6 +288,7 @@ final class Composition(
       _ <- recheckControllers.recover()
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
+      log.writer.run()
       converterSupervisor.start()
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run())
@@ -361,7 +365,7 @@ final class Composition(
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
-  lazy val registry: Registry = DI.wire[Registry]
+  lazy val registry: Registry = Registry(authentication, authorizer, log.answers(answers))
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[PluginsOperations](PluginsOperations) ++
@@ -387,7 +391,8 @@ final class Composition(
       registry.commands[DiscoveryOperations](DiscoveryOperations) ++
       registry.commands[AcquireOperations](AcquireOperations) ++
       registry.commands[CollectionsOperations](CollectionsOperations) ++
-      registry.commands[BasemapOperations](BasemapOperations)
+      registry.commands[BasemapOperations](BasemapOperations) ++
+      registry.commands[LogOperations](LogOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
     InstanceOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
@@ -412,7 +417,8 @@ final class Composition(
       DiscoveryOperations.requirements ++
       AcquireOperations.requirements ++
       CollectionsOperations.requirements ++
-      BasemapOperations.requirements
+      BasemapOperations.requirements ++
+      LogOperations.requirements
   )
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
   lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
@@ -632,6 +638,8 @@ final class Composition(
   )
   lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
   lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
+  lazy val logControllers: LogControllers = LogControllers(log.service, clock)
+  lazy val logHandlers: LogHandlers = LogHandlers(logControllers, authorizer)
 
   lazy val collections: Collections = Collections(
     sources,
@@ -646,6 +654,7 @@ final class Composition(
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
+      .prependInterceptor(log.requests)
       .options
 
   private[server] def documented: Vector[AnyEndpoint] =
@@ -675,7 +684,8 @@ final class Composition(
       registry.documented[AcquireOperations](AcquireOperations) ++
       registry.documented[CollectionsOperations](CollectionsOperations) ++
       registry.documented[BasemapOperations](BasemapOperations) ++
-      registry.documented[MapTilesOperations](MapTilesOperations)
+      registry.documented[MapTilesOperations](MapTilesOperations) ++
+      registry.documented[LogOperations](LogOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
     registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
@@ -707,7 +717,8 @@ final class Composition(
       registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
       registry.rest[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers) ++
-      registry.rest[MapTilesOperations](MapTilesOperations, mapTilesHandlers)
+      registry.rest[MapTilesOperations](MapTilesOperations, mapTilesHandlers) ++
+      registry.rest[LogOperations](LogOperations, logHandlers)
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
@@ -733,7 +744,8 @@ final class Composition(
       registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations)) ++
       registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
       registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations)) ++
-      registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations))
+      registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations)) ++
+      registry.tools[LogOperations](LogOperations, Tool.Rendering.of(LogOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints

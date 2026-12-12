@@ -3,9 +3,7 @@ package util.log
 
 import domain.kernel.entity.IdSource
 
-import scala.caps.SharedCapability
-
-final class Tracing(recorder: Event.Recorder, ids: IdSource) extends SharedCapability:
+final class Tracing(ids: IdSource):
   private val current = ThreadLocal.withInitial[Option[Tracing.Span]](() => None)
 
   def opened(label: Option[Trace.Label], actor: Event.Actor): Tracing.Span =
@@ -19,11 +17,7 @@ final class Tracing(recorder: Event.Recorder, ids: IdSource) extends SharedCapab
     try work
     finally current.set(before)
 
-  def record(subjects: Vector[Event.Subject], what: Event.What): Unit =
-    span.foreach(found => recorder.record(found.trace, found.actor, subjects, what))
-
-  def recorded(span: Tracing.Span, subjects: Vector[Event.Subject], what: Event.What): Unit =
-    recorder.record(span.trace, span.actor, subjects, what)
-
 object Tracing:
-  final case class Span(trace: Trace, actor: Event.Actor) derives CanEqual
+  final case class Span(trace: Trace, actor: Event.Actor) derives CanEqual:
+    def record(recorder: Event.Recorder^, subjects: Vector[Event.Subject], what: Event.What): Unit =
+      recorder.record(trace, actor, subjects, what)

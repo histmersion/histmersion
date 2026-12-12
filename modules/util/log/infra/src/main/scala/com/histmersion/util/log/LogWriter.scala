@@ -2,110 +2,59 @@ package com.histmersion
 package util.log
 
 import domain.kernel.database.ReadTx
-import domain.kernel.entity.IdSource
 import util.runtime.{Scope, Serial}
 
 import java.time.Clock
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.atomic.AtomicReference
 
-import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.util.NotGiven
 import scala.util.control.NonFatal
 
 final class LogWriter(
+    inbox: LogInbox,
     service: LogService,
     journal: Event.Journal,
     recording: Recording,
-    clock: Clock,
-    ids: IdSource
-) extends Event.Recorder,
-      SharedCapability:
-  private val queue = ArrayBlockingQueue[Event](Recording.Queue.capacity(recording.queue))
+    clock: Clock
+) extends SharedCapability:
   private val serial = Serial()
-  private val state = AtomicReference(LogWriter.State.started(Event.At.of(clock)))
-
-  def record(trace: Trace, actor: Event.Actor, subjects: Vector[Event.Subject], what: Event.What): Unit =
-    offer(
-      Event(
-        id = ids.next[Event](),
-        at = Event.At.of(clock),
-        trace = trace,
-        actor = actor,
-        subjects = LogWriter.subjectsOf(subjects, what),
-        what = what
-      )
-    )
-
-  def count(operation: Event.Operation, keeping: Event.Keeping): Unit =
-    val _ = state.updateAndGet(_.counted(operation, keeping))
 
   def run()(using scope: Scope, outside: NotGiven[ReadTx]): Unit = Scope.every(recording.flush.period)(round())
 
-  def round(): Unit = serial(written(drained() ++ housekeeping()))
-
-  private def drained(): Vector[Event] =
-    @tailrec def loop(left: Int, found: Vector[Event]): Vector[Event] =
-      if left <= 0 then found
-      else
-        Option(queue.poll()) match
-          case Some(event) => loop(left - 1, found :+ event)
-          case None        => found
-    loop(Recording.Batch.rows(recording.batch), Vector.empty)
-
-  private def housekeeping(): Vector[Event] =
-    val now = Event.At.of(clock)
-    val before = state.getAndUpdate(_.housekept(now))
-    val lost = Option.when(before.lost.positive)(server(Event.What.Lost(before.lost, Event.Loss.QueueFull)))
-    val counted =
-      if before.due(now) then
-        before.requests.toVector.sortBy((operation, _) => operation).map { (operation, tally) =>
-          server(Event.What.RequestsCounted(operation = operation, count = tally._1, failed = tally._2))
-        }
-      else Vector.empty
-    lost.toVector ++ counted
+  def round(): Unit = serial(written(inbox.taken()))
 
   private def written(batch: Vector[Event]): Unit =
     val _ = journal.append(batch)
-    val pending = state.get().backlog ++ batch
+    val pending = inbox.backlog ++ batch
     val stored =
       try service.store(pending, recording.batch.limit).toOption
       catch case NonFatal(_) => None
     stored match
       case Some(taken) =>
-        val _ = state.updateAndGet(_.backlogged(Vector.empty))
+        inbox.backlogged(Vector.empty)
         val _ = journal.append(taken)
       case None =>
         val (kept, over) = recording.backlog.kept(pending)
-        val _ = state.updateAndGet(_.backlogged(kept))
+        inbox.backlogged(kept)
         if over.nonEmpty then
-          val _ = journal.append(Vector(server(Event.What.Lost(Event.Count.sizeOf(over), Event.Loss.DatabaseBacklog))))
+          val _ = journal.append(
+            Vector(inbox.server(Event.What.Lost(Event.Count.sizeOf(over), Event.Loss.DatabaseBacklog)))
+          )
     pruned()
 
   private def pruned(): Unit =
     val now = Event.At.of(clock)
-    val before = state.getAndUpdate(_.pruning(now, recording.pruneEvery))
-    if before.pruneDue(now, recording.pruneEvery) then
-      val _ =
-        try service.expire(recording.retention)
-        catch case NonFatal(_) => journal.prune(recording.retention, now)
-
-  private def offer(event: Event): Unit =
-    if !queue.offer(event) then
-      val _ = state.updateAndGet(_.dropped)
-
-  private def server(what: Event.What): Event =
-    Event(
-      id = ids.next[Event](),
-      at = Event.At.of(clock),
-      trace = Trace.minted(ids, label = None),
-      actor = Event.Actor.Server,
-      subjects = Vector.empty,
-      what = what
-    )
+    inbox.pruning(now) match
+      case LogWriter.Pruning.NotYet => ()
+      case LogWriter.Pruning.Due    =>
+        val _ =
+          try service.expire(recording.retention)
+          catch case NonFatal(_) => journal.prune(recording.retention, now)
 
 object LogWriter:
+  enum Pruning derives CanEqual:
+    case Due, NotYet
+
   def subjectsOf(named: Vector[Event.Subject], what: Event.What): Vector[Event.Subject] = what match
     case Event.What.ProblemRaised(Some(id), _) => (named :+ id.subject).distinct
     case Event.What.ProblemRaised(None, _)     => named
