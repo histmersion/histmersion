@@ -41,6 +41,7 @@ import java.sql.{Connection, DriverManager}
 import java.util.Random
 import munit.FunSuite
 import scala.concurrent.duration.Duration
+import scala.util.Try
 import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -245,6 +246,32 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def refusal(entry: ResearchOracle.Entry): Boolean =
     entry.block.body.take(3).toIntOption.exists(_ >= 400) || toolRefusal(entry)
 
+  private def masterProblem: Set[String] = Set("case", "data", "group", "text")
+  private def nextProblem: Set[String] = Set("case", "group", "text")
+
+  private def sentenced(json: Json, shape: Set[String]): Json = json match
+    case Json.Obj(fields) if fields.fields.map(_._1).toSet == shape =>
+      Json.Obj(JsonObject(fields.fields.filter(_._1 == "text")))
+    case Json.Obj(fields) => Json.Obj(JsonObject(fields.fields.map((key, value) => key -> sentenced(value, shape))))
+    case Json.Arr(values) => Json.Arr(values.map(sentenced(_, shape)))
+    case other            => other
+
+  private def shaped(json: Json): Boolean = json match
+    case Json.Obj(fields) =>
+      fields.fields.map(_._1).toSet == masterProblem || fields.fields.exists((_, value) => shaped(value))
+    case Json.Arr(values) => values.exists(shaped)
+    case _                => false
+
+  private def problemShaped(entry: ResearchOracle.Entry): Boolean =
+    entry.block.body.startsWith("200 ") &&
+      Try(readFromString(entry.block.body.drop(4))(using JsonCodec.jsonValueCodec)).toOption.exists(shaped)
+
+  private def bySentence(answer: String, shape: Set[String]): String =
+    val (status, body) = answer.splitAt(4)
+    status + OracleAnswer.laidOut(
+      OracleAnswer.sorted(sentenced(readFromString(body)(using JsonCodec.jsonValueCodec), shape))
+    )
+
   private def toolRefusal(entry: ResearchOracle.Entry): Boolean =
     val text = entry.block.body.trim
     entry.path == "/mcp" && text.length > 2 && text.startsWith("_") && text.endsWith("_")
@@ -301,7 +328,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
         case "same"     => assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
         case "intended" =>
           assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
-          assert(refusal(entry), s"${entry.block.heading}: only a refusal's body differs, by migration.md §6")
+          assert(
+            refusal(entry) || problemShaped(entry),
+            s"${entry.block.heading}: only a refusal's body or a 200 answer's problem shape differs, by migration.md §6"
+          )
         case other => fail(s"R0 has no owner-decided migration difference for $other")
   }
 
@@ -368,6 +398,13 @@ final class ResearchOracleReplaySuite extends FunSuite:
             case "intended" if toolRefusal(entry) =>
               assertEquals(status, 200, entry.block.heading)
               assert(toolError(body).nonEmpty, s"${entry.block.heading}: no refusal in $body")
+            case "intended" if problemShaped(entry) =>
+              assertEquals(status, 200, entry.block.heading)
+              assertNoDiff(
+                bySentence(answers.of(status, body), nextProblem),
+                bySentence(entry.block.body, masterProblem),
+                entry.block.heading
+              )
             case "intended" =>
               assertEquals(status.toString, entry.block.body.take(3), entry.block.heading)
               val error = readFromString(body)(using JsonCodec.jsonValueCodec).asObject
@@ -1073,21 +1110,6 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
-  private def sentences(answer: String): String =
-    val (status, body) = answer.splitAt(4)
-    def plain(json: Json): Json = json match
-      case Json.Obj(fields) =>
-        Json.Obj(
-          JsonObject(
-            fields.fields
-              .filterNot((key, _) => key == "case" || key == "data" || key == "group")
-              .map((key, value) => key -> plain(value))
-          )
-        )
-      case Json.Arr(values) => Json.Arr(values.map(plain))
-      case other            => other
-    status + OracleAnswer.laidOut(OracleAnswer.sorted(plain(readFromString(body)(using JsonCodec.jsonValueCodec))))
-
   test("R11: every check of a draft answers master's (problems by their sentences) and writes nothing"):
     val captures = checkedCaptures
     val selected = tables(captures)
@@ -1115,7 +1137,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
             .map(found => field(found, "text").asString.getOrElse(fail("text")))
           if status == 400 then assertEquals(actual, expected, heading)
           else assertEquals(problemCases(body), Vector("Missing"), heading)
-        else assertNoDiff(sentences(answers.of(status, body)), sentences(step.block.body), heading)
+        else
+          assertNoDiff(
+            bySentence(answers.of(status, body), nextProblem),
+            bySentence(step.block.body, masterProblem),
+            heading
+          )
         assertEquals(rows(connection), before, heading)
       }
     }

@@ -602,7 +602,7 @@ line R10. No restored-copy or density claim is made.
 
 Ledger: 44 `same`, 26 `intended`, 357 `notYet`.
 
-## R11: check a draft (implemented; two answers owed to the problem shape)
+## R11: check a draft (met)
 
 Branch `m5-r11` (2026-12-12), stacked on `m5-r2`, both rebased onto `next` at `0beb593ec`.
 
@@ -619,9 +619,10 @@ Branch `m5-r11` (2026-12-12), stacked on `m5-r2`, both rebased onto `next` at `0
 Oracle (`articles.txt` 5204–5386): `check walls: edits`, `a draft as an index`, `check a new article's draft` and `tool
 check_edits` are `same` (the generic replay compares the whole answers; the MCP call is master's with its `edits`, `body`
 and `kind` moved under the argument `body`); `refused: both`, `refused: neither` (400, master's sentence) and `check an
-unknown article's edits` (404, `Missing`) are `intended`. `check walls: an anchor not found` and `a whole draft` stay
-`notYet`: their problems are next's `{group, case, text}` where master wrote its `Problem` ADT's `{case, data, group,
-text}` (proposed migration.md §6 line R11). The "R11" replay test restores master's checkpoint before each of the nine
+unknown article's edits` (404, `Missing`) are `intended`. `check walls: an anchor not found` and `a whole draft` are
+`intended` under the owner's rule of 2026-12-12 (migration.md §6, problems inside a 200 answer): their problems are
+next's `{group, case, text}` where master wrote its `Problem` ADT's `{case, data, group, text}`, and the generic replay
+reduces exactly those two shapes to their sentences and compares the rest of the answer whole. The "R11" replay test restores master's checkpoint before each of the nine
 steps, sends master's request, compares each answer whole with the problems' `case`, `data` and `group` left out (every
 sentence compared, both `notYet` answers included), and shows the research tables, review ledgers and tombstones
 unchanged after each step.
@@ -630,7 +631,7 @@ Not done here: the CLI's file inputs (`--edits-file`, `--body-file`, a note's fr
 fixer validation (`checkFix`: majors decided, quoted rejections, the pairing repair and regressions) calls
 `DraftService.checked`; it is not built.
 
-Ledger: 83 `same`, 30 `intended`, 314 `notYet` (all slices on this branch).
+Ledger: 83 `same`, 32 `intended`, 312 `notYet` (all slices on this branch).
 
 Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
 `-verified` and `architecture` `testOnly *`: 45 suites, 295 tests, 0 failed, 0 ignored. `server/testOnly *`: 59 suites,
