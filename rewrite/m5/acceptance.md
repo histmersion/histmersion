@@ -233,24 +233,44 @@ write-equivalence claim is made.
 Validation on 2026-12-11: see the final report of this lane (compile of every part, main and test;
 `research-*`, `library-surface`, `server` and `architecture` suites; the format check).
 
-## R2: list and get surfaces (not started: dependencies; R3 and R12 have landed since, R10a/R10b have not)
+## R2: list and get surfaces (implemented; the tool's unknown-slug refusal owed to the replay policy)
 
-No R2 surface is landed. Every R2 answer carries a field another slice owns, so none could be compared whole
-and an interim answer would serve a wrong field:
+Branch `m5-r2` (2026-12-12), stacked on `m5-r10`.
 
-- `GET /api/articles/{slug}` (full and `brief=true`) carries `coverage` (`null` or master's record): its wire
-  type and computation are R3's. The full view's `formatting` is R12's (the shared `Format` rules already take
-  `Purpose.Article`, so R12 can compute it without new rules).
-- `get_article` (`all`, `coverage`) needs R3; its `body`, `summary`, `cited`, `backlinks` parts need only R1's
-  view and master's Markdown, but the tool's schema and default part (`all`) are one declaration with them.
-- Every `list_articles`/`GET /api/articles` row carries `review` (R10b). The list's `q`, `tag`, `topic`,
-  `status`, `from`/`to` select articles citing the library's filtered sources: the library has no unbounded
-  filter-membership read (`SearchService.sources` is paged), so a library-owned port with exact totals is a
-  prerequisite (plan §1.1).
+| item | implementation | proof |
+|---|---|---|
+| the list's rules | `Listing` (research-model): `Listing.kind` (trimmed, lower-cased, a word no kind names a kind of its own, blank none), `Listing.Text` (terms: folded words, quotes, `-exclusions` and `or`/`and` dropped; a match is every term a word of the title, summary or body, or the whole text a substring of the title, so an unfinished word finds a title; the twin's rank weighs a title word 1.0, a summary word 0.4, a body word 0.2, Postgres's default `ts_rank_cd` weights), `Listing.TitlePart` (a substring of the article's own title, any case), `Listing.Tally` (count, most first, then the kind's word), `Listing.Query.ordering` (kind, title by code point, slug; with a text the rank first) | `ListingSuite` (8) |
+| the store | `ArticleService.listed` and `cited` on both twins; Postgres `PostgresArticleRepository.where` (`lower(a.kind) = ?`, `ILIKE` with `%`, `_` and `#` escaped, `tsv @@ websearch_to_tsquery('english', ?) OR` the title, `EXISTS` over research's own `article_links` with the selected citekeys as one array) and `ordered` (`ts_rank_cd … DESC` or `a.kind COLLATE "C"`, then `a.title COLLATE "C"`, `a.slug COLLATE "C"`), `count(*)` and `GROUP BY a.kind` over the same `WHERE`, `LIMIT`/`OFFSET` | `ArticleSqlSuite` (8: master's `ArticleSqlSuite` cases re-expressed on the fragments, both orders end with the slug, every statement planned by Postgres on the migrated schema) |
+| the filter's sources | `ListingService` (both twins over `ArticleService` and the library's `SearchService`): a filter that narrows (`Filter.narrowing`, library-model; the title moved out by `Filter.untitled`) reads the citekeys research's links name (`ArticleService.cited`) and asks `SearchService.membership` once; research names no library table | `ListingServiceContract` on `InMemoryListingServiceSuite` and `PostgresListingServiceSuite` (6 each, the library's twin as the controlled lower area): kinds and exact totals, titles differing by case, accents, punctuation, a full-width mark and a non-BMP character on a scratch database with an ICU collation, a title tie by slug, a page and a page past the end, kind in any case, `%`/`_` literal, rank order and the unfinished word, tag/status filters and text with a filter; `FilterSuite` +1 |
+| list operation | `list_articles`: REST `GET /api/articles` (master's parameters: search's filter, `kind`, `text`, `limit`/`offset` at search's page size), MCP (argument `text`), CLI `article list`, `research.read`; `ListControllers` parses the filter through the library's own parse (`ListControllers.Filtering`, implemented by `server.views.ArticleFilters` over `SearchControllers.parsed`), reads every row's review badge in one `ReviewService.badges` call (`ReviewControllers.badge`), answers master's `{articles, kinds, next, offset, total}` and master's Markdown (`Listing.markdown`) | `ListingMarkdownSuite` (8); server `ArticleReadsSuite` (4: in-memory composition, kind/title/text/paging, 403 for a reader) |
+| get operation | `get_article`: REST `GET /api/articles/{slug}?brief&parts`, MCP, CLI `article get`, `research.read`; `GetControllers`: R1's view (any case, old slug), the full view through `PutControllers.shown` (formatting R12, coverage R3), `brief` the cheap path without either; `parts` selects master's sections in master's order (`Article.Shown.markdown(shown, parts)`: summary stripped of Markdown, body with its meta line, coverage, backlinks and cited as 200-character teasers, the formatting notice of the parts asked; an unknown part left out, none left is "no parts selected") | `ListingMarkdownSuite`, `ArticleReadsSuite` |
+| source backlinks | `SourceService.noting` (library, both twins): the sources whose notes hold `[[slug]]` or `[[slug|…]]`, by citekey; the view lists them after the article backlinks with `kind` `source` (master's `UNION ALL … ORDER BY 1, 2`); the wire `Backlink.id` is its own newtype | `SourceServiceContract` +1 on both twins; `ArticlesControllersSuite`; `ArticleReadsSuite` |
+| links | master's `ArticleLinksSuite` re-expressed over `Article.Body.targets` and `Article.Link.of`: labels and anchors, escaped links, embeds and anchor-only links, non-slug names, two on a line, a known name a source (a former citekey and a unique short form under the current citekey, a source winning over an article of the same name), else an article, dangling or not, no self link | `ArticleLinksSuite` (9) |
 
-Recommended order: R3 (coverage wire and service, including the empty-filter `null`) and R10a/R10b before
-R2's surfaces, with the library's filter-membership port; then R2 lands GET, `get_article` and the list on
-R1's `ArticlesControllers.view` and replays 844–2969 whole.
+Oracle (`articles.txt`): every GET, `get_article` and `list_articles` step of 844–2969 but two is `same` (32): the
+generic replay restores master's checkpoint and compares the whole answer, including `text=walls`'s rank order,
+the tag/status/q/period/topic filters and both pages. `GET /api/articles/zr_nothing` (1580) is `intended` (404,
+next's `Error`, `Missing`). `tool get_article unknown` (1700) stays `notYet`: next answers an MCP error result with
+its problem sentence, but master's refusal is an italic line followed by the hint "Find a slug with
+list_articles.", which the replay policy (an italic-only refusal or a 4xx) does not admit; extending the policy is
+a decision for the coordinator. The brief GETs R9 left (5867, 6222, 6323) are `same` in the generic replay; the
+R2/R9a and R2/R9c replay tests still compare them after next's own renames. The R10b replay now also compares the
+populated review fixture's list answer whole over the route. The MCP list call renames master's `query` to `text`.
+
+Not ported: master's `ArticleQuerySuite` tests page rendering (`ArticleHtml.toggle`, `matchNav`, highlighting a
+rendered article), no list or get surface: the source page's toggle and marks are the library's
+(`SourcePagesSuite`), the article page's highlighting is R16's. Proposed migration.md §6 line R2 (the tool's
+arguments, the total order, the membership port, `brief`/`parts` on both surfaces, the refusals).
+
+Ledger: 79 `same`, 27 `intended`, 321 `notYet`.
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` `testOnly *`: 39 suites, 260 tests, 0 failed, 0 ignored. `library-model` and `library-infra`
+`testOnly *`: 48 suites, 379 tests; `PostgresSearchServiceSuite` failed six cases once on a scratch database another
+lane's run was creating on the shared cluster (duplicate `pg_database` name, a closed connection) and passed 19 of 19
+on its own re-run. `architecture` `testOnly *`: 2 suites, 7 tests. `server/testOnly *`: 58 suites, 644 tests, 0
+failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 447 passing.
+`scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
 
 ## R3: coverage (landed in #476; two whole answers wait on the R0 capture)
 
