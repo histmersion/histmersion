@@ -199,6 +199,18 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
       assert(f.tiles.tile(world().modify(_.zoom).setTo(TileCoord.Zoom(12))).isLeft)
     }
 
+  test("an empty site type selects all sites even before the default request fills the cache"):
+    withFixture { f =>
+      seed(f)
+      val empty = answer(f, world().modify(_.siteType).setTo(Some(TileFeatures.Text(""))))
+      assertEquals(ids(empty), Vector("tile_Z", "tile_a", "tile_é", "tile_𐐀"))
+      val default = answer(f, world())
+      assertEquals(default.bytes, empty.bytes)
+      assertEquals(default.etag, empty.etag)
+      val blank = answer(f, world().modify(_.siteType).setTo(Some(TileFeatures.Text("  "))))
+      assertEquals(blank.bytes, default.bytes)
+    }
+
   test("a repeated event write advances its tag even when the tile bytes stay the same"):
     withFixture { f =>
       seed(f)

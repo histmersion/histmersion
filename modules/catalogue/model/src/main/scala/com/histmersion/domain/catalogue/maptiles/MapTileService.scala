@@ -304,7 +304,9 @@ object MapTileService:
                         !Place.Label.rawOf(p.label).matches("(?i)^\\s*(untitled|unnamed(\\s+\\w+)?)\\s*$")
                       val siteType = places.of(p).map(_.wire)
                       val typed = query.siteType
-                        .forall(t => siteType.contains(TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT)))
+                        .map(t => TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT))
+                        .filter(_.nonEmpty)
+                        .forall(siteType.contains)
                       if informative && typed && (dated || (!imported && !isModern && undated && evidence) || (undated && query.undated == Undated.Include))
                       then
                         found += TileCell.site(
