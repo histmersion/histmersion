@@ -69,7 +69,7 @@ final class PostgresArticleRepository extends Article.Repository:
            ORDER BY src COLLATE "C", dst COLLATE "C""""
       .query[(Citekey, Citekey, Article.Rationale, Critique.Setter)]
       .rows
-      .map(_.map((src, dst, text, by) => Critique.Reason(slug, src, dst, text, by)))
+      .map(_.map((src, dst, text, by) => Critique.Reason(slug, src = src, dst = dst, text, by)))
 
   def known(slugs: Set[Slug], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Article.Known] =
     if slugs.isEmpty && uids.isEmpty then Right(Article.Known(Vector.empty, Map.empty))
