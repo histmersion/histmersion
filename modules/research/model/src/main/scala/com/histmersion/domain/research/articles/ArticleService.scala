@@ -1,22 +1,26 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.library.Citekey
-import com.histmersion.kernel.Words
-import com.histmersion.util.identity.Record
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.Transactor
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import kernel.Words
+import util.identity.Record
+import util.nonempty.NonEmptyVector
+
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 trait ArticleService:
   def load(slug: Slug): Either[Problems, Option[Article]]
   def canonical(slug: Slug): Either[Problems, Slug]
   def slugs: Either[Problems, Vector[Slug]]
+  def every: Either[Problems, Vector[Article]]
   def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]]
   def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]]
   def cites(slug: Slug): Either[Problems, Vector[Article.Target]]
@@ -44,6 +48,7 @@ object ArticleService:
     def load(slug: Slug): Either[Problems, Option[Article]] = transactor.read(repository.load(slug))
     def canonical(slug: Slug): Either[Problems, Slug] = transactor.read(repository.canonical(slug))
     def slugs: Either[Problems, Vector[Slug]] = transactor.read(repository.slugs)
+    def every: Either[Problems, Vector[Article]] = transactor.read(repository.every)
     def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = transactor.read(repository.refs(slugs))
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       transactor.read(repository.backlinks(target, kind))
@@ -106,6 +111,7 @@ object ArticleService:
     def load(slug: Slug): Either[Problems, Option[Article]] = Right(state.get().articles.get(slug))
     def canonical(slug: Slug): Either[Problems, Slug] = Right(state.get().canonical(slug))
     def slugs: Either[Problems, Vector[Slug]] = Right(state.get().articles.keys.toVector.sorted)
+    def every: Either[Problems, Vector[Article]] = Right(state.get().articles.values.toVector.sortBy(_.slug))
     def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] =
       val kept = state.get()
       Right(

@@ -17,6 +17,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.data.credits",
     "histmersion.limits.coverage-reason-chars",
     "histmersion.limits.article-versions",
+    "histmersion.limits.article-summary-chars",
     "histmersion.limits.graph.depth",
     "histmersion.limits.graph.max-depth",
     "histmersion.personal.list-limit",

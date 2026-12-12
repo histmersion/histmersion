@@ -9,6 +9,7 @@ import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
+import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -50,7 +51,6 @@ import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
 import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
-import domain.automation.subjects.{SubjectService, SubjectState}
 import kernel.Secret
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
@@ -432,7 +432,8 @@ final case class TestComposition(
       research = ResearchConfig(
         coverageSources = Search.Selection.Most(1000),
         coverageReasonChars = Article.Rationale.Chars(500),
-        articleVersions = Article.Version.Most(20)
+        articleVersions = Article.Version.Most(20),
+        articleSummaryChars = Article.Summary.Chars(80)
       ),
       ids = Ids(TestComposition.clock, Random(31)),
       origin = TestComposition.origin,

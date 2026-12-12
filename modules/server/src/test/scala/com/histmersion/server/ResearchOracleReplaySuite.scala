@@ -1,22 +1,24 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.research.articles.{Pairing as WirePairing, Slug as WireSlug}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
-import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
-import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchService}
-import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
-import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
-import com.histmersion.domain.library.formatting.MarkdownParser
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.research.articles.{
+import api.research.articles.{Audit as WireAudit, Slug as WireSlug}
+import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.library.Citekey
+import domain.library.citations.{CitationService, PostgresEdgeRepository}
+import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.formatting.MarkdownParser
+import domain.library.search.{PostgresSearchRepository, SearchService}
+import domain.library.sources.{PostgresSourceRepository, Source, SourceService}
+import domain.research.articles.{
   Article,
   ArticlesControllers,
   ArticleService,
+  AuditControllers,
+  AuditService,
   CritiqueControllers,
   CritiqueService,
   FormattingControllers,
@@ -28,23 +30,27 @@ import com.histmersion.domain.research.articles.{
   Slug,
   WritingService
 }
-import com.histmersion.domain.research.articles.review.{LedgerService, PostgresLedgerRepository, ReviewService}
-import com.histmersion.domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
-import com.histmersion.server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
+import domain.research.articles.review.{LedgerService, PostgresLedgerRepository, ReviewService}
+import kernel.boundary.text.Show.shown
+import server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
+import util.database.{Database, Instance, TestDatabase}
+import util.identity.Ids
+import util.runtime.Scope
+import util.settings.Access
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
-import java.sql.{Connection, DriverManager}
-import java.util.Random
 import munit.FunSuite
-import scala.concurrent.duration.Duration
-import scala.util.Try
 import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.sql.{Connection, DriverManager}
+import java.util.Random
+
+import scala.concurrent.duration.Duration
+import scala.util.Try
 
 final class ResearchOracleReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(10, "min")
@@ -90,6 +96,20 @@ final class ResearchOracleReplaySuite extends FunSuite:
   ):
     def critiques: CritiqueControllers =
       CritiqueControllers(articles, CritiqueService(CritiqueService.Site(articles, sources, citations)))
+    def audits: AuditControllers =
+      AuditControllers(
+        AuditService(
+          AuditService.Site(
+            articles = articles,
+            sources = sources,
+            citations = citations,
+            parser = MarkdownParser.tables,
+            least = Article.Summary.Chars(80),
+            clock = TestComposition.clock
+          )
+        ),
+        ArticleFormatWording()
+      )
     def formatting: FormattingControllers =
       FormattingControllers(
         articles,
@@ -159,6 +179,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
     }
 
   private def withServer[A](suite: String)(run: (Connection, Int, SyncBackend) -> A): A =
+    withServing(suite)((connection, port, backend, _) => run(connection, port, backend))
+
+  private def withServing[A](suite: String)(run: (Connection, Int, SyncBackend, Reads) -> A): A =
     TestDatabase.scratch(s"research_r0_$suite") { settings =>
       TestDatabase.opened(settings, Instance.Holder("research-oracle-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -195,7 +218,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
           )
           val backend = DefaultSyncBackend()
           val connection = DriverManager.getConnection(settings.url.shown, settings.login.shown, "")
-          try run(connection, binding.port, backend)
+          try run(connection, binding.port, backend, built)
           finally
             connection.close()
             backend.close()
@@ -227,6 +250,27 @@ final class ResearchOracleReplaySuite extends FunSuite:
       case "DELETE" if path.startsWith("/api/articles/") => basicRequest.delete(target).send(client)
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
+
+  private def audited(rule: String): Option[WireAudit.Rule] =
+    WireAudit.Rule.values.find(known => writeToString(known) == s"\"$rule\"")
+
+  private def lintRule(path: String): Option[WireAudit.Rule] =
+    Option.when(path.startsWith("/api/lint?rule="))(path.stripPrefix("/api/lint?rule=")).flatMap(audited)
+
+  private def json(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
+
+  private def reported(reads: Reads, rules: Vector[WireAudit.Rule]): Vector[Json] =
+    reads.audits
+      .reports(rules, WireAudit.Limit(50))
+      .fold(problems => fail(problems.toString), _.map(audit => json(writeToString(audit))))
+
+  private def linted(reads: Reads, rule: WireAudit.Rule): (Int, String, String) =
+    val answer = Json.fromJsonObject(
+      JsonObject(
+        Vector("fixed" -> Json.fromValues(Vector.empty), "rules" -> Json.fromValues(reported(reads, Vector(rule))))
+      )
+    )
+    (200, writeToString(answer)(using JsonCodec.jsonValueCodec), "-")
 
   private def asked(capture: ResearchOracle.Capture): String =
     val renamed = Vector(
@@ -318,14 +362,18 @@ final class ResearchOracleReplaySuite extends FunSuite:
         case _ => fail(s"bad answer digest $line")
     }
 
+  private def corpusChecked(entry: ResearchOracle.Entry): Boolean =
+    entry.block.file == "lint" && entry.owner == "R13"
+
   ResearchOracle.ledger.foreach { entry =>
     test(s"${entry.status} ${entry.owner}: ${entry.block.file}:${entry.block.line} ${entry.block.heading}"):
       assert(entry.owner.nonEmpty)
       assert(entry.prerequisites.nonEmpty)
       assert(entry.checkpoint.nonEmpty)
       entry.status match
-        case "notYet"   => assert(entry.owner.nonEmpty)
-        case "same"     => assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
+        case "notYet" => assert(entry.owner.nonEmpty)
+        case "same"   =>
+          assert(entry.method.nonEmpty || corpusChecked(entry), "a fixture never proves its prerequisite write")
         case "intended" =>
           assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
           assert(
@@ -382,12 +430,13 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val reads = ResearchOracle.ledger.filter(entry => entry.block.file == file && entry.method.nonEmpty)
       val selected = tables(captures)
       val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource(s"names-$file.tsv")))
-      withServer(file) { (connection, port, client) =>
+      withServing(file) { (connection, port, client, built) =>
         reads.foreach { entry =>
           val capture =
             ResearchOracle.captured(entry, captures).getOrElse(fail(s"missing checkpoint ${entry.block.heading}"))
           restore(connection, capture, selected)
-          val (status, body, location) = request(client, port, capture.method, capture.path, asked(capture))
+          val (status, body, location) = lintRule(capture.path)
+            .fold(request(client, port, capture.method, capture.path, asked(capture)))(linted(built, _))
           entry.status match
             case "notYet" => assert(status < 500, s"${entry.owner} ${entry.block.heading}: $status $body")
             case "same"   =>
@@ -446,30 +495,99 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def field(json: Json, name: String): Json =
     json.asObject.flatMap(_(name)).getOrElse(fail(s"no $name in the answer"))
 
-  test("notYet R13: master's pairing hits, before and after its named fix, which writes no citation"):
+  private def fixing(reads: Reads, rules: Vector[WireAudit.Rule]): Vector[String] =
+    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+    reads.audits.fix(rules).fold(problems => fail(problems.toString), _.applied.map(_.shown))
+
+  private def laid(json: Json): String = OracleAnswer.laidOut(OracleAnswer.sorted(json))
+
+  test("R13: research's six rules report, fix and report again as master's lint.txt, through a test-side runner"):
     val captures = checkedCaptures
-    withReads("pairing") { (connection, reads) =>
-      Vector("== lint article-critique-pairing", "== lint article-critique-pairing after").foreach { heading =>
-        val step = entry("lint", heading)
-        restore(connection, ResearchOracle.captured(step, captures).getOrElse(fail(heading)), tables(captures))
-        val expected = field(answered(step), "rules").asArray.toVector.flatten
-          .flatMap(rule => field(rule, "items").asArray.toVector.flatten)
-          .map(item =>
-            (
-              field(item, "citekey").asString.getOrElse(fail("citekey")),
-              field(item, "detail").asString.getOrElse(fail("detail"))
-            )
+    val selected = tables(captures)
+    val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-lint.tsv")))
+    val rules = WireAudit.Rule.values.toVector
+    val words = rules.map(rule => writeToString(rule).stripPrefix("\"").stripSuffix("\""))
+    def research(answer: Json): Vector[String] =
+      field(answer, "rules").asArray.toVector.flatten
+        .filter(rule => field(rule, "rule").asString.exists(words.contains))
+        .map(laid)
+    def researchLines(answer: Json): Vector[String] =
+      field(answer, "applied").asArray.toVector.flatten
+        .flatMap(_.asString)
+        .filter(line => words.exists(word => line.startsWith(s"$word:")))
+    withReads("audits") { (connection, reads) =>
+      val suppliedCounters = Vector(
+        "chunksWritten",
+        "edgesResolved",
+        "findingsPlaced",
+        "findingsRegeocoded",
+        "placesMerged",
+        "placesReclassified",
+        "placesRelocated",
+        "pointAreasRemaining",
+        "pointAreasRemoved",
+        "remaining",
+        "sourcesReindexed"
+      ).map(name => name -> Json.fromInt(0))
+      def fixed(rule: WireAudit.Rule): String =
+        val supplied = Vector("resolve-edges: 0 edge target(s) rewritten", "reindex: 0 source(s) → 0 chunk(s)")
+        val applied = supplied ++ fixing(reads, Vector(rule))
+        val answer = Json.Obj(
+          JsonObject(
+            ("applied" -> Json.fromValues(applied.map(Json.fromString))) +: suppliedCounters
           )
-        val pairings = reads.articles.slugs
-          .getOrElse(fail("no slugs"))
-          .map(slug => slug.shown -> reads.critiques.pairing(WireSlug.lift.carried(slug)).getOrElse(fail("pairing")))
-        assertEquals(
-          pairings.flatMap((slug, found) => found.hits.map(hit => (slug, hit.line.shown))),
-          expected,
-          heading
         )
-        assertEquals(pairings.flatMap(_._2.hits).filter(_.fix == WirePairing.Hit.Fix.Mechanical), Vector.empty)
+        answers.of(200, writeToString(answer)(using JsonCodec.jsonValueCodec))
+      def stored: Vector[Vector[String]] = researchRows(connection) ++ identityRows(connection) ++ Vector(
+        lines(connection, "SELECT citekey::text FROM public.sources ORDER BY citekey COLLATE \"C\""),
+        lines(connection, "SELECT ROW(alias, citekey)::text FROM public.source_aliases ORDER BY alias COLLATE \"C\"")
+      )
+      val rows = captures.find(c => c.database == "lint" && c.method == "ROWS").getOrElse(fail("no lint rows"))
+      restore(connection, rows, selected)
+      val master = stored
+      val comparedTables = Vector(
+        "articles",
+        "article_versions",
+        "article_links",
+        "article_aliases",
+        "article_critique_reasons",
+        "tombstones",
+        "alias_tombstones",
+        "uid_aliases",
+        "review_ledgers",
+        "sources",
+        "source_aliases"
+      )
+      assertEquals(comparedTables.size, master.size)
+      val checkedRows = comparedTables.zip(master).map((table, rows) => s"## $table ${rows.size.toString} rows")
+      val checkedSteps = words.flatMap(word => Vector(s"== lint $word", s"== lint fix $word", s"== lint $word after"))
+      val owned = ResearchOracle.ledger.filter(corpusChecked)
+      assert(owned.forall(_.status == "same"))
+      assertEquals(owned.map(_.block.heading).toSet, (checkedSteps ++ checkedRows :+ "# the rows").toSet)
+      val whole = entry("lint", "== lint")
+      restore(connection, ResearchOracle.captured(whole, captures).getOrElse(fail("no lint checkpoint")), selected)
+      assertEquals(stored, master, "master's rows did not change between the lint and its end")
+      assertEquals(reported(reads, rules).map(laid), research(answered(whole)), "the aggregate lint's research rules")
+      assertEquals(
+        field(answered(whole), "rules").asArray.toVector.flatten
+          .flatMap(rule => field(rule, "rule").asString)
+          .filter(words.contains),
+        words,
+        "master reports research's rules in this order"
+      )
+      rules.zip(words).foreach { (rule, word) =>
+        val (status, body, _) = linted(reads, rule)
+        assertNoDiff(answers.of(status, body), entry("lint", s"== lint $word").block.body, word)
+        assertNoDiff(fixed(rule), entry("lint", s"== lint fix $word").block.body, word)
+        assertEquals(stored, master, s"$word: the rows after its named fix")
+        val (afterStatus, afterBody, _) = linted(reads, rule)
+        assertNoDiff(answers.of(afterStatus, afterBody), entry("lint", s"== lint $word after").block.body, word)
       }
+      val everySafe = answered(entry("lint", "== lint fix (every safe rule)"))
+      assertEquals(fixing(reads, Vector.empty), researchLines(everySafe))
+      assertEquals(researchLines(everySafe), Vector.empty)
+      assertEquals(stored, master, "the rows after every safe fix")
+      assertEquals(reported(reads, rules).map(laid), research(answered(entry("lint", "== lint after"))))
     }
 
   test("notYet R6/R7: zr_walls' checklist before and after its critique-reasons patch is master's, filter or not"):

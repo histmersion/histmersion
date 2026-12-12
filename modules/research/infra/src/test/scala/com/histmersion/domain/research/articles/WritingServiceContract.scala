@@ -4,6 +4,7 @@ package domain.research.articles
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
 import domain.kernel.time.{Period, Year}
@@ -11,7 +12,6 @@ import domain.library.Citekey
 import domain.library.formatting.Format
 import domain.library.search.Search
 import util.identity.{Ids, Origin, Record}
-import domain.kernel.paging.Paging
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -519,6 +519,7 @@ object WritingServiceContract:
     def load(slug: Slug): Either[Problems, Option[Article]] = articles.load(slug)
     def canonical(slug: Slug): Either[Problems, Slug] = articles.canonical(slug)
     def slugs: Either[Problems, Vector[Slug]] = articles.slugs
+    def every: Either[Problems, Vector[Article]] = articles.every
     def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = articles.refs(slugs)
     def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
       articles.backlinks(target, kind)

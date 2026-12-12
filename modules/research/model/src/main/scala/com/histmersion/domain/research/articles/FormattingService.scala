@@ -124,23 +124,6 @@ object FormattingService:
       summary: Option[Article.Summary],
       creator: Creator
   )(using Granted.ResearchWrite): Either[Problems, Article] =
-    val cited = body.targets.flatMap(_.citekey).toSet
-    for
-      known <-
-        if cited.isEmpty then Right(Map.empty[Citekey, Citekey])
-        else
-          site.sources
-            .known(cited, Set.empty)
-            .map(found => found.renamed ++ found.sources.map(source => source.citekey -> source.citekey))
-      written <- site.articles.rewritten(
-        Article.Rewrite(
-          slug = article.slug,
-          body = body,
-          summary = summary,
-          links = Article.Link.of(article.slug, body, known),
-          expected = article.updated,
-          at = Article.Time.of(site.clock)
-        ),
-        creator
-      )
-    yield written
+    Article.Rewrite
+      .relinked(site.sources, article, body, summary, Article.Time.of(site.clock))
+      .flatMap(site.articles.rewritten(_, creator))

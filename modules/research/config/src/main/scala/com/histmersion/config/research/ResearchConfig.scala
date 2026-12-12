@@ -11,7 +11,8 @@ import org.ekrich.config.Config
 final case class ResearchConfig(
     coverageSources: Search.Selection.Most,
     coverageReasonChars: Article.Rationale.Chars,
-    articleVersions: Article.Version.Most
+    articleVersions: Article.Version.Most,
+    articleSummaryChars: Article.Summary.Chars
 ) derives ConfigReader
 
 object ResearchConfig:

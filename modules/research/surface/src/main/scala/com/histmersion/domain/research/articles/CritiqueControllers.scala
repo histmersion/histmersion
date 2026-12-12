@@ -25,22 +25,22 @@ final class CritiqueControllers(articles: ArticleService, critiques: CritiqueSer
     yield found
 
 object CritiqueControllers:
-  def wire(pairing: Pairing): Wire =
-    Wire(pairing.hits.map { hit =>
-      Wire.Hit(
-        where = Wire.Where.lift.carried(hit.where),
-        cited = WireCitekey.lift.carried(hit.cited),
-        missing = WireCitekey.lift.carried(hit.missing),
-        edges = hit.edges.map(edge =>
-          WireCoverage.Edge(
-            from = WireCitekey.lift.carried(edge.from),
-            kind = CoverageControllers.wire(edge.kind),
-            to = WireCitekey.lift.carried(edge.to)
-          )
-        ),
-        named = Wire.Name.lift.carried(hit.named),
-        fix = hit.fix match
-          case Pairing.Fix.Mechanical => Wire.Hit.Fix.Mechanical
-          case Pairing.Fix.Judged     => Wire.Hit.Fix.Judged
-      )
-    })
+  def wire(pairing: Pairing): Wire = Wire(pairing.hits.map(hit))
+
+  def hit(hit: Pairing.Hit): Wire.Hit =
+    Wire.Hit(
+      where = Wire.Where.lift.carried(hit.where),
+      cited = WireCitekey.lift.carried(hit.cited),
+      missing = WireCitekey.lift.carried(hit.missing),
+      edges = hit.edges.map(edge =>
+        WireCoverage.Edge(
+          from = WireCitekey.lift.carried(edge.from),
+          kind = CoverageControllers.wire(edge.kind),
+          to = WireCitekey.lift.carried(edge.to)
+        )
+      ),
+      named = Wire.Name.lift.carried(hit.named),
+      fix = hit.fix match
+        case Pairing.Fix.Mechanical => Wire.Hit.Fix.Mechanical
+        case Pairing.Fix.Judged     => Wire.Hit.Fix.Judged
+    )

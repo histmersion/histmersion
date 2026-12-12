@@ -8,8 +8,10 @@ import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.regex.Pattern
+
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
@@ -314,6 +316,9 @@ object Draft:
       paragraphs(prose).filter(paragraph =>
         paragraphs(paragraph).exists(inner => citekeyLink.findFirstIn(unwrap(inner)).isEmpty)
       )
+
+    private[articles] def unlinked(prose: Prose): Vector[Prose] =
+      paragraphs(prose).filter(paragraph => citekeyLink.findFirstIn(unwrap(paragraph)).isEmpty)
 
     private def headings(prose: Prose): Vector[String] =
       unwrap(prose).linesIterator

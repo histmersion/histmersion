@@ -187,39 +187,39 @@ lint	238	== put filler	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequ
 lint	283	== put escaped (escaped links, a dangling one)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 lint	403	== put format (markdown problems)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-lint	448	== lint dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=dangling-article-links	before named request
-lint	466	== lint article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-filler	before named request
-lint	484	== lint article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-uncited-paragraph	before named request
-lint	506	== lint article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-thin-summary	before named request
-lint	524	== lint article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-critique-pairing	before named request
-lint	542	== lint article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-markdown	before named request
+lint	448	== lint dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=dangling-article-links	before named request
+lint	466	== lint article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-filler	before named request
+lint	484	== lint article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-uncited-paragraph	before named request
+lint	506	== lint article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-thin-summary	before named request
+lint	524	== lint article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-critique-pairing	before named request
+lint	542	== lint article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-markdown	before named request
 lint	560	== lint	step	M8	R13+M8-lint+all safe-rule contributions	notYet	GET	/api/lint	before named request
-lint	893	== lint fix dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	911	== lint dangling-article-links after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=dangling-article-links	before named request
-lint	929	== lint fix article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	947	== lint article-filler after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-filler	before named request
-lint	965	== lint fix article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	983	== lint article-uncited-paragraph after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-uncited-paragraph	before named request
-lint	1005	== lint fix article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	1023	== lint article-thin-summary after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-thin-summary	before named request
-lint	1041	== lint fix article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	1060	== lint article-critique-pairing after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-critique-pairing	before named request
-lint	1078	== lint fix article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet			scenario prerequisite
-lint	1096	== lint article-markdown after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	notYet	GET	/api/lint?rule=article-markdown	before named request
+lint	893	== lint fix dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	911	== lint dangling-article-links after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=dangling-article-links	before named request
+lint	929	== lint fix article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	947	== lint article-filler after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-filler	before named request
+lint	965	== lint fix article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	983	== lint article-uncited-paragraph after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-uncited-paragraph	before named request
+lint	1005	== lint fix article-thin-summary	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	1023	== lint article-thin-summary after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-thin-summary	before named request
+lint	1041	== lint fix article-critique-pairing	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	1060	== lint article-critique-pairing after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-critique-pairing	before named request
+lint	1078	== lint fix article-markdown	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same			scenario prerequisite
+lint	1096	== lint article-markdown after	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-markdown	before named request
 lint	1114	== lint fix (every safe rule)	step	M8	R13+M8-lint+all safe-rule contributions	notYet			scenario prerequisite
 lint	1132	== lint after	step	M8	R13+M8-lint+all safe-rule contributions	notYet	GET	/api/lint?rule=after	before named request
-lint	1465	# the rows	section	R13	R6+M8-lint	notYet			scenario prerequisite
-lint	1466	## articles 4 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1471	## article_versions 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1472	## article_links 6 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1479	## article_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1480	## article_critique_reasons 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1481	## review_ledgers 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1482	## alias_tombstones 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1483	## tombstones 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1484	## uid_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1485	## sources 5 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
-lint	1491	## source_aliases 0 rows	rows	R13	R6+R13+M8-lint	notYet			row checkpoint
+lint	1465	# the rows	section	R13	R6+M8-lint	same			scenario prerequisite
+lint	1466	## articles 4 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1471	## article_versions 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1472	## article_links 6 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1479	## article_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1480	## article_critique_reasons 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1481	## review_ledgers 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1482	## alias_tombstones 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1483	## tombstones 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1484	## uid_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1485	## sources 5 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
+lint	1491	## source_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 exchange	1	# lib, crafted	section	R6	M4-W1+M4-W2+R1+R3+R4	notYet			scenario prerequisite
 exchange	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite

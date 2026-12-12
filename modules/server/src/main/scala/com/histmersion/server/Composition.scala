@@ -26,14 +26,17 @@ import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.library.OcrConfig
 import config.library.{AcquisitionConfig, CandidateLimitsConfig}
 import config.personal.PersonalConfig
+import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
+import domain.automation.subjects.SubjectService
 import domain.catalogue.data.CatalogueData
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
 import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
@@ -68,6 +71,8 @@ import domain.research.articles.{
   ArticlesControllers,
   ArticleService,
   ArticlesHandlers,
+  AuditControllers,
+  AuditService,
   CoverageControllers,
   CoverageService,
   DeleteControllers,
@@ -86,17 +91,13 @@ import domain.research.articles.{
   WritingService
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
-import domain.automation.subjects.SubjectService
-import server.views.{ArticleFilters, ArticleFormatWording, ResolveControllers, ResolveHandlers}
-import config.research.ResearchConfig
-import domain.kernel.entity.{Id, IdSource}
-import util.identity.Origin
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import operations.registry.{Mcp, Registry, Tool}
 import plugin.api.UpstreamBudget
+import server.views.{ArticleFilters, ArticleFormatWording, ResolveControllers, ResolveHandlers}
 import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
 import util.data.credits.{CreditControllers, Credits}
@@ -106,6 +107,7 @@ import util.data.storage.{StorageControllers, StorageReports}
 import util.data.storage.handlers.StorageHandlers
 import util.database.Schema
 import util.http.Http
+import util.identity.Origin
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
@@ -359,6 +361,10 @@ final class Composition(
   lazy val reviewControllers: ReviewControllers = ReviewControllers(reviews)
   lazy val drafts: DraftService = DraftService(DraftService.Site(articles, sources, articleFormatting))
   lazy val draftControllers: DraftControllers = DraftControllers(drafts, ArticleFormatWording())
+  lazy val audits: AuditService = AuditService(
+    AuditService.Site(articles, sources, citations, MarkdownParser.tables, research.articleSummaryChars, clock)
+  )
+  lazy val auditControllers: AuditControllers = AuditControllers(audits, ArticleFormatWording())
   lazy val listings: ListingService = ListingService(ListingService.Site(articles, search))
   lazy val listControllers: ListControllers =
     ListControllers(listings, reviews, ArticleFilters(), searchLimits)

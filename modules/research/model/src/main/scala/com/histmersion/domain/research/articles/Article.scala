@@ -1,23 +1,27 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.search.Filter as SearchFilter
-import com.histmersion.domain.library.sources.{ArticleMentions, Rename as SourceRename, Source}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.{Origin, Record}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.search.Filter as SearchFilter
+import domain.library.sources.{ArticleMentions, Rename as SourceRename, Source, SourceService}
+import kernel.Newtype
+import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.{Not, Pure}
 import io.github.iltotore.iron.constraint.numeric.Negative
+
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 
@@ -260,6 +264,23 @@ object Article:
 
     private[articles] def tokens(summary: Summary): Vector[Listing.Token] = Listing.Token.split(unwrap(summary))
 
+    type Chars = Chars.T
+    object Chars extends Newtype[Int, Pure]:
+      private[articles] def counted(chars: Int): Chars = carry(chars)
+      extension (chars: Chars) private[articles] def exceeds(length: Int): Boolean = unwrap(chars) > length
+
+    enum Lack derives CanEqual:
+      case Missing
+      case StandIn(summary: Summary)
+      case Short(chars: Chars, summary: Summary)
+
+    def lacking(summary: Option[Summary], least: Chars): Option[Lack] =
+      val text = summary.fold("")(unwrap(_).trim)
+      val trimmed = carry(text)
+      if text.isEmpty then Some(Lack.Missing)
+      else if stated(trimmed).isLeft then Some(Lack.StandIn(trimmed))
+      else Option.when(least.exceeds(text.length))(Lack.Short(Chars.counted(text.length), trimmed))
+
     private def previewCodePoints: Int = 200
 
     extension (summary: Summary)
@@ -463,6 +484,31 @@ object Article:
   )
 
   object Rewrite:
+    def relinked(
+        sources: SourceService,
+        article: Article,
+        body: Body,
+        summary: Option[Summary],
+        at: Time
+    ): Either[Problems, Rewrite] =
+      val cited = body.targets.flatMap(_.citekey).toSet
+      val known =
+        if cited.isEmpty then Right(Map.empty[Citekey, Citekey])
+        else
+          sources
+            .known(cited, Set.empty)
+            .map(found => found.renamed ++ found.sources.map(source => source.citekey -> source.citekey))
+      known.map(canonical =>
+        Rewrite(
+          slug = article.slug,
+          body = body,
+          summary = summary,
+          links = Link.of(article.slug, body, canonical),
+          expected = article.updated,
+          at = at
+        )
+      )
+
     def replaced(article: Article, rewrite: Rewrite, creator: Creator): Either[Problems, (Article, Version)] =
       if article.updated != rewrite.expected then
         Left(NonEmptyVector.one(Problem.Stale(article.slug, rewrite.expected)))
@@ -874,6 +920,7 @@ object Article:
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]
     def canonical(slug: Slug)(using ReadTx): Either[Problems, Slug]
     def slugs(using ReadTx): Either[Problems, Vector[Slug]]
+    def every(using ReadTx): Either[Problems, Vector[Article]]
     def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Ref]]
     def backlinks(target: Target, kind: Link.Kind)(using ReadTx): Either[Problems, Vector[Backlink]]
     def cites(slug: Slug)(using ReadTx): Either[Problems, Vector[Target]]

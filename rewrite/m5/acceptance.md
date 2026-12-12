@@ -662,3 +662,62 @@ Ledger: 83 `same`, 32 `intended`, 312 `notYet` (no step changes: R5 adds no surf
 Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
 `-verified`, `architecture` and `server` `testOnly *`: 106 suites, 948 tests, 0 failed, 1 ignored
 (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing. `scripts/enforcement/format-check.sh` passed.
+
+## R13: corpus research checks
+
+Branch `m5-r13` (2026-12-12), stacked on R5 → R11 → R2. `Audit.Rule.all` and the wire rule vocabulary register
+master's six checks in order: dangling-article-links, article-filler, article-uncited-paragraph,
+article-thin-summary, article-critique-pairing, article-markdown. The composition supplies `AuditService` and
+`AuditControllers` with its article, source and citation services, Markdown parser, summary threshold and clock.
+M8 consumes this contribution through the controllers; the global lint HTTP dispatcher is still M8's.
+
+| item | implementation | evidence |
+|---|---|---|
+| reports | `Audit.Corpus`, `AuditService` and `AuditControllers`; exact counts before the display limit, master's descriptions and detail sentences; source resolution through the library's public services | `AuditSuite`; `AuditServiceContract` on Postgres and InMemory; the twelve named GET/after answers in `lint.txt` compare whole in `ResearchOracleReplaySuite` through the test-side runner |
+| the one corpus repair | only critique pairing, named explicitly (`Audit.When.Named`), rank 80; the R5 decision supplies mechanical repairs; each article goes through the guarded rewrite, recording its previous text and replacing its links atomically | both twins' contract: a positive repair adds exactly one citation and one version, leaves the judged hit, and is idempotent; no named rule or a rule without a repair writes nothing; a concurrent edit or deletion wins and contributes no successful citation/article |
+| ordering | the corpus query ends in the unique slug with `COLLATE "C"`, matching InMemory; dangling targets sorted within each article | both twins' punctuation-sensitive slug case and a corpus containing case, accented, punctuation and non-BMP titles (slugs themselves permit only lower-case ASCII) |
+| oracle scenario | the test-side runner reports all six, fixes each named rule, reports after each, applies every automatically chosen safe rule, and compares research's aggregate reports and final rows | master's judged pairing hit remains; its named pairing fix adds zero citations and zero article versions; all research rows equal the captured final checkpoint after each fix |
+
+Ledger: 113 `same`, 32 `intended`, 282 `notYet`. All thirty R13 entries are `same`: twelve named GET/after answers,
+six named fix answers and twelve final row/section entries. The test-side runner supplies the unrelated fixes'
+neutral contribution explicitly (the two library applied lines and all eleven zero counters), compares the named
+fix answers whole, and compares the eleven tables with master's final captured checkpoint after every fix. A
+bijection between the runner's checked headings and R13's ledger entries prevents an unexecuted entry from being
+marked `same`. No fixture is claimed to prove its prerequisite puts. The aggregate lint/fix/after entries and the
+execution of unrelated rule reports/counters remain explicitly M8-owned; only research's fields are checked there.
+Article formatting repair remains the explicit R12 operation, never a corpus safe fix.
+
+The new summary threshold is `histmersion.limits.article-summary-chars` (default 80). Master's description says
+"shorter than 0 characters" because its description was initialised before its constant; it stays byte-identical.
+`migration.md` §6 records the setting and the resolution/repair policy differences as proposed, with no new
+`intended` statuses. The owner still decides whether to change that description. No oracle answer, capture or
+checkpoint is edited or re-recorded.
+
+Validation on 2026-12-12: root `Test/compile` passed after the final ledger and replay changes. `research-model`,
+`-infra`, `-config`, `-wire`, `-wire-js`, `-surface`, `-verified` and `architecture` `testOnly *`: 55 suites,
+348 tests passing, none ignored. The full `server/testOnly *` executed 59 suites and 649 tests, with the existing
+`RealConverterDbSuite` ignored. Each suite has passing evidence: 58 passed in the full isolated run, and the six
+`PostgresSubjectServiceSuite` cases passed on their separate retry. The final replay of the strengthened
+`ResearchOracleReplaySuite` passed all 448 tests. `scripts/enforcement/format-check.sh`, the import audit of all
+22 touched Scala files and `git diff --check` passed. No oracle answer, checkpoint or capture changed.
+
+Resource failures and retries are part of this evidence. The first parallel infra run had eight cases in the
+existing writing and review suites time out with `java.util.concurrent.TimeoutException: test timed out after
+30 seconds`; the complete infra rerun passed with `Test / parallelExecution := false`. The server's shared fork
+ran out of descriptors (`java.lang.IllegalStateException: failed to create a child event loop`, caused by
+`java.io.IOException: Too many open files`), including after trying `-XX:-MaxFDLimit`. Running the full server
+selection in one fork per suite removed that failure. That run's sole failing suite was the subjects' shared
+scratch database collision (`ERROR: duplicate key value violates unique constraint "pg_database_datname_index"`);
+the subsequent separate retry passed. These are execution settings only; no test timeout, assertion, selection
+or repository enforcement setting was changed.
+
+The isolated full server run used `Test / parallelExecution := false`, a one-at-a-time `Tags.ForkedTestGroup`
+limit, and the following transient grouping, preserving the project's fork options:
+
+```scala
+LocalProject("server") / Test / testGrouping := {
+  val options = (LocalProject("server") / Test / forkOptions).value
+  val tests = (LocalProject("server") / Test / definedTests).value
+  Def.uncached(tests.map(test => Tests.Group(test.name, Seq(test), Tests.SubProcess(options))))
+}
+```

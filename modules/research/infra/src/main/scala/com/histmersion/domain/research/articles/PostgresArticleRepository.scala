@@ -1,21 +1,24 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.Rename as SourceRename
+import domain.research.stored.{ArticleRow, CoverageStored, ListingRow, ReadingRow, VersionRow}
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.PeriodDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.identity.Record
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.Rename as SourceRename
-import com.histmersion.domain.research.stored.{ArticleRow, CoverageStored, ListingRow, ReadingRow, VersionRow}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.PeriodDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.identity.Record
-import com.histmersion.util.nonempty.NonEmptyVector
+
 import scala.annotation.tailrec
 
 final class PostgresArticleRepository extends Article.Repository:
@@ -36,6 +39,13 @@ final class PostgresArticleRepository extends Article.Repository:
 
   def slugs(using ReadTx): Either[Problems, Vector[Slug]] =
     sql"""SELECT slug FROM articles ORDER BY slug COLLATE "C"""".query[Slug].rows
+
+  def every(using ReadTx): Either[Problems, Vector[Article]] =
+    sql"""${ArticleRow.selected} ORDER BY slug COLLATE "C""""
+      .query[ArticleRow.Tuple]
+      .rows
+      .map(_.map(ArticleRow.fromTuple))
+      .flatMap(decoded)
 
   def refs(slugs: Set[Slug])(using ReadTx): Either[Problems, Vector[Article.Ref]] =
     if slugs.isEmpty then Right(Vector.empty)
