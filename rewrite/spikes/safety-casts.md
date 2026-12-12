@@ -131,7 +131,7 @@ personal operation wire assertions passed unchanged. There is no separate oracle
 
 ## Final validation
 
-Scala `3.10.2-RC2`, sbt `2.1.0`, existing strict flags and dependency policy. All final test selections used
+Scala `3.10.2-RC2`, sbt `2.1.0` (now pinned to `2.1.2`), existing strict flags and dependency policy. All final test selections used
 `testOnly *` to bypass sbt 2's result cache. Counts were checked against generated JUnit XML reports.
 
 | Project / selection | Suites | Tests | Result |

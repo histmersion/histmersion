@@ -1,6 +1,6 @@
 # Spike: Stainless beside the stable compiler (M0, `design/verification.md` §7)
 
-Run on 2026-12-04, macOS ARM64, sbt 2.1.0, GraalVM CE 25.5.5 (JDK 25.0.5). Sources: branch `m0-spikes`,
+Run on 2026-12-04, macOS ARM64, sbt 2.1.0 (now pinned to 2.1.2), GraalVM CE 25.5.5 (JDK 25.0.5). Sources: branch `m0-spikes`,
 `spikes/stainless/` (`build.sbt`, `kernel-verified/` the proved deep time, `law-suites/`, `canaries/` with
 `canary.conf`, `run-canaries.sh`, `Verdict.scala` the JSON reader, `verified-hello/`).
 

@@ -3,7 +3,7 @@
 ## In place
 
 - **The branch `next`** (D1): master's tree with the plan, without the old Scala build; the reused assets stay.
-- **The build** (`project/enforcement/`, `build.sbt` is one line): sbt 2.1.0 with sbt-kubuszok 0.2.6, Scala 3.10.1.
+- **The build** (`project/enforcement/`, `build.sbt` is one line): sbt 2.1.2 with sbt-kubuszok 0.2.6, Scala 3.10.1.
   Every project (152) is generated from `Architecture.scala`: the kernel projects, every area's parts of
   `design/modules.md`, the JS rows of the wire parts, the clients, the plugins, the tool projects.
 - **Load checks** (E-GRAPH, E-MIG): a project or an edge the table does not generate, a setting written in a `.sbt`

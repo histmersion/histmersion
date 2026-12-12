@@ -43,7 +43,7 @@ real types (§2).
 Maven Central answered the shared runners with HTTP 429 (`Retry-After` about 60 s): #194's 25-minute "hang", the
 `format` failures of #198 and #199 in `coursier/setup-action`, the E-ALTERNATIVE canary stalls. #203 (merged): every sbt
 job runs with `sbt.override.build.repos` over `.github/sbt-repositories` (local, Google's Central mirror, Central as
-the fallback; sbt 2.1.0 honours it in client and server mode), the coursier CLI with `COURSIER_MIRRORS`
+the fallback; sbt 2.1.2 honours it in client and server mode), the coursier CLI with `COURSIER_MIRRORS`
 (`.github/coursier-mirrors.properties`; `cs install` ignores `COURSIER_REPOSITORIES` for app descriptors), and the
 `format` job installs scalafmt at the version `.scalafmt.conf` pins, with the coursier cache. The integrity jobs read
 the same files from the base checkout and restore no cache (`pull_request_target` runs the head's code). Evidence: run
