@@ -123,35 +123,39 @@ private[basemap] object VectorTiles:
         done.flatMap { held =>
           val gated = item.split('@').toVector
           val active = gated match
-            case Vector(_)       => Right(true)
-            case Vector(_, gate) => gate.toIntOption.map(from => PmTiles.Zoom.rawOf(zoom) >= from).toRight(())
-            case _               => Left(())
+            case Vector(selection)       => Right(Some(selection))
+            case Vector(selection, gate) =>
+              gate.toIntOption.map(from => Option.when(PmTiles.Zoom.rawOf(zoom) >= from)(selection)).toRight(())
+            case _ => Left(())
           active match
-            case Left(_)      => broken("invalid vector layer zoom gate")
-            case Right(false) => Right(held)
-            case Right(true)  =>
-              val parts = gated.head.split('~').toVector
-              val shape = parts.head.split(':').toVector
+            case Left(_)                => broken("invalid vector layer zoom gate")
+            case Right(None)            => Right(held)
+            case Right(Some(selection)) =>
+              val parts = selection.split('~').toVector
+              val shape = parts.headOption.fold(Vector.empty[String])(_.split(':').toVector)
               val kinds = parts.lift(1).map(_.split('|').toSet).getOrElse(Set.empty)
               val geoms = shape
                 .lift(1)
                 .map(_.toSet.map { case 'p' => 1; case 'l' => 2; case 'a' => 3; case _ => 0 })
                 .getOrElse(Set.empty)
-              if parts.size > 2 || shape.size > 2 || shape.head.isEmpty || geoms.contains(0) ||
-                shape.lift(1).contains("") || parts.lift(1).contains("") || !kinds.forall(_.matches("[A-Za-z0-9_:.-]+"))
-              then broken("invalid vector layer selection")
-              else
-                val next = Rule(geoms, kinds)
-                val merged = held
-                  .get(shape.head)
-                  .fold(next)(previous =>
-                    Rule(
-                      if previous.geometries.isEmpty || next.geometries.isEmpty then Set.empty
-                      else previous.geometries ++ next.geometries,
-                      if previous.kinds.isEmpty || next.kinds.isEmpty then Set.empty else previous.kinds ++ next.kinds
+              shape.headOption.filter(_.nonEmpty) match
+                case Some(layer)
+                    if !(parts.size > 2 || shape.size > 2 || geoms.contains(0) || shape.lift(1).contains("") ||
+                      parts.lift(1).contains("") || !kinds.forall(_.matches("[A-Za-z0-9_:.-]+"))) =>
+                  val next = Rule(geoms, kinds = kinds)
+                  val merged = held
+                    .get(layer)
+                    .fold(next)(previous =>
+                      Rule(
+                        if previous.geometries.isEmpty || next.geometries.isEmpty then Set.empty
+                        else previous.geometries ++ next.geometries,
+                        kinds =
+                          if previous.kinds.isEmpty || next.kinds.isEmpty then Set.empty
+                          else previous.kinds ++ next.kinds
+                      )
                     )
-                  )
-                Right(held.updated(shape.head, merged))
+                  Right(held.updated(layer, merged))
+                case _ => broken("invalid vector layer selection")
         }
       }
 
@@ -192,13 +196,17 @@ private[basemap] object VectorTiles:
       .filter(_.nonEmpty)
       .foldLeft[Either[Problems, Map[String, Option[Rule]]]](Right(Map.empty)) { (done, part) =>
         done.flatMap { held =>
-          val words = part.split("\\s+").toVector
-          val layer = words.head
-          val spare = words.tail.filter(_.startsWith("+")).map(_.drop(1)).filter(_.nonEmpty).toSet
-          val excluded = words.tail.filterNot(_.startsWith("+")).toSet
-          if held.contains(layer) then broken("a vector drop layer is repeated")
-          else if spare.nonEmpty && excluded.nonEmpty then broken("a vector drop rule cannot mix kind and +kind")
-          else Right(held.updated(layer, Option.when(words.size > 1)(Rule(Set.empty, spare, excluded))))
+          part.split("\\s+").toVector match
+            case layer +: kinds =>
+              val spare = kinds.filter(_.startsWith("+")).map(_.drop(1)).filter(_.nonEmpty).toSet
+              val excluded = kinds.filterNot(_.startsWith("+")).toSet
+              if held.contains(layer) then broken("a vector drop layer is repeated")
+              else if spare.nonEmpty && excluded.nonEmpty then broken("a vector drop rule cannot mix kind and +kind")
+              else
+                Right(
+                  held.updated(layer, Option.when(kinds.nonEmpty)(Rule(Set.empty, kinds = spare, excluded = excluded)))
+                )
+            case _ => broken("a vector drop rule names no layer")
         }
       }
 

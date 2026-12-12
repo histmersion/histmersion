@@ -17,7 +17,12 @@ final class IdentityTables:
       removedAliases <- sql"${RemovedAliasRow.selected} ORDER BY alias"
         .query[RemovedAliasRow]
         .streamed(fetch)(_.map(_.removed).size.toLong)
-    yield IdentityTables.Report(origins, aliases, tombstones, removedAliases)
+    yield IdentityTables.Report(
+      origins = origins,
+      aliases = aliases,
+      tombstones = tombstones,
+      removedAliases = removedAliases
+    )
 
 object IdentityTables:
   final case class Report(origins: Long, aliases: Long, tombstones: Long, removedAliases: Long)

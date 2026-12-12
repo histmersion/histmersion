@@ -74,7 +74,7 @@ object Basemap:
         case "" | "all" => Right(values.toVector)
         case other      =>
           parse(Wire.lifted(other))
-            .map(layer => scala.Vector(layer))
+            .map(layer => List(layer).toVector)
             .toRight(unknownLayer(Wire.lifted(other)))
 
   type Zoom = PmTiles.Zoom
@@ -367,6 +367,10 @@ object Basemap:
     final case class Found(bytes: Vector[Byte], mime: PmTiles.TileType.Mime, gzipEncoded: GzipEncoded)
         extends TileAnswer
     final case class Empty(mime: PmTiles.TileType.Mime) extends TileAnswer
+
+    def found(answer: TileAnswer): Option[Found] = answer match
+      case held @ Found(_, _, _) => Some(held)
+      case Empty(_)              => None
 
   final case class LayerFetch(layer: Layer, bytes: LayerFetch.Bytes, sha256: Option[Text], written: LayerFetch.Written)
 

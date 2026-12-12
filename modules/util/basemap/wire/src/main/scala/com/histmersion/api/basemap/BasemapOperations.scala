@@ -152,7 +152,8 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
               Input.query(query[Option[Basemap.FocusName]]("focus"))
             )
             .map { case ((layer, maxZoom, terrainMaxZoom, bbox, dryRun, keepAll), focus) =>
-              Basemap.FetchQuery(layer, maxZoom, terrainMaxZoom, bbox, dryRun, keepAll, focus)
+              Basemap
+                .FetchQuery(layer, maxZoom = maxZoom, terrainMaxZoom = terrainMaxZoom, bbox, dryRun, keepAll, focus)
             }(asked =>
               ((asked.layer, asked.maxZoom, asked.terrainMaxZoom, asked.bbox, asked.dryRun, asked.keepAll), asked.focus)
             )

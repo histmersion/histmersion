@@ -39,7 +39,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
         _ <- Plan((slots.get() :+ slot).map(_.node)).order.map(_ => ())
         current = state.get()
         next = Generation.Number.after(current.current)
-        _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current.current, next))
+        _ <- built(Vector(slot), Rebuilding(current.config, Set.empty, current = current.current, next = next))
       yield
         val _ = slots.updateAndGet(_ :+ slot)
         published(next, current.config)
@@ -56,7 +56,7 @@ final class Graph[C, L] private (initial: C, clock: Clock):
         rebuilt = order.flatMap(name => all.find(_.node.name == name))
         current = state.get().current
         next = Generation.Number.after(current)
-        _ <- built(rebuilt, Rebuilding(config, changed, current, next))
+        _ <- built(rebuilt, Rebuilding(config, changed, current = current, next = next))
       yield
         published(next, config)
         val notes = pinned(rebuilt.flatMap(_.hot.published(next).left.toOption.toVector.flatMap(_.toVector)))

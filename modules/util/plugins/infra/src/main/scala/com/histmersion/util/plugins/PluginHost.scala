@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins
 
+import domain.kernel.entity.IdSource
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.Secret
 import plugin.api.{
@@ -22,7 +23,13 @@ import util.process.Processes as Launcher
 
 import scala.annotation.tailrec
 
-final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: Outbound, launcher: Launcher):
+final class PluginHost(
+    guarded: Guarded,
+    logs: Plugin.Info.Id => Log,
+    outbound: Outbound,
+    launcher: Launcher,
+    names: IdSource
+):
   def generation(
       discovered: Guarded.Discovered,
       configuration: PluginSet.Configuration,
@@ -83,7 +90,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
         context = PluginContext(
           logs(found.info.id),
           GrantedHttp(granted, keyring, outbound),
-          GrantedFiles(granted, block.settings),
+          GrantedFiles(granted, block.settings, names),
           GrantedProcesses(granted, launcher),
           found.info.id,
           granted,

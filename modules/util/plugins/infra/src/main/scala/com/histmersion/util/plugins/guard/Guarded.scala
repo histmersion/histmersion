@@ -84,14 +84,19 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
             case SourceFetcher.Fetched.AfterCopies(copies, fallback) =>
               download.fetch(copies, context.log) match
                 case found @ SourceFetcher.Fetched.Found(_) => Right(found)
-                case _                                      =>
+                case SourceFetcher.Fetched.Miss(_, _) | SourceFetcher.Fetched.Refused(_, _) |
+                    SourceFetcher.Fetched.Elsewhere(_) | SourceFetcher.Fetched.AfterCopies(_, _) =>
                   call(fetcher.plugin)
                     .guarded(ProviderCalled.Operation.fetch)(Right(Guarded.checked(fallback.fetch(context), context)))
                     .map {
                       case SourceFetcher.Fetched.AfterCopies(_, _) => Guarded.nestedFallback
-                      case answer                                  => download.settled(answer, context.log)
+                      case answer @ (SourceFetcher.Fetched.Found(_) | SourceFetcher.Fetched.Miss(_, _) |
+                          SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_)) =>
+                        download.settled(answer, context.log)
                     }
-            case answer => Right(download.settled(answer, context.log))
+            case answer @ (SourceFetcher.Fetched.Found(_) | SourceFetcher.Fetched.Miss(_, _) |
+                SourceFetcher.Fetched.Refused(_, _) | SourceFetcher.Fetched.Elsewhere(_)) =>
+              Right(download.settled(answer, context.log))
           }
     )
 

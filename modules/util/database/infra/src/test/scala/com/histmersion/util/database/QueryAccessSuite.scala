@@ -30,7 +30,7 @@ final class QueryAccessSuite extends FunSuite:
     within(TestDatabase.queryRole) { access =>
       access.role match
         case QueryAccess.Role.Dedicated(provisioning) => assertEquals(provisioning, None)
-        case other                                    => fail("expected the dedicated role", clues(other))
+        case other @ QueryAccess.Role.Application(_)  => fail("expected the dedicated role", clues(other))
       assertEquals(single(asked(access, "SELECT current_user")), Some(Statement.Cell("histmersion_query")))
       asked(access, "SELECT count(*) FROM log_events") match
         case Left(Vector(Statement.Problem.Failed(_))) => ()
@@ -73,7 +73,7 @@ final class QueryAccessSuite extends FunSuite:
           problems.toVector match
             case Vector(DatabaseProblem.QueryRoleUnavailable(login, _)) => assertEquals(login, unprovisionable.login)
             case other => fail("expected the query-role problem", clues(other))
-        case other => fail("expected the fallback", clues(other))
+        case other @ QueryAccess.Role.Dedicated(_) => fail("expected the fallback", clues(other))
       assert(asked(access, "SELECT current_user").isLeft)
       assert(access.relations().isLeft)
     }
@@ -91,7 +91,7 @@ final class QueryAccessSuite extends FunSuite:
         database.queryAccess { access =>
           access.role match
             case QueryAccess.Role.Dedicated(provisioning) => assertEquals(provisioning, None)
-            case other                                    => fail("expected a provisioned dedicated role", clues(other))
+            case other @ QueryAccess.Role.Application(_)  => fail("expected a provisioned dedicated role", clues(other))
           assertEquals(
             single(asked(access, "SELECT current_user")),
             Some(Statement.Cell.lift.carried(settings.query.login))
@@ -117,7 +117,8 @@ final class QueryAccessSuite extends FunSuite:
         database.queryAccess { access =>
           val refused = access.role match
             case QueryAccess.Role.Dedicated(Some(problems)) => problems
-            case other                                      => fail("expected incomplete provisioning", clues(other))
+            case other @ QueryAccess.Role.Dedicated(None)   => fail("expected incomplete provisioning", clues(other))
+            case other @ QueryAccess.Role.Application(_)    => fail("expected incomplete provisioning", clues(other))
           refused.toVector match
             case Vector(DatabaseProblem.QueryRoleUnavailable(login, _)) => assertEquals(login, settings.query.login)
             case other => fail("expected the query-role problem", clues(other))

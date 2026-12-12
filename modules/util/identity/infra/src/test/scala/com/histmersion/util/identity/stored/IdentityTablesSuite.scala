@@ -49,7 +49,7 @@ final class IdentityTablesSuite extends FunSuite:
           read,
           (
             Right(Vector(Origin(origin, Some(Origin.Label("here")), at))),
-            Right(Vector(Alias(retired, current, Record.Kind("source"), None, at))),
+            Right(Vector(Alias(retired = retired, current = current, Record.Kind("source"), None, at))),
             Right(Vector(Tombstone(retired, Record.Kind("event"), origin, at))),
             Right(Vector(Alias.Removed(Alias.Name("hittite2003"), current, origin, at)))
           )

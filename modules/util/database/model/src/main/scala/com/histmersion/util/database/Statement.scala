@@ -66,10 +66,11 @@ object Statement extends Newtype[String, Pure]:
     case Several(count: Int)
     case Controls(word: Word)
     case Failed(fault: Fault)
+    case Unrecorded
 
     def outcome: Outcome = this match
-      case Several(_)                      => Outcome.Refused
-      case Empty | Controls(_) | Failed(_) => Outcome.Usage
+      case Several(_)                                   => Outcome.Refused
+      case Empty | Controls(_) | Failed(_) | Unrecorded => Outcome.Usage
 
     def sentence: Sentence = this match
       case Empty      => Sentence.of("sql is required")
@@ -78,6 +79,7 @@ object Statement extends Newtype[String, Pure]:
         Sentence.of(s"unknown query statement '${Word.text(word)}' (one of: SELECT, WITH)")
       case Failed(fault) =>
         Sentence.flattened(fault.detail.fold(Sentence.lift.carried(fault.failure))(Sentence.lift.carried(_)))
+      case Unrecorded => Sentence.of("no answer is recorded for this statement")
 
   def single(asked: Asked): Either[Problems, Statement] =
     val text = Asked.text(asked)
