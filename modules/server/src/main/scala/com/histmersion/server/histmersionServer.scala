@@ -19,7 +19,6 @@ import domain.catalogue.evidence.{
   AttestationService,
   EventLinkService,
   EventMatcher,
-  LeadService,
   PostgresAttestationRepository,
   PostgresEventLinkRepository
 }
@@ -796,7 +795,6 @@ import scala.jdk.CollectionConverters.*
                                 eventLinksService,
                                 PostgresEventSourceFilter()
                               ),
-                              leads = LeadService(opened.transactor, evidenceEvents, PostgresEventSourceFilter()),
                               liveEvents = Some(eventComponents),
                               noteLength = noteLength,
                               mcpLimits = mcpLimits,

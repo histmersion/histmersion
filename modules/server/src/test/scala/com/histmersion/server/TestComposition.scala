@@ -11,7 +11,7 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
-import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher, LeadService}
+import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{EventImportService, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
@@ -188,7 +188,6 @@ final case class TestComposition(
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
       eventImports: EventImportService = TestComposition.eventImports(catalogue),
-      leads: LeadService = TestComposition.leads(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     memory(
@@ -209,7 +208,6 @@ final case class TestComposition(
       attestations = attestations,
       eventLinks = eventLinks,
       eventImports = eventImports,
-      leads = leads,
       sourcesOverride = sourcesOverride
     )
 
@@ -236,7 +234,6 @@ final case class TestComposition(
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
       eventImports: EventImportService = TestComposition.eventImports(catalogue),
-      leads: LeadService = TestComposition.leads(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     val originals =
@@ -295,8 +292,7 @@ final case class TestComposition(
       eventsLimits = eventsLimits,
       attestations = attestations,
       eventLinks = eventLinks,
-      eventImports = eventImports,
-      leads = leads
+      eventImports = eventImports
     )
 
   def serving(
@@ -335,8 +331,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventImports: EventImportService = TestComposition.eventImports(catalogue),
-      leads: LeadService = TestComposition.leads(catalogue)
+      eventImports: EventImportService = TestComposition.eventImports(catalogue)
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -451,7 +446,6 @@ final case class TestComposition(
       attestations = attestations,
       eventLinks = eventLinks,
       eventImports = eventImports,
-      leads = leads,
       gazetteer = gazetteer,
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
@@ -677,9 +671,6 @@ object TestComposition:
       Composition.catalogueInfos(bundledEvents),
       eventLinks(state)
     )
-
-  def leads(state: AtomicReference[CatalogueState]): LeadService =
-    LeadService.InMemory(state, GeometryCodec(), proximity)
 
   def eventsLimits: EventsControllers.Limits =
     val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")

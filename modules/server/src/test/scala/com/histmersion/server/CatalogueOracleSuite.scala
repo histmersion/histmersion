@@ -5,7 +5,6 @@ import api.catalogue.periods.PeriodsOperations
 import domain.catalogue.evidence.{
   AttestationService,
   EventLinkService,
-  LeadService,
   PostgresAttestationRepository,
   PostgresEventLinkRepository
 }
@@ -480,7 +479,6 @@ final class CatalogueOracleSuite extends FunSuite:
             attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource),
             eventLinks = eventLinks,
             eventImports = eventImports,
-            leads = LeadService(database.transactor, eventRepository, PostgresEventSourceFilter()),
             sourcesOverride = Some(postgresSources)
           )
       val options = composition.options

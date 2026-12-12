@@ -17,8 +17,6 @@ import domain.kernel.problem.Problems
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
-import kernel.boundary.text.Show.shown
-
 final class EvidenceControllers(
     attestations: AttestationService,
     links: EventLinkService,
@@ -33,9 +31,10 @@ final class EvidenceControllers(
       found <- attestations.list(
         citekey = input._1.map(ck => Event.Citekey.lift.carried(ck)),
         targetType = targetType,
-        targetId = input._3.map(ti => Attestation.TargetId.lifted(ti.shown)),
-        limit = AttestationService.Limit.lifted(page(input._4.map(l => l.shown.toInt))),
-        offset = AttestationService.Offset.counted(input._5.map(o => o.shown.toInt).getOrElse(0))
+        targetId = input._3.map(ti => Attestation.TargetId.lift.carried(ti)),
+        limit = page(input._4),
+        offset =
+          input._5.map(o => AttestationService.Offset.lift.carried(o)).getOrElse(AttestationService.Offset.counted(0))
       )
     yield wirePage(found)
 
@@ -121,7 +120,9 @@ final class EvidenceControllers(
   ): Either[Problems, WireEventLinks.ApplyResult] =
     val (id, body) = input
     val request = EventLinkService.Apply(
-      recompute = EventLinkService.Recompute.lifted(body.recompute.exists(_.shown.toBoolean)),
+      recompute = body.recompute.fold(EventLinkService.Recompute.lifted(raw = false))(r =>
+        EventLinkService.Recompute.lift.carried(r)
+      ),
       confirm = body.confirm.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck)),
       reject = body.reject.getOrElse(Vector.empty).map(ck => Event.Citekey.lift.carried(ck))
     )
@@ -144,13 +145,13 @@ final class EvidenceControllers(
       case Some(value) => targetTypeOf(value).map(Some(_))
 
   private def targetTypeOf(raw: WireAttestation.TargetType): Either[Problems, Attestation.TargetType] =
-    Attestation.TargetType.parse(Attestation.TargetType.Raw.lifted(raw.shown)) match
+    Attestation.TargetType.parse(Attestation.TargetType.Raw.lift.carried(raw)) match
       case Some(found) => Right(found)
       case None        =>
         Left(
           NonEmptyVector.one(
             Attestation.Problem.UnknownTarget(
-              Event.Malformed.lifted(raw.shown),
+              Event.Malformed.lift.carried(raw),
               Attestation.TargetType.known.map(r => Event.Malformed.lifted(Attestation.TargetType.Raw.rawOf(r)))
             )
           )
@@ -160,33 +161,33 @@ final class EvidenceControllers(
     Attestation.Add(
       citekey = Event.Citekey.lift.carried(body.citekey),
       targetType = targetType,
-      targetId = Attestation.TargetId.lifted(body.targetId.shown),
-      quote = body.quote.map(v => Attestation.Quote.lifted(v.shown)),
-      prefix = body.prefix.map(v => Attestation.Prefix.lifted(v.shown)),
-      suffix = body.suffix.map(v => Attestation.Suffix.lifted(v.shown)),
-      charStart = body.charStart.map(v => Attestation.CharStart.lifted(v.shown.toInt)),
-      charEnd = body.charEnd.map(v => Attestation.CharEnd.lifted(v.shown.toInt)),
-      chunkOrd = body.chunkOrd.map(v => Attestation.ChunkOrd.lifted(v.shown.toInt)),
-      page = body.page.map(v => Attestation.PageLabel.lifted(v.shown)),
-      canvas = body.canvas.map(v => Attestation.Canvas.lifted(v.shown)),
-      xywh = body.xywh.map(v => Attestation.Xywh.lifted(v.shown)),
-      ctsUrn = body.ctsUrn.map(v => Attestation.CtsUrn.lifted(v.shown)),
-      note = body.note.map(v => Attestation.Note.lifted(v.shown))
+      targetId = Attestation.TargetId.lift.carried(body.targetId),
+      quote = body.quote.map(v => Attestation.Quote.lift.carried(v)),
+      prefix = body.prefix.map(v => Attestation.Prefix.lift.carried(v)),
+      suffix = body.suffix.map(v => Attestation.Suffix.lift.carried(v)),
+      charStart = body.charStart.map(v => Attestation.CharStart.lift.carried(v)),
+      charEnd = body.charEnd.map(v => Attestation.CharEnd.lift.carried(v)),
+      chunkOrd = body.chunkOrd.map(v => Attestation.ChunkOrd.lift.carried(v)),
+      page = body.page.map(v => Attestation.PageLabel.lift.carried(v)),
+      canvas = body.canvas.map(v => Attestation.Canvas.lift.carried(v)),
+      xywh = body.xywh.map(v => Attestation.Xywh.lift.carried(v)),
+      ctsUrn = body.ctsUrn.map(v => Attestation.CtsUrn.lift.carried(v)),
+      note = body.note.map(v => Attestation.Note.lift.carried(v))
     )
 
   private def patchOf(body: PatchBody): Attestation.Patch =
     Attestation.Patch(
-      quote = body.quote.map(v => Attestation.Quote.lifted(v.shown)),
-      prefix = body.prefix.map(v => Attestation.Prefix.lifted(v.shown)),
-      suffix = body.suffix.map(v => Attestation.Suffix.lifted(v.shown)),
-      charStart = body.charStart.map(v => Attestation.CharStart.lifted(v.shown.toInt)),
-      charEnd = body.charEnd.map(v => Attestation.CharEnd.lifted(v.shown.toInt)),
-      chunkOrd = body.chunkOrd.map(v => Attestation.ChunkOrd.lifted(v.shown.toInt)),
-      page = body.page.map(v => Attestation.PageLabel.lifted(v.shown)),
-      canvas = body.canvas.map(v => Attestation.Canvas.lifted(v.shown)),
-      xywh = body.xywh.map(v => Attestation.Xywh.lifted(v.shown)),
-      ctsUrn = body.ctsUrn.map(v => Attestation.CtsUrn.lifted(v.shown)),
-      note = body.note.map(v => Attestation.Note.lifted(v.shown))
+      quote = body.quote.map(v => Attestation.Quote.lift.carried(v)),
+      prefix = body.prefix.map(v => Attestation.Prefix.lift.carried(v)),
+      suffix = body.suffix.map(v => Attestation.Suffix.lift.carried(v)),
+      charStart = body.charStart.map(v => Attestation.CharStart.lift.carried(v)),
+      charEnd = body.charEnd.map(v => Attestation.CharEnd.lift.carried(v)),
+      chunkOrd = body.chunkOrd.map(v => Attestation.ChunkOrd.lift.carried(v)),
+      page = body.page.map(v => Attestation.PageLabel.lift.carried(v)),
+      canvas = body.canvas.map(v => Attestation.Canvas.lift.carried(v)),
+      xywh = body.xywh.map(v => Attestation.Xywh.lift.carried(v)),
+      ctsUrn = body.ctsUrn.map(v => Attestation.CtsUrn.lift.carried(v)),
+      note = body.note.map(v => Attestation.Note.lift.carried(v))
     )
 
   private def wireOf(a: Attestation): WireAttestation =
@@ -225,11 +226,16 @@ final class EvidenceControllers(
       candidates = found.candidates.map(EventsControllers.wireCandidate)
     )
 
-  private def page(asked: Option[Int]): Int =
-    asked
-      .filter(_ > 0)
-      .getOrElse(limits.pageSize.shown.toInt.max(1))
-      .min(limits.maxPage.shown.toInt.max(1))
+  private def page(asked: Option[EvidenceOperations.Limit]): AttestationService.Limit =
+    val size = AttestationService.Limit.lift.carried(limits.pageSize)
+    val cap = AttestationService.Limit.lift.carried(limits.maxPage)
+    val wanted = asked
+      .map(l => AttestationService.Limit.lift.carried(l))
+      .filter(l => AttestationService.Limit.rawOf(l) > 0)
+      .getOrElse(size)
+    AttestationService.Limit.lifted(
+      AttestationService.Limit.rawOf(wanted).max(1).min(AttestationService.Limit.rawOf(cap).max(1))
+    )
 
   private def creator(principal: Principal): Creator = principal match
     case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)

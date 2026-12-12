@@ -53,13 +53,7 @@ import domain.catalogue.events.{
   EventsHandlers,
   EventsJobKinds
 }
-import domain.catalogue.evidence.{
-  AttestationService,
-  EventLinkService,
-  EvidenceControllers,
-  EvidenceHandlers,
-  LeadService
-}
+import domain.catalogue.evidence.{AttestationService, EventLinkService, EvidenceControllers, EvidenceHandlers}
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
@@ -224,7 +218,6 @@ final class Composition(
     val attestations: AttestationService,
     val eventLinks: EventLinkService,
     val eventImports: EventImportService,
-    val leads: LeadService,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
