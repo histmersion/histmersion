@@ -353,6 +353,51 @@ final class ListenerSuite extends FunSuite:
       )
     )
 
+  test("a board is marked seen over HTTP as master's page marks it, the mark only moving forward"):
+    def marked(trustedAs: Roles.Name, marks: Vector[(String, String)]): Vector[(Int, String)] =
+      val composition = TestComposition(reference, Vector(loopback), trustedAs).composition
+      Scope.supervisedWith(composition) {
+        val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+        val binding = summon[Scope].lendingWith(composition)(server.addEndpoints(composition.endpoints.toList).start())
+        val backend = DefaultSyncBackend()
+        try
+          marks.map { (path, sent) =>
+            val segments = path.split('/').toSeq
+            val answer =
+              basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/ui/seen/$segments").body(sent).send(backend)
+            (answer.code.code, answer.body.fold(identity, identity))
+          }
+        finally backend.close()
+      }
+    val found = marked(
+      TestComposition.owner,
+      Vector(
+        "tasks" -> "{}",
+        "tasks" -> """{"at":"2000-01-01T00:00:00.000000Z"}""",
+        "tasks" -> """{"at":"2026-12-06T08:00:00.000000Z"}""",
+        "jobs" -> "{}",
+        "tasks" -> """{"at":"yesterday"}""",
+        "tasks/x" -> "{}"
+      )
+    )
+    assertEquals(found.map(_._1), Vector(200, 200, 200, 400, 400, 404), found.toString)
+    def boards(tasks: String): String =
+      s"""{"boards":[{"key":"goals","seen":null},{"key":"tasks","seen":"$tasks"},""" +
+        """{"key":"approvals","seen":null},{"key":"acquire","seen":null},{"key":"log","seen":null}]}"""
+    assertEquals(found(0)._2, boards("2026-12-05T10:15:30Z"))
+    assertEquals(found(1)._2, boards("2026-12-05T10:15:30Z"))
+    assertEquals(found(2)._2, boards("2026-12-06T08:00:00Z"))
+    assert(
+      found(3)._2.startsWith(
+        """{"outcome":"Usage","problems":[{"group":"seen","case":"UnknownBoard",""" +
+          """"text":"unknown board 'jobs' — one of: goals, tasks, approvals, acquire, log""""
+      ),
+      found(3)._2
+    )
+    assert(found(4)._2.startsWith("""{"outcome":"Usage","problems":[{"group":"""), found(4)._2)
+    val refused = marked(TestComposition.reader, Vector("tasks" -> "{}"))
+    assertEquals(refused.map(_._1), Vector(403), refused.toString)
+
   test("a request from a network the settings do not let in is refused with the outcome and its problem"):
     val found = answers(Vector("version"), trusted = Vector.empty)
     assertEquals(found.map(_._1), Vector(403))

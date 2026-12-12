@@ -14,7 +14,7 @@ import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
-import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
+import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -58,6 +58,7 @@ final class ServerAnswers extends Answers:
     case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)
     case note: Note.Problem                  => ServerAnswers.note(note)
     case mark: ReadMark.Problem              => ServerAnswers.reading(mark)
+    case board: Seen.Problem                 => ServerAnswers.seen(board)
     case period: Period.Problem              => ServerAnswers.period(period)
     case problem: HistoricalPeriod.Problem   => ServerAnswers.cataloguePeriod(problem)
     case place: Place.Problem                => ServerAnswers.cataloguePlace(place)
@@ -582,6 +583,16 @@ object ServerAnswers:
         WireProblem.Group("reading"),
         WireProblem.Case("Unreadable"),
         WireProblem.Text("only sources and articles are marked read")
+      )
+
+  private def seen(problem: Seen.Problem): WireProblem = problem match
+    case Seen.Problem.UnknownBoard(asked) =>
+      entry(
+        WireProblem.Group("seen"),
+        WireProblem.Case("UnknownBoard"),
+        ServerAnswers.text(
+          s"unknown board '${asked.shown}' — one of: ${Seen.Window.values.map(_.board.shown).mkString(", ")}"
+        )
       )
 
   private def period(problem: Period.Problem): WireProblem = problem match

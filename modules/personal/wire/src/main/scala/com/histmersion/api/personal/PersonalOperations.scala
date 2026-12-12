@@ -57,6 +57,9 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
   case object Unread
       extends PersonalOperations[(Option[Target.Kind], Option[ReadMark.Limit], Option[UnreadPage.Offset]), UnreadPage]
       with Requires[Permission.PersonalRead]
+  case object MarkSeen
+      extends PersonalOperations[(Seen.Board, Seen.Mark), Seen.Counters]
+      with Requires[Permission.PersonalWrite]
 
   override def words[I, O](declared: PersonalOperations[I, O]): Vector[Command.Word] = declared match
     case Bookmarks                                => Vector(Command.Word("bookmarks"), Command.Word("list"))
@@ -69,6 +72,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     case EditNote                                 => Vector(Command.Word("notes"), Command.Word("edit"))
     case RemoveNote                               => Vector(Command.Word("notes"), Command.Word("rm"))
     case Reading | MarkRead | MarkOpened | Unread => Command.Word.of(operation(declared).id)
+    case MarkSeen                                 => Command.Word.of(operation(declared).id)
 
   override def guidance[I, O](declared: PersonalOperations[I, O]): Option[Operation.Guidance] = declared match
     case Bookmarks =>
@@ -102,6 +106,7 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
       )
     case AddBookmark | EditBookmark | RemoveBookmark | AddNote | EditNote | RemoveNote => None
     case Reading | MarkRead | MarkOpened | Unread                                      => None
+    case MarkSeen                                                                      => None
 
   def operations: Vector[Catalogue.Declared[PersonalOperations, ?, ?]] =
     val bookmarks: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Bookmarks)
@@ -117,8 +122,9 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     val markRead: Catalogue.Declared[PersonalOperations, ?, ?] = declare(MarkRead)
     val markOpened: Catalogue.Declared[PersonalOperations, ?, ?] = declare(MarkOpened)
     val unread: Catalogue.Declared[PersonalOperations, ?, ?] = declare(Unread)
+    val markSeen: Catalogue.Declared[PersonalOperations, ?, ?] = declare(MarkSeen)
     Vector(bookmarks, addBookmark, editBookmark, removeBookmark, notes, showNote, addNote, editNote, removeNote) ++
-      Vector(reading, markRead, markOpened, unread)
+      Vector(reading, markRead, markOpened, unread, markSeen)
 
   private given kinds: Codec[String, Target.Kind, CodecFormat.TextPlain] =
     Operation.word(Target.Kind.values.toSeq)
@@ -156,6 +162,14 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
     Surfaces.Only(
       NonEmptyVector.of(Surface.Rest, Surface.Cli),
       Rationale("what a person has read guides their own pages and commands; master offered no agent a reading tool")
+    )
+
+  private def forThePage: Surfaces =
+    Surfaces.Only(
+      NonEmptyVector.one(Surface.Rest),
+      Rationale(
+        "the web page marks a board's window read when the person opens it; master offered it to no agent and no command"
+      )
     )
 
   def operation[I, O](declared: PersonalOperations[I, O]): Operation[I, O] = declared match
@@ -309,5 +323,18 @@ object PersonalOperations extends Catalogue[PersonalOperations], Rendered[Person
             )
             .at("api", "reading", "unread"),
           Output.body(Operation.json[UnreadPage])
+        )
+      )
+    case MarkSeen =>
+      Operation(
+        id = Operation.Id("mark_seen"),
+        summary = Operation.Summary("mark a board's window read at a time, now if none; a mark only moves forward"),
+        surfaces = forThePage,
+        exchange = Exchange.post(
+          Input.pair(
+            Input.capture(path[Seen.Board]("board")).at("api", "ui", "seen"),
+            Input.body(Operation.json[Seen.Mark])
+          ),
+          Output.body(Operation.json[Seen.Counters])
         )
       )

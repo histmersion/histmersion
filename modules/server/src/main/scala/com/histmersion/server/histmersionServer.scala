@@ -58,7 +58,9 @@ import domain.personal.{
   PostgresBookmarkRepository,
   PostgresNoteRepository,
   PostgresReadMarkRepository,
-  ReadingService
+  PostgresSeenRepository,
+  ReadingService,
+  SeenService
 }
 import domain.research.articles.{ArticleService, PostgresArticleRepository}
 import kernel.boundary.config.NewtypeConfig.given
@@ -550,6 +552,11 @@ import scala.jdk.CollectionConverters.*
                                   referables = owners.referables,
                                   readables = owners.readables
                                 )
+                              ),
+                              seen = SeenService(
+                                transactor = opened.transactor,
+                                repository = PostgresSeenRepository(),
+                                clock = clock
                               ),
                               periods =
                                 PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),

@@ -36,6 +36,18 @@ final class PersonalExchangeSuite extends FunSuite:
     assertEquals(Asked(Vector("invalid"), Vector.empty, written.body).input(operation), None)
     assertEquals(Asked(Vector(written.segments.last), Vector.empty, Some("{}")).input(operation), None)
 
+  test("a seen mark is posted to its board's path, with no time or one, as master's page sends it"):
+    val operation = PersonalOperations.operation(PersonalOperations.MarkSeen)
+    val at = readFromString[Seen.At]("\"2026-12-04T09:30:00Z\"")
+    val written = operation.exchange.input.write((Seen.Board("tasks"), Seen.Mark(at = Some(at))))
+    assertEquals(written.segments, Vector("api", "ui", "seen", "tasks"))
+    assertEquals(written.body, Some("""{"at":"2026-12-04T09:30:00Z"}"""))
+    assertEquals(
+      Asked(Vector("tasks"), Vector.empty, Some("{}")).input(operation),
+      Some((Seen.Board("tasks"), Seen.Mark(at = None)))
+    )
+    assertEquals(Asked(Vector("tasks"), Vector.empty, Some("""{"at":"yesterday"}""")).input(operation), None)
+
   test("a personal list decodes as its declared vector and rejects another JSON shape"):
     val operation = PersonalOperations.operation(PersonalOperations.Notes)
     assertEquals(Answer.of(operation, 200, "[]"), Answer.Answered(Vector.empty))

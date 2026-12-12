@@ -58,7 +58,15 @@ import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
-import domain.personal.{BookmarkService, MarksControllers, MarksHandlers, Note, NoteService, ReadingService}
+import domain.personal.{
+  BookmarkService,
+  MarksControllers,
+  MarksHandlers,
+  Note,
+  NoteService,
+  ReadingService,
+  SeenService
+}
 import domain.research.articles.{
   ArticlesControllers,
   ArticleService,
@@ -134,6 +142,7 @@ final class Composition(
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
+    val seen: SeenService,
     val periods: PeriodService,
     val periodsSources: PeriodsSources,
     val periodsBounds: PeriodoDataset.Bounds,

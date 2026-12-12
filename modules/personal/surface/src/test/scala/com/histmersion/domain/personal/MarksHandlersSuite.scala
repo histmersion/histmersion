@@ -1,5 +1,6 @@
 package com.histmersion.domain.personal
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import com.histmersion.api.kernel.operation.Requires
 import com.histmersion.api.kernel.time.Year as WireYear
 import com.histmersion.api.personal.{
@@ -8,6 +9,7 @@ import com.histmersion.api.personal.{
   PersonalOperations,
   ReadMark as WireReadMark,
   ReadOpened as WireReadOpened,
+  Seen as WireSeen,
   Target as WireTarget,
   UnreadPage as WireUnreadPage
 }
@@ -15,6 +17,7 @@ import com.histmersion.domain.kernel.entity.Id
 import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.principal.{Principal, User}
 import com.histmersion.domain.kernel.problem.{Outcome, Problems}
+import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import com.histmersion.operations.grant.{Authorizer, Grant}
 import com.histmersion.util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
@@ -82,6 +85,7 @@ final class MarksHandlersSuite extends FunSuite:
             readables = Readables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
           )
         ),
+        seen = SeenService.InMemory(state = AtomicReference(Map.empty[Seen.Board, Personal.Time]), clock = clock),
         listLimit = Live.fixed(limit),
         noteLength = Live.fixed(Note.Length(40))
       ),
@@ -340,6 +344,56 @@ final class MarksHandlersSuite extends FunSuite:
       WireReadOpened(kind = WireTarget.Kind.Source, id = WireTarget.Key("beckman2003"), title = None)
     )
     refusedFor(PersonalOperations.Unread, (None, None, None))
+
+  private def at(text: String): WireSeen.At = readFromString[WireSeen.At](s"\"$text\"")
+
+  test("a board marked seen answers every board, its mark moving only forward, master's replayed steps"):
+    val marks = handlers(everyone, Paging.Size(200))
+    def marked(mark: WireSeen.Mark): Either[Problems, Vector[WireSeen.Counter]] =
+      marks.answer(PersonalOperations.MarkSeen, (WireSeen.Board("tasks"), mark), person).map(_.boards)
+    val now = marked(WireSeen.Mark(at = None))
+    assertEquals(
+      now,
+      Right(
+        Vector(
+          WireSeen.Counter(key = WireSeen.Board("goals"), seen = None),
+          WireSeen.Counter(key = WireSeen.Board("tasks"), seen = Some(at("2026-12-05T10:15:30Z"))),
+          WireSeen.Counter(key = WireSeen.Board("approvals"), seen = None),
+          WireSeen.Counter(key = WireSeen.Board("acquire"), seen = None),
+          WireSeen.Counter(key = WireSeen.Board("log"), seen = None)
+        )
+      )
+    )
+    val older = marked(WireSeen.Mark(at = Some(at("2000-01-01T00:00:00Z"))))
+    assertEquals(
+      older.map(_.find(_.key == WireSeen.Board("tasks")).flatMap(_.seen)),
+      Right(Some(at("2026-12-05T10:15:30Z")))
+    )
+    val later = marked(WireSeen.Mark(at = Some(at("2026-12-06T08:00:00Z"))))
+    assertEquals(
+      later.map(_.find(_.key == WireSeen.Board("tasks")).flatMap(_.seen)),
+      Right(Some(at("2026-12-06T08:00:00Z")))
+    )
+
+  test("a board the page does not have is refused, and nothing is marked"):
+    val marks = handlers(everyone, Paging.Size(200))
+    val jobs = marks.answer(PersonalOperations.MarkSeen, (WireSeen.Board("jobs"), WireSeen.Mark(at = None)), person)
+    assertEquals(jobs.left.map(_.toVector), Left(Vector(Seen.Problem.UnknownBoard(Seen.Board("jobs")))))
+    assertEquals(jobs.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.Usage)))
+    val goals = marks.answer(PersonalOperations.MarkSeen, (WireSeen.Board("goals"), WireSeen.Mark(at = None)), person)
+    assertEquals(goals.map(_.boards.flatMap(_.seen).size), Right(1))
+
+  test("marking a board seen needs personal.write, and an anonymous request marks nothing"):
+    val refused =
+      handlers(readers, Paging.Size(200))
+        .answer(PersonalOperations.MarkSeen, (WireSeen.Board("tasks"), WireSeen.Mark(at = None)), person)
+    assertEquals(
+      refused.left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(person, Grant.PersonalWrite.name)))
+    )
+    val anonymous = handlers(everyone, Paging.Size(200))
+      .answer(PersonalOperations.MarkSeen, (WireSeen.Board("tasks"), WireSeen.Mark(at = None)), Principal.Anonymous)
+    assertEquals(anonymous.left.map(_.toVector), Left(Vector(Personal.Problem.Anonymous)))
 
   test("only sources and articles are read; a period is no item"):
     val marks = handlers(everyone, Paging.Size(200))

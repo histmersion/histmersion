@@ -80,3 +80,14 @@ final class PersonalMarkdownSuite extends FunSuite:
       PersonalOperations.markdown(PersonalOperations.Unread, (None, None, None), beyond).shown,
       "_Nothing unread here; 12 in all._"
     )
+
+  test("the boards' marks list every board, with the minute it was seen or not yet"):
+    val counters = readFromString[Seen.Counters](
+      """{"boards":[{"key":"goals","seen":null},{"key":"tasks","seen":"2026-12-04T09:30:00Z"}]}"""
+    )
+    assertEquals(
+      PersonalOperations
+        .markdown(PersonalOperations.MarkSeen, (Seen.Board("tasks"), Seen.Mark(at = None)), counters)
+        .shown,
+      "**Seen**\n\n- goals: not yet\n- tasks: seen 2026-12-04 09:30"
+    )

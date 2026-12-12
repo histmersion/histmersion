@@ -18,6 +18,12 @@ object PersonalMarkdown:
     case PersonalOperations.MarkRead       => Markdown.lines(Vector(readLine(answer)))
     case PersonalOperations.MarkOpened     => Markdown.lines(Vector(readLine(answer)))
     case PersonalOperations.Unread         => Markdown.lines(unread(answer))
+    case PersonalOperations.MarkSeen       => Markdown.lines(seen(answer))
+
+  private def seen(counters: Seen.Counters): Vector[String] =
+    Vector("**Seen**", "") ++ counters.boards.map(counter =>
+      s"- ${counter.key.shown}: ${counter.seen.fold("not yet")(at => s"seen ${minute(at.shown)}")}"
+    )
 
   private def reading(found: Vector[ReadMark]): Vector[String] =
     if found.isEmpty then Vector("_Nothing marked._") else found.map(found => s"- ${readLine(found)}")

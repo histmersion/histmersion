@@ -39,3 +39,5 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.markOpened(input)).flatten
       case PersonalOperations.Unread =>
         authorizer.lend(Grant.PersonalRead, principal)(controllers.unread(input._1, input._2, input._3)).flatten
+      case PersonalOperations.MarkSeen =>
+        authorizer.lend(Grant.PersonalWrite, principal)(controllers.markSeen(input._1, input._2)).flatten
