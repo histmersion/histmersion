@@ -39,6 +39,7 @@ trait SourceService:
   ): Either[Problems, Source]
   def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done]
   def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
+  def licensed(citekey: Citekey, licence: Source.Licence)(using Granted.LibraryWrite): Either[Problems, Source.Licensed]
   def edges(citekey: Citekey): Either[Problems, Edge.Wired]
   def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count]
   def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body]
@@ -242,6 +243,19 @@ object SourceService:
           )
           _ <- rewired(written, patched.outgoing, creator)
         yield written
+      )
+
+    def licensed(citekey: Citekey, licence: Source.Licence)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Source.Licensed] =
+      val at = Source.Time.of(site.clock)
+      transactor.write(
+        found(citekey).flatMap(current =>
+          Source.Licensed.of(current, licence) match
+            case kept @ Source.Licensed.Kept(_)         => Right(kept)
+            case recorded @ Source.Licensed.Recorded(_) =>
+              repository.license(current.citekey, licence, at, current.updated).map(_ => recorded)
+        )
       )
 
     def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
@@ -548,6 +562,19 @@ object SourceService:
           val scanned = rescanned(stored(written), put.body)
           rewired(refound(scanned, Finding.Replaced.all(written.citekey, put.findings), creator), outgoing, creator)
         }
+
+    def licensed(citekey: Citekey, licence: Source.Licence)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Source.Licensed] =
+      found(state.get(), citekey).map(current =>
+        Source.Licensed.of(current, licence) match
+          case kept @ Source.Licensed.Kept(_)         => kept
+          case recorded @ Source.Licensed.Recorded(_) =>
+            val _ = stored(
+              current.modify(_.licence).setTo(Some(licence)).modify(_.updated).setTo(Source.Time.of(site.clock))
+            )
+            recorded
+      )
 
     def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
       val library = state.get()

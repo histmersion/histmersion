@@ -221,6 +221,14 @@ final class PostgresSourceRepository extends Source.Repository:
              WHERE citekey = ${source.citekey} AND updated_at = $stored""".update.written
     ).left.map(_ => NonEmptyVector.one(Patch.Problem.Stale(source.citekey, stored)))
 
+  def license(citekey: Citekey, licence: Source.Licence, at: Source.Time, stored: Source.Time)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val changed =
+      sql"""UPDATE sources SET license = $licence, updated_at = $at
+             WHERE citekey = $citekey AND updated_at = $stored""".update.written
+    if changed == 1 then Right(()) else Left(NonEmptyVector.one(Patch.Problem.Stale(citekey, stored)))
+
   def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit] =
     val scanned = sql"UPDATE sources SET ocr_markdown = $scan WHERE citekey = $citekey".update.written
     val _ = sql"DELETE FROM source_chunks WHERE citekey = $citekey".update.written

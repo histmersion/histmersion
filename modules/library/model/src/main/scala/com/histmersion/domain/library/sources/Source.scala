@@ -102,7 +102,8 @@ object Source:
   object Sha256 extends Newtype[String, Pure]
 
   type Licence = Licence.T
-  object Licence extends Newtype[String, Pure]
+  object Licence extends Newtype[String, Pure]:
+    def named(licence: Licence): Option[Licence] = Some(unwrap(licence).trim).filter(_.nonEmpty).map(carry)
 
   type Added = Added.T
   object Added extends Newtype[LocalDate, Pure]:
@@ -143,6 +144,14 @@ object Source:
               case _           => None
           }
         }
+
+  enum Licensed derives CanEqual:
+    case Recorded(licence: Licence)
+    case Kept(licence: Licence)
+
+  object Licensed:
+    def of(source: Source, offered: Licence): Licensed =
+      source.licence.flatMap(Licence.named).fold(Recorded(offered))(Kept(_))
 
   final case class Read(citekeys: Set[Citekey], uids: Set[Id[Record]])
 
@@ -228,6 +237,7 @@ object Source:
     def resolve(moved: Vector[Edge.Moved], at: Time)(using WriteTx): Either[Problems, Unit]
     def insert(source: Source)(using WriteTx): Either[Problems, Source]
     def rewrite(source: Source, stored: Time)(using WriteTx): Either[Problems, Source]
+    def license(citekey: Citekey, licence: Licence, at: Time, stored: Time)(using WriteTx): Either[Problems, Unit]
     def rescan(citekey: Citekey, scan: Option[Body.Text], body: Body)(using WriteTx): Either[Problems, Unit]
     def findings(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Finding]]
     def refind(citekey: Citekey, findings: Vector[Finding])(using WriteTx): Either[Problems, Unit]

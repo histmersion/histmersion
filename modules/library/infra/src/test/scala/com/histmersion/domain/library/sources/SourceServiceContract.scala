@@ -184,6 +184,25 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.get(Samples.bare.citekey), Right(Samples.bare))
     }
 
+  test("a licence is recorded on a source without one; one already named is kept, by a former citekey too"):
+    withService(library) { sources =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      assertEquals(
+        sources.licensed(Samples.bare.citekey, Source.Licence("CC BY 4.0")),
+        Right(Source.Licensed.Recorded(Source.Licence("CC BY 4.0")))
+      )
+      assertEquals(sources.get(Samples.bare.citekey).map(_.licence), Right(Some(Source.Licence("CC BY 4.0"))))
+      assertEquals(
+        sources.licensed(Citekey("zqalpha1989_walls"), Source.Licence("CC0")),
+        Right(Source.Licensed.Kept(Source.Licence("CC-BY-4.0")))
+      )
+      assertEquals(sources.get(Samples.tell.citekey), Right(Samples.tell))
+      assertEquals(
+        sources.licensed(Citekey("zqnobody1900_y"), Source.Licence("CC0")).left.map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(Citekey("zqnobody1900_y"))))
+      )
+    }
+
   test("a former citekey reads the source under its current one"):
     withService(library) { sources =>
       assertEquals(sources.get(Citekey("zqalpha1989_walls")).map(_.citekey), Right(Samples.tell.citekey))

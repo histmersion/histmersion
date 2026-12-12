@@ -289,13 +289,13 @@ object Discovery:
   private def held(source: Source): Option[Work.Doi] =
     source.doi.flatMap(_.present).flatMap(doi => Work.Doi.parsed(Work.Written.lift.carried(doi)))
 
-  private def statusPatch(status: Source.Status): Patch =
+  private[acquisition] def statusPatch(status: Source.Status): Patch =
     blank.modify(_.metadata).setTo(Patch.Metadata.unchanged.modify(_.status).setTo(Some(status)))
 
   private def edgePatch(inputs: Vector[Edge.Input]): Patch =
     blank.modify(_.edges).setTo(Some(Patch.Edges(add = inputs, remove = Vector.empty)))
 
-  private def blank: Patch = Patch(
+  private[acquisition] def blank: Patch = Patch(
     metadata = Patch.Metadata.unchanged,
     summary = None,
     body = None,

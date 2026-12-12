@@ -10,6 +10,8 @@ final case class Upload(name: Upload.Name, bytes: Upload.Bytes)
 object Upload:
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
+    def paper(extension: Extension): Name = carry(s"paper.${Extension.text(extension)}")
+
     extension (name: Name)
       def extension: Extension =
         val safe = unwrap(name).replace('\\', '/').split('/').lastOption.getOrElse("upload.bin")
@@ -23,9 +25,12 @@ object Upload:
   type Extension = Extension.T
   object Extension extends Newtype[String, Pure]:
     private[ingest] def of(text: String): Extension = carry(text)
+    private[ingest] def text(extension: Extension): String = unwrap(extension)
 
   type Bytes = Bytes.T
   object Bytes extends Newtype[ArraySeq[Byte], Pure]:
+    def copied(bytes: IArray[Byte]): Bytes = carry(ArraySeq.from(bytes))
+
     extension (bytes: Bytes) def size: Size = Size.of(unwrap(bytes).length.toLong)
 
   type Size = Size.T
