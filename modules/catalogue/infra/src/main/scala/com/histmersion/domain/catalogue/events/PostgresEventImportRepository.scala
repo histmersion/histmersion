@@ -14,8 +14,7 @@ import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.sql
 
-final class PostgresEventImportRepository(events: PostgresEventRepository)
-    extends EventImportService.Repository:
+final class PostgresEventImportRepository(events: PostgresEventRepository) extends EventImportService.Repository:
   def storedRecords(
       provider: Option[Event.CatalogueInfo.Id]
   )(using ReadTx): Either[Problems, Vector[(Event.Id, Event.CatalogueRecord)]] =
@@ -23,7 +22,7 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
     sql"SELECT c.event_id, c.record::text FROM event_catalogue c$where ORDER BY c.event_id, c.provider, c.provider_id"
       .query[(Event.Id, String)]
       .rows
-      .map(_.flatMap { (id, raw) => CatalogueRecordJson.read(raw).map(id -> _) })
+      .map(_.flatMap((id, raw) => CatalogueRecordJson.read(raw).map(id -> _)))
 
   def partsDone(provider: Event.CatalogueInfo.Id)(using
       ReadTx
@@ -44,7 +43,9 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
   ): Either[Problems, Unit] =
     val span = EventImportService.spanOf(record)
     val geom =
-      record.lat.flatMap(lat => record.lon.map(lon => s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(lon)},${Place.Lat.rawOf(lat)}]}"""))
+      record.lat.flatMap(lat =>
+        record.lon.map(lon => s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(lon)},${Place.Lat.rawOf(lat)}]}""")
+      )
     val names = (Event.Names.lifted(Event.Label.rawOf(record.label)) +: record.names).distinct
     val provider = Event.CatalogueRecord.Provider.rawOf(record.provider)
     val providerId = Event.CatalogueRecord.ProviderId.rawOf(record.providerId)
@@ -84,42 +85,12 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
               historicity = EXCLUDED.historicity, record = EXCLUDED.record, retrieved_at = now()""".update.written
     Right(())
 
-  def applyCorrectionValue(
-      eventId: Event.Id,
-      field: Event.Correction.Field,
-      value: Event.Correction.Value
-  )(using WriteTx): Either[Problems, Unit] =
-    val raw = Event.Correction.Value.rawOf(value)
-    val update = Event.Correction.Field.rawOf(field) match
-      case "label"        => sql"UPDATE events SET label = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "kind"         => sql"UPDATE events SET kind = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "description"  => sql"UPDATE events SET description = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "citekey"      => sql"UPDATE events SET citekey = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "historicity"  => sql"UPDATE events SET historicity = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "placeId"      => sql"UPDATE events SET place_id = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "parentId"     => sql"UPDATE events SET parent_id = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "scale"        => sql"UPDATE events SET scale = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "wikidata"     => sql"UPDATE events SET wikidata = $raw::jsonb #>> '{}' WHERE id = $eventId"
-      case "timeSpan"     =>
-        import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-        import hearth.kindlings.jsoniterjson.{Json, JsonObject}
-        import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-        import scala.util.Try
-        val ts = Try(readFromString[Json](raw)(using jsonValueCodec)).toOption
-          .flatMap(_.asObject)
-          .getOrElse(JsonObject.empty)
-        def year(f: String): Option[Year] =
-          ts(f).flatMap(_.asNumber).map(_.toString.toLongOption).flatten.flatMap(l => Year.lift.parsed(Event.RawYear.lifted(l)).toOption)
-        sql"""UPDATE events SET not_before = ${year("notBefore")}, begin_by = ${year("beginBy")},
-              end_from = ${year("endFrom")}, not_after = ${year("notAfter")} WHERE id = $eventId"""
-      case _              => sql"SELECT 1 WHERE false"
-    val _ = update.update.written
-    Right(())
-
   def reconcileCorrections(
       eventId: Event.Id,
       upstreamNow: Map[String, String]
-  )(using WriteTx): Either[Problems, Vector[(Event.Correction.Field, Event.Correction.Outcome)]] =
+  )(using
+      WriteTx
+  ): Either[Problems, Vector[(Event.Correction.Field, Event.Correction.Outcome, Event.Correction.Value)]] =
     for
       rows <-
         sql"""SELECT c.id, c.field, c.value::text, c.upstream_value::text
@@ -142,7 +113,7 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
         val _ =
           sql"""UPDATE corrections SET status = $status, upstream_now = $now::jsonb, checked_at = now()
                 WHERE id = $id""".update.written
-        (Event.Correction.Field.lifted(field), outcome)
+        (Event.Correction.Field.lifted(field), outcome, Event.Correction.Value.lifted(value))
       }
     yield outcomes
 
@@ -153,7 +124,9 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
   )(using WriteTx): Either[Problems, Unit] =
     val _ =
       sql"""INSERT INTO event_import_parts (provider, part, records)
-            VALUES (${Event.CatalogueInfo.Id.rawOf(provider)}, ${EventImportService.CataloguePart.Name.rawOf(part)}, ${EventImportService.Count.rawOf(records)})
+            VALUES (${Event.CatalogueInfo.Id.rawOf(provider)}, ${EventImportService.CataloguePart.Name.rawOf(
+          part
+        )}, ${EventImportService.Count.rawOf(records)})
             ON CONFLICT (provider, part) DO NOTHING""".update.written
     Right(())
 
@@ -162,30 +135,87 @@ final class PostgresEventImportRepository(events: PostgresEventRepository)
       sql"DELETE FROM event_import_parts WHERE provider = ${Event.CatalogueInfo.Id.rawOf(provider)}".update.written
     Right(())
 
-  def updateDating(eventId: Event.Id, record: Event.CatalogueRecord)(using
-      WriteTx
-  ): Either[Problems, Boolean] =
-    val span = EventImportService.spanOf(record)
-    val spans =
-      sql"SELECT not_before, begin_by, end_from, not_after FROM events WHERE id = $eventId"
-        .query[(Option[Year], Option[Year], Option[Year], Option[Year])]
-        .rows
-        .map(_.headOption)
-    val datings =
-      sql"SELECT central, plus_minus, dating_method FROM events WHERE id = $eventId"
-        .query[(Option[Event.Central], Option[Event.PlusMinus], Option[Event.DatingMethod])]
-        .rows
-        .map(_.headOption)
-    val changed =
-      (spans.toOption.flatten, datings.toOption.flatten) match
-        case (Some((nb, bb, ef, na)), Some((c, p, m))) =>
-          nb != span.notBefore || bb != span.beginBy || ef != span.endFrom || na != span.notAfter ||
-          c != record.central || p != record.plusMinus || m != record.datingMethod
-        case _ => false
-    if changed then
-      val _ =
-        sql"""UPDATE events SET not_before = ${span.notBefore}, begin_by = ${span.beginBy},
-              end_from = ${span.endFrom}, not_after = ${span.notAfter},
-              central = ${record.central}, plus_minus = ${record.plusMinus},
-              dating_method = ${record.datingMethod} WHERE id = $eventId""".update.written
-    Right(changed)
+  private def spanRow(
+      eventId: Event.Id
+  )(using ReadTx): Either[Problems, Option[(Event.Label, Event.Kind, Event.TimeSpan)]] =
+    sql"SELECT label, kind, not_before, begin_by, end_from, not_after FROM events WHERE id = $eventId"
+      .query[((Event.Label, Event.Kind, Option[Year], Option[Year]), (Option[Year], Option[Year]))]
+      .rows
+      .map(_.headOption.map { case ((label, kind, nb, bb), (ef, na)) =>
+        (label, kind, Event.TimeSpan(notBefore = nb, beginBy = bb, endFrom = ef, notAfter = na))
+      })
+
+  private def detailRow(eventId: Event.Id)(using
+      ReadTx
+  ): Either[
+    Problems,
+    Option[
+      (
+          (Option[Event.Central], Option[Event.PlusMinus], Option[Event.DatingMethod], Event.Historicity),
+          (Option[Event.Description], Option[Event.Wikidata])
+      )
+    ]
+  ] =
+    sql"""SELECT central, plus_minus, dating_method, historicity, description, wikidata FROM events WHERE id = $eventId"""
+      .query[
+        (
+            (Option[Event.Central], Option[Event.PlusMinus], Option[Event.DatingMethod], Event.Historicity),
+            (Option[Event.Description], Option[Event.Wikidata])
+        )
+      ]
+      .rows
+      .map(_.headOption)
+
+  private def namesOf(eventId: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Names]] =
+    sql"SELECT unnest(e.names) FROM events e WHERE e.id = $eventId"
+      .query[String]
+      .rows
+      .map(_.map(Event.Names.lifted(_)))
+
+  def refreshDiff(
+      eventId: Event.Id,
+      record: Event.CatalogueRecord,
+      kept: Map[String, String]
+  )(using ReadTx): Either[Problems, Boolean] =
+    for
+      span <- spanRow(eventId)
+      detail <- detailRow(eventId)
+      names <- namesOf(eventId)
+    yield span.exists { (label, kind, timeSpan) =>
+      val wikidata = detail.flatMap(_._2._2)
+      val refreshed = EventImportService.refreshOf(record, kept, names, wikidata)
+      label != refreshed.label || kind != refreshed.kind || timeSpan != refreshed.timeSpan ||
+      detail.map(_._1._1).flatten != refreshed.central || detail.map(_._1._2).flatten != refreshed.plusMinus ||
+      detail.map(_._1._3).flatten != refreshed.datingMethod || detail.map(_._1._4) != Some(refreshed.historicity) ||
+      detail.map(_._2._1).flatten != refreshed.description || names != refreshed.names ||
+      wikidata != refreshed.wikidata
+    }
+
+  def refreshEvent(
+      eventId: Event.Id,
+      record: Event.CatalogueRecord,
+      kept: Map[String, String]
+  )(using WriteTx): Either[Problems, Boolean] =
+    for
+      changed <- refreshDiff(eventId, record, kept)
+      _ <-
+        if changed then
+          namesOf(eventId).map { names =>
+            val wikidata = detailRow(eventId).toOption.flatten.flatMap(_._2._2)
+            val refreshed = EventImportService.refreshOf(record, kept, names, wikidata)
+            val geom = refreshed.geometry.map(Event.Geometry.rawOf(_))
+            val _ =
+              sql"""UPDATE events SET label = ${refreshed.label}, kind = ${refreshed.kind},
+                    not_before = ${refreshed.timeSpan.notBefore}, begin_by = ${refreshed.timeSpan.beginBy},
+                    end_from = ${refreshed.timeSpan.endFrom}, not_after = ${refreshed.timeSpan.notAfter},
+                    central = ${refreshed.central}, plus_minus = ${refreshed.plusMinus},
+                    dating_method = ${refreshed.datingMethod}, historicity = ${refreshed.historicity},
+                    description = ${refreshed.description},
+                    geom = CASE WHEN $geom::text IS NULL THEN NULL
+                         ELSE ST_SetSRID(ST_GeomFromGeoJSON($geom::text), 4326) END,
+                    names = ${refreshed.names}::text[], wikidata = ${refreshed.wikidata.map(Event.Wikidata.rawOf(_))}
+                    WHERE id = $eventId""".update.written
+            ()
+          }
+        else Right(())
+    yield changed

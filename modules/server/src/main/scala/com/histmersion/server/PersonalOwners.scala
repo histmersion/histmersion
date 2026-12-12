@@ -1,5 +1,6 @@
 package com.histmersion.server
 
+import com.histmersion.domain.catalogue.events.{Event, EventService}
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.domain.library.sources.{Source, SourceService}
 import com.histmersion.domain.research.articles.ArticleService
@@ -12,9 +13,14 @@ object PersonalOwners:
   def of(sources: SourceService, records: RecordService): Either[Problems, PersonalOwners] =
     of(Vector(Source.Referable(sources)), Vector(Source.Readable(sources)), records)
 
-  def of(sources: SourceService, articles: ArticleService, records: RecordService): Either[Problems, PersonalOwners] =
+  def of(
+      sources: SourceService,
+      articles: ArticleService,
+      events: EventService,
+      records: RecordService
+  ): Either[Problems, PersonalOwners] =
     of(
-      Vector(Source.Referable(sources), ArticleReferable(articles)),
+      Vector(Source.Referable(sources), ArticleReferable(articles), Event.Referable(events)),
       Vector(Source.Readable(sources), ArticleReadable(articles)),
       records
     )

@@ -29,7 +29,7 @@ final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
         ReadTx
     ): Either[Problems, Vector[Passage]] = Right(Vector.empty)
 
-  private def service(database: Database): EventLinkService =
+  private def service(database: Database, attester: EventLinkService.Attester): EventLinkService =
     EventLinkService(
       transactor = database.transactor,
       repository = PostgresEventLinkRepository(
@@ -43,7 +43,8 @@ final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
         )
       ),
       sources = passageSource,
-      weights = EvidenceSamples.weights
+      weights = EvidenceSamples.weights,
+      attester = attester
     )
 
   protected def withSeeded[A](use: EventLinkService => A): A =
@@ -52,6 +53,23 @@ final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val inserted = database.transactor.write(Right(EvidenceSamples.seed.map(_.update.written).sum))
         assertEquals(inserted, Right(14))
-        use(service(database))
+        use(service(database, EventLinkService.Attester.none))
+      }
+    }
+
+  protected def withAttesting[A](use: EventLinkService => A): A =
+    TestDatabase.scratch("catalogue_event_links_attesting") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val inserted = database.transactor.write(Right(EvidenceSamples.seed.map(_.update.written).sum))
+        assertEquals(inserted, Right(14))
+        val attester = EventLinkService.Attester.of(
+          AttestationService(
+            transactor = database.transactor,
+            repository = PostgresAttestationRepository(),
+            sources = passageSource
+          )
+        )
+        use(service(database, attester))
       }
     }

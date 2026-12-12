@@ -127,7 +127,7 @@ object CatalogueOracle:
         if step.header.startsWith("periods ") then Verdict.Written(back = "periods, done in #399")
         else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
-        else if step.header.startsWith("event") then Verdict.Written(back = "S9+S10")
+        else if step.header.startsWith("event") then Verdict.Same
         else if step.header.startsWith("attestation") then Verdict.Same
         else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same
         else Verdict.Written(back = "S4")

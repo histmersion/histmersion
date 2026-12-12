@@ -10,6 +10,7 @@ import munit.FunSuite
 
 abstract class EventLinkServiceContract extends FunSuite:
   protected def withSeeded[A](use: EventLinkService => A): A
+  protected def withAttesting[A](use: EventLinkService => A): A
 
   protected val web: Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
 
@@ -151,4 +152,137 @@ abstract class EventLinkServiceContract extends FunSuite:
         stored.map(c => (c.citekey, c.status, Event.Candidate.Score.rawOf(c.score))),
         Vector((ck, Event.Candidate.Status.Confirmed, 0.5))
       )
+    }
+
+  protected def passageOf: Event.Candidate.Passage = Event.Candidate.Passage(
+    name = Event.Candidate.Passage.Name("Eruption"),
+    quote = Event.Candidate.Passage.Quote("eruption"),
+    start = Event.Candidate.Passage.Start(7L),
+    end = Event.Candidate.Passage.End(15L),
+    context = Event.Candidate.Passage.Context("Sample eruption nearby.")
+  )
+
+  test("apply confirms a passage-bearing candidate into an attestation, refuses an already attested one and rejects"):
+    withAttesting { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val ck = Event.Citekey.lifted("zzhill1990_battle")
+      val other = Event.Citekey.lifted("zzvolc2004_ash")
+      val _ = links
+        .save(
+          EvidenceSamples.zzWar.id,
+          Vector(
+            candidate(EvidenceSamples.zzWar.id, ck, 0.9, Event.Candidate.Status.Proposed)
+              .copy(passages = Vector(passageOf)),
+            candidate(EvidenceSamples.zzWar.id, other, 0.5, Event.Candidate.Status.Proposed)
+          )
+        )
+        .getOrElse(fail("save"))
+      val applied = links
+        .apply(
+          EvidenceSamples.zzWar.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(false),
+            confirm = Vector(ck),
+            reject = Vector(other)
+          )
+        )
+        .getOrElse(fail("apply"))
+      assertEquals(
+        applied.attested.map(a =>
+          (
+            Event.Citekey.rawOf(a.citekey),
+            Attestation.TargetId.rawOf(a.targetId),
+            a.quote.map(Attestation.Quote.rawOf)
+          )
+        ),
+        Vector(("zzhill1990_battle", "zz_war", Some("eruption")))
+      )
+      assertEquals(applied.refused, Vector.empty[EventLinkService.Result.Refused])
+      assertEquals(applied.rejected.map(Event.Citekey.rawOf), Vector("zzvolc2004_ash"))
+      assertEquals(
+        applied.links.candidates.map(c => (Event.Citekey.rawOf(c.citekey), c.status)),
+        Vector(("zzhill1990_battle", Event.Candidate.Status.Confirmed))
+      )
+      val again = links
+        .apply(
+          EvidenceSamples.zzWar.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(false),
+            confirm = Vector(ck),
+            reject = Vector.empty
+          )
+        )
+        .getOrElse(fail("apply again"))
+      assertEquals(again.attested, Vector.empty[Attestation])
+      assertEquals(
+        again.refused.map(EventLinkService.Result.Refused.rawOf),
+        Vector("zzhill1990_battle: already attests it")
+      )
+      val noPassage = links
+        .apply(
+          EvidenceSamples.zzWar.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(false),
+            confirm = Vector(other),
+            reject = Vector.empty
+          )
+        )
+        .getOrElse(fail("apply no passage"))
+      assertEquals(
+        noPassage.refused.map(EventLinkService.Result.Refused.rawOf),
+        Vector("zzvolc2004_ash: no passage names it")
+      )
+      val seeded = links
+        .apply(
+          EvidenceSamples.zzBattle.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(false),
+            confirm = Vector(other),
+            reject = Vector.empty
+          )
+        )
+        .getOrElse(fail("apply seeded"))
+      assertEquals(
+        seeded.refused.map(EventLinkService.Result.Refused.rawOf),
+        Vector("zzvolc2004_ash: already attests it")
+      )
+      val own = links
+        .apply(
+          EvidenceSamples.zzBattle.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(false),
+            confirm = Vector(ck),
+            reject = Vector.empty
+          )
+        )
+        .getOrElse(fail("apply own"))
+      assertEquals(
+        own.refused.map(EventLinkService.Result.Refused.rawOf),
+        Vector("zzhill1990_battle: already attests it")
+      )
+    }
+
+  test("apply with recompute recomputes the candidates first"):
+    withAttesting { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val applied = links
+        .apply(
+          EvidenceSamples.zzBattle.id,
+          EventLinkService.Apply(
+            recompute = EventLinkService.Recompute.lifted(true),
+            confirm = Vector.empty,
+            reject = Vector.empty
+          )
+        )
+        .getOrElse(fail("apply"))
+      assertEquals(
+        applied.links.candidates.map(c => Event.Citekey.rawOf(c.citekey)),
+        Vector("zzvolc2004_ash")
+      )
+      assertEquals(applied.attested, Vector.empty[Attestation])
+      assertEquals(applied.refused, Vector.empty[EventLinkService.Result.Refused])
     }

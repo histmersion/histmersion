@@ -20,9 +20,14 @@ object CatalogueRecordJson:
       def str(field: String): Option[String] = obj(field).flatMap(_.asString)
       def num(field: String): Option[Long] = obj(field).flatMap(_.asNumber).map(_.toString.toLongOption).flatten
       def dbl(field: String): Option[Double] = obj(field).flatMap(_.asNumber).flatMap(_.toDouble)
-      def strArray(field: String): Vector[String] = obj(field).flatMap(_.asArray).toVector.flatMap(_.flatMap(_.asString))
+      def strArray(field: String): Vector[String] =
+        obj(field).flatMap(_.asArray).toVector.flatMap(_.flatMap(_.asString))
       def spanYear(field: String, span: hearth.kindlings.jsoniterjson.JsonObject): Option[Year] =
-        span(field).flatMap(_.asNumber).map(_.toString.toLongOption).flatten.flatMap(l => Year.lift.parsed(Event.RawYear.lifted(l)).toOption)
+        span(field)
+          .flatMap(_.asNumber)
+          .map(_.toString.toLongOption)
+          .flatten
+          .flatMap(l => Year.lift.parsed(Event.RawYear.lifted(l)).toOption)
       val span = obj("timeSpan").flatMap(_.asObject).getOrElse(hearth.kindlings.jsoniterjson.JsonObject.empty)
       Event.CatalogueRecord(
         provider = Event.CatalogueRecord.Provider.lifted(str("provider").getOrElse("")),

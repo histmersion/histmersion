@@ -247,10 +247,6 @@ object OpenApiContractSuite:
       )
   def basemap: Vector[String] = Vector(
     "schema InitPlan: only next has required = [\"gazetteer\",\"periodPresets\",\"fetch\",\"check\"]",
-    "schema JobDetail.properties.eventImport: only master has anyOf = [{\"$ref\":\"#/components/schemas/EventImportReport\"},{\"type\":\"null\"}]",
-    "schema JobDetail.properties.eventImport: only next has type = [\"string\",\"null\"]",
-    "schema JobDetail.properties.eventRederive: only master has anyOf = [{\"$ref\":\"#/components/schemas/EventRederiveReport\"},{\"type\":\"null\"}]",
-    "schema JobDetail.properties.eventRederive: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties.vacuum: only master has anyOf = [{\"$ref\":\"#/components/schemas/VacuumPlan\"},{\"type\":\"null\"}]",
     "schema JobDetail.properties.vacuum: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties: only next has basemap = {\"type\":[\"string\",\"null\"]}",

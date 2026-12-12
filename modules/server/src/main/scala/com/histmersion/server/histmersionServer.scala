@@ -23,7 +23,13 @@ import domain.catalogue.evidence.{
   PostgresAttestationRepository,
   PostgresEventLinkRepository
 }
-import domain.catalogue.events.{EventService, PostgresEventRepository}
+import domain.catalogue.events.{
+  EventImportService,
+  EventService,
+  GeometryCodec,
+  PostgresEventImportRepository,
+  PostgresEventRepository
+}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -72,6 +78,7 @@ import domain.library.query.QueryService
 import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
 import domain.library.sources.{
   PostgresAttestationSourceReferrer,
+  PostgresEventSourceReferrer,
   PostgresPassageSource,
   PostgresSourceRepository,
   Source,
@@ -276,7 +283,11 @@ import scala.jdk.CollectionConverters.*
             origin = origin
           ),
           referrers = Source.Referrer.Registry(
-            Vector(PostgresAttestationSourceReferrer(), ResearchReferrer(PostgresArticleRepository(), clock))
+            Vector(
+              PostgresAttestationSourceReferrer(),
+              ResearchReferrer(PostgresArticleRepository(), clock),
+              PostgresEventSourceReferrer()
+            )
           )
         )
         opened
@@ -288,7 +299,25 @@ import scala.jdk.CollectionConverters.*
             val articles = ArticleService(opened.transactor, PostgresArticleRepository())
             val sources = sourcesOf(origin.id, articles)
             PersonalOwners
-              .of(sources, articles, RecordService(opened.transactor, PostgresRecordRepository()))
+              .of(
+                sources,
+                articles,
+                EventService(
+                  opened.transactor,
+                  PostgresEventRepository(
+                    catalogues = Vector.empty,
+                    linksKm = EventService.Tolerance.Km(0.0),
+                    linksYears = EventService.Tolerance.Years(0L),
+                    nearFindingsLimit = EventService.Limit(0),
+                    leadsKm = EventService.Tolerance.Km(0.0),
+                    leadsYears = EventService.Tolerance.Years(0L)
+                  ),
+                  PostgresEventSourceFilter(),
+                  Vector.empty,
+                  GeometryCodec()
+                ),
+                RecordService(opened.transactor, PostgresRecordRepository())
+              )
               .map(owners => (schema, origin, owners, sources, articles))
           ) match
           case Left(problems) =>
@@ -588,6 +617,12 @@ import scala.jdk.CollectionConverters.*
                               leadsKm = EventService.Tolerance.Km.lift.carried(eventsSettings.leads.km),
                               leadsYears = EventService.Tolerance.Years.lift.carried(eventsSettings.leads.years)
                             )
+                            val eventLinksService = EventLinkService(
+                              opened.transactor,
+                              PostgresEventLinkRepository(evidenceEvents),
+                              passageSource,
+                              linkWeights
+                            )
                             val composition = Composition(
                               openWork = domain.automation.subjects.OpenWorkService(
                                 opened.transactor,
@@ -743,11 +778,14 @@ import scala.jdk.CollectionConverters.*
                               eventsLimits = eventComponents.current.limits,
                               attestations =
                                 AttestationService(opened.transactor, PostgresAttestationRepository(), passageSource),
-                              eventLinks = EventLinkService(
+                              eventLinks = eventLinksService,
+                              eventImports = EventImportService(
                                 opened.transactor,
-                                PostgresEventLinkRepository(evidenceEvents),
-                                passageSource,
-                                linkWeights
+                                PostgresEventImportRepository(evidenceEvents),
+                                EventImportService.CatalogueReader.none,
+                                Composition.catalogueInfos(eventsSettings),
+                                eventLinksService,
+                                PostgresEventSourceFilter()
                               ),
                               leads = LeadService(opened.transactor, evidenceEvents, PostgresEventSourceFilter()),
                               liveEvents = Some(eventComponents),
@@ -853,10 +891,13 @@ import scala.jdk.CollectionConverters.*
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(
                                       composition.authorizer
-                                        .lend(Grant.CatalogueWrite, Principal.Local) {
-                                          composition.runner.drain()
-                                          composition.refinement.drain()
-                                        }
+                                        .lend(Grant.CatalogueRead, Principal.Local)(
+                                          composition.authorizer
+                                            .lend(Grant.CatalogueWrite, Principal.Local) {
+                                              composition.runner.drain()
+                                              composition.refinement.drain()
+                                            }
+                                        )
                                         .left
                                         .foreach(problems =>
                                           Logger.root.error(s"a background job failed: ${problems.toString}")

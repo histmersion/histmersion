@@ -4,7 +4,7 @@ package server
 import config.catalogue.EventsConfig
 import config.library.LibraryConfig
 import config.settings.{Layers, Ui}
-import domain.catalogue.events.{EventsControllers, EventService, PostgresEventRepository}
+import domain.catalogue.events.{EventsControllers, EventService, GeometryCodec, PostgresEventRepository}
 import domain.catalogue.places.PlaceScopeService
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
@@ -71,5 +71,6 @@ object EventComponents:
         leadsYears = EventService.Tolerance.Years.lift.carried(settings.leads.years)
       ),
       PostgresEventSourceFilter(),
-      Composition.catalogueInfos(settings)
+      Composition.catalogueInfos(settings),
+      GeometryCodec()
     )

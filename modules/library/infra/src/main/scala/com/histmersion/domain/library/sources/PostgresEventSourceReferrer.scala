@@ -26,8 +26,7 @@ final class PostgresEventSourceReferrer extends Source.Referrer:
         table = Source.Referrer.Table("event_datings.citekey"),
         rows = Rename.Count.of(
           sql"""UPDATE event_datings d SET citekey = $to WHERE d.citekey = $from
-                AND NOT EXISTS (SELECT 1 FROM event_datings o WHERE o.event_id = d.event_id AND o.citekey = $to)"""
-            .update.written
+                AND NOT EXISTS (SELECT 1 FROM event_datings o WHERE o.event_id = d.event_id AND o.citekey = $to)""".update.written
         )
       ),
       Source.Referrer.Column(

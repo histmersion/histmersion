@@ -14,3 +14,14 @@ UPDATE public.places SET geom = ST_GeomFromText('POINT(35.5 39.2)', 4326) WHERE 
 DELETE FROM public.place_names WHERE place_id = 'zz_hill' AND name = 'Zzhill Höyük' AND manual;
 DELETE FROM public.attestations;
 SELECT pg_catalog.setval('public.attestations_id_seq', 1, false);
+DELETE FROM public.event_link_candidates;
+DELETE FROM public.event_link_checks;
+DELETE FROM public.event_participants;
+DELETE FROM public.event_edges;
+DELETE FROM public.event_datings;
+DELETE FROM public.event_aliases;
+DELETE FROM public.event_catalogue;
+DELETE FROM public.event_import_parts;
+DELETE FROM public.corrections WHERE target_kind = 'event';
+SELECT pg_catalog.setval('public.corrections_id_seq', 1, false);
+DELETE FROM public.events;

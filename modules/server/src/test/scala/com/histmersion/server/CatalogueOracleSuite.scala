@@ -9,7 +9,14 @@ import domain.catalogue.evidence.{
   PostgresAttestationRepository,
   PostgresEventLinkRepository
 }
-import domain.catalogue.events.{EventService, PostgresEventRepository}
+import domain.catalogue.events.{
+  EventImportService,
+  EventService,
+  GeometryCodec,
+  PostgresEventImportRepository,
+  PostgresEventRepository
+}
+import domain.catalogue.events.stored.CatalogueRecordJson
 import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerService,
@@ -33,6 +40,7 @@ import domain.library.sources.{
   ArticleMentions,
   Body,
   PostgresAttestationSourceReferrer,
+  PostgresEventSourceReferrer,
   PostgresPassageSource,
   PostgresSourceRepository,
   SourceService
@@ -207,6 +215,81 @@ final class CatalogueOracleSuite extends FunSuite:
         .getOrElse(fail(s"cannot write $relative"))
     finally in.close()
 
+  private def gvpReader: EventImportService.CatalogueReader = _ =>
+    val stream = getClass.getClassLoader.getResourceAsStream("events/gvp.json")
+    val text =
+      try String(stream.readAllBytes(), "UTF-8")
+      finally stream.close()
+    val features = parsed(text).asObject.flatMap(_("features")).flatMap(_.asArray).toVector.flatten
+    val records = features.flatMap { feature =>
+      val props = feature.asObject.flatMap(_("properties")).flatMap(_.asObject).getOrElse(JsonObject.empty)
+      def str(field: String): Option[String] = props(field).flatMap(_.asString)
+      def lng(field: String): Option[Long] = props(field).flatMap(_.asNumber).flatMap(n => n.toString.toLongOption)
+      val coords =
+        feature.asObject
+          .flatMap(_("geometry"))
+          .flatMap(_.asObject)
+          .flatMap(_("coordinates"))
+          .flatMap(_.asArray)
+          .getOrElse(Vector.empty)
+      val lon = coords.headOption.flatMap(_.asNumber).map(n => BigDecimal(n.toString))
+      val lat = coords.lift(1).flatMap(_.asNumber).map(n => BigDecimal(n.toString))
+      for
+        eruption <- lng("Eruption_Number")
+        start <- lng("StartDateYear")
+      yield
+        val volcano = str("Volcano_Name").getOrElse("unnamed volcano")
+        val vnum = lng("Volcano_Number")
+        val unc = lng("StartDateYearUncertainty").filter(_ > 0)
+        val vei = lng("ExplosivityIndexMax").map(_.toInt)
+        val activity = str("Activity_Type").getOrElse("")
+        val record = Json.obj(
+          "provider" -> Json.fromString("gvp"),
+          "providerId" -> Json.fromString(eruption.toString),
+          "url" -> Json.fromString(
+            vnum.fold("https://volcano.si.edu")(v => s"https://volcano.si.edu/volcano.cfm?vn=$v")
+          ),
+          "label" -> Json.fromString(s"Eruption of $volcano"),
+          "kind" -> Json.fromString("eruption"),
+          "timeSpan" -> Json.obj(
+            "notBefore" -> unc.fold(Json.fromLong(start))(u => Json.fromLong(start - u)),
+            "beginBy" -> Json.Null,
+            "endFrom" -> Json.Null,
+            "notAfter" -> unc.fold(Json.fromLong(start))(u => Json.fromLong(start + u))
+          ),
+          "central" -> Json.fromLong(start),
+          "plusMinus" -> unc.fold(Json.Null)(Json.fromLong(_)),
+          "datingMethod" -> str("StartEvidenceMethod").fold(Json.Null)(Json.fromString(_)),
+          "lat" -> lat.fold(Json.Null)(Json.fromBigDecimal(_)),
+          "lon" -> lon.fold(Json.Null)(Json.fromBigDecimal(_)),
+          "vei" -> vei.fold(Json.Null)(Json.fromInt(_)),
+          "magnitude" -> Json.Null,
+          "deaths" -> Json.Null,
+          "historicity" -> Json.fromString("attested"),
+          "description" -> Json.fromString((List(s"$activity at $volcano") ++ vei.map(v => s"VEI $v")).mkString("; ")),
+          "names" -> Json.fromValues(Vector(Json.fromString(s"$volcano eruption"))),
+          "wikidata" -> Json.Null,
+          "group" -> vnum.fold(Json.Null)(v => Json.fromString(s"volcano:$v"))
+        )
+        CatalogueRecordJson.read(writeToString(record)(using JsonCodec.jsonValueCodec)).toVector
+    }.flatten
+    Right(
+      Vector(
+        EventImportService.CataloguePart(
+          EventImportService.CataloguePart.Name(
+            "years:-2000..-1001 @ region=-180.0,-90.0,180.0,90.0;vei=0/4;mag=0.0/6.5;area=all"
+          ),
+          records
+        ),
+        EventImportService.CataloguePart(
+          EventImportService.CataloguePart.Name(
+            "years:-1000..-1000 @ region=-180.0,-90.0,180.0,90.0;vei=0/4;mag=0.0/6.5;area=all"
+          ),
+          Vector.empty
+        )
+      )
+    )
+
   private def gazText(text: String, tmp: String): String =
     val mounts = text
       .replace("GazetteerExtracts/", "TMP/gaz-extracts/")
@@ -344,10 +427,25 @@ final class CatalogueOracleSuite extends FunSuite:
         database.transactor,
         eventRepository,
         PostgresEventSourceFilter(),
-        Composition.catalogueInfos(eventsConf)
+        Composition.catalogueInfos(eventsConf),
+        GeometryCodec()
       )
       val placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
       val passageSource = PostgresPassageSource(PostgresSourceRepository(), TestComposition.clock)
+      val eventLinks = EventLinkService(
+        database.transactor,
+        PostgresEventLinkRepository(eventRepository),
+        passageSource,
+        TestComposition.linkWeights
+      )
+      val eventImports = EventImportService(
+        database.transactor,
+        PostgresEventImportRepository(eventRepository),
+        EventImportService.CatalogueReader.none,
+        Composition.catalogueInfos(eventsConf),
+        eventLinks,
+        PostgresEventSourceFilter()
+      )
       val postgresSources =
         SourceService(
           transactor = database.transactor,
@@ -361,7 +459,9 @@ final class CatalogueOracleSuite extends FunSuite:
             ids = Ids(TestComposition.clock, Random(7)),
             origin = TestComposition.origin
           ),
-          referrers = LibrarySource.Referrer.Registry(Vector(PostgresAttestationSourceReferrer()))
+          referrers = LibrarySource.Referrer.Registry(
+            Vector(PostgresAttestationSourceReferrer(), PostgresEventSourceReferrer())
+          )
         )
       val composition =
         TestComposition(reference, Vector(loopback), TestComposition.owner)
@@ -378,12 +478,8 @@ final class CatalogueOracleSuite extends FunSuite:
             placeScope = placeScope,
             eventsLimits = TestComposition.eventsLimits,
             attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource),
-            eventLinks = EventLinkService(
-              database.transactor,
-              PostgresEventLinkRepository(eventRepository),
-              passageSource,
-              TestComposition.linkWeights
-            ),
+            eventLinks = eventLinks,
+            eventImports = eventImports,
             leads = LeadService(database.transactor, eventRepository, PostgresEventSourceFilter()),
             sourcesOverride = Some(postgresSources)
           )
@@ -613,10 +709,60 @@ final class CatalogueOracleSuite extends FunSuite:
           "/api/attestations",
           """{"citekey":"zznone1900_x","targetType":"place","targetId":"zz_hill"}"""
         ),
-        "attestation patch" -> ("", """{"note":"patched"}""")
+        "attestation patch" -> ("", """{"note":"patched"}"""),
+        "event battle" -> (
+          "/api/events/zz_battle",
+          """{"label":"Battle of Zzhill","kind":"battle","timeSpan":{"notBefore":-1310,"notAfter":-1290},"placeId":"zz_hill","citekey":"zzhill1990_battle","description":"fought below the walls","datings":[{"eventId":"zz_battle","citekey":"zzhill1990_battle","timeSpan":{"notBefore":-1310,"notAfter":-1290},"method":"historical"}],"participants":[{"eventId":"zz_battle","actor":"the Zzport fleet","role":"ally"}]}"""
+        ),
+        "event fire" -> (
+          "/api/events/zz_fire",
+          """{"label":"Zzhill burns","kind":"destruction","timeSpan":{"notBefore":-1290,"notAfter":-1270},"placeId":"zz_hill","edges":[{"srcId":"zz_fire","dstId":"zz_battle","kind":"after","citekey":"zzhill1990_battle"}],"parentId":"zz_battle"}"""
+        ),
+        "event war" -> (
+          "/api/events/zz_war",
+          """{"label":"The Zzmarch war","kind":"war","timeSpan":{"notBefore":-1320,"notAfter":-1280},"geometry":"{\"type\":\"Polygon\",\"coordinates\":[[[33.5,38.5],[35.8,38.5],[35.8,40.5],[33.5,40.5],[33.5,38.5]]]}"}"""
+        ),
+        "event ash" -> (
+          "/api/events/zz_ash",
+          """{"label":"Ash over Zzport","kind":"eruption","timeSpan":{"notBefore":-1620,"notAfter":-1600},"placeId":"zz_port"}"""
+        ),
+        "event gone" -> (
+          "/api/events/zz_gone",
+          """{"label":"A deleted event","kind":"event","timeSpan":{"notBefore":-900,"notAfter":-800}}"""
+        ),
+        "event refused" -> ("/api/events/zz_bad", """{"label":"bad","scale":"huge"}"""),
+        "event patch" -> (
+          "/api/events/zz_war",
+          """{"description":"a war of the march lords","scale":"regional"}"""
+        ),
+        "event rename" -> ("/api/events/zz_ash/rename", """{"to":"zz_ashfall"}"""),
+        "event delete" -> ("/api/events/zz_gone", ""),
+        "events import gvp" -> (
+          "/api/events/import",
+          """{"provider":"gvp","dryRun":false,"from":-2000,"to":-1000,"refresh":false}"""
+        ),
+        "event patch imported" -> (
+          "/api/events/gvp_13879",
+          """{"label":"An eruption, named by a person","description":"edited"}"""
+        ),
+        "event links recompute" -> ("/api/events/zz_battle/links", """{"recompute":true}"""),
+        "event links confirm" -> ("/api/events/zz_battle/links", """{"confirm":["zzhill1990_battle"]}"""),
+        "event links ash recompute" -> ("/api/events/zz_ashfall/links", """{"recompute":true}""")
+      )
+      val methods: Map[String, Method] = Map(
+        "event battle" -> Method.PUT,
+        "event fire" -> Method.PUT,
+        "event war" -> Method.PUT,
+        "event ash" -> Method.PUT,
+        "event gone" -> Method.PUT,
+        "event refused" -> Method.PUT,
+        "event patch" -> Method.PATCH,
+        "event patch imported" -> Method.PATCH,
+        "event delete" -> Method.DELETE
       )
       val refusedCases: Map[String, String] =
         Map("places add, refused" -> "MissingField", "places name remove, imported" -> "NameByHand")
+      val eventRefusedCases: Map[String, String] = Map("event refused" -> "UnknownScale")
       Scope.supervised {
         val gazetteer =
           GazetteerService(
@@ -630,6 +776,38 @@ final class CatalogueOracleSuite extends FunSuite:
             )
           )
         val passageSource = PostgresPassageSource(PostgresSourceRepository(), TestComposition.clock)
+        val eventsConf = TestComposition.bundledEvents
+        val eventRepository =
+          PostgresEventRepository(
+            catalogues = Composition.catalogueInfos(eventsConf),
+            linksKm = EventService.Tolerance.Km.lift.carried(eventsConf.links.km),
+            linksYears = EventService.Tolerance.Years.lift.carried(eventsConf.links.years),
+            nearFindingsLimit = EventService.Limit.lift.carried(eventsConf.links.nearFindings),
+            leadsKm = EventService.Tolerance.Km.lift.carried(eventsConf.leads.km),
+            leadsYears = EventService.Tolerance.Years.lift.carried(eventsConf.leads.years)
+          )
+        val events = EventService(
+          database.transactor,
+          eventRepository,
+          PostgresEventSourceFilter(),
+          Composition.catalogueInfos(eventsConf),
+          GeometryCodec()
+        )
+        val placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
+        val eventLinks = EventLinkService(
+          database.transactor,
+          PostgresEventLinkRepository(eventRepository),
+          passageSource,
+          TestComposition.linkWeights
+        )
+        val eventImports = EventImportService(
+          database.transactor,
+          PostgresEventImportRepository(eventRepository),
+          gvpReader,
+          Composition.catalogueInfos(eventsConf),
+          eventLinks,
+          PostgresEventSourceFilter()
+        )
         val composition =
           TestComposition(reference, Vector(loopback), TestComposition.owner)
             .composition(
@@ -641,10 +819,16 @@ final class CatalogueOracleSuite extends FunSuite:
               TestComposition.gazetteerFiles,
               TestComposition.gazetteerLimits,
               TestComposition.gazetteerSettings,
+              events = events,
+              placeScope = placeScope,
+              eventLinks = eventLinks,
+              eventImports = eventImports,
               attestations = AttestationService(database.transactor, PostgresAttestationRepository(), passageSource)
             )
         def drainJobs(): Unit =
-          val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+          val _ = composition.authorizer.lend(Grant.CatalogueRead, Principal.Local)(
+            composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+          )
         val options = composition.options
         val served = composition.served.toList
         val server = NettySyncServer(options).host("127.0.0.1").port(0)
@@ -656,7 +840,8 @@ final class CatalogueOracleSuite extends FunSuite:
           CatalogueOracle.plan
             .collect { case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step }
             .foreach { step =>
-              val isJobStep = step.header == "places build-hierarchy job"
+              val isJobStep =
+                step.header == "places build-hierarchy job" || step.header == "events import gvp"
               val (path, requestBody) =
                 if isJobStep then ("", "")
                 else requests.getOrElse(step.header, fail(s"no replay request for ${step.header}"))
@@ -674,12 +859,27 @@ final class CatalogueOracleSuite extends FunSuite:
                   .parse(s"http://127.0.0.1:${binding.port}$effectivePath")
                   .getOrElse(fail(s"bad oracle path $effectivePath"))
               val isText = step.header.startsWith("places import")
-              val method = if step.header == "attestation patch" then Method.PATCH else Method.POST
+              val method =
+                methods.getOrElse(
+                  step.header,
+                  if step.header == "attestation patch" then Method.PATCH else Method.POST
+                )
               val answer =
                 if isJobStep then
+                  if step.header == "events import gvp" then
+                    val (importPath, importBody) = requests(step.header)
+                    val importTarget = Uri
+                      .parse(s"http://127.0.0.1:${binding.port}$importPath")
+                      .getOrElse(fail("bad import uri"))
+                    val sent = basicRequest
+                      .method(Method.POST, importTarget)
+                      .header("Content-Type", "application/json")
+                      .body(importBody)
+                      .send(backend)
+                    lastAnswer = sent.body.fold(identity, identity)
                   drainJobs()
                   val jobId = parsed(lastAnswer).asObject
-                    .flatMap(_("job"))
+                    .flatMap(obj => obj("job").orElse(obj("id")))
                     .flatMap(_.asString)
                     .getOrElse(fail(s"no job id in $lastAnswer"))
                   basicRequest
@@ -713,6 +913,8 @@ final class CatalogueOracleSuite extends FunSuite:
                   problems.head.asObject.getOrElse(fail(s"${step.header} did not answer a problem: $actual"))
                 val (group, problemCase) =
                   if step.header.startsWith("attestation") then ("attestation", "UnknownTarget")
+                  else if step.header.startsWith("event") then
+                    ("event", eventRefusedCases.getOrElse(step.header, fail(s"no expected case for ${step.header}")))
                   else ("place", refusedCases.getOrElse(step.header, fail(s"no expected case for ${step.header}")))
                 assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                 assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
@@ -821,7 +1023,9 @@ final class CatalogueOracleSuite extends FunSuite:
               TestComposition.gazetteerSettings
             )
         def drainJobs(): Unit =
-          val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+          val _ = composition.authorizer.lend(Grant.CatalogueRead, Principal.Local)(
+            composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+          )
         val options = composition.options
         val served = composition.served.toList
         val server = NettySyncServer(options).host("127.0.0.1").port(0)

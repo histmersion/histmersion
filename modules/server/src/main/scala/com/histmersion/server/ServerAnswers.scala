@@ -700,6 +700,24 @@ object ServerAnswers:
         WireProblem.Case("MalformedGeometry"),
         ServerAnswers.text("the event geometry is not readable GeoJSON")
       )
+    case Event.Problem.UnknownScale(raw, known) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("UnknownScale"),
+        ServerAnswers.text(s"unknown event scale '${raw.shown}' (one of: ${known.map(_.shown).mkString(", ")})")
+      )
+    case Event.Problem.AlreadyExists(id) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("AlreadyExists"),
+        ServerAnswers.text(s"an event already has the id `${id.shown}`")
+      )
+    case Event.Problem.Aliased(id, current) =>
+      entry(
+        WireProblem.Group("event"),
+        WireProblem.Case("Aliased"),
+        ServerAnswers.text(s"`${id.shown}` is an old id of `${current.shown}`")
+      )
 
   private def catalogueAttestation(problem: Attestation.Problem): WireProblem = problem match
     case Attestation.Problem.Missing(id) =>

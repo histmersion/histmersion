@@ -45,7 +45,14 @@ import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.catalogue.data.CatalogueData
-import domain.catalogue.events.{Event, EventsControllers, EventService, EventsHandlers}
+import domain.catalogue.events.{
+  Event,
+  EventImportService,
+  EventsControllers,
+  EventService,
+  EventsHandlers,
+  EventsJobKinds
+}
 import domain.catalogue.evidence.{
   AttestationService,
   EventLinkService,
@@ -216,6 +223,7 @@ final class Composition(
     val eventsLimits: EventsControllers.Limits,
     val attestations: AttestationService,
     val eventLinks: EventLinkService,
+    val eventImports: EventImportService,
     val leads: LeadService,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
@@ -484,6 +492,7 @@ final class Composition(
   lazy val refinement: RefineSites =
     new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
+  lazy val eventWrites: EventsControllers.Writes = EventsControllers.Writes(eventImports, jobs, runner)
   private lazy val eventControllers: Live[EventsControllers] =
     val running = liveEvents
     val scope = placeScope
@@ -498,18 +507,18 @@ final class Composition(
     new Tool.Rendering[EventsOperations]:
       def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O) =
         Some(controllers.current.markdown(declared, asked, answer))
-  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, authorizer)
+  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, eventWrites, authorizer)
   lazy val evidenceControllers: EvidenceControllers =
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
-  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
+  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner, runner) ++ EventsJobKinds.staticControls)
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
   lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
   lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
-  lazy val runner: CatalogueJobs = new CatalogueJobs(
+  val runner: CatalogueJobs = new CatalogueJobs(
     jobs = jobs,
     gazetteer = gazetteer,
     files = gazetteerFiles,
@@ -518,7 +527,8 @@ final class Composition(
     bounds = periodsBounds,
     clock = clock,
     settings = gazetteerSettings,
-    contributions = registeredGazetteers
+    contributions = registeredGazetteers,
+    imports = eventImports
   )
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)

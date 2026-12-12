@@ -336,7 +336,7 @@ final class PostgresEventRepository(
   private[catalogue] def correctionsOf(id: Event.Id)(using
       ReadTx
   ): Either[Problems, Vector[Event.Correction]] =
-    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, e.label FROM corrections c LEFT JOIN events e ON e.id = c.target_id WHERE c.target_kind = 'event' AND c.target_id = $id ORDER BY c.field, c.id"
+    sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, NULL::text FROM corrections c WHERE c.target_kind = 'event' AND c.target_id = $id ORDER BY c.field, c.id"
       .query[EventCorrectionRow.Tuple]
       .rows
       .map(_.map(EventCorrectionRow.fromTuple).flatMap(_.correction))

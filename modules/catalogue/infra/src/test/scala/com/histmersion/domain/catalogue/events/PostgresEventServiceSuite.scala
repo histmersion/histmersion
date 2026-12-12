@@ -8,7 +8,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Database, Instance, TestDatabase}
-import util.database.Sql.written
+import util.database.Sql.{rows, written}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
@@ -31,7 +31,8 @@ final class PostgresEventServiceSuite extends EventServiceContract:
         leadsYears = EventService.Tolerance.Years.lifted(100L)
       ),
       sources = sources,
-      catalogues = catalogues
+      catalogues = catalogues,
+      geometry = GeometryCodec()
     )
 
   test("list, map and leads propagate source-filter failures"):
@@ -151,6 +152,7 @@ final class PostgresEventServiceSuite extends EventServiceContract:
           )
         )
         assertEquals(inserted, Right(18))
+        resetCorrectionSequence(database.transactor)
         use(service(database))
       }
     }
@@ -206,6 +208,15 @@ final class PostgresEventServiceSuite extends EventServiceContract:
       }
     }
 
+  private def resetCorrectionSequence(transactor: Transactor): Unit =
+    val _ = transactor.write(
+      Right(
+        sql"SELECT setval('public.corrections_id_seq', COALESCE((SELECT MAX(id) FROM corrections), 1), true)"
+          .query[Long]
+          .rows
+      )
+    )
+
   private def seed(transactor: Transactor): Unit =
     val creator = """{"kind": "manual", "surface": "rest"}"""
     val _ = transactor.write(
@@ -239,7 +250,8 @@ final class PostgresEventServiceSuite extends EventServiceContract:
                 ('gvp_13879', 'zzvolc2004_ash', 0.4, 'proposed', '{zzvolc2004_ash#0}', '[{"name":"Eruption","quote":"eruption","start":7,"end":15,"context":"Sample eruption nearby."}]', '{near}', $creator::jsonb),
                 ('zz_battle', 'zzhill1990_battle', 0.9, 'confirmed', '{}', '[]', '{}', $creator::jsonb)""".update.written,
           sql"""INSERT INTO event_catalogue (provider, provider_id, event_id, url, label, kind, vei, record)
-                VALUES ('gvp', '13879', 'gvp_13879', 'gvp-url', 'An eruption', 'eruption', 7, '{}')""".update.written
+                VALUES ('gvp', '13879', 'gvp_13879', 'gvp-url', 'Eruption of Santorini', 'eruption', 7, '{"provider":"gvp","providerId":"13879","label":"Eruption of Santorini","kind":"eruption","timeSpan":{"notBefore":-1624,"beginBy":null,"endFrom":null,"notAfter":-1596},"central":-1610,"plusMinus":14,"datingMethod":"Isotopic: 14C (calibrated)","historicity":"attested","description":"Confirmed Eruption at Santorini; VEI 7"}')""".update.written
         ).sum
       )
     )
+    resetCorrectionSequence(transactor)

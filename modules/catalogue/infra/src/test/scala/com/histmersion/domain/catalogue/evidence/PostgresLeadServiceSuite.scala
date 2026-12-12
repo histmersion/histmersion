@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.events.{Event, EventService, PostgresEventRepository}
+import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.catalogue.places.Place
 import domain.kernel.database.ReadTx
 import domain.kernel.problem.Problems
@@ -30,7 +30,8 @@ final class PostgresLeadServiceSuite extends LeadServiceContract:
       transactor = database.transactor,
       repository = repository,
       sources = sourceFilter,
-      catalogues = Vector.empty
+      catalogues = Vector.empty,
+      geometry = GeometryCodec()
     )
     (events, LeadService(database.transactor, repository, sourceFilter))
 

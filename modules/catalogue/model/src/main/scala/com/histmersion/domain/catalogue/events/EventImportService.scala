@@ -11,9 +11,13 @@ import domain.kernel.time.Year
 import kernel.{Newtype, Refusal}
 import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.concurrent.atomic.AtomicReference
+import scala.util.Try
 
 trait EventImportService:
   def importCatalogue(
@@ -27,7 +31,9 @@ trait EventImportService:
   def candidates(
       request: EventImportService.CandidatesRequest,
       progress: EventImportService.Progress -> Unit
-  )(using Creator)(using Granted.CatalogueRead, Granted.CatalogueWrite): Either[Problems, EventImportService.CandidatesReport]
+  )(using
+      Creator
+  )(using Granted.CatalogueRead, Granted.CatalogueWrite): Either[Problems, EventImportService.CandidatesReport]
 
 object EventImportService:
   type Progress = Progress.T
@@ -218,7 +224,10 @@ object EventImportService:
     val storedByKey: Map[(String, String), Event.Id] = stored
       .map((id, record) =>
         (
-          (Event.CatalogueRecord.Provider.rawOf(record.provider), Event.CatalogueRecord.ProviderId.rawOf(record.providerId)),
+          (
+            Event.CatalogueRecord.Provider.rawOf(record.provider),
+            Event.CatalogueRecord.ProviderId.rawOf(record.providerId)
+          ),
           id
         )
       )
@@ -230,16 +239,35 @@ object EventImportService:
       val afterTo = request.to.exists(t => outer.exists(_._1.rawValue > t.rawValue))
       val beforeFrom = request.from.exists(f => outer.exists(_._2.rawValue < f.rawValue))
       val lowVei = request.minVei.exists(v =>
-        Event.CatalogueRecord.Vei.rawOf(record.vei.getOrElse(Event.CatalogueRecord.Vei.lifted(0))) < Request.MinVei.rawOf(v)
+        Event.CatalogueRecord.Vei.rawOf(record.vei.getOrElse(Event.CatalogueRecord.Vei.lifted(0))) < Request.MinVei
+          .rawOf(v)
       )
       val lowMagnitude = request.minMagnitude.exists(m =>
-        Event.CatalogueRecord.Magnitude.rawOf(record.magnitude.getOrElse(Event.CatalogueRecord.Magnitude.lifted(0.0))) < Request.MinMagnitude
+        Event.CatalogueRecord.Magnitude
+          .rawOf(record.magnitude.getOrElse(Event.CatalogueRecord.Magnitude.lifted(0.0))) < Request.MinMagnitude
           .rawOf(m)
       )
-      if afterTo then skipped += Report.Skipped(Report.Skipped.Key.lifted(s"after ${request.to.fold("")(_.rawValue.toString)}"), Report.Skipped.N.counted(1))
-      else if beforeFrom then skipped += Report.Skipped(Report.Skipped.Key.lifted(s"before ${request.from.fold("")(_.rawValue.toString)}"), Report.Skipped.N.counted(1))
-      else if lowVei then skipped += Report.Skipped(Report.Skipped.Key.lifted(s"vei < ${request.minVei.fold("")(v => Request.MinVei.rawOf(v).toString)}"), Report.Skipped.N.counted(1))
-      else if lowMagnitude then skipped += Report.Skipped(Report.Skipped.Key.lifted(s"magnitude < ${request.minMagnitude.fold("")(m => Request.MinMagnitude.rawOf(m).toString)}"), Report.Skipped.N.counted(1))
+      if afterTo then
+        skipped += Report.Skipped(
+          Report.Skipped.Key.lifted(s"after ${request.to.fold("")(_.rawValue.toString)}"),
+          Report.Skipped.N.counted(1)
+        )
+      else if beforeFrom then
+        skipped += Report.Skipped(
+          Report.Skipped.Key.lifted(s"before ${request.from.fold("")(_.rawValue.toString)}"),
+          Report.Skipped.N.counted(1)
+        )
+      else if lowVei then
+        skipped += Report.Skipped(
+          Report.Skipped.Key.lifted(s"vei < ${request.minVei.fold("")(v => Request.MinVei.rawOf(v).toString)}"),
+          Report.Skipped.N.counted(1)
+        )
+      else if lowMagnitude then
+        skipped += Report.Skipped(
+          Report.Skipped.Key
+            .lifted(s"magnitude < ${request.minMagnitude.fold("")(m => Request.MinMagnitude.rawOf(m).toString)}"),
+          Report.Skipped.N.counted(1)
+        )
       else kept += record
     }
     val skippedMerged: Vector[Report.Skipped] = skipped
@@ -261,7 +289,12 @@ object EventImportService:
     val created = Vector.newBuilder[(Event.Id, Event.CatalogueRecord)]
     val matched = Vector.newBuilder[(Event.Id, Event.CatalogueRecord)]
     val groups: Vector[Vector[Event.CatalogueRecord]] =
-      keptRecords.groupBy(r => r.group.map(Event.CatalogueRecord.Group.rawOf).getOrElse(Event.CatalogueRecord.ProviderId.rawOf(r.providerId))).toVector.map(_._2)
+      keptRecords
+        .groupBy(r =>
+          r.group.map(Event.CatalogueRecord.Group.rawOf).getOrElse(Event.CatalogueRecord.ProviderId.rawOf(r.providerId))
+        )
+        .toVector
+        .map(_._2)
     var merged = 0
     groups.foreach { group =>
       val representative = group.head
@@ -300,7 +333,9 @@ object EventImportService:
     def known[A](parsed: Either[Refusal[A], A]): Creator.Part[A] =
       parsed.fold(_ => Creator.Part.Unrecorded, Creator.Part.Known(_))
     Creator.Automated(
-      plugin = known(Creator.Plugin.lift.parsed(Event.CatalogueInfo.Id.lifted(s"events-${Event.CatalogueInfo.Id.rawOf(provider)}"))),
+      plugin = known(
+        Creator.Plugin.lift.parsed(Event.CatalogueInfo.Id.lifted(s"events-${Event.CatalogueInfo.Id.rawOf(provider)}"))
+      ),
       workflow = known(Creator.Workflow.lift.parsed(Event.CatalogueInfo.Id.lifted("event-import"))),
       agent = Creator.Part.Known(Creator.Agent.Code),
       surface = Creator.Part.Known(Creator.Surface.Internal)
@@ -319,8 +354,86 @@ object EventImportService:
         )
       case _ => record.timeSpan
 
+  private def recordGeometry(record: Event.CatalogueRecord): Option[Event.Geometry] =
+    record.lat.zip(record.lon).map { (lat, lon) =>
+      Event.Geometry.lifted(s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(lon)},${Place.Lat.rawOf(lat)}]}""")
+    }
+
+  final case class Refreshed(
+      label: Event.Label,
+      kind: Event.Kind,
+      timeSpan: Event.TimeSpan,
+      central: Option[Event.Central],
+      plusMinus: Option[Event.PlusMinus],
+      datingMethod: Option[Event.DatingMethod],
+      historicity: Event.Historicity,
+      description: Option[Event.Description],
+      geometry: Option[Event.Geometry],
+      names: Vector[Event.Names],
+      wikidata: Option[Event.Wikidata]
+  )
+
+  def refreshOf(
+      record: Event.CatalogueRecord,
+      kept: Map[String, String],
+      mergeNames: Vector[Event.Names],
+      keepWikidata: Option[Event.Wikidata]
+  ): Refreshed =
+    def keptJson(field: String): Option[Json] =
+      kept.get(field).flatMap(raw => Try(readFromString[Json](raw)(using jsonValueCodec)).toOption)
+    def keptText(field: String): Option[Option[String]] =
+      keptJson(field).map(_.asString)
+    def keptSpan: Option[Event.TimeSpan] =
+      keptJson("timeSpan").flatMap(_.asObject).map { ts =>
+        def year(field: String): Option[Year] =
+          ts(field)
+            .flatMap(_.asNumber)
+            .map(_.toString.toLongOption)
+            .flatten
+            .flatMap(raw => Year.lift.parsed(Event.RawYear.lifted(raw)).toOption)
+        Event.TimeSpan(
+          notBefore = year("notBefore"),
+          beginBy = year("beginBy"),
+          endFrom = year("endFrom"),
+          notAfter = year("notAfter")
+        )
+      }
+    val spanKept = kept.contains("timeSpan")
+    Refreshed(
+      label = keptText("label").flatten.map(Event.Label.lifted(_)).getOrElse(record.label),
+      kind = keptText("kind").flatten.map(Event.Kind.lifted(_)).getOrElse(record.kind),
+      timeSpan = keptSpan.getOrElse(spanOf(record)),
+      central = if spanKept then None else record.central,
+      plusMinus = if spanKept then None else record.plusMinus,
+      datingMethod = if spanKept then None else record.datingMethod,
+      historicity = keptText("historicity").flatten.map(Event.Historicity.lifted(_)).getOrElse(record.historicity),
+      description = keptText("description").map(_.map(Event.Description.lifted(_))).getOrElse(record.description),
+      geometry = keptText("geometry") match
+        case Some(value) => value.map(Event.Geometry.lifted(_))
+        case None        => recordGeometry(record),
+      names = ((Event.Names.lifted(Event.Label.rawOf(record.label)) +: record.names) ++ mergeNames).distinct,
+      wikidata = keepWikidata.orElse(record.wikidata)
+    )
+
+  def keptOf(
+      reconciled: Vector[(Event.Correction.Field, Event.Correction.Outcome, Event.Correction.Value)]
+  ): Map[String, String] =
+    reconciled.flatMap { (field, outcome, value) =>
+      if outcome != Event.Correction.Outcome.Retire then
+        Vector((Event.Correction.Field.rawOf(field), Event.Correction.Value.rawOf(value)))
+      else Vector.empty
+    }.toMap
+
+  private[catalogue] def refreshChanged(before: Event, after: Event): Boolean =
+    before.label != after.label || before.kind != after.kind || before.timeSpan != after.timeSpan ||
+      before.central != after.central || before.plusMinus != after.plusMinus ||
+      before.datingMethod != after.datingMethod || before.historicity != after.historicity ||
+      before.description != after.description
+
   trait Repository:
-    def storedRecords(provider: Option[Event.CatalogueInfo.Id])(using ReadTx): Either[Problems, Vector[(Event.Id, Event.CatalogueRecord)]]
+    def storedRecords(provider: Option[Event.CatalogueInfo.Id])(using
+        ReadTx
+    ): Either[Problems, Vector[(Event.Id, Event.CatalogueRecord)]]
     def partsDone(provider: Event.CatalogueInfo.Id)(using ReadTx): Either[Problems, Set[CataloguePart.Name]]
     def correctionsOf(id: Event.Id)(using ReadTx): Either[Problems, Vector[Event.Correction]]
     def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[(Event.Correction.Upstream, String)]]
@@ -329,20 +442,26 @@ object EventImportService:
         record: Event.CatalogueRecord,
         creator: Creator
     )(using WriteTx): Either[Problems, Unit]
-    def applyCorrectionValue(
-        eventId: Event.Id,
-        field: Event.Correction.Field,
-        value: Event.Correction.Value
-    )(using WriteTx): Either[Problems, Unit]
     def reconcileCorrections(
         eventId: Event.Id,
         upstreamNow: Map[String, String]
-    )(using WriteTx): Either[Problems, Vector[(Event.Correction.Field, Event.Correction.Outcome)]]
-    def markPart(provider: Event.CatalogueInfo.Id, part: CataloguePart.Name, records: Count)(using WriteTx): Either[Problems, Unit]
-    def clearParts(provider: Event.CatalogueInfo.Id)(using WriteTx): Either[Problems, Unit]
-    def updateDating(eventId: Event.Id, record: Event.CatalogueRecord)(using
+    )(using
         WriteTx
-    ): Either[Problems, Boolean]
+    ): Either[Problems, Vector[(Event.Correction.Field, Event.Correction.Outcome, Event.Correction.Value)]]
+    def refreshDiff(
+        eventId: Event.Id,
+        record: Event.CatalogueRecord,
+        kept: Map[String, String]
+    )(using ReadTx): Either[Problems, Boolean]
+    def refreshEvent(
+        eventId: Event.Id,
+        record: Event.CatalogueRecord,
+        kept: Map[String, String]
+    )(using WriteTx): Either[Problems, Boolean]
+    def markPart(provider: Event.CatalogueInfo.Id, part: CataloguePart.Name, records: Count)(using
+        WriteTx
+    ): Either[Problems, Unit]
+    def clearParts(provider: Event.CatalogueInfo.Id)(using WriteTx): Either[Problems, Unit]
 
   def apply(
       transactor: Transactor,
@@ -375,6 +494,9 @@ object EventImportService:
         planned: EventImportService.Planned
     )(using WriteTx, Creator): Either[Problems, (Vector[(Event.Correction.Field, Event.Correction.Outcome)], Int)] =
       for
+        _ <-
+          if DryRun.rawOf(request.refresh) && !DryRun.rawOf(request.dryRun) then repository.clearParts(request.provider)
+          else Right(())
         _ <- planned.parts.foldLeft[Either[Problems, Unit]](Right(())) { (acc: Either[Problems, Unit], part) =>
           acc.flatMap(_ =>
             if DryRun.rawOf(request.dryRun) then Right(())
@@ -392,13 +514,18 @@ object EventImportService:
         ](Right((Vector.empty[(Event.Correction.Field, Event.Correction.Outcome)], 0))) {
           (acc: Either[Problems, (Vector[(Event.Correction.Field, Event.Correction.Outcome)], Int)], pair) =>
             acc.flatMap { (found: Vector[(Event.Correction.Field, Event.Correction.Outcome)], updated: Int) =>
-              for
-                reconciled <- repository.reconcileCorrections(
-                  pair._1,
-                  EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(pair._2.raw))
+              if DryRun.rawOf(request.dryRun) then Right((found, updated))
+              else
+                for
+                  reconciled <- repository.reconcileCorrections(
+                    pair._1,
+                    EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(pair._2.raw))
+                  )
+                  changed <- repository.refreshEvent(pair._1, pair._2, EventImportService.keptOf(reconciled))
+                yield (
+                  found ++ reconciled.map((field, outcome, _) => (field, outcome)),
+                  updated + (if changed then 1 else 0)
                 )
-                changed <- repository.updateDating(pair._1, pair._2)
-              yield (found ++ reconciled, updated + (if changed && DryRun.rawOf(request.refresh) then 1 else 0))
             }
         }
       yield matchedWork
@@ -424,6 +551,14 @@ object EventImportService:
           .flatMap { parts =>
             transactor.read(repository.storedRecords(Some(request.provider))).flatMap { stored =>
               EventImportService.plan(request, parts, stored).flatMap { planned =>
+                planned.parts.foreach { part =>
+                  progress(
+                    EventImportService.Progress.lifted(
+                      s"${Event.CatalogueInfo.Id.rawOf(request.provider)}: part " +
+                        s"${EventImportService.CataloguePart.Name.rawOf(part.name)} · ${part.records.size} record(s)"
+                    )
+                  )
+                }
                 transactor
                   .write[(Vector[(Event.Correction.Field, Event.Correction.Outcome)], Int)] {
                     given Creator = importer
@@ -473,29 +608,39 @@ object EventImportService:
           examples: Vector[EventImportService.RederiveReport.Example]
       ): Either[Problems, (Int, Vector[EventImportService.RederiveReport.Example])] =
         remaining.headOption match
-          case None => Right((updated, examples))
+          case None                    => Right((updated, examples))
           case Some((eventId, record)) =>
-            repository.reconcileCorrections(
-              eventId,
-              EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(record.raw))
-            ) match
-              case Left(problems) => Left(problems)
-              case Right(_) =>
-                repository.updateDating(eventId, record) match
-                  case Left(problems) => Left(problems)
-                  case Right(changed) =>
-                    val nextUpdated = updated + (if changed && !DryRun.rawOf(request.dryRun) then 1 else 0)
-                    val nextExamples =
-                      if changed then
-                        examples :+ EventImportService.RederiveReport.Example.lifted(s"$eventId re-derived")
-                      else examples
-                    loop(remaining.tail, nextUpdated, nextExamples)
+            repository.refreshDiff(eventId, record, Map.empty).flatMap { changed =>
+              val nextExamples =
+                if changed then examples :+ EventImportService.RederiveReport.Example.lifted(s"$eventId re-derived")
+                else examples
+              val write =
+                if DryRun.rawOf(request.dryRun) then Right(())
+                else
+                  repository
+                    .reconcileCorrections(
+                      eventId,
+                      EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(record.raw))
+                    )
+                    .flatMap { reconciled =>
+                      repository.refreshEvent(eventId, record, EventImportService.keptOf(reconciled)).map(_ => ())
+                    }
+              write.flatMap(_ =>
+                loop(
+                  remaining.tail,
+                  updated + (if changed && !DryRun.rawOf(request.dryRun) then 1 else 0),
+                  nextExamples
+                )
+              )
+            }
       loop(stored, 0, Vector.empty)
 
     def rederive(
         request: EventImportService.RederiveRequest,
         progress: EventImportService.Progress -> Unit
-    )(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, EventImportService.RederiveReport] =
+    )(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, EventImportService.RederiveReport] =
       transactor.read(repository.storedRecords(request.provider)).flatMap { stored =>
         transactor
           .write[(Int, Vector[EventImportService.RederiveReport.Example])] {
@@ -525,7 +670,9 @@ object EventImportService:
     def candidates(
         request: EventImportService.CandidatesRequest,
         progress: EventImportService.Progress -> Unit
-    )(using creator: Creator)(using
+    )(using
+        creator: Creator
+    )(using
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, EventImportService.CandidatesReport] =
@@ -561,8 +708,10 @@ object EventImportService:
       val out = Vector.newBuilder[(Event.Id, Event.CatalogueRecord)]
       catalogue.catalogueRecords.foreach { (id: Event.Id, records: Vector[Event.CatalogueRecord]) =>
         records.foreach { record =>
-          if provider.forall(p => Event.CatalogueRecord.Provider.rawOf(record.provider) == Event.CatalogueInfo.Id.rawOf(p)) then
-            out += (id -> record)
+          if provider.forall(p =>
+              Event.CatalogueRecord.Provider.rawOf(record.provider) == Event.CatalogueInfo.Id.rawOf(p)
+            )
+          then out += (id -> record)
         }
       }
       out.result()
@@ -590,14 +739,26 @@ object EventImportService:
             )
             .flatMap { parts =>
               EventImportService.plan(request, parts, storedRecords(Some(provider))).map { planned =>
+                planned.parts.foreach { part =>
+                  progress(
+                    EventImportService.Progress.lifted(
+                      s"${Event.CatalogueInfo.Id.rawOf(provider)}: part " +
+                        s"${EventImportService.CataloguePart.Name.rawOf(part.name)} · ${part.records.size} record(s)"
+                    )
+                  )
+                }
                 var correctionsKept = 0
                 var correctionsRetired = 0
                 var correctionsConflicts = 0
+                var updatedCount = 0
                 if !DryRun.rawOf(request.dryRun) then
                   val _ = state.updateAndGet { s =>
                     var next = s
+                    if DryRun.rawOf(request.refresh) then
+                      next = next.copy(importParts = next.importParts - Event.CatalogueInfo.Id.rawOf(provider))
                     planned.parts.foreach { part =>
-                      val partsOfProvider = next.importParts.getOrElse(Event.CatalogueInfo.Id.rawOf(provider), Map.empty)
+                      val partsOfProvider =
+                        next.importParts.getOrElse(Event.CatalogueInfo.Id.rawOf(provider), Map.empty)
                       next = next.copy(importParts =
                         next.importParts.updated(
                           Event.CatalogueInfo.Id.rawOf(provider),
@@ -633,56 +794,88 @@ object EventImportService:
                         names = (Event.Names.lifted(Event.Label.rawOf(record.label)) +: record.names).distinct,
                         catalogue = Some(Event.Catalogue.lifted(Event.CatalogueInfo.Id.rawOf(provider))),
                         wikidata = record.wikidata,
-                        geometry = record.lat.zip(record.lon).map((lat, lon) =>
-                          Event.Geometry.lifted(s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(lon)},${Place.Lat.rawOf(lat)}]}""")
-                        ),
+                        geometry = record.lat
+                          .zip(record.lon)
+                          .map((lat, lon) =>
+                            Event.Geometry.lifted(s"""{"type":"Point","coordinates":[${Place.Lon.rawOf(lon)},${Place.Lat
+                                .rawOf(lat)}]}""")
+                          ),
                         creator = Some(EventImportService.importerCreator(provider)),
                         createdAt = None
                       )
                       next = next.copy(
                         events = next.events.updated(eventId, event),
-                        catalogueRecords =
-                          next.catalogueRecords.updated(eventId, next.catalogueRecords.getOrElse(eventId, Vector.empty) :+ record)
+                        catalogueRecords = next.catalogueRecords
+                          .updated(eventId, next.catalogueRecords.getOrElse(eventId, Vector.empty) :+ record)
                       )
                     }
                     planned.matched.foreach { (eventId, record) =>
                       val upstreamFields = EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(record.raw))
-                      val updatedCorrections = next.corrections.map { c =>
-                        if
-                          Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(eventId) &&
+                      val active = next.corrections.filter(c =>
+                        Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(eventId) &&
                           c.status == Event.Correction.Status.Active
-                        then
+                      )
+                      val reconciled: Vector[(Event.Correction, Event.Correction.Outcome, String)] =
+                        active.map { c =>
                           val now = upstreamFields.getOrElse(Event.Correction.Field.rawOf(c.field), "null")
                           val outcome = Event.Correction.reconcile(
                             c.value,
                             c.upstreamValue,
                             Event.Correction.UpstreamValue.lifted(now)
                           )
-                          outcome match
-                            case Event.Correction.Outcome.Keep =>
-                              correctionsKept += 1
-                              c.copy(
-                                status = Event.Correction.Status.Active,
-                                upstreamNow = Some(Event.Correction.UpstreamNow.lifted(now))
-                              )
-                            case Event.Correction.Outcome.Retire =>
-                              correctionsRetired += 1
-                              c.copy(
-                                status = Event.Correction.Status.Agreed,
-                                upstreamNow = Some(Event.Correction.UpstreamNow.lifted(now))
-                              )
-                            case Event.Correction.Outcome.Conflict =>
-                              correctionsConflicts += 1
-                              c.copy(
-                                status = Event.Correction.Status.Conflict,
-                                upstreamNow = Some(Event.Correction.UpstreamNow.lifted(now))
-                              )
-                        else c
+                          (c, outcome, now)
+                        }
+                      reconciled.foreach { (_, outcome, _) =>
+                        outcome match
+                          case Event.Correction.Outcome.Keep     => correctionsKept += 1
+                          case Event.Correction.Outcome.Retire   => correctionsRetired += 1
+                          case Event.Correction.Outcome.Conflict => correctionsConflicts += 1
+                      }
+                      val byId: Map[Event.Correction.Id, (Event.Correction.Outcome, String)] =
+                        reconciled.map((c, outcome, now) => (c.id, (outcome, now))).toMap
+                      val refreshedEvent = next.events.get(eventId).map { event =>
+                        val refreshed = EventImportService.refreshOf(
+                          record,
+                          EventImportService.keptOf(reconciled.map((c, outcome, _) => (c.field, outcome, c.value))),
+                          event.names,
+                          event.wikidata
+                        )
+                        event.copy(
+                          label = refreshed.label,
+                          kind = refreshed.kind,
+                          timeSpan = refreshed.timeSpan,
+                          central = refreshed.central,
+                          plusMinus = refreshed.plusMinus,
+                          datingMethod = refreshed.datingMethod,
+                          historicity = refreshed.historicity,
+                          description = refreshed.description,
+                          geometry = refreshed.geometry,
+                          names = refreshed.names,
+                          wikidata = refreshed.wikidata,
+                          precision =
+                            EventPrecision.of(EventPrecision.uncertainty(refreshed.timeSpan, refreshed.plusMinus))
+                        )
+                      }
+                      next.events.get(eventId).foreach { before =>
+                        refreshedEvent.foreach { after =>
+                          if EventImportService.refreshChanged(before, after) then updatedCount += 1
+                        }
                       }
                       next = next.copy(
-                        corrections = updatedCorrections,
-                        catalogueRecords =
-                          next.catalogueRecords.updated(eventId, next.catalogueRecords.getOrElse(eventId, Vector.empty) :+ record)
+                        events = refreshedEvent match
+                          case Some(event) => next.events.updated(eventId, event)
+                          case None        => next.events,
+                        corrections = next.corrections.map { c =>
+                          byId.get(c.id) match
+                            case Some((outcome, now)) =>
+                              c.copy(
+                                status = Event.Correction.statusOf(outcome),
+                                upstreamNow = Some(Event.Correction.UpstreamNow.lifted(now))
+                              )
+                            case None => c
+                        },
+                        catalogueRecords = next.catalogueRecords
+                          .updated(eventId, next.catalogueRecords.getOrElse(eventId, Vector.empty) :+ record)
                       )
                     }
                     next
@@ -697,7 +890,7 @@ object EventImportService:
                   created = Count.counted(planned.created.size),
                   merged = planned.merged,
                   matched = Count.counted(planned.matched.size),
-                  updated = Count.counted(0),
+                  updated = Count.counted(updatedCount),
                   pending = Count.counted(0),
                   failed = Vector.empty,
                   skipped = planned.skipped,
@@ -720,8 +913,22 @@ object EventImportService:
     def rederive(
         request: EventImportService.RederiveRequest,
         progress: EventImportService.Progress -> Unit
-    )(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, EventImportService.RederiveReport] =
+    )(using
+        creator: Creator
+    )(using grant: Granted.CatalogueWrite): Either[Problems, EventImportService.RederiveReport] =
       val stored = storedRecords(request.provider)
+      val before = catalogue
+      val changedIds = stored.collect { (eventId, record) =>
+        before.events.get(eventId) match
+          case Some(event) =>
+            val refreshed = EventImportService.refreshOf(record, Map.empty, event.names, event.wikidata)
+            if event.label != refreshed.label || event.kind != refreshed.kind ||
+              event.timeSpan != refreshed.timeSpan || event.central != refreshed.central ||
+              event.plusMinus != refreshed.plusMinus || event.datingMethod != refreshed.datingMethod
+            then Some(eventId)
+            else None
+          case None => None
+      }.flatten
       var updated = 0
       if !DryRun.rawOf(request.dryRun) then
         val _ = state.updateAndGet { s =>
@@ -729,27 +936,68 @@ object EventImportService:
             val (eventId, record) = pair
             next.events.get(eventId) match
               case Some(event) =>
-                val span = EventImportService.spanOf(record)
-                if event.timeSpan != span || event.central != record.central then
-                  updated += 1
-                  next.copy(events = next.events.updated(eventId, event.copy(timeSpan = span, central = record.central, plusMinus = record.plusMinus, datingMethod = record.datingMethod)))
-                else next
+                val upstreamFields = EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(record.raw))
+                val active = next.corrections.filter(c =>
+                  Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(eventId) &&
+                    c.status == Event.Correction.Status.Active
+                )
+                val reconciled = active.map { c =>
+                  val now = upstreamFields.getOrElse(Event.Correction.Field.rawOf(c.field), "null")
+                  val outcome = Event.Correction.reconcile(
+                    c.value,
+                    c.upstreamValue,
+                    Event.Correction.UpstreamValue.lifted(now)
+                  )
+                  (c, outcome, now)
+                }
+                val byId = reconciled.map((c, outcome, now) => (c.id, (outcome, now))).toMap
+                val refreshed = EventImportService.refreshOf(
+                  record,
+                  EventImportService.keptOf(reconciled.map((c, outcome, _) => (c.field, outcome, c.value))),
+                  event.names,
+                  event.wikidata
+                )
+                val refreshedEvent = event.copy(
+                  label = refreshed.label,
+                  kind = refreshed.kind,
+                  timeSpan = refreshed.timeSpan,
+                  central = refreshed.central,
+                  plusMinus = refreshed.plusMinus,
+                  datingMethod = refreshed.datingMethod,
+                  historicity = refreshed.historicity,
+                  description = refreshed.description,
+                  geometry = refreshed.geometry,
+                  names = refreshed.names,
+                  wikidata = refreshed.wikidata,
+                  precision = EventPrecision.of(EventPrecision.uncertainty(refreshed.timeSpan, refreshed.plusMinus))
+                )
+                if changedIds.contains(eventId) then updated += 1
+                next.copy(
+                  events = next.events.updated(eventId, refreshedEvent),
+                  corrections = next.corrections.map { c =>
+                    byId.get(c.id) match
+                      case Some((outcome, now)) =>
+                        c.copy(
+                          status = Event.Correction.statusOf(outcome),
+                          upstreamNow = Some(Event.Correction.UpstreamNow.lifted(now))
+                        )
+                      case None => c
+                  }
+                )
               case None => next
           }
         }
       val report = EventImportService.RederiveReport(
         providers = request.provider.toVector,
         records = Count.counted(stored.size),
-        changed = Count.counted(stored.count { (id, _) =>
-          catalogue.events.get(id).exists(e => e.timeSpan != EventImportService.spanOf(catalogue.catalogueRecords(id).head))
-        }),
+        changed = Count.counted(changedIds.size),
         updated = Count.counted(updated),
         corrections = EventImportService.Report.Corrections(
           kept = Count.counted(0),
           retired = Count.counted(0),
           conflicts = Count.counted(0)
         ),
-        examples = Vector.empty
+        examples = changedIds.map(id => EventImportService.RederiveReport.Example.lifted(s"$id re-derived"))
       )
       progress(EventImportService.Progress.lifted(s"re-derived ${stored.size} record(s), $updated updated"))
       Right(report)
@@ -757,7 +1005,9 @@ object EventImportService:
     def candidates(
         request: EventImportService.CandidatesRequest,
         progress: EventImportService.Progress -> Unit
-    )(using creator: Creator)(using
+    )(using
+        creator: Creator
+    )(using
         read: Granted.CatalogueRead,
         write: Granted.CatalogueWrite
     ): Either[Problems, EventImportService.CandidatesReport] =
