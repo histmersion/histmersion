@@ -33,3 +33,14 @@ paths = [
 ]
 regexTarget = "match"
 regexes = ['''(?i)^(new|old)citekey"?\s*:\s*"?zrdelta201[01]_survey["`]?$''']
+
+[[allowlists]]
+description = "The events tests' synthetic source citekey is a name, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite\.scala$''',
+  '''^modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/EventServiceContract\.scala$''',
+]
+regexTarget = "match"
+regexes = ['''^(?:citekey"\s*:\s*|key\s*==\s*)"zzvolc2004_ash"$''']
