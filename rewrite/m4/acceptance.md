@@ -343,12 +343,42 @@ answer was edited or re-recorded.
 
 ## 7. A3: collection server and plugin portion (2026-12-12)
 
-This lane is incomplete: the CLI-side provider in `../design/plugins.md` §5 is not implemented. The existing CLI
-architecture depends on wire, storage and configuration parts, without the guarded plugin host. The task limits
-enforcement edits to those explicitly listed, and lists no CLI edge. The lane asked the owner directly to permit
-CLI dependencies on `util-plugins-infra` and `util-plugins-config`, with `plugins-calibre` available at runtime.
-No enforcement file has been changed. Server-side collection operations and their descriptor-based CLI rendering
-are implemented independently of that decision.
+This lane is incomplete: the CLI-side provider in `../design/plugins.md` §5 is not implemented. The owner has
+approved a database-free host split, the CLI's host/config compile edges and its Calibre runtime edge. The
+existing `util-plugins-infra` cannot supply that host: both its HTTP and process implementations reach
+`util-database-infra`. Server-side collection operations and their descriptor-based CLI rendering remain
+implemented independently of the local provider.
+
+A move-only HTTP prerequisite was tried on `enf-cli-collections` from `next-base` on 2026-12-12. The probe moved
+`Http.scala`, `Pinned.scala`, `Request.scala` and `Response.scala` unchanged from `util-http-infra` into a new
+`util-http-transport` infra part in the same `util.http` area. Its direct dependencies were `util-http-model`,
+`util-storage-infra`, `boundary-faults` and `boundary-http`; the old HTTP infra part depended on it. No compiler
+policy or `databaseFree` setting changed. The new part receives separation checking; the existing
+`util-http-infra` has a project-specific deferral in `project/enforcement/Flags.scala`.
+
+`sbt --client "reload; util-http-transport/compile"` failed with 11 E007 errors. On the `next-base` sources,
+`Http.scala:123` reports `Found: Array[Byte]^{any.rd}` / `Required: Array[Byte]^{}` at sttp's body argument;
+`Http.scala:127` reports `Found: IArray[Byte]^{any}` / `Required: IArray[Byte]` when constructing `Content`.
+`Pinned.scala:28` and `:57` report `Capability fresh.rd outlives its scope`; its Java array arguments and
+immutable-byte conversions account for the remaining seven errors. This requires source changes beyond moving
+code, so the task's explicit stop condition applies. The probe was reversed, the worktree returned to `m4-a3`,
+and no enforcement or application change from it was committed. Local diagnostics are retained in
+`target/http-transport-split.log` and `target/http-transport-split.patch`.
+
+Continuing requires approval to fix the HTTP capture errors while preserving behavior and generated policy.
+The process grant also requires a database-free split: `GrantedProcesses` uses `util-process-infra`, whose
+generated dependencies include `util-database-infra`. No CLI edge or local provider was added, and no library,
+compiler policy, canary or enforcement rule was loosened.
+
+Validation after restoring A3: root `Test/compile` passed with
+`sbt --server -batch -J-Xmx8g "Test/compile"`. The first run with the checkout's 4 GB heap failed with
+`java.lang.OutOfMemoryError: Java heap space`, followed by macro timeouts and a server disconnect; the larger-heap
+retry passed without source or build changes. Actual `testOnly *` runs passed for `cli`, `plugins-calibre`,
+`util-plugins-model`, `util-plugins-config`, `util-plugins-infra`, `util-plugins-surface`, `util-plugins-wire`,
+`util-plugins-wire-js`, `server` and `architecture`: 797 tests passed and the existing opt-in
+`server.RealConverterDbSuite` case was ignored. The test database setting names `histmersion_test` on port 55473.
+`scripts/enforcement/format-check.sh` passed, including its rejecting canary, and `git diff --check` passed.
+These checks validate the restored A3 tree, not the rejected split or the unimplemented CLI provider.
 
 SPI generation 13 adds file names, advertised formats and byte sizes, explicit lending-only access, guarded
 metadata previews and batch updates. `Text.bytes` copies immutable input in the existing reviewed in-memory SPI value facility;
