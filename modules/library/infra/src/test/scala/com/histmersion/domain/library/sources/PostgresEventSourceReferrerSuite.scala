@@ -31,8 +31,8 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
               ($old, 'The Old', $creator::jsonb),
               ($other, 'The Other', $creator::jsonb),
               ($next, 'The New', $creator::jsonb)""".update.written +
-          sql"""INSERT INTO events (id, label) VALUES
-              ('zqevs_war', 'The War'), ('zqevs_peace', 'The Peace')""".update.written +
+          sql"""INSERT INTO events (id, label, creator) VALUES
+              ('zqevs_war', 'The War', $creator::jsonb), ('zqevs_peace', 'The Peace', $creator::jsonb)""".update.written +
           sql"""INSERT INTO event_datings (event_id, citekey, not_before) VALUES
               ('zqevs_war', $old, -1200), ('zqevs_peace', $old, -1100), ('zqevs_peace', $next, -1100)""".update.written
       )
@@ -68,8 +68,8 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
         assertEquals(
           datings(database),
           Vector(
-            ("zqevs_peace", Citekey.rawOf(next)),
             ("zqevs_peace", Citekey.rawOf(old)),
+            ("zqevs_peace", Citekey.rawOf(next)),
             ("zqevs_war", Citekey.rawOf(next))
           )
         )
