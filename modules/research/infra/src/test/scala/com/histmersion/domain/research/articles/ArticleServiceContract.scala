@@ -1,7 +1,10 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
 
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.time.{Period, Year}
+import domain.kernel.paging.Paging
+import domain.kernel.time.{Period, Year}
+import domain.research.articles.stored.Yaml
+
 import munit.FunSuite
 
 abstract class ArticleServiceContract extends FunSuite:
@@ -25,6 +28,17 @@ abstract class ArticleServiceContract extends FunSuite:
         Right(ResearchFixture.kept.articles.map(a => Article.Ref(a.slug, a.title, a.summary)))
       )
       assertEquals(service.refs(Set.empty), Right(Vector.empty))
+    }
+
+  test("a former slug supplies the same canonical article note on both twins"):
+    withService(ResearchFixture.kept) { service =>
+      def note(slug: Slug) = for
+        current <- service.canonical(slug)
+        loaded <- service.load(current)
+      yield loaded.map(article => Yaml().written(Article.Note(article, None)))
+      assertEquals(note(Slug("former-walls")), note(Slug("walls")))
+      assertEquals(note(Slug("walls")), Right(Some(Yaml().written(Article.Note(ResearchFixture.article, None)))))
+      assertEquals(note(Slug("absent")), Right(None))
     }
 
   test("source backlinks have a title order and article backlinks omit self links"):

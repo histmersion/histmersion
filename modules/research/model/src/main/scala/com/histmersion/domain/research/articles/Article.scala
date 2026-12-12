@@ -44,6 +44,16 @@ final case class Article(
 )
 
 object Article:
+  final case class Note(article: Article, generated: Option[Body]):
+    def body: Option[Body] = Body.note(article.body, generated)
+
+  object Note:
+    type Text = Text.T
+    object Text extends Newtype[String, Pure]
+
+    trait Format:
+      def written(note: Note): Text
+
   type Title = Title.T
   object Title extends Newtype[String, Pure]:
     def stated(title: Title): Either[Problems, Title] =
@@ -75,6 +85,10 @@ object Article:
     private def emphasis: Vector[String] = Vector("**", "__", "*", "_")
 
     def joined(parts: Vector[Body]): Body = carry(parts.map(unwrap).mkString)
+
+    def note(written: Body, generated: Option[Body]): Option[Body] =
+      val parts = (Vector(written) ++ generated).map(unwrap).map(_.trim).filter(_.nonEmpty)
+      Option.when(parts.nonEmpty)(carry(parts.mkString("\n\n")))
 
     private[articles] def tokens(body: Body): Vector[Listing.Token] = Listing.Token.split(unwrap(body))
 

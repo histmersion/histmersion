@@ -60,6 +60,14 @@ final class CoverageMarkdownSuite extends FunSuite:
   test("the filter's line quotes its words and states its bounds in master's order"):
     assertEquals(filter.line.shown, "search {query: \"bronze_age *walls*\", tags: [\"zr-oracle\"], from: -1200}")
 
+  test("export encloses the same generated Not used and Method sections in master's markers"):
+    val found = coverage(total = Coverage.Count(0), checked = Coverage.Count(0))
+    assertEquals(
+      Coverage.exported(found).shown,
+      "<!-- generated from the article's filter: edits here are not kept -->\n\n" +
+        Coverage.sections(found).shown + "\n\n<!-- end of generated sections -->"
+    )
+
   test("a filter that returns nothing says so, and the Method escapes the query's emphasis characters"):
     assertEquals(
       Coverage.sections(coverage(total = Coverage.Count(0), checked = Coverage.Count(0))),

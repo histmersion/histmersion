@@ -214,6 +214,17 @@ object Coverage:
 
   def sections(coverage: Coverage): Markdown = Markdown.lines(Vector(notUsed(coverage), "", method(coverage)))
 
+  def exported(coverage: Coverage): Markdown =
+    Markdown.lines(
+      Vector(
+        "<!-- generated from the article's filter: edits here are not kept -->",
+        "",
+        sections(coverage).shown,
+        "",
+        "<!-- end of generated sections -->"
+      )
+    )
+
   private def capped(coverage: Coverage): Boolean = coverage.checked.below(coverage.total)
 
   private def driftLine(drift: Drift): String =
