@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&formatversion=2&props=claims&ids=Q1%7CQ2%7CQ3%7CQ4","status":200,"headers":[{"name":"content-type","value":"application/json"}]}

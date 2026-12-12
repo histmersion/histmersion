@@ -15,7 +15,7 @@ final class CatalogueKit(loader: ClassLoader):
     min-year = -12000
     gvp { url = "https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows", page-size = 5000, window-years = 1000, request-interval-ms = 0, floor-year = -9700 }
     noaa { url = "https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1", page-size = 200, request-interval-ms = 0, datasets = "earthquakes,volcanoes,tsunamis" }
-    wikidata { sparql-url = "https://query.wikidata.org/sparql", request-interval-ms = 0, classes = "Q188055:siege", languages = "en" }
+    wikidata { sparql-url = "https://query.wikidata.org/sparql", request-interval-ms = 60000, classes = "Q188055:siege", languages = "en" }
   }""")
 
   def run[A](

@@ -43,10 +43,11 @@ object Staged:
     case Host, External
 
   enum Kind derives CanEqual:
-    case Catalogue, Gazetteer, Other
+    case Catalogue, Gazetteer, Refiner, Other
 
     def parse(id: Registry.Id, ownership: Ownership): Either[Plugin.Failure, Registry.Id] =
       val reserved = this match
+        case Refiner   => Set("wikidata")
         case Catalogue => Set("gvp", "noaa", "wikidata", "smithsonian", "volcano", "ncei", "wd")
         case Gazetteer =>
           Set("cliopatria", "awmc", "chronontology", "land", "periodo", "geonames", "wikidata", "lpf", "tgn")

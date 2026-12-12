@@ -9,17 +9,17 @@ import munit.FunSuite
 final class GvpSuite extends FunSuite:
   private val kit = CatalogueKit(getClass.getClassLoader)
   private val links = CatalogueSettings.Links(
-    Settings.Text("https://volcano.si.edu"),
-    Settings.Text("https://volcano.si.edu/volcano.cfm?vn={id}")
+    home = Settings.Text("https://volcano.si.edu"),
+    record = Settings.Text("https://volcano.si.edu/volcano.cfm?vn={id}")
   )
   private val catalogue = GvpCatalogue(
-    Settings.Text("https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows"),
-    Settings.Number(5000L),
-    Settings.Number(1000L),
-    Settings.Number(0L),
-    Settings.Number(-9700L),
-    Settings.Number(-12000L),
-    links
+    endpoint = Settings.Text("https://webservices.volcano.si.edu/geoserver/GVP-VOTW/ows"),
+    pageSize = Settings.Number(5000L),
+    windowYears = Settings.Number(1000L),
+    interval = Settings.Number(0L),
+    floor = Settings.Number(-9700L),
+    minimum = Settings.Number(-12000L),
+    links = links
   )
 
   test("GVP replay registers, reads a window through the guard, and keeps uncertainty"):

@@ -15,5 +15,8 @@ final class NoaaPlugin extends Plugin:
       page <- read.positive(Settings.Key("events.noaa.page-size"))
       interval <- read.interval(Settings.Key("events.noaa.request-interval-ms"))
       datasets <- read.text(Settings.Key("events.noaa.datasets"))
-      _ <- context.eventCatalogues.add(Registry.Id("noaa"), NoaaCatalogue(url, page, interval, datasets, links))
+      _ <- context.eventCatalogues.add(
+        Registry.Id("noaa"),
+        NoaaCatalogue(endpoint = url, pageSize = page, interval = interval, datasets = datasets, links = links)
+      )
     yield ()

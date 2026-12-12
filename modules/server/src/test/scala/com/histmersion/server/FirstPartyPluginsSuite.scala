@@ -68,6 +68,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
       Set(Registry.Id("awmc"), Registry.Id("chronontology"), Registry.Id("cliopatria"))
     )
     assertEquals(set.catalogues.map(_.id).toSet, Set(Registry.Id("gvp"), Registry.Id("noaa"), Registry.Id("wikidata")))
+    assertEquals(set.refiners.map(_.id), Vector(Registry.Id("wikidata")))
     assertEquals(set.collections, Vector.empty)
     assertEquals(
       set.fetchers.map(_.id).toSet,
@@ -146,5 +147,6 @@ final class FirstPartyPluginsSuite extends FunSuite:
       assertEquals(current.eq(earlier), earlier.id != Registry.Id("gvp"))
     }
     before.gazetteers.foreach(earlier => assert(after.gazetteers.find(_.id == earlier.id).get.eq(earlier)))
+    before.refiners.foreach(earlier => assert(after.refiners.find(_.id == earlier.id).get.eq(earlier)))
     assertEquals(before.catalogues.size, 3)
     assertEquals(after.catalogues.size, 3)

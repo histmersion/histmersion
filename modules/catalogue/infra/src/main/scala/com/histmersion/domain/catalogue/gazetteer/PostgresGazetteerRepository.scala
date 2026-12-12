@@ -10,6 +10,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.identity.Reference
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
@@ -1005,10 +1006,11 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
     )
 
   override def siteTypesPending(using ReadTx): Either[Problems, Gazetteer.Count] =
+    val target = Reference.Kind.Place.wire
     sql"""SELECT count(*)::int FROM places p
           WHERE p.import_source = 'wikidata' AND p.id ~ '^wikidata_q[1-9][0-9]*$$' AND p.site_type_checked_at IS NULL
             AND (EXISTS (SELECT 1 FROM finding_places fp WHERE fp.place_id = p.id)
-                 OR EXISTS (SELECT 1 FROM media_links m WHERE m.target_type = 'place' AND m.target_id = p.id))"""
+                 OR EXISTS (SELECT 1 FROM media_links m WHERE m.target_type = $target AND m.target_id = p.id))"""
       .query[Int]
       .rows
       .map(os => count(os.headOption.getOrElse(0)))

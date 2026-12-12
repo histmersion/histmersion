@@ -16,8 +16,29 @@ final class WikidataPlugin extends Plugin:
       interval <- read.interval(Settings.Key("events.wikidata.request-interval-ms"))
       classes <- read.text(Settings.Key("events.wikidata.classes"))
       languages <- read.text(Settings.Key("events.wikidata.languages"))
+      api <- read.text(Settings.Key("site-types.api-url"))
+      maxlag <- read.nonnegative(Settings.Key("site-types.maxlag"))
+      batch <- read.positive(Settings.Key("site-types.batch"))
+      depth <- read.nonnegative(Settings.Key("site-types.superclass-depth"))
+      apiInterval <- read.interval(Settings.Key("site-types.request-interval-ms"))
       _ <- context.eventCatalogues.add(
         Registry.Id("wikidata"),
-        WikidataCatalogue(endpoint, interval, classes, languages, links)
+        WikidataCatalogue(
+          endpoint = endpoint,
+          interval = interval,
+          configured = classes,
+          languages = languages,
+          links = links
+        )
+      )
+      _ <- context.siteTypeRefiners.add(
+        Registry.Id("wikidata"),
+        SiteRefinement(
+          api = api,
+          maxlag = maxlag,
+          batch = batch,
+          depth = depth,
+          interval = apiInterval
+        )
       )
     yield ()

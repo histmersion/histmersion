@@ -8,7 +8,7 @@ final class CatalogueSettings(settings: Settings):
     for
       home <- text(Settings.Key("home-url"))
       record <- text(Settings.Key("record-url"))
-    yield CatalogueSettings.Links(home, record)
+    yield CatalogueSettings.Links(home = home, record = record)
 
   def text(key: Settings.Key): Either[Plugin.Failure, Settings.Text] =
     settings
@@ -28,6 +28,9 @@ final class CatalogueSettings(settings: Settings):
     )
 
   def interval(key: Settings.Key): Either[Plugin.Failure, Settings.Number] =
+    nonnegative(key)
+
+  def nonnegative(key: Settings.Key): Either[Plugin.Failure, Settings.Number] =
     number(key).flatMap(value =>
       Either.cond(
         value.plain >= 0 && value.plain.isValidInt,

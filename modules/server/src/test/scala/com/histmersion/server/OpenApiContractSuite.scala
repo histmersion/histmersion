@@ -309,9 +309,12 @@ object OpenApiContractSuite:
 
   def placeWrites: Vector[String] = Vector(
     """/api/site-types/refine.post.responses: only master has 202 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/JobInfo"}}}}""",
-    """/api/site-types/refine.post.responses: only master has 400 = {"description":"Invalid value for: body","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
     """/api/site-types/refine.post.responses: only next has 200 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SiteTypesRefineResult"}}}}""",
-    """/api/site-types/refine.post: only master has requestBody = {"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Request4"}}},"required":true}""",
+    """schema Request4 (next: RefineBody).properties.dryRun.type: master boolean, next ["boolean","null"]""",
+    """schema Request4 (next: RefineBody).properties.refresh.type: master boolean, next ["boolean","null"]""",
+    """schema Request4 (next: RefineBody).properties: only master has createdBy = {"anyOf":[{"$ref":"#/components/schemas/By"},{"type":"null"}]}""",
+    """schema Request4 (next: RefineBody).properties: only master has via = {"type":["string","null"]}""",
+    "schema Request4 (next: RefineBody).title: master Request, next RefineBody",
     "schema Add (next: AddBody).properties.kind: only master has description = one of region, polity, site, feature, people",
     """schema Add (next: AddBody).properties.names.type: master array, next ["array","null"]""",
     "schema Add (next: AddBody).properties.source: only master has description = where the coordinates come from (a gazetteer id, a map, a publication)",

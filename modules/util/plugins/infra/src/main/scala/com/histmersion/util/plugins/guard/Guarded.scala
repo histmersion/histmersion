@@ -6,16 +6,19 @@ import kernel.boundary.faults.Faults
 import plugin.api.{
   EventCatalogue,
   GazetteerSource,
+  Http,
   Log,
   Plugin,
   SecretVault,
   Settings,
+  SiteTypeRefiner,
   SourceCollection,
   SourceFetcher,
   Year
 }
 import util.plugins.{PluginSet, ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
+import util.runtime.RateGate
 
 import java.time.{Clock, Duration, Year as CalendarYear}
 import java.util.ServiceLoader
@@ -66,6 +69,47 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
 
   def gazetteer(contribution: Staged.Contribution[GazetteerSource]): GazetteerCall =
     GazetteerCall(contribution, call(contribution.plugin))
+
+  def refine(
+      contribution: Staged.Contribution[SiteTypeRefiner],
+      sites: Vector[SiteTypeRefiner.Site],
+      http: Http^
+  ): Either[Problems, Vector[SiteTypeRefiner.Result]] =
+    contribution.lend([C^] =>
+      (value: SiteTypeRefiner^{C}) =>
+        call(contribution.plugin).guarded(ProviderCalled.Operation.fetch) {
+          val validSites = sites.map(_.item).distinct.size == sites.size && sites.forall(site =>
+            site.item.plain.matches("Q[1-9][0-9]*") && site.imported.forall(_.plain.matches("Q[1-9][0-9]*"))
+          )
+          if !validSites then Left(Plugin.Failure.Invalid(Plugin.Failure.Field("sites")))
+          else
+            value.refine(sites, http).flatMap { results =>
+              val asked = sites.map(_.item).toSet
+              val valid =
+                results.map(_.item).distinct.size == results.size && results
+                  .forall(result => asked(result.item) && result.kind.forall(kind => kind.wire.plain.nonEmpty))
+              Either.cond(
+                valid,
+                results,
+                Plugin.Failure.Invalid(Plugin.Failure.Field("sites"))
+              )
+            }
+        }
+    )
+
+  def refinementHttp[A](contribution: Staged.Contribution[SiteTypeRefiner], http: Http^)(
+      use: Http^ => Either[Problems, A]
+  ): Either[Problems, A] =
+    contribution
+      .lend([C^] =>
+        (value: SiteTypeRefiner^{C}) =>
+          call(contribution.plugin).guarded(ProviderCalled.Operation.describe) {
+            val interval = value.requestIntervalMs
+            Either
+              .cond(interval.plain >= 0, interval, Plugin.Failure.Invalid(Plugin.Failure.Field("request-interval-ms")))
+          }
+      )
+      .flatMap(interval => use(new PacedHttp(http, RateGate(clock, Duration.ofMillis(interval.plain.toLong)))))
 
   private def described(service: Plugin): Either[Problems, Plugin.Info] =
     call(Guarded.unidentified).guarded(ProviderCalled.Operation.describe)(Right(service.info))

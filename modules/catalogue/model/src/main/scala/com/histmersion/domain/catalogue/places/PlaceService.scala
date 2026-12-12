@@ -1,14 +1,17 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
@@ -381,7 +384,7 @@ object PlaceService:
               timeBasis =
                 if place.period.start.isDefined then Place.Entry.TimeBasis.Dated else Place.Entry.TimeBasis.Grouping,
               locationPrecision = Place.Entry.LocationPrecision.Stated,
-              siteType = None,
+              siteType = place.siteType,
               record = Place.Record.empty,
               creator = None,
               createdAt = None

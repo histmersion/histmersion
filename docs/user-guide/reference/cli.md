@@ -118,7 +118,7 @@ hand.
 | `histmersion places search [--as-of <integer>] [--limit <integer>] [--json] [<query>]` | Find places by name; the `id` it prints is what `--place` wants |
 | `histmersion places show [--as-of <integer>] [--depth <integer>] [--no-tree] [--json] <id>` | One place: geometry, validity, parents and the subtree |
 | `histmersion places children [--as-of <integer>] [--json] <id>` | What one place contains, as of a year |
-| `histmersion places site-types [--dry-run] [--limit <integer>] [--refresh] [--no-wait] [--json]` | Refine the type (settlement, fortification, burial…) of the Wikidata sites on the map from their items' classes, as a server job; Pleiades and GeoNames sites are typed from their own fields already |
+| `histmersion places site-types --body '<JSON>' [--json]` | Queue refinement of mapped Wikidata sites. The JSON body accepts `dryRun`, `refresh` and a positive `limit`; omitted flags mean false. Dry runs count pending sites without HTTP or writes. Read completion through the returned job id. |
 | `histmersion places rename [--json] <old> <new>` | Give a place a new gazetteer id — names, parents, events and finding assignments follow. The old id stays an alias: every read and every write that names it (put, patch, delete, rename, a reference) goes to the record under its new id, and the answer names the new id. |
 | `histmersion places name add [--lang <string>] [--json] <place-id> <name>` | Give a place a further name (kept by every re-seed): `places name add pleiades_678430 'Lake Kinneret' --lang en` |
 | `histmersion places name rm [--lang <string>] [--json] <place-id> <name>` | Remove a name added by hand (a name the seed gives cannot be removed) |

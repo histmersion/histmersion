@@ -1,19 +1,27 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.api.catalogue.places.{Place as WirePlace, PlacesOperations}
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import api.catalogue.places.{Place as WirePlace, PlacesOperations}
+import api.kernel.time.Year as WireYear
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.{Principal, User}
+import domain.kernel.problem.{Outcome, Problems}
+import domain.kernel.time.Year
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+
 import munit.FunSuite
 
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
+
 final class PlacesControllersSuite extends FunSuite:
+  private def refinementRequest: WirePlace.RefineBody = WirePlace.RefineBody(
+    dryRun = None,
+    refresh = None,
+    limit = None
+  )
   private val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
 
   private val everyone = new Authorizer.Policy:
@@ -329,7 +337,7 @@ final class PlacesControllersSuite extends FunSuite:
           person
         )
       ),
-      ("site_types_refine", handlers.answer(PlacesOperations.SiteTypesRefine, (), person))
+      ("site_types_refine", handlers.answer(PlacesOperations.SiteTypesRefine, refinementRequest, person))
     )
     assertEquals(calls.size, 8)
     calls.foreach((name, call) => assertRefusedByPermission(call, Grant.CatalogueWrite, what = s"$name:"))
@@ -579,12 +587,8 @@ final class PlacesControllersSuite extends FunSuite:
     assertEquals(renamed.toOption.get.to.shown, "zz_fresh")
     assertEquals(renamed.toOption.get.rewritten, Vector.empty)
 
-  test("site-types refine answers the not-yet-applied stub, and only for a writer"):
-    val refused = handlers.answer(PlacesOperations.SiteTypesRefine, (), person)
+  test("site-types refine requires a writer and a registered refinement runner"):
+    val refused = handlers.answer(PlacesOperations.SiteTypesRefine, refinementRequest, person)
     assertRefusedByPermission(refused, Grant.CatalogueWrite, what = "site_types_refine by a reader:")
-    val answered = writeHandlers.answer(PlacesOperations.SiteTypesRefine, (), person)
-    assert(answered.isRight, answered.toString)
-    val result = answered.toOption.get
-    assertEquals(result.pending.shown, "0")
-    assertEquals(result.job, None)
-    assertEquals(result.applied.shown, "false")
+    val answered = writeHandlers.answer(PlacesOperations.SiteTypesRefine, refinementRequest, person)
+    assert(answered.isLeft, answered.toString)

@@ -35,6 +35,7 @@ enum TestkitProblem extends Problem derives CanEqual:
 
   case NoCatalogue(catalogue: Registry.Id)
   case NoGazetteer(gazetteer: Registry.Id)
+  case NoRefiner(refiner: Registry.Id)
 
   case NoCollection(collection: Registry.Id)
 
@@ -45,7 +46,7 @@ enum TestkitProblem extends Problem derives CanEqual:
   case NothingRecorded(directory: Root)
 
   def outcome: Outcome = this match
-    case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NoCatalogue(_) | NoGazetteer(_) |
+    case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NoCatalogue(_) | NoGazetteer(_) | NoRefiner(_) |
         NothingRecorded(_) =>
       Outcome.NotFound
     case Unparsed(_) | UnknownMode     => Outcome.Usage

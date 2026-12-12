@@ -11,7 +11,8 @@ import plugin.api.{
   Http,
   Licence,
   Plugin,
-  Registry
+  Registry,
+  SiteTypeRefiner
 }
 import util.plugins.{PluginSet, Staged}
 import util.runtime.{Live, Scope}
@@ -39,6 +40,10 @@ final class PluginsListingSuite extends FunSuite:
     .setTo(
       Vector(Staged.Contribution[GazetteerSource](id, Registry.Id("fixture-places"), PluginsListingSuite.Places()))
     )
+    .modify(_.refiners)
+    .setTo(
+      Vector(Staged.Contribution[SiteTypeRefiner](id, Registry.Id("fixture-sites"), PluginsListingSuite.Refiner()))
+    )
 
   private def parsed(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
   private def fixture: Json =
@@ -46,7 +51,7 @@ final class PluginsListingSuite extends FunSuite:
     try parsed(source.mkString)
     finally source.close()
 
-  test("plugins.json lists both registered kinds through the real HTTP composition"):
+  test("plugins.json lists catalogue, gazetteer and refiner kinds through the real HTTP composition"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(
       "histmersion.server.port = 8000",
@@ -76,7 +81,7 @@ final class PluginsListingSuite extends FunSuite:
       writeToString(fixture)(using JsonCodec.jsonValueCodec)
     )
 
-  test("the plugins MCP tool executes the listing and includes both contribution kinds"):
+  test("the plugins MCP tool executes the listing and includes all three contribution kinds"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(
       "histmersion.server.port = 8000",
@@ -102,9 +107,18 @@ final class PluginsListingSuite extends FunSuite:
     }
     assert(body.contains("event-catalogue:fixture-events"), body)
     assert(body.contains("gazetteer-source:fixture-places"), body)
+    assert(body.contains("site-type-refiner:fixture-sites"), body)
     assert(!body.contains("\"isError\":true"), body)
 
 object PluginsListingSuite:
+  final class Refiner extends SiteTypeRefiner:
+    def requestIntervalMs: EventCatalogue.RequestIntervalMs = EventCatalogue.RequestIntervalMs(0)
+    def refine(
+        sites: Vector[SiteTypeRefiner.Site],
+        http: Http^
+    ): Either[Plugin.Failure, Vector[SiteTypeRefiner.Result]] =
+      Left(Plugin.Failure.NotFound)
+
   final class Events extends EventCatalogue:
     def title: EventCatalogue.Title = EventCatalogue.Title("Crafted")
     def licence: Licence = Licence("CC0-1.0")

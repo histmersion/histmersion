@@ -37,6 +37,7 @@ import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerController
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
 import domain.catalogue.places.{PlacesControllers, PlaceService, PlacesHandlers}
+import domain.catalogue.places.refinement.Service
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
@@ -165,6 +166,7 @@ final class Composition(
     val periodsSources: PeriodsSources,
     val periodsBounds: PeriodoDataset.Bounds,
     val places: PlaceService,
+    val siteTypes: Service,
     val placesLimits: PlacesControllers.Limits,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
@@ -388,7 +390,9 @@ final class Composition(
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
-  lazy val placesControllers: PlacesControllers = PlacesControllers(places, placesLimits)
+  lazy val placesControllers: PlacesControllers = new PlacesControllers(places, placesLimits, refinement)
+  lazy val refinement: RefineSites =
+    new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner))
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)

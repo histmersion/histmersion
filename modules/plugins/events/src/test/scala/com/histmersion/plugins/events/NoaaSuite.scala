@@ -12,16 +12,16 @@ import munit.FunSuite
 final class NoaaSuite extends FunSuite:
   private val kit = CatalogueKit(getClass.getClassLoader)
   private val links = CatalogueSettings.Links(
-    Settings.Text("https://www.ngdc.noaa.gov/hazard/"),
-    Settings.Text("https://www.ngdc.noaa.gov/hazel/view/hazards/{dataset}/event-more-info/{id}")
+    home = Settings.Text("https://www.ngdc.noaa.gov/hazard/"),
+    record = Settings.Text("https://www.ngdc.noaa.gov/hazel/view/hazards/{dataset}/event-more-info/{id}")
   )
   private val query = CatalogueQuery(None, Year(499))
   private val catalogue = NoaaCatalogue(
-    Settings.Text("https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1"),
-    Settings.Number(200L),
-    Settings.Number(0L),
-    Settings.Text("earthquakes,volcanoes,bogus,tsunamis"),
-    links
+    endpoint = Settings.Text("https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1"),
+    pageSize = Settings.Number(200L),
+    interval = Settings.Number(0L),
+    datasets = Settings.Text("earthquakes,volcanoes,bogus,tsunamis"),
+    links = links
   )
 
   Vector("earthquakes", "volcanoes", "tsunamis").foreach { dataset =>

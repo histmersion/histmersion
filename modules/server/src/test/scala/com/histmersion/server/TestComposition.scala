@@ -21,6 +21,7 @@ import domain.catalogue.gazetteer.{
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
+import domain.catalogue.places.refinement.Service as RefinementService
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
@@ -101,7 +102,9 @@ final case class TestComposition(
     jobService: Option[JobService] = None,
     dataRoots: Vector[StorageReports.Target] = Vector.empty,
     upstreams: Http = TestComposition.offline,
-    assessments: Option[AssessmentService] = None
+    assessments: Option[AssessmentService] = None,
+    siteTypes: RefinementService = RefinementService.InMemory(AtomicReference(CatalogueState.empty)),
+    outbound: Http = TestComposition.offline
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -375,6 +378,7 @@ final case class TestComposition(
       periodsSources = periodsSources,
       periodsBounds = TestComposition.periodsBounds,
       places = places,
+      siteTypes = siteTypes,
       placesLimits = placesLimits,
       gazetteer = gazetteer,
       gazetteerFiles = gazetteerFiles,
@@ -414,7 +418,7 @@ final case class TestComposition(
       restarter = Restarter.manual,
       converterSupervisor = supervisor,
       plugins = plugins,
-      pluginHttp = TestComposition.offline,
+      pluginHttp = outbound,
       pluginGuard = Guarded(java.time.Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
       upstreamQuotas =
         UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),

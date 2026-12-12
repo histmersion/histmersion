@@ -1,6 +1,6 @@
 # SPI generations
 
-`13/plugin-api-api.txt` pins generation 13's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`14/plugin-api-api.txt` pins generation 14's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
@@ -29,3 +29,8 @@ they process only supplied bytes or text and return data, obtain no host authori
 The ZIP reader closes its in-memory stream, skips directories and Mac metadata, and returns the first usable
 entry or `Broken(Garbled)`. Plugins and upstreams keep safe mode, separation checking and explicit nulls.
 Generation 12's record is retained unchanged.
+
+Generation 14 adds a staged `site-type-refiners` registry. A refiner receives Wikidata item ids and import
+classes, returns typed data, and declares its HTTP interval. The host owns pacing, grants, validation and
+the call budget. Gazetteer and event contributions keep their separate registries. The generation 12 and 13
+records are retained unchanged.

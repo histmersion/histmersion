@@ -1,19 +1,31 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.api.catalogue.places.{Place as WirePlace, PlacesOperations}
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.Locale
+import api.catalogue.places.{Place as WirePlace, PlacesOperations}
+import api.kernel.time.Year as WireYear
+import domain.catalogue.places.refinement.SiteType
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.jobs.Job
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
-final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Limits):
+import java.util.Locale
+
+import scala.caps.SharedCapability
+
+final class PlacesControllers(
+    places: PlaceService,
+    limits: PlacesControllers.Limits,
+    refinement: SiteType.Runner^ = SiteType.Runner.unavailable
+) extends SharedCapability:
   import PlacesControllers.*
 
   def search(
@@ -205,17 +217,29 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       renamed <- places.rename(Place.Id.lift.carried(id), to)(using granted)
     yield wireRenamed(renamed)
 
-  def siteTypesRefineStub()(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.SiteTypesRefineResult] =
-    val _ = granted
-    Right(
-      WirePlace.SiteTypesRefineResult(
-        pending = WirePlace.Count(0),
-        job = None,
-        applied = WirePlace.Applied(literal = false)
+  def refineSiteTypes(body: WirePlace.RefineBody)(using
+      granted: Granted.CatalogueWrite
+  ): Either[Problems, WirePlace.SiteTypesRefineResult] =
+    val apply = if body.dryRun.exists(_.shown == "true") then SiteType.Apply.DryRun else SiteType.Apply.Apply
+    for started <- refinement.start(
+        SiteType.Request(
+          apply = apply,
+          refresh = if body.refresh.exists(_.shown == "true") then SiteType.Refresh.Refresh else SiteType.Refresh.Reuse,
+          limit = body.limit.flatMap(limit => SiteType.Limit.lift.parsed(limit).toOption)
+        )
       )
+    yield WirePlace.SiteTypesRefineResult(
+      pending = WirePlace.Count.lift.carried(started.pending),
+      job = started.job.map(id => WirePlace.JobId.lift.carried(JobText.of(id))),
+      applied =
+        if apply == SiteType.Apply.Apply then WirePlace.Applied(literal = true) else WirePlace.Applied(literal = false)
     )
 
 object PlacesControllers:
+  type JobText = JobText.T
+  object JobText extends Newtype[String, Pure]:
+    def of(id: Id[Job]): JobText = carry(id.shown)
+
   final case class Limits(
       search: Limits.Search,
       children: Limits.Children,

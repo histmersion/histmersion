@@ -55,7 +55,7 @@ final class WikidataCatalogue(
       rows <- Json.parse(raw.plain).toOption
       document = Json.obj(Vector("results" -> Json.obj(Vector("bindings" -> rows))))
       fresh <- WikidataCatalogue.parse(document, stored.kind, links).toOption.flatMap(_.headOption)
-    yield CatalogueRecord.names(fresh, stored)
+    yield CatalogueRecord.names(fresh = fresh, stored = stored)
 
 object WikidataCatalogue:
   def query(id: WikidataId, query: CatalogueQuery, languages: Settings.Text): String =

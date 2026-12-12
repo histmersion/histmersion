@@ -125,9 +125,10 @@ S1 ─► S2 ─► S3 ─► S4 ─► S8 ─► S9 ─► S10 ─► S11
   `InMemory` passage source until then.
 - S11's tiles embed S2's `PlaceSql` and the site types; the `media` layer lines of `map.txt` stay `notYet` until
   M7 registers its `MapLayer`.
-- The site types (`place_types`, job kind `site-types`, `POST /api/site-types/refine`) are deferred to S6/S7 with the
-  plugins: S4 serves the refine endpoint as the named stub `siteTypesRefineStub`, and the real refine job runs when
-  S6/S7 register the gazetteer plugins that produce the types.
+- S7 completes the site types handoff from S4: the `site-types` job and `POST /api/site-types/refine` use a typed
+  refiner contribution from the Wikidata plugin. The host retains the plugin guard and manifest grants; the
+  catalogue service selects mapped sites and writes their type and checked state. Both service twins and the job
+  run against recorded or crafted HTTP answers, including dry runs, refresh and a bounded import.
 - The web setup wizard (M10) calls S4's gazetteer fetch, S5's basemap fetch and the periods fetch (#392).
 
 ## 3. Oracles

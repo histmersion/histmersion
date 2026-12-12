@@ -12,10 +12,10 @@ missing and why. "CI" is the `next` workflow.
 | **S1** the oracle fixture and harness | met (#407; `fixture.sql` re-captured with `source_chunks`, #482) | `CatalogueOracleSuite`, `PeriodsOracleSuite` (server) — the recorded lines replay end to end |
 | **S2** places: model, store, reads | met (#408–#413) | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
-| **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
+| **S4** the gazetteer | met (#437, #438, #446, #448); the site-types handoff is implemented on the S7 branch, awaiting review | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | met: S5 (1/7–3/7) in #451–#453, the rest of S5 and S5b in #461, merged 2026-12-11 with its required checks | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6** the plugin kinds and upstreams | met: #460, merged 2026-12-11 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
-| **S7** the first-party plugins | implemented on `m6-s7`, awaiting review; the existing site-types prerequisite is still unmet | `AwmcSuite`, `ChronOntologySuite`, `CliopatriaSuite` (10 tests) and `GvpSuite`, `NoaaSuite`, `WikidataSuite` (12 tests), all replay-only; SPI 13 adds in-memory ZIP decoding and root-locale text conversion, retaining generation 12; `FirstPartyPluginsSuite` proves discovery, generation retention and targeted settings rebuilds; `CataloguePluginsHostSuite` exercises both HTTP listings, a guarded idempotent `places-fetch` job and Cliopatria's parent relations across batches; `GazetteerServiceContract` covers multi-batch sweeps, refreshed records and imported relations on both twins (15 in-memory and 16 Postgres tests, port 55473); MCP/OpenAPI comparisons record only the added catalogue listing. E-PLUGINSCAN rejects `java.io.File` in both plugin parts and the external fixture; all eight build canaries, 153 enforcement tests and 161 canary coverage entries pass. `plan.md`'s site-types item and `migration.md` §6's refinement row remain unmet. Persistent event import is S9's service. |
+| **S7** the first-party plugins | implemented on `m6-s7`, awaiting review | All six plugins have manifest grants and replay suites (10 gazetteer and 15 event/refinement tests). SPI 13 supplies in-memory ZIP decoding; SPI 14 adds a staged, guarded site-type refiner. Host suites prove discovery, generation retention, targeted reloads, both HTTP listings, idempotent fetch jobs, imported parent relations and real refinement jobs with dry runs, refresh and limits. Gazetteer contracts pass 15 in-memory and 16 Postgres cases; refinement contracts pass three cases on each twin, including finding and media placements. E-PLUGINSCAN refuses `java.io.File` in both plugin parts and the external fixture. Local enforcement, architecture and formatting evidence is recorded in §6. The persistent event-import job belongs to S9; the catalogue import runner is exercised through the guard and testkit here. |
 | **S8** events: model, store, reads | in flight: #465, a draft pull request, not on `next` | — |
 | **S9**–**S11** event writes and imports, attestations and leads, tiles | not started | — |
 
@@ -27,11 +27,6 @@ budgets at live density need S11 and have not been run.
 
 ## 2. Deferred items
 
-- **The site types** (`place_types`, job kind `site-types`, `POST /api/site-types/refine`): deferred to the plugin
-  slices S6/S7 (coordinator decision, #446). S4 serves the endpoint as the named stub `siteTypesRefineStub`
-  (200 `{pending, job, applied}` with pending 0, applied false); the real refine job runs when S6/S7 register the
-  gazetteer plugins that produce the types. Recorded in `plan.md` (the S4 row, the tables' writer column and the
-  "slices meet" section) and `migration.md` §6.
 - **The land seed, the footprint sync and the clip to land** belong to S4 and are covered there: on Postgres
   `PostgresGazetteerServiceSuite`'s "on Postgres the land rows land, the `places_clip_to_land` trigger clips the
   polity and the extent footprint syncs" watches the `land` rows land, `geom_clipped` set by the trigger and the
@@ -343,3 +338,49 @@ aggregate `testOnly *` passed, including 2,131 JVM tests in 337 suites, the Java
 database contracts on the scratch cluster. The repository format check passed. The storage tests retain both the
 plugin file guard's refusal of symlinks and the converter directory capability's containment checks.
 Both CLI and server native builds and self-checks passed on the same implementation.
+
+## 6. S7 local evidence (2026-12-12)
+
+The first-party AWMC, ChronOntology and Cliopatria gazetteers and GVP, NOAA and Wikidata event catalogues
+register through their own manifests. Their suites replay master's public dataset answers or explicitly crafted
+transcripts through the testkit. No new upstream request was sent, and no request header, credential or personal
+contact was recorded. The safe plugin parts retain their existing policy and dependencies.
+
+SPI 13 adds reviewed in-memory ZIP decoding and root-locale text conversion. SPI 14 adds a staged site-type
+refiner with per-call granted HTTP and host pacing. Its 2,258 public/protected signature lines are pinned;
+generation 12 and 13 records remain unchanged. The testkit public API record adds `refineSites` and its missing
+refiner problem. The Wikidata plugin walks bounded, cached superclass edges and uses all 76 of master's curated
+class mappings with the same preference order. The SPI and domain classifications are separate enums with
+explicit wire values. Legacy stored site-type text is retained by place reads.
+The Action API uses master's separate one-second pace, default maxlag zero and two superclass steps;
+replays use a zero API interval while the SPARQL interval remains one minute, catching accidental coupling.
+
+The host exposes the registered sources and catalogues, submits gazetteer fetches through the existing jobs
+runner, and runs site-type refinement through a catalogue service with both twins. Imported batches retain all
+seen references; repeat imports keep names stable and refresh changed owned places. Cliopatria's imported
+parent edges survive batching and are swept with removed places. Refinement selects only mapped Wikidata sites,
+persists answered untyped sites as checked, leaves missing answers eligible for retry, and supports dry runs,
+refresh and a positive limit. Nonpositive limits retain master's uncapped meaning. The server compile graph
+still cannot reach upstream implementations.
+
+Local checks passed: gazetteer plugins (10 tests), event/refinement plugins (15), Wikidata upstreams (5), API
+(15), testkit (23), the plugin-host suites including registry refusal/withdrawal and SPI surface checks, both
+gazetteer service twins (15 in-memory, 16 Postgres), both refinement service twins (three each), places and
+gazetteer controllers (17 and seven), and the server discovery, listings, jobs, MCP and OpenAPI contracts.
+`CataloguePluginsHostSuite` has seven cases, including cross-layer vocabulary compatibility and attribution.
+Architecture has seven passing cases; all 24 CLI tests pass. Database tests used only port 55473 and
+scratch names ending `_test`. A combined database run hit the existing 30-second test timeout during schema
+setup; rerunning the Postgres suites separately passed without changing timeouts or schema.
+
+All 153 enforcement tests, eight build canaries and 161 canary coverage entries pass. The scan canary requires
+the refusal diagnostic from both new plugin parts and the external fixture. The package/import audit covers
+all 81 changed module Scala sources; the repository format check and `git diff --check` pass. The named-argument
+refactoring tool has fixtures for qualified constructors, existing names, defaults and idempotence; the original
+local-method fixture still passes. No rule was loosened and no protected owner file changed.
+
+The `plugins.json` contract deliberately changes its two SPI values from 12 to 14 and adds the refiner kind;
+the other fields are unchanged. MCP records the added `event_catalogues` tool. OpenAPI records the additive
+catalogue listing and the refinement request body: nullable flags, the `RefineBody` schema name and principal
+attribution follow the other place writes. The existing proposed 200 `{pending, job, applied}` response remains
+in `migration.md` §6 for review. Master's oracle answer files were not re-recorded. Full aggregate and native
+image builds were not run for S7.

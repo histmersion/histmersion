@@ -87,6 +87,12 @@ no file, network, process or registry authority and retains no callback or grant
 archive returns `Broken(Garbled)`. Plugins call this value facility under their existing safe-mode policy; no
 plugin or upstream is granted a trust annotation. Generation 12's public surface record remains unchanged.
 
+Generation 14 adds `SiteTypeRefiner` and a generation-scoped `siteTypeRefiners` registry, attenuated by the
+`site-type-refiners` manifest grant. The Wikidata event plugin contributes this independent kind. The host lends
+the implementation only within the guard, checks returned item ids for membership and uniqueness, and lends a
+paced, granted HTTP client for the whole run. The catalogue's refinement service selects mapped places and
+persists the typed results; neither the server nor the catalogue imports an upstream implementation.
+
 `Json.parse` accepts immutable bytes or text and returns `Either[Plugin.Failure, Json]`; malformed JSON is
 `Broken(Garbled)`. The API wraps Kindlings' JSON AST and uses its codec with jsoniter core. Callers navigate
 objects and arrays and read strings, booleans, integral `Int`/`Long` values and exact decimals through API-owned

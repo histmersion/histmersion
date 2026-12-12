@@ -1,12 +1,13 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.api.catalogue.places.PlacesOperations
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers
+import api.catalogue.places.PlacesOperations
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import operations.grant.{Authorizer, Grant}
+import operations.registry.Handlers
 
-final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorizer) extends Handlers[PlacesOperations]:
+final class PlacesHandlers(controllers: PlacesControllers^, authorizer: Authorizer) extends Handlers[PlacesOperations]:
   def answer[I, O](operation: PlacesOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case PlacesOperations.Search =>
@@ -48,4 +49,4 @@ final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorize
       case PlacesOperations.Rename =>
         authorizer.lend(Grant.CatalogueWrite, principal)(controllers.rename(input._1, input._2)).flatten
       case PlacesOperations.SiteTypesRefine =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.siteTypesRefineStub()).flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(controllers.refineSiteTypes(input)).flatten

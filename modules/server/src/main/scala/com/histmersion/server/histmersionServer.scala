@@ -32,6 +32,7 @@ import domain.catalogue.places.{
   Referrers
 }
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -588,6 +589,10 @@ import scala.jdk.CollectionConverters.*
                                 PlaceService.Site(modernFrom = placesConf.modernFrom),
                                 referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
                               ),
+                              siteTypes = RefinementService(
+                                opened.transactor,
+                                RefinementRepository()
+                              ),
                               gazetteer = GazetteerService(
                                 opened.transactor,
                                 PostgresGazetteerRepository(),
@@ -730,7 +735,10 @@ import scala.jdk.CollectionConverters.*
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(
                                       composition.authorizer
-                                        .lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+                                        .lend(Grant.CatalogueWrite, Principal.Local) {
+                                          composition.runner.drain()
+                                          composition.refinement.drain()
+                                        }
                                         .left
                                         .foreach(problems =>
                                           Logger.root.error(s"a background job failed: ${problems.toString}")

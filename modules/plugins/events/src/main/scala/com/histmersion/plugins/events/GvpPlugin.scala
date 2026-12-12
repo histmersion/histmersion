@@ -19,6 +19,14 @@ final class GvpPlugin extends Plugin:
       minimum <- read.number(Settings.Key("events.min-year"))
       _ <- context.eventCatalogues.add(
         Registry.Id("gvp"),
-        GvpCatalogue(url, page, window, interval, floor, minimum, links)
+        GvpCatalogue(
+          endpoint = url,
+          pageSize = page,
+          windowYears = window,
+          interval = interval,
+          floor = floor,
+          minimum = minimum,
+          links = links
+        )
       )
     yield ()

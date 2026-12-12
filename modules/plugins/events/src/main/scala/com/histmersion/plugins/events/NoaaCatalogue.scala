@@ -71,7 +71,7 @@ final class NoaaCatalogue(
       raw <- stored.raw
       json <- Json.parse(raw.plain).toOption
       fresh <- NoaaCatalogue.record(dataset, json, links)
-    yield CatalogueRecord.names(fresh, stored)
+    yield CatalogueRecord.names(fresh = fresh, stored = stored)
 
 object NoaaCatalogue:
   enum Dataset(val path: String, val singular: String, val kind: String) derives CanEqual:

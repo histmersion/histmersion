@@ -1,13 +1,13 @@
 {
-  "spiVersion": 12,
+  "spiVersion": 14,
   "plugins": [
     {
       "id": "fixture-catalogue",
       "version": "1.0.0",
-      "spiVersion": 12,
+      "spiVersion": 14,
       "enabled": true,
       "state": "registered",
-      "provides": ["event-catalogue:fixture-events", "gazetteer-source:fixture-places"],
+      "provides": ["event-catalogue:fixture-events", "gazetteer-source:fixture-places", "site-type-refiner:fixture-sites"],
       "errors": []
     }
   ],

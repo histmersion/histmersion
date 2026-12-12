@@ -61,7 +61,7 @@ final class GvpCatalogue(
     stored.raw
       .flatMap(raw => Json.parse(raw.plain).toOption)
       .flatMap(json => GvpCatalogue.record(json, links))
-      .map(fresh => CatalogueRecord.names(fresh, stored))
+      .map(fresh => CatalogueRecord.names(fresh = fresh, stored = stored))
       .orElse(Option.when(stored.central.isEmpty)(GvpCatalogue.legacy(stored)))
 
 object GvpCatalogue:

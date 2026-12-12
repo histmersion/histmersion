@@ -1,16 +1,20 @@
-package com.histmersion.api.catalogue.places
+package com.histmersion
+package api.catalogue.places
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
+
 import scala.math.{abs, asin, cos, min, pow, sin, sqrt, toRadians}
 
 object Place:
@@ -251,6 +255,21 @@ object Place:
       applied: Applied
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  final case class RefineBody(
+      dryRun: Option[RefineBody.DryRun],
+      refresh: Option[RefineBody.Refresh],
+      limit: Option[RefineBody.Limit]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object RefineBody:
+    type DryRun = DryRun.T
+    object DryRun extends Newtype[Boolean, Pure]
+    type Refresh = Refresh.T
+    object Refresh extends Newtype[Boolean, Pure]
+    type Limit = Limit.T
+    object Limit extends Newtype[Int, Pure]
 
   type JobId = JobId.T
   object JobId extends Newtype[String, Pure]

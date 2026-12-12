@@ -17,6 +17,10 @@ cycle detection, record checks, optional-value warnings and dating against the h
 refused records, page or dataset failures, and the log lines and requests made during that run. The overload taking
 an explicit catalogue part and `fetchGazetteer` remain raw guarded calls.
 
+`refineSites(id, sites)` calls a staged site-type refiner through the guard with its manifest grants and
+host-owned pacing. Duplicate or unrequested item answers are refused. Its HTTP uses the same offline,
+record or replay transport as catalogue and gazetteer calls.
+
 Every `plugin-testkit/compile` reads the record again, even when compilation is cached. A missing record, addition,
 removal or signature change fails with E-TESTKITAPI and a diff. The same check runs through `test` and any downstream
 compilation of the testkit. Reader regression checks run with compilation; `plugin-testkit/testkitApiTest` also

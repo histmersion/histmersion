@@ -11,6 +11,7 @@ import plugin.api.{
   Registry,
   SecretVault,
   Settings,
+  SiteTypeRefiner,
   SourceCollection,
   SourceFetcher
 }
@@ -25,7 +26,8 @@ final case class PluginSet(
     notes: Vector[KernelProblem],
     collections: Vector[Staged.Contribution[SourceCollection]] = Vector.empty,
     catalogues: Vector[Staged.Contribution[EventCatalogue]] = Vector.empty,
-    gazetteers: Vector[Staged.Contribution[GazetteerSource]] = Vector.empty
+    gazetteers: Vector[Staged.Contribution[GazetteerSource]] = Vector.empty,
+    refiners: Vector[Staged.Contribution[SiteTypeRefiner]] = Vector.empty
 ):
   def status(plugin: Plugin.Info.Id): Option[PluginSet.Status] = plugins.find(_.info.id == plugin).map(_.status)
 

@@ -26,7 +26,9 @@ final case class Place(
     importVersion: Option[Place.ImportVersion] = None,
     dataset: Option[Place.Dataset] = None,
     startUnknown: Place.StartUnknown = Place.StartUnknown.lifted(raw = false),
-    provenance: Place.Provenance = Place.Provenance.Curated
+    provenance: Place.Provenance = Place.Provenance.Curated,
+    siteType: Option[Place.Entry.SiteType] = None,
+    siteTypeAsked: Place.Asked = Place.Asked.Never
 ):
   private[places] def standing: Place.Standing =
     if properties.exists(_.contested) then Place.Standing.Contested else Place.Standing.Settled
@@ -35,6 +37,9 @@ final case class Place(
     if properties.exists(_.withdrawn) then Place.Withdrawal.Withdrawn else Place.Withdrawal.Current
 
 object Place:
+  enum Asked derives CanEqual:
+    case Never, Asked
+
   type Id = Id.T
   object Id extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Id = carry(raw)

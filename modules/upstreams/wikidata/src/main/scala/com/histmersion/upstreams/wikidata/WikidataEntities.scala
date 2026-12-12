@@ -20,6 +20,44 @@ object WikidataEntities:
   ): Either[Plugin.Failure, Map[WikidataId, WikidataItem]] =
     Json.parse(body.plain).flatMap(items(_, props))
 
+  def claims(
+      body: Http.Answer.Body,
+      property: WikidataStatement.Property
+  ): Either[Plugin.Failure, Map[WikidataId, Vector[WikidataId]]] =
+    Json.parse(body.plain).flatMap { parsed =>
+      parsed.asObject
+        .filter(_("error").isEmpty)
+        .flatMap(_("entities"))
+        .flatMap(_.asObject)
+        .toRight(garbled)
+        .map(
+          _.fields
+            .flatMap { (id, value) =>
+              value.asObject.filter(_("missing").isEmpty).map { entity =>
+                val entries = entity("claims")
+                  .flatMap(_.asObject)
+                  .flatMap(_(property.plain))
+                  .flatMap(_.asArray)
+                  .getOrElse(Vector.empty)
+                val ids = entries.flatMap { entry =>
+                  for
+                    fields <- entry.asObject
+                    if fields("rank").flatMap(_.asString).forall(_ != "deprecated")
+                    snak <- fields("mainsnak").flatMap(_.asObject)
+                    if snak("snaktype").flatMap(_.asString).forall(_ == "value")
+                    data <- snak("datavalue").flatMap(_.asObject)
+                    item <- data("value").flatMap(_.asObject)
+                    raw <- item("id").flatMap(_.asString)
+                    if raw.matches("Q[1-9][0-9]*")
+                  yield WikidataId.of(raw)
+                }
+                WikidataId.of(id) -> ids.distinct
+              }
+            }
+            .toMap
+        )
+    }
+
   def items(json: Json, props: Set[WikidataStatement.Property]): Either[Plugin.Failure, Map[WikidataId, WikidataItem]] =
     json.asObject.toRight(garbled).flatMap { document =>
       if document("error").isDefined then Left(garbled)

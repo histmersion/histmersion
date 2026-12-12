@@ -7,9 +7,10 @@ on your computer has everything a plugin compiles against, in a Maven repository
 
 ## Where the plugin API comes from
 
-The rewrite's SPI generation 13 includes event catalogue and gazetteer registries. A gazetteer declares
+The rewrite's SPI generation 14 includes event catalogue, gazetteer and site-type refiner registries. A gazetteer declares
 `gazetteer-sources` and its HTTP hosts in its grants manifest; a catalogue declares `event-catalogues` and its
-hosts. The host checks both grants and every call. `Zip.first`, `Json` and `Text` process supplied values in memory,
+hosts. A site-type refiner declares `site-type-refiners`; its per-call HTTP uses its manifest and host pacing.
+The host checks both grants and every call. `Zip.first`, `Json` and `Text` process supplied values in memory,
 so a plugin can decode a downloaded archive without acquiring filesystem access. First-party main sources compile
 in safe mode with capture checking, separation checking and explicit nulls. Their tests use the real host and replay
 recordings without upstream network access.

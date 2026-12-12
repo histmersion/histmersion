@@ -3,10 +3,11 @@ package util.plugins
 
 import domain.kernel.problem.Outcome
 import plugin.api.{CatalogueQuery, EventCatalogue, Http, Log, Plugin, Registry, SecretVault, Settings, Year}
+import plugin.api.{SiteTypeRefiner, WikidataId}
 import util.http.{Http as Outbound, Response, Status}
 import util.nonempty.NonEmptyVector
 import util.plugins.guard.{Guarded, PluginCall}
-import util.plugins.guard.probe.CatalogueProbe
+import util.plugins.guard.probe.{CatalogueProbe, RefinementProbe}
 import util.process.Processes
 import util.storage.Content
 
@@ -37,6 +38,75 @@ final class CatalogueHostSuite extends FunSuite:
   private def client: Http = new Http:
     def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] = Left(
       Plugin.Failure.Unreachable
+    )
+
+  test("refiner grants, reserved names and failed registration are enforced"):
+    val (_, plugins) = host
+    val attempts: Vector[(Registry.Id, RefinementProbe.Mode, Grants.Lent)] = Vector(
+      (Registry.Id("fixture-refiner"), RefinementProbe.Mode.Register, Grants.Lent.Withheld),
+      (Registry.Id("wikidata"), RefinementProbe.Mode.Register, Grants.Lent.Granted),
+      (Registry.Id("fixture-refiner"), RefinementProbe.Mode.Fail, Grants.Lent.Granted)
+    )
+    attempts.foreach { (name, mode, admitted) =>
+      val grants = if admitted == Grants.Lent.Granted then Vector(Grants.Extension.SiteTypeRefiners) else Vector.empty
+      val probe = RefinementProbe(id, name, mode)
+      val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+      val set = plugins.generation(found, configuration(grants), PluginSet.empty, PluginSet.Rebuild.Everything)
+      assertEquals(set.registered, Vector.empty)
+      assertEquals(set.refiners, Vector.empty)
+    }
+
+  test("refiners retain their contribution across targeted rebuilds and withdraw when disabled"):
+    val (_, plugins) = host
+    val probe = RefinementProbe(id, Registry.Id("fixture-refiner"), RefinementProbe.Mode.Register)
+    val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+    val grants: Vector[Grants.Extension] = Vector(Grants.Extension.SiteTypeRefiners)
+    val first = plugins.generation(found, configuration(grants), PluginSet.empty, PluginSet.Rebuild.Everything)
+    assertEquals(first.refiners.size, 1)
+    val carried = plugins.generation(found, configuration(grants), first, PluginSet.Rebuild.Only(Set.empty))
+    assert(carried.refiners.headOption.get.eq(first.refiners.headOption.get))
+    val disabled = ProbeConfiguration(Vector.empty, Map(id -> ProbeConfiguration.Written.off), grants)
+    assertEquals(plugins.generation(found, disabled, carried, PluginSet.Rebuild.Only(Set(id))).refiners, Vector.empty)
+
+  test("the refinement guard refuses duplicate and unrequested item answers"):
+    val (guarded, plugins) = host
+    Vector(RefinementProbe.Mode.Extra, RefinementProbe.Mode.Duplicate).foreach { mode =>
+      val probe = RefinementProbe(id, Registry.Id("fixture-refiner"), mode)
+      val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+      val set = plugins.generation(
+        found,
+        configuration(Vector(Grants.Extension.SiteTypeRefiners)),
+        PluginSet.empty,
+        PluginSet.Rebuild.Everything
+      )
+      val result =
+        guarded.refine(set.refiners.headOption.get, Vector(SiteTypeRefiner.Site(WikidataId("Q1"), None)), client)
+      assert(result.isLeft, result.toString)
+    }
+
+  test("the refinement guard refuses malformed and duplicate input item ids"):
+    val (guarded, plugins) = host
+    val probe = RefinementProbe(id, Registry.Id("fixture-refiner"), RefinementProbe.Mode.Register)
+    val found = Guarded.Discovered(getClass.getClassLoader, Vector(Guarded.Found(probe, probe.info)), Vector.empty)
+    val set = plugins.generation(
+      found,
+      configuration(Vector(Grants.Extension.SiteTypeRefiners)),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    val contribution = set.refiners.headOption.get
+    assert(guarded.refine(contribution, Vector(SiteTypeRefiner.Site(WikidataId("bad"), None)), client).isLeft)
+    assert(
+      guarded
+        .refine(
+          contribution,
+          Vector(
+            SiteTypeRefiner.Site(WikidataId("Q1"), None),
+            SiteTypeRefiner.Site(WikidataId("Q1"), None)
+          ),
+          client
+        )
+        .isLeft
     )
 
   test("both grants are required and a later refusal withdraws the whole registration"):

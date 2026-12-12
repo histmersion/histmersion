@@ -1,9 +1,9 @@
-package com.histmersion.api.catalogue.places
+package com.histmersion
+package api.catalogue.places
 
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -17,11 +17,13 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -78,7 +80,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
       extends PlacesOperations[(Place.Id, Place.RenameBody), Place.Renamed]
       with Requires[Permission.CatalogueWrite]
   case object SiteTypesRefine
-      extends PlacesOperations[Unit, Place.SiteTypesRefineResult]
+      extends PlacesOperations[Place.RefineBody, Place.SiteTypesRefineResult]
       with Requires[Permission.CatalogueWrite]
 
   override def words[I, O](declared: PlacesOperations[I, O]): Vector[Command.Word] = declared match
@@ -190,8 +192,8 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
       Markdown.lines(
         Vector(
           if Place.Applied.rawOf(answer.applied) then
-            s"refined ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
-          else s"${answer.pending.shown} site type(s) pending refinement"
+            s"queued refinement for ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
+          else s"queued a dry run for ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
         )
       )
 
@@ -468,7 +470,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         ),
         surfaces = writable,
         exchange = Exchange.post(
-          Input.empty.at("api", "site-types", "refine"),
+          Input.body(Operation.json[Place.RefineBody]).at("api", "site-types", "refine"),
           Output.body(Operation.json[Place.SiteTypesRefineResult])
         )
       )

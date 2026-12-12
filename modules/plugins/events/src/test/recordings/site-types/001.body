@@ -1,0 +1,1 @@
+{"entities":{"Q1":{"claims":{"P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q100"}}}}]}},"Q2":{"claims":{"P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q839954"}}}},{"mainsnak":{"datavalue":{"value":{"id":"Q44539"}}}},{"rank":"deprecated","mainsnak":{"datavalue":{"value":{"id":"Q16560"}}}}]}},"Q3":{"claims":{}},"Q4":{"missing":""}}}

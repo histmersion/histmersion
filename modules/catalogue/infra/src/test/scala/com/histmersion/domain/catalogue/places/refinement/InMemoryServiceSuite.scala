@@ -1,0 +1,33 @@
+package com.histmersion
+package domain.catalogue.places.refinement
+
+import domain.catalogue.places.{CatalogueState, Place, PlaceService}
+
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemoryServiceSuite extends ServiceContract:
+  protected def withService[A](use: (Service, PlaceService) => A): A =
+    val places = Vector(
+      Place(
+        Place.Id("wikidata_q1"),
+        Place.Label("Mapped"),
+        importSource = Some(Place.ImportSource("wikidata")),
+        properties = Some(Place.Properties("""{"class":"Q515"}"""))
+      ),
+      Place(Place.Id("wikidata_q2"), Place.Label("Unmapped"), importSource = Some(Place.ImportSource("wikidata"))),
+      Place(Place.Id("wikidata_q3"), Place.Label("Foreign"), importSource = Some(Place.ImportSource("geonames"))),
+      Place(Place.Id("wikidata_q0"), Place.Label("Invalid"), importSource = Some(Place.ImportSource("wikidata"))),
+      Place(Place.Id("wikidata_q5"), Place.Label("Empty claims"), importSource = Some(Place.ImportSource("wikidata")))
+    )
+    val state = AtomicReference(
+      CatalogueState(
+        places = places.map(place => place.id -> place).toMap,
+        placements = Map(
+          "zz_refine1" -> Place.Id("wikidata_q1"),
+          "zz_refine3" -> Place.Id("wikidata_q3"),
+          "zz_refine0" -> Place.Id("wikidata_q0")
+        ),
+        mediaSites = Set(Place.Id("wikidata_q5"))
+      )
+    )
+    use(Service.InMemory(state), PlaceService.InMemory(state))

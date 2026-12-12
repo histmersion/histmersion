@@ -14,6 +14,7 @@ import plugin.api.{
   Plugin,
   Registry,
   SecretVault,
+  SiteTypeRefiner,
   SourceFetcher,
   UpstreamBudget
 }
@@ -154,6 +155,16 @@ final class PluginHarness private (
     val keyring = Keyring(owner)
     keyring.settle(set)
     GrantedHttp(grants.getOrElse(owner, Grants.none), keyring, wire.outbound)
+
+  def refineSites(
+      id: Registry.Id,
+      sites: Vector[SiteTypeRefiner.Site]
+  ): Either[Problems, Vector[SiteTypeRefiner.Result]] =
+    set.refiners.find(_.id == id) match
+      case Some(contribution) =>
+        guarded
+          .refinementHttp(contribution, client(contribution.plugin))(http => guarded.refine(contribution, sites, http))
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoRefiner(id)))
 
   def acquire(order: Vector[Registry.Id], work: SourceFetcher.Work): FetchOutcome =
     FetchChain(guarded, PluginHarness.sink(lines), download, budgets, set.registered.toSet).fetch(

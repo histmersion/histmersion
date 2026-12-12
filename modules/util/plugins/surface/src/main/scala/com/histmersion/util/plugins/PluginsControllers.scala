@@ -31,7 +31,8 @@ final class PluginsControllers(plugins: Live[PluginSet], answers: Answers):
           entries(set.fetchers, entry.info.id, PluginsReport.Kind.Fetcher) ++
           entries(set.collections, entry.info.id, PluginsReport.Kind.Collection) ++
           entries(set.catalogues, entry.info.id, PluginsReport.Kind.Catalogue) ++
-          entries(set.gazetteers, entry.info.id, PluginsReport.Kind.Gazetteer)
+          entries(set.gazetteers, entry.info.id, PluginsReport.Kind.Gazetteer) ++
+          entries(set.refiners, entry.info.id, PluginsReport.Kind.Refiner)
         PluginsReport.Entry(
           PluginsReport.Id.lift.rewrapped(entry.info.id),
           PluginsReport.Version.lift.rewrapped(entry.info.version),

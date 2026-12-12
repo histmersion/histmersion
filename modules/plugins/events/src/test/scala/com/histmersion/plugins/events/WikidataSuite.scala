@@ -9,15 +9,15 @@ import munit.FunSuite
 final class WikidataSuite extends FunSuite:
   private val kit = CatalogueKit(getClass.getClassLoader)
   private val links = CatalogueSettings.Links(
-    Settings.Text("https://www.wikidata.org"),
-    Settings.Text("https://www.wikidata.org/wiki/{id}")
+    home = Settings.Text("https://www.wikidata.org"),
+    record = Settings.Text("https://www.wikidata.org/wiki/{id}")
   )
   private val catalogue = WikidataCatalogue(
-    Settings.Text("https://query.wikidata.org/sparql"),
-    Settings.Number(0L),
-    Settings.Text("Q188055:siege,bad,Q178561:battle"),
-    Settings.Text("en"),
-    links
+    endpoint = Settings.Text("https://query.wikidata.org/sparql"),
+    interval = Settings.Number(0L),
+    configured = Settings.Text("Q188055:siege,bad,Q178561:battle"),
+    languages = Settings.Text("en"),
+    links = links
   )
 
   test("Wikidata replay reads its class through the host guard and deduplicates items"):
