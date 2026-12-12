@@ -106,7 +106,7 @@ final class HttpScholarlySuite extends FunSuite:
     val doi = Work.Doi("10.5555/zq.open")
     assertEquals(
       scholarly.references(doi).map(listed => (listed.backend, listed.references.map(_.doi))),
-      Right((Reference.Backend.Crossref, Vector(Some(Work.Doi("10.5555/zq.ref1")), None)))
+      Right((Deposited.Backend.Crossref, Vector(Some(Work.Doi("10.5555/zq.ref1")), None)))
     )
     assertEquals(
       scholarly.updates(doi).map(_.map(_.kind)),

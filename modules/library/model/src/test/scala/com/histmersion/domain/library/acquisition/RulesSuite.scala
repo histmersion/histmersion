@@ -149,19 +149,19 @@ final class RulesSuite extends FunSuite:
 
   test("references resolve by DOI, then by the citekey their metadata proposes, then by one prefix"):
     val references = Vector(
-      Reference(None, Vector.empty, None, Some(Work.Doi("10.5555/zq.ref1")), None),
-      Reference(
+      Deposited(None, Vector.empty, None, Some(Work.Doi("10.5555/zq.ref1")), None),
+      Deposited(
         Some(Work.Title("The harbour at Zqcove")),
         Vector(Work.Author("Zqwriter")),
         Some(Year(2001L)),
         None,
         None
       ),
-      Reference(Some(Work.Title("Walls")), Vector(Work.Author("Zqalpha")), Some(Year(1990L)), None, None),
-      Reference(None, Vector.empty, None, None, Some(Reference.Raw("An unknown Zq work, 1904.")))
+      Deposited(Some(Work.Title("Walls")), Vector(Work.Author("Zqalpha")), Some(Year(1990L)), None, None),
+      Deposited(None, Vector.empty, None, None, Some(Deposited.Raw("An unknown Zq work, 1904.")))
     )
     assertEquals(
-      Reference
+      Deposited
         .resolved(
           references,
           Map(Work.Doi("10.5555/zq.ref1") -> Citekey("zqa_ref")),

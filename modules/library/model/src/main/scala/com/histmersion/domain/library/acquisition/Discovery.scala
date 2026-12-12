@@ -77,7 +77,7 @@ final class Discovery(
       listed <- scholarly.references(doi)
       holding <- holders(listed.references.flatMap(_.doi))
       citekeys <- sources.citekeys
-      resolved = Reference.resolved(listed.references, holding, citekeys.toSet)
+      resolved = Deposited.resolved(listed.references, holding, citekeys.toSet)
       added <- aimed.writable(mode) match
         case Some(from) =>
           linked(
@@ -263,8 +263,8 @@ object Discovery:
   final case class Referenced(
       asked: Work.Written,
       doi: Work.Doi,
-      backend: Reference.Backend,
-      references: Vector[Reference.Resolved],
+      backend: Deposited.Backend,
+      references: Vector[Deposited.Resolved],
       added: Added
   )
 

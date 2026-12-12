@@ -74,8 +74,8 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
       .map(found =>
         Cited(
           backend = found.backend match
-            case Reference.Backend.Crossref => Discovered.Text("crossref")
-            case Reference.Backend.Openalex => Discovered.Text("openalex")
+            case Deposited.Backend.Crossref => Discovered.Text("crossref")
+            case Deposited.Backend.Openalex => Discovered.Text("openalex")
           ,
           count = Discovered.Count.lift.carried(Count.of(found.references)),
           doi = Some(Discovered.Doi.lift.carried(found.doi)),

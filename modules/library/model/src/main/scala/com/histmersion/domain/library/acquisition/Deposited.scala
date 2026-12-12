@@ -5,15 +5,15 @@ import com.histmersion.domain.library.Citekey
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Reference(
+final case class Deposited(
     title: Option[Work.Title],
     authors: Vector[Work.Author],
     year: Option[Year],
     doi: Option[Work.Doi],
-    raw: Option[Reference.Raw]
+    raw: Option[Deposited.Raw]
 )
 
-object Reference:
+object Deposited:
   type Raw = Raw.T
   object Raw extends Newtype[String, Pure]:
     def cut(written: Work.Written, length: Length): Raw = carry(written.text.take(Length.chars(length)))
@@ -25,11 +25,11 @@ object Reference:
   enum Backend derives CanEqual:
     case Crossref, Openalex
 
-  final case class Listed(backend: Backend, references: Vector[Reference])
+  final case class Listed(backend: Backend, references: Vector[Deposited])
 
-  final case class Resolved(reference: Reference, citekey: Option[Citekey])
+  final case class Resolved(reference: Deposited, citekey: Option[Citekey])
 
-  def resolved(references: Vector[Reference], byDoi: Map[Work.Doi, Citekey], citekeys: Set[Citekey]): Vector[Resolved] =
+  def resolved(references: Vector[Deposited], byDoi: Map[Work.Doi, Citekey], citekeys: Set[Citekey]): Vector[Resolved] =
     references.map { reference =>
       val guesses = Work.Proposal.candidates(reference.authors, reference.year, reference.title)
       val byKey = guesses.find(citekeys.contains)

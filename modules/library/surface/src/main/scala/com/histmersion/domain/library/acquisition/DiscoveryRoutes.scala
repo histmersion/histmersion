@@ -4,10 +4,10 @@ import com.histmersion.api.library.acquisition.DiscoveryOperations
 import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Handlers as OperationHandlers
+import com.histmersion.operations.registry.Handlers
 
-final class Handlers(controllers: DiscoveryControllers^, authorizer: Authorizer)
-    extends OperationHandlers[DiscoveryOperations]:
+final class DiscoveryRoutes(controllers: DiscoveryControllers^, authorizer: Authorizer)
+    extends Handlers[DiscoveryOperations]:
   def answer[I, O](operation: DiscoveryOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case DiscoveryOperations.Discover =>

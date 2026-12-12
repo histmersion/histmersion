@@ -30,8 +30,8 @@ object Followup:
 
   type Context = Context.T
   object Context extends Newtype[String, Pure]:
-    def cut(written: Work.Written, length: Reference.Length): Context =
-      carry(written.text.replaceAll("\\s+", " ").take(Reference.Length.chars(length)))
+    def cut(written: Work.Written, length: Deposited.Length): Context =
+      carry(written.text.replaceAll("\\s+", " ").take(Deposited.Length.chars(length)))
     private[Followup] def lowered(contexts: Vector[Context]): String =
       contexts.map(context => unwrap(context)).mkString(" ").toLowerCase(Locale.ROOT)
 

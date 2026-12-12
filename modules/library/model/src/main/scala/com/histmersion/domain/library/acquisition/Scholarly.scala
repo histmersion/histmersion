@@ -9,7 +9,7 @@ import scala.caps.SharedCapability
 trait Scholarly extends SharedCapability:
   def search(asked: Scholarly.Search): Either[Problems, Vector[Work]]
   def work(doi: Work.Doi): Either[Problems, Work]
-  def references(doi: Work.Doi): Either[Problems, Reference.Listed]
+  def references(doi: Work.Doi): Either[Problems, Deposited.Listed]
   def updates(doi: Work.Doi): Either[Problems, Vector[Assessment.Update]]
   def citing(work: Work, since: Option[Year], limit: Scholarly.Limit): Either[Problems, Followup.Listed]
   def article(page: Wikirefs.Page): Either[Problems, Wikirefs.Article]

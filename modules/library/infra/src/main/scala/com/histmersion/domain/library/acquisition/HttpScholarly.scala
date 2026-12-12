@@ -65,9 +65,9 @@ final class HttpScholarly(http: Http, settings: Scholarly.Settings) extends Scho
         crossrefRecord(doi).map(found => Read.crossrefWork(found).fold(Work.empty(doi))(unpaywalled(doi, _)))
       )
 
-  def references(doi: Work.Doi): Either[Problems, Reference.Listed] =
+  def references(doi: Work.Doi): Either[Problems, Deposited.Listed] =
     crossrefRecord(doi).map(Read.references) match
-      case Right(found) if found.nonEmpty => Right(Reference.Listed(Reference.Backend.Crossref, found))
+      case Right(found) if found.nonEmpty => Right(Deposited.Listed(Deposited.Backend.Crossref, found))
       case Right(_) | Left(_)             =>
         json(
           Scholarly.Upstream.Openalex,
@@ -89,9 +89,9 @@ final class HttpScholarly(http: Http, settings: Scholarly.Settings) extends Scho
                 ) ++ mailto
               ).map(Read.works).getOrElse(Vector.empty)
             }
-          Reference.Listed(
-            Reference.Backend.Openalex,
-            listed.map(found => Reference(found.title, Vector.empty, found.year, found.doi, None))
+          Deposited.Listed(
+            Deposited.Backend.Openalex,
+            listed.map(found => Deposited(found.title, Vector.empty, found.year, found.doi, None))
           )
         }
 
@@ -412,10 +412,10 @@ object HttpScholarly:
         licence = found.licence
       )
 
-    def references(json: Json): Vector[Reference] =
+    def references(json: Json): Vector[Deposited] =
       val message = Field.at(json, "message").getOrElse(json)
       Field.elements(message, "reference").map { entry =>
-        Reference(
+        Deposited(
           title = Field
             .text(entry, "article-title")
             .orElse(Field.text(entry, "volume-title"))
@@ -428,7 +428,7 @@ object HttpScholarly:
             .flatMap(_.toLongOption)
             .flatMap(year => Year.fromLong(year).toOption),
           doi = Field.text(entry, "DOI").flatMap(Work.Doi.parsed),
-          raw = Field.text(entry, "unstructured").map(Reference.Raw.cut(_, Reference.Length(300)))
+          raw = Field.text(entry, "unstructured").map(Deposited.Raw.cut(_, Deposited.Length(300)))
         )
       }
 
@@ -457,7 +457,7 @@ object HttpScholarly:
           influence = if Field.flag(entry, "isInfluential") then Followup.Influence.Influential
           else Followup.Influence.Background,
           intents = Field.texts(entry, "intents").map(Followup.Intent.lift.carried(_)),
-          contexts = Field.texts(entry, "contexts").take(3).map(Followup.Context.cut(_, Reference.Length(400)))
+          contexts = Field.texts(entry, "contexts").take(3).map(Followup.Context.cut(_, Deposited.Length(400)))
         )
       }
 

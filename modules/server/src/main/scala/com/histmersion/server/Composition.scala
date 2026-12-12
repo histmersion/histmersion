@@ -48,7 +48,7 @@ import domain.library.acquisition.{
   CandidateService,
   Discovery,
   DiscoveryControllers,
-  Handlers as DiscoveryHandlers,
+  DiscoveryRoutes,
   Retraction,
   Verdict,
   WorklistService
@@ -422,7 +422,7 @@ final class Composition(
   )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
   lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
-  lazy val discoveryHandlers: DiscoveryHandlers = DiscoveryHandlers(discoveryControllers, authorizer)
+  lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
 
   private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors

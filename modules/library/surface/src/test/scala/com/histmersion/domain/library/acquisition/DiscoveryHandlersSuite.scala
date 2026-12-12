@@ -29,14 +29,14 @@ final class DiscoveryHandlersSuite extends FunSuite:
     )
     def search(asked: Scholarly.Search): Either[Problems, Vector[Work]] = Left(refused)
     def work(doi: Work.Doi): Either[Problems, Work] = Left(refused)
-    def references(doi: Work.Doi): Either[Problems, Reference.Listed] = Left(refused)
+    def references(doi: Work.Doi): Either[Problems, Deposited.Listed] = Left(refused)
     def updates(doi: Work.Doi): Either[Problems, Vector[Assessment.Update]] = Left(refused)
     def citing(work: Work, since: Option[Year], limit: Scholarly.Limit): Either[Problems, Followup.Listed] =
       Left(refused)
     def article(page: Wikirefs.Page): Either[Problems, Wikirefs.Article] = Left(refused)
     def retractions(): Either[Problems, Retraction.Csv] = Left(refused)
 
-  private def handled(grants: Set[Grant.Name]): (Handlers, Retraction.Mirror) =
+  private def handled(grants: Set[Grant.Name]): (DiscoveryRoutes, Retraction.Mirror) =
     val clock = LibraryHandlersSuite.clock
     val sources = SourceService.InMemory(
       AtomicReference(LibraryState.empty),
@@ -67,7 +67,7 @@ final class DiscoveryHandlersSuite extends FunSuite:
     )
     val policy = new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = grants
-    (Handlers(DiscoveryControllers(discovery, mirror), Authorizer(policy)), mirror)
+    (DiscoveryRoutes(DiscoveryControllers(discovery, mirror), Authorizer(policy)), mirror)
 
   private def outcomes[A](answer: Either[Problems, A]): Option[Vector[Outcome]] =
     answer.left.toOption.map(_.toVector.map(_.outcome))
