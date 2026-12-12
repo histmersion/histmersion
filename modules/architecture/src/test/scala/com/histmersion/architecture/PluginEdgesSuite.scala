@@ -1,6 +1,8 @@
-package com.histmersion.architecture
+package com.histmersion
+package architecture
 
 import munit.FunSuite
+
 import scala.annotation.tailrec
 import scala.io.Source
 
@@ -14,12 +16,12 @@ final class PluginEdgesSuite extends FunSuite:
       }
     finally source.close()
 
-  test("only the server loads every first-party plugin part through runtime edges"):
+  test("the server loads every first-party plugin and the CLI loads only Calibre through runtime edges"):
     val rows = table
     val plugins = rows.collect { case (id, "plugin", "part", _) => id }.toSet
     val runtime = rows.collect { case (id, _, "runtime", target) => id -> target }.toSet
     assert(plugins.nonEmpty)
-    assertEquals(runtime, plugins.map("server" -> _))
+    assertEquals(runtime, plugins.map("server" -> _) + ("cli" -> "plugins-calibre"))
     assert(!runtime.exists((_, target) => target.startsWith("plugin-fixtures-")))
     assert(!runtime.exists((_, target) => target == "plugin-testkit"))
 
@@ -34,3 +36,17 @@ final class PluginEdgesSuite extends FunSuite:
       id
     }.toSet
     assertEquals(reachable(List("server"), Set.empty).intersect(forbidden), Set.empty[String])
+
+  test("the CLI compiles against the guarded host and config without plugin or database implementations"):
+    val rows = table
+    val compile = rows.collect { case (id, _, "compile", target) => id -> target }.groupMap(_._1)(_._2)
+    assert(compile("cli").contains("util-plugins-host"))
+    assert(compile("cli").contains("util-plugins-config"))
+    @tailrec def reachable(pending: List[String], seen: Set[String]): Set[String] = pending match
+      case Nil                                 => seen
+      case head :: tail if seen.contains(head) => reachable(tail, seen)
+      case head :: tail => reachable(compile.getOrElse(head, Vector.empty).toList ++ tail, seen + head)
+    val forbidden = rows.collect { case (id, "plugin" | "upstream" | "plugin-fixture" | "plugin-testkit", "part", _) =>
+      id
+    }.toSet ++ Set("util-database-infra", "util-plugins-infra", "util-http-infra", "util-process-infra")
+    assertEquals(reachable(List("cli"), Set.empty).intersect(forbidden), Set.empty[String])

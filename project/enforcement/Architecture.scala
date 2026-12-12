@@ -350,7 +350,9 @@ object Architecture {
       (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
 
   def runtimeEdges(part: Part): Seq[String] =
-    if part.id == "server" then plugins.filter(_.kind == Plugin).map(_.id) else Seq.empty
+    if part.id == "server" then plugins.filter(_.kind == Plugin).map(_.id)
+    else if part.id == "cli" then Seq("plugins-calibre")
+    else Seq.empty
 
   val kernel: Seq[Part] =
     crossBuilt(
@@ -642,7 +644,15 @@ object Architecture {
       Client,
       Seq("com.histmersion.cli"),
       partsOf(Wire, Target.JVM) ++
-        Seq("cli-kernel", "console", "boundary-cli", "util-storage-infra", "util-settings-config"),
+        Seq(
+          "cli-kernel",
+          "console",
+          "boundary-cli",
+          "util-storage-infra",
+          "util-settings-config",
+          "util-plugins-host",
+          "util-plugins-config"
+        ),
       Seq(L.scallop, L.sttpClient),
       wireAllowed ++ Seq(L.scallop, L.sttpClient)
     ),

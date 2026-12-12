@@ -10,6 +10,44 @@ Status on 2026-12-12: lane 1's W1–W6 are on `next` (#457, one commit per slice
 
 ## 1. Slices
 
+Database-free CLI host prerequisite (2026-12-13, `enf-cli-parts` from `next-base`, then `enf-cli-collections`):
+the declaration branch adds empty parts and the infra dependencies before the implementation split. Empty
+parts compile in the generated build. The host starts at `modules/util/plugins/host`; the split subsequently
+assigns it the existing plugin infra source root so the generation canary's path stays valid.
+`util-http-transport`, `util-process-launcher` and `util-plugins-host` hold the existing implementations;
+the old infra parts depend on them. The plugin host retains its existing source and test paths so the unchanged
+generation canary reads the real bracket; its tests run as `util-plugins-host`, while the generated infra wrapper
+is based in `modules/util/plugins/persistence`. HTTP copies bytes at Java boundaries
+and constructs immutable response content from iterators. Process readers return copied content before joining,
+and the service's buffer stays local. These changes preserve requests, responses, limits and process lifecycle.
+All three new parts compile with capture and separation checking; no deferral, annotation or generated policy
+changed. `PluginHostStructureSuite` pins the split. `PluginEdgesSuite` pins the CLI's host/config compile edges,
+its runtime-only `plugins-calibre` edge and the absence of plugin and database implementations in its compile graph.
+`Architecture.databaseFree` is unchanged and the CLI's resolved library check passes.
+
+Earlier validation (2026-12-12): root `Test/compile` passed with an 8 GB sbt server. Actual `testOnly *` runs passed
+for every `util-http-*`, `util-process-*` and `util-plugins-*` part, `cli`, `plugins-calibre`, `server` and `architecture`:
+851 cases passed, with the existing opt-in `server.RealConverterDbSuite` case ignored. Architecture passed ten
+cases. The existing HTTP, process, plugin and Calibre tests are unchanged; `ByteCopySuite` adds two checks of
+byte equality, empty input and independence from mutable input. Database suites used scratch `*_test` databases
+on port 55473. The standalone format check passed, including its rejecting canary. Package/import conventions
+were normalized with the existing refactor tool. All nine `GenerationSuite` cases also passed, verifying both
+the retained generation bracket and its capture refusals at the original source path. No canary was edited.
+No oracle or contract answer was re-recorded.
+
+Strict-integrity validation (2026-12-13): replayed the declarations under `next-base`'s build and the split under
+the declaration build, restoring the base architecture and architecture tests in test checkouts.
+Both passed root `Test/compile`, `architecture/testOnly *` and all 153 enforcement canary cases. The declaration
+branch also passed these checks under its own build. The final split passed root `Test/compile` and actual
+`testOnly *` runs for architecture, compiler-plugin tests, enforcement canaries, CLI, all seven `util-plugins-*`
+parts, HTTP transport/infra and process launcher/infra: 568 cases passed, none ignored. The final split, declaration
+branch and staged-base judge passed the standalone format check; the import audit found no mismatch in the 17
+changed Scala files. `SessionEscapes` still fails with a capture error and compiles without capture checking.
+All eight build canaries passed through `scripts/enforcement/build-canaries.sh` under the final split.
+The original CI failure was missing process types in the base-build judge, which did not know the launcher part.
+No compiler plugin, canary, compiler-flag deferral, oracle or contract answer changed. The replays used the requested
+compile and test scope rather than CI's complete root `testOnly *` run; no database suite was run.
+
 | slice | state | evidence |
 |---|---|---|
 | W1 put and patch | landed (#457, 6cbf000d8) | `library-model`: `Put` (every field it carries replaces the stored one, absent ones cleared, the status unassessed when none is given; uid, creator, origin, date added, sha-256 and licence kept), `Patch` (the stored time asked for, a field cleared and set at once, a Calibre id that is no number, superseded without a `superseded_by` edge stored or parked; tags added, removed or replaced), `SourceService.put`/`patch` on both twins, taking `Granted.LibraryWrite`; `library-infra`: `insert`, `rewrite` (a compare-and-set on `updated_at`: a concurrent change is `Stale`), `outgoing`; `library-wire`: `Source.Put`, `Source.Patch` with `Metadata`, `Field`, `Span`, `Tags`; operations `put_source` (PUT) and `patch_source` (PATCH `/api/sources/{citekey}`) on REST, MCP and CLI (`put`, `patch`), permission `library.write`. Tests: `PutSuite` 3, `PatchSuite` 11, `SourceServiceContract` +5 on both twins (InMemory 21, Postgres 22), `LibraryHandlersSuite` +3, `McpSuite`, `McpContractSuite` (master's `put_source`/`patch_source` added to the excerpt, every difference named, `../migration.md` §6) |

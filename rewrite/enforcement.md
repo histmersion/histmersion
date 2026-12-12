@@ -46,6 +46,17 @@ capture and separation policy without a deferral; `Architecture.databaseFree` re
 The host retains the existing plugin source directory so the generation canary continues compiling the real
 generation bracket at its stable path. The generated `util-plugins-infra` wrapper is based in
 `modules/util/plugins/persistence`; policy follows the part identity rather than its directory name.
+The CLI compiles against `util-plugins-host` and `util-plugins-config`; `plugins-calibre` is a runtime edge only.
+`PluginEdgesSuite` pins those edges and refuses database or plugin implementation reachability at CLI compile time.
+
+Strict integrity requires the declarations to land before the implementation split. `enf-cli-parts` declares
+the three parts empty and adds dependencies from the existing infra parts, leaving every source in place.
+Its empty host uses `modules/util/plugins/host`. The subsequent split assigns the existing plugin infra
+source root to the host and the empty persistence root to the infra wrapper. Under the declaration build,
+the plugin sources still compile as infra and see the moved transport and launcher through those dependencies.
+The original `SessionEscapes` failure came from the base-build judge: its undeclared launcher left `Processes`,
+`ProcessSession` and `Ran` absent from the canary classpath. Staging restores these types to that judge;
+the unchanged canary must still reject the session escape with capture checking and compile without it.
 
 | id | mechanism | runs in | what it can see |
 |---|---|---|---|
