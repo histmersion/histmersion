@@ -265,8 +265,8 @@ object PostgresSearchRepository:
     case None         => sql"TRUE"
 
   private def placedAt(ids: Vector[Place.Id]): Frag =
-    sql"""s.citekey IN (SELECT f.citekey FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
-                        WHERE fp.place_id = ANY($ids::text[]))"""
+    sql"""EXISTS (SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
+                   WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[]))"""
 
   private def namedAs(word: Filter.PlaceWord): Frag =
     val pattern = like(sql"$word")
@@ -353,7 +353,7 @@ object PostgresSearchRepository:
 
   private def foundAt(word: Filter.PlaceWord, scope: Search.Scope): Frag = scope.places.get(word) match
     case Some(Search.Reach.Within(_, ids)) =>
-      sql"f.id IN (SELECT fp.finding_id FROM finding_places fp WHERE fp.place_id = ANY($ids::text[]))"
+      sql"EXISTS (SELECT 1 FROM finding_places fp WHERE fp.finding_id = f.id AND fp.place_id = ANY($ids::text[]))"
     case Some(Search.Reach.Named(_)) | None => sql"f.region_name ILIKE ${like(sql"$word")} ESCAPE '#'"
 
   def findingWhere(filter: Filter, scope: Search.Scope): Frag =
