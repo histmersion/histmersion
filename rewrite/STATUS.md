@@ -1,17 +1,56 @@
-# Status of the plan (2026-12-04)
+# Status of the rewrite (2026-12-12)
 
-## Complete
+Where `next` stands against each milestone's acceptance column (`roadmap.md`). The evidence is in
+`m<N>/acceptance.md`; pull request numbers are those that landed on `next`. "Unverified" means the repository records
+no evidence for it. The plan itself (`README.md`, `inventory/`, `design/`, `enforcement.md`, `migration.md`,
+`roadmap.md`) is complete; the decisions taken while building it are logged below the summary.
 
-- `README.md`: goal, principles, how to read, decisions D1–D25 with recommendations.
-- `inventory/`: REST (verified line by line against `openapi.json`: 237 paths, 283 operations), MCP tools and agent
-  roles, CLI, web, plugins and SPI, background work, database (with the live migration state and volumes), config,
-  packaging and docs site, planned functionality from every open issue and the three design reviews.
-- `design/`: modules and the generated dependency graph, kernel, features and the operation registry, persistence,
-  runtime, plugins, web, and the conflicts between the guidelines (C1–C10).
-- `enforcement.md`: every rule with its mechanism and class, example errors, the review-only list, the protection of
-  the enforcement.
-- `migration.md`: user data, schema adoption, the data check, verification, cut-over, rollback, intended differences.
-- `roadmap.md`: M0–M13 with scope, acceptance, estimates, dependencies, how lanes work.
+## Milestones
+
+| | state | done | left before acceptance |
+|---|---|---|---|
+| **M0** enforcement and kernel | nearly met | compile-time rules, canaries (capture canaries all on real types), verification skeleton with `kernel-verified` proved in CI, native hello images, every boundary, the kernel; the integrity job runs on every pull request into `next` and two of its jobs are required (since 2026-12-05) | a recorded pull request showing the integrity criterion's two cases (a loosening refused, an owner-signed addition passed); the owner's ruleset with the integrity app (`m0/acceptance.md` §4); M-ARCH beyond E-CONCEPT (unused members, permission matrix, contract suites, golden rows: not started, no lane); `wire-kernel`'s client copies of `Period`, `LatLon`, `Id`, `Revision` |
+| **M1** platform | nearly met | database, runtime, storage, process, HTTP, identity, jobs (lifecycle proved), settings; operations runtime with authentication, `Granted`, `/api/session`; server, CLI and web shells; the server on a restored copy (Flyway applies nothing) | `util.log` (not on `next`) and the data check of `log_*`; the CLI's job following; 14 `notYet` OpenAPI differences, each waiting for the area that owns it |
+| **M2** personal | nearly met | bookmarks, notes, reading on REST, MCP, CLI; contracts on both twins; read equivalence side by side; sources' and articles' `Readable` | the `POST /api/ui/seen/{board}` operation; the articles' unread page compared on a copy; the web pages (M10) |
+| **M3** library reads | nearly met | every slice (#457, #318, #319, #322, #337, #347, #472); filter normalisation and histogram bins proved; library replay 139 same, 6 not yet; read equivalence on a copy for the source reads, citations and the `/source` page | `search-sql.txt` (not built; `SearchSqlSuite` runs `EXPLAIN` instead); read equivalence on a restored copy for search, findings, facets, histogram and aggregate (not recorded), and for query and schema (in #347's description only); re-classify the replay steps whose owners have landed |
+| **M4** library writes, acquisition | in progress | W1–W6 (#457, #418), with write equivalence on copies for W1–W5; P1, P2 (the SPI, host, testkit, seven fetchers); A3 in part (the collection kind, the Calibre plugin); A4 in part (ten operations, 10 of 38 `acquire.txt` steps) | A1 (discovery, refs, assessment, retractions) and A2 (ingest by identifier): not started; A3's collection endpoints and archive.org; A4's recheck, sweep, the research state in production (503) and its read equivalence; W2's `finding_places`; W6a's write-equivalence run and W5's note comparison after the body normalisation (unverified); W6a's early-refusal proof (blocked) |
+| **M5** research | in progress | R0, R1, R3, R4, R6, R7, R8, R12 (#447, #450, #474, #476, #478–#481, #484); ledger 34 same, 20 intended, 373 not yet | R9a/R9b in review (#485); R2, R5 (the pairing proof), R9c's referrer, R10a/b, R11, R13–R17 not started; read and write equivalence on copies; `CliHelpSnapshotSuite` (not on `next`); the coverage `searches` re-compared after the re-capture (#482) |
+| **M6** catalogue | in progress | periods, S1–S4 (places, gazetteer), S5/S5b (basemap, #461), S6 (plugin kinds, #460) | S8 (events, draft #465), S7 (first-party gazetteer and event plugins, with the site types), S9–S11 not started; `oracle/catalogue` events, evidence, passages, map, data; tile equivalence on the live copy; map budgets at live density |
+| **M7**–**M13** | not started | only pieces earlier slices needed: `util.data`'s storage figures and credits (M8), the web shell (M10) | — |
+
+## Open owner decisions
+
+- **69 `migration.md` §6 lines marked "proposed"** and 8 marked "needed": each a difference from master awaiting the
+  owner's accept or veto.
+- **The rulesets**: apply the committed `ruleset-next.json` (the integrity app's statuses and the merge queue), or
+  record that landing stays a signed fast-forward with checks required by name.
+- **Enforcement changes merged before the key existed** (#199–#209, `m0/acceptance.md` §4) and the coordinator's calls
+  logged below, each "the owner may veto": no review is recorded.
+- **`search-sql.txt`** (M3): build its generator, or accept `SearchSqlSuite` in its place.
+- **A4's proposed wire differences** (`m4/a4-worklist.md`).
+- **Architecture changes asked for by M5**: a views wire part for `resolve` (declared in research-wire for now) and a
+  part both research-surface and library-surface see for the creator's wire conversion (`m5/acceptance.md` R1, R6).
+
+## Main risks
+
+- **Copy-based gates lag the code.** Read and write equivalence on restored copies is missing for M3's search reads,
+  M4's W6a and A4, and all of M5; #347's copy evidence exists only in a pull request description, lost when the work
+  was ported. M12 relies on these gates.
+- **Stale replay classifications.** Steps stay `notYet` after their owner lands (the library's citing-articles and
+  resolve steps, `map.txt`'s reads, the coverage `searches` after #482), so the counts understate what is done and may
+  hide a difference.
+- **M9's attribution blocks whole answers**: the creator and `createdBy`/`via` keep every successful source and
+  article write from comparing whole (M4, M5 R6).
+- **M8 is the critical path**: 176 of research's ledger entries, every `exchange.txt` and the combined lint wait on it,
+  and it depends on M5, M6 and M7, none finished.
+- **Acquisition**: A1 and A2 have not started, and production's research state answers 503.
+- **Integrity**: the required checks are matched by name only, so until the integrity app's ruleset is applied a
+  workflow of a pull request could post a status of the same name (`m0/integrity.md`).
+- **Unowned scope**: `util.log` (M1) and M-ARCH's registries (M0) have no lane.
+
+## Decision log
+
+The decisions taken while building, oldest first. Other documents cite them as "`STATUS.md`".
 
 ## Changed on 2026-12-04 (the owner's three decisions)
 
@@ -295,23 +334,8 @@ Results in `spikes/`, sources on the branch `m0-spikes` (`spikes/<name>/`). What
   `kindlings-jsoniter-json`, the AST only, with no derivation (`design/modules.md` §5). The other plugins keep scala,
   iron and sttp client core.
 
-## Implemented on the M4 lane (2026-12-05; uncommitted)
+## The M4 lane's CORE budgeting (2026-12-05)
 
-- Host CORE budgeting: pure quota decisions, the shared acquisition service and its Postgres/in-memory contract,
-  settings-derived hot limits, the server's lender and chain constructor. Existing `upstream_quota` schema retained.
-  In-memory contracts and server lender tests pass; Postgres execution is blocked by sbt's global staging permission.
-- SPI generation 5: hidden bearer headers and retained retry/rate headers on throttled failures. The HTTP guard and
-  testkit suites pass; existing fetcher recordings replay offline.
-- `upstreams-core`: metered DOI lookup and output downloads, tested with stubs and a sanitized keyless response.
-  The oa-core plugin preserves master's ordinary-copy-first order with one guarded fallback after failed host copies.
-  The fetcher and fallback tests pass; see ADR 0044 and lane 2's handoff.
-
-## Next
-
-1. The owner decides D1–D25 (`README.md`).
-2. Before M0: deploy the current app with V115/V116 (`migration.md` §2) and regenerate the agent-engine transcripts
-   (#67), so the acceptance targets are current.
-3. M0's first slice: the enforcement sbt plugin and the compiler plugin's first rules with their canaries, the capture
-   checking spike (`design/capabilities.md` §5), the Stainless spike (`design/verification.md` §7), then the kernel
-   projects; open one issue per milestone (D15).
-4. Fill `migration.md` §6 as slices find intended differences.
+The host's CORE budget, SPI generation 5 (hidden bearer headers, retained retry and rate headers) and the oa-core
+port, recorded here as uncommitted on 2026-12-05, landed with the plugin stack under #428 (997d3538a, 9937ef977,
+01f25f2f7, 4c5677be1).
