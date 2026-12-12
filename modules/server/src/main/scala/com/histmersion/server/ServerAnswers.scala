@@ -16,6 +16,7 @@ import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage}
+import domain.research.articles.review.Ledger
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
@@ -83,6 +84,7 @@ final class ServerAnswers extends Answers:
     case asked: ArticlesControllers.Problem         => ServerAnswers.research(asked)
     case missing: Article.Problem                   => ServerAnswers.article(missing)
     case covered: Coverage.Problem                  => ServerAnswers.coverage(covered)
+    case unreadable: Ledger.Problem                 => ServerAnswers.ledger(unreadable)
     case statement: Statement.Problem               => ServerAnswers.statement(statement)
     case DatabaseProblem.QueryRoleUnavailable(_, _) =>
       ServerAnswers.entry(
@@ -424,6 +426,14 @@ object ServerAnswers:
         WireProblem.Group("article"),
         WireProblem.Case("Aliased"),
         text(s"slug '${slug.shown}' is an old slug of '${other.shown}', and still names it")
+      )
+
+  private def ledger(problem: Ledger.Problem): WireProblem = problem match
+    case Ledger.Problem.Unreadable(slug) =>
+      entry(
+        WireProblem.Group("review"),
+        WireProblem.Case("Unreadable"),
+        text(s"the review ledger of article '${slug.shown}' no longer reads; its history is kept as stored")
       )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match

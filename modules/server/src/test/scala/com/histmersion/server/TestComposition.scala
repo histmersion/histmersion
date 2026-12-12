@@ -44,6 +44,8 @@ import domain.library.sources.{Body, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
 import domain.research.articles.{Article, ArticleService, ResearchState}
+import domain.research.articles.review.LedgerService
+import domain.automation.subjects.{SubjectService, SubjectState}
 import kernel.Secret
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
@@ -86,6 +88,8 @@ final case class TestComposition(
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
     ingestItems: Ingest.Queue.Items = TestComposition.noItems,
     articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
+    ledgers: LedgerService = LedgerService.InMemory(AtomicReference(ResearchState.empty)),
+    subjects: SubjectService = SubjectService.InMemory(AtomicReference(SubjectState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
     jobService: Option[JobService] = None,
     dataRoots: Vector[StorageReports.Target] = Vector.empty
@@ -320,6 +324,8 @@ final case class TestComposition(
       webBuild = TestComposition.build,
       sessions = TestComposition.sessions,
       articles = articles,
+      ledgers = ledgers,
+      subjects = subjects,
       bookmarks = BookmarkService.InMemory(
         AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
         BookmarkService.Site(

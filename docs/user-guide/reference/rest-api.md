@@ -76,6 +76,17 @@ version; a patch of critique reasons alone saves none. `GET /api/articles/{slug}
 body included. An old slug reads the article it was renamed to; an unknown article is 404
 (`article`, `Missing`), an unknown version of a known article 404 (`article`, `Unversioned`).
 
+On `next`, `GET /api/articles/{slug}/review` (MCP `article_review`, CLI `article review <slug>`)
+requires `research.read` and answers where the article stands with the review panel: its `badge`
+(`state` unreviewed, queued, in-review, passed, majors-open or stopped, a `label`, a `detail`
+sentence, the open MAJOR and minor findings, all findings, the runs that raised or closed one, and
+the `round` of a run in progress), the review manager's last `outcome` and the time it was written
+(`updatedAt`, to the second), the `rounds` of its review history by run and pass (each finding with
+its reviewer, severity, kind, place, problem and what became of it), the research `goals` linking it
+and the `approvals` about it waiting for a person. It only reads: no review is started. An old slug
+reads the article it was renamed to; an unknown article is 404 (`article`, `Missing`); a stored
+review ledger that no longer reads is a fault (`review`, `Unreadable`), never an empty history.
+
 On `next`, `POST /api/articles/{slug}/rename` with `{"to": "<new slug>"}` (CLI `article rename
 <slug> --body '{"to":"…"}'`, no MCP tool) requires `research.write` and gives an article a new
 slug: its versions, links, critique reasons, review ledger and old slugs move with it, every

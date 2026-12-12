@@ -14,6 +14,7 @@ import config.ocr.OcrRuntimeConfig
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   Gazetteer,
@@ -61,6 +62,7 @@ import domain.personal.{
   ReadingService
 }
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
+import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
 import operations.grant.Grant
@@ -520,6 +522,8 @@ import scala.jdk.CollectionConverters.*
                               webBuild = build,
                               sessions = SessionKey.random(SecureRandom()),
                               articles = articles,
+                              ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
+                              subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
                               bookmarks = BookmarkService(
                                 transactor = opened.transactor,
                                 repository = PostgresBookmarkRepository(),
