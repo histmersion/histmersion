@@ -31,8 +31,39 @@ final class PersonalMarkdownSuite extends FunSuite:
   test("a note shows its target's span, when it was written and changed, and its text"):
     assertEquals(
       PersonalOperations.markdown(PersonalOperations.ShowNote, note.id, note).shown,
-      "## Note on Late Bronze\n\n_period · -1600–-1200 · written 2026-12-05 10:15, changed 2026-12-05 11:00 · " +
+      "## Note on Late Bronze\n\n_period · 1600 BCE–1200 BCE · written 2026-12-05 10:15, changed 2026-12-05 11:00 · " +
         "id `0190a2b4-0000-7000-8000-000000000002`_\n\n\n  collapse and after\nmore"
+    )
+
+  private def marked(fields: String): Bookmark = readFromString[Bookmark](
+    """{"id":"0190a2b4-0000-7000-8000-000000000003",""" + fields + ""","title":"Shown",""" +
+      """"createdAt":"2026-12-05T10:15:30Z","updatedAt":"2026-12-05T10:15:30Z"}"""
+  )
+
+  private def line(bookmark: Bookmark): String =
+    PersonalOperations.markdown(PersonalOperations.Bookmarks, (None, None, None), Vector(bookmark)).shown
+
+  test("a mark that is no item is described as master's: its kind's words, degrees, zoom and years in eras"):
+    val id = " · 2026-12-05 10:15 · id `0190a2b4-0000-7000-8000-000000000003`"
+    assertEquals(
+      line(marked(""""target":{"kind":"point","lat":37.97,"lon":23.72,"zoom":9.5,"from":-500,"to":-400}""")),
+      "**Bookmarks** — 1\n\n- **Shown** — place on the map · 37.97° N, 23.72° E · 500 BCE–400 BCE" + id
+    )
+    assertEquals(
+      line(marked(""""target":{"kind":"view","lat":-33.866,"lon":-151.2,"zoom":4.0,"from":1200,"to":1200}""")),
+      "**Bookmarks** — 1\n\n- **Shown** — saved view · 33.87° S, 151.20° W · zoom 4 · 1200 CE" + id
+    )
+    assertEquals(
+      line(marked(""""target":{"kind":"view","view":"tags=x","zoom":10.25},"label":"mine"""")),
+      "**Bookmarks** — 1\n\n- **mine** — saved view · zoom 10.3" + id
+    )
+    assertEquals(
+      line(marked(""""target":{"kind":"period","from":0,"to":14}""")),
+      "**Bookmarks** — 1\n\n- **Shown** — period · 1 BCE–14 CE" + id
+    )
+    assertEquals(
+      line(marked(""""target":{"kind":"goal","id":"g1"},"label":"mine"""")),
+      "**Bookmarks** — 1\n\n- **mine** (Shown) — research goal `g1`" + id
     )
 
   test("a listed note is excerpted to its first line"):

@@ -46,7 +46,7 @@ object Note:
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(note: Id[Note])
     case Changed(note: Id[Note], now: Personal.Time)
-    case Unattached(target: Target)
+    case Unattached(shape: Target.Shape)
     case Blank
     case TooLong(longest: Length)
 

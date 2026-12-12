@@ -353,3 +353,14 @@ final class MarksHandlersSuite extends FunSuite:
       marks.answer(PersonalOperations.MarkOpened, period, person).left.map(_.toVector),
       Left(Vector(Target.Problem.NotAnItem))
     )
+    assertEquals(
+      marks.answer(PersonalOperations.Reading, (Some(WireTarget.Kind.Place), None, None), person).left.map(_.toVector),
+      Left(Vector(ReadMark.Problem.Unreadable(Reference.Kind.Place)))
+    )
+
+  test("the notes of a view or a period are refused as the caller's mistake, as master refused them"):
+    val marks = handlers(everyone, Paging.Size(200))
+    Vector(WireTarget.Kind.View, WireTarget.Kind.Period).foreach { kind =>
+      val refused = marks.answer(PersonalOperations.Notes, (Some(kind), None, None, None), person)
+      assertEquals(refused.left.map(_.toVector.map(_.outcome)), Left(Vector(Outcome.Usage)))
+    }

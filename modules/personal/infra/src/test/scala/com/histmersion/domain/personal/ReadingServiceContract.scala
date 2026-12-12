@@ -127,6 +127,25 @@ abstract class ReadingServiceContract extends FunSuite:
       assertEquals(records(reading.marks(me, all)), Right(Vector.empty))
     }
 
+  test("the marks of a kind no one reads are refused, those of a readable kind listed"):
+    service { reading =>
+      val _ = stored(reading, me, marked(hittites, ReadMark.Change.Read))
+      Vector(Reference.Kind.Event, Reference.Kind.Place, Reference.Kind.Picture, Reference.Kind.Goal).foreach { kind =>
+        assertEquals(
+          refusals(reading.marks(me, asked(Some(kind), ReadMark.Show.All, Paging.Size(10)))),
+          Vector(ReadMark.Problem.Unreadable(kind))
+        )
+      }
+      assertEquals(
+        records(reading.marks(me, asked(Some(Reference.Kind.Source), ReadMark.Show.All, Paging.Size(10)))).map(_.size),
+        Right(1)
+      )
+      assertEquals(
+        records(reading.marks(me, asked(Some(Reference.Kind.Article), ReadMark.Show.All, Paging.Size(10)))),
+        Right(Vector.empty)
+      )
+    }
+
   test("a source its domain knows is marked with its uid, and listed with its current title"):
     referring { (reading, sources) =>
       val uid = Id.v7[Record](Instant.parse("2026-12-04T09:00:00Z"), Id.Random(high = 7L, low = 3L))

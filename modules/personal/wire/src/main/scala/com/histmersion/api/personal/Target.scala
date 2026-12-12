@@ -37,13 +37,28 @@ object Target:
   object Key extends Newtype[String, Pure]
 
   type Latitude = Latitude.T
-  object Latitude extends Newtype[Double, Pure]
+  object Latitude extends Newtype[Double, Pure]:
+    extension (latitude: Latitude)
+      private[personal] def degrees: String = hemisphere(unwrap(latitude), positive = "N", negative = "S")
 
   type Longitude = Longitude.T
-  object Longitude extends Newtype[Double, Pure]
+  object Longitude extends Newtype[Double, Pure]:
+    extension (longitude: Longitude)
+      private[personal] def degrees: String = hemisphere(unwrap(longitude), positive = "E", negative = "W")
 
   type Zoom = Zoom.T
-  object Zoom extends Newtype[Double, Pure]
+  object Zoom extends Newtype[Double, Pure]:
+    extension (zoom: Zoom)
+      private[personal] def rounded: String =
+        BigDecimal(unwrap(zoom))
+          .setScale(1, BigDecimal.RoundingMode.HALF_UP)
+          .bigDecimal
+          .stripTrailingZeros
+          .toPlainString
+
+  private def hemisphere(signed: Double, positive: String, negative: String): String =
+    val magnitude = BigDecimal(signed.abs).setScale(2, BigDecimal.RoundingMode.HALF_UP).bigDecimal.toPlainString
+    s"$magnitude° ${if signed >= 0 then positive else negative}"
 
   type State = State.T
   object State extends Newtype[String, Pure]

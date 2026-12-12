@@ -31,10 +31,13 @@ object NoteService:
     Implementation(transactor = transactor, repository = repository, site = site)
 
   private def listed(notes: Vector[Note], asked: Asked, site: Site): Either[Problems, Vector[Listed[Note]]] =
-    Listed
-      .of(site.referables, notes.filter(note => asked.shape.forall(_ == Target.shape(note.target))))(
-        target = _.target,
-        stored = _.shown
+    asked.shape
+      .fold[Either[Problems, Option[Target.Shape]]](Right(None))(shape => attachable(shape).map(Some(_)))
+      .flatMap(_ =>
+        Listed.of(site.referables, notes.filter(note => asked.shape.forall(_ == Target.shape(note.target))))(
+          target = _.target,
+          stored = _.shown
+        )
       )
       .map(all => asked.size.first(asked.words.found(all.filter(listed => about(listed, asked.item)))(texts)))
 
@@ -57,9 +60,11 @@ object NoteService:
     if read.forall(_ == current.updated) then Right(current)
     else Left(NonEmptyVector.one(Note.Problem.Changed(current.id, current.updated)))
 
-  private def attached(target: Target): Either[Problems, Target] = target match
-    case Target.Item(_, _, _) | Target.Point(_, _, _) => Right(target)
-    case Target.View(_, _, _, _) | Target.Span(_)     => Left(NonEmptyVector.one(Note.Problem.Unattached(target)))
+  private def attachable(shape: Target.Shape): Either[Problems, Target.Shape] = shape match
+    case Target.Shape.Item(_) | Target.Shape.Point => Right(shape)
+    case Target.Shape.View | Target.Shape.Span     => Left(NonEmptyVector.one(Note.Problem.Unattached(shape)))
+
+  private def attached(target: Target): Either[Problems, Target] = attachable(Target.shape(target)).map(_ => target)
 
   private def made(owner: Personal.Owner, added: Added, creator: Creator, site: Site): Either[Problems, Note] =
     val at = Personal.Time.of(site.clock)

@@ -5,9 +5,11 @@ to end through REST, MCP, CLI and web), item by item: the evidence that it holds
 is missing and why. "CI" is the `next` workflow.
 
 Status on 2026-12-12: bookmarks, notes and reading are served on REST, MCP and the CLI; the sources' `Readable` (M3
-S4) and the articles' (`server.views.ArticleReadable`, M5 R1, #450, #474) are registered. Left: the operation for
-`POST /api/ui/seen/{board}` (its model and store exist), the web pages (none on `next`; M10), and the side-by-side
-unread page of articles, not re-run since the articles' `Readable` landed.
+S4) and the articles' (`server.views.ArticleReadable`, M5 R1, #450, #474) are registered. The side-by-side reads,
+the unread pages of sources and articles included, were re-run on the newest backup (§4): equal but for one page of
+articles that holds a stored period ending in year 0, which D5 (a) refuses (the owner's decision; the live row needs
+the correction M3 made to the sources). Left: the operation for `POST /api/ui/seen/{board}` (its model and store
+exist) and the web pages (none on `next`; M10).
 
 ## 1. The acceptance criteria
 
@@ -15,7 +17,7 @@ unread page of articles, not re-run since the articles' `Readable` landed.
 |---|---|---|
 | the personal lines of every inventory | §3 | not met: every line but `/api/ui/seen/{board}` is served on its surfaces; the web lines wait for M10 |
 | contract suites on both twins | `BookmarkServiceContract`, `NoteServiceContract`, `ReadingServiceContract`, `SeenServiceContract` (personal-infra), each run on the `InMemory` service and on Postgres (`Postgres…ServiceSuite`, test cluster) | met for the services (#254, #264) and the instance's origin (`OriginServiceContract`, util-identity-infra); the bookmarks' handlers over `InMemory` (`MarksHandlersSuite`, personal-surface) and over HTTP (`ListenerSuite`, server) |
-| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | in flight: the bookmarks and notes are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`, `.notes`). On the live backup of 2026-12-04 (personal tables restored by `scripts/dev/data-check.sh`): 0 bookmarks, 0 notes, 3 read marks; the server on it answers `[]` for both lists, Flyway applying nothing. Side by side (§2): met for every personal read on today's data except the unread page, which waits for the sources' and articles' `Readable` (M3, M5). The sources' unread page was equal on the copy (`../m3/acceptance.md` §3); the articles' `Readable` is registered since M5 R1 (#474), and the articles' unread page has not been compared on a copy since (unverified) |
+| read equivalence for the personal operations | the live copy of `../m1/acceptance.md` §2 holds `bookmarks`, `notes`, `read_marks`, `ui_seen`; the comparison runs once the operations are served | met, but for the one year-0 row (D5): the bookmarks and notes are served; their `openapi.json` paths are compared with master's (`OpenApiContractSuite.bookmarks`, `.notes`). On the live backup of 2026-12-04 (personal tables restored by `scripts/dev/data-check.sh`): 0 bookmarks, 0 notes, 3 read marks; the server on it answers `[]` for both lists, Flyway applying nothing. Side by side (§2): met for every personal read on today's data except the unread page, which waits for the sources' and articles' `Readable` (M3, M5). Re-run on 2026-12-12 (§4) with both `Readable`s registered and with marks of every shape written through master: 662 reads, every one equal or differing only as `../migration.md` §6 records, except the one page of articles holding a period that ends in year 0 (D5 (a), a data correction) |
 
 ## 2. Read equivalence, side by side (2026-12-05)
 
@@ -47,3 +49,84 @@ Both copies were dropped afterwards, with the scratch data folder master's serve
 | `/api/ui/seen/{board}` POST | met (#254) | missing (2026-12-12: no operation in `PersonalOperations`) | missing | missing | not built (M10) |
 | `histmersion.personal.note-length` | `Note.Length`, `Note.Written.tidied` | the controllers take the longest note through `Live` | met: `reference.conf` (50000, `HISTMERSION_PERSONAL_NOTE_LENGTH`), `SettingsContractSuite.added`, `PersonalConfigSuite` (at least 1), the graph's node `personal.note-length` (`Composition.noteLength`) | — | — |
 | `histmersion.personal.list-limit` | — | the controllers take the default `Paging.Size` | met: `reference.conf` (200, `HISTMERSION_PERSONAL_LIST_LIMIT`), `SettingsContractSuite.added`, `config.personal.PersonalConfig` (1–1000, `PersonalConfigSuite`); the hot graph's first node (`Composition.listLimit`, read through `Live`), rebuilt by a reload (`ReloadingSuite`; run by hand with `config.watch` on: the file changed, the log said "rebuilt personal.list-limit", the list shortened; a refused value left it as it was) | — | — |
+
+## 4. Read equivalence on the copy, both `Readable`s registered (2026-12-12)
+
+The copy: `histmersion-20261212T025347Z.dump` (the newest `histmersion backups` lists; 77 GiB free before the
+restore), restored once by `scripts/dev/personal-read-equivalence.py` into `histmersion_m2personal_test` on port 55473:
+the whole schema (history 109–116; neither server migrated anything) and the data of `bookmarks`, `notes`,
+`read_marks`, `ui_seen`, `sources`, `source_aliases`, `articles`, `article_aliases`, `uid_aliases`, `tombstones`,
+`alias_tombstones`, `instance` and `flyway_schema_history`: 0 bookmarks, 0 notes, 3 read marks (opened, none read),
+5 seen boards, 1,378 sources, 78 source aliases, 1,518 articles. Master: the installed native server (built
+2026-12-04), isolated as in `../m3/acceptance.md` §8 (own `HOME`, config, data, logs, spool and backup folders under
+`target/`, runtime and agents off, upstreams on a closed loopback port), port 18482, started first; next: this branch's
+runtime class path on the pinned JDK, isolated alike with its own instance-lock key, port 18483. Reads were trusted
+loopback requests.
+
+Two passes. **Restored**: the copy as it was. **Seeded**: then, through master's REST writes (so the rows are master's
+own), 20 bookmarks (five sources with a label, five articles, a source by a former citekey, an event, a place, a
+picture and a goal by keys the copy lacks, two points north-east and south-west, two views, one labelled, and a
+period), 15 notes (on the sources, the articles, the four missing items and a point), 9 read marks and 5 articles
+opened; the texts are fixed words the tool writes, never the copy's. Each pass sends both servers the same reads:
+`/api/bookmarks` and `/api/notes` with every kind, a word the seeds hold and one nothing holds, every limit edge
+(−1, 0, 1, 3, 200, 1,000, 100,000) and a malformed kind; the notes of every seeded item by `kind` and `id`; every note
+by its id, a missing id and a malformed one; `/api/reading` with every kind and `show`; `/api/reading/unread` with every
+kind and limit edge, offsets around the start and the end, and every page of 200 of both the sources' and the
+articles' unread lists; MCP `bookmarks` and `notes` with master's argument names (`query`, `item`) translated, and
+master's `notes` with `id` against next's `note`. Status and JSON compared exactly (member order immaterial; arrays,
+numbers and booleans exact), the tools' Markdown byte for byte; any 500 fails.
+
+| read | restored | seeded | differences left |
+|---|---:|---:|---:|
+| `GET /api/bookmarks` | 22 | 22 | 0 |
+| `GET /api/notes` | 22 | 37 | 0 |
+| `GET /api/notes/{id}` | 2 | 17 | 0 |
+| `GET /api/reading` | 52 | 52 | 0 |
+| `GET /api/reading/unread` (filters, edges) | 136 | 136 | 0 |
+| `GET /api/reading/unread` (every page of 200) | 22 | 22 | 1 + 1 (D5) |
+| MCP `bookmarks` | 22 | 22 | 0 |
+| MCP `notes` | 22 | 37 | 0 |
+| MCP `note` (master: `notes` with `id`) | 1 | 16 | 0 |
+| **total** | **301** | **361** | **2** |
+
+The unread totals: 1,378 sources and 1,518 articles on the copy, 1,374 and 1,515 after the seeds' read marks (one by a
+former citekey). 108 answers per pass differ only as `../migration.md` §6 says: the wire `Error` `{outcome, problems}`
+(103 refusals, equal in status) and an MCP refusal in next's problem sentences (5).
+
+The two left are one difference: the page of the articles' unread list (offset 1,200) that holds the one article whose
+stored period is `[-50000,1)`, an inclusive end of year 0. Master answers the page; next refuses it, 500 with
+`database`/`Unreadable` (`articles.period`), as D5 (a) decided for the sources' and findings' year-0 ends (the owner,
+2026-12-05, `../m3/acceptance.md` §2: refused, listed, never read as a default). It is a data correction in the live
+database, as was made for those 2 sources and 11 findings; once made, a re-run of the tool shows no difference.
+
+What the copy found, fixed on this branch:
+
+- **The reading list's `kind` filter took an unreadable kind.** `GET /api/reading?kind=event` (place, picture, goal)
+  answered `[]` where master refused it; `ReadingService.marks` now refuses it as `reading`/`Unreadable` on both twins,
+  as the unread page and the writes did (`ReadingServiceContract`, `MarksHandlersSuite`).
+- **The notes' `kind` filter took a view or a period**, which holds no note: `GET /api/notes?kind=view` and MCP
+  `notes` answered an empty list where master refused it. `NoteService.list` refuses it as `note`/`Unattached`, the
+  problem now naming the shape (`Note.Problem.Unattached(Target.Shape)`), on both twins (`NoteServiceContract`,
+  `MarksHandlersSuite`).
+- **The tools' Markdown described a mark that is no item in next's words**: `point · 37.97, 23.72 · -500–-400` where
+  master wrote `place on the map · 37.97° N, 23.72° E · 500 BCE–400 BCE`, and `goal`, `view` for master's `research
+  goal`, `saved view` (with `zoom 4`); a view's label was followed by its title. `PersonalMarkdown` renders master's
+  words, degrees with their hemisphere, the zoom to one place and the years in eras (`PersonalMarkdownSuite`).
+
+Latency (p50/p95, ms, master/next) on the seeded pass: bookmarks 1.6/2.9 and 4.7/8.4, notes 1.4/2.9 and 3.6/6.3,
+reading 0.6/1.5 and 1.0/5.3, unread 2.0/4.6 and 3.1/9.1, an unread page of 200 3.2/4.7 and 7.4/8.2. Both servers were
+stopped and the copy and its scratch tree dropped afterwards.
+
+Reproduction, after `sbt --client 'server/compile; show server/Runtime/fullClasspath' > target/classpath.log`:
+
+```bash
+python3 scripts/dev/personal-read-equivalence.py run \
+  --pg-bin "$HOME/Applications/Histmersion/pg/bin" \
+  --backup "$HOME/Library/Application Support/Histmersion/backups/<newest>.dump" \
+  --java "$JAVA_HOME/bin/java" --classpath-file target/classpath.log
+python3 scripts/dev/test-personal-read-equivalence.py
+```
+
+`run` restores, starts master then next, compares the restored copy, seeds through master, compares again, and drops
+the copy and its scratch tree whatever the outcome (`--keep` leaves them for inspection; `drop` removes them);
+`restore`, `master`, `next`, `compare --label …`, `seed` and `drop` run the stages one by one.

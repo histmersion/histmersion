@@ -35,6 +35,9 @@ object ReadingService:
     val chosen = ReadMark.shown(marks.filter(mark => asked.kind.forall(_ == mark.item.kind)), asked.show)
     Listed.of(site.referables, asked.size.first(chosen))(target = _.item, stored = _.shown)
 
+  private def filtered(asked: Asked): Either[Problems, Asked] =
+    asked.kind.fold[Either[Problems, Asked]](Right(asked))(kind => readable(kind).map(_ => asked))
+
   private def shown(mark: ReadMark, site: Site): Either[Problems, Listed[ReadMark]] =
     Listed
       .of(site.referables, Vector(mark))(target = _.item, stored = _.shown)
@@ -88,7 +91,9 @@ object ReadingService:
   final private class Implementation(transactor: Transactor, repository: ReadMark.Repository, site: Site)
       extends ReadingService:
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
-      transactor.read(repository.marks(owner)).flatMap(marks => listed(marks, asked, site))
+      filtered(asked).flatMap(kept =>
+        transactor.read(repository.marks(owner)).flatMap(marks => listed(marks, kept, site))
+      )
 
     def unread(
         owner: Personal.Owner,
@@ -116,7 +121,7 @@ object ReadingService:
   final class InMemory(state: AtomicReference[Map[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]], site: Site)
       extends ReadingService:
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
-      listed(mine(owner), asked, site)
+      filtered(asked).flatMap(kept => listed(mine(owner), kept, site))
 
     def unread(
         owner: Personal.Owner,

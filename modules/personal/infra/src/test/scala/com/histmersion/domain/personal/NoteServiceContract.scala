@@ -78,9 +78,31 @@ abstract class NoteServiceContract extends FunSuite:
     service { notes =>
       val view = Target.View(state = None, at = Some(troy), zoom = None, period = None)
       val span = Target.Span(bronzeAge)
-      assertEquals(refusals(notes.add(me, added(view, Note.Body("v")), cli)), Vector(Note.Problem.Unattached(view)))
-      assertEquals(refusals(notes.add(me, added(span, Note.Body("s")), cli)), Vector(Note.Problem.Unattached(span)))
+      assertEquals(
+        refusals(notes.add(me, added(view, Note.Body("v")), cli)),
+        Vector(Note.Problem.Unattached(Target.Shape.View))
+      )
+      assertEquals(
+        refusals(notes.add(me, added(span, Note.Body("s")), cli)),
+        Vector(Note.Problem.Unattached(Target.Shape.Span))
+      )
       assertEquals(records(notes.list(me, all)), Right(Vector.empty))
+    }
+
+  test("the notes of a view or a period are refused, as no note is left on one"):
+    service { notes =>
+      val _ = notes.add(me, added(troyArticle, Note.Body("compare with Korfmann")), cli)
+      def shaped(shape: Target.Shape): NoteService.Asked = asked(Some(shape), None, Words.everything, Paging.Size(10))
+      assertEquals(
+        refusals(notes.list(me, shaped(Target.Shape.View))),
+        Vector(Note.Problem.Unattached(Target.Shape.View))
+      )
+      assertEquals(
+        refusals(notes.list(me, shaped(Target.Shape.Span))),
+        Vector(Note.Problem.Unattached(Target.Shape.Span))
+      )
+      assertEquals(records(notes.list(me, shaped(Target.Shape.Point))), Right(Vector.empty))
+      assertEquals(records(notes.list(me, shaped(Target.Shape.Item(Reference.Kind.Article)))).map(_.size), Right(1))
     }
 
   test("a note on an item its domain knows keeps the uid, and is listed as the item now is"):

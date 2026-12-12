@@ -1,6 +1,7 @@
 package com.histmersion.api.personal
 
 import com.histmersion.api.kernel.Markdown
+import com.histmersion.api.kernel.time.Year
 import com.histmersion.kernel.boundary.text.Show.shown
 
 object PersonalMarkdown:
@@ -47,8 +48,9 @@ object PersonalMarkdown:
     else Vector(s"**Bookmarks** — ${found.size.toString}", "") ++ found.map(found => s"- ${bookmark(found)}")
 
   private def bookmark(found: Bookmark): String =
-    val label = found.label.map(_.shown).filter(text => text.trim.nonEmpty && text != found.title.shown)
-    val name = label.fold(s"**${found.title.shown}**")(text => s"**$text** (${found.title.shown})")
+    val label = found.label.map(_.shown).filter(_.trim.nonEmpty)
+    val titled = named(found.target).flatMap(_ => label.filter(_ != found.title.shown))
+    val name = s"**${label.getOrElse(found.title.shown)}**" + titled.fold("")(_ => s" (${found.title.shown})")
     s"$name — ${target(found.target)} · ${minute(found.createdAt.shown)} · id `${found.id.shown}`"
 
   private def notes(found: Vector[Note]): Vector[String] =
@@ -71,15 +73,23 @@ object PersonalMarkdown:
     )
 
   private def target(found: Target): String =
-    val key = found.id.map(key => s"${kind(found.kind)} `${key.shown}`")
-    val place = found.lat.zip(found.lon).map((lat, lon) => s"${lat.shown}, ${lon.shown}")
-    val span = (found.from, found.to) match
-      case (Some(from), Some(to)) => Some(s"${from.shown}–${to.shown}")
-      case (Some(from), None)     => Some(s"from ${from.shown}")
-      case (None, Some(to))       => Some(s"until ${to.shown}")
-      case (None, None)           => None
-    (key.toVector ++ Option.when(key.isEmpty)(kind(found.kind)).toVector ++ place.toVector ++ span.toVector)
-      .mkString(" · ")
+    val at = found.lat.zip(found.lon).map((lat, lon) => s"${lat.degrees}, ${lon.degrees}").toVector
+    val span = Vector(Year.span(start = found.from, end = found.to)).filter(_.nonEmpty)
+    val shape = Vector(kind(found.kind))
+    val parts = found.kind match
+      case Target.Kind.Point  => shape ++ at ++ span
+      case Target.Kind.View   => shape ++ at ++ found.zoom.map(zoom => s"zoom ${zoom.rounded}").toVector ++ span
+      case Target.Kind.Period => shape ++ span
+      case Target.Kind.Source | Target.Kind.Article | Target.Kind.Event | Target.Kind.Place | Target.Kind.Picture |
+          Target.Kind.Goal =>
+        named(found).toVector
+    parts.mkString(" · ")
+
+  private def named(found: Target): Option[String] = found.kind match
+    case Target.Kind.Source | Target.Kind.Article | Target.Kind.Event | Target.Kind.Place | Target.Kind.Picture |
+        Target.Kind.Goal =>
+      found.id.map(key => s"${kind(found.kind)} `${key.shown}`")
+    case Target.Kind.View | Target.Kind.Point | Target.Kind.Period => None
 
   private def kind(found: Target.Kind): String = found match
     case Target.Kind.Source  => "source"
@@ -87,9 +97,9 @@ object PersonalMarkdown:
     case Target.Kind.Event   => "event"
     case Target.Kind.Place   => "place"
     case Target.Kind.Picture => "picture"
-    case Target.Kind.Goal    => "goal"
-    case Target.Kind.View    => "view"
-    case Target.Kind.Point   => "point"
+    case Target.Kind.Goal    => "research goal"
+    case Target.Kind.View    => "saved view"
+    case Target.Kind.Point   => "place on the map"
     case Target.Kind.Period  => "period"
 
   private def minute(at: String): String = at.take(16).replace('T', ' ')
