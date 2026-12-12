@@ -152,6 +152,8 @@ object Architecture {
 
   val yamlWriters: Seq[String] = Seq("library", "research")
 
+  val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue")
+
   private val modelLibraries = Seq(L.iron, L.optics, L.parser)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
   private val wireLibraries =
@@ -228,7 +230,7 @@ object Architecture {
         Seq(area.modelRoot),
         Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++
           (if area.name == "util.http" then Seq("boundary-http") else Seq.empty) ++ mechanisms ++
-          (if area.name == "util.basemap" then Seq("boundary-raster") else Seq.empty) ++
+          (if rasterWriters.contains(area.name) then Seq("boundary-raster") else Seq.empty) ++
           (if area.name == "library" then Seq("boundary-converter") else Seq.empty) ++
           (if yamlWriters.contains(area.name) then Seq("boundary-yaml") else Seq.empty),
         infraLibraries ++ area.infraLibraries,
