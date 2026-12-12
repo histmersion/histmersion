@@ -3,6 +3,7 @@ package util.plugins.guard
 
 import domain.kernel.problem.Problems
 import plugin.api.{Plugin, SourceCollection, SourceFetcher}
+import util.nonempty.NonEmptyVector
 import util.plugins.{ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
 
@@ -63,6 +64,38 @@ final class CollectionCall private[guard] (collection: Staged.Contribution[Sourc
       (value: SourceCollection^{C}) => value.update(id, metadata)
     )
 
+  def preview(
+      id: SourceCollection.Id,
+      metadata: SourceCollection.Metadata
+  ): Either[Problems, Vector[SourceCollection.Change]] =
+    collection.lend([C^] =>
+      (value: SourceCollection^{C}) =>
+        call.guarded(operation(ProviderCalled.Collection.Preview))(value.preview(id, metadata))
+    )
+
+  def updateAll(
+      proposed: Vector[SourceCollection.Proposed],
+      mode: SourceCollection.Mode
+  ): Either[Problems, Vector[CollectionCall.Updated]] =
+    collection
+      .lend([C^] =>
+        (value: SourceCollection^{C}) =>
+          call.guarded(operation(ProviderCalled.Collection.UpdateAll)) {
+            if mode == SourceCollection.Mode.Apply && !value.options.capabilities
+                .contains(SourceCollection.Capability.Update)
+            then Left(Plugin.Failure.Refused(Plugin.Failure.Reason("read-only")))
+            else value.updateAll(proposed, mode)
+          }
+      )
+      .map(
+        _.map(entry =>
+          CollectionCall.Updated(
+            entry.id,
+            entry.changes.left.map(failure => NonEmptyVector.one(PluginCall.Problem.Failed(collection.plugin, failure)))
+          )
+        )
+      )
+
   def set(id: SourceCollection.Id, fields: Vector[SourceCollection.Field]): Either[Problems, Unit] =
     write(SourceCollection.Capability.Set, ProviderCalled.Collection.Set)([C^] =>
       (value: SourceCollection^{C}) => value.set(id, fields)
@@ -82,3 +115,6 @@ final class CollectionCall private[guard] (collection: Staged.Contribution[Sourc
 
   private def operation(name: ProviderCalled.Collection): ProviderCalled.Operation =
     ProviderCalled.Operation.collection(name)
+
+object CollectionCall:
+  final case class Updated(id: SourceCollection.Id, changes: Either[Problems, Vector[SourceCollection.Change]])

@@ -1,6 +1,6 @@
 # SPI generations
 
-`14/plugin-api-api.txt` pins generation 14's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`15/plugin-api-api.txt` pins generation 15's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
@@ -34,3 +34,10 @@ Generation 14 adds a staged `site-type-refiners` registry. A refiner receives Wi
 classes, returns typed data, and declares its HTTP interval. The host owns pacing, grants, validation and
 the call budget. Gazetteer and event contributions keep their separate registries. The generation 12 and 13
 records are retained unchanged.
+
+Generation 15 adds collection file metadata (names, advertised formats and byte sizes), an explicit lending-only
+access value, guarded metadata previews and batch updates. Calibre reads a batch snapshot once, keeps per-entry
+failures, and writes only changed metadata when applying. Calibre supplies preview changes without writing; the default preview
+returns no changes for identical metadata and refuses unsupported changes. `Text.bytes` copies an immutable byte
+vector into immutable SPI bytes. It is an in-memory operation in the existing reviewed value facility: it obtains
+no authority and retains no callback or grant. The generation 12, 13 and 14 records are retained unchanged.

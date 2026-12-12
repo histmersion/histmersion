@@ -1,6 +1,8 @@
-package com.histmersion.plugins.calibre
+package com.histmersion
+package plugins.calibre
 
-import com.histmersion.plugin.api.{Plugin, SourceCollection}
+import plugin.api.{Plugin, SourceCollection}
+
 import java.util.Locale
 
 object CalibreMetadata:
@@ -75,7 +77,11 @@ object CalibreMetadata:
       )
     }
     Vector(
-      change(name = "title", before = current.title.fold("")(_.plain), after = proposed.title.fold("")(_.plain.trim)),
+      change(
+        name = "title",
+        before = current.title.fold("")(_.plain.trim),
+        after = proposed.title.fold("")(_.plain.trim)
+      ),
       change(
         name = "authors",
         before = current.authors.map(_.plain).mkString(" & "),
@@ -113,10 +119,7 @@ object CalibreMetadata:
     metadata.authors
       .map { author =>
         val unbracketed = author.plain.replaceAll("\\([^)]*\\)|\\[[^]]*\\]", " ")
-        val bare = unbracketed
-          .replaceAll("(?i)[,;\\s]*(?:(?:ed|eds|trans|tr|hrsg|hg|red)\\.?|editor|translator|compiler)s?\\s*$", "")
-          .replaceAll("[,\\s]+\\d{3,4}(?:\\s*[-–]\\s*\\d{0,4})?\\??\\s*$", "")
-          .trim
+        val bare = cleanAuthor(unbracketed)
         val parts = bare.split(',').map(_.trim).filter(_.nonEmpty).toVector
         val name = parts match
           case Vector(last, first) => s"$first $last"
@@ -128,3 +131,19 @@ object CalibreMetadata:
       }
       .filter(_.nonEmpty)
       .distinct
+
+  private def cleanAuthor(text: String): String =
+    val cleaned = text.trim
+      .replaceAll(
+        "(?i)[,;\\s]+(?:ed\\.|eds\\.?|editors?|edited\\s+by|trans\\.|transl\\.|translators?|translated\\s+by|tr\\.|comp\\.|compilers?|hrsg\\.?|hg\\.|red\\.)\\s*$",
+        ""
+      )
+      .replaceAll(
+        "(?i)[,\\s]+(?:(?:b|d|fl|ca|c)\\.\\s*)?\\d{3,4}\\??(?:\\s*[-–]\\s*\\d{0,4}\\??)?\\.?\\s*$",
+        ""
+      )
+      .trim
+      .stripSuffix(",")
+      .stripSuffix(";")
+      .trim
+    if cleaned == text then cleaned else cleanAuthor(cleaned)

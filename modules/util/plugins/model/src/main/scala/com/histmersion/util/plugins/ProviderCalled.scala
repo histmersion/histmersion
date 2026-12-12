@@ -38,7 +38,7 @@ object ProviderCalled:
     case Describe, Fetch
 
   enum Collection derives CanEqual:
-    case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Set
+    case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Preview, UpdateAll, Set
 
   trait Journal:
     def called(call: ProviderCalled): Unit

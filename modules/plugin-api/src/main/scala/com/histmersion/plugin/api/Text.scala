@@ -12,6 +12,7 @@ import scala.language.experimental.captureChecking
 @assumeSafe
 object Text:
   def lower(text: String): String = text.toLowerCase(Locale.ROOT)
+  def bytes(bytes: Vector[Byte]): IArray[Byte] = IArray.from(bytes)
   def utf8(bytes: IArray[Byte]): String = String(bytes.iterator.toArray, StandardCharsets.UTF_8)
   def utf8(bytes: IArray[Byte], limit: Int): String =
     String(bytes.iterator.take(limit.max(0)).toArray, StandardCharsets.UTF_8)

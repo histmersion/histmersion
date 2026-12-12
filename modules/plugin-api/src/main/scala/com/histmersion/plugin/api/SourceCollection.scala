@@ -22,6 +22,28 @@ trait SourceCollection:
       metadata: SourceCollection.Metadata
   ): Either[Plugin.Failure, Vector[SourceCollection.Change]]
 
+  def preview(
+      id: SourceCollection.Id,
+      metadata: SourceCollection.Metadata
+  ): Either[Plugin.Failure, Vector[SourceCollection.Change]] =
+    item(id).flatMap {
+      case None                                          => Left(Plugin.Failure.NotFound)
+      case Some(current) if current.metadata == metadata => Right(Vector.empty)
+      case Some(_) => Left(Plugin.Failure.Refused(Plugin.Failure.Reason("preview unsupported")))
+    }
+
+  def updateAll(
+      proposed: Vector[SourceCollection.Proposed],
+      mode: SourceCollection.Mode
+  ): Either[Plugin.Failure, Vector[SourceCollection.Updated]] =
+    Right(proposed.map { entry =>
+      SourceCollection.Updated(
+        entry.id,
+        if mode == SourceCollection.Mode.Apply then update(entry.id, entry.metadata)
+        else preview(entry.id, entry.metadata)
+      )
+    })
+
   def set(id: SourceCollection.Id, fields: Vector[SourceCollection.Field]): Either[Plugin.Failure, Unit]
 
 object SourceCollection:
@@ -63,8 +85,22 @@ object SourceCollection:
       identifiers: Map[Name, Value]
   ) derives CanEqual
 
-  final case class Item(id: Id, metadata: Metadata, formats: Vector[SourceFetcher.File.Extension], hasCover: HasCover)
-      derives CanEqual
+  final case class Item(
+      id: Id,
+      metadata: Metadata,
+      formats: Vector[SourceFetcher.File.Extension],
+      hasCover: HasCover,
+      files: Vector[File] = Vector.empty,
+      access: Access = Access.Open
+  ) derives CanEqual
+
+  enum Access derives CanEqual:
+    case Open, LendingOnly
+
+  final case class File(name: Name, format: Option[Value], bytes: Option[Size]) derives CanEqual
+
+  type Size = Size.T
+  object Size extends Plugin.Value[Long]
 
   type HasCover = HasCover.T
   object HasCover extends Plugin.Value[Boolean]
@@ -72,3 +108,9 @@ object SourceCollection:
   final case class Field(name: Name, value: Value) derives CanEqual
 
   final case class Change(name: Name, before: Value, after: Value) derives CanEqual
+
+  enum Mode derives CanEqual:
+    case Preview, Apply
+
+  final case class Proposed(id: Id, metadata: Metadata) derives CanEqual
+  final case class Updated(id: Id, changes: Either[Plugin.Failure, Vector[Change]]) derives CanEqual

@@ -4,6 +4,12 @@ package plugin.api
 import munit.FunSuite
 
 final class TextSuite extends FunSuite:
+  test("copy immutable bytes without text decoding"):
+    val source = Vector[Byte](0, 1, -1, 127, -128)
+    val copied = Text.bytes(source)
+    assertEquals(copied.toVector, source)
+    assertEquals(Text.bytes(Vector.empty).length, 0)
+
   test("encode immutable UTF-8 bytes and decode bounded input"):
     val bytes = Text.utf8Bytes("λ paper")
     assertEquals(Text.utf8(bytes), "λ paper")

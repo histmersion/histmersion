@@ -243,6 +243,45 @@ object Calibre:
         _ <- written(number, changes.map(change => SourceCollection.Field(change.name, change.after)))
       yield changes
 
+    override def preview(
+        id: SourceCollection.Id,
+        metadata: SourceCollection.Metadata
+    ): Either[Spi.Failure, Vector[SourceCollection.Change]] =
+      for
+        number <- Calibre.number(id)
+        _ <- CalibreMetadata.valid(metadata)
+        current <- existing(number)
+      yield CalibreMetadata.changes(current.item.metadata, metadata)
+
+    override def updateAll(
+        proposed: Vector[SourceCollection.Proposed],
+        mode: SourceCollection.Mode
+    ): Either[Spi.Failure, Vector[SourceCollection.Updated]] =
+      val query = SourceCollection.Query(None, None)
+      val snapshot = if mode == SourceCollection.Mode.Preview then read(query, None)
+      else
+        for
+          _ <- Either.cond(writable, (), Spi.Failure.Refused(Spi.Failure.Reason("write-back")))
+          _ <- reach
+          books <- machine(query, None)
+        yield books
+      snapshot.map { books =>
+        val indexed = books.map(book => book.item.id -> book).toMap
+        proposed.map { entry =>
+          val result = for
+            number <- Calibre.number(entry.id)
+            _ <- CalibreMetadata.valid(entry.metadata)
+            current <- indexed.get(number).toRight(Spi.Failure.NotFound)
+            changes = CalibreMetadata.changes(current = current.item.metadata, proposed = entry.metadata)
+            _ <-
+              if mode == SourceCollection.Mode.Apply then
+                written(number, changes.map(change => SourceCollection.Field(change.name, change.after)))
+              else Right(())
+          yield changes
+          SourceCollection.Updated(entry.id, result)
+        }
+      }
+
     def set(id: SourceCollection.Id, fields: Vector[SourceCollection.Field]): Either[Spi.Failure, Unit] =
       for
         number <- Calibre.number(id)

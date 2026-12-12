@@ -16,8 +16,9 @@ final class ArchiveOrgPlugin extends Plugin:
       base <- url.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("acquire.archive-org.url")))
       read <- settings.number(ArchiveOrgPlugin.smallestKey)
       smallest <- read.toRight(Plugin.Failure.Invalid(Plugin.Failure.Field("smallest-copy")))
-      archive = ArchiveOrg(ArchiveOrg.Base.of(base.plain), ArchiveOrg.Size.of(smallest.plain), context.http)
+      archive = new ArchiveOrg(ArchiveOrg.Base.of(base.plain), ArchiveOrg.Size.of(smallest.plain), context.http)
       _ <- context.sourceFetchers.add(Registry.Id("archive-org"), ArchiveOrgPlugin.Copies(archive))
+      _ <- context.sourceCollections.add(Registry.Id("archive-org"), ArchiveOrgCollection(archive))
     yield ()
 
 object ArchiveOrgPlugin:

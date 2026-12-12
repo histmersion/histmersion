@@ -1,15 +1,23 @@
-package com.histmersion.upstreams.archiveorg
+package com.histmersion
+package upstreams.archiveorg
 
-import com.histmersion.plugin.api.{Http, Plugin}
-import com.histmersion.plugin.api.Json
+import plugin.api.Json
+import plugin.api.{Http, Plugin}
+
 import java.util.Locale
 
 final case class Item(identifier: Item.Identifier, access: Item.Access, files: Vector[Item.File]):
   def preferred: Option[Item.File] =
+    preferred(None)
+
+  def preferred(format: Option[Item.File.Extension]): Option[Item.File] =
     val epubs = files.filter(_.extension == Item.File.Extension("epub"))
     val textPdfs = files.filter(_.isTextPdf)
     val pdfs = files.filter(file => file.extension == Item.File.Extension("pdf") && !file.isTextPdf)
-    (epubs ++ textPdfs ++ pdfs).headOption
+    val ordered = format.map(_.plain.toLowerCase(Locale.ROOT)) match
+      case Some("pdf") => textPdfs ++ pdfs ++ epubs
+      case _           => epubs ++ textPdfs ++ pdfs
+    ordered.headOption
 
 object Item:
   type Identifier = Identifier.T
