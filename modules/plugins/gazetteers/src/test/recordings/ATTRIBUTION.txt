@@ -1,0 +1,8 @@
+AWMC and ChronOntology replay bodies preserve the master gazetteer test extracts.
+Cliopatria replays a ZIP containing master's CC BY 4.0 GeoJSON extract.
+The *-more resources are crafted schema and edge-case fixtures from master.
+AWMC: Ancient World Mapping Center (UNC), ODbL.
+ChronOntology: German Archaeological Institute, open access.
+Cliopatria: Seshat Global History Databank, CC BY 4.0.
+Replay envelopes name the keyless public dataset requests; no requests were sent
+and no request headers or personal contact information were recorded in this port.

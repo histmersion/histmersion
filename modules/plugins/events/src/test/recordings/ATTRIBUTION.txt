@@ -1,0 +1,8 @@
+Replay bodies are unchanged public catalogue answers from master's event fixtures.
+GVP: Global Volcanism Program, Smithsonian Institution, Volcanoes of the World,
+Smithsonian Terms of Use (non-commercial use with attribution).
+NOAA: NCEI/WDS Global Significant Earthquake, Tsunami and Volcano Databases,
+public domain, https://doi.org/10.7289/V5TD9V7K.
+Wikidata: CC0-1.0, https://www.wikidata.org/.
+Replay envelopes name keyless public requests. No requests were sent and no
+request headers or personal contact information were recorded in this port.

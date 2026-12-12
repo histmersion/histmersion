@@ -38,7 +38,7 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
         case Right(None)          => Guarded.Discovered(loader, found, problems)
         case Right(Some(service)) =>
           described(service) match
-            case Right(info)    => next(found :+ Guarded.Found(service, info), problems)
+            case Right(info) => next(found :+ Guarded.Found(service, info, Guarded.ownership(service, info)), problems)
             case Left(refusals) => next(found, problems ++ refusals.toVector)
     next(Vector.empty, Vector.empty)
 
@@ -98,6 +98,19 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
   private def call(plugin: Plugin.Info.Id): PluginCall = PluginCall(plugin, limit, clock, journal)
 
 object Guarded:
+  private def ownership(service: Plugin, info: Plugin.Info): Staged.Ownership =
+    val provider = service.getClass
+    val builtIn = Vector(
+      Plugin.Info.Id("gazetteer-awmc") -> "com.histmersion.plugins.gazetteers.ClassicalWorld",
+      Plugin.Info.Id("gazetteer-chronontology") -> "com.histmersion.plugins.gazetteers.NamedPeriods",
+      Plugin.Info.Id("gazetteer-cliopatria") -> "com.histmersion.plugins.gazetteers.PolityPolygons",
+      Plugin.Info.Id("events-gvp") -> "com.histmersion.plugins.events.GvpPlugin",
+      Plugin.Info.Id("events-noaa") -> "com.histmersion.plugins.events.NoaaPlugin",
+      Plugin.Info.Id("events-wikidata") -> "com.histmersion.plugins.events.WikidataPlugin"
+    ).exists((id, name) => id == info.id && provider.getName == name)
+    if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
+    else Staged.Ownership.External
+
   final case class Found(plugin: Plugin, info: Plugin.Info, ownership: Staged.Ownership = Staged.Ownership.External)
 
   final case class Discovered(loader: ClassLoader, found: Vector[Found], problems: Vector[KernelProblem])

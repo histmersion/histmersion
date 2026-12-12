@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://www.ngdc.noaa.gov/hazel/hazard-service/api/v1/tsunamis/events?maxYear=499&itemsPerPage=200&page=1","status":200,"headers":[{"name":"content-type","value":"application/json"}]}
