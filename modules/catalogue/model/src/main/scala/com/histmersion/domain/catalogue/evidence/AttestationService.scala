@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
@@ -263,7 +263,7 @@ object AttestationService:
               eventAlias(Event.Id.lifted(rawTarget)).map(Event.Id.rawOf).getOrElse(rawTarget)
             case Attestation.TargetType.Finding | Attestation.TargetType.EventDating | Attestation.TargetType.Edge =>
               rawTarget
-          val after = state.updateAndGet { s =>
+          val after = CatalogueState.updated(state) { s =>
             val id = CatalogueState.LastAttestationId.rawOf(s.lastAttestationId) + 1
             val created = Attestation(
               id = Attestation.Id.lifted(id),
@@ -315,13 +315,13 @@ object AttestationService:
           .setTo(edit.ctsUrn.orElse(found.ctsUrn))
           .modify(_.note)
           .setTo(edit.note.orElse(found.note))
-        val _ = state.updateAndGet(s => replaced(s, id, patched))
+        val _ = CatalogueState.updated(state)(s => replaced(s, id, patched))
         patched
       }
 
     def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =
       find(id).map { found =>
-        val _ = state.updateAndGet(s => removed(s, id))
+        val _ = CatalogueState.updated(state)(s => removed(s, id))
         found
       }
 

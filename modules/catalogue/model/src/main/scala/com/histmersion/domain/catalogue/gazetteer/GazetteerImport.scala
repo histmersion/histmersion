@@ -303,7 +303,7 @@ object GazetteerImport:
       .toLong
     val placesRemoved = doomed.size.toLong
     if GazetteerService.LoadApply.Applies.rawOf(apply.applies) then
-      val _ = state.updateAndGet { (st: CatalogueState) =>
+      val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
         var next = st
         if doomed.nonEmpty then
           next = next
@@ -438,7 +438,7 @@ object GazetteerImport:
     )
     val existing = wanted.map(_.parentId).distinct.filter(id => current.places.contains(id) || ids.contains(id))
     val (ok, dangling) = wanted.partition(r => existing.contains(r.parentId))
-    val _ = state.updateAndGet { (st: CatalogueState) =>
+    val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
       var next = st
       ids.foreach { id =>
         val r = batch.find(_.placeId == id).get

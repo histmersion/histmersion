@@ -1,14 +1,16 @@
 package com.histmersion
 package domain.catalogue.places
 
-import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.{Event, EventImportService}
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.maptiles.MapTileService
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.identity.Record
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.concurrent.atomic.AtomicReference
@@ -51,10 +53,26 @@ final case class CatalogueState(
     candidates: Map[Event.Id, Vector[Event.Candidate]] = Map.empty,
     catalogueRecords: Map[Event.Id, Vector[Event.CatalogueRecord]] = Map.empty,
     importParts: Map[Event.Catalogue, Map[EventImportService.Part, EventImportService.Count]] = Map.empty,
-    lastCorrectionId: CatalogueState.LastCorrectionId = CatalogueState.LastCorrectionId.counted(0)
+    lastCorrectionId: CatalogueState.LastCorrectionId = CatalogueState.LastCorrectionId.counted(0),
+    mapVersions: Map[MapTileService.Group, MapTileService.Version] = Map.empty
 )
 
 object CatalogueState:
+  private[catalogue] def updated(state: AtomicReference[CatalogueState])(
+      step: CatalogueState => CatalogueState
+  ): CatalogueState =
+    state.updateAndGet { before =>
+      val after = step(before)
+      after.modify(_.mapVersions).setTo(MapTileService.versionsAfter(before = before, after = after))
+    }
+
+  private[catalogue] def compareAndSet(state: AtomicReference[CatalogueState])(
+      before: CatalogueState,
+      after: CatalogueState
+  ): Boolean =
+    val generations = MapTileService.versionsAfter(before = before, after = after)
+    state.compareAndSet(before, after.modify(_.mapVersions).setTo(generations))
+
   private[catalogue] def changed[A](state: AtomicReference[CatalogueState])(
       step: CatalogueState => Either[Problems, (CatalogueState, A)]
   ): Either[Problems, A] =
@@ -63,7 +81,9 @@ object CatalogueState:
       val kept = state.get()
       step(kept) match
         case Left(problems)           => Left(problems)
-        case Right((written, answer)) => if state.compareAndSet(kept, written) then Right(answer) else attempt()
+        case Right((written, answer)) =>
+          val changed = MapTileService.versionsAfter(before = kept, after = written)
+          if state.compareAndSet(kept, written.modify(_.mapVersions).setTo(changed)) then Right(answer) else attempt()
     attempt()
 
   type LastCorrectionId = LastCorrectionId.T

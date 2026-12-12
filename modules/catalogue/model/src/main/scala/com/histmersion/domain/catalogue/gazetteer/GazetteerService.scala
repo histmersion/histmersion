@@ -414,7 +414,7 @@ object GazetteerService:
       GazetteerSources.list(files, Vector.empty)
 
     def beginImport(source: SourceKey, apply: LoadApply)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = state.updateAndGet((st: CatalogueState) =>
+      val _ = CatalogueState.updated(state)((st: CatalogueState) =>
         st.modify(_.seenRefs).using(_.updated(SourceInfo.Key.rawOf(source), Set.empty))
       )
       Right(())
@@ -445,7 +445,7 @@ object GazetteerService:
       else
         val key = SourceInfo.Key.rawOf(source)
         var counts = Gazetteer.LoadCounts(source, version)
-        val _ = state.updateAndGet((st: CatalogueState) =>
+        val _ = CatalogueState.updated(state)((st: CatalogueState) =>
           val seen = st.seenRefs.getOrElse(key, Set.empty)
           val staleName = (n: Place.Name) =>
             Place.Name.ImportSource.rawOf(n.importSource) == key &&
@@ -571,7 +571,7 @@ object GazetteerService:
     def setSeedVersion(name: SeedName, version: SeedVersion)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
-      val _ = state.updateAndGet((st: CatalogueState) =>
+      val _ = CatalogueState.updated(state)((st: CatalogueState) =>
         st.modify(_.seedVersions).using(_ + (SeedName.rawOf(name) -> SeedVersion.rawOf(version)))
       )
       Right(())

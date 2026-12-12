@@ -88,6 +88,13 @@ object Place:
       private[places] def contested: Boolean = unwrap(properties).contains("\"contested\":true")
       private[places] def withdrawn: Boolean = unwrap(properties).contains("\"withdrawn\":true")
 
+    enum Modern derives CanEqual:
+      case Present, Absent
+
+    object Modern:
+      trait Decoder:
+        def modern(properties: Option[Properties]): Modern
+
   type ImportSource = ImportSource.T
   object ImportSource extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): ImportSource = carry(raw)
@@ -801,14 +808,14 @@ object Place:
 
       def renamed(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Int] =
         val moved = state.get().placements.count((_, place) => place == from)
-        val _ = state.updateAndGet { (st: CatalogueState) =>
+        val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
           st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then to else place)))
         }
         Right(moved)
 
       def merged(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Int] =
         val moved = state.get().placements.count((_, place) => place == from)
-        val _ = state.updateAndGet { (st: CatalogueState) =>
+        val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
           st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then into else place)))
         }
         Right(moved)

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.maptiles.MapTileService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
@@ -263,6 +264,12 @@ object PlaceService:
   final class InMemory(state: AtomicReference[CatalogueState], referrers: Referrers = Referrers.none)
       extends PlaceService:
     private def current: CatalogueState = state.get()
+
+    private def changed(step: CatalogueState => CatalogueState): CatalogueState =
+      state.updateAndGet { before =>
+        val after = step(before)
+        after.modify(_.mapVersions).setTo(MapTileService.versionsAfter(before = before, after = after))
+      }
 
     private def findingsOf(id: Place.Id): Int = current.placements.count((_, placed) => placed == id)
 
@@ -650,7 +657,7 @@ object PlaceService:
           val extra = in.names.map(n => nameRow(in.id, n, in.lang, manual = false))
           val added =
             (labelName +: extra).distinctBy(n => (Place.Name.Value.rawOf(n.name).toLowerCase(Locale.ROOT), n.lang))
-          val _ = state.updateAndGet { (st: CatalogueState) =>
+          val _ = changed { (st: CatalogueState) =>
             val placed = st
               .modify(_.places)
               .using(_.updated(in.id, place))
@@ -676,7 +683,7 @@ object PlaceService:
               )
               .map(n => Place.Name.Manual.rawOf(n.manual))
           if !before.contains(true) then
-            val _ = state.updateAndGet { (st: CatalogueState) =>
+            val _ = changed { (st: CatalogueState) =>
               val updated =
                 if before.isDefined then
                   st.modify(_.names)
@@ -725,7 +732,7 @@ object PlaceService:
           else if !same.exists(n => Place.Name.Manual.rawOf(n.manual)) then
             Left(NonEmptyVector.one(Place.Problem.NameByHand(name, resolved, place.label)))
           else
-            val _ = state.updateAndGet { (st: CatalogueState) =>
+            val _ = changed { (st: CatalogueState) =>
               st.modify(_.names)
                 .using(
                   _.filterNot(n =>
@@ -761,7 +768,7 @@ object PlaceService:
               had match
                 case None       => Left(NonEmptyVector.one(Place.Problem.NoOverride(resolved, place.label)))
                 case Some(over) =>
-                  val _ = state.updateAndGet { (st: CatalogueState) =>
+                  val _ = changed { (st: CatalogueState) =>
                     val dropped = st.modify(_.overrides).using(_.filterNot(_.placeId == resolved))
                     syncExtent(
                       resolved,
@@ -821,7 +828,7 @@ object PlaceService:
                   .modify(_.point)
                   .using(pt => point.map(p => pointGeometry(p)).orElse(pt))
                 val nextPeriod = next.period.getOrElse(place.period)
-                val _ = state.updateAndGet { (st: CatalogueState) =>
+                val _ = changed { (st: CatalogueState) =>
                   val replaced = st.modify(_.overrides).using(os => os.filterNot(_.placeId == resolved) :+ next)
                   syncExtent(resolved, next.point.orElse(place.geometry), nextPeriod, contestedOf(place), place.source)(
                     replaced
@@ -865,7 +872,7 @@ object PlaceService:
           )
         case (Some(fromPlace), Some(intoPlace)) =>
           val had = (linkedFindings(f) ++ linkedFindings(i)).distinct
-          val _ = state.updateAndGet { (st: CatalogueState) =>
+          val _ = changed { (st: CatalogueState) =>
             st
               .modify(_.places)
               .using(_.removed(f))
@@ -931,7 +938,7 @@ object PlaceService:
           ) ++ referred.map(_._2)
           if refs.nonEmpty then Left(NonEmptyVector.one(Place.Problem.Referred(resolved, place.label, refs)))
           else
-            val _ = state.updateAndGet { (st: CatalogueState) =>
+            val _ = changed { (st: CatalogueState) =>
               st
                 .modify(_.places)
                 .using(_.removed(resolved))
@@ -982,7 +989,7 @@ object PlaceService:
             val rewritten = referrers.renamed(from = o, to = to) match
               case Right(labels)  => labels.map(l => Place.Renamed.Rewritten.lifted(Referrer.Label.rawOf(l)))
               case Left(problems) => return Left(problems)
-            val _ = state.updateAndGet { (st: CatalogueState) =>
+            val _ = changed { (st: CatalogueState) =>
               st
                 .modify(_.places)
                 .using(ps => ps.removed(o).updated(to, ps(o).modify(_.id).setTo(to)))

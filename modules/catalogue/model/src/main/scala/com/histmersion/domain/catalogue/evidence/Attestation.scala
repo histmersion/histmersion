@@ -266,7 +266,7 @@ object Attestation:
                 targets.get(attestation.id).fold(attestation)(next => attestation.modify(_.targetId).setTo(next))
               if moved.citekey == from then moved.modify(_.citekey).setTo(to) else moved
             })
-          if state.compareAndSet(before, after) then renamedOf(moves) else attempt()
+          if CatalogueState.compareAndSet(state)(before = before, after = after) then renamedOf(moves) else attempt()
         Right(attempt())
 
       def counted(citekey: Event.Citekey)(using ReadTx): Either[Problems, Counted] =
@@ -279,7 +279,7 @@ object Attestation:
         )
 
       def deleting(citekey: Event.Citekey)(using WriteTx): Either[Problems, Unit] =
-        val _ = state.updateAndGet((kept: CatalogueState) =>
+        val _ = CatalogueState.updated(state)((kept: CatalogueState) =>
           kept.modify(_.attestations).using(_.filterNot(found => found.citekey == citekey || pointing(found, citekey)))
         )
         Right(())

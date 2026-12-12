@@ -207,7 +207,7 @@ object Event:
         all.map(point => Place.Lat.rawOf(point.lat)).min <= Place.Lat.rawOf(area.maxLat) &&
         all.map(point => Place.Lat.rawOf(point.lat)).max >= Place.Lat.rawOf(area.minLat)
 
-      private[events] def anchor: Option[Place.Point] =
+      private[catalogue] def anchor: Option[Place.Point] =
         if areas.exists(_.exists(_.nonEmpty)) then areas.flatMap(Shape.interior).maxByOption(_._2).map(_._1)
         else if lines.exists(_.nonEmpty) then Shape.lineAnchor(lines)
         else Shape.nearest(points, Shape.mean(points))
@@ -1481,7 +1481,7 @@ object Event:
             .using(
               _.map(found => if found.citekey.contains(from) then found.modify(_.citekey).setTo(Some(to)) else found)
             )
-          if state.compareAndSet(before, after) then renamed else attempt()
+          if CatalogueState.compareAndSet(state)(before = before, after = after) then renamed else attempt()
         Right(attempt())
 
       def referring(keys: Vector[Citekey])(using ReadTx): Either[Problems, Referring] =
@@ -1490,7 +1490,7 @@ object Event:
       def deleting(keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
         val named = keys.toSet
         val _ =
-          state.updateAndGet((kept: CatalogueState) =>
+          CatalogueState.updated(state)((kept: CatalogueState) =>
             kept.modify(_.eventDatings).using(_.filterNot(dating => named.contains(dating.citekey)))
           )
         Right(())

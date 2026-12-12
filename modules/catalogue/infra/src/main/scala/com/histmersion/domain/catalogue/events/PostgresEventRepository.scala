@@ -10,6 +10,7 @@ import domain.catalogue.events.stored.{
   EventRow
 }
 import domain.catalogue.evidence.Attestation
+import domain.catalogue.maptiles.MapTileService
 import domain.catalogue.places.Place
 import domain.catalogue.stored.{CatalogueRecordJson, CorrectionJson}
 import domain.kernel.creator.Creator
@@ -20,10 +21,10 @@ import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
-import util.identity.Record
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
@@ -105,7 +106,7 @@ final class PostgresEventRepository(
   private def datingByIds(ids: Vector[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, EventDatingRow]] =
     if ids.isEmpty then Right(Map.empty)
     else
-      sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsText(e.geom) FROM events e WHERE e.id = ANY($ids::text[])"
+      sql"SELECT e.id, e.central, e.plus_minus, e.dating_method, e.uncertainty, ST_AsText(e.geom) FROM events e WHERE e.id = ANY($ids::text[]) ORDER BY e.id COLLATE \"C\""
         .query[EventDatingRow.Tuple]
         .rows
         .flatMap(EventDatingRow.decoded)
@@ -220,6 +221,63 @@ final class PostgresEventRepository(
       unplaced = Event.Geo.List.Unplaced.counted(unplaced),
       imprecise = Event.Geo.List.Imprecise.counted(imprecise)
     )
+
+  private[catalogue] def tileCandidates(
+      query: Event.Query,
+      sources: Event.Query.SourceFilter,
+      envelope: Frag,
+      undated: MapTileService.Undated
+  )(using ReadTx): Either[Problems, Frag] =
+    val unbounded = query.modify(_.filter.from).setTo(None).modify(_.filter.to).setTo(None)
+    for
+      keys <- sources.sourceKeys(query.filter, query.scope)
+      allKeys <- sources.sourceKeys(unbounded.filter, unbounded.scope)
+    yield
+      val selected = listWhere(query.normalized, keys)
+      val extra = listWhere(unbounded.normalized, allKeys)
+      val open = sql"(lower_inf(e.outer_span) AND upper_inf(e.outer_span))"
+      val marked = if undated == MapTileService.Undated.Include then open else sql"false"
+      val where = if undated == MapTileService.Undated.Include then
+        sql"((e.uncertainty <= 500 AND $selected) OR ($open AND $extra))"
+      else sql"(e.uncertainty <= 500 AND $selected)"
+      sql"""SELECT e.id AS key, ST_X(a.pt) AS lon, ST_Y(a.pt) AS lat, lower(e.outer_span) AS ps, upper(e.outer_span) - 1 AS pe, $marked AS ub
+        FROM $fromEvents CROSS JOIN LATERAL (SELECT coalesce(e.geom, ep.geom) AS g) s
+        CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(s.g) = 'POINT' THEN s.g ELSE ST_PointOnSurface(s.g) END AS pt) a
+        WHERE s.g IS NOT NULL AND s.g && $envelope AND $where"""
+
+  private[catalogue] def tileRecords(ids: Vector[Event.Id])(using ReadTx): Either[Problems, Vector[Event.Geo]] =
+    if ids.isEmpty then Right(Vector.empty)
+    else
+      val joined = sql"""$fromEvents CROSS JOIN LATERAL (SELECT coalesce(e.geom, ep.geom) AS g) s
+        CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(s.g) = 'POINT' THEN s.g ELSE ST_PointOnSurface(s.g) END AS pt) a"""
+      for
+        tuples <- sql"SELECT $summaryCols FROM $fromEvents WHERE e.id = ANY($ids::text[]) ORDER BY e.id COLLATE \"C\""
+          .query[EventRow.Tuple]
+          .rows
+        extras <- sql"""SELECT e.id, ST_Y(a.pt), ST_X(a.pt), e.geom IS NOT NULL, ep.label, GeometryType(s.g) IN ('POLYGON', 'MULTIPOLYGON'),
+          (SELECT max(c.vei) FROM event_catalogue c WHERE c.event_id = e.id), (SELECT max(c.magnitude) FROM event_catalogue c WHERE c.event_id = e.id)
+          FROM $joined WHERE e.id = ANY($ids::text[]) AND s.g IS NOT NULL ORDER BY e.id COLLATE "C""""
+          .query[EventGeoRow.Tuple]
+          .rows
+          .map(_.map(EventGeoRow.fromTuple))
+        datings <- datingByIds(ids)
+      yield
+        val byId = extras.map(row => row.id -> row).toMap
+        tuples.flatMap { tuple =>
+          val row = EventRow.fromTuple(tuple, datings.get(EventRow.idOf(tuple)))
+          byId.get(row.id).map { extra =>
+            Event.Geo(
+              event = row.event,
+              lat = Place.Lat.lifted(extra.lat),
+              lon = Place.Lon.lifted(extra.lon),
+              anchor = if extra.ownGeometry then Event.Geo.Anchor.OwnGeometry else Event.Geo.Anchor.PlaceGeometry,
+              placeLabel = extra.placeLabel.map(Place.Label.lifted),
+              outline = None,
+              size = EventLeads.size(extra.vei, extra.magnitude),
+              dating = EventPrecision.note(row.central, row.plusMinus, row.datingMethod)
+            )
+          }
+        }
 
   def get(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Entry]] =
     for

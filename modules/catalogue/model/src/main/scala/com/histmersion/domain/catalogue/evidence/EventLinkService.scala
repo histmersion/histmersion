@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{Event, EventService}
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.CatalogueState
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
@@ -662,7 +662,7 @@ object EventLinkService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
       val current = aliasOf(id)
-      val _ = state.updateAndGet { s =>
+      val _ = CatalogueState.updated(state) { s =>
         val kept = s.candidates.getOrElse(current, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
         val merged = cs.foldLeft(kept) { (acc, c) =>
           val at = acc.indexWhere(o => o.citekey == c.citekey)
