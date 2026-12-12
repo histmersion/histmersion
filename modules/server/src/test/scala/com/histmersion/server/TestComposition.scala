@@ -630,6 +630,7 @@ object TestComposition:
         leadsYears = EventService.Tolerance.Years(100L)
       ),
       clock = clock,
+      ids = Ids(clock, Random(61)),
       catalogues = Composition.catalogueInfos(bundledEvents)
     )
 
@@ -678,6 +679,7 @@ object TestComposition:
         state = state,
         geometry = GeometryCodec(),
         clock = clock,
+        ids = Ids(clock, Random(67)),
         catalogues = Composition.catalogueInfos(bundledEvents)
       ),
       eventLinks(state)

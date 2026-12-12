@@ -347,15 +347,10 @@ object OpenApiContractSuite:
     """schema Counts1 (next: Corrections): only next has required = ["kept","retired","conflicts"]""",
     "schema Counts1 (next: Corrections).title: master Counts, next Corrections",
     "schema EventCount (next: ByKind).title: master EventCount, next ByKind",
+    "schema EventCount (next: Precision).title: master EventCount, next Precision",
     "schema EventCount (next: Skipped).title: master EventCount, next Skipped",
     "schema EventImportReport.required: only next lists licence, citation, records, kept, created, merged, matched, updated, pending, failed, skipped, byKind, parts, requests, corrections, matchedEvents",
-    """schema EventRederiveReport.properties: only master has after = {"type":"array","items":{"$ref":"#/components/schemas/EventCount"}}""",
-    """schema EventRederiveReport.properties: only master has before = {"type":"array","items":{"$ref":"#/components/schemas/EventCount"}}""",
-    """schema EventRederiveReport.properties: only master has dryRun = {"type":"boolean"}""",
-    """schema EventRederiveReport.properties: only master has fromRaw = {"type":"integer","format":"int32"}""",
-    """schema EventRederiveReport.properties: only master has offMap = {"type":"integer","format":"int32"}""",
-    "schema EventRederiveReport.required: only master lists dryRun",
-    "schema EventRederiveReport.required: only next lists records, changed, updated, corrections, examples"
+    "schema EventRederiveReport.required: only next lists records, changed, fromRaw, updated, before, after, offMap, examples, corrections"
   )
 
   def periods: Vector[String] = Vector(

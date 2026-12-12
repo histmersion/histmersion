@@ -143,6 +143,8 @@ object Event:
 
   final case class Renamed(from: Id, to: Id)
 
+  final case class Labelled(label: Label, uid: Option[EntityId[Record]])
+
   type Wikidata = Wikidata.T
   object Wikidata extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Wikidata = carry(raw)
@@ -1399,20 +1401,20 @@ object Event:
         keys: Set[Reference.Key],
         uids: Set[EntityId[Record]]
     ): Either[Problems, IdentityReferable.Known] =
-      reading.lent(knownWith(keys))
+      reading.lent(knownWith(keys, uids))
 
-    private def knownWith(keys: Set[Reference.Key])(using
+    private def knownWith(keys: Set[Reference.Key], uids: Set[EntityId[Record]])(using
         Granted.CatalogueRead
     ): Either[Problems, IdentityReferable.Known] =
       val ids: Set[Event.Id] = keys.map(key => Event.Id.lift.carried(key))
       for
-        labels <- events.knownLabels(ids)
+        labels <- events.known(ids, uids)
         aliases <- events.aliasMap
       yield IdentityReferable.Known(
-        live = labels.map((id, label) =>
+        live = labels.map((id, labelled) =>
           Reference.Key.lift.carried(id) -> IdentityReferable.Kept(
-            uid = None,
-            title = Reference.Label.lift.carried(label)
+            uid = labelled.uid,
+            title = Reference.Label.lift.carried(labelled.label)
           )
         ),
         aliases =

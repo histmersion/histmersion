@@ -5,10 +5,12 @@ import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.{Id as EntityId, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -45,7 +47,9 @@ trait EventService:
   def patch(id: Event.Id, p: Event.Patch)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Entry]
   def rename(from: Event.Id, to: Event.Id)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Renamed]
   def delete(id: Event.Id)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Id]
-  def knownLabels(ids: Set[Event.Id])(using Granted.CatalogueRead): Either[Problems, Map[Event.Id, Event.Label]]
+  def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
+      Granted.CatalogueRead
+  ): Either[Problems, Map[Event.Id, Event.Labelled]]
   def aliasMap(using Granted.CatalogueRead): Either[Problems, Map[Event.Id, Event.Id]]
   def correctionConflicts(using Granted.CatalogueRead): Either[Problems, Vector[Event.Correction]]
 
@@ -123,7 +127,9 @@ object EventService:
         at: Event.Correction.CreatedAt
     )(using WriteTx, Creator): Either[Problems, Unit]
     def conflicts(using ReadTx): Either[Problems, Vector[Event.Correction]]
-    def labelsOf(ids: Set[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, Event.Label]]
+    def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
+        ReadTx
+    ): Either[Problems, Map[Event.Id, Event.Labelled]]
     def aliases(using ReadTx): Either[Problems, Map[Event.Id, Event.Id]]
 
   def apply(
@@ -354,6 +360,8 @@ object EventService:
           key -> (if children.contains(key) then event.modify(_.parentId).setTo(None) else event)
         )
       )
+      .modify(_.eventUids)
+      .using(_ - id)
       .modify(_.eventDatings)
       .using(_.filterNot(_.eventId == id))
       .modify(_.eventEdges)
@@ -521,10 +529,10 @@ object EventService:
         yield to
       )
 
-    def knownLabels(ids: Set[Event.Id])(using
+    def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
         grant: Granted.CatalogueRead
-    ): Either[Problems, Map[Event.Id, Event.Label]] =
-      transactor.read(repository.labelsOf(ids))
+    ): Either[Problems, Map[Event.Id, Event.Labelled]] =
+      transactor.read(repository.known(ids, uids))
 
     def aliasMap(using grant: Granted.CatalogueRead): Either[Problems, Map[Event.Id, Event.Id]] =
       transactor.read(repository.aliases)
@@ -537,6 +545,7 @@ object EventService:
       geometry: Event.Geometry.Codec,
       proximity: Proximity,
       clock: Clock,
+      ids: IdSource,
       catalogues: Vector[Event.CatalogueInfo] = Vector.empty,
       sources: Event.Query => Option[Vector[Event.Citekey]] = _ => None,
       source: Event.Citekey => Option[(Option[Event.SourceRef.Title], Option[Year])] = _ => None
@@ -983,6 +992,7 @@ object EventService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Event.Entry] =
       val kept = in.lastOfEach
+      val uid = ids.next[Record]()
       entryAfter(
         EventService
           .checkedGeometry(kept.geometry, geometry)
@@ -994,6 +1004,8 @@ object EventService:
                 placed = s
                   .modify(_.events)
                   .using(_.updated(to, toEvent(s, to, kept, creator)))
+                  .modify(_.eventUids)
+                  .using(uids => if uids.contains(to) then uids else uids.updated(to, uid))
                   .modify(_.eventDatings)
                   .using(_.filterNot(_.eventId == to) ++ kept.datings.map(_.modify(_.eventId).setTo(to)))
                   .modify(_.eventEdges)
@@ -1057,6 +1069,8 @@ object EventService:
               .using(_.map(p => if p == fromId then to else p))
           )
         )
+        .modify(_.eventUids)
+        .using(_.map((k, uid) => ren(k) -> uid))
         .modify(_.eventDatings)
         .using(_.map(d => d.modify(_.eventId).setTo(ren(d.eventId))))
         .modify(_.eventEdges)
@@ -1114,10 +1128,17 @@ object EventService:
         else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
       }
 
-    def knownLabels(ids: Set[Event.Id])(using
+    def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
         grant: Granted.CatalogueRead
-    ): Either[Problems, Map[Event.Id, Event.Label]] =
-      Right(catalogue.events.filter((k, _) => ids.contains(k)).map((k, v) => k -> v.label))
+    ): Either[Problems, Map[Event.Id, Event.Labelled]] =
+      val s = catalogue
+      val asked = ids ++ ids.flatMap(id => s.eventAliases.get(Event.Id.rawOf(id)))
+      Right(
+        s.events.collect {
+          case (id, event) if asked.contains(id) || s.eventUids.get(id).exists(uids.contains) =>
+            id -> Event.Labelled(event.label, s.eventUids.get(id))
+        }
+      )
 
     def aliasMap(using grant: Granted.CatalogueRead): Either[Problems, Map[Event.Id, Event.Id]] =
       Right(catalogue.eventAliases.map((alias, current) => Event.Id.lifted(alias) -> current))

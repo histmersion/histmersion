@@ -1429,6 +1429,30 @@ abstract class EventServiceContract extends FunSuite:
       )
     }
 
+  test("known finds an event by id, by an old id and by its record uid, which a rename keeps and a delete ends"):
+    withService { events =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Unrecorded)
+      val first = Event.Id("zq_flood")
+      val _ = events.put(first, newPut("Flood", Event.TimeSpan())).getOrElse(fail("put"))
+      val _ = events.put(first, newPut("Great Flood", Event.TimeSpan())).getOrElse(fail("put again"))
+      val created = events.known(Set(first), Set.empty).getOrElse(fail("known"))
+      assertEquals(created.keySet, Set(first))
+      assertEquals(created(first).label, Event.Label("Great Flood"))
+      val uid = created(first).uid.getOrElse(fail("no uid"))
+      val renamed = Event.Id("zq_deluge")
+      val _ = events.rename(from = first, to = renamed).getOrElse(fail("rename"))
+      assertEquals(
+        events.known(Set(first), Set.empty).map(_.view.mapValues(_.uid).toMap),
+        Right(Map(renamed -> Some(uid)))
+      )
+      assertEquals(events.known(Set.empty, Set(uid)).map(_.keySet), Right(Set(renamed)))
+      assertEquals(events.known(Set.empty, Set.empty), Right(Map.empty[Event.Id, Event.Labelled]))
+      val _ = events.delete(renamed).getOrElse(fail("delete"))
+      assertEquals(events.known(Set(first, renamed), Set(uid)), Right(Map.empty[Event.Id, Event.Labelled]))
+    }
+
   test("delete cascades: children lose their parent, edges, aliases and corrections go"):
     withSeeded { events =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)

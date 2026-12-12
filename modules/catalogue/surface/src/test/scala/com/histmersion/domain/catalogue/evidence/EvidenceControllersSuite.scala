@@ -9,11 +9,13 @@ import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import util.nonempty.NonEmptyVector
+import util.identity.Ids
 import util.runtime.Live
 
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 final class EvidenceControllersSuite extends FunSuite:
@@ -44,7 +46,13 @@ final class EvidenceControllersSuite extends FunSuite:
         fail("no geometry in this suite")
       def point(at: Place.Point) = fail("no geometry in this suite")
     val events = EventsControllers(
-      events = EventService.InMemory(state, geometry, proximity, Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)),
+      events = EventService.InMemory(
+        state,
+        geometry,
+        proximity,
+        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        Ids(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Random(29))
+      ),
       placeScope = PlaceScopeService.InMemory(state),
       limits = limits,
       geometry = geometry

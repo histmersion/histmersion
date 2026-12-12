@@ -4,8 +4,10 @@ package domain.catalogue.places
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.{Event, EventImportService}
 import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.identity.Record
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -33,6 +35,7 @@ final case class CatalogueState(
     gazetteerSources: Vector[GazetteerService.StoredSource] = Vector.empty,
     mediaSites: Set[Place.Id] = Set.empty,
     events: Map[Event.Id, Event] = Map.empty,
+    eventUids: Map[Event.Id, EntityId[Record]] = Map.empty,
     eventDatings: Vector[Event.Dating] = Vector.empty,
     eventEdges: Vector[Event.Edge] = Vector.empty,
     eventParticipants: Vector[Event.Participant] = Vector.empty,

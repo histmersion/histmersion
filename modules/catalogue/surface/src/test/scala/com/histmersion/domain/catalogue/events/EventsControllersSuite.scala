@@ -7,11 +7,13 @@ import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import util.identity.Ids
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 final class EventsControllersSuite extends FunSuite:
@@ -60,7 +62,8 @@ final class EventsControllersSuite extends FunSuite:
           leadsKm = EventService.Tolerance.Km(300.0),
           leadsYears = EventService.Tolerance.Years(100L)
         ),
-        clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC)
+        clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC),
+        ids = Ids(Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), Random(23))
       ),
       placeScope = PlaceScopeService.InMemory(state),
       limits = EventsControllers.Limits(

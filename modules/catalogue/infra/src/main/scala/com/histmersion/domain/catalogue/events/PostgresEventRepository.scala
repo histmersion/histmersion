@@ -14,10 +14,13 @@ import domain.catalogue.places.Place
 import domain.catalogue.stored.{CatalogueRecordJson, CorrectionJson}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
+import util.identity.Record
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -875,13 +878,21 @@ final class PostgresEventRepository(
       .rows
       .flatMap(EventCorrectionRow.corrections)
 
-  def labelsOf(ids: Set[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, Event.Label]] =
-    if ids.isEmpty then Right(Map.empty)
+  def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
+      ReadTx
+  ): Either[Problems, Map[Event.Id, Event.Labelled]] =
+    if ids.isEmpty && uids.isEmpty then Right(Map.empty)
     else
-      sql"SELECT id, label FROM events WHERE id = ANY(${ids.toVector}::text[]) ORDER BY id"
-        .query[(Event.Id, Event.Label)]
+      val asked = ids.toVector
+      val identified = uids.toVector
+      sql"""SELECT id, label, uid FROM events
+            WHERE id = ANY($asked::text[])
+               OR id IN (SELECT event_id FROM event_aliases WHERE alias = ANY($asked::text[]))
+               OR uid = ANY($identified::uuid[])
+            ORDER BY id COLLATE "C""""
+        .query[(Event.Id, Event.Label, EntityId[Record])]
         .rows
-        .map(_.toMap)
+        .map(_.map((id, label, uid) => id -> Event.Labelled(label, Some(uid))).toMap)
 
   def aliases(using ReadTx): Either[Problems, Map[Event.Id, Event.Id]] =
     sql"SELECT alias, event_id FROM event_aliases ORDER BY alias COLLATE \"C\""

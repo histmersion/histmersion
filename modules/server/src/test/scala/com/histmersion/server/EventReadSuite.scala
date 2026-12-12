@@ -15,6 +15,7 @@ import kernel.boundary.text.Show.shown
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
 import util.http.Http
+import util.identity.Ids
 import util.runtime.{Graph, Scope}
 import util.settings.{Access, Page, SettingsFile}
 
@@ -29,6 +30,7 @@ import sttp.model.Uri
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 final class EventReadSuite extends FunSuite:
@@ -228,6 +230,7 @@ final class EventReadSuite extends FunSuite:
       EventService.Tolerance.Years.lift.carried(settings.leads.years)
     ),
     TestComposition.clock,
+    Ids(TestComposition.clock, Random(71)),
     Composition.catalogueInfos(settings),
     sources = query =>
       if query.filter.tags.isEmpty && query.filter.q.isEmpty && query.filter.places.isEmpty then None

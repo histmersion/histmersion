@@ -23,7 +23,7 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
-import com.histmersion.domain.catalogue.events.{EventService, GeometryCodec, PostgresEventRepository}
+import com.histmersion.domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
 import com.histmersion.domain.library.search.PostgresEventSourceFilter
 import com.histmersion.domain.library.formatting.MarkdownParser
@@ -123,11 +123,17 @@ final class ReferrerSuite extends FunSuite:
       )
     )
 
-  private def changed(library: SourceService, research: WritingService)(using
+  private def changed(library: SourceService, research: WritingService, happenings: EventService)(using
       Granted.LibraryWrite,
-      Granted.ResearchWrite
+      Granted.ResearchWrite,
+      Granted.CatalogueWrite
   ): Map[Reference.Kind, Vector[Either[String, Unit]]] =
+    given Creator = manual
     Map(
+      Reference.Kind.Event -> Vector(
+        happenings.rename(from = MovedEvent.id, to = MovedEventTo.id).map(_ => ()).left.map(_.toString),
+        happenings.delete(GoneEvent.id).map(_ => ()).left.map(_.toString)
+      ),
       Reference.Kind.Article -> Vector(
         research
           .rename(slug = MovedArticle.slug, to = MovedArticleTo.slug, manual)
@@ -168,11 +174,12 @@ final class ReferrerSuite extends FunSuite:
         val library = sources(database, here)
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
         val research = writing(database, library, articles, here)
+        val happenings = events(database)
         val owners = PersonalOwners
           .of(
             library,
             articles,
-            events(database),
+            happenings,
             TestComposition.eventReading,
             RecordService(database.transactor, PostgresRecordRepository())
           )
@@ -218,7 +225,17 @@ final class ReferrerSuite extends FunSuite:
               .mark(Personal.Owner.Local, ReadingService.Marked(item, ReadMark.Change.Read, None))
               .fold(problems => fail(problems.toString), _ => ())
         }
-        val changes = changed(library, research)
+        Vector(KeptEvent, MovedEvent, GoneEvent).foreach { sample =>
+          given Creator = manual
+          given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+          happenings.put(sample.id, happened(sample.label)).fold(problems => fail(problems.toString), _ => ())
+          bookmarks
+            .add(Personal.Owner.Local, BookmarkService.Added(target = sample.item, label = None, shown = None), manual)
+            .fold(problems => fail(problems.toString), _ => ())
+        }
+        val changes =
+          given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+          changed(library, research, happenings)
         assertEquals(changes.keySet, owners.referables.kinds)
         assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
         val kept = articles
@@ -234,7 +251,7 @@ final class ReferrerSuite extends FunSuite:
         val described = owners.referables
           .describe(stored.map(_.reference).toSet)
           .fold(problems => fail(problems.toString), identity)
-        assertEquals(stored.size, 6)
+        assertEquals(stored.size, 9)
         assertEquals(stored.filterNot(found => described.contains(found.reference)), Vector.empty)
         val listed = bookmarks
           .list(Personal.Owner.Local, asked)
@@ -259,11 +276,51 @@ final class ReferrerSuite extends FunSuite:
               )
           }
         }
+        val bookmarked = shown(listed)
+        assertEquals(bookmarked.get(KeptEvent.key), Some(Referable.State.Live))
+        assertEquals(bookmarked.get(MovedEventTo.key), Some(Referable.State.Renamed(MovedEventTo.key)))
+        assert(
+          bookmarked.get(GoneEvent.key).exists {
+            case Referable.State.Deleted(_) => true
+            case _                          => false
+          },
+          bookmarked.toString
+        )
       }
     }
 
 object ReferrerSuite:
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  final private case class Happened(id: Event.Id, key: Target.Key, label: Event.Label):
+    def item: Target.Item = Target.Item(Reference.Kind.Event, key, None)
+
+  private def KeptEvent: Happened = Happened(Event.Id("zqkept_siege"), Target.Key("zqkept_siege"), Event.Label("Siege"))
+
+  private def MovedEvent: Happened =
+    Happened(Event.Id("zqmoved_flood"), Target.Key("zqmoved_flood"), Event.Label("Flood"))
+
+  private def MovedEventTo: Happened =
+    Happened(Event.Id("zqmoved_deluge"), Target.Key("zqmoved_deluge"), Event.Label("Flood"))
+
+  private def GoneEvent: Happened =
+    Happened(Event.Id("zqgone_comet"), Target.Key("zqgone_comet"), Event.Label("Comet"))
+
+  private def happened(label: Event.Label): Event.Put = Event.Put(
+    label = label,
+    kind = Event.Kind("battle"),
+    timeSpan = Event.TimeSpan(),
+    historicity = Event.Historicity("attested"),
+    geometry = None,
+    placeId = None,
+    parentId = None,
+    description = None,
+    citekey = None,
+    scale = None,
+    datings = Vector.empty,
+    edges = Vector.empty,
+    participants = Vector.empty
+  )
 
   final private case class Sample(citekey: Citekey, key: Target.Key, title: Source.Title):
     def item: Target.Item = Target.Item(Reference.Kind.Source, key, None)

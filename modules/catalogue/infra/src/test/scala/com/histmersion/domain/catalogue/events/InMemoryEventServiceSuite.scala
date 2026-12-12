@@ -2,9 +2,11 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.places.CatalogueState
+import util.identity.Ids
 
 import hearth.kindlings.optics.syntax.*
 
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventServiceSuite extends EventServiceContract:
@@ -15,6 +17,7 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
         geometry = GeometryCodec(),
         proximity = proximity,
         clock = clock,
+        ids = Ids(clock, Random(17)),
         catalogues = catalogues
       )
     )
@@ -55,6 +58,7 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
       geometry = GeometryCodec(),
       proximity = proximity,
       clock = clock,
+      ids = Ids(clock, Random(19)),
       catalogues = catalogues,
       sources = q => EventServiceContract.sourceKeysOf(q),
       source = ck => EventServiceContract.sourceTitles.get(Event.Citekey.rawOf(ck))

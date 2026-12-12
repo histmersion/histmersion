@@ -4,9 +4,11 @@ package domain.catalogue.events
 import domain.catalogue.places.CatalogueState
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.{Id as EntityId, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -302,6 +304,7 @@ object EventImportService:
       state: AtomicReference[CatalogueState],
       geometry: Event.Geometry.Codec,
       clock: Clock,
+      ids: IdSource,
       catalogues: Vector[Event.CatalogueInfo]
   ) extends EventImportService:
     def stored(using grant: Granted.CatalogueRead): Either[Problems, Vector[EventMerge.Stored]] =
@@ -353,7 +356,7 @@ object EventImportService:
           )
         )
 
-    private def inserted(s: CatalogueState, group: Group, record: Event.CatalogueRecord)(using
+    private def inserted(s: CatalogueState, group: Group, record: Event.CatalogueRecord, uid: EntityId[Record])(using
         creator: Creator
     ): CatalogueState =
       val event = Event(
@@ -380,7 +383,11 @@ object EventImportService:
         creator = Some(creator),
         createdAt = Some(EventService.createdAt(clock))
       )
-      val added = s.modify(_.events).using(_.updated(group.eventId, event))
+      val added =
+        s.modify(_.events)
+          .using(_.updated(group.eventId, event))
+          .modify(_.eventUids)
+          .using(_.updated(group.eventId, uid))
       EventService.settled(added, group.eventId)
 
     private def refreshed(
@@ -467,11 +474,11 @@ object EventImportService:
         .modify(_.catalogueRefs)
         .setTo(references.updated(id, references.getOrElse(id, Vector.empty) :+ reference))
 
-    private def writtenIn(s: CatalogueState, group: Group)(using
+    private def writtenIn(s: CatalogueState, group: Group, uid: EntityId[Record])(using
         Creator
     ): Either[Problems, (CatalogueState, Tally)] =
       val stepped: Either[Problems, (CatalogueState, Tally)] = step(group, targetIn(s, group.eventId)) match
-        case Step.Insert(record) => Right((inserted(s, group, record), Tally.inserted))
+        case Step.Insert(record) => Right((inserted(s, group, record, uid), Tally.inserted))
         case Step.Fill           => Right((filled(s, group), Tally.none))
         case Step.Refresh(owner) => refreshed(s, group, owner).map((after, counts) => (after, Tally.refreshed(counts)))
       @tailrec
@@ -482,13 +489,13 @@ object EventImportService:
       stepped.map((after, tally) => (kept(group.records.toList, after), tally))
 
     @tailrec
-    private def allIn(s: CatalogueState, rest: List[Group], done: Tally)(using
+    private def allIn(s: CatalogueState, rest: List[(Group, EntityId[Record])], done: Tally)(using
         Creator
     ): Either[Problems, (CatalogueState, Tally)] =
       rest match
-        case Nil           => Right((s, done))
-        case group :: tail =>
-          writtenIn(s, group) match
+        case Nil                  => Right((s, done))
+        case (group, uid) :: tail =>
+          writtenIn(s, group, uid) match
             case Left(problems)        => Left(problems)
             case Right((after, tally)) => allIn(after, tail, done.plus(tally))
 
@@ -502,8 +509,9 @@ object EventImportService:
         placed: Vector[(Event.CatalogueRecord, EventMerge.Placement)],
         read: Option[PartRead]
     )(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, Saved] =
+      val uidOf = groups(placed).map(group => (group, ids.next[Record]())).toList
       CatalogueState.changed(state) { s =>
-        allIn(s, groups(placed).toList, Tally.none).map((after, tally) =>
+        allIn(s, uidOf, Tally.none).map((after, tally) =>
           (
             read.fold(after)(marked(after, _)),
             Saved(

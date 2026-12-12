@@ -253,6 +253,7 @@ object EventsJobRunnerSuite:
         state = state,
         geometry = codec,
         clock = clock,
+        ids = Ids(clock, Random(7)),
         catalogues = EventsJobRunnerSuite.catalogues
       ),
       catalogues = catalogues,
