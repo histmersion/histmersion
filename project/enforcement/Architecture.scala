@@ -229,7 +229,9 @@ object Architecture {
         Infra,
         Seq(area.modelRoot),
         Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++
-          (if area.name == "util.http" then Seq("boundary-http") else Seq.empty) ++ mechanisms ++
+          (if area.name == "util.http" then Seq("boundary-http", "util-http-transport") else Seq.empty) ++ mechanisms ++
+          (if area.name == "util.process" then Seq("util-process-launcher") else Seq.empty) ++
+          (if area.name == "util.plugins" then Seq("util-plugins-host") else Seq.empty) ++
           (if rasterWriters.contains(area.name) then Seq("boundary-raster") else Seq.empty) ++
           (if area.name == "library" then Seq("boundary-converter") else Seq.empty) ++
           (if yamlWriters.contains(area.name) then Seq("boundary-yaml") else Seq.empty),
@@ -566,7 +568,43 @@ object Architecture {
         )
       )
 
-  private val areaPartList: Seq[Part] = areas.flatMap(areaParts)
+  private val databaseFreeMechanisms: Seq[Part] = Seq(
+    single(
+      "util-http-transport",
+      Infra,
+      Seq("com.histmersion.util.http"),
+      Seq("util-http-model", "util-storage-infra", "boundary-faults", "boundary-http"),
+      infraLibraries.filterNot(_ == L.magnum) :+ L.sttpClient,
+      infraAllowed.filterNot(library => Seq(L.magnum, L.postgres, L.hikari).contains(library)) :+ L.sttpClient,
+      directory = Some("modules/util/http/transport")
+    ).copy(area = "util.http"),
+    single(
+      "util-process-launcher",
+      Infra,
+      Seq("com.histmersion.util.process"),
+      Seq("util-process-model", "util-storage-infra", "boundary-faults"),
+      infraLibraries.filterNot(_ == L.magnum),
+      infraAllowed.filterNot(library => Seq(L.magnum, L.postgres, L.hikari).contains(library)),
+      directory = Some("modules/util/process/launcher")
+    ).copy(area = "util.process"),
+    single(
+      "util-plugins-host",
+      Infra,
+      Seq("com.histmersion.util.plugins"),
+      Seq(
+        "util-plugins-model",
+        "util-http-transport",
+        "util-process-launcher",
+        "util-storage-infra",
+        "boundary-faults"
+      ),
+      infraLibraries.filterNot(_ == L.magnum),
+      infraAllowed.filterNot(library => Seq(L.magnum, L.postgres, L.hikari).contains(library)),
+      directory = Some("modules/util/plugins/host")
+    ).copy(area = "util.plugins")
+  )
+
+  private val areaPartList: Seq[Part] = areas.flatMap(areaParts) ++ databaseFreeMechanisms
 
   private def partsOf(kind: PartKind, platform: Target): Seq[String] =
     areaPartList.filter(p => p.kind == kind && p.platform == platform).map(_.id)

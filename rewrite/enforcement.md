@@ -39,6 +39,14 @@ site exception: it defines whose code the rules judge. The typed rules covered a
 
 ## 2. The mechanisms
 
+The database-free plugin host split is staged for strict integrity. The first step declares empty
+`util-http-transport`, `util-process-launcher` and `util-plugins-host` parts, and dependencies from the existing
+infra parts to them. All implementation sources stay in their existing infra parts. The new parts receive
+capture and separation checking without a deferral; `Architecture.databaseFree` remains unchanged.
+Once these declarations land, the base build can compile sources moved into the transport and launcher parts.
+The host initially uses `modules/util/plugins/host`; assigning it the existing plugin infra source root is a
+later step, preserving the real generation bracket's path for `GenerationSuite`.
+
 | id | mechanism | runs in | what it can see |
 |---|---|---|---|
 | **M-GRAPH** | the build's enforcement plugin (`project/enforcement/`) **generates** every area project and its `dependsOn` edges from the architecture table (`design/modules.md`); at load it compares each project's actual dependencies, `scalacOptions`, `libraryDependencies`, compiler plugins and resolvers with what it generated and fails the load on any difference | `sbt` load | the build definition |
