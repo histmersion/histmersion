@@ -556,3 +556,28 @@ phase (rename, rename back, delete); only the resolve view stays skipped.
 Ledger: 42 `same`, 25 `intended`, 360 `notYet`. Open: article citations for acquisition — `next` has no
 acquisition consumer of article citations (master's `CandidateSearch` and its `ArticleCitations` port are not ported;
 M4 A4), so there is no port for research to implement; registering `ArticleCitedSources` belongs with that port.
+
+## R10a/R10b: review ledger, review state and `article_review` (implemented; page and list rows owed)
+
+Branch `m5-r10` (2026-12-12), stacked on `m5-r9`.
+
+| item | implementation | proof |
+|---|---|---|
+| ledger stored shape | `Ledger` (research-model, `articles.review`: entries, findings with evidence and pair, closures, lessons, task) over `stored.LedgerStored`: master's JSON exactly, master's defaulted fields (`status`, `claimed`, `reopened`, `notFixedCount`, `evidence`, `escalated`, `pair`, `lessons`, `entries`, `note`, `quote`) read with master's defaults, everything else (unknown status, reviewer, severity or lesson source, a missing round, an invalid slug, non-JSON) unreadable | `LedgerStoredSuite`: master's populated ledger read whole, read-back law over four ledgers, an older ledger with master's defaults, ten malformed documents refused |
+| missing versus corrupt | `LedgerService` (`Implementation` over `PostgresLedgerRepository`, `InMemory` over `ResearchState.ledgers`): `None` without a ledger, `Ledger.Problem.Unreadable(slug)` (fault, `review`/`Unreadable`) for one that no longer decodes, every unreadable one kept | `ReviewServiceContract` on both twins; `PostgresReviewServiceSuite`: a corrupt row refuses the ledger read, the review and the page's badges, its neighbour still reads |
+| review derivation | `Review.Badge.of` (master's `ArticleReviewStatus.badge`: unreviewed, queued, in review with the round, stopped/failed, majors open, passed; a cancelled item is no item, the ledger decides; waiting approvals named), `Review.Counts.of`, `Review.order` (known starts, unknown runs first, then ledger order), `Review.history` (by run and pass, each closure's run number) | `ReviewSuite` (16: master's `ArticleReviewStatusSuite` cases with their whole sentences, the history and order cases, unnamed runs) |
+| twin ledger state | `ResearchState.ledgers`: a rename moves it (the stored JSON, its `slug` included, unchanged, as the Postgres FK cascade leaves it), a delete drops it | `RenamingServiceContract` "the review ledger follows a rename…" now on both twins (was Postgres only) |
+| automation read seam | automation-model/-infra `subjects`: `SubjectService` (the item of a manager's kind per target, a run's round from its `snapshot-<n>` steps, agent runs' starts, goals linked by kind in code point order, approvals of given kinds waiting, by id); unknown item/goal statuses refused; `AgentRun` (the name `Run` is util.process's, `ConceptSuite`) | `SubjectServiceContract` on `InMemorySubjectServiceSuite` and `PostgresSubjectServiceSuite` (server tests: automation-infra has no test-database wiring yet), collation-sensitive goal slugs, a non-agent job, refused statuses |
+| composition | `ReviewService` (research-model) over `ArticleService`, `LedgerService` and `SubjectService`: one article (old slug followed, missing refused) or many at once (the list badge's batched read) | `ReviewServiceContract` (7) on both ledger twins |
+| operation | `article_review`: REST `GET /api/articles/{slug}/review`, MCP, CLI `article review`, `research.read`; `ReviewControllers` (`badge` for R2's rows); wire `api.research.articles.Review` and master's Markdown | `ReviewMarkdownSuite` (master's `ArticleReviewViewSuite`), server `ArticleReviewSuite` (in-memory: populated REST and MCP, 404, old slug after a rename, 403 for a reader), `McpSuite`, `McpContractSuite` |
+
+Oracle: `GET review of zr_walls` (5159) and `tool article_review` (5196) are `same` (the generic replay compares the whole
+answers); `GET review of zr_nothing` (5181) is `intended` (404 equal, next's `Error`, `Missing`). The "R10b" replay tests
+restore master's populated-review checkpoint (three findings over two runs, round 2 active, one open major, a goal and a
+waiting approval) and, over the Postgres ledger and automation projection, compare the REST reviews of `zzrev-running`
+and `zzrev-fresh` whole, the MCP text whole, the 404's case, every review/automation row unchanged after the reads, and
+both list rows' `review` badges (read through `ReviewService.badges`) whole against master's list answer. Owed: the list
+route itself (R2) and the populated `/article` page (R16, `review-answers.jsonl`'s page entry). Proposed migration.md §6
+line R10. No restored-copy or density claim is made.
+
+Ledger: 44 `same`, 26 `intended`, 357 `notYet`.

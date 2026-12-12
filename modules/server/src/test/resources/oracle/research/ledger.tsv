@@ -89,9 +89,9 @@ articles	5091	== GET coverage of zr_kings	step	R3	R3-CoverageService+R0-pinned-m
 articles	5112	== GET coverage of zr_nothing	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/coverage	before named request
 articles	5127	== tool article_coverage	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	5157	== tool article_coverage (no filter)	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-MCP-refusal-text	intended	POST	/mcp	before named request
-articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_walls/review	before named request
-articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_nothing/review	before named request
-articles	5196	== tool article_review	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	POST	/mcp	before named request
+articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	same	GET	/api/articles/zr_walls/review	before named request
+articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	intended	GET	/api/articles/zr_nothing/review	before named request
+articles	5196	== tool article_review	step	R10b	R10a+automation-read-adapter+populated-review-fixture	same	POST	/mcp	before named request
 articles	5204	== check walls: edits	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
 articles	5224	== check walls: an anchor not found	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request
 articles	5269	== check walls: a whole draft	step	R11	R1+R4+M4-W4	notYet	POST	/api/articles/zr_walls/check	before named request

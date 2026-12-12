@@ -24,9 +24,12 @@ import com.histmersion.domain.research.articles.{
   PostgresArticleRepository,
   PutControllers,
   ResearchReferrer,
+  ReviewControllers,
   Slug,
   WritingService
 }
+import com.histmersion.domain.research.articles.review.{LedgerService, PostgresLedgerRepository, ReviewService}
+import com.histmersion.domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import com.histmersion.server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.identity.Ids
@@ -78,7 +81,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val _ = statement.execute(ResearchOracle.resource(capture.fixture))
     finally statement.close()
 
-  final private case class Reads(articles: ArticleService, sources: SourceService, citations: CitationService):
+  final private case class Reads(
+      articles: ArticleService,
+      sources: SourceService,
+      citations: CitationService,
+      reviews: ReviewService
+  ):
     def critiques: CritiqueControllers =
       CritiqueControllers(articles, CritiqueService(CritiqueService.Site(articles, sources, citations)))
     def formatting: FormattingControllers =
@@ -130,7 +138,14 @@ final class ResearchOracleReplaySuite extends FunSuite:
         deepest = library.graph.maxDepth
       )
     )
-    Reads(articles = articles, sources = sources, citations = citations)
+    val reviews = ReviewService(
+      ReviewService.Site(
+        articles = articles,
+        ledgers = LedgerService(database.transactor, PostgresLedgerRepository()),
+        automation = SubjectService(database.transactor, PostgresSubjectRepository())
+      )
+    )
+    Reads(articles = articles, sources = sources, citations = citations, reviews = reviews)
 
   private def withReads[A](suite: String)(run: (Connection, Reads) -> A): A =
     TestDatabase.scratch(s"research_r4_$suite") { settings =>
@@ -154,7 +169,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
           "histmersion { server { port = 8000 } }",
           Vector(loopback),
           TestComposition.owner,
-          articles = articles
+          articles = articles,
+          ledgers = LedgerService(database.transactor, PostgresLedgerRepository()),
+          subjects = SubjectService(database.transactor, PostgresSubjectRepository())
         ).serving(
           sources = sources,
           findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
@@ -973,20 +990,74 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
-  test("notYet R10b: populated review reads over REST, MCP, list and page await the automation read adapter"):
+  final private case class Answered(method: String, path: String, status: Int, body: String)
+
+  private def reviewAnswers: Vector[Answered] =
+    ResearchOracle.resource("review-answers.jsonl").linesIterator.toVector.map { line =>
+      val fields = readFromString(line)(using JsonCodec.jsonValueCodec).asObject.getOrElse(fail("no review answer"))
+      def text(name: String): String = fields(name).flatMap(_.asString).getOrElse(fail(s"no review $name"))
+      Answered(text("method"), text("path"), text("status").toIntOption.getOrElse(fail("no status")), text("body"))
+    }
+
+  private def laid(body: String): String =
+    OracleAnswer.laidOut(OracleAnswer.sorted(readFromString(body)(using JsonCodec.jsonValueCodec)))
+
+  private def reviewRows(connection: Connection): Vector[Vector[String]] =
+    Vector(
+      "SELECT ROW(slug, ledger, updated_at, creator, created_at)::text FROM public.review_ledgers ORDER BY slug",
+      "SELECT ROW(id, manager_id, kind, target, status, attempts, run_id, outcome, updated_at)::text " +
+        "FROM public.manager_items ORDER BY id",
+      "SELECT ROW(job_id, seq, attempt, name)::text FROM public.agent_steps ORDER BY job_id, seq, attempt",
+      "SELECT ROW(id, kind, status, created_at)::text FROM public.jobs ORDER BY id",
+      "SELECT ROW(slug, title, status)::text FROM public.goals ORDER BY slug",
+      "SELECT ROW(goal_slug, kind, ref)::text FROM public.goal_links ORDER BY goal_slug, kind, ref",
+      "SELECT ROW(id, kind, state, subject)::text FROM public.approvals ORDER BY id"
+    ).map(lines(connection, _))
+
+  test("R10b: the populated review over REST and MCP is master's whole, over the automation's own projection"):
     val captures = checkedCaptures
     val capture = captures.find(_.database == "review").getOrElse(fail("no populated review fixture"))
-    val reads = ResearchOracle.resource("review-answers.jsonl").linesIterator.toVector
-    assertEquals(reads.size, 6)
+    val answers = reviewAnswers
+    assertEquals(answers.size, 6)
+    val reads = answers.filter(answer => answer.path.endsWith("/review") || answer.path == "/mcp")
+    assertEquals(reads.size, 4)
     withServer("review") { (connection, port, client) =>
       restore(connection, capture, tables(captures))
-      reads.foreach { line =>
-        val fields = readFromString(line)(using JsonCodec.jsonValueCodec).asObject.getOrElse(fail("no review answer"))
-        def field(name: String): String = fields(name).flatMap(_.asString).getOrElse(fail(s"no review $name"))
-        val body = if field("path") == "/mcp" then
+      val before = reviewRows(connection)
+      assertEquals(before.headOption.map(_.size), Some(1))
+      reads.foreach { answer =>
+        val asked = if answer.path == "/mcp" then
           """{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"article_review","arguments":{"slug":"zzrev-running"}}}"""
         else ""
-        val (status, answer, _) = request(client, port, field("method"), field("path"), body)
-        assert(status < 500, answer)
+        val (status, body, _) = request(client, port, answer.method, answer.path, asked)
+        assertEquals(status, answer.status, answer.path)
+        if answer.path == "/mcp" then assertNoDiff(toolText(body), toolText(answer.body))
+        else if status == 404 then assertEquals(problemCases(body), Vector("Missing"), answer.path)
+        else assertNoDiff(laid(body), laid(answer.body), answer.path)
+      }
+      assertEquals(reviewRows(connection), before)
+    }
+
+  test("R10b: the list rows' review badges are master's, read for the whole page at once"):
+    val captures = checkedCaptures
+    val capture = captures.find(_.database == "review").getOrElse(fail("no populated review fixture"))
+    val listed = reviewAnswers.find(_.path.startsWith("/api/articles?")).getOrElse(fail("no list answer"))
+    val rows = field(readFromString(listed.body)(using JsonCodec.jsonValueCodec), "articles").asArray.toVector.flatten
+    assertEquals(rows.size, 2)
+    val slugs = Vector(Slug("zzrev-fresh"), Slug("zzrev-running"))
+    assertEquals(
+      rows.map(row => field(row, "slug").asString.getOrElse(fail("slug"))),
+      Vector("zzrev-fresh", "zzrev-running")
+    )
+    withReads("review_badges") { (connection, reads) =>
+      restore(connection, capture, tables(captures))
+      val badges = reads.reviews.badges(slugs.toSet).getOrElse(fail("no badges"))
+      slugs.zip(rows).foreach { (slug, row) =>
+        val badge = badges.getOrElse(slug, fail(s"no badge of $slug"))
+        assertNoDiff(
+          laid(writeToString(ReviewControllers.badge(badge))),
+          OracleAnswer.laidOut(OracleAnswer.sorted(field(row, "review"))),
+          slug
+        )
       }
     }
