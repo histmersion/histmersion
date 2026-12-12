@@ -24,7 +24,7 @@ import domain.catalogue.gazetteer.{
   PostgresGazetteerRepository,
   StorageGazetteerFiles
 }
-import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCoord, TileFeatures, TileRepo}
+import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileRepo}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources, PostgresPeriodRepository}
 import domain.catalogue.places.{
   Place,
@@ -73,8 +73,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.sql.{Connection, DriverManager}
-import java.util.Random
-import java.util.{Base64, HexFormat}
+import java.util.{HexFormat, Random}
 
 import scala.annotation.tailrec
 import scala.io.Source
@@ -309,6 +308,9 @@ final class CatalogueOracleSuite extends FunSuite:
         CatalogueOracle.plan.count(_._2 == CatalogueOracle.Verdict.Same),
         CatalogueOracle.steps("periods").size + CatalogueOracle.steps("places").size +
           CatalogueOracle.steps("evidence").size + CatalogueOracle.steps("passages").size +
+          CatalogueOracle
+            .steps("map")
+            .count(step => step.header.startsWith("GET ") || step.header.startsWith("tool ")) +
           CatalogueOracle.steps("gazetteer").count(step => CatalogueOracle.isGazetteerSame(step.header)) +
           CatalogueOracle.plan.count((step, verdict) =>
             (step.file == "events" || step.file == "written") && verdict == CatalogueOracle.Verdict.Same
@@ -464,7 +466,6 @@ final class CatalogueOracleSuite extends FunSuite:
           CatalogueOracle.plan
             .collect {
               case (step, CatalogueOracle.Verdict.Same) if step.file != "written" && step.file != "gazetteer" => step
-              case (step, CatalogueOracle.Verdict.NotYet("M3+S2")) if step.file == "map"                      => step
             }
             .foreach { step =>
               step.header match
@@ -626,7 +627,7 @@ final class CatalogueOracleSuite extends FunSuite:
             .body
             .linesIterator
             .toVector
-          val differences = tileLines.filterNot(_.startsWith("media/")).flatMap { line =>
+          val verdicts = tileLines.filterNot(_.startsWith("media/")).map { line =>
             val expected = line.split(" ")
             val path = expected(0)
             val target =
@@ -656,53 +657,30 @@ final class CatalogueOracleSuite extends FunSuite:
               else "TileWithin"
               assertEquals(problem("group").flatMap(_.asString), Some("maptiles"), actual)
               assertEquals(problem("case").flatMap(_.asString), Some(expectedCase), actual)
-              Vector.empty
-            else if actual == line then Vector.empty
+              CatalogueOracle.Verdict.Intended("the refusal uses next's Usage/maptiles Error shape")
+            else if actual == line then CatalogueOracle.Verdict.Same
             else
-              Vector(
-                s"expected $line\nactual   $actual\nMVT-PERMUTATION $path ${expected(3)} ${Base64.getEncoder.encodeToString(bytes)}"
-              )
-          }
-          val orders = Vector(
-            (
-              MapTileService.Layer.Sites,
-              MapTileService.Undated.Exclude,
-              "ecf87984aa2b5178b1ac96867df9ea7f4030788a2bedab340262f9afe9ff0f40"
-            ),
-            (
-              MapTileService.Layer.Events,
-              MapTileService.Undated.Exclude,
-              "06d4feb22aa25d4533b45b410d62054dc7a552fd25b6062b3bae311b059f1ad0"
-            ),
-            (
-              MapTileService.Layer.Events,
-              MapTileService.Undated.Include,
-              "12eabb887e58ac5f0addc7e380feb87c51448e1ba8d1f23435e1ed04ce7b51e3"
-            )
-          ).map { (layer, undated, captured) =>
-            val c = TileCoord
-              .of(z = TileCoord.Zoom(0), x = TileCoord.Column(0L), y = TileCoord.Row(0L), maximum = TileCoord.Zoom(11))
-              .toOption
-              .get
-            val q = MapTileService.Query(layer, c.z, c.x, c.y, undated = undated)
-            val repo = TileRepo(eventRepository, PostgresEventSourceFilter(), None)
-            val features = database.transactor.read(repo.cut(q, c, TestComposition.tileSettings)).toOption.get
-            val matched = features.points.permutations
-              .filter { points =>
-                val bytes = MvtWriter().encode(layer, TileFeatures(points)).toOption.get.toArray
-                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)) == captured
-              }
-              .map(
-                _.map(
-                  _.properties
-                    .collectFirst { case (TileFeatures.Key.Id, TileFeatures.Value.Text(id)) => id.shown }
-                    .getOrElse("cell")
+              assertEquals(response.code.code.toString, expected(1), actual)
+              assertEquals(tag, expected(4), actual)
+              val master = CapturedTileOrder
+                .captured(bytes.toVector, expected(2).toInt, expected(3))
+                .getOrElse(
+                  fail(s"tile difference is not a captured feature permutation: expected $line; actual $actual")
                 )
-              )
-              .toVector
-            s"${layer.toString} ${undated.toString} captured feature orders: ${matched.toString}"
+              CapturedTileOrder
+                .verdict(next = bytes.toVector, master = master)
+                .getOrElse(
+                  fail(s"tile differs beyond the owner-approved order rule: expected $line; actual $actual")
+                )
           }
-          assertEquals(differences, Vector.empty, orders.mkString("\n"))
+          assertEquals(verdicts.count(_ == CatalogueOracle.Verdict.Same), 106)
+          assertEquals(
+            verdicts.count {
+              case CatalogueOracle.Verdict.Intended(reason) => reason.startsWith("owner-approved 2026-12-12:")
+              case _                                        => false
+            },
+            76
+          )
         finally backend.close()
       }
     }

@@ -116,8 +116,8 @@ object CatalogueOracle:
     val passages = steps("passages").map(_ -> Verdict.Same)
     val map = steps("map").map { step =>
       val verdict =
-        if step.header.startsWith("tiles:") then Verdict.NotYet(back = "S11")
-        else if step.header.startsWith("GET ") || step.header.startsWith("tool ") then Verdict.NotYet(back = "M3+S2")
+        if step.header.startsWith("tiles:") then Verdict.NotYet(back = "M7 media")
+        else if step.header.startsWith("GET ") || step.header.startsWith("tool ") then Verdict.Same
         else Verdict.Written(back = "S11")
       step -> verdict
     }

@@ -94,7 +94,7 @@ implementations are M3's; the referrer registry is the only M4 piece, and it deg
 | **S8** events: model, store, reads | the events records (the four-point time span, dating, participants, edges, tiers, historicity, aliases), `EventService` with twins + one contract suite, `EventRepo` over `events`/`event_*`; every list filter (`text`, `kind`, `placeId`, `place`, `from/to`, `q`, `tag`, `tier`, `context`, `area`, `historicity`, `limit/offset`), `/api/events/geo`, corrections GET (`status`, paging), catalogues GET, leads GET (`from/to`); `catalogue-config`'s `histmersion.events.*` (46 keys); wire operations + Markdown + REST/MCP (`events`, `event_corrections`) + CLI | `events.txt`'s GET lines and `tool events`/`event_corrections` lines; `EventServiceContract` on both twins; read equivalence for the event reads on the copy |
 | **S9** events: writes, import, rederive, candidates, links | put/patch/delete/rename event (`EventSourceReferrer`, `event_aliases`, `EventReferable`); corrections apply and the `event-correction-conflict` rule; `events import` (the stoppable `events-import` job over the registered catalogues, `event_import_parts`); `events rederive` (job `events-rederive`; the effective dating recomputed from the catalogue record and the corrections); `events candidates` POST (job `events-candidates`, through the `EventSourceFilter` port — `notYet` lines until the library's implementation is wired); links GET/POST (`EventLinkService`, `event_link_candidates`, `event_link_checks`, through the `PassageSource` port) | `written.txt`'s `event battle/fire/war/ash/gone/refused/patch/rename/delete`, `events import gvp`, `event patch imported`, `event links recompute/confirm/ash recompute`; `evidence.txt`'s `GET /api/events/{id}/links` and `tool event_links` lines; `EventImportServiceContract` and the links contract on both twins; write equivalence on a copy for an import plus a patch |
 | **S10** attestations, leads, passages | `AttestationService` (add/rm/patch; search by citekey, `targetType`/`targetId`; the refusals — missing source, unknown target), `AttestationSourceReferrer`; `LeadService`; `evidence.passages`' `PassageSource` port (the catalogue owns it; the library implements it over `source_chunks`) | `evidence.txt`'s attestation lines (incl. `/api/attestations/999` 404 and the tool lines); `passages.txt` (the `/api/sources/{citekey}/passages` lines and `tool passages` Markdown, against the library's real chunks); `written.txt`'s `attestation place/event/renamed place/refused/missing source/patch`; `AttestationServiceContract`, `LeadServiceContract`, `EventLinkServiceContract` on both twins |
-| **S11** map tiles, undated cells | `catalogue-model`'s pure tile part (`TileCoord`, `TileGrid`, `GridCell`, `TileCell`, `TileFeatures`, `VectorTileWriter` — the MVT encoder, pure, unit- and law-tested, ported first and pinned by the oracle's sha256 lines); `TileRepo`, `UndatedSiteRepo` over `site_undated_build`/`site_undated_cells`/`map_changes`; `MapTileService` + `TileCache` (ETag from master's captured request/version key, owner decision 2026-12-12); the `sites` and `events` layers with every filter (`undated`, `from/to`, `place`, `siteType`, `kind`, `text`, `tier`, `provider`, `license`) and the 404/400 lines; `/api/tiles/{layer}/{z}/{x}/{y}`; the `MapLayer` port (media implements it in M7); `PlaceSql`/`SiteTypesSql` the tiles embed | `map.txt`'s tiles section — every line's status, length, **sha256** and etag identical; `map.txt`'s findings/aggregate lines with the full services; **tile equivalence on the live copy** (§4); **map budgets at live density** (§4) |
+| **S11** map tiles, undated cells | `catalogue-model`'s pure tile part (`TileCoord`, `TileGrid`, `GridCell`, `TileCell`, `TileFeatures`, `VectorTileWriter` — the MVT encoder, pure, unit- and law-tested, ported first and pinned by the oracle's sha256 lines); `TileRepo`, `UndatedSiteRepo` over `site_undated_build`/`site_undated_cells`/`map_changes`; `MapTileService` + `TileCache` (ETag from master's captured request/version key, owner decision 2026-12-12); the `sites` and `events` layers with every filter (`undated`, `from/to`, `place`, `siteType`, `kind`, `text`, `tier`, `provider`, `license`) and the 404/400 lines; `/api/tiles/{layer}/{z}/{x}/{y}`; the `MapLayer` port (media implements it in M7); `PlaceSql`/`SiteTypesSql` the tiles embed | `map.txt`'s tiles section — status and etag identical; length and **sha256** identical except for individually proved feature-order differences under §3's owner-approved rule (2026-12-12); `map.txt`'s findings/aggregate lines with the full services; **tile equivalence on the live copy** (§4); **map budgets at live density** (§4), including the open cold first-read item in `acceptance.md` |
 
 S5b continuation checkpoint (2026-12-11): streamed/resumable ranges, focus, vector
 trimming/subsets, persistent demanded tiles, labels, bathymetry, WebP/PNG resampling,
@@ -140,7 +140,11 @@ HTTP against next's composition on a scratch `*_test` database, with the answer 
 library M4, `figures`/`figure placed` — media M7) are fixture SQL or `notYet`, never hand-written. `exchange.txt`
 and `data.txt`'s bundle sections are M8's (carried kinds, merge); their catalogue lines stay `notYet` except the
 lint rows, which replay through a test-side runner until M8 owns `GET /api/lint`. `map.txt`'s tiles section compares
-status, length, sha256 and etag byte for byte. Upstream calls — the PeriodO fetch, the gazetteer fetches, the event
+status and etag exactly, and length and sha256 byte for byte except for the owner-approved
+feature-order rule (2026-12-12, `migration.md` §6): an `intended` tile must decode to identical layers,
+layer metadata and feature multisets (geometry, id and every property, preserving duplicates), and next's
+feature order must equal its deterministic InMemory twin order. Every other tile keeps the byte gate.
+Upstream calls — the PeriodO fetch, the gazetteer fetches, the event
 catalogues — go to the recorded answers (the testkit's replay server) in CI and in equivalence runs, for both
 servers.
 
@@ -167,7 +171,7 @@ Per slice, on scratch copies only, never the live database:
    is a defect or a `../migration.md` §6 line.
 5. **Tile equivalence on the live copy** (the M6 acceptance row): with both apps on their live-volume copies, GET
    a sample of tiles across the `sites` and `events` layers, zooms 0–14, viewports over the densest areas, with
-   `undated`, `from/to`, `place`, `siteType` — the sha256 of each answer equal on both apps, etag semantics equal
+   `undated`, `from/to`, `place`, `siteType` — the sha256 and length of each answer equal on both apps, etag semantics equal
    (a changed cell invalidates through `map_changes` on both).
 6. **Map budgets at live density** (§4.7): tile render latency (p50/p95) and the map feed's (`/api/findings`,
    `/api/events/geo`) latencies on the live-volume copy, measured against master's figures on the same machine,
@@ -182,9 +186,10 @@ Per slice, on scratch copies only, never the live database:
   `InMemory` twins and the contract suites use small states only; everything at live volume runs on the database
   copies of §4. The tile budgets at live density are the milestone's real risk: the encoder is pure and pinned by
   `map.txt`'s sha256 lines, but render latency must be measured (§4 step 6) before M10's map can promise budgets.
-- **Tile byte-equivalence.** The sha256 lines of `map.txt` require master's exact MVT encoding order and
-  quantisation. S11 ports `VectorTileWriter` first, in the model part, law-tests it, and only then wires the
-  service; any sha256 difference is a defect, not a §6 line.
+- **Tile equivalence.** The sha256 lines of `map.txt` require master's exact MVT encoding and quantisation,
+  except for the narrowly proved feature-order difference approved by the owner on 2026-12-12 (§3 and
+  `migration.md` §6). S11 ports `VectorTileWriter` first, law-tests it, and only then wires the service.
+  A SHA or length difference outside that rule remains a defect.
 - **The plugin SPI grows two kinds** (S6), so the SPI surface snapshot changes with them (G99). Before the first
   release the version moves freely; MiMa starts at the release (#86).
 - **`upstreams-wikidata` and `upstreams-dating` are new on `next`** — M4 P2 builds only the fetchers' upstreams.
