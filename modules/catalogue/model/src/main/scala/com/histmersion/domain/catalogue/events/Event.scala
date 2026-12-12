@@ -1,9 +1,9 @@
 package com.histmersion
 package domain.catalogue.events
 
-import domain.catalogue.places.Place
+import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
-import domain.kernel.database.ReadTx
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -16,6 +16,7 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 import scala.math.hypot
@@ -1395,6 +1396,104 @@ object Event:
       case MalformedArea(_)           => Outcome.Usage
       case UnknownCatalogue(_, _)     => Outcome.NotFound
       case CatalogueUnavailable(_)    => Outcome.Unavailable
+
+  trait SourceReferences:
+    def renamed(from: Citekey, to: Citekey)(using WriteTx): Either[Problems, SourceReferences.Renamed]
+    def referring(keys: Vector[Citekey])(using ReadTx): Either[Problems, SourceReferences.Referring]
+    def deleting(keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit]
+
+  object SourceReferences:
+    type Rows = Rows.T
+    object Rows extends Newtype[Int, Pure]:
+      private[catalogue] def counted(raw: Int): Rows = carry(raw)
+
+    type Shown = Shown.T
+    object Shown extends Newtype[String, Pure]:
+      private[catalogue] def of(raw: String): Shown = carry(raw)
+
+    final case class Renamed(events: Rows, datings: Rows, edges: Rows, participants: Rows)
+
+    final case class Named(id: Id, label: Label)
+
+    final case class Linking(src: Id, kind: Edge.Kind, dst: Id):
+      def shown: Shown = Shown.of(s"${Id.rawOf(src)} ${Edge.Kind.rawOf(kind)} ${Id.rawOf(dst)}")
+
+    final case class Acting(event: Id, actor: Participant.Actor)
+
+    final case class Referring(
+        events: Vector[Named],
+        edges: Vector[Linking],
+        participants: Vector[Acting],
+        datings: Rows
+    )
+
+    trait Kept:
+      def restore(): Unit
+
+    private[catalogue] def referringIn(state: CatalogueState, keys: Vector[Citekey]): Referring =
+      val named = keys.toSet
+      Referring(
+        events = state.events.values.toVector
+          .filter(_.citekey.exists(named.contains))
+          .sortBy(event => Id.rawOf(event.id))
+          .map(event => Named(event.id, event.label)),
+        edges = state.eventEdges
+          .filter(edge => named.contains(edge.citekey))
+          .map(edge => Linking(src = edge.srcId, kind = edge.kind, dst = edge.dstId))
+          .sortBy(edge => (Id.rawOf(edge.src), Edge.Kind.rawOf(edge.kind), Id.rawOf(edge.dst))),
+        participants = state.eventParticipants
+          .filter(_.citekey.exists(named.contains))
+          .sortBy(found =>
+            (Id.rawOf(found.eventId), Participant.Actor.rawOf(found.actor), Participant.Role.rawOf(found.role))
+          )
+          .map(found => Acting(found.eventId, found.actor)),
+        datings = Rows.counted(state.eventDatings.count(dating => named.contains(dating.citekey)))
+      )
+
+    final class InMemory(state: AtomicReference[CatalogueState]) extends SourceReferences:
+      def kept: Kept =
+        val before = state.get()
+        () => state.set(before)
+
+      def renamed(from: Citekey, to: Citekey)(using WriteTx): Either[Problems, Renamed] =
+        @tailrec def attempt(): Renamed =
+          val before: CatalogueState = state.get()
+          val taken = before.eventDatings.filter(_.citekey == to).map(_.eventId).toSet
+          val movedDating = (dating: Dating) => dating.citekey == from && !taken.contains(dating.eventId)
+          val renamed = Renamed(
+            events = Rows.counted(before.events.values.count(_.citekey.contains(from))),
+            datings = Rows.counted(before.eventDatings.count(movedDating)),
+            edges = Rows.counted(before.eventEdges.count(_.citekey == from)),
+            participants = Rows.counted(before.eventParticipants.count(_.citekey.contains(from)))
+          )
+          val after = before
+            .modify(_.events)
+            .using(
+              _.map((id, event) =>
+                id -> (if event.citekey.contains(from) then event.modify(_.citekey).setTo(Some(to)) else event)
+              )
+            )
+            .modify(_.eventDatings)
+            .using(_.map(dating => if movedDating(dating) then dating.modify(_.citekey).setTo(to) else dating))
+            .modify(_.eventEdges)
+            .using(_.map(edge => if edge.citekey == from then edge.modify(_.citekey).setTo(to) else edge))
+            .modify(_.eventParticipants)
+            .using(
+              _.map(found => if found.citekey.contains(from) then found.modify(_.citekey).setTo(Some(to)) else found)
+            )
+          if state.compareAndSet(before, after) then renamed else attempt()
+        Right(attempt())
+
+      def referring(keys: Vector[Citekey])(using ReadTx): Either[Problems, Referring] =
+        Right(referringIn(state.get(), keys))
+
+      def deleting(keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
+        val named = keys.toSet
+        val _ =
+          state.updateAndGet((kept: CatalogueState) =>
+            kept.modify(_.eventDatings).using(_.filterNot(dating => named.contains(dating.citekey)))
+          )
+        Right(())
 
   final class Referable(events: EventService, reading: Referable.Reading) extends IdentityReferable.Owner:
     def kind: Reference.Kind = Reference.Kind.Event

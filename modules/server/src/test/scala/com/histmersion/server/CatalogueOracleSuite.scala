@@ -6,6 +6,7 @@ import domain.catalogue.evidence.{
   AttestationService,
   EventLinkService,
   PostgresAttestationRepository,
+  PostgresAttestationSourceReferences,
   PostgresEventLinkRepository
 }
 import domain.catalogue.events.{
@@ -13,7 +14,8 @@ import domain.catalogue.events.{
   EventService,
   GeometryCodec,
   PostgresEventImportRepository,
-  PostgresEventRepository
+  PostgresEventRepository,
+  PostgresEventSourceReferences
 }
 import domain.catalogue.gazetteer.{
   Gazetteer,
@@ -36,9 +38,9 @@ import domain.kernel.time.Year
 import domain.library.search.PostgresEventSourceFilter
 import domain.library.sources.{
   ArticleMentions,
+  AttestationSourceReferrer,
   Body,
-  PostgresAttestationSourceReferrer,
-  PostgresEventSourceReferrer,
+  EventSourceReferrer,
   PostgresPassageSource,
   PostgresSourceRepository,
   SourceService
@@ -390,7 +392,10 @@ final class CatalogueOracleSuite extends FunSuite:
             origin = TestComposition.origin
           ),
           referrers = LibrarySource.Referrer.Registry(
-            Vector(PostgresAttestationSourceReferrer(), PostgresEventSourceReferrer())
+            Vector(
+              AttestationSourceReferrer(PostgresAttestationSourceReferences()),
+              EventSourceReferrer(PostgresEventSourceReferences())
+            )
           )
         )
       val composition =

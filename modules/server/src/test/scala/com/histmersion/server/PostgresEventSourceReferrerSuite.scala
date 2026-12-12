@@ -1,6 +1,8 @@
 package com.histmersion
-package domain.library.sources
+package server
 
+import domain.catalogue.events.PostgresEventSourceReferences
+import domain.library.sources.{Deletion, EventSourceReferrer, PostgresSourceRepository, Rename, Source}
 import domain.kernel.creator.Creator
 import domain.library.Citekey
 import kernel.boundary.db.NewtypeDb.given
@@ -21,7 +23,7 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
 
   private def manual: Creator = Creator.Manual(Creator.Part.Unrecorded)
 
-  private def referrer: PostgresEventSourceReferrer = PostgresEventSourceReferrer()
+  private def referrer: EventSourceReferrer = EventSourceReferrer(PostgresEventSourceReferences())
 
   private def seeded(database: Database): Unit =
     val creator = StoredCreator.written(manual)
@@ -49,7 +51,7 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
   private def sourceOf(database: Database, citekey: Citekey): Source =
     database.transactor.read(PostgresSourceRepository().find(citekey)).getOrElse(fail("source")) match
       case Some(found) => found
-      case None        => fail(s"no source ${Citekey.rawOf(citekey)}")
+      case None        => fail("no such source")
 
   test("a rename moves the datings it can, reports only the tables it changed, and keeps a dating already given"):
     TestDatabase.scratch("event_referrer_rename") { settings =>
@@ -63,14 +65,14 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
             .getOrElse(fail("renamed"))
         assertEquals(
           renamed.columns.map(c => (c.table, c.rows)),
-          Vector((Source.Referrer.Table("event_datings.citekey"), Rename.Count.of(1)))
+          Vector((Source.Referrer.Table("event_datings.citekey"), Rename.Count(1)))
         )
         assertEquals(
           datings(database),
           Vector(
-            ("zqevs_peace", Citekey.rawOf(old)),
-            ("zqevs_peace", Citekey.rawOf(next)),
-            ("zqevs_war", Citekey.rawOf(next))
+            ("zqevs_peace", "zqevs2000_old"),
+            ("zqevs_peace", "zqevs2002_new"),
+            ("zqevs_war", "zqevs2002_new")
           )
         )
       }
@@ -84,13 +86,13 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
         val dated = database.transactor
           .read(referrer.report(sourceOf(database, old), Vector(old), Set.empty))
           .getOrElse(fail("report"))
-        assertEquals(dated.counts.map(c => (c.part, c.rows)), Vector((Deletion.Part.EventDatings, Deletion.Rows.of(2))))
+        assertEquals(dated.counts.map(c => (c.part, c.rows)), Vector((Deletion.Part.EventDatings, Deletion.Rows(2))))
         val undated = database.transactor
           .read(referrer.report(sourceOf(database, other), Vector(other), Set.empty))
           .getOrElse(fail("report"))
         assertEquals(undated.counts, Vector.empty)
         val _ =
           database.transactor.write(referrer.deleting(sourceOf(database, old), Vector(old))).getOrElse(fail("deleting"))
-        assertEquals(datings(database), Vector(("zqevs_peace", Citekey.rawOf(next))))
+        assertEquals(datings(database), Vector(("zqevs_peace", "zqevs2002_new")))
       }
     }

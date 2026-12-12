@@ -20,6 +20,7 @@ import domain.catalogue.evidence.{
   EventLinkService,
   EventMatcher,
   PostgresAttestationRepository,
+  PostgresAttestationSourceReferences,
   PostgresEventLinkRepository
 }
 import domain.catalogue.evidence.passages.Passage
@@ -29,7 +30,8 @@ import domain.catalogue.events.{
   EventService,
   GeometryCodec,
   PostgresEventImportRepository,
-  PostgresEventRepository
+  PostgresEventRepository,
+  PostgresEventSourceReferences
 }
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
@@ -78,8 +80,8 @@ import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
 import domain.library.sources.{
-  PostgresAttestationSourceReferrer,
-  PostgresEventSourceReferrer,
+  AttestationSourceReferrer,
+  EventSourceReferrer,
   PostgresPassageSource,
   PostgresSourceRepository,
   Source,
@@ -285,9 +287,9 @@ import scala.jdk.CollectionConverters.*
           ),
           referrers = Source.Referrer.Registry(
             Vector(
-              PostgresAttestationSourceReferrer(),
+              AttestationSourceReferrer(PostgresAttestationSourceReferences()),
               ResearchReferrer(PostgresArticleRepository(), clock),
-              PostgresEventSourceReferrer()
+              EventSourceReferrer(PostgresEventSourceReferences())
             )
           )
         )

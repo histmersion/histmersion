@@ -11,7 +11,7 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
 import domain.automation.subjects.{SubjectService, SubjectState}
-import domain.catalogue.evidence.{AttestationService, EventLinkService, EventMatcher}
+import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService, EventMatcher}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{Event, EventImportService, EventJobs, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.gazetteer.{
@@ -57,7 +57,7 @@ import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Wor
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
-import domain.library.sources.{Body, Passages, Source, SourceService}
+import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.personal.{Bookmark, BookmarkService, Note, NoteService, Personal, ReadingService, ReadMark, Target}
 import domain.research.articles.{Article, ArticleService, ResearchState}
@@ -251,6 +251,12 @@ final case class TestComposition(
           mentions = ArticleMentioning(articles),
           ids = Ids(TestComposition.clock, Random(7)),
           origin = TestComposition.origin
+        ),
+        referrers = Source.Referrer.Holding(
+          Vector(
+            AttestationSourceReferrer.Held(Attestation.SourceReferences.InMemory(catalogue)),
+            EventSourceReferrer.Held(Event.SourceReferences.InMemory(catalogue))
+          )
         )
       )
     )
