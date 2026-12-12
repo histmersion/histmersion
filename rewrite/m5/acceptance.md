@@ -721,3 +721,61 @@ LocalProject("server") / Test / testGrouping := {
   Def.uncached(tests.map(test => Tests.Group(test.name, Seq(test), Tests.SubProcess(options))))
 }
 ```
+
+## R16: server article pages
+
+Branch `m5-r16` (2026-12-12), stacked on R13 → R5 → R11 → R2. `server.views.ArticlePages` assembles
+the article, formatting, coverage and review through the existing services/controllers. It uses R3's
+`Coverage.sections`; neither the YAML boundary nor R14's note exporter is needed or changed.
+
+| item | implementation | evidence |
+|---|---|---|
+| routes | `ArticleRoutes`, registered in `Composition.served`: `/article/{slug}` (including `index`), fragments and `q`; canonical reads through old slugs; full/fragment missing or malformed articles; `/articles` → 302 `/article/index`; `research.read`, the shared CSP and build-versioned shell | `ArticlePagesSuite`; all eight captured page requests in `ResearchOracleReplaySuite` |
+| page assembly | `ArticlePage`, `ArticleNotice`, `ArticleReview`; title heading before metadata; body, formatting notice, article/source backlinks, Sources cited and review history | `ArticleRenderSuite` compares the copied `pages/pages.txt` article models' renderable parts, the complete review history and the known goal's badge/meaning; the populated R10 page compares whole in `ResearchOracleReplaySuite` |
+| links and numbering | `ArticleLinks`: one batched `sources.linked`, `sources.known` and `articles.known` lookup, source precedence, former/short citekeys, old article slugs, explicit labels and escaped links. Numbers follow canonical sources' first appearance; hand-written Not used and generated coverage have no numbers; missing stored citations remain in the footer. The shared `Article.Body.withoutSources` only strips a terminal source list, preserving prose and later sections | copied page models; eight HTTP captures; alias/precedence/escaped-link HTTP case; pure numbering and source-list cases. Regression cases cover a blank backlink title and footer bylines with an absent author/year |
+| rendering boundary | existing `MarkdownHtml` and `Html`, `SourcePage.highlighted`; every written class is a generated `Class` case. Page rules live in the shared stylesheet; no enforcement code is changed | hostile Markdown, unsafe URL, escaped explicit label, attributes/entities left intact under search marking; the captured `q=walls` page retains all eight marks in order |
+| review | R10's real read projection, typed reviewer/fate/stage wording shared with Markdown; goals' meanings and finding closures, deferred/reopened state and run dates | captured populated R10 page (three findings over two runs, round 2 active, goal and waiting-approval detail); copied synthetic review history |
+| no GET writes | full before/after rows for articles, versions, links, aliases, critique reasons, ledger and sources; populated review also compares manager/run/goal/approval rows. HTTP memory cases compare the entire research state | both page replay cases and `ArticlePagesSuite`; source-page article backlinks rechecked after source rename |
+
+The new server resource `oracle/pages/pages.txt` is a byte-for-byte copy of the existing capture, SHA-256
+`673e4083811efe500eb8d14052697d523dd4aad33f3781eb821d35444ae00183`, asserted by the test. No capture is
+re-recorded, and no existing answer, checkpoint or capture is edited.
+
+The comparison projection changes only the shared shell and the five unstyled class hooks named in the R16
+proposal in `../migration.md` §6. The synthetic `article page` also contains the deliberately unknown goal stage
+`no-such-stage`: R10 refuses that word. Its article parts, complete history and valid goal are compared separately,
+and the unknown stage's refusal is tested; this is not claimed as whole-answer equality. The populated captured
+R10 page has no such invalid stage and compares whole under the shell/class projection.
+
+Ledger: only the missing fragment and `/articles` redirect move to `same`, because their complete bytes match.
+The other six R16 page entries remain `notYet` pending the owner's shell/class migration decision; no new
+`intended` status is invented. Their projected comparisons run and pass independently of those statuses.
+The resulting ledger is 115 `same`, 32 `intended`, 280 `notYet`.
+
+Restored-copy read equivalence and density latency are still unmeasured: the available port-55473 test databases
+contain no restored article corpus. The lane requested its backup or scratch-database location. The crafted
+captures and in-memory cases do not establish the real-volume budget. R16 is not closed on that evidence alone.
+
+Validation on 2026-12-12: the final root `Test/compile` passed with the Node dependencies installed.
+`research-model`, `-infra`, `-config`, `-wire`, `-wire-js`, `-surface`, `-verified` and
+`architecture` `testOnly *`: 55 suites, 348 tests passing, none ignored. The full `server/testOnly *`: 63 suites,
+665 tests total, 664 passing and the existing `RealConverterDbSuite` case ignored; zero failures. This includes
+all 450 `ResearchOracleReplaySuite` tests, seven `ArticleRenderSuite` tests and four `ArticlePagesSuite` tests.
+Infra ran with `Test / parallelExecution := false`; server used the R13 per-suite fork grouping above, sequentially.
+All database suites used port 55473 and scratch names ending `_test`. `scripts/enforcement/format-check.sh`,
+the import audit of all fourteen touched Scala files, and both staged/unstaged `git diff --check` passed.
+
+The first root compile printed `Error: Cannot find module 'jsdom'`: this fresh clone had no installed Node
+dependencies. The locked install with `npm ci --cache target/npm-cache` resolved it without changing either
+package manifest or lockfile. The default npm cache had refused a write with `EPERM`; its access was not widened.
+The implementation commit was created with `git commit -S` and contains a PGP signature. Independent
+`git verify-commit` could not read the local `trustdb.gpg` (`Operation not permitted`); the escalation request failed.
+
+Coherent commit grouping (implementation: `19fd34b4a`):
+
+- `Render server article pages through research services`: research-wire `Article.scala` and `Review.scala`;
+  server `Composition.scala`, `ServerPages.scala`, views `ArticleLinks.scala`, `ArticleNotice.scala`,
+  `ArticlePage.scala`, `ArticlePages.scala`, `ArticleReview.scala`, `ArticleRoutes.scala`; server test
+  `ResearchOracleReplaySuite.scala`; test views `ArticleRenderSuite.scala`, `ArticlePagesSuite.scala`, `PageCapture.scala`;
+  the copied `oracle/pages/pages.txt`, `oracle/research/ledger.tsv`, web-kernel `style.css`, and `rewrite/migration.md`.
+- `Record R16 article-page acceptance evidence`: this file.
