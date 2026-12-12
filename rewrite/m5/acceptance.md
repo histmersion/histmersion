@@ -601,3 +601,38 @@ route itself (R2) and the populated `/article` page (R16, `review-answers.jsonl`
 line R10. No restored-copy or density claim is made.
 
 Ledger: 44 `same`, 26 `intended`, 357 `notYet`.
+
+## R11: check a draft (implemented; two answers owed to the problem shape)
+
+Branch `m5-r11` (2026-12-12), stacked on `m5-r2`, both rebased onto `next` at `0beb593ec`.
+
+| item | implementation | proof |
+|---|---|---|
+| exactly edits or body | `Draft.of` (research-model): `Draft.Edits` or `Draft.Whole`, a blank body counting as none; neither `Draft.Problem.Undrafted`, both `Overdrafted` (400, master's sentence "give exactly one of edits, body") | `DraftSuite` |
+| edits on the stored body | `Draft.applied`: in order on the stored body (an old slug names its article), each anchor found exactly once, else with whitespace normalised over master's position map; `replace`/`insertBefore`/`insertAfter`/`delete` (master's joint rule for a cut); a missing anchor, an ambiguous one (its count), a replace without text, a missing anchor or insert text, and an edit whose text links to nothing (`Place.Refused`) are reported against that edit (`Draft.Result`, labelled `edit n (op "head")` with master's 48-character head) and skipped | `DraftSuite` (master's `ArticleEditsSuite` cases: each op, null/blank text, whitespace but not case, missing and ambiguous anchors with the third edit applied, sequential anchors, a refused text) |
+| a new whole draft, the kind | `DraftService.checked`: edits to an article not stored are `Article.Problem.Missing` (404); a whole draft needs none (before is empty); the answer's kind is the one asked (trimmed), else the stored one, else `concept` (no check depends on it, as in master) | `DraftSuite`, `DraftServiceContract` |
+| the checks | `Draft.checked`, master's `ReviewArticle.checkBody`: link problems (`[[x]]` neither a source by citekey, former citekey or unique short form nor an article or old slug, resolved once through `SourceService.linked` and `ArticleService.known`; escaped links), a hand-written Sources cited heading, a hand-written Not used section or `_Method` note when the article records a filter or is new, at most three uncited paragraphs (master's lint paragraphs: list lead-ins, fences, quotes, tables and `_notes_` apart; a citekey-shaped link cites), banned filler (master's 25 phrases), and the formatting errors (`FormattingService.issues`, R12's article rules) the draft brings that the stored body did not have, by rule, detail and excerpt; fatal: an empty body or a link problem the stored body did not have | `DraftSuite` (master's `ReviewArticleSuite` `checkBody` cases: a whole draft with a dangling link and a Sources cited heading, a clean draft, an old link problem not fatal, an emptied body, Not used and Method only with a filter); `DraftServiceContract` (old slug, missing, new draft, page resolution, a formatting error brought versus kept) |
+| read only, both twins | `DraftService` (`Implementation` and `InMemory` over `ArticleService`, the library's `SourceService` and `FormattingService`): no transaction writes, no version, timestamp or ledger | `DraftServiceContract` on `InMemoryDraftServiceSuite` (the shared `ResearchState` unchanged after every case) and `PostgresDraftServiceSuite` (5 cases each): slugs, the stored article and its history unchanged after a check where one edit applies and another fails |
+| wire and Markdown | `api.research.articles.Draft`: `Asked.Check` (`{edits, body, kind}`, an unknown key refused), `Checked` (master's `{body, edits[{anchor, index, op, problem, text}], fatal, kind, problems, slug, wordsAfter, wordsBefore}`), each problem `{group: draft, case, text}` with master's sentence (`Draft.Sentence`), master's Markdown (`Draft.Checked.markdown`) | `DraftMarkdownSuite` (every sentence, filler's "(+n more)", a formatting error's rule, message and excerpt, the three Markdown shapes) |
+| operation | `check_edits`: REST `POST /api/articles/{slug}/check`, MCP (the request as argument `body`), CLI `article check <slug> --body '{…}'`, `research.read`; `DraftControllers` the parse boundary; the formatting error's words through `FormattingControllers.Wording` (`server.views.ArticleFormatWording`) | server `ArticleChecksSuite` (in-memory composition: a partial success writes nothing, the two refusals, a missing article, a new draft, an unknown key, MCP Markdown, 403 for a reader); `McpSuite`, `McpContractSuite` (the tool added) |
+
+Oracle (`articles.txt` 5204–5386): `check walls: edits`, `a draft as an index`, `check a new article's draft` and `tool
+check_edits` are `same` (the generic replay compares the whole answers; the MCP call is master's with its `edits`, `body`
+and `kind` moved under the argument `body`); `refused: both`, `refused: neither` (400, master's sentence) and `check an
+unknown article's edits` (404, `Missing`) are `intended`. `check walls: an anchor not found` and `a whole draft` stay
+`notYet`: their problems are next's `{group, case, text}` where master wrote its `Problem` ADT's `{case, data, group,
+text}` (proposed migration.md §6 line R11). The "R11" replay test restores master's checkpoint before each of the nine
+steps, sends master's request, compares each answer whole with the problems' `case`, `data` and `group` left out (every
+sentence compared, both `notYet` answers included), and shows the research tables, review ledgers and tombstones
+unchanged after each step.
+
+Not done here: the CLI's file inputs (`--edits-file`, `--body-file`, a note's frontmatter dropped) are R15b's. M9's
+fixer validation (`checkFix`: majors decided, quoted rejections, the pairing repair and regressions) calls
+`DraftService.checked`; it is not built.
+
+Ledger: 83 `same`, 30 `intended`, 314 `notYet` (all slices on this branch).
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` and `architecture` `testOnly *`: 45 suites, 295 tests, 0 failed, 0 ignored. `server/testOnly *`: 59 suites,
+649 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing.
+`scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
