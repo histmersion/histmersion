@@ -1,7 +1,9 @@
-package com.histmersion.util.plugins
+package com.histmersion
+package util.plugins
 
-import com.histmersion.plugin.api.{Log, Plugin, SourceFetcher, UpstreamBudget}
-import com.histmersion.util.plugins.guard.{FetchMemo, Guarded, HostDownload, PluginLog}
+import plugin.api.{Log, Plugin, SourceFetcher, UpstreamBudget}
+import util.plugins.guard.{FetchMemo, Guarded, HostDownload, PluginLog}
+
 import scala.annotation.tailrec
 
 final class FetchChain(

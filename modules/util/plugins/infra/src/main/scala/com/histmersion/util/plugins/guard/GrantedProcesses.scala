@@ -1,9 +1,10 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Plugin, Processes}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.process.{Argument, Processes as Launcher, ProcessProblem, ProcessSession, Tool}
+import domain.kernel.problem.Problems
+import plugin.api.{Plugin, Processes}
+import util.plugins.Grants
+import util.process.{Argument, Processes as Launcher, ProcessProblem, ProcessSession, Tool}
 
 final class GrantedProcesses(grants: Grants, launcher: Launcher) extends Processes:
   def run(tool: Processes.Tool, arguments: Vector[Processes.Argument]): Either[Plugin.Failure, Processes.Ran] =

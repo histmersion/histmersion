@@ -225,7 +225,7 @@ object Architecture {
     )
     val infra = Option.when(area.has(Infra)) {
       val mechanisms = area.sees.filter(infraMechanisms.contains).map(this.area).filter(_.has(Infra)).map(id(_, Infra))
-      part(
+      val implementation = part(
         Infra,
         Seq(area.modelRoot),
         Seq(model.id, "boundary-db", "boundary-json", "boundary-faults") ++
@@ -239,6 +239,7 @@ object Architecture {
         infraAllowed ++ area.infraLibraries,
         Seq(s"${area.modelRoot}.stored")
       )
+      if area.name == "util.plugins" then implementation.copy(directory = s"$base/persistence") else implementation
     }
     val wire = Option.when(area.has(Wire)) {
       part(
@@ -600,7 +601,7 @@ object Architecture {
       ),
       infraLibraries.filterNot(_ == L.magnum),
       infraAllowed.filterNot(library => Seq(L.magnum, L.postgres, L.hikari).contains(library)),
-      directory = Some("modules/util/plugins/host")
+      directory = Some("modules/util/plugins/infra")
     ).copy(area = "util.plugins")
   )
 

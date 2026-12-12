@@ -1,7 +1,9 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.kernel.Newtype
-import com.histmersion.plugin.api.{Log, Plugin}
+import kernel.Newtype
+import plugin.api.{Log, Plugin}
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final class PluginLog(plugin: Plugin.Info.Id, sink: PluginLog.Sink) extends Log:

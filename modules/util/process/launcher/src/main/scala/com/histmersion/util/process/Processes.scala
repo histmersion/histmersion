@@ -1,11 +1,14 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.storage.{Content, Directory, Root}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.kernel.Newtype
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.runtime.Scope
+import util.storage.{Content, Directory, Root}
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.jdk.OptionConverters.*
 
 sealed trait Processes extends Io:

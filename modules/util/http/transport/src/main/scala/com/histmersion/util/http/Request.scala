@@ -1,6 +1,7 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.util.storage.Content
+import util.storage.Content
 
 final case class Request(
     method: Method,

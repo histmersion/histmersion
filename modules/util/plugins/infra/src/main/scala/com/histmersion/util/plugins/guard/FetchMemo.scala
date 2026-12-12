@@ -1,7 +1,9 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.plugin.api.{Http, Plugin, SourceFetcher}
-import com.histmersion.util.runtime.Serial
+import plugin.api.{Http, Plugin, SourceFetcher}
+import util.runtime.Serial
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class FetchMemo extends SourceFetcher.Memo:

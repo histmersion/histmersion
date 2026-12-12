@@ -1,9 +1,11 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.plugin.api.{Files, Plugin, Settings}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Content, Files as Storage, Key, Location, Root, StorageProblem}
+import domain.kernel.problem.Problems
+import plugin.api.{Files, Plugin, Settings}
+import util.plugins.Grants
+import util.storage.{Content, Files as Storage, Key, Location, Root, StorageProblem}
+
 import java.util.UUID
 
 final class GrantedFiles(grants: Grants, settings: Settings) extends Files:

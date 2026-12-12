@@ -1,16 +1,21 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.Content
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import kernel.boundary.faults.Faults
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.storage.Content
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
+import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
 import scala.jdk.CollectionConverters.*
 
 sealed trait Service extends Io:
@@ -60,14 +65,14 @@ object Service:
 
   private def drain(process: Process, output: Content => Unit, chunk: Run.Output, stopping: AtomicBoolean): Unit =
     val input = process.getInputStream
-    val buffer = new Array[Byte](chunk.bytes)
+    val buffer = ByteBuffer.allocate(chunk.bytes).array()
     def read(): Int =
       try input.read(buffer)
       catch case _: IOException if stopping.get() => -1
     try
       var count = read()
       while count >= 0 do
-        if count > 0 then output(Content.of(IArray.unsafeFromArray(buffer.take(count))))
+        if count > 0 then output(Content.from(buffer.iterator.take(count)))
         count = read()
     finally input.close()
 

@@ -39,13 +39,13 @@ site exception: it defines whose code the rules judge. The typed rules covered a
 
 ## 2. The mechanisms
 
-The database-free plugin host split is staged for strict integrity. The first step declares empty
-`util-http-transport`, `util-process-launcher` and `util-plugins-host` parts, and dependencies from the existing
-infra parts to them. All implementation sources stay in their existing infra parts. The new parts receive
-capture and separation checking without a deferral; `Architecture.databaseFree` remains unchanged.
-Once these declarations land, the base build can compile sources moved into the transport and launcher parts.
-The host initially uses `modules/util/plugins/host`; assigning it the existing plugin infra source root is a
-later step, preserving the real generation bracket's path for `GenerationSuite`.
+The database-free plugin host is `util-plugins-host`, using `util-http-transport` and `util-process-launcher`.
+The existing infra parts depend on these implementations. `PluginHostStructureSuite` pins the split and refuses
+database implementation reachability from the host. All three new parts receive the generated
+capture and separation policy without a deferral; `Architecture.databaseFree` remains unchanged.
+The host retains the existing plugin source directory so the generation canary continues compiling the real
+generation bracket at its stable path. The generated `util-plugins-infra` wrapper is based in
+`modules/util/plugins/persistence`; policy follows the part identity rather than its directory name.
 
 | id | mechanism | runs in | what it can see |
 |---|---|---|---|

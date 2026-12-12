@@ -120,11 +120,15 @@ object Http:
       val versioned = request.protocol match
         case Client.Protocol.Automatic => prepared
         case Client.Protocol.Http1     => prepared.httpVersion(HttpVersion.HTTP_1_1)
-      val answer = request.body.fold(versioned)(content => versioned.body(Array.from(content.toBytes))).send(backend)
+      val answer = request.body
+        .fold(versioned) { content =>
+          versioned.body(Pinned.buffered(content.toBytes.iterator).toByteArray)
+        }
+        .send(backend)
       Response(
         Status.of(answer.code.code),
         answer.headers.map(header => Header(Header.Name.of(header.name), Header.Value.of(header.value))).toVector,
-        Content.of(IArray.unsafeFromArray(answer.body))
+        Content.from(answer.body.iterator)
       )
 
     private def wire(method: Method): WireMethod = method match

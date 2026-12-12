@@ -1,8 +1,10 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.plugin.api.{Http, Plugin}
-import com.histmersion.util.http.{Header, Http as Outbound, Method, Request, Response, Status, Url}
-import com.histmersion.util.plugins.{Grants, Keyring}
+import plugin.api.{Http, Plugin}
+import util.http.{Header, Http as Outbound, Method, Request, Response, Status, Url}
+import util.plugins.{Grants, Keyring}
+
 import scala.annotation.tailrec
 
 final class GrantedHttp(grants: Grants, keyring: Keyring, outbound: Outbound) extends Http:

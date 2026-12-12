@@ -31,14 +31,17 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
         try
           Using.resource(Socket()) { plain =>
             plain.connect(
-              InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
+              InetSocketAddress(
+                InetAddress.getByAddress(target.host, Pinned.buffered(at.octets.iterator).toByteArray),
+                target.port
+              ),
               Pinned.millis(client.connectTimeout)
             )
             plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
             def receive(socket: Socket): Either[Problems, Unit] =
               val output = socket.getOutputStream
-              output.write(head)
-              request.body.foreach(content => output.write(Array.from(content.toBytes)))
+              output.write(head.getBytes(StandardCharsets.UTF_8))
+              request.body.foreach(content => output.write(Pinned.buffered(content.toBytes.iterator).toByteArray))
               output.flush()
               Pinned.streamAnswer(
                 BufferedInputStream(socket.getInputStream),
@@ -60,7 +63,10 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
         try
           Using.resource(Socket()) { plain =>
             plain.connect(
-              InetSocketAddress(InetAddress.getByAddress(target.host, at.octets), target.port),
+              InetSocketAddress(
+                InetAddress.getByAddress(target.host, Pinned.buffered(at.octets.iterator).toByteArray),
+                target.port
+              ),
               Pinned.millis(client.connectTimeout)
             )
             plain.setSoTimeout(Pinned.millis(request.timeout.getOrElse(client.readTimeout)))
@@ -86,6 +92,11 @@ final private[http] class Pinned(client: Client, tls: SSLSocketFactory):
         throw SSLException("the TLS socket factory answered a plain socket")
 
 object Pinned:
+  private[http] def buffered(source: IterableOnce[Byte]^): ByteArrayOutputStream =
+    val output = ByteArrayOutputStream()
+    source.iterator.foreach(byte => output.write(byte.toInt))
+    output
+
   private enum Framing derives CanEqual:
     case Sized, Chunked, Closed
 
@@ -97,7 +108,9 @@ object Pinned:
       consumer: Response.Consumer^
   ): Either[Problems, Unit] =
     val oversized = NonEmptyVector.one(HttpProblem.Oversized(request.url))
-    finalHead(input, streaming.headBytes.count).toRight(oversized).flatMap { (status, headers) =>
+    finalHead(input, streaming.headBytes.count).toRight(oversized).flatMap { head =>
+      val status: Status = head._1
+      val headers: Vector[Header] = head._2
       val bodiless = request.method == Method.Head || status == Status(204) || status == Status(304) ||
         status.family == Status.Family.Informational
       val codings = field(headers, "Transfer-Encoding").flatMap(_.split(',')).map(_.trim.toLowerCase(Locale.ROOT))
@@ -152,7 +165,7 @@ object Pinned:
                   if framing != Framing.Closed then
                     val _ = remaining.addAndGet(-bytes.length.toLong)
                   if bytes.isEmpty then ended.set(true)
-                  Right(Option.when(bytes.nonEmpty)(Content.of(IArray.unsafeFromArray(bytes))))
+                  Right(Option.when(bytes.nonEmpty)(Content.from(bytes.iterator)))
         consumer.consume(Response(status, headers, Content.utf8("")), chunks)
     }
 
@@ -189,7 +202,7 @@ object Pinned:
       Header.Name("Connection")
     )
 
-  private def head(request: Request, target: Target, client: Client): Option[Array[Byte]] =
+  private def head(request: Request, target: Target, client: Client): Option[String] =
     val own = request.headers.map(_.name) ++ request.hidden.map(_.name)
     val fields =
       Vector(
@@ -207,7 +220,7 @@ object Pinned:
     val broken = fields.exists((name, value) => !token(name) || value.exists(lineBreak))
     Option.unless(clashing || broken)(
       (s"${verb(request.method)} ${target.path} HTTP/1.1\r\n" +
-        fields.map((name, value) => s"$name: $value\r\n").mkString + "\r\n").getBytes(StandardCharsets.UTF_8)
+        fields.map((name, value) => s"$name: $value\r\n").mkString + "\r\n")
     )
 
   private def token(name: String): Boolean =
@@ -227,18 +240,18 @@ object Pinned:
 
   private def millis(seconds: Client.Seconds): Int = (BigInt(seconds.count) * 1000L).min(BigInt(Int.MaxValue)).toInt
 
-  private def exchanged(socket: Socket, head: Array[Byte], request: Request, room: Long): Option[Response] =
+  private def exchanged(socket: Socket, head: String, request: Request, room: Long): Option[Response] =
     val output = socket.getOutputStream
-    output.write(head)
-    request.body.foreach(content => output.write(Array.from(content.toBytes)))
+    output.write(head.getBytes(StandardCharsets.UTF_8))
+    request.body.foreach(content => output.write(buffered(content.toBytes.iterator).toByteArray))
     output.flush()
     answer(BufferedInputStream(socket.getInputStream), request.method, room)
 
   private[http] def answer(input: InputStream, method: Method, room: Long): Option[Response] =
-    finalHead(input, room).flatMap((status, headers) =>
-      body(input, method, status, headers, room).map(bytes =>
-        Response(status, headers, Content.of(IArray.unsafeFromArray(bytes)))
-      )
+    finalHead(input, room).flatMap(head =>
+      val status: Status = head._1
+      val headers: Vector[Header] = head._2
+      body(input, method, status, headers, room).map(bytes => Response(status, headers, Content.from(bytes.iterator)))
     )
 
   @tailrec private def finalHead(input: InputStream, room: Long): Option[(Status, Vector[Header])] =

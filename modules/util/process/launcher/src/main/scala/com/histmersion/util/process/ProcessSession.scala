@@ -1,13 +1,16 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.Content
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import kernel.boundary.faults.Faults
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.storage.Content
+
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.jdk.CollectionConverters.*
 
 sealed trait ProcessSession extends Io:
@@ -52,16 +55,16 @@ object ProcessSession:
       val finished = process.waitFor(limits.time.period.toNanos, TimeUnit.NANOSECONDS)
       if !finished then stop(process, limits.grace)
       val output = reading.join()
-      if limits.output.exceededBy(output.length) then
+      if limits.output.exceededBy(output.toBytes.length) then
         Left(NonEmptyVector.one(ProcessProblem.OutputTooLarge(tool, limits.output)))
       else if !finished then Left(NonEmptyVector.one(ProcessProblem.TimedOut(tool, limits.time)))
-      else Right(Ran(ExitCode.of(process.exitValue()), Content.of(IArray.unsafeFromArray(output))))
+      else Right(Ran(ExitCode.of(process.exitValue()), output))
     }
 
-  private def read(process: Process, limits: Run.Limits): Array[Byte] =
+  private def read(process: Process, limits: Run.Limits): Content =
     val output = process.getInputStream.readNBytes(limits.output.bytes + 1)
     if limits.output.exceededBy(output.length) then stop(process, limits.grace)
-    output
+    Content.from(output.iterator)
 
   private def stop(process: Process, grace: Run.Grace): Unit =
     process.destroy()
