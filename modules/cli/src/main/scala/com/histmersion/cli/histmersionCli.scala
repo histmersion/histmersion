@@ -62,7 +62,14 @@ package cli {
                     CollectionServer.live(transport, reached)(server =>
                       CollectionCommands(providers, server).run(chosen)
                     )
-              else Shell(transport, ready.reach, CatalogueRendering.every, ProjectionFiles()).run(chosen)
+              else
+                Shell(
+                  transport,
+                  ready.reach,
+                  CatalogueRendering.every,
+                  ProjectionFiles(),
+                  JobFollowing.every(ready.following, JobFollowing.Pause.waiting)
+                ).run(chosen)
             )
     if exit != Exit.Done then System.exit(exit.code)
 }

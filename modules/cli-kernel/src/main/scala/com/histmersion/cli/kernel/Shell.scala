@@ -17,7 +17,8 @@ final class Shell(
     transport: Transport,
     reach: Shell.Reach,
     rendering: Shell.Rendering,
-    files: FileAccess = FileAccess.unavailable
+    files: FileAccess = FileAccess.unavailable,
+    following: Shell.Following = Shell.Following.none
 ):
   def run(arguments: Vector[String])(using console: Console): Exit =
     run(Shell.Options.of(arguments))
@@ -111,12 +112,25 @@ final class Shell(
       sent(invocation) match
         case Left(unreachable)                                                  => Shell.unreachable(unreachable)
         case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
-          val rendered =
-            if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then None
-            else rendering.markdown(invocation, answer.status, answer.body)
-          console.line(rendered.fold(answer.body)(_.spelled))
-          Exit.Done
+          val json =
+            if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then Shell.Asked.Yes
+            else Shell.Asked.No
+          val followed =
+            if options.noWait == Shell.Asked.Yes then None
+            else following.followed(invocation, answer.body, asking, json)
+          followed.getOrElse {
+            val rendered =
+              if json == Shell.Asked.Yes then None
+              else rendering.markdown(invocation, answer.status, answer.body)
+            console.line(rendered.fold(answer.body)(_.spelled))
+            Exit.Done
+          }
         case Right(answer) => failed(answer, invocation.output)
+
+    private val asking: Shell.Asking = path =>
+      transport.send(
+        Transport.Request(method = Command.Method.Get, url = server.addPath(path), body = None, key = key)
+      )
 
     private def failed(answer: Transport.Answer, output: Invocation.Output = Invocation.Output.Plain): Exit =
       Shell.decoded[Error](answer.body) match
@@ -140,9 +154,29 @@ object Shell:
   object Rendering:
     def raw: Rendering = (_, _, _) => None
 
-  final case class Options(server: Option[String], json: Asked, help: Asked, selfCheck: Asked, rest: Vector[String])
+  trait Asking:
+    def get(path: Vector[String]): Either[Transport.Unreachable, Transport.Answer]
+
+  trait Following:
+    def followed(invocation: Invocation, body: String, asking: Asking, json: Asked)(using Console): Option[Exit]
+
+  object Following:
+    def none: Following = new Following:
+      def followed(invocation: Invocation, body: String, asking: Asking, json: Asked)(using Console): Option[Exit] =
+        None
+
+  final case class Options(
+      server: Option[String],
+      json: Asked,
+      help: Asked,
+      selfCheck: Asked,
+      noWait: Asked,
+      rest: Vector[String]
+  )
 
   object Options:
+    private val noWaiting = "--no-wait"
+
     def of(arguments: Vector[String]): Options =
       of(arguments.toList, None, json = Asked.No, help = Asked.No, selfCheck = Asked.No)
 
@@ -157,7 +191,15 @@ object Shell:
       case "--json" :: tail          => of(tail, server, json = Asked.Yes, help = help, selfCheck = selfCheck)
       case "--help" :: tail          => of(tail, server, json = json, help = Asked.Yes, selfCheck = selfCheck)
       case "--self-check" :: tail    => of(tail, server, json = json, help = help, selfCheck = Asked.Yes)
-      case rest => Options(server = server, json = json, help = help, selfCheck = selfCheck, rest = rest.toVector)
+      case rest                      =>
+        Options(
+          server = server,
+          json = json,
+          help = help,
+          selfCheck = selfCheck,
+          noWait = if rest.contains(noWaiting) then Asked.Yes else Asked.No,
+          rest = rest.toVector.filterNot(_ == noWaiting)
+        )
 
   def usage(command: Command): String =
     val captures =

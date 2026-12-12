@@ -27,15 +27,19 @@ package cli {
           .of(reference, Layers.UserFile.of(path = None, written = written, included = included), environment)
           .left
           .map(UserSettings.Unready.Unsettled(_))
-        cli <- CliConfig
-          .settings(layers.resolved)
+        read <- CliConfig
+          .read(layers.resolved)
           .left
           .map(refused => UserSettings.Unready.Undecoded(refused.getMessage))
-        key <- UserSettings.chosen(environment.get("HISTMERSION_TOKEN"), UserSettings.token(cli.tokenFile))
-      yield UserSettings.Ready(Shell.Reach(server = Some(cli.serverUrl.spelled), key = key), layers)
+        key <- UserSettings.chosen(environment.get("HISTMERSION_TOKEN"), UserSettings.token(read.cli.tokenFile))
+      yield UserSettings.Ready(
+        reach = Shell.Reach(server = Some(read.cli.serverUrl.spelled), key = key),
+        layers = layers,
+        following = read.following
+      )
 
   object UserSettings:
-    final case class Ready(reach: Shell.Reach, layers: Layers)
+    final case class Ready(reach: Shell.Reach, layers: Layers, following: Cli.Following)
 
     enum Unready derives CanEqual:
       case Unread(problems: Problems)
