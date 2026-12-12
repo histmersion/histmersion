@@ -8,13 +8,18 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import util.database.Schema
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+
 import com.augustnagro.magnum.{sql, Frag}
 
 final class PostgresAttestationRepository extends AttestationService.Repository:
   private val cols =
     sql"a.id, a.citekey, a.target_type, a.target_id, a.quote, a.prefix, a.suffix, a.char_start, a.char_end, a.chunk_ord, a.page, a.canvas, a.xywh, a.cts_urn, a.note"
+
+  private val returningCols =
+    sql"id, citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end, chunk_ord, page, canvas, xywh, cts_urn, note"
 
   private def where(
       citekey: Option[Event.Citekey],
@@ -22,7 +27,7 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
       targetId: Option[Attestation.TargetId]
   ): Frag =
     val ck = citekey.map(Event.Citekey.rawOf(_).trim).filter(_.nonEmpty)
-    val tt = targetType.map(Attestation.TargetType.wireOf)
+    val tt = targetType.map(_.wire)
     val ti = targetId.map(Attestation.TargetId.rawOf(_).trim).filter(_.nonEmpty)
     sql"""($ck::text IS NULL OR a.citekey = $ck)
         AND ($tt::text IS NULL OR a.target_type = $tt)
@@ -48,8 +53,8 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
           .query[AttestationRow.Tuple]
           .rows
           .map(_.map(AttestationRow.fromTuple))
+      rows <- AttestationRow.decoded(found)
     yield
-      val rows = found.flatMap(_.attestation)
       val next = Option.when(from.toLong + size < total)(from + size)
       Attestation.Page(
         total = Attestation.Page.Total.counted(total),
@@ -62,7 +67,8 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
     sql"SELECT $cols FROM attestations a WHERE a.id = $id"
       .query[AttestationRow.Tuple]
       .rows
-      .map(_.map(AttestationRow.fromTuple).headOption.flatMap(_.attestation))
+      .map(_.map(AttestationRow.fromTuple))
+      .flatMap(AttestationRow.decoded(_).map(_.headOption))
 
   def create(att: Attestation)(using WriteTx, Creator): Either[Problems, Attestation] =
     val creator = summon[Creator]
@@ -70,17 +76,20 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
       id <-
         sql"""INSERT INTO attestations (citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end,
                 chunk_ord, page, canvas, xywh, cts_urn, note, creator)
-              VALUES (${att.citekey}, ${Attestation.TargetType.wireOf(att.targetType)}::text, ${att.targetId},
+              VALUES (${att.citekey}, ${att.targetType.wire}, ${att.targetId},
                 ${att.quote}, ${att.prefix}, ${att.suffix}, ${att.charStart}, ${att.charEnd}, ${att.chunkOrd},
                 ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.written(
             creator
           )}::jsonb)
-              RETURNING id"""
-          .query[Attestation.Id]
+              RETURNING $returningCols"""
+          .query[AttestationRow.Tuple]
           .rows
-          .map(_.headOption)
-      found <- get(id.getOrElse(att.id))
-    yield found.getOrElse(att.copy(id = id.getOrElse(att.id)))
+          .map(_.map(AttestationRow.fromTuple))
+      created <- AttestationRow.decoded(id).flatMap {
+        case Vector(found) => Right(found)
+        case _             => Left(AttestationRow.unreadable(Schema.Column("id")))
+      }
+    yield created
 
   def update(id: Attestation.Id, edit: Attestation.Patch)(using WriteTx): Either[Problems, Boolean] =
     val statements = List.newBuilder[Frag]

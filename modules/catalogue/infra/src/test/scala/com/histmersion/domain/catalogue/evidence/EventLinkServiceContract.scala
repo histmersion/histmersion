@@ -355,6 +355,72 @@ abstract class EventLinkServiceContract extends FunSuite:
       assertEquals(stored.map(_.eventId), Some(EvidenceSamples.zzWar.id))
     }
 
+  test("stored candidates come back in one total order: confirmed first, then score, then citekey"):
+    withSeeded { links =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      val id = EvidenceSamples.zzWar.id
+      val hill = Event.Citekey.lifted("zzhill1990_battle")
+      val volc = Event.Citekey.lifted("zzvolc2004_ash")
+      val _ = links
+        .save(
+          id,
+          Vector(
+            candidate(id, hill, 0.5, Event.Candidate.Status.Proposed),
+            candidate(id, volc, 0.5, Event.Candidate.Status.Proposed)
+          )
+        )
+        .getOrElse(fail("save"))
+      assertEquals(
+        links
+          .candidates(id, EventLinkService.Rejected.Listed)
+          .getOrElse(fail("listed"))
+          .map(c => (Event.Citekey.rawOf(c.citekey), c.status)),
+        Vector(
+          ("zzhill1990_battle", Event.Candidate.Status.Proposed),
+          ("zzvolc2004_ash", Event.Candidate.Status.Proposed)
+        ),
+        "equal scores tie-break on the citekey"
+      )
+      assertEquals(
+        links.setStatus(id, volc, Event.Candidate.Status.Confirmed).getOrElse(false),
+        true
+      )
+      assertEquals(
+        links
+          .candidates(id, EventLinkService.Rejected.Listed)
+          .getOrElse(fail("listed confirmed"))
+          .map(c => (Event.Citekey.rawOf(c.citekey), c.status)),
+        Vector(
+          ("zzvolc2004_ash", Event.Candidate.Status.Confirmed),
+          ("zzhill1990_battle", Event.Candidate.Status.Proposed)
+        ),
+        "a confirmed candidate leads despite the equal score"
+      )
+      assertEquals(
+        links.setStatus(id, hill, Event.Candidate.Status.Rejected).getOrElse(false),
+        true
+      )
+      val _ =
+        links.save(id, Vector(candidate(id, hill, 0.9, Event.Candidate.Status.Proposed))).getOrElse(fail("resave"))
+      assertEquals(
+        links
+          .candidates(id, EventLinkService.Rejected.Listed)
+          .getOrElse(fail("listed resave"))
+          .map(c => (Event.Citekey.rawOf(c.citekey), c.status, Event.Candidate.Score.rawOf(c.score))),
+        Vector(
+          ("zzvolc2004_ash", Event.Candidate.Status.Confirmed, 0.5),
+          ("zzhill1990_battle", Event.Candidate.Status.Rejected, 0.9)
+        ),
+        "confirmed still leads over a higher-scored rejected row, which keeps its status on resave"
+      )
+      assertEquals(
+        links.links(id).getOrElse(fail("links")).candidates.map(c => Event.Citekey.rawOf(c.citekey)),
+        Vector("zzvolc2004_ash")
+      )
+    }
+
   test("links reads the link settings live on every compute"):
     withLiveSettings { (links, settings) =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)

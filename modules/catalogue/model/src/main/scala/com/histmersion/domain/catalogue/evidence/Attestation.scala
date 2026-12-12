@@ -95,8 +95,12 @@ object Attestation:
     private[catalogue] def lifted(raw: String): Note = carry(raw)
     private[catalogue] def rawOf(value: Note): String = unwrap(value)
 
-  enum TargetType derives CanEqual:
-    case Finding, Event, EventDating, Place, Edge
+  enum TargetType(val wire: TargetType.Raw) derives CanEqual:
+    case Finding extends TargetType(TargetType.Raw.lifted("finding"))
+    case Event extends TargetType(TargetType.Raw.lifted("event"))
+    case EventDating extends TargetType(TargetType.Raw.lifted("event_dating"))
+    case Place extends TargetType(TargetType.Raw.lifted("place"))
+    case Edge extends TargetType(TargetType.Raw.lifted("edge"))
 
   object TargetType:
     type Raw = Raw.T

@@ -3,11 +3,14 @@ package domain.catalogue.evidence.stored
 
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.Event
+import domain.kernel.problem.Problems
+import util.database.{DatabaseProblem, Schema}
+import util.nonempty.NonEmptyVector
 
 final case class AttestationRow(
     id: Attestation.Id,
     citekey: Event.Citekey,
-    targetType: String,
+    targetType: Attestation.TargetType.Raw,
     targetId: String,
     quote: Option[String],
     prefix: Option[String],
@@ -21,8 +24,10 @@ final case class AttestationRow(
     ctsUrn: Option[String],
     note: Option[String]
 ):
-  def attestation: Option[Attestation] =
-    for parsed <- Attestation.TargetType.parse(Attestation.TargetType.Raw.lifted(targetType))
+  def attestation: Either[Problems, Attestation] =
+    for parsed <- Attestation.TargetType
+        .parse(targetType)
+        .toRight(AttestationRow.unreadable(Schema.Column("target_type")))
     yield Attestation(
       id = id,
       citekey = citekey,
@@ -43,7 +48,7 @@ final case class AttestationRow(
 
 object AttestationRow:
   type Tuple = (
-      (Attestation.Id, Event.Citekey, String, String),
+      (Attestation.Id, Event.Citekey, Attestation.TargetType.Raw, String),
       (Option[String], Option[String], Option[String], Option[Int]),
       (Option[Int], Option[Int], Option[String], Option[String]),
       (Option[String], Option[String], Option[String])
@@ -67,3 +72,10 @@ object AttestationRow:
       ctsUrn = tuple._4._2,
       note = tuple._4._3
     )
+
+  def unreadable(column: Schema.Column): Problems =
+    NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("attestations"), column = column))
+
+  def decoded(rows: Vector[AttestationRow]): Either[Problems, Vector[Attestation]] =
+    val read = rows.map(_.attestation)
+    NonEmptyVector.from(read.flatMap(_.left.toOption.toVector.flatMap(_.toVector))).toLeft(read.flatMap(_.toOption))

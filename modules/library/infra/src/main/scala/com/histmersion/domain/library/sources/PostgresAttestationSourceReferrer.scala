@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.sources
 
+import domain.catalogue.evidence.Attestation
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
@@ -22,20 +23,22 @@ final class PostgresAttestationSourceReferrer extends Source.Referrer:
     val cut = prefix.length
     val findings =
       sql"""UPDATE attestations SET target_id = ${rename.to}::text || substr(target_id, $cut)
-            WHERE target_type = 'finding' AND left(target_id, $cut) = $prefix""".update.written
+            WHERE target_type = ${Attestation.TargetType.Finding.wire} AND left(target_id, $cut) = $prefix""".update.written
     for rows <-
-        sql"""SELECT id, target_id FROM attestations
-              WHERE target_type IN ('edge', 'event_dating') AND strpos(target_id, ${rename.from}::text) > 0"""
-          .query[(Long, String)]
+        sql"""SELECT id, target_type, target_id FROM attestations
+              WHERE target_type IN (${Attestation.TargetType.Edge.wire}, ${Attestation.TargetType.EventDating.wire})
+                AND strpos(target_id, ${rename.from}::text) > 0
+              ORDER BY id"""
+          .query[(Long, Attestation.TargetType.Raw, String)]
           .rows
     yield
       val embedding = rows
-        .map { case (id, target) =>
+        .map { case (id, targetType, target) =>
           val next = PostgresAttestationSourceReferrer.replaceToken(text = target, from = from, to = to)
-          (id, next, target)
+          (id, targetType, next, target)
         }
         .collect {
-          case (id, next, was) if next != was =>
+          case (id, _, next, was) if next != was =>
             sql"UPDATE attestations SET target_id = $next WHERE id = $id".update.written
         }
         .sum
@@ -77,22 +80,27 @@ final class PostgresAttestationSourceReferrer extends Source.Referrer:
   ): Either[Problems, Vector[Long]] =
     val ck = source.citekey
     sql"""SELECT id, target_type, target_id FROM attestations
-          WHERE citekey <> $ck AND target_type IN ('finding', 'edge', 'event_dating')
-            AND strpos(target_id, $ck::text) > 0"""
-      .query[(Long, String, String)]
+          WHERE citekey <> $ck AND target_type IN (${Attestation.TargetType.Finding.wire}, ${Attestation.TargetType.Edge.wire}, ${Attestation.TargetType.EventDating.wire})
+            AND strpos(target_id, $ck::text) > 0
+          ORDER BY id"""
+      .query[(Long, Attestation.TargetType.Raw, String)]
       .rows
       .map(_.collect { case (id, targetType, targetId) =>
-        if PostgresAttestationSourceReferrer.goes(targetType, targetId, Citekey.rawOf(ck)) then Some(id) else None
+        for
+          known <- Attestation.TargetType.parse(targetType)
+          if PostgresAttestationSourceReferrer.goes(known, targetId, Citekey.rawOf(ck))
+        yield id
       }.flatten)
 
 object PostgresAttestationSourceReferrer:
-  private def replaceToken(text: String, from: String, to: String): String =
+  private[sources] def replaceToken(text: String, from: String, to: String): String =
     val token = s"(?<![a-z0-9_.-])${Pattern.quote(from)}(?![a-z0-9_.-])".r
     token.replaceAllIn(text, Matcher.quoteReplacement(to))
 
-  private def goes(targetType: String, targetId: String, citekey: String): Boolean =
+  private[sources] def goes(targetType: Attestation.TargetType, targetId: String, citekey: String): Boolean =
     targetType match
-      case "finding"      => targetId.startsWith(citekey + "#")
-      case "edge"         => targetId.split('|').headOption.contains(citekey)
-      case "event_dating" => replaceToken(text = targetId, from = citekey, to = "\u0000") != targetId
-      case _              => false
+      case Attestation.TargetType.Finding     => targetId.startsWith(citekey + "#")
+      case Attestation.TargetType.Edge        => targetId.split('|').headOption.contains(citekey)
+      case Attestation.TargetType.EventDating =>
+        replaceToken(text = targetId, from = citekey, to = "\u0000") != targetId
+      case Attestation.TargetType.Event | Attestation.TargetType.Place => false

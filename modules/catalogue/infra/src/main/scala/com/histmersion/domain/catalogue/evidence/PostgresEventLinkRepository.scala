@@ -8,24 +8,25 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 
 final class PostgresEventLinkRepository(
     events: PostgresEventRepository
 ) extends EventLinkService.Repository:
-  private def statusOf(raw: String): Option[Event.Candidate.Status] = raw match
-    case "proposed"  => Some(Event.Candidate.Status.Proposed)
-    case "confirmed" => Some(Event.Candidate.Status.Confirmed)
-    case "rejected"  => Some(Event.Candidate.Status.Rejected)
-    case _           => None
+  private def unreadable(column: Schema.Column): Problems =
+    NonEmptyVector.one(
+      DatabaseProblem.Unreadable(table = Schema.Table("event_link_candidates"), column = column)
+    )
 
-  private def statusWire(status: Event.Candidate.Status): String = status match
-    case Event.Candidate.Status.Proposed  => "proposed"
-    case Event.Candidate.Status.Confirmed => "confirmed"
-    case Event.Candidate.Status.Rejected  => "rejected"
+  private def traversed[A, B](items: Vector[A])(each: A => Either[Problems, B]): Either[Problems, Vector[B]] =
+    val read = items.map(each)
+    NonEmptyVector.from(read.flatMap(_.left.toOption.toVector.flatMap(_.toVector))).toLeft(read.flatMap(_.toOption))
 
   def candidates(id: Event.Id, rejected: EventLinkService.Rejected)(using
       ReadTx
@@ -35,54 +36,59 @@ final class PostgresEventLinkRepository(
       rows <-
         sql"""SELECT c.event_id, c.citekey, c.score, c.status, s.title
               FROM event_link_candidates c JOIN sources s ON s.citekey = c.citekey
-              WHERE c.event_id = $id AND ($listed OR c.status <> 'rejected')
-              ORDER BY c.status = 'confirmed' DESC, c.score DESC, c.citekey"""
-          .query[((Event.Id, Event.Citekey, Double, String), Option[String])]
+              WHERE c.event_id = $id AND ($listed OR c.status <> ${Event.Candidate.Status.Rejected.wire})
+              ORDER BY c.status = ${Event.Candidate.Status.Confirmed.wire} DESC, c.score DESC, c.citekey COLLATE "C""""
+          .query[((Event.Id, Event.Citekey, Double, Event.Candidate.Status.Wire), Option[String])]
           .rows
       findings <-
-        sql"SELECT c.citekey, f FROM event_link_candidates c, unnest(c.findings) f WHERE c.event_id = $id"
-          .query[(Event.Citekey, String)]
+        sql"""SELECT c.citekey, f.word, f.ord FROM event_link_candidates c,
+              unnest(c.findings) WITH ORDINALITY AS f(word, ord)
+              WHERE c.event_id = $id
+              ORDER BY c.citekey COLLATE "C", f.ord"""
+          .query[(Event.Citekey, String, Long)]
           .rows
       passages <-
-        sql"""SELECT c.citekey, p->>'name', p->>'quote', (p->>'start')::bigint, (p->>'end')::bigint, p->>'context'
-              FROM event_link_candidates c, jsonb_array_elements(c.passages) p
-              WHERE c.event_id = $id"""
-          .query[((Event.Citekey, String, String), (Long, Long, String))]
-          .rows
-      reasons <-
-        sql"SELECT c.citekey, r FROM event_link_candidates c, unnest(c.reasons) r WHERE c.event_id = $id"
+        sql"""SELECT c.citekey, c.passages::text FROM event_link_candidates c
+              WHERE c.event_id = $id
+              ORDER BY c.citekey COLLATE "C""""
           .query[(Event.Citekey, String)]
           .rows
-    yield
-      val findingsBy = findings.groupMap(_._1)(_._2)
-      val passagesBy = passages.groupMap(_._1._1) { case ((_, name, quote), (start, end, context)) =>
-        Event.Candidate.Passage(
-          name = Event.Candidate.Passage.Name.lifted(name),
-          quote = Event.Candidate.Passage.Quote.lifted(quote),
-          start = Event.Candidate.Passage.Start.lifted(start),
-          end = Event.Candidate.Passage.End.lifted(end),
-          context = Event.Candidate.Passage.Context.lifted(context)
-        )
+      reasons <-
+        sql"""SELECT c.citekey, r.word, r.ord FROM event_link_candidates c,
+              unnest(c.reasons) WITH ORDINALITY AS r(word, ord)
+              WHERE c.event_id = $id
+              ORDER BY c.citekey COLLATE "C", r.ord"""
+          .query[(Event.Citekey, String, Long)]
+          .rows
+      decodedPassages <- traversed(passages) { case (citekey, document) =>
+        try Right(citekey -> CandidatePassageJson.read(document))
+        catch case _: JsonReaderException => Left(unreadable(Schema.Column("passages")))
       }
-      val reasonsBy = reasons.groupMap(_._1)(_._2)
-      rows.flatMap { case ((eventId, citekey, score, status), title) =>
-        statusOf(status).map { parsed =>
-          Event.Candidate(
-            eventId = eventId,
-            citekey = citekey,
-            score = Event.Candidate.Score.lifted(score),
-            status = parsed,
-            findings = findingsBy.getOrElse(citekey, Vector.empty).map(Event.Candidate.Finding.lifted(_)),
-            passages = passagesBy.getOrElse(citekey, Vector.empty),
-            reasons = reasonsBy.getOrElse(citekey, Vector.empty).map(Event.Candidate.Reason.lifted(_)),
-            title = title.map(Event.Candidate.Title.lifted(_))
-          )
-        }
+      decoded <- traversed(rows) { case ((eventId, citekey, score, status), title) =>
+        Event.Candidate.Status.parse(status) match
+          case Some(parsed) =>
+            Right(
+              Event.Candidate(
+                eventId = eventId,
+                citekey = citekey,
+                score = Event.Candidate.Score.lifted(score),
+                status = parsed,
+                findings =
+                  findings.collect { case (ck, word, _) if ck == citekey => Event.Candidate.Finding.lifted(word) },
+                passages = decodedPassages.find(_._1 == citekey).map(_._2).getOrElse(Vector.empty),
+                reasons =
+                  reasons.collect { case (ck, word, _) if ck == citekey => Event.Candidate.Reason.lifted(word) },
+                title = title.map(Event.Candidate.Title.lifted(_))
+              )
+            )
+          case None => Left(unreadable(Schema.Column("status")))
       }
+    yield decoded
 
   def saveCandidates(id: Event.Id, cs: Vector[Event.Candidate])(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
-    val _ = sql"DELETE FROM event_link_candidates WHERE event_id = $id AND status = 'proposed'".update.written
+    val _ =
+      sql"DELETE FROM event_link_candidates WHERE event_id = $id AND status = ${Event.Candidate.Status.Proposed.wire}".update.written
     cs.foreach { c =>
       val _ =
         sql"""INSERT INTO event_link_candidates (event_id, citekey, score, findings, passages, reasons, creator)
@@ -100,7 +106,7 @@ final class PostgresEventLinkRepository(
       WriteTx
   ): Either[Problems, Boolean] =
     Right(
-      sql"UPDATE event_link_candidates SET status = ${statusWire(status)} WHERE event_id = $id AND citekey = $citekey".update.written > 0
+      sql"UPDATE event_link_candidates SET status = ${status.wire} WHERE event_id = $id AND citekey = $citekey".update.written > 0
     )
 
   def isChecked(id: Event.Id)(using ReadTx): Either[Problems, Boolean] =
@@ -117,7 +123,11 @@ final class PostgresEventLinkRepository(
   def namesOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Vector[String]]] =
     for
       label <- sql"SELECT e.label FROM events e WHERE e.id = $id".query[Event.Label].rows.map(_.headOption)
-      names <- sql"SELECT unnest(e.names) FROM events e WHERE e.id = $id".query[Event.Names].rows
+      names <-
+        sql"""SELECT n.word FROM events e, unnest(e.names) WITH ORDINALITY AS n(word, ord)
+              WHERE e.id = $id ORDER BY n.ord"""
+          .query[Event.Names]
+          .rows
     yield label.map(l => Event.Label.rawOf(l) +: names.map(Event.Names.rawOf).filterNot(_ == Event.Label.rawOf(l)))
 
   def labelOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Label]] =
@@ -133,7 +143,7 @@ final class PostgresEventLinkRepository(
     events.renamedTo(id)
 
   def attests(id: Event.Id, citekey: Event.Citekey)(using ReadTx): Either[Problems, Boolean] =
-    sql"SELECT 1 FROM attestations WHERE target_type = 'event' AND target_id = $id AND citekey = $citekey"
+    sql"SELECT 1 FROM attestations WHERE target_type = ${Attestation.TargetType.Event.wire} AND target_id = $id AND citekey = $citekey"
       .query[Int]
       .rows
       .map(_.nonEmpty)
@@ -157,7 +167,7 @@ final class PostgresEventLinkRepository(
           keys match
             case Some(found) =>
               sql"""($notChecked AND (e.citekey = ANY($found::text[]) OR EXISTS
-                    (SELECT 1 FROM attestations a WHERE a.target_type = 'event' AND a.target_id = e.id AND a.citekey = ANY($found::text[]))))"""
+                    (SELECT 1 FROM attestations a WHERE a.target_type = ${Attestation.TargetType.Event.wire} AND a.target_id = e.id AND a.citekey = ANY($found::text[]))))"""
             case None => notChecked
-      ids <- sql"SELECT e.id FROM events e WHERE $where ORDER BY e.id LIMIT $size".query[Event.Id].rows
+      ids <- sql"SELECT e.id FROM events e WHERE $where ORDER BY e.id COLLATE \"C\" LIMIT $size".query[Event.Id].rows
     yield ids

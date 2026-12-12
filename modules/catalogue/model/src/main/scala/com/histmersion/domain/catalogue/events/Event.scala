@@ -547,8 +547,16 @@ object Event:
       private[catalogue] def lifted(raw: Double): Score = carry(raw)
       private[catalogue] def rawOf(value: Score): Double = unwrap(value)
 
-    enum Status derives CanEqual:
-      case Proposed, Confirmed, Rejected
+    enum Status(val wire: Status.Wire) derives CanEqual:
+      case Proposed extends Status(Status.Wire("proposed"))
+      case Confirmed extends Status(Status.Wire("confirmed"))
+      case Rejected extends Status(Status.Wire("rejected"))
+
+    object Status:
+      type Wire = Wire.T
+      object Wire extends Newtype[String, Pure]
+
+      def parse(wire: Wire): Option[Status] = values.find(_.wire == wire)
 
     type Finding = Finding.T
     object Finding extends Newtype[String, Pure]:

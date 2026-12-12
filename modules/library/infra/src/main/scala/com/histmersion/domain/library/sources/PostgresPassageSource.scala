@@ -29,7 +29,7 @@ final class PostgresPassageSource(
       ReadTx
   ): Either[Problems, Vector[Event.Citekey]] =
     sql"""SELECT citekey FROM source_chunks WHERE tsv @@ phraseto_tsquery('english', $name)
-          GROUP BY citekey ORDER BY count(*) DESC, citekey LIMIT $limit"""
+          GROUP BY citekey ORDER BY count(*) DESC, citekey COLLATE "C" LIMIT $limit"""
       .query[Event.Citekey]
       .rows
 
