@@ -323,6 +323,8 @@ object McpContractSuite:
     "job: only next offers it" ->
       "one background job by id (GET /api/jobs/{id}), an operation of its own; the gazetteer's writes that run as jobs are REST/CLI only (S4)",
     "job_pause: only next offers it" -> "request a cooperative pause through the same job controller as REST and the CLI (S5b)",
+    "log: only next offers it" ->
+      "util.log (M1) ports master's structured log tool; the frozen contract predates it (master's row 21 came later)",
     "job_resume: only next offers it" -> "resume an acknowledged pause through the same job controller as REST and the CLI (S5b)",
     "job_cancel: only next offers it" -> "cancel through the same job controller as REST and the CLI (S5b)",
     "data_credits: only next offers it" ->

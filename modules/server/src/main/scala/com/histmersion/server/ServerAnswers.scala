@@ -24,6 +24,7 @@ import operations.registry.{Answers, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
 import util.database.{DatabaseProblem, Statement}
 import util.jobs.{Job, JobsAnswers}
+import util.log.{LogAnswers, LogProblem}
 import util.runtime.Graph
 import util.settings.{Access, Restarter, Setting, Write}
 
@@ -101,6 +102,7 @@ final class ServerAnswers extends Answers:
     case basemap: Basemap.Problem     => BasemapAnswers.wire(basemap)
     case job: Job.Problem             => JobsAnswers.wire(job)
     case control: Job.Control.Problem => JobsAnswers.wire(control)
+    case logged: LogProblem           => LogAnswers.wire(logged)
     case _                            =>
       ServerAnswers.entry(
         WireProblem.Group("server"),

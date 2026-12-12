@@ -282,3 +282,19 @@ Job subjects now match the unchanged original basemap job-kind section through t
 production renderer. No wire field was added. Fetch responses retain the original purpose in
 `detail.about`, and the combined workload compares the original queued descriptions unchanged.
 Focus downloads use the configured on-demand terrain maximum when no zoom was requested.
+
+The structured log (M1, `util.log`, 2026-12-12) ports master's row 21. The events, the table, the journal files and
+their JSON are master's: every line of the live journal (1 641 327 events in 37 files) reads through next's stored
+shape. Its differences, each proposed:
+
+| difference | surface | why | decision |
+|---|---|---|---|
+| `GET /api/log`, the MCP `log` tool and `histmersion log` are new against the frozen `master-4bbd94b98` contract (master added them in row 21); `McpContractSuite` names `log: only next offers it` | REST, MCP, CLI | the contract snapshot predates the log | proposed (M1) |
+| `GET /api/problems/{id}` is also the command `histmersion log problem <id>`; it is no MCP tool, as on master (the `log` tool with `problem` alone answers the same page) | REST, CLI | one operation per registry entry | proposed (M1) |
+| reading the log requires settings.read; master served it to every request | REST, MCP, CLI | the log holds client addresses and search text (V111 keeps it from the query role for the same reason) | proposed (M1) |
+| the CLI reads the file with `--from file` (master: `--file`) | CLI | the command line is generated from the REST parameters | proposed (M1) |
+| an answered problem is recorded as `ProblemRaised` with its wire group and case (`log.Unrecorded`), without a problem id: next's `Error` carries no log id yet (G61) | REST, MCP, CLI | the problem's id belongs to the `Error` wire record, which no M1 operation changes | open |
+| a counted path matches exactly, or as a prefix only when written with a trailing `/` (master counted `/api/healthy` under `/api/health`) | log contents | a bug fixed (`RetentionSuite`) | proposed (M1) |
+| an event the stored shape cannot read answers `database`/`Unreadable` instead of being skipped; a torn line of a journal file is still skipped | REST, MCP, CLI | stored JSON is decoded without fallback (G91); a file's last line may be cut by a crash | proposed (M1) |
+| no `ToolCalled` or `ProviderCalled` events yet: MCP calls run in process through the REST handlers below the request's trace, and `util.http` cannot see `util.log` (it sits below it) | log contents | each needs a hook in a lower area (`operations`' MCP edge, `util.http`'s send) | open |
+| a job does not take its trace back from `jobs.trace_id` when it runs, and the log settings are read once at start (master rebuilt the writer's retention on reload) | log contents, settings | the job runners and the hot graph are not wired to the log yet | open |

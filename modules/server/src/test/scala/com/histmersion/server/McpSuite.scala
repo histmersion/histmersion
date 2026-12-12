@@ -123,7 +123,8 @@ final class McpSuite extends FunSuite:
         "candidates_mark",
         "candidate_watches",
         "research_state",
-        "acquire_why"
+        "acquire_why",
+        "log"
       )
     )
 
@@ -171,7 +172,8 @@ final class McpSuite extends FunSuite:
         "places_sources",
         "job",
         "data_credits",
-        "data_storage"
+        "data_storage",
+        "log"
       )
     )
     assertEquals(found(1)._1, 200, found(1)._2)

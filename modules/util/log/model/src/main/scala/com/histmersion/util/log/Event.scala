@@ -1,0 +1,290 @@
+package com.histmersion
+package util.log
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import kernel.Newtype
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+
+import scala.caps.SharedCapability
+
+final case class Event(
+    id: Id[Event],
+    at: Event.At,
+    trace: Trace,
+    actor: Event.Actor,
+    subjects: Vector[Event.Subject],
+    what: Event.What
+) derives CanEqual:
+  def kind: Event.Kind = what.kind
+
+  def keeping: Event.Keeping = what.keeping
+
+object Event:
+  final case class Page(events: Vector[Event], next: Option[Query.Cursor], origin: Page.Origin) derives CanEqual:
+    def oldestFirst: Page = Page(events = events.reverse, next = next, origin = origin)
+
+  object Page:
+    enum Origin derives CanEqual:
+      case Database, File
+
+  trait Repository:
+    def page(query: Query)(using ReadTx): Either[Problems, Vector[Event]]
+    def first(subject: Subject)(using ReadTx): Either[Problems, Option[Event]]
+    def insert(events: Vector[Event])(using WriteTx): Either[Problems, Count]
+    def staged(limit: Query.Limit)(using WriteTx): Either[Problems, Vector[Event]]
+    def counted(using WriteTx): Either[Problems, Vector[Tally]]
+    def expire(ordinary: At, problems: At)(using WriteTx): Either[Problems, Count]
+    def shrink(largest: Retention.Bytes)(using WriteTx): Either[Problems, Count]
+
+  trait Journal extends SharedCapability:
+    def append(events: Vector[Event]): Either[Problems, Unit]
+    def page(query: Query): Either[Problems, Page]
+    def first(subject: Subject): Either[Problems, Option[Event]]
+    def prune(retention: Retention, now: At): Either[Problems, Count]
+
+  object Journal:
+    private def ordinary: String = "events-"
+    private def problems: String = "problems-"
+    private def suffix: String = ".jsonl"
+    private val dated = """\d{4}-\d{2}-\d{2}""".r
+
+    type Name = Name.T
+    object Name extends Newtype[String, Pure]:
+      def of(keeping: Keeping, day: Day): Name =
+        val prefix = keeping match
+          case Keeping.Ordinary => ordinary
+          case Keeping.Problem  => problems
+        carry(s"$prefix${Day.textOf(day)}$suffix")
+
+      extension (name: Name)
+        def day: Option[Day] =
+          val text = unwrap(name)
+          Vector(ordinary, problems)
+            .find(text.startsWith)
+            .map(prefix => text.stripPrefix(prefix).stripSuffix(suffix))
+            .filter(found => text.endsWith(suffix) && dated.matches(found))
+            .map(Day.lifted)
+
+        def keeping: Keeping = if unwrap(name).startsWith(problems) then Keeping.Problem else Keeping.Ordinary
+
+        private[log] def expired(retention: Retention, now: At): Boolean =
+          day.exists(found => Day.textOf(found) < Day.textOf(retention.before(keeping, now).day))
+
+  trait Recorder:
+    def record(trace: Trace, actor: Actor, subjects: Vector[Subject], what: What): Unit
+
+  object Recorder:
+    def none: Recorder = new Recorder:
+      def record(trace: Trace, actor: Actor, subjects: Vector[Subject], what: What): Unit = ()
+
+  type At = At.T
+  object At extends Newtype[Instant, Pure]:
+    private def days: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd").withZone(ZoneOffset.UTC)
+    private def stamps: DateTimeFormatter =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC)
+
+    def of(clock: Clock): At = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+
+    private[log] def lifted(instant: Instant): At = carry(instant.truncatedTo(ChronoUnit.MICROS))
+    private[log] def instantOf(at: At): Instant = unwrap(at)
+    private[log] def minuteOf(at: At): At = carry(unwrap(at).truncatedTo(ChronoUnit.MINUTES))
+
+    extension (at: At)
+      def day: Day = Day.lifted(days.format(unwrap(at)))
+      def stamp: Stamp = Stamp.lifted(stamps.format(unwrap(at)))
+      def daysBefore(count: Retention.Days): At = carry(
+        unwrap(at).minus(Retention.Days.counted(count), ChronoUnit.DAYS)
+      )
+      def minutesBefore(count: Retention.Minutes): At =
+        carry(unwrap(at).minus(Retention.Minutes.counted(count), ChronoUnit.MINUTES))
+      private[log] def isBefore(other: At): Boolean = unwrap(at).isBefore(unwrap(other))
+      private[log] def isAfter(other: At): Boolean = unwrap(at).isAfter(unwrap(other))
+
+  type Stamp = Stamp.T
+  object Stamp extends Newtype[String, Pure]:
+    private[log] def lifted(text: String): Stamp = carry(text)
+
+  type Day = Day.T
+  object Day extends Newtype[String, Pure]:
+    private[log] def lifted(text: String): Day = carry(text)
+    private[log] def textOf(day: Day): String = unwrap(day)
+
+  enum Actor derives CanEqual:
+    case Client, Worker, Server, Database
+
+  enum Keeping derives CanEqual:
+    case Ordinary, Problem
+
+  enum Kind derives CanEqual:
+    case RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted
+
+  enum Change derives CanEqual:
+    case Insert, Update, Delete, Truncate
+
+  enum Loss derives CanEqual:
+    case QueueFull, DatabaseBacklog
+
+  enum Subject derives CanEqual:
+    case Source(key: Key)
+    case Job(key: Key)
+    case AgentRun(key: Key)
+    case Problem(id: ProblemId)
+    case Request(trace: Id[Trace])
+
+    def ref: Ref = Ref.of(this)
+
+  type Ref = Ref.T
+  object Ref extends Newtype[String, Pure]:
+    private[Event] def of(subject: Subject): Ref = subject match
+      case Subject.Source(key)   => carry(s"source:${Key.textOf(key)}")
+      case Subject.Job(key)      => carry(s"job:${Key.textOf(key)}")
+      case Subject.AgentRun(key) => carry(s"run:${Key.textOf(key)}")
+      case Subject.Problem(id)   => carry(s"problem:${ProblemId.textOf(id)}")
+      case Subject.Request(id)   => carry(s"request:${id.toString}")
+
+  enum What derives CanEqual:
+    case RequestAnswered(
+        operation: Operation,
+        method: Method,
+        status: Status,
+        ms: Millis,
+        client: Option[Client],
+        search: Option[Search]
+    )
+    case RequestsCounted(operation: Operation, count: Count, failed: Count)
+    case ProviderCalled(upstream: Upstream, host: Host, status: Option[Status], ms: Millis)
+    case Written(table: Table, change: Change, rows: Option[Count], keys: Vector[Key])
+    case ProblemRaised(id: Option[ProblemId], problem: ProblemCase)
+    case Lost(count: Count, loss: Loss)
+    case ToolCalled(tool: Tool)
+    case WritesCounted(table: Table, change: Change, count: Count)
+
+    def kind: Kind = this match
+      case RequestAnswered(_, _, _, _, _, _) => Kind.RequestAnswered
+      case RequestsCounted(_, _, _)          => Kind.RequestsCounted
+      case ProviderCalled(_, _, _, _)        => Kind.ProviderCalled
+      case Written(_, _, _, _)               => Kind.Written
+      case ProblemRaised(_, _)               => Kind.ProblemRaised
+      case Lost(_, _)                        => Kind.Lost
+      case ToolCalled(_)                     => Kind.ToolCalled
+      case WritesCounted(_, _, _)            => Kind.WritesCounted
+
+    def keeping: Keeping = this match
+      case RequestAnswered(_, _, status, _, _, _) => status.keeping
+      case ProviderCalled(_, _, status, _)        => status.fold(Keeping.Problem)(_.keeping)
+      case ProblemRaised(_, _)                    => Keeping.Problem
+      case Lost(_, _)                             => Keeping.Problem
+      case RequestsCounted(_, _, _)               => Keeping.Ordinary
+      case Written(_, _, _, _)                    => Keeping.Ordinary
+      case ToolCalled(_)                          => Keeping.Ordinary
+      case WritesCounted(_, _, _)                 => Keeping.Ordinary
+
+  type Operation = Operation.T
+  object Operation extends Newtype[String, Pure]:
+    extension (operation: Operation)
+      def by(method: Method): Operation = carry(s"${Method.textOf(method)} ${unwrap(operation)}")
+
+  type Method = Method.T
+  object Method extends Newtype[String, Pure]:
+    private[log] def textOf(method: Method): String = unwrap(method)
+
+    extension (method: Method)
+      def reading: Reading = unwrap(method) match
+        case "GET" | "HEAD" => Reading.Reads
+        case _              => Reading.Writes
+
+  enum Reading derives CanEqual:
+    case Reads, Writes
+
+  type Status = Status.T
+  object Status extends Newtype[Int, Pure]:
+    private def firstServerError: Int = 500
+
+    extension (status: Status)
+      def keeping: Keeping = if unwrap(status) >= firstServerError then Keeping.Problem else Keeping.Ordinary
+
+  type Millis = Millis.T
+  object Millis extends Newtype[Long, Pure]:
+    def between(started: At, ended: At): Millis =
+      carry(Duration.between(At.instantOf(started), At.instantOf(ended)).toMillis)
+
+  object Tally:
+    def ordering: Ordering[Tally] =
+      Ordering.by[Tally, (At, Table, Int)](tally => (tally.minute, tally.table, tally.change.ordinal))
+
+  final case class Tally(minute: At, table: Table, change: Change, count: Count) derives CanEqual:
+    def event(id: Id[Event], trace: Trace): Event =
+      Event(
+        id = id,
+        at = minute,
+        trace = trace,
+        actor = Actor.Database,
+        subjects = Vector.empty,
+        what = What.WritesCounted(table = table, change = change, count = count)
+      )
+
+  type Count = Count.T
+  object Count extends Newtype[Long, Pure]:
+    def zero: Count = carry(0L)
+    def one: Count = carry(1L)
+    def sizeOf(events: Vector[?]): Count = carry(events.size.toLong)
+    def sum(counts: Vector[Count]): Count = carry(counts.map(count => unwrap(count)).sum)
+    private[log] def of(rows: Long): Count = carry(rows)
+    private[log] def rowsOf(count: Count): Long = unwrap(count)
+
+    extension (count: Count)
+      def +(other: Count): Count = carry(unwrap(count) + unwrap(other))
+      private[log] def positive: Boolean = unwrap(count) > 0L
+
+  type Client = Client.T
+  object Client extends Newtype[String, Pure]
+
+  type Search = Search.T
+  object Search extends Newtype[String, Pure]:
+    private def longest: Int = 500
+
+    extension (search: Search)
+      def present: Option[Search] =
+        val trimmed = unwrap(search).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed.take(longest)))
+
+  type Upstream = Upstream.T
+  object Upstream extends Newtype[String, Pure]
+
+  type Host = Host.T
+  object Host extends Newtype[String, Pure]
+
+  type Table = Table.T
+  object Table extends Newtype[String, Pure]
+
+  type Key = Key.T
+  object Key extends Newtype[String, Pure]:
+    private[log] def textOf(key: Key): String = unwrap(key)
+
+    extension (key: Key)
+      def present: Option[Key] =
+        val trimmed = unwrap(key).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+
+  type Tool = Tool.T
+  object Tool extends Newtype[String, Pure]
+
+  type ProblemId = ProblemId.T
+  object ProblemId extends Newtype[String, Pure]:
+    private[log] def textOf(id: ProblemId): String = unwrap(id)
+
+    extension (id: ProblemId)
+      def present: Option[ProblemId] =
+        val trimmed = unwrap(id).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+      def subject: Subject = Subject.Problem(id)
+
+  type ProblemCase = ProblemCase.T
+  object ProblemCase extends Newtype[String, Pure]
