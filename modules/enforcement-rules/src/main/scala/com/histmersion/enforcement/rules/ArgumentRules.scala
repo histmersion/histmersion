@@ -4,6 +4,7 @@ import dotty.tools.dotc.ast.tpd.*
 import dotty.tools.dotc.core.Constants
 import dotty.tools.dotc.core.Contexts.{ctx, Context}
 import dotty.tools.dotc.core.Flags
+import dotty.tools.dotc.core.NameKinds
 import dotty.tools.dotc.core.Types.Type
 import dotty.tools.dotc.report
 
@@ -24,7 +25,9 @@ object ArgumentRules:
           val booleanLiteral = argument match
             case Literal(constant) => constant.tag == Constants.BooleanTag
             case _                 => false
-          if (shared || booleanLiteral) && !argument.span.isSynthetic && !named(argument, parameter.name.toString) then
+          if (shared || booleanLiteral) && !argument.span.isSynthetic && !defaulted(argument) &&
+            !named(argument, parameter.name.toString)
+          then
             report.error(
               Rule.Arg.message(
                 s"pass ${parameter.name.toString} by name: ${
@@ -34,6 +37,10 @@ object ArgumentRules:
               argument.srcPos
             )
         }
+
+  private def defaulted(argument: Tree)(using Context): Boolean =
+    val symbol = argument.symbol
+    symbol.exists && symbol.name.is(NameKinds.DefaultGetterName)
 
   private def named(argument: Tree, parameter: String)(using Context): Boolean =
     val source = ctx.compilationUnit.source

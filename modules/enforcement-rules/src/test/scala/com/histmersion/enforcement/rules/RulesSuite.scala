@@ -468,6 +468,19 @@ final class RulesSuite extends munit.FunSuite:
       )
     )
 
+  test("E-ARG: an argument written inside a lambda is judged, a default the compiler fills in is not"):
+    val period = "final case class Period(start: Int = 0, end: Int = 0)\nobject Period:\n"
+    refuses(
+      Rule.Arg,
+      infra,
+      file(header + period + "  def of(starts: List[Int]): List[Period] = starts.map(start => Period(start, 2))\n")
+    )
+    admits(
+      infra,
+      file(header + period + "  def of(starts: List[Int]): List[Period] = starts.map(_ => Period())\n")
+    )
+    admits(infra, file(header + period + "  def of(): Period = Period(start = 1)\n"))
+
   test("E-PREFIX: a property named with its entity's prefix beside the entity"):
     val source = Map("src/main/scala/S.scala" -> (header + "final class Source\n"))
     refuses(Rule.Prefix, infra, source + ("src/main/scala/T.scala" -> (header + "final class SourceStatus\n")))

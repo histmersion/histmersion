@@ -88,6 +88,14 @@ configuration for the plugin-API trust boundary. It changes no current rule or a
 - Every typed-tree rule checks written code only (§1). An `Inlined` with a call marks generated implementation;
   an empty-call `Inlined` returns to the caller's argument context. Expansion positions and trees from another
   source are not written code of the compilation unit. Argument bindings are checked in the caller's context.
+  A compiler-made member (a `Synthetic` definition: case-class methods, `derives` instances, inline proxies) is
+  skipped with everything inside it, but the body of a lambda is written code: the anonymous function a written
+  lambda, placeholder function, partial-function literal or context-function body desugars to is `Synthetic` too,
+  and is traversed whenever it covers source text; a closure the compiler synthesizes from no text (a summoned
+  `TypeTest`) has an empty span and stays skipped. A default argument the compiler fills in is not a written
+  argument (E-ARG). Each typed rule that can be written inside a lambda has a `compile/<rule>/<part>/lambda`
+  canary, and `ExpansionSuite` checks every expansion example inside a written lambda (refused) and inside a
+  macro-generated one (admitted).
   The boundary covers E-SUPPRESS (annotations and unsafe references), E-PKG, E-ONETYPE, E-HELPER, E-MAIN,
   E-PRIMITIVE, E-CLIENT, E-DERIVE, E-COPY, E-FOLD, E-CANEQUAL, E-EMPTY, E-DEFAULT, E-GLOBAL, E-WILDCARD,
   E-SERVICE, E-ASSUME, E-CONST, E-THREAD, E-CLOSEABLE, E-MUTABLE, E-FS, E-PROC, E-NET, E-REFLECT, E-OUT,
@@ -252,7 +260,7 @@ capture checking, separation checking and every rule other than E-CONST remain e
 | Every problem kept | G60 | M-TYPE (`Problems` is non-empty, services return all) + E-NONEMPTY | compile | FirstProblem |
 | Outcome decides HTTP status, MCP error flag and exit code | ADR 0014, G111, G116 | M-TYPE (total matches over `Outcome`) + M-FLAGS (exhaustivity) | compile | ExitOnProblemsSuite |
 | Catch `NonFatal`, never `Throwable` | AGENTS.md | M-FLAGS `-Wconf:id=E235:e` with no `@nowarn` possible, and M-RULES E-CATCH: a catch case every `Throwable` matches (`_`, a bare name, a type test on `Throwable` or a supertype), guarded or after other cases — which E235 does not see (`case NonFatal(_)` then `case _: Throwable` compiles under it) —, outside `boundary-faults`; the two process edges that must catch everything are `util.runtime`'s worker shell and the entry points, which use the kernel's `Faults.last(…)` — a method, not a suppression | compile | E235 |
-| No wildcard `case _` on our sealed types | G92 | M-RULES E-WILDCARD | compile | — |
+| No wildcard `case _` on our sealed types | G92 | M-RULES E-WILDCARD (known limit: a typed pattern `case x: T` counts as a wildcard whatever `T` is, so `collect { case a: T => a }` over our sealed types is refused too; match the case by its extractor, `case a @ T(_)`) | compile | — |
 
 ### 5.4 Services, transactions, persistence
 
