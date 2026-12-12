@@ -78,7 +78,7 @@ final class NoteRoundTripSuite extends FunSuite:
     TestDatabase.scratch("noteroundtrip") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-note-round-trip")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("noteroundtrip", LibraryOracle.resource("fixture-crafted.sql"))
+        TestDatabase.scripted(suite = "noteroundtrip", script = LibraryOracle.resource("fixture-crafted.sql"))
         LibraryOracleServer.served(database) { (client, port) =>
           val all = citekeys(got(client, port, "/api/citekeys"))
           assert(all.nonEmpty)

@@ -152,8 +152,8 @@ final class ReferrerSuite extends FunSuite:
           assertEquals(states.get(MovedTo.key), Some(Referable.State.Renamed(MovedTo.key)))
           assert(
             states.get(Gone.key).exists {
-              case Referable.State.Deleted(_) => true
-              case _                          => false
+              case Referable.State.Deleted(_)                                                        => true
+              case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) => false
             },
             states.toString
           )

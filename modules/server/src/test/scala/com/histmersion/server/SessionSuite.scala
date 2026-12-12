@@ -84,7 +84,7 @@ final class SessionSuite extends FunSuite:
       try
         val opened = basicRequest.get(root).header(HeaderNames.Authorization, "Bearer sesame").send(backend)
         val setCookie = opened.header(HeaderNames.SetCookie)
-        val cookie = setCookie.map(_.takeWhile(_ != ';')).getOrElse("")
+        val cookie = setCookie.map(_.takeWhile(_ != ';')).getOrElse(fail("the session set no cookie"))
         val token = body(opened).stripPrefix("""<meta content="""").stripSuffix("""">""")
         val settings = uri"$root/api/settings"
         Seen(
@@ -164,7 +164,8 @@ final class SessionSuite extends FunSuite:
         val wrong = basicRequest.post(uri"$root/session").header(HeaderNames.Authorization, "Bearer open").send(backend)
         val opened =
           basicRequest.post(uri"$root/session").header(HeaderNames.Authorization, "Bearer sesame").send(backend)
-        val cookie = opened.header(HeaderNames.SetCookie).map(_.takeWhile(_ != ';')).getOrElse("")
+        val cookie =
+          opened.header(HeaderNames.SetCookie).map(_.takeWhile(_ != ';')).getOrElse(fail("the session set no cookie"))
         val resumed = basicRequest.get(root).header(HeaderNames.Cookie, cookie).send(backend)
         Gate(
           bare = (bare.header(HeaderNames.SetCookie), token(bare)),

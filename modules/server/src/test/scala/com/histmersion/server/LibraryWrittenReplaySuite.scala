@@ -61,7 +61,9 @@ final class LibraryWrittenReplaySuite extends FunSuite:
                   Option.when(ours != trimmed)(s"${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$ours")
                 case LibraryWrittenReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                   Some(s"${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
-                case _ => None
+                case LibraryWrittenReplay.Expected.Same | LibraryWrittenReplay.Expected.SameStatus(_) |
+                    LibraryWrittenReplay.Expected.NotYet(_) =>
+                  None
             }
           }
           (mismatches, linked(database))
@@ -105,7 +107,9 @@ final class LibraryWrittenReplaySuite extends FunSuite:
         .filter(block =>
           LibraryWrittenReplay.expected(block.name) match
             case LibraryWrittenReplay.Expected.NotYet(_) => false
-            case _                                       => true
+            case LibraryWrittenReplay.Expected.Same | LibraryWrittenReplay.Expected.Without(_, _) |
+                LibraryWrittenReplay.Expected.SameStatus(_) =>
+              true
         )
         .map(_.name)
     )

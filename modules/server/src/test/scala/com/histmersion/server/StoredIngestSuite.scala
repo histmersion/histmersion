@@ -15,6 +15,7 @@ import com.histmersion.util.database.Sql.rows
 import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.{Job, JobService, PostgresJobRepository}
 import com.histmersion.util.storage.{Files, Location}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Random
 import scala.collection.immutable.ArraySeq
@@ -60,7 +61,10 @@ final class StoredIngestSuite extends FunSuite:
             Creator.Manual(Creator.Part.Unrecorded)
           )(using writer)
           .getOrElse(fail("no job"))
-        assertEquals(jobs.find(job.id).map(_.copy(detail = None)), Right(job.copy(detail = None)))
+        assertEquals(
+          jobs.find(job.id).map(_.modify(_.detail).setTo(None)),
+          Right(job.modify(_.detail).setTo(None))
+        )
         assertEquals(
           database.transactor
             .read(

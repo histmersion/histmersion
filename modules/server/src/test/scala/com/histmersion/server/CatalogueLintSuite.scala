@@ -3,7 +3,7 @@ package com.histmersion.server
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.histmersion.kernel.boundary.text.Show.shown
 import com.histmersion.util.database.{Instance, TestDatabase}
-import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import java.sql.DriverManager
 import munit.FunSuite
@@ -60,7 +60,7 @@ final class CatalogueLintSuite extends FunSuite:
                 ids.result()
               finally statement.close()
             val answered = Json.fromJsonObject(
-              hearth.kindlings.jsoniterjson.JsonObject(
+              JsonObject(
                 Vector(
                   "rule" -> Json.fromString(rule.name),
                   "description" -> Json.fromString(rule.description),

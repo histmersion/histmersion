@@ -2,6 +2,7 @@ package com.histmersion.server
 
 import com.histmersion.config.plugins.{PluginHostConfig, PluginsConfig}
 import com.histmersion.config.settings.Layers
+import com.histmersion.domain.kernel.entity.IdSource
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.http.Http
 import com.histmersion.util.plugins.{PluginHost, PluginSet, ProviderCalled}
@@ -12,7 +13,13 @@ import java.time.Clock
 import org.ekrich.config.Config
 import scribe.Logger
 
-final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environment: Map[String, String], clock: Clock):
+final class PluginBoot(
+    loader: ClassLoader,
+    settings: PluginHostConfig,
+    environment: Map[String, String],
+    clock: Clock,
+    names: IdSource
+):
   def node(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PluginSet]] =
     graph
       .node[PluginSet](PluginBoot.name, Vector.empty, PluginsConfig.keys)(building =>
@@ -29,7 +36,8 @@ final class PluginBoot(loader: ClassLoader, settings: PluginHostConfig, environm
 
   def generation(resolved: Config, previous: PluginSet, rebuild: PluginSet.Rebuild)(using outbound: Http^): PluginSet =
     val guarded = Guarded(settings.callSeconds.period, clock, ProviderCalled.Journal.none)
-    val host = PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds))
+    val host =
+      PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds), names)
     val set = host.generation(guarded.discover(loader), PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>
