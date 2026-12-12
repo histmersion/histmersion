@@ -19,7 +19,7 @@ missing and why. "CI" is the `next` workflow.
 | **S8** events: model, store, reads | met on branch `m6-s9` (rebased on `next`, 2026-12-12), pending its pull request | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the restored-copy read equivalence on the newest backup: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check") |
 | **S9** events writes/import | reworked on branch `m6-s9` after the "do not land" review (2026-12-12); met except the import's live read, which waits for S7 | Writes, corrections, import loop, rederive, candidates, links apply and lint reworked against master (commits `a86467754`..`fe06a880d`): typed corrections of master's six fields reconciled on both twins (`CorrectionSuite` 8); master's `CatalogMerge` as the pure `EventMerge` (`EventMergeSuite` 9); `EventDatingSuite` 3; `EventImportServiceContract` on both twins (InMemory 10, Postgres 12: per-part transactions, parts skipped/refreshed, limit across parts, re-import Keep/Conflict re-check, rederive batches); `EventsJobRunnerSuite` 4 (run, pause, resume, cancel at a part boundary, asserting the data written); `EventLinkServiceContract` (InMemory 12, Postgres 13: confirm in one transaction, nothing written on failure, typed refusals); `EventServiceContract` (InMemory 36, Postgres 37: put/patch/rename/delete parity, asset links moved, `scale: auto`, the `event-correction-conflict` read); `CatalogueLintSuite` against `data.txt`'s row; `ReferrerSuite` (G102) with events; MCP `patch_event` and `event_links_apply`. `events import` answers Unavailable until S7 brings the catalogue plugins and the host's HTTP lending (§6); `written.txt`'s `events import gvp` and `event patch imported` are `NotYet("S7")`. Write equivalence on a live copy for an import plus a patch waits for S7 too |
 | **S10** attestations, leads, passages | met on branch `m6-s9` after the review's fixes, verified 2026-12-12 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; the source references now owned by the catalogue (`Attestation.SourceReferences`, `Event.SourceReferences`) with in-memory twins registered in the test composition (`AttestationSourceReferencesContract` on both twins 3+3, `AttestationTargetSuite` 3, the moved Postgres referrer suites); `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines; §6 records the evidence-surface differences |
-| **S11** tiles | not started | — |
+| **S11** tiles | codec foundation implemented on `m6-s11`; integration held at the architecture edge | `boundary-raster.Mvt` supports catalogue doubles and flags, omits empty layers and preserves first-use dictionaries; `MvtSuite` 13 cases, including the unchanged `sites/11/1220/775` oracle length and SHA-256; §7 records the integration and ETag decisions still needed. The tile service and live-density gates are not met |
 
 Against the roadmap's acceptance (2026-12-12): of `oracle/catalogue/*`, `periods.txt`, `places.txt`, `gazetteer.txt`
 and the place lines of `written.txt` are replayed; `events.txt`, `evidence.txt`, `passages.txt`, `map.txt`,
@@ -600,3 +600,93 @@ historical-range differences are gone. Mixed-filter p50/p95: list master 43.7/56
 The finalizer stopped both servers, dropped the copy (zero databases named
 `histmersion_l3s8_test` afterwards) and removed the scratch tree; 74 GB free afterwards.
 **S8's restored-copy read gate is met.**
+
+## 7. S11 codec foundation and integration gates (2026-12-12)
+
+The approved binary-format boundary exists on this branch and on `next-base`
+(`0a1dca702`). `Architecture.scala` declares `PartKind.Format` and assigns it to
+`boundary-raster`; the existing `Mvt.extent` owns the fixed extent 4096 there.
+No constant was moved into settings, no rule was suppressed and no enforcement
+file was changed.
+
+The existing pure MVT codec now supports catalogue real-number and Boolean
+properties and omits empty layers as master's `VectorTileWriter` does. It retains
+the original first-use key/value dictionaries and protobuf field order. The
+thirteen `MvtSuite` cases include the existing basemap layout; the catalogue's
+mixed-property byte layout; dictionary type separation; empty/populated layer
+ordering; signed-integer round trips across every varint width and the full long
+range; coordinate round trips across the admitted range; little-endian IEEE
+doubles, signed zero and canonical NaN; and Unicode without normalization.
+
+One nonempty copied oracle answer is pinned before service integration:
+`map.txt`'s `sites/11/1220/775` is 150 bytes with SHA-256
+`8349dabc7e2ef6321f6814648bd84c3c0d9cab12a8bd8ee02ea3a219194434a0`.
+The pure fixture uses `zz_hill`'s captured properties and quantized position
+(3422, 1352). This verifies serialization of those features, not the repository's
+selection or quantization. No HTTP tile replay is claimed by this test, and no
+answer file or oracle ledger status was changed.
+
+The codec integration encounters an architecture edge outside this brief's
+enumerated enforcement edits. Both architecture tables give only
+`util-basemap-infra` the dependency on `boundary-raster`; neither
+`catalogue-model` nor `catalogue-infra` has it. The proposed minimal design is
+catalogue-owned pure records and a codec port in `catalogue-model`, a codec
+adapter in `catalogue-infra`, and the binary serializer in `boundary-raster`.
+That requires the explicit `catalogue-infra` to `boundary-raster` edge. The
+server composition implements no service (`design/modules.md` §1), and the
+basemap feature is not an adapter for catalogue tiles. Neither route was used
+to bypass the missing edge. The owner was asked directly about authorizing the
+minimal edge; it has not been applied.
+
+There is a separate contradiction in the S11 row: a payload-derived ETag cannot
+also reproduce every captured ETag. In unchanged `map.txt`, `sites/0/0/0` and
+`sites/0/0/0?from=-1320&to=-1280` both contain 386 bytes with SHA-256
+`ecf87984aa2b5178b1ac96867df9ea7f4030788a2bedab340262f9afe9ff0f40`,
+but their ETags are respectively `155db20af3ee8b08be08f960` and
+`1582e511210516df03c1c1ef` (quoted on the wire). Master's `MapTiles.etag`
+hashes the canonical request/version key before reading tile content. No
+`migration.md` §6 row currently permits changing this behavior. The owner was
+asked directly which requirement governs; preserving the captured tags was
+recommended. No new `intended` classification was introduced.
+
+The rest of S11 is still required: catalogue tile records and laws, repositories
+and twins over the undated build/cells and map changes, the cache and service,
+filters, layers and endpoints, complete oracle replay, restored-copy tile
+equivalence and the interactive tile/hover budget below 100 ms at realistic
+live densities. No live-volume restore or timing run was made for this codec
+foundation, so it supplies no performance acceptance.
+
+Verification on this branch ran with `testOnly *` for each listed project,
+with no cached test results, failures or ignored cases:
+
+| Project | Suites | Cases |
+|---|---:|---:|
+| `boundary-raster` | 5 | 101 |
+| `catalogue-model` | 9 | 38 |
+| `catalogue-infra` | 22 | 256 |
+| `catalogue-wire` | 3 | 11 |
+| `catalogue-wire-js` | 3 | 11 |
+| `catalogue-surface` | 7 | 67 |
+| `catalogue-config` | 3 | 8 |
+| `architecture` | 2 | 7 |
+| `server` | 61 | 653 |
+| `util-basemap-infra` | 23 | 171 |
+
+The database suites used only the test cluster on port 55473 and names ending
+`_test`. The server run enabled the real converter; its database case passed
+without being ignored. Afterwards the cluster had no remaining suite
+connections. No pre-existing database or process was stopped.
+
+Root `Test/compile` exited zero. Its JavaScript setup nevertheless printed
+`Error: Cannot find module 'jsdom'` three times; this is retained as a validation
+caveat rather than hidden by the exit status. The separately executed catalogue
+Scala.js suites above did pass. Installing the locked dependency with
+`npm ci --ignore-scripts` failed when npm could not write its cache; the required
+escalated retry was rejected with `approval request failed`. No alternative
+installation route was used.
+
+`scripts/enforcement/format-check.sh` passed both its deliberately unparseable
+canary and the tracked-source check. `ImportConventions.scala --check` inspected
+both changed Scala files with zero required changes. `git diff --check` passed.
+Local command output is retained under `target/s11/`; no captured answer was
+re-recorded. The changes remain uncommitted.
