@@ -1,7 +1,8 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
-import sttp.tapir.DecodeResult
 import sttp.model.Header
+import sttp.tapir.DecodeResult
 
 final case class Asked(
     captures: Vector[String],

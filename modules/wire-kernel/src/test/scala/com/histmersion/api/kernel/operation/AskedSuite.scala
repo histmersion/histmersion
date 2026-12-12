@@ -1,8 +1,9 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
 import munit.FunSuite
-import sttp.tapir.{header, path, query, stringBody}
 import sttp.model.Header
+import sttp.tapir.{header, path, query, stringBody}
 
 final class AskedSuite extends FunSuite:
   final private case class Span(from: Int, to: Int)

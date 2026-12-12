@@ -1,6 +1,6 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
-import java.nio.ByteBuffer
 import sttp.model.{ContentTypeRange, Header}
 import sttp.tapir.{
   emptyInput,
@@ -11,6 +11,8 @@ import sttp.tapir.{
   EndpointIO,
   RawPart
 }
+
+import java.nio.ByteBuffer
 
 final class Input[I] private (
     val endpoint: EndpointInput[I],

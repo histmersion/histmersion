@@ -1,6 +1,7 @@
-package com.histmersion.web.kernel.request
+package com.histmersion
+package web.kernel.request
 
-import com.histmersion.api.kernel.operation.Operation
+import api.kernel.operation.Operation
 
 object Encoding:
   def call[I, O](operation: Operation[I, O], input: I): Option[Call] =
