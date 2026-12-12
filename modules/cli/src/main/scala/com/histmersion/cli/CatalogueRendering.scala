@@ -10,6 +10,7 @@ import api.kernel.Markdown
 import api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
 import api.library.LibraryOperations
 import api.library.acquisition.AcquisitionOperations
+import api.library.acquisition.DiscoveryOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.personal.PersonalOperations
@@ -50,7 +51,7 @@ object CatalogueRendering:
         QueryOperations
       ) ++ of(
         AcquisitionOperations
-      ) ++ of(
+      ) ++ of(DiscoveryOperations) ++ of(
         BasemapOperations
       )
     )

@@ -219,6 +219,15 @@ object McpContractSuite:
     "candidate_watches: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "research_state: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "acquire_why: only next offers it" -> "A4 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "discover: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "work_meta: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "wikirefs: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "refs: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "followups: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "assess: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "retractions: only next offers it" -> "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
+    "update_retractions: only next offers it" ->
+      "A1 adds this operation; the frozen M2 master contract contains no acquisition tools",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

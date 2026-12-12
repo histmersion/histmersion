@@ -12,7 +12,6 @@ import com.histmersion.util.database.{DatabaseProblem, Schema}
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.LocalDate
 import scala.annotation.tailrec
 
 final class PostgresAssessmentRepository extends AssessmentService.Repository:
@@ -24,7 +23,7 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
 
   def noticed(doi: Work.Doi)(using ReadTx): Either[Problems, Vector[Assessment.Notice]] =
     sql"SELECT nature, reason, date FROM retraction_watch WHERE doi = $doi ORDER BY doi"
-      .query[(Option[Assessment.Nature], Option[Assessment.Reason], Option[LocalDate])]
+      .query[(Option[Assessment.Nature], Option[Assessment.Reason], Option[Assessment.Day])]
       .rows
       .map(_.map((nature, reason, date) => Assessment.Notice(nature, reason, date)))
 

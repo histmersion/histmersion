@@ -8,7 +8,7 @@ import domain.catalogue.places.Place
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
 import domain.library.LibraryControllers
-import domain.library.acquisition.Worklist
+import domain.library.acquisition.{Discovery, DiscoveryWording, Identifier, Scholarly, Worklist}
 import domain.library.citations.Edge
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
@@ -54,6 +54,9 @@ final class ServerAnswers extends Answers:
         WireProblem.Text("the server is stopping and takes no new settings")
       )
     case problem: Worklist.Problem           => ServerAnswers.worklist(problem)
+    case asked: Identifier.Problem           => DiscoveryWording.identifier(asked)
+    case asked: Discovery.Problem            => DiscoveryWording.discovery(asked)
+    case upstream: Scholarly.Problem         => DiscoveryWording.scholarly(upstream)
     case owner: Personal.Problem             => ServerAnswers.owner(owner)
     case target: Target.Problem              => ServerAnswers.target(target)
     case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)

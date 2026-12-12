@@ -12,13 +12,14 @@ import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final class Discovery(
     sources: SourceService,
     scholarly: Scholarly,
     assessments: AssessmentService,
     settings: Discovery.Settings
-):
+) extends SharedCapability:
   import Discovery.*
 
   def search(asked: Asked): Either[Problems, Searched] =

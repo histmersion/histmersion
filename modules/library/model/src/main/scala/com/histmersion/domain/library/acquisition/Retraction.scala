@@ -6,6 +6,7 @@ import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicReference
+import scala.caps.SharedCapability
 import scala.annotation.tailrec
 import scala.util.Try
 
@@ -40,7 +41,8 @@ object Retraction:
 
   final case class Status(rows: Count, source: Scholarly.Address, refresh: Refresh)
 
-  final class Mirror(scholarly: Scholarly, assessments: AssessmentService, source: Scholarly.Address):
+  final class Mirror(scholarly: Scholarly, assessments: AssessmentService, source: Scholarly.Address)
+      extends SharedCapability:
     private val state = AtomicReference(Refresh(Phase.Idle, None))
 
     def status()(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Status] =
@@ -75,7 +77,7 @@ object Retraction:
               Assessment.Notice(
                 nature = column(row, "RetractionNature").map(Assessment.Nature.lift.carried(_)),
                 reason = column(row, "Reason").map(Assessment.Reason.lift.carried(_)),
-                date = column(row, "RetractionDate").flatMap(_.date)
+                date = column(row, "RetractionDate").flatMap(_.date).map(Assessment.Day.of)
               )
             )
           }

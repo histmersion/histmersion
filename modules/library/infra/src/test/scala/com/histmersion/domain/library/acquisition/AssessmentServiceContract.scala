@@ -29,7 +29,8 @@ abstract class AssessmentServiceContract extends FunSuite:
     withService(library, clock) { service =>
       assertEquals(service.mirrored(), Right(Retraction.Count.of(Vector.empty)))
       assertEquals(service.mirror(rows), Right(Retraction.Count.of(rows)))
-      val retracted = rows.find(_.notice.date.contains(LocalDate.of(2020, 3, 4))).getOrElse(fail("the parsed row"))
+      val retracted =
+        rows.find(_.notice.date.contains(Assessment.Day.of(LocalDate.of(2020, 3, 4)))).getOrElse(fail("the parsed row"))
       assertEquals(service.noticed(retracted.doi), Right(Vector(retracted.notice)))
       val kept = Vector(retracted)
       assertEquals(service.mirror(kept), Right(Retraction.Count.of(kept)))

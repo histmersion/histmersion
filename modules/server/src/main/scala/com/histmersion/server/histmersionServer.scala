@@ -9,7 +9,7 @@ import config.catalogue.{PeriodsConfig, PlacesConfig}
 import config.data.DataConfig
 import config.database.DatabaseConfig
 import config.http.HttpConfig
-import config.library.{IngestConfig, LibraryConfig, OcrConfig}
+import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
@@ -36,12 +36,17 @@ import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{
+  AssessmentService,
   AttemptService,
   CandidateService,
+  Discovery,
+  HttpScholarly,
+  PostgresAssessmentRepository,
   PostgresAttemptRepository,
   PostgresCandidateRepository,
   PostgresUpstreamQuotaRepository,
   PostgresWorklistRepository,
+  Retraction,
   UpstreamQuotaService,
   WorklistService
 }
@@ -195,6 +200,8 @@ import scala.jdk.CollectionConverters.*
       research <- ResearchConfig.settings(layers.resolved).left.map(_.toString)
       ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
       ocr <- OcrConfig.settings(layers.resolved).left.map(_.toString)
+      discoverySettings <- DiscoveryConfig.settings(layers.resolved).left.map(_.toString)
+      scholarlySettings <- DiscoveryConfig.scholarly(layers.resolved).left.map(_.toString)
       fallbackSpool <- ConfigReader[Root]
         .from(ConfigValueFactory.fromAnyRef(s"${System.getProperty("java.io.tmpdir")}/histmersion-acquire"))
         .left
@@ -496,6 +503,9 @@ import scala.jdk.CollectionConverters.*
                                 restartCode
                               )
                             val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
+                            val scholarly = HttpScholarly(summon[Http], scholarlySettings)
+                            val assessments =
+                              AssessmentService(opened.transactor, PostgresAssessmentRepository(), clock)
                             val composition = Composition(
                               settings = settings,
                               access = access,
@@ -687,6 +697,8 @@ import scala.jdk.CollectionConverters.*
                               research = research,
                               ids = Ids(clock, SecureRandom()),
                               origin = origin.id,
+                              discovery = Discovery(sources, scholarly, assessments, discoverySettings),
+                              retractions = Retraction.Mirror(scholarly, assessments, scholarlySettings.retractions),
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
                             )
@@ -718,6 +730,15 @@ import scala.jdk.CollectionConverters.*
                                         .left
                                         .foreach(problems =>
                                           Logger.root.error(s"a background job failed: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
+                                        .flatMap(identity)
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.warn(s"the Retraction Watch refresh failed: ${problems.toString}")
                                         )
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(

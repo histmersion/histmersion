@@ -4,7 +4,6 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import com.histmersion.domain.library.acquisition.{Assessment, Work}
 import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import java.time.LocalDate
 
 final case class StoredNotices(
     retractionWatch: Vector[StoredNotices.Notice],
@@ -12,8 +11,11 @@ final case class StoredNotices(
 ) derives KindlingsJsonValueCodec
 
 object StoredNotices:
-  final case class Notice(nature: Option[Assessment.Nature], reason: Option[Assessment.Reason], date: Option[LocalDate])
-      derives KindlingsJsonValueCodec
+  final case class Notice(
+      nature: Option[Assessment.Nature],
+      reason: Option[Assessment.Reason],
+      date: Option[Assessment.Day]
+  ) derives KindlingsJsonValueCodec
 
   final case class Update(
       kind: Option[Assessment.Update.Kind],

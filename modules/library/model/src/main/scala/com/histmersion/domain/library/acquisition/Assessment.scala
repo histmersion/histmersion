@@ -77,7 +77,11 @@ object Assessment:
   type Reason = Reason.T
   object Reason extends Newtype[String, Pure]
 
-  final case class Notice(nature: Option[Nature], reason: Option[Reason], date: Option[LocalDate])
+  type Day = Day.T
+  object Day extends Newtype[LocalDate, Pure]:
+    def of(date: LocalDate): Day = carry(date)
+
+  final case class Notice(nature: Option[Nature], reason: Option[Reason], date: Option[Day])
 
   final case class Update(kind: Option[Update.Kind], label: Option[Update.Label], doi: Option[Work.Doi])
 

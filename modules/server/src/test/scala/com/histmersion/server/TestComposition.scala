@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.data.DataConfig
-import config.library.{IngestConfig, LibraryConfig}
+import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
@@ -26,10 +26,15 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.LibraryState
 import domain.library.acquisition.{
+  AssessmentService,
   Attempt,
   AttemptService,
   CandidateService,
   CoreQuota,
+  Discovery,
+  HttpScholarly,
+  Retraction,
+  Scholarly,
   UpstreamQuotaService,
   Verdict,
   WorklistService
@@ -92,7 +97,9 @@ final case class TestComposition(
     subjects: SubjectService = SubjectService.InMemory(AtomicReference(SubjectState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
     jobService: Option[JobService] = None,
-    dataRoots: Vector[StorageReports.Target] = Vector.empty
+    dataRoots: Vector[StorageReports.Target] = Vector.empty,
+    upstreams: Http = TestComposition.offline,
+    assessments: Option[AssessmentService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -295,6 +302,14 @@ final case class TestComposition(
       .of(sources, articles, RecordService.InMemory(AtomicReference(Record.Fates.none)))
       .fold(problems => throw AssertionError(problems.toString), identity)
     val worklist = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
+    val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+    val scholarlySettings = DiscoveryConfig
+      .scholarly(bundledLayers)
+      .fold(problem => throw AssertionError(problem.toString), identity)
+    val scholarly: Scholarly = HttpScholarly(upstreams, scholarlySettings)
+    val assessed = assessments.getOrElse(
+      AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
+    )
     Composition(
       settings = settings,
       access = Access(
@@ -420,7 +435,14 @@ final case class TestComposition(
         articleVersions = Article.Version.Most(20)
       ),
       ids = Ids(TestComposition.clock, Random(31)),
-      origin = TestComposition.origin
+      origin = TestComposition.origin,
+      discovery = Discovery(
+        sources,
+        scholarly,
+        assessed,
+        DiscoveryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
+      retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions)
     )
 
   def bundledUi: Ui =

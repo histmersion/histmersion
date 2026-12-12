@@ -123,7 +123,15 @@ final class McpSuite extends FunSuite:
         "candidates_mark",
         "candidate_watches",
         "research_state",
-        "acquire_why"
+        "acquire_why",
+        "discover",
+        "work_meta",
+        "wikirefs",
+        "refs",
+        "followups",
+        "assess",
+        "retractions",
+        "update_retractions"
       )
     )
 

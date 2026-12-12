@@ -13,6 +13,7 @@ import api.kernel.operation.{Command, Operation}
 import api.kernel.time.Year
 import api.library.LibraryOperations
 import api.library.acquisition.AcquisitionOperations
+import api.library.acquisition.DiscoveryOperations
 import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
@@ -45,6 +46,10 @@ import domain.library.acquisition.{
   Attempt,
   AttemptService,
   CandidateService,
+  Discovery,
+  DiscoveryControllers,
+  Handlers as DiscoveryHandlers,
+  Retraction,
   Verdict,
   WorklistService
 }
@@ -186,6 +191,8 @@ final class Composition(
     val research: ResearchConfig,
     val ids: IdSource,
     val origin: Id[Origin],
+    val discovery: Discovery,
+    val retractions: Retraction.Mirror,
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
@@ -289,6 +296,7 @@ final class Composition(
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
+      registry.commands[DiscoveryOperations](DiscoveryOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
@@ -305,6 +313,7 @@ final class Composition(
       ArticleOperations.requirements ++
       ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
+      DiscoveryOperations.requirements ++
       BasemapOperations.requirements
   )
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
@@ -412,6 +421,8 @@ final class Composition(
     candidateLimits
   )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
+  lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
+  lazy val discoveryHandlers: DiscoveryHandlers = DiscoveryHandlers(discoveryControllers, authorizer)
 
   private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -437,6 +448,7 @@ final class Composition(
       registry.documented[ArticleOperations](ArticleOperations) ++
       registry.documented[ResolveOperations](ResolveOperations) ++
       registry.documented[AcquisitionOperations](AcquisitionOperations) ++
+      registry.documented[DiscoveryOperations](DiscoveryOperations) ++
       registry.documented[BasemapOperations](BasemapOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
@@ -460,6 +472,7 @@ final class Composition(
       registry.rest[ArticleOperations](ArticleOperations, articleHandlers) ++
       registry.rest[ResolveOperations](ResolveOperations, resolveHandlers) ++
       registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
+      registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 
   private[server] def tools: Vector[Tool] =
@@ -477,7 +490,8 @@ final class Composition(
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
-      registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations))
+      registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
+      registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints

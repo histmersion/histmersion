@@ -319,8 +319,9 @@ GeoNames/Wikidata place is on no time-sliced map.
 | `GET` | `/api/acquire/meta` | `id` (DOI) | `WorkRef` — normalised metadata (OpenAlex, Crossref fallback) |
 | `GET` | `/api/acquire/wikirefs` | `url` | `WikirefsResult` — the DOIs a Wikipedia article cites |
 | `POST` | `/api/acquire/refs` | `{id, apply}` | `RefsResult`; `apply` writes `references` edges |
-| `POST` | `/api/acquire/assess` | `{id, apply}` | `Assessment`; `apply` patches `status` |
-| `POST` | `/api/acquire/retractions` | — | `RetractionsUpdate` — refresh the Retraction Watch mirror |
+| `POST` | `/api/acquire/assess` | `{id, apply, forceStatus}` | `Assessment`; `apply` patches `status` |
+| `GET` | `/api/acquire/retractions` | — | `RetractionsUpdate` — the Retraction Watch mirror's rows and refresh |
+| `POST` | `/api/acquire/retractions` | — | `RetractionsUpdate` — start refreshing the Retraction Watch mirror |
 | `POST` | `/api/acquire/followups` | `{id, since, limit, apply}` | `FollowupsResult` with a proposed edge kind per citing paper |
 | `POST` | `/api/acquire/ingest` | `{id, citekey?, arxiv?, refetch?, legalOnly?}` | `IngestReport` — metadata → OA PDF → job → edges → assessment; `legalOnly` (default `true`) asks the legal chain alone (never a fetcher the config marks unauthorised, whatever `acquire.allow-unauthorised` says); `false` is a person's explicit choice to ask them too, and is otherwise the same |
 | `GET` | `/api/acquire/archive/search` · `/info` | `q`/`id` | archive.org items and their downloadable files |

@@ -102,7 +102,7 @@ final class RulesSuite extends FunSuite:
           Assessment.Notice(
             Some(Assessment.Nature("Retraction")),
             Some(Assessment.Reason("+Concerns")),
-            Some(LocalDate.of(2021, 5, 6))
+            Some(Assessment.Day.of(LocalDate.of(2021, 5, 6)))
           )
         )
       )
