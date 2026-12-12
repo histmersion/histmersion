@@ -78,7 +78,9 @@ final class ExpansionSuite extends munit.FunSuite:
     val sources = packages.zipWithIndex.map { (pkg, index) =>
       val methods = examples.map { example =>
         s"  inline def ${example.name}: Any = $${ ${example.name}Impl }\n" +
-          s"  private def ${example.name}Impl(using Quotes): Expr[Any] = '{ ${example.body} }\n"
+          s"  private def ${example.name}Impl(using Quotes): Expr[Any] = '{ ${example.body} }\n" +
+          s"  inline def ${example.name}InLambda: Any = $${ ${example.name}InLambdaImpl }\n" +
+          s"  private def ${example.name}InLambdaImpl(using Quotes): Expr[Any] = '{ Option(1).map(_ => ${example.body}) }\n"
       }.mkString
       val source = Files.writeString(
         root.resolve(s"Generated$index.scala"),
@@ -113,10 +115,19 @@ final class ExpansionSuite extends munit.FunSuite:
     test(s"${example.name}: written code retains its rule ids"):
       check(s"final class A:\n  def value: Any = ${example.body}\n", example.rules)
 
+    test(s"${example.name}: written code inside a lambda retains its rule ids"):
+      check(s"final class A:\n  def value: Any = Option(1).map(_ => ${example.body})\n", example.rules)
+
     for pkg <- packages do
       test(s"${example.name}: a macro from $pkg may emit it"):
         check(
           s"import $pkg.Generated\n\nfinal class A:\n  def value: Any = Generated.${example.name}\n",
+          Set.empty
+        )
+
+      test(s"${example.name}: a macro from $pkg may emit it inside a lambda"):
+        check(
+          s"import $pkg.Generated\n\nfinal class A:\n  def value: Any = Generated.${example.name}InLambda\n",
           Set.empty
         )
 
@@ -140,6 +151,17 @@ final class ExpansionSuite extends munit.FunSuite:
           "  def value: Any = Generated.inlineUnchecked(1)\n",
         Set.empty
       )
+
+  test("a type test the compiler synthesizes is not judged, outside a lambda or inside one"):
+    check(
+      "import scala.reflect.Typeable\n\nfinal class A:\n" +
+        "  def value(raw: Any): Option[String] = summon[Typeable[String]].unapply(raw)\n" +
+        "  def values(raws: List[Any]): List[Option[String]] = raws.map(raw => summon[Typeable[String]].unapply(raw))\n",
+      Set.empty
+    )
+
+  test("a context function's written body is checked"):
+    check("final class A:\n  def value: String ?=> Any = null\n", Set(Rule.Null))
 
   test("an inline definition in our own source is checked"):
     check("final class A:\n  inline def value: Any = null\n", Set(Rule.Null))
