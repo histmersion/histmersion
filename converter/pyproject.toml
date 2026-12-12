@@ -4,12 +4,12 @@ version = "0.1.0"
 description = "Histmersion OCR/convert sidecar (FastAPI over pymupdf4llm/docling)"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
-    "uvicorn[standard]>=0.32",
-    "python-multipart>=0.0.17",
-    "pymupdf4llm>=0.0.17",
+    "fastapi>=0.168.0",
+    "uvicorn[standard]>=0.56.0",
+    "python-multipart>=0.0.34",
+    "pymupdf4llm>=2.2",
     # figures survive the conversion: Pillow measures and downscales them (plan §1.8)
-    "pillow>=11.0",
+    "pillow>=13.0.0",
 ]
 
 [project.optional-dependencies]
@@ -17,10 +17,10 @@ dependencies = [
 # torch/torchvision are declared here EXPLICITLY (docling only needs them transitively) so that the
 # `[tool.uv.sources]` CPU-index routing below applies — uv sources only bind a project's own
 # dependencies, never transitive ones.
-ocr = ["docling>=2.8", "torch>=2.2", "torchvision>=0.17"]
+ocr = ["docling>=2.158.0", "torch>=2.15.0", "torchvision>=0.29.2"]
 
 [dependency-groups]
-dev = ["pytest>=8.3", "httpx>=0.28"]
+dev = ["pytest>=9.2.0", "httpx>=0.29.0"]
 
 [tool.uv]
 # This is an application, not a distributable package — don't build/install the project itself.
