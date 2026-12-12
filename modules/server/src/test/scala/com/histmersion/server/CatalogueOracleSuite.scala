@@ -393,7 +393,9 @@ final class CatalogueOracleSuite extends FunSuite:
         val laterCandidate = statement.executeUpdate(
           "DELETE FROM event_link_candidates WHERE event_id = 'zz_war' AND citekey = 'zzhill1990_battle' AND status = 'proposed' AND score = 0.6"
         )
+        val laterCheck = statement.executeUpdate("DELETE FROM event_link_checks WHERE event_id = 'zz_war'")
         assertEquals(laterCandidate, 1, "restore the event reads before the evidence link-list creates this candidate")
+        assertEquals(laterCheck, 1, "a checked event is listed as stored, so the link-list must compute it again")
       finally statement.close()
       val periods =
         PeriodService(

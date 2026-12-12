@@ -59,7 +59,7 @@ abstract class EventLinkServiceContract extends FunSuite:
       assertEquals(again.candidates.map(_.citekey), Vector(Event.Citekey.lifted("zzvolc2004_ash")))
     }
 
-  test("links returns stored candidates without recomputing when checked and non-empty"):
+  test("links returns stored candidates without recomputing when checked"):
     withSeeded { links =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
