@@ -1,20 +1,24 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import kernel.Newtype
+import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+
 import scala.annotation.tailrec
 
 final case class Source(

@@ -1,9 +1,13 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
+
+import kernel.Newtype
+
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.Locale
 
 import scala.collection.immutable.ArraySeq
-import com.histmersion.kernel.Newtype
-import io.github.iltotore.iron.constraint.any.Pure
-import java.util.Locale
 
 final case class Upload(name: Upload.Name, bytes: Upload.Bytes)
 

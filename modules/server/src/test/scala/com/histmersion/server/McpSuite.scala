@@ -136,7 +136,8 @@ final class McpSuite extends FunSuite:
         "followups",
         "assess",
         "retractions",
-        "update_retractions"
+        "update_retractions",
+        "ingest_doi"
       )
     )
 

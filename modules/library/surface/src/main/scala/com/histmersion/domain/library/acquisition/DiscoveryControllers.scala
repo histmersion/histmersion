@@ -1,18 +1,21 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.library.acquisition.{Assessed, Cited, Citing, Discovered, Requested}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.LibraryControllers
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.time.Year as WireYear
+import api.library.acquisition.{Assessed, Cited, Citing, Discovered, Requested}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.LibraryControllers
+import domain.library.sources.Source
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.caps.SharedCapability
 
 final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror) extends SharedCapability:
@@ -145,51 +148,7 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
         else Assessment.Force.Respect,
         creator
       )
-      .map(found =>
-        Assessed(
-          applied = found.applied.map(status),
-          checkedAt = found.checked.map(Assessed.Checked.lift.carried(_)),
-          citedByCount = found.citedBy.map(Discovered.Count.lift.carried(_)),
-          citekey = found.citekey.map(Discovered.Citekey.lift.carried(_)),
-          crossrefUpdates = found.updates.map(update =>
-            Assessed.Update(
-              doi = update.doi.map(Discovered.Doi.lift.carried(_)),
-              kind = update.kind.map(Discovered.Text.lift.carried(_)),
-              label = update.label.map(Discovered.Text.lift.carried(_))
-            )
-          ),
-          doi = Some(Discovered.Doi.lift.carried(found.doi)),
-          flagged = found.flagged match
-            case Assessment.Flag.Flagged => Assessed.Flagged(literal = true)
-            case Assessment.Flag.Clear   => Assessed.Flagged(literal = false)
-          ,
-          influentialCitations = found.influential.map(Discovered.Count.lift.carried(_)),
-          isRetracted = found.verdict match
-            case Assessment.Verdict.Retracted => Discovered.Retracted(literal = true)
-            case Assessment.Verdict.Corrected | Assessment.Verdict.Current | Assessment.Verdict.LowImpact |
-                Assessment.Verdict.Unassessed =>
-              Discovered.Retracted(literal = false)
-          ,
-          kept = found.kept.map(status),
-          recommendation = recommendation(found.recommendation),
-          retractionWatch = found.notices.map(notice =>
-            Assessed.Notice(
-              date = notice.date.map(Assessed.Day.lift.carried(_)),
-              nature = notice.nature.map(Discovered.Text.lift.carried(_)),
-              reason = notice.reason.map(Discovered.Text.lift.carried(_))
-            )
-          ),
-          target = Discovered.Text.lift.carried(found.asked),
-          verdict = found.verdict match
-            case Assessment.Verdict.Retracted  => Assessed.Verdict.Retracted
-            case Assessment.Verdict.Corrected  => Assessed.Verdict.Corrected
-            case Assessment.Verdict.Current    => Assessed.Verdict.Current
-            case Assessment.Verdict.LowImpact  => Assessed.Verdict.LowImpact
-            case Assessment.Verdict.Unassessed => Assessed.Verdict.Unassessed
-          ,
-          year = found.year.map(WireYear.lift.carried(_))
-        )
-      )
+      .map(assessed)
 
   def retractions()(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
@@ -200,7 +159,52 @@ final class DiscoveryControllers(discovery: Discovery, mirror: Retraction.Mirror
     mirror.update().map(mirrored)
 
 object DiscoveryControllers:
-  private def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
+  private[acquisition] def creator: Creator = Creator.Manual(Creator.Part.Unrecorded)
+
+  private[acquisition] def assessed(found: Assessment): Assessed =
+    Assessed(
+      applied = found.applied.map(status),
+      checkedAt = found.checked.map(Assessed.Checked.lift.carried(_)),
+      citedByCount = found.citedBy.map(Discovered.Count.lift.carried(_)),
+      citekey = found.citekey.map(Discovered.Citekey.lift.carried(_)),
+      crossrefUpdates = found.updates.map(update =>
+        Assessed.Update(
+          doi = update.doi.map(Discovered.Doi.lift.carried(_)),
+          kind = update.kind.map(Discovered.Text.lift.carried(_)),
+          label = update.label.map(Discovered.Text.lift.carried(_))
+        )
+      ),
+      doi = Some(Discovered.Doi.lift.carried(found.doi)),
+      flagged = found.flagged match
+        case Assessment.Flag.Flagged => Assessed.Flagged(literal = true)
+        case Assessment.Flag.Clear   => Assessed.Flagged(literal = false)
+      ,
+      influentialCitations = found.influential.map(Discovered.Count.lift.carried(_)),
+      isRetracted = found.verdict match
+        case Assessment.Verdict.Retracted => Discovered.Retracted(literal = true)
+        case Assessment.Verdict.Corrected | Assessment.Verdict.Current | Assessment.Verdict.LowImpact |
+            Assessment.Verdict.Unassessed =>
+          Discovered.Retracted(literal = false)
+      ,
+      kept = found.kept.map(status),
+      recommendation = recommendation(found.recommendation),
+      retractionWatch = found.notices.map(notice =>
+        Assessed.Notice(
+          date = notice.date.map(Assessed.Day.lift.carried(_)),
+          nature = notice.nature.map(Discovered.Text.lift.carried(_)),
+          reason = notice.reason.map(Discovered.Text.lift.carried(_))
+        )
+      ),
+      target = Discovered.Text.lift.carried(found.asked),
+      verdict = found.verdict match
+        case Assessment.Verdict.Retracted  => Assessed.Verdict.Retracted
+        case Assessment.Verdict.Corrected  => Assessed.Verdict.Corrected
+        case Assessment.Verdict.Current    => Assessed.Verdict.Current
+        case Assessment.Verdict.LowImpact  => Assessed.Verdict.LowImpact
+        case Assessment.Verdict.Unassessed => Assessed.Verdict.Unassessed
+      ,
+      year = found.year.map(WireYear.lift.carried(_))
+    )
 
   private def mode(apply: Option[Cited.Apply]): Discovery.Mode =
     if apply.contains(Cited.Apply(literal = true)) then Discovery.Mode.Apply else Discovery.Mode.Report
@@ -255,7 +259,7 @@ object DiscoveryControllers:
     case Followup.Kind.Confirms   => Discovered.Text("confirms")
     case Followup.Kind.Cites      => Discovered.Text("cites")
 
-  private def status(stored: Source.Status): Discovered.Text = stored match
+  private[acquisition] def status(stored: Source.Status): Discovered.Text = stored match
     case Source.Status.Foundational => Discovered.Text("foundational")
     case Source.Status.Current      => Discovered.Text("current")
     case Source.Status.Contested    => Discovered.Text("contested")

@@ -1,8 +1,10 @@
-package com.histmersion.api.library.acquisition
+package com.histmersion
+package api.library.acquisition
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import api.kernel.time.Year
+import kernel.boundary.text.Show.shown
+
 import java.util.Locale
 
 object DiscoveryMarkdown:
@@ -136,7 +138,7 @@ object DiscoveryMarkdown:
         (if contexts.isEmpty then "" else "\n\n**Citation contexts**\n" + contexts.mkString("\n")) +
         applied + caveat
 
-  private def assessed(found: Assessed): String =
+  private[acquisition] def assessed(found: Assessed): String =
     val (icon, verdict, settles) = found.verdict match
       case Assessed.Verdict.Retracted  => ("⛔", "retracted", true)
       case Assessed.Verdict.Corrected  => ("⚠", "corrected", true)

@@ -11,7 +11,7 @@ import config.database.DatabaseConfig
 import config.http.HttpConfig
 import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
-import config.plugins.PluginHostConfig
+import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
@@ -40,6 +40,7 @@ import domain.library.acquisition.{
   AssessmentService,
   AttemptService,
   CandidateService,
+  ChainFetching,
   Discovery,
   HttpScholarly,
   PostgresAssessmentRepository,
@@ -94,7 +95,7 @@ import util.jobs.{JobService, PostgresJobRepository}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled
-import util.plugins.guard.Guarded
+import util.plugins.guard.{Guarded, HostDownload}
 import util.process.Processes
 import util.runtime.{Graph, Live, Scope, Serial}
 import util.settings.{Page, Reload, Setting}
@@ -198,6 +199,7 @@ import scala.jdk.CollectionConverters.*
       build <- built.toRight(s"the web page's build id (${WebPage.buildResource}) is missing or no build id")
       client <- HttpConfig.settings(layers.resolved).left.map(_.toString)
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
+      fetchChain <- FetchChainConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
       timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
       research <- ResearchConfig.settings(layers.resolved).left.map(_.toString)
@@ -285,6 +287,8 @@ import scala.jdk.CollectionConverters.*
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
                     candidateLimits <- Composition.candidateLimits(graph)
+                    acquirePolicy <- Composition.acquirePolicy(graph)
+                    fetchSettings <- Composition.fetchSettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -293,7 +297,9 @@ import scala.jdk.CollectionConverters.*
                     plugins,
                     coreLimits,
                     verdicts,
-                    candidateLimits
+                    candidateLimits,
+                    acquirePolicy,
+                    fetchSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -308,7 +314,9 @@ import scala.jdk.CollectionConverters.*
                           plugins,
                           coreLimits,
                           verdicts,
-                          candidateLimits
+                          candidateLimits,
+                          acquirePolicy,
+                          fetchSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -708,6 +716,15 @@ import scala.jdk.CollectionConverters.*
                               origin = origin.id,
                               discovery = Discovery(sources, scholarly, assessments, discoverySettings),
                               retractions = Retraction.Mirror(scholarly, assessments, scholarlySettings.retractions),
+                              fetching = ChainFetching(
+                                Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                                PluginBoot.Logged,
+                                HostDownload(summon[Http], fetchChain.largest),
+                                budgets,
+                                plugins,
+                                fetchSettings
+                              ),
+                              acquirePolicy = acquirePolicy,
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
                             )

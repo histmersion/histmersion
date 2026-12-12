@@ -131,6 +131,8 @@ object McpContractSuite:
   def differs: Map[String, String] = Map(
     "event_catalogues: only next offers it" ->
       "the read-only event catalogue listing projects the same operation as REST and the CLI (S7, G72)",
+    "ingest_doi: only next offers it" ->
+      "A2 adds the legal-only identifier ingest; the frozen M2 excerpt contains no acquisition tools",
     "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",

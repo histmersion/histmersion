@@ -28,12 +28,14 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.LibraryState
 import domain.library.acquisition.{
+  Acquiring,
   AssessmentService,
   Attempt,
   AttemptService,
   CandidateService,
   CoreQuota,
   Discovery,
+  Fetching,
   HttpScholarly,
   Retraction,
   Scholarly,
@@ -104,7 +106,11 @@ final case class TestComposition(
     upstreams: Http = TestComposition.offline,
     assessments: Option[AssessmentService] = None,
     siteTypes: RefinementService = RefinementService.InMemory(AtomicReference(CatalogueState.empty)),
-    outbound: Http = TestComposition.offline
+    outbound: Http = TestComposition.offline,
+    fetching: Fetching = TestComposition.noCopies,
+    acquirePolicy: Acquiring.Policy = TestComposition.legalOnly,
+    acquireItems: Option[WorklistService] = None,
+    acquireAttempts: Option[AttemptService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -306,7 +312,9 @@ final case class TestComposition(
     val owners = PersonalOwners
       .of(sources, articles, RecordService.InMemory(AtomicReference(Record.Fates.none)))
       .fold(problems => throw AssertionError(problems.toString), identity)
-    val worklist = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
+    val worklist = acquireItems.getOrElse(
+      WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
+    )
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
     val scholarlySettings = DiscoveryConfig
       .scholarly(bundledLayers)
@@ -425,7 +433,7 @@ final case class TestComposition(
       upstreamBudgets = UpstreamBudget.Lender.withheld,
       worklist = worklist,
       candidates = CandidateService.InMemory(AtomicReference(CandidateService.State.empty), TestComposition.clock),
-      attempts = AttemptService.InMemory(AtomicReference(Map.empty), worklist),
+      attempts = acquireAttempts.getOrElse(AttemptService.InMemory(AtomicReference(Map.empty), worklist)),
       acquisitionClock = TestComposition.clock,
       verdictSettings = Live.fixed(
         Verdict.Settings(
@@ -451,7 +459,9 @@ final case class TestComposition(
         assessed,
         DiscoveryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       ),
-      retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions)
+      retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
+      fetching = fetching,
+      acquirePolicy = Live.fixed(acquirePolicy)
     )
 
   def bundledUi: Ui =
@@ -476,6 +486,13 @@ object TestComposition:
   def noConverter: Converter = new Converter:
     def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
       Left(NonEmptyVector.one(Converter.Problem.Refused))
+
+  def noCopies: Fetching = new Fetching:
+    def generation: Attempt.Generation = Attempt.Generation("offline")
+    def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched = Fetching.Fetched.Missing(Vector.empty)
+
+  def legalOnly: Acquiring.Policy =
+    Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld)
 
   def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
     def check(item: Ingest.Item): Either[Problems, Unit] =

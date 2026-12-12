@@ -1,19 +1,22 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.util.identity.{Readable, Record, RecordService, Referable, Reference}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Problem, Problems}
+import domain.kernel.time.Year
+import domain.library.{Citekey, LibraryState}
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import util.identity.{Readable, Record, RecordService, Referable, Reference}
+
 import hearth.kindlings.optics.syntax.*
-import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 abstract class SourceServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState)(use: SourceService => A): A

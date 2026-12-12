@@ -6,6 +6,7 @@ import api.data.storage.StorageOperations
 import api.kernel.Markdown
 import api.kernel.operation.{Asked, Command}
 import api.library.LibraryOperations
+import api.library.acquisition.AcquireOperations
 import api.library.search.SearchOperations
 import api.library.sources.Source
 import api.personal.PersonalOperations
@@ -25,6 +26,19 @@ final class CatalogueRenderingSuite extends FunSuite:
     Invocation(command = command, captures = Vector.empty, query = Vector.empty, body = None)
 
   private def shown(markdown: Option[Markdown]): Option[String] = markdown.map(_.spelled)
+
+  test("identifier ingest is discovered as a write and renders the server's report"):
+    val command = AcquireOperations.command(AcquireOperations.Ingest)
+    val invocation = Invocation
+      .of(Command.Listing(Vector(command)), Vector("ingest", "--body", """{"id":"arxiv:2101.00001"}"""))
+      .getOrElse(fail("no ingest command"))
+    assertEquals(invocation.command.path.map(_.text.spelled).mkString("/"), "api/acquire/ingest")
+    val report =
+      """{"assessment":null,"citekey":"zqa_fixture","created":true,"doi":null,"dropIn":"Add the file","edgesAdded":0,"pdf":null,"steps":[],"title":"A preprint"}"""
+    val rendered = shown(rendering.markdown(invocation, 200, report)).getOrElse(fail("no ingest rendering"))
+    assert(rendered.startsWith("### Ingested `zqa_fixture`"))
+    assert(rendered.contains("Add the file"))
+    assertEquals(rendering.markdown(invocation, 403, "{}"), None)
 
   test("source formatting commands render reports through the discovered operations"):
     val commands = Vector(

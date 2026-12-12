@@ -113,6 +113,21 @@ object DiscoveryUpstream:
       authors = List("Di Zqreader"),
       cited = 5
     ),
+    "10.5555/zq.licensed" -> work(
+      doi = "10.5555/zq.licensed",
+      title = "A licensed Zq survey",
+      year = 2020,
+      authors = List("Qi Zqlicence"),
+      cited = 7
+    ),
+    "10.5555/zq.gold" -> work(
+      doi = "10.5555/zq.gold",
+      title = "Gold open access on a refusing host",
+      year = 2022,
+      authors = List("Fay Zqgold"),
+      cited = 9,
+      open = Some(("gold", "cc-by-4.0"))
+    ),
     "10.5555/zq.retracted" -> work(
       doi = "10.5555/zq.retracted",
       title = "A retracted claim about Zqtell",

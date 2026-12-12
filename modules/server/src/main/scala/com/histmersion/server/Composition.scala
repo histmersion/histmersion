@@ -13,8 +13,8 @@ import api.kernel.BuildId
 import api.kernel.operation.{Command, Operation}
 import api.kernel.time.Year
 import api.library.LibraryOperations
-import api.library.acquisition.AcquisitionOperations
 import api.library.acquisition.DiscoveryOperations
+import api.library.acquisition.{AcquireOperations, AcquisitionOperations}
 import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
@@ -25,8 +25,9 @@ import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.library.OcrConfig
-import config.library.{AcquisitionConfig, CandidateLimitsConfig}
+import config.library.{AcquirePolicyConfig, AcquisitionConfig, CandidateLimitsConfig}
 import config.personal.PersonalConfig
+import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
@@ -46,14 +47,20 @@ import domain.library.{QueryControllers, QueryHandlers}
 import domain.library.{SearchControllers, SearchHandlers}
 import domain.library.acquisition.UpstreamQuotaService
 import domain.library.acquisition.{
+  AcquireControllers,
+  AcquireRoutes,
+  Acquiring,
   AcquisitionControllers,
   AcquisitionHandlers,
   Attempt,
   AttemptService,
+  BrowserAcquiring,
   CandidateService,
+  ChainFetching,
   Discovery,
   DiscoveryControllers,
   DiscoveryRoutes,
+  Fetching,
   Retraction,
   Verdict,
   WorklistService
@@ -215,6 +222,8 @@ final class Composition(
     val origin: Id[Origin],
     val discovery: Discovery,
     val retractions: Retraction.Mirror,
+    val fetching: Fetching,
+    val acquirePolicy: Live[Acquiring.Policy],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1)
 ) extends SharedCapability:
@@ -320,6 +329,7 @@ final class Composition(
       registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
       registry.commands[DiscoveryOperations](DiscoveryOperations) ++
+      registry.commands[AcquireOperations](AcquireOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
@@ -338,6 +348,7 @@ final class Composition(
       ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
       DiscoveryOperations.requirements ++
+      AcquireOperations.requirements ++
       BasemapOperations.requirements
   )
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(plugins, answers)
@@ -474,6 +485,16 @@ final class Composition(
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
   lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
   lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
+  lazy val acquiring: Acquiring = Acquiring(
+    sources,
+    discovery,
+    fetching,
+    ingestQueue,
+    acquirePolicy,
+    BrowserAcquiring(worklist, attempts, fetching, acquisitionClock)
+  )
+  lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
+  lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
 
   private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors
@@ -501,6 +522,7 @@ final class Composition(
       registry.documented[ResolveOperations](ResolveOperations) ++
       registry.documented[AcquisitionOperations](AcquisitionOperations) ++
       registry.documented[DiscoveryOperations](DiscoveryOperations) ++
+      registry.documented[AcquireOperations](AcquireOperations) ++
       registry.documented[BasemapOperations](BasemapOperations)
 
   private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
@@ -526,6 +548,7 @@ final class Composition(
       registry.rest[ResolveOperations](ResolveOperations, resolveHandlers) ++
       registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
       registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
+      registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
 
   private[server] def tools: Vector[Tool] =
@@ -546,7 +569,8 @@ final class Composition(
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
-      registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations))
+      registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
+      registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations))
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
@@ -640,6 +664,40 @@ object Composition:
           .map(_.verdicts)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def acquirePolicy(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Acquiring.Policy]] =
+    graph
+      .node[Acquiring.Policy](
+        Plan.Name("acquire.policy"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.allow-unauthorised"))
+      )(building =>
+        AcquirePolicyConfig
+          .settings(building.config.resolved)
+          .map(_.policy)
+          .left
+          .map(_ =>
+            NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.allow-unauthorised")))
+          )
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def fetchSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ChainFetching.Settings]] =
+    graph
+      .node[ChainFetching.Settings](
+        Plan.Name("acquire.chain"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.chain"), Plan.Key("histmersion.acquire.allow-unauthorised"))
+      )(building =>
+        FetchChainConfig
+          .settings(building.config.resolved)
+          .map(read => ChainFetching.Settings(read.order, read.unauthorised))
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.chain"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

@@ -1,9 +1,13 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.regex.Matcher
+
 import scala.annotation.tailrec
 import scala.util.matching.Regex
 

@@ -1,18 +1,21 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.kernel.Words
-import com.histmersion.util.identity.{Origin, Record}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.{Citekey, LibraryState}
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import kernel.Words
+import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.util.nonempty.NonEmptyVector
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 

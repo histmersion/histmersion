@@ -9,6 +9,7 @@ import api.data.storage.StorageOperations
 import api.kernel.Markdown
 import api.kernel.operation.{Answer, Asked, Catalogue, Command, Rendered}
 import api.library.LibraryOperations
+import api.library.acquisition.AcquireOperations
 import api.library.acquisition.AcquisitionOperations
 import api.library.acquisition.DiscoveryOperations
 import api.library.query.QueryOperations
@@ -52,7 +53,7 @@ object CatalogueRendering:
         QueryOperations
       ) ++ of(
         AcquisitionOperations
-      ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(
+      ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(AcquireOperations) ++ of(
         BasemapOperations
       )
     )

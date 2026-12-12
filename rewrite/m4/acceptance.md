@@ -6,7 +6,7 @@ is in flight, and what is missing and why.
 Status on 2026-12-12: lane 1's W1–W6 are on `next` (#457, one commit per slice: 6cbf000d8 W1–W3, ece9978f3 W5,
 4226380ff W4, 5c56dd4e0 W6; W4b's wire and API in #418). Lane 2's P1 and P2 are on `next` (#349–#366, #370, #374,
 #395, #397), and parts of A3 and A4 (the stack under #428). A1 (discovery, refs, assessment, retractions) and A2
-(ingest by identifier) are not started: no such operation is on `next`. Lane 2's rows are at the end of §1.
+(ingest by identifier) are recorded below on the stacked `m4-a2` branch, pending landing on `next`. Lane 2's rows are at the end of §1.
 
 ## 1. Slices
 
@@ -63,12 +63,17 @@ compile and test scope rather than CI's complete root `testOnly *` run; no datab
 | P1 the SPI and the host (lane 2; rows added by the audit of 2026-12-12) | landed (#349–#357, #359–#361, #363–#366) | `plugin-api`, `util.plugins` (discovery, settings, staged registration, generations, the guard's time budget), E-PLUGINCALL (#349) and E-PLUGINSCAN (#354, a build canary under `canaries/builds/E-PLUGINSCAN`), manifest grants and the granted `Context` (#357, #361), `plugin-testkit` (#366; `PluginHarnessSuite`, `RecordingsSuite`; its public JVM API recorded and checked, #397). SPI generations continued in M6 (generation 12, #460) |
 | P2 upstreams and fetchers | landed (#370, #374, #395, #397) | `plugins/fetchers`: archive-org, oa-unpaywall, oa-openalex, oa-core (on the host's CORE budget), oa-landing, pmc, arxiv, each with a testkit suite over recordings (`ArchiveOrgKitSuite`, `OpenAccessKitSuite`, `CoreKitSuite`, `LandingKitSuite`, `PmcKitSuite`, `FetcherPluginsKitSuite`); the fetch chain with its order and legal gate in `util.plugins`; `FirstPartyPluginsSuite` (server). The allow-list scan runs on each first-party plugin through E-PLUGINSCAN |
 | A1 acquisition reads and assessment | landed on the `m4-a1` branch (2026-12-12); `licence.txt`'s fill-licences lines not built | `library-model`: `Identifier` (DOI, arXiv, citekey-shaped name), `Work` (the proposed citekey, folded and legacy; `Found.marked` by DOI then citekey), `Deposited.resolved` (a deposited reference by DOI, proposed citekey, one prefix), `Followup` (master's cue classification, ranking, `since`), `Assessment` (verdict, recommendation, status decision with `Force`), `Retraction` (the export's CSV, its `Mirror`: asked, run by the server's ticker, failure kept), `Wikirefs`, the `Scholarly` port, `Discovery` (search, meta, wikirefs, references and follow-ups with `Apply` through W1's patch and W2's edges, assess recording and applying a status), `AssessmentService` (`assessments`, `retraction_watch`) on both twins; `SourceService.holdingDois` on both twins. `library-infra`: `HttpScholarly` over `util.http` (OpenAlex, Crossref fallback with Unpaywall, Semantic Scholar with OpenAlex fallback, Wikipedia, the Retraction Watch export), `PostgresAssessmentRepository`, `StoredNotices`. `library-wire`/`library-surface`: `DiscoveryOperations` (`discover`, `work_meta`, `wikirefs`, `refs`, `followups`, `assess`, `retractions`, `update_retractions` on REST, MCP and CLI), master's Markdown, `DiscoveryWording`. `library-config`: `DiscoveryConfig`. Tests: `WorkSuite` 5, `RulesSuite` 7, `HttpScholarlySuite` 4, `AssessmentServiceContract` 2 on both twins, `SourceServiceContract` +1 on both twins, `DiscoveryConfigSuite` 2, `DiscoveryMarkdownSuite` 2, `DiscoveryHandlersSuite` 3. Oracle: `discovery.txt` (copied unchanged from master) replayed by `DiscoveryReplaySuite` over HTTP on a scratch database with master's fake upstreams scripted in-process (no network): 26 steps answer master's answer, the 5 puts without `illustration`/`creator`/`uid` (as `written.txt`), 7 refusals master's status, 2 MCP steps elsewhere (master's multi-argument tools, `../migration.md` §6), and every step asks the upstreams exactly as master asked them; afterwards `edges` holds the one `cites` edge `--apply` wrote and `assessments` 4 rows. Upstream quotas: the CORE budget (`UpstreamQuotaService`) was already on `next`; A1 calls no metered upstream. Not built: `POST /api/media/fill-licences` (`licence.txt`, needs A2's ingest of a licensed copy), Semantic Scholar's key (§6) |
-| A2 ingest by identifier | not started | the fetch chain exists (P2), but no `POST /api/acquire/ingest` or `ingest_doi` |
+| A2 ingest by identifier | implemented on `m4-a2` (2026-12-12); verification below | `Acquiring` reuses A1's `Discovery`, `Identifier.parse` and proposed citekeys. `ChainFetching` uses the hot plugin generation, configured order followed by other registrations, one memo and the shared CORE lender. Fetched bytes go to W6's `Ingest.Queue`, whose worker stores the original, body and chunks. Existing originals are kept unless refetched; metadata-only sources retain the drop-in instructions; reference edges, assessment and a copy's licence are stored. REST `POST /api/acquire/ingest`, MCP `ingest_doi` (`body`, legal-only even if the legacy agent switch is on), generated CLI `ingest --body …`, typed refusals and Markdown are wired in production. ADR 0038's per-fetcher miss logging is shared by every caller. `SourceServiceContract` runs licence recording on both twins; `AcquiringSuite` and `ChainFetchingSuite` cover the domain and adapter. `IdentifierIngestReplaySuite` uses first-party plugins, scripted HTTP, Postgres under an ICU collation, W6's worker and master's unchanged `ingest.txt`; §5 names the compared fields and differences. The media licence fill still needs M7's assets service, not another fetch operation. |
 | A3 collections | partly landed (the stack under #428) | the collection kind in the SPI and testkit; `plugins/calibre` (calibredb through granted roots and bounded tools; `CalibreKitSuite`); its settings in the settings contract. Not on `next`: `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`, archive.org's collection, `oracle/acquisition/collections.txt` |
 | A4 the acquire worklist and candidates | partly landed (the stack under #428; `a4-worklist.md`) | ten operations (`acquire_list`, `acquire_add`, `acquire_edit`, `acquire_remove`, `acquire_export`, `candidates`, `candidates_mark`, `candidate_watches`, `research_state`, `acquire_why`) over services with Postgres and in-memory twins; `AcquireOracleReplaySuite` replays the first ten `acquire.txt` steps and names the other 28 as blocked. Production's research state answers 503 until a fetch-generation host is wired; recheck, the candidate sweep and the research-state read equivalence are not built (`a4-worklist.md`) |
 
 
 Not yet in W1: `createdBy`/`via` (M9). Findings, edges and the body arrived with W2; `strict` with W4b. Until W2 a put keeps a source's stored findings and edges, where master replaced them.
+
+A2's licence prerequisite is present: the fetched copy's declared licence is recorded in `sources.license` only
+when it is blank. Master's `POST /api/media/fill-licences` previews and fills blank licences on extracted `assets`
+with no external provider, grouped by source. There are no media implementation sources in this checkout; the
+converter's images are still M7's (W6b above). A2 therefore does not close `licence.txt`'s two fill-licences lines.
 
 The owner's decision 2 (2026-12-05) as built: a put or patch refuses an unknown key with master's sentence
 (`unknown key 'nope' (one of: …)`, the nested object's path first, `'status' belongs under 'metadata'
@@ -166,3 +171,41 @@ check the `!!binary` round trip after the fix (its venue read back as written).
 Cross-reading: master's binary on next's written copy answered 200 to `/api/citekeys`, `/api/source-aliases`,
 `/api/contradictions` and, for each of the 1,358 citekeys, the source's JSON, its view, its neighbors and its export.
 Both copies and the scratch folder were dropped afterwards.
+
+## 5. A2: identifier ingest (2026-12-12)
+
+`IdentifierIngestReplaySuite` copies `oracle/acquisition/ingest.txt` unchanged from `origin/master` (git blob
+`8a84f903c8ca5ed167df2f504820cb15237fc864`). It runs the first-party plugin registrations and fetch chain over
+scripted HTTP, with `oracle@example.org` as the contact and no captured request headers. The URLs are HTTPS at
+the plugins' declared hosts, intercepted in-process; the fixture PDFs have master's exact bytes. REST binds port
+0. The database is a scratch `*_test` database on port 55473, created with an ICU English collation and dropped
+after the run. Sources, reference edges, assessments, CORE quotas, browser-download worklist items and attempts
+use their Postgres services; the original files and job service use W6's in-memory fixtures, with a stub converter.
+
+The scenario replays the twelve identifier-ingest REST lines (open DOI, repeat, refetch, licensed plugin copy and
+refetch, arXiv, closed DOI, gold OA on a refusing host, legal-only with an explicit citekey, unknown DOI with and
+without an explicit citekey, an existing citekey), the malformed citekey refusal, the stored source and converted
+body, and the three MCP `ingest_doi` lines. Each fetched copy's queued job has the recorded SHA-256; processing it
+writes the original and nonempty chunks. The source's reference edge remains single after repeated ingest. A gold
+OA miss creates one browser-download item and records the no-copy attempt. CORE spends six lookup tokens and
+sends six HTTP requests; later requests, including MCP, spend and send none. An unauthorised probe is registered,
+both legacy switches are enabled in the fixture, and no legal-only request calls it. Both registry operations
+refuse a principal holding only `library.read`.
+
+The response comparisons retain all fields except the differences named in `../migration.md` §6: the local spool
+path, the Unpaywall licence now preserved by P2, and the chain's typed reasons (the replay compares fetcher order;
+`ChainFetchingSuite` separately compares the typed answers). The fixture's permitted HTTPS PDF URLs are mapped
+to the captured loopback URLs for comparison. W1's inherited `illustration`, `creator` and `uid` differences are
+excluded from the stored-source comparison. MCP compares the complete Markdown with the same typed-reason
+projection; its refusal remains an error. The recorded oracle file is never edited or re-recorded.
+
+Validation on 2026-12-12: root `Test/compile` passed. Actual `testOnly *` runs passed for `library-model`,
+`library-infra`, `library-config`, `library-wire`, `library-wire-js`, `library-surface`, `library-verified`,
+`util-plugins-model`, `util-plugins-config`, `util-plugins-infra`, `plugins-fetchers`, `plugin-testkit`, `cli`,
+`server` and `architecture`. The final server run completed 643 tests with no failures and one existing opt-in
+ignore (`RealConverterDbSuite`); architecture completed seven with no failures. The source contract completed
+43 InMemory cases and 44 Postgres cases. A2's focused proofs include `BrowserRulesSuite` (3), `AcquiringSuite`
+(9), `ChainFetchingSuite` (6), `IdentifierIngestReplaySuite` (1 replay), and `IngestedSuite` (2 on JVM and JS).
+The standalone format check passed, including its rejecting canary. The import-conventions tool normalized only
+the touched Scala files; its final audit passed. No enforcement file changed, and no oracle or contract answer
+was re-recorded. The captured oracle retains its original Markdown line-break whitespace.

@@ -1,27 +1,29 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
+
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.citations.stored.{EdgeRow, KindWord}
+import domain.library.findings.Finding
+import domain.library.findings.stored.FindingRow
+import domain.library.sources.stored.SourceRow
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.PeriodDb.given
+import kernel.boundary.db.TextArrayDb.given
+import kernel.boundary.db.UuidArrayDb.given
+import util.database.Schema
+import util.database.Sql.rows
+import util.database.Sql.written
+import util.database.stored.StoredCreator
+import util.identity.Record
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.citations.stored.{EdgeRow, KindWord}
-import com.histmersion.util.database.Schema
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.findings.stored.FindingRow
-import com.histmersion.domain.library.sources.stored.SourceRow
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.PeriodDb.given
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.kernel.boundary.db.UuidArrayDb.given
-import com.histmersion.util.identity.Record
-import com.histmersion.util.database.Sql.rows
 
 final class PostgresSourceRepository extends Source.Repository:
   def holders(sha256: Source.Sha256)(using ReadTx): Either[Problems, Vector[Citekey]] =
