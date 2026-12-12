@@ -1,7 +1,7 @@
 package com.histmersion.api.kernel.operation
 
 import java.nio.ByteBuffer
-import sttp.model.ContentTypeRange
+import sttp.model.{ContentTypeRange, Header}
 import sttp.tapir.{
   emptyInput,
   oneOfBody as alternatives,
@@ -24,7 +24,13 @@ final class Input[I] private (
       read,
       input =>
         val written = write(input)
-        Input.Written(segments.toVector ++ written.segments, written.parameters, written.body, written.entity)
+        Input.Written(
+          segments.toVector ++ written.segments,
+          written.parameters,
+          written.body,
+          written.entity,
+          written.headers
+        )
     )
 
   def followedBy(segments: String*): Input[I] =
@@ -34,7 +40,7 @@ final class Input[I] private (
       read,
       input =>
         val written = write(input)
-        Input.Written(written.segments ++ segments, written.parameters, written.body, written.entity)
+        Input.Written(written.segments ++ segments, written.parameters, written.body, written.entity, written.headers)
     )
 
   def map[J](decode: I -> J)(encode: J -> I): Input[J] =
@@ -49,7 +55,8 @@ object Input:
       segments: Vector[String],
       parameters: Vector[(String, String)],
       body: Option[String],
-      entity: Option[Entity] = None
+      entity: Option[Entity] = None,
+      headers: Vector[Header] = Vector.empty
   )
 
   enum Entity:
@@ -127,6 +134,20 @@ object Input:
       value => Written(Vector.empty, input.codec.encode(value).map(input.name -> _).toVector, None)
     )
 
+  def header[A](input: EndpointIO.Header[A]): Input[A] =
+    Input(
+      input,
+      (asked, captures) =>
+        input.codec.decode(asked.headers.filter(_.is(input.name)).map(_.value).toList).map(value => (value, captures)),
+      value =>
+        Written(
+          Vector.empty,
+          Vector.empty,
+          None,
+          headers = input.codec.encode(value).map(text => Header(input.name, text)).toVector
+        )
+    )
+
   def body[A](input: EndpointIO.Body[String, A]): Input[A] =
     Input(
       input,
@@ -151,7 +172,8 @@ object Input:
           left.segments ++ right.segments,
           left.parameters ++ right.parameters,
           right.body.orElse(left.body),
-          right.entity.orElse(left.entity)
+          right.entity.orElse(left.entity),
+          left.headers ++ right.headers
         )
     )
 

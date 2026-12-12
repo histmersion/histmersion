@@ -1,7 +1,8 @@
 package com.histmersion.api.kernel.operation
 
 import munit.FunSuite
-import sttp.tapir.{path, query, stringBody}
+import sttp.tapir.{header, path, query, stringBody}
+import sttp.model.Header
 
 final class AskedSuite extends FunSuite:
   final private case class Span(from: Int, to: Int)
@@ -67,3 +68,25 @@ final class AskedSuite extends FunSuite:
 
   test("a capture left over is no input of the operation"):
     assertEquals(Asked(Vector("extra"), Vector.empty, None).input(version), None)
+
+  test("headers retain their codecs, case-insensitive names and values through mapped paths"):
+    val input = Input
+      .pair(Input.capture(path[String]("id")), Input.header(header[Option[String]]("If-None-Match")))
+      .map(parts => parts)(parts => parts)
+      .at("api")
+      .followedBy("tile")
+    val operation = Operation(
+      Operation.Id("conditional"),
+      Operation.Summary("conditional tile"),
+      Surfaces.All,
+      Exchange.get(input, Output.empty)
+    )
+    val tag = Some("W/\"held\", \"other\"")
+    val written = input.write(("one", tag))
+    assertEquals(written.segments, Vector("api", "one", "tile"))
+    assertEquals(written.headers, Vector(Header("If-None-Match", tag.get)))
+    assertEquals(
+      Asked(Vector("one"), Vector.empty, None, headers = Vector(Header("if-none-match", tag.get))).input(operation),
+      Some(("one", tag))
+    )
+    assertEquals(Asked(Vector("one"), Vector.empty, None).input(operation), Some(("one", None)))

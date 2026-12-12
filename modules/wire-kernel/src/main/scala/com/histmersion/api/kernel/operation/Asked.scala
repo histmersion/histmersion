@@ -1,12 +1,14 @@
 package com.histmersion.api.kernel.operation
 
 import sttp.tapir.DecodeResult
+import sttp.model.Header
 
 final case class Asked(
     captures: Vector[String],
     parameters: Vector[(String, String)],
     body: Option[String],
-    entity: Option[Input.Entity] = None
+    entity: Option[Input.Entity] = None,
+    headers: Vector[Header] = Vector.empty
 ):
   def input[I, O](operation: Operation[I, O]): Option[I] =
     operation.exchange.input.read(this, captures.toList) match
