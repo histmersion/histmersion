@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.maptiles
 
 import domain.catalogue.maptiles.stored.GridCellRow
-import domain.catalogue.places.{Place, PlaceSql, SiteTypesSql}
+import domain.catalogue.places.{PlaceSql, SiteTypesSql}
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
@@ -15,7 +15,7 @@ import java.util.Locale
 
 private[maptiles] object UndatedSiteRepo:
   private def undated: Frag =
-    sql"p.kind = ${Place.Kind("site")} AND p.geom IS NOT NULL AND lower_inf(p.period) AND upper_inf(p.period)"
+    sql"${PlaceSql.site} AND p.geom IS NOT NULL AND lower_inf(p.period) AND upper_inf(p.period)"
 
   private def typed(siteType: Option[TileFeatures.Text]): Frag =
     siteType

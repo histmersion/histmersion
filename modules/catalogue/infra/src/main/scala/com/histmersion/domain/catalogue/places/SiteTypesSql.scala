@@ -31,4 +31,4 @@ private[catalogue] object SiteTypesSql:
       sql"ARRAY(SELECT btrim(x) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof($p.properties->'p31') = 'array' THEN $p.properties->'p31' ELSE '[]'::jsonb END) x)"
     val own = best(classes, _.wikidata)
     val imported = best(sql"ARRAY[btrim($p.properties->>'class')]", _.wikidata)
-    sql"CASE WHEN $p.kind IN (${Place.Kind("site")}, ${Place.Kind("feature")}) THEN coalesce($stored, $pleiades, $geonames, $settled, $own, $imported) END"
+    sql"CASE WHEN $p.kind IN ('site', 'feature') THEN coalesce($stored, $pleiades, $geonames, $settled, $own, $imported) END"

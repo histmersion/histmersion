@@ -81,3 +81,4 @@ audited and moved here.
 | [0045](0045-raster-byte-buffers-under-separation-checking.md) | Raster codecs use buffers at the Java compression boundary and bound decoded allocations |
 | [0046](0046-typed-operation-inputs-and-outputs.md) | Operations preserve typed codecs across HTTP, MCP and clients |
 | [0047](0047-host-owned-core-budget.md) | CORE spending is persisted by the host and shared with its callers |
+| [0066](0066-map-tile-predicates-and-layer-inputs.md) | Map tiles keep partial-index predicates fixed and resolve only the layer's inputs |

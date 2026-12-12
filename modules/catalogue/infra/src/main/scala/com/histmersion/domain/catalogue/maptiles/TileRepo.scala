@@ -3,7 +3,7 @@ package domain.catalogue.maptiles
 
 import domain.catalogue.events.{Event, PostgresEventRepository}
 import domain.catalogue.maptiles.stored.{GridCellRow, SiteRow, TileCellRow}
-import domain.catalogue.places.{Place, PlaceSql, SiteTypesSql}
+import domain.catalogue.places.{PlaceSql, SiteTypesSql}
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
@@ -184,7 +184,7 @@ object TileRepo:
     sql"""SELECT p.id AS key, ST_X(a.pt) AS lon, ST_Y(a.pt) AS lat, lower(p.period) AS ps, upper(p.period) - 1 AS pe,
       $marked AS ub FROM places p
       CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(p.geom) = 'POINT' THEN p.geom ELSE ST_PointOnSurface(p.geom) END AS pt) a
-      WHERE p.kind = ${Place.Kind("site")} AND p.geom IS NOT NULL AND ${PlaceSql.dated} AND p.geom && ${envelope(
+      WHERE ${PlaceSql.site} AND p.geom IS NOT NULL AND ${PlaceSql.dated} AND p.geom && ${envelope(
         c
       )} AND ${PlaceSql.informative}
       AND ${PlaceSql.inWindow(
