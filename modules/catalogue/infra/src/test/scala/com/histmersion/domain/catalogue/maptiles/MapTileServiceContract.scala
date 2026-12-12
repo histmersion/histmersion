@@ -96,6 +96,41 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
       assertEquals(answer(f, world()).status, MapTileService.Status.Ok)
     }
 
+  test("dated and undated tiles omit labels that name nothing while retaining descriptive unnamed labels"):
+    withFixture { f =>
+      Vector("Untitled", "  uNnAmEd villa \t", "Unnamed", "Unnamed Gate of the Wall").zipWithIndex.foreach {
+        (label, index) =>
+          Vector(false, true).foreach { undated =>
+            val _ = f.places
+              .add(
+                Place.Add(
+                  Place.Id.lifted(s"tile_label_${index}_$undated"),
+                  Place.Label.lifted(label),
+                  Place.Kind("site"),
+                  Place.Point(Place.Lat(40.0), Place.Lon(34.6)),
+                  Place.Source("manual"),
+                  Vector.empty,
+                  None,
+                  Option.unless(undated)(Place.Period(Some(Year(-1600L)), Some(Year(-1200L))))
+                )
+              )
+              .fold(p => fail(p.toString), identity)
+          }
+      }
+      assertEquals(ids(answer(f, world())), Vector("tile_label_3_false"))
+      assertEquals(
+        ids(answer(f, world().modify(_.undated).setTo(MapTileService.Undated.Include))),
+        Vector("tile_label_3_false", "tile_label_3_true")
+      )
+      assertEquals(f.tiles.rebuild, Right(()))
+      val rebuilt = world()
+        .modify(_.undated)
+        .setTo(MapTileService.Undated.Include)
+        .modify(_.events.filter.from)
+        .setTo(Some(Year(-1500L)))
+      assertEquals(ids(answer(f, rebuilt)), Vector("tile_label_3_false", "tile_label_3_true"))
+    }
+
   test("time and type filters select sites while unrelated layer filters leave their bytes and tag alone"):
     withFixture { f =>
       seed(f)

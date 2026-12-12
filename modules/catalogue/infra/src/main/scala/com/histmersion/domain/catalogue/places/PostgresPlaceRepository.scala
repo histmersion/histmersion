@@ -106,7 +106,7 @@ object PostgresPlaceRepository:
     sql"(p.import_source IN $importedList AND NOT (lower_inf(p.period) AND upper_inf(p.period)))"
   private[places] def undatedImportSql: Frag =
     sql"(coalesce(p.import_source, '') IN $importedList AND lower_inf(p.period) AND upper_inf(p.period))"
-  private[places] val uninformativeLabel = """^\\s*(untitled|unnamed(\\s+\\w+)?)\\s*$"""
+  private[places] val uninformativeLabel = """^\s*(untitled|unnamed(\s+\w+)?)\s*$"""
   private[places] val sameStateOverlap = 0.5
 
   private[places] def importedSql(alias: Frag): Frag = sql"coalesce($alias.import_source, '') IN $importedList"
