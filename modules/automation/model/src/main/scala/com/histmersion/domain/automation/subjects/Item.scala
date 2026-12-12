@@ -12,7 +12,7 @@ final case class Item(
     status: Item.Status,
     outcome: Option[Item.Outcome],
     attempts: Item.Attempts,
-    run: Option[Run.Id],
+    run: Option[AgentRun.Id],
     updated: Item.Time
 ) derives CanEqual
 

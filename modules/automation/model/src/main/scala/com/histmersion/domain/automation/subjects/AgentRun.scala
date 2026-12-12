@@ -4,9 +4,9 @@ import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Instant
 
-final case class Run(id: Run.Id, started: Run.Start) derives CanEqual
+final case class AgentRun(id: AgentRun.Id, started: AgentRun.Start) derives CanEqual
 
-object Run:
+object AgentRun:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
 
@@ -44,4 +44,4 @@ object Run:
       .groupMap((run, _) => run)((_, round) => round)
       .map((run: Id, rounds: Vector[Round]) => run -> rounds.max)
 
-  def starts(runs: Vector[Run]): Map[Id, Start] = runs.map(run => run.id -> run.started).toMap
+  def starts(runs: Vector[AgentRun]): Map[Id, Start] = runs.map(run => run.id -> run.started).toMap

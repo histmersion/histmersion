@@ -12,7 +12,7 @@ object Subject extends Newtype[String, Pure]:
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject])(using
         ReadTx
     ): Either[Problems, Vector[Item]]
-    def steps(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run.Step]]
-    def runs(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run]]
+    def steps(runs: Set[AgentRun.Id])(using ReadTx): Either[Problems, Vector[AgentRun.Step]]
+    def runs(runs: Set[AgentRun.Id])(using ReadTx): Either[Problems, Vector[AgentRun]]
     def linked(kind: Goal.Link.Kind, refs: Set[Subject])(using ReadTx): Either[Problems, Vector[Goal.Linked]]
     def waiting(kinds: Set[Approval.Kind], subjects: Set[Subject])(using ReadTx): Either[Problems, Vector[Approval]]

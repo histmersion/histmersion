@@ -1,6 +1,14 @@
 package com.histmersion.server
 
-import com.histmersion.domain.automation.subjects.{Approval, Goal, Item, Run, Subject, SubjectService, SubjectState}
+import com.histmersion.domain.automation.subjects.{
+  AgentRun,
+  Approval,
+  Goal,
+  Item,
+  Subject,
+  SubjectService,
+  SubjectState
+}
 import com.histmersion.kernel.Newtype
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -24,14 +32,17 @@ abstract class SubjectServiceContract extends FunSuite:
 
   test("a run's round is the highest snapshot step it took; other steps and other runs do not count"):
     withService(world) { service =>
-      assertEquals(service.rounds(Set(first, second, Run.Id("zz-run-none"))), Right(Map(first -> Run.Round(12))))
+      assertEquals(
+        service.rounds(Set(first, second, AgentRun.Id("zz-run-none"))),
+        Right(Map(first -> AgentRun.Round(12)))
+      )
       assertEquals(service.rounds(Set.empty), Right(Map.empty))
     }
 
   test("a run's start is when it was created; an unknown run has none"):
     withService(world) { service =>
       assertEquals(
-        service.starts(Set(first, second, Run.Id("zz-run-none"))),
+        service.starts(Set(first, second, AgentRun.Id("zz-run-none"))),
         Right(Map(first -> at("2026-10-01T10:00:00.123456Z"), second -> at("2026-10-02T10:00:00Z")))
       )
     }
@@ -63,7 +74,7 @@ object SubjectServiceContract:
   private object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 
-  def at(text: String): Run.Start = Run.Start.lift.carried(Moment.at(text))
+  def at(text: String): AgentRun.Start = AgentRun.Start.lift.carried(Moment.at(text))
   def when(text: String): Item.Time = Item.Time.lift.carried(Moment.at(text))
 
   def review: Item.Manager = Item.Manager("review")
@@ -71,8 +82,8 @@ object SubjectServiceContract:
   def walls: Subject = Subject("zr_walls")
   def harbour: Subject = Subject("zr_harbour")
   def kings: Subject = Subject("zr_kings")
-  def first: Run.Id = Run.Id("zz-run-a")
-  def second: Run.Id = Run.Id("zz-run-b")
+  def first: AgentRun.Id = AgentRun.Id("zz-run-a")
+  def second: AgentRun.Id = AgentRun.Id("zz-run-b")
   def filter: Approval.Kind = Approval.Kind("article-filter")
   def publish: Approval.Kind = Approval.Kind("article-publish")
 
@@ -135,15 +146,15 @@ object SubjectServiceContract:
   def world: SubjectState = SubjectState(
     items = Vector(newer, tied, other, enriching, otherKind),
     steps = Vector(
-      Run.Step(first, Run.Step.Name("ledger")),
-      Run.Step(first, Run.Step.Name("snapshot-1")),
-      Run.Step(first, Run.Step.Name("snapshot-12")),
-      Run.Step(first, Run.Step.Name("snapshot-2-retry")),
-      Run.Step(first, Run.Step.Name("snapshot-x3")),
-      Run.Step(first, Run.Step.Name("snapshots-40")),
-      Run.Step(Run.Id("zz-run-c"), Run.Step.Name("snapshot-50"))
+      AgentRun.Step(first, AgentRun.Step.Name("ledger")),
+      AgentRun.Step(first, AgentRun.Step.Name("snapshot-1")),
+      AgentRun.Step(first, AgentRun.Step.Name("snapshot-12")),
+      AgentRun.Step(first, AgentRun.Step.Name("snapshot-2-retry")),
+      AgentRun.Step(first, AgentRun.Step.Name("snapshot-x3")),
+      AgentRun.Step(first, AgentRun.Step.Name("snapshots-40")),
+      AgentRun.Step(AgentRun.Id("zz-run-c"), AgentRun.Step.Name("snapshot-50"))
     ),
-    runs = Vector(Run(first, at("2026-10-01T10:00:00.123456Z")), Run(second, at("2026-10-02T10:00:00Z"))),
+    runs = Vector(AgentRun(first, at("2026-10-01T10:00:00.123456Z")), AgentRun(second, at("2026-10-02T10:00:00Z"))),
     goals = goals,
     links = goals.map(goal => Goal.Link(goal.slug, Goal.Link.Kind.Article, walls)) ++ Vector(
       Goal.Link(Goal.Slug("Zeta"), Goal.Link.Kind.Source, harbour),

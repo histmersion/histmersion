@@ -1,6 +1,6 @@
 package com.histmersion.domain.research.articles.review
 
-import com.histmersion.domain.automation.subjects.{Approval, Goal, Item, Run}
+import com.histmersion.domain.automation.subjects.{AgentRun, Approval, Goal, Item}
 import com.histmersion.domain.research.articles.Slug
 import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
@@ -59,7 +59,7 @@ object Review:
   final case class Facts(
       item: Option[Item],
       ledger: Option[Counts],
-      round: Option[Run.Round],
+      round: Option[AgentRun.Round],
       waiting: Vector[Approval]
   ) derives CanEqual
 
@@ -68,7 +68,7 @@ object Review:
       label: Badge.Label,
       detail: Badge.Detail,
       counts: Counts,
-      round: Option[Run.Round]
+      round: Option[AgentRun.Round]
   ) derives CanEqual
 
   object Badge:
@@ -90,19 +90,19 @@ object Review:
   final case class Finding(entry: Ledger.Entry, closedIn: Option[RunNumber]) derives CanEqual
 
   final case class Round(
-      run: Run.Id,
+      run: AgentRun.Id,
       number: RunNumber,
       round: Ledger.Round,
-      started: Option[Run.Start],
+      started: Option[AgentRun.Start],
       findings: Vector[Finding]
   ) derives CanEqual
 
-  def order(ledger: Ledger, starts: Map[Run.Id, Run.Start]): Vector[Run.Id] =
+  def order(ledger: Ledger, starts: Map[AgentRun.Id, AgentRun.Start]): Vector[AgentRun.Id] =
     ledger.runs.zipWithIndex
       .sortBy((run, index) => (starts.get(run), index))
       .map((run, _) => run)
 
-  def history(ledger: Ledger, starts: Map[Run.Id, Run.Start]): Vector[Round] =
+  def history(ledger: Ledger, starts: Map[AgentRun.Id, AgentRun.Start]): Vector[Round] =
     val numbered = order(ledger, starts).zipWithIndex.map((run, index) => run -> (index + 1)).toMap
     def closedIn(entry: Ledger.Entry): Option[RunNumber] =
       entry.closed.flatMap(closure => numbered.get(closure.run)).map(RunNumber.of)

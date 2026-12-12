@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research.articles.review
 
-import domain.automation.subjects.{Approval, Goal, Item, Run, Subject, SubjectService, SubjectState}
+import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, SubjectService, SubjectState}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.research.articles.{Article, ArticleService, CoverageWorld, ResearchState, Slug}
@@ -61,7 +61,7 @@ abstract class ReviewServiceContract extends FunSuite:
             findings = Review.Count(3),
             runs = Review.Count(2)
           ),
-          Some(Run.Round(2))
+          Some(AgentRun.Round(2))
         )
       )
       assertEquals(

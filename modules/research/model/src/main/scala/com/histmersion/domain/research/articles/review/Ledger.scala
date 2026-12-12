@@ -1,6 +1,6 @@
 package com.histmersion.domain.research.articles.review
 
-import com.histmersion.domain.automation.subjects.Run
+import com.histmersion.domain.automation.subjects.AgentRun
 import com.histmersion.domain.kernel.database.ReadTx
 import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import com.histmersion.domain.library.Citekey
@@ -16,7 +16,7 @@ final case class Ledger(
 ) derives CanEqual:
   def open: Vector[Ledger.Entry] = entries.filter(_.status == Ledger.Status.Open)
 
-  def runs: Vector[Run.Id] =
+  def runs: Vector[AgentRun.Id] =
     entries
       .flatMap(entry => entry.run +: entry.closed.map(_.run).toVector)
       .flatMap(Ledger.named)
@@ -29,7 +29,7 @@ object Ledger:
   type Round = Round.T
   object Round extends Newtype[Int, Pure]
 
-  private[review] def named(run: Run.Id): Option[Run.Id] = Option.when(run != Run.Id(""))(run)
+  private[review] def named(run: AgentRun.Id): Option[AgentRun.Id] = Option.when(run != AgentRun.Id(""))(run)
 
   enum Status(val wire: Status.Wire) derives CanEqual:
     case Open extends Status(Status.Wire("open"))
@@ -127,7 +127,7 @@ object Ledger:
   final case class Closure(
       by: Closure.By,
       round: Round,
-      run: Run.Id,
+      run: AgentRun.Id,
       note: Option[Closure.Note],
       quote: Option[Closure.Quote],
       citekey: Option[Citekey]
@@ -146,7 +146,7 @@ object Ledger:
 
   final case class Entry(
       finding: Finding,
-      run: Run.Id,
+      run: AgentRun.Id,
       round: Round,
       status: Status,
       claimed: Claimed,
@@ -154,7 +154,7 @@ object Ledger:
       reopened: Entry.Reopened,
       closed: Option[Closure],
       notFixedCount: Entry.NotFixedCount,
-      deferred: Option[Run.Id]
+      deferred: Option[AgentRun.Id]
   ) derives CanEqual
 
   object Entry:
@@ -167,7 +167,7 @@ object Ledger:
     type NotFixedCount = NotFixedCount.T
     object NotFixedCount extends Newtype[Int, Pure]
 
-  final case class Lesson(text: Lesson.Text, source: Lesson.Source, run: Run.Id, round: Round) derives CanEqual
+  final case class Lesson(text: Lesson.Text, source: Lesson.Source, run: AgentRun.Id, round: Round) derives CanEqual
 
   object Lesson:
     type Text = Text.T

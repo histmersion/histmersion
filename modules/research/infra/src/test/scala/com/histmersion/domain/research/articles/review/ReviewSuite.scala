@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research.articles.review
 
-import domain.automation.subjects.{Approval, Item, Run, Subject}
+import domain.automation.subjects.{AgentRun, Approval, Item, Subject}
 import domain.research.articles.Slug
 import kernel.Newtype
 
@@ -35,13 +35,13 @@ final class ReviewSuite extends FunSuite:
       case ((severity, status), index) =>
         entry(
           finding(Ledger.Finding.Id.lift.carried(Text.of(s"F$index")), Ledger.Reviewer.Rules, severity),
-          run = Run.Id.lift.carried(Text.of(s"run-${index % runs}")),
+          run = AgentRun.Id.lift.carried(Text.of(s"run-${index % runs}")),
           round = Ledger.Round(1)
         ).modify(_.status).setTo(status)
     }
     Review.Counts.of(Ledger(slug = Slug("zz-art"), entries = entries, lessons = Vector.empty, task = None))
 
-  private def facts(item: Option[Item], ledger: Option[Review.Counts], round: Option[Run.Round]): Review.Facts =
+  private def facts(item: Option[Item], ledger: Option[Review.Counts], round: Option[AgentRun.Round]): Review.Facts =
     Review.Facts(item = item, ledger = ledger, round = round, waiting = Vector.empty)
 
   private def badge(facts: Review.Facts): (Review.State, Review.Badge.Label, Review.Badge.Detail) =
@@ -109,7 +109,7 @@ final class ReviewSuite extends FunSuite:
       facts(
         item = Some(item(Item.Status.Active, None, Item.Attempts(2))),
         ledger = Some(counts(openMajors = 2, openMinors = 1, findings = 9, runs = 2)),
-        round = Some(Run.Round(3))
+        round = Some(AgentRun.Round(3))
       )
     )
     assertEquals(
@@ -120,7 +120,7 @@ final class ReviewSuite extends FunSuite:
         Review.Badge.Detail(
           "In review: the review panel is working on it now (round 3 of this run). Open so far: 2 MAJOR, 1 minor."
         ),
-        Some(Run.Round(3))
+        Some(AgentRun.Round(3))
       )
     )
     assertEquals(
@@ -137,7 +137,7 @@ final class ReviewSuite extends FunSuite:
       facts(
         item = Some(item(Item.Status.Done, Some(Item.Outcome("converged after 1 run")), Item.Attempts(1))),
         ledger = Some(counts(openMajors = 0, openMinors = 0, findings = 3, runs = 1)),
-        round = Some(Run.Round(2))
+        round = Some(AgentRun.Round(2))
       )
     )
     assertEquals(done.round, None)
@@ -311,7 +311,7 @@ final class ReviewSuite extends FunSuite:
     )
 
   test("a run named by no id is left out of the order and numbered unknown"):
-    val unnamed = history.modify(_.entries).using(_.map(found => found.modify(_.run).setTo(Run.Id(""))))
+    val unnamed = history.modify(_.entries).using(_.map(found => found.modify(_.run).setTo(AgentRun.Id(""))))
     assertEquals(Review.order(unnamed, Map.empty), Vector(first, second))
     assertEquals(
       Review.history(unnamed, Map.empty).map(round => (round.number, round.round)),

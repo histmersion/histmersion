@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.research.articles.review
 
-import domain.automation.subjects.Run
+import domain.automation.subjects.AgentRun
 import domain.research.articles.Slug
 import domain.research.stored.LedgerStored
 
@@ -113,7 +113,7 @@ final class LedgerStoredSuite extends FunSuite:
                 escalated = Ledger.Escalated.Regular,
                 pair = None
               ),
-              run = Run.Id("r1"),
+              run = AgentRun.Id("r1"),
               round = Ledger.Round(1)
             )
           ),

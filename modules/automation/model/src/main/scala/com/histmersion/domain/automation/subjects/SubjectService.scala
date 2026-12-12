@@ -6,8 +6,8 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait SubjectService:
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]]
-  def rounds(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Round]]
-  def starts(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Start]]
+  def rounds(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Round]]
+  def starts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Start]]
   def goals(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Vector[Goal]]]
   def waiting(kinds: Set[Approval.Kind], subjects: Set[Subject]): Either[Problems, Map[Subject, Vector[Approval]]]
 
@@ -20,11 +20,11 @@ object SubjectService:
       if targets.isEmpty then Right(Map.empty)
       else transactor.read(repository.items(manager, kind, targets)).map(Item.byTarget)
 
-    def rounds(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Round]] =
-      if runs.isEmpty then Right(Map.empty) else transactor.read(repository.steps(runs)).map(Run.rounds)
+    def rounds(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Round]] =
+      if runs.isEmpty then Right(Map.empty) else transactor.read(repository.steps(runs)).map(AgentRun.rounds)
 
-    def starts(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Start]] =
-      if runs.isEmpty then Right(Map.empty) else transactor.read(repository.runs(runs)).map(Run.starts)
+    def starts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Start]] =
+      if runs.isEmpty then Right(Map.empty) else transactor.read(repository.runs(runs)).map(AgentRun.starts)
 
     def goals(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Vector[Goal]]] =
       if refs.isEmpty then Right(Map.empty) else transactor.read(repository.linked(kind, refs)).map(Goal.linked)
@@ -37,11 +37,11 @@ object SubjectService:
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]] =
       Right(Item.byTarget(state.get().items(manager, kind, targets)))
 
-    def rounds(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Round]] =
-      Right(Run.rounds(state.get().steps(runs)))
+    def rounds(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Round]] =
+      Right(AgentRun.rounds(state.get().steps(runs)))
 
-    def starts(runs: Set[Run.Id]): Either[Problems, Map[Run.Id, Run.Start]] =
-      Right(Run.starts(state.get().runs(runs)))
+    def starts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Start]] =
+      Right(AgentRun.starts(state.get().runs(runs)))
 
     def goals(kind: Goal.Link.Kind, refs: Set[Subject]): Either[Problems, Map[Subject, Vector[Goal]]] =
       Right(Goal.linked(state.get().linked(kind, refs)))

@@ -1,7 +1,7 @@
 package com.histmersion.domain.research.stored
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.automation.subjects.Run
+import com.histmersion.domain.automation.subjects.AgentRun
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.research.articles.Slug
 import com.histmersion.domain.research.articles.review.Ledger
@@ -66,7 +66,7 @@ private[research] object LedgerStored:
   final case class Closure(
       by: Ledger.Closure.By,
       round: Ledger.Round,
-      run: Run.Id,
+      run: AgentRun.Id,
       note: Option[Ledger.Closure.Note],
       quote: Option[Ledger.Closure.Quote],
       citekey: Option[Citekey]
@@ -74,7 +74,7 @@ private[research] object LedgerStored:
 
   final case class Entry(
       finding: Finding,
-      run: Run.Id,
+      run: AgentRun.Id,
       round: Ledger.Round,
       status: Option[Ledger.Status.Wire],
       claimed: Option[Boolean],
@@ -82,7 +82,7 @@ private[research] object LedgerStored:
       reopened: Option[Ledger.Entry.Reopened],
       closed: Option[Closure],
       notFixedCount: Option[Ledger.Entry.NotFixedCount],
-      deferred: Option[Run.Id]
+      deferred: Option[AgentRun.Id]
   ) derives KindlingsJsonValueCodec:
     def entry: Option[Ledger.Entry] =
       for
@@ -110,8 +110,12 @@ private[research] object LedgerStored:
         deferred = deferred
       )
 
-  final case class Lesson(text: Ledger.Lesson.Text, source: Ledger.Lesson.Source.Wire, run: Run.Id, round: Ledger.Round)
-      derives KindlingsJsonValueCodec:
+  final case class Lesson(
+      text: Ledger.Lesson.Text,
+      source: Ledger.Lesson.Source.Wire,
+      run: AgentRun.Id,
+      round: Ledger.Round
+  ) derives KindlingsJsonValueCodec:
     def lesson: Option[Ledger.Lesson] =
       Ledger.Lesson.Source.read(source).map(from => Ledger.Lesson(text = text, source = from, run = run, round = round))
 

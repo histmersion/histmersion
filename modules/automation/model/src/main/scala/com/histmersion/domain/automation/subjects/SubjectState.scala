@@ -2,8 +2,8 @@ package com.histmersion.domain.automation.subjects
 
 final case class SubjectState(
     items: Vector[Item],
-    steps: Vector[Run.Step],
-    runs: Vector[Run],
+    steps: Vector[AgentRun.Step],
+    runs: Vector[AgentRun],
     goals: Vector[Goal],
     links: Vector[Goal.Link],
     approvals: Vector[Approval]
@@ -11,9 +11,9 @@ final case class SubjectState(
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Vector[Item] =
     items.filter(item => item.manager == manager && item.kind == kind && targets.contains(item.target))
 
-  def steps(runs: Set[Run.Id]): Vector[Run.Step] = steps.filter(step => runs.contains(step.run))
+  def steps(runs: Set[AgentRun.Id]): Vector[AgentRun.Step] = steps.filter(step => runs.contains(step.run))
 
-  def runs(wanted: Set[Run.Id]): Vector[Run] = runs.filter(run => wanted.contains(run.id))
+  def runs(wanted: Set[AgentRun.Id]): Vector[AgentRun] = runs.filter(run => wanted.contains(run.id))
 
   def linked(kind: Goal.Link.Kind, refs: Set[Subject]): Vector[Goal.Linked] =
     val bySlug = goals.map(goal => goal.slug -> goal).toMap

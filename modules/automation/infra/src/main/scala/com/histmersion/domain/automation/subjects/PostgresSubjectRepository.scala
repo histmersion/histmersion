@@ -21,7 +21,7 @@ final class PostgresSubjectRepository extends Subject.Repository:
         (
             (Item.Id, Item.Manager, Item.Kind),
             (Subject, Item.Status.Wire, Option[Item.Outcome]),
-            (Item.Attempts, Option[Run.Id], Item.Time)
+            (Item.Attempts, Option[AgentRun.Id], Item.Time)
         )
       ]
       .rows
@@ -51,21 +51,21 @@ final class PostgresSubjectRepository extends Subject.Repository:
         )
       )
 
-  def steps(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run.Step]] =
+  def steps(runs: Set[AgentRun.Id])(using ReadTx): Either[Problems, Vector[AgentRun.Step]] =
     val wanted = runs.toVector
-    sql"""SELECT job_id, name FROM agent_steps WHERE job_id = ANY($wanted::text[]) AND name LIKE ${Run.Step.Name.snapshots}
+    sql"""SELECT job_id, name FROM agent_steps WHERE job_id = ANY($wanted::text[]) AND name LIKE ${AgentRun.Step.Name.snapshots}
            ORDER BY job_id COLLATE "C", seq, attempt"""
-      .query[(Run.Id, Run.Step.Name)]
+      .query[(AgentRun.Id, AgentRun.Step.Name)]
       .rows
-      .map(_.map((run, name) => Run.Step(run, name)))
+      .map(_.map((run, name) => AgentRun.Step(run, name)))
 
-  def runs(runs: Set[Run.Id])(using ReadTx): Either[Problems, Vector[Run]] =
+  def runs(runs: Set[AgentRun.Id])(using ReadTx): Either[Problems, Vector[AgentRun]] =
     val wanted = runs.toVector
-    sql"""SELECT id, created_at FROM jobs WHERE kind = ${Run.Kind.agent} AND id = ANY($wanted::text[])
+    sql"""SELECT id, created_at FROM jobs WHERE kind = ${AgentRun.Kind.agent} AND id = ANY($wanted::text[])
            ORDER BY id COLLATE "C""""
-      .query[(Run.Id, Run.Start)]
+      .query[(AgentRun.Id, AgentRun.Start)]
       .rows
-      .map(_.map((id, started) => Run(id, started)))
+      .map(_.map((id, started) => AgentRun(id, started)))
 
   def linked(kind: Goal.Link.Kind, refs: Set[Subject])(using ReadTx): Either[Problems, Vector[Goal.Linked]] =
     val wanted = refs.toVector

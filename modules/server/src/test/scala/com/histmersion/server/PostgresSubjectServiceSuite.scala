@@ -1,7 +1,13 @@
 package com.histmersion.server
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.automation.subjects.{Goal, PostgresSubjectRepository, Run, SubjectService, SubjectState}
+import com.histmersion.domain.automation.subjects.{
+  AgentRun,
+  Goal,
+  PostgresSubjectRepository,
+  SubjectService,
+  SubjectState
+}
 import com.histmersion.domain.kernel.database.WriteTx
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.kernel.boundary.db.NewtypeDb.given
@@ -18,7 +24,7 @@ final class PostgresSubjectServiceSuite extends SubjectServiceContract:
     val _ = sql"SET LOCAL session_replication_role = replica".update.written
     state.runs.foreach { run =>
       val _ = sql"""INSERT INTO jobs (id, kind, status, created_at, creator)
-                    VALUES (${run.id}, ${Run.Kind.agent}, 'done', ${run.started}, $unknown::jsonb)""".update.written
+                    VALUES (${run.id}, ${AgentRun.Kind.agent}, 'done', ${run.started}, $unknown::jsonb)""".update.written
     }
     state.steps.zipWithIndex.foreach { (step, index) =>
       val _ = sql"""INSERT INTO agent_steps (job_id, seq, attempt, name, kind, status)
@@ -73,7 +79,7 @@ final class PostgresSubjectServiceSuite extends SubjectServiceContract:
         )
       )
       assertEquals(written, Right((1, 1, 1)))
-      assertEquals(service.starts(Set(Run.Id("zz-ocr"))), Right(Map.empty))
+      assertEquals(service.starts(Set(AgentRun.Id("zz-ocr"))), Right(Map.empty))
       assertEquals(
         service.items(review, articleReview, Set(kings)),
         Left[Problems, Nothing](
