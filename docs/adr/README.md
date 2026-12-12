@@ -82,3 +82,4 @@ audited and moved here.
 | [0046](0046-typed-operation-inputs-and-outputs.md) | Operations preserve typed codecs across HTTP, MCP and clients |
 | [0047](0047-host-owned-core-budget.md) | CORE spending is persisted by the host and shared with its callers |
 | [0066](0066-map-tile-predicates-and-layer-inputs.md) | Map tiles keep partial-index predicates fixed and resolve only the layer's inputs |
+| [0067](0067-worktree-scoped-database-fixtures.md) | Scratch database and query-role identities are isolated by worktree and suite |

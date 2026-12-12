@@ -5,8 +5,10 @@ import kernel.Secret
 
 import munit.Assertions.fail
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 import java.sql.DriverManager
-import java.util.Locale
+import java.util.{HexFormat, Locale}
 
 import scala.io.Source
 
@@ -59,7 +61,17 @@ object TestDatabase:
       .open(settings, application)(use)
       .fold(problems => fail(s"the test database did not open: ${problems.toString}"), a => a)
 
-  private def scratchName(suite: String): String = s"util_database_${suite.toLowerCase(Locale.ROOT)}_test"
+  private[database] def scopedName(suite: String, location: String): String =
+    val normalized = suite.toLowerCase(Locale.ROOT)
+    val prefix = normalized.take(24).map { character =>
+      if character >= 'a' && character <= 'z' || character >= '0' && character <= '9' || character == '_' then character
+      else '_'
+    }
+    val digest = MessageDigest.getInstance("SHA-256").digest(s"$location|$normalized".getBytes(UTF_8))
+    s"util_database_${prefix}_${HexFormat.of().formatHex(digest, 0, 8)}_test"
+
+  private def scratchName(suite: String): String =
+    scopedName(suite = suite, location = getClass.getProtectionDomain.getCodeSource.getLocation.toExternalForm)
 
   def scripted(suite: String, script: String): Unit =
     val connection =
@@ -69,7 +81,7 @@ object TestDatabase:
     finally connection.close()
 
   def scratchQuery[A](suite: String)(use: DatabaseSettings => A): A =
-    val login = s"histmersion_query_${suite.toLowerCase(Locale.ROOT)}"
+    val login = s"histmersion_query_${scratchName(suite).stripPrefix("util_database_").stripSuffix("_test")}"
     val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
     try
       val statement = connection.prepareStatement("SELECT 1 FROM pg_roles WHERE rolname = ?")
