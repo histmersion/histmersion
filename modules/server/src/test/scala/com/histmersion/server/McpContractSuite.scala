@@ -322,13 +322,19 @@ object McpContractSuite:
     "event_corrections: only next offers it" ->
       "the corrections made by hand over catalogue events (GET /api/events/corrections) (S8)",
     "attestations: only next offers it" ->
-      "the attestations list (GET /api/attestations), an operation of its own on REST, MCP and the CLI (S10)",
+      ("master's one attestations tool (search/add/rm) is next's attestations list (GET /api/attestations) with " +
+        "put_attestation and delete_attestation as writes of their own on REST, MCP and the CLI; the snapshot holds " +
+        "the tools ported in M1-M3 only (S10)"),
     "event_links: only next offers it" ->
-      "the sources that may discuss one event, or the research leads (GET /api/events/links), an operation of its own (S10)",
+      ("master's event_links tool took the event id and kind/recompute/confirm/reject/createdBy; the snapshot holds " +
+        "the tools ported in M1-M3 only, and next's takes the id for GET /api/events/links or GET /api/events/{id}/links, " +
+        "with the confirm/reject/recompute write as apply_event_links (S10)"),
     "put_attestation: only next offers it" ->
-      "attest a target to a passage of a source (POST /api/attestations), a write of its own on REST, MCP and the CLI (S10)",
+      ("master's attestations tool with add; the snapshot holds the tools ported in M1-M3 only, and next serves the write " +
+        "as its own operation (POST /api/attestations) on REST, MCP and the CLI (S10)"),
     "delete_attestation: only next offers it" ->
-      "remove one attestation (DELETE /api/attestations/{id}), a write of its own on REST, MCP and the CLI (S10)",
+      ("master's attestations tool with rm; the snapshot holds the tools ported in M1-M3 only, and next serves the write " +
+        "as its own operation (DELETE /api/attestations/{id}) on REST, MCP and the CLI (S10)"),
     "place_names: argument remove only on master" -> "removing a hand-added name is the tool place_name_remove",
     "place_name_add: only next offers it" ->
       "master's place_names tool with name added a name; next serves the write as its own operation on REST, MCP and the CLI",

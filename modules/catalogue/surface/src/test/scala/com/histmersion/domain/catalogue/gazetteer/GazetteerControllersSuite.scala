@@ -3,6 +3,7 @@ package com.histmersion.domain.catalogue.gazetteer
 import com.histmersion.api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
 import com.histmersion.api.jobs.JobInfo
 import com.histmersion.domain.catalogue.events.{Event, EventImportService, EventService, EventsJobKinds}
+import com.histmersion.domain.catalogue.evidence.passages.Passage
 import com.histmersion.domain.catalogue.evidence.{EventLinkService, EventMatcher}
 import com.histmersion.domain.catalogue.gazetteer.handlers.GazetteerHandlers
 import com.histmersion.domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources}
@@ -19,6 +20,7 @@ import com.histmersion.util.identity.Ids
 import com.histmersion.util.jobs.{Job, JobService}
 import com.histmersion.util.jobs.verified.Stage
 import com.histmersion.util.nonempty.NonEmptyVector
+import com.histmersion.util.runtime.Live
 import java.nio.charset.StandardCharsets
 import java.security.{MessageDigest, SecureRandom}
 import java.time.{Clock, Instant, ZoneOffset}
@@ -231,16 +233,21 @@ final class GazetteerControllersSuite extends FunSuite:
             leadsKm = EventService.Tolerance.Km(300.0),
             leadsYears = EventService.Tolerance.Years(100L)
           ),
-          weights = EventMatcher.Weights(
-            km = EventMatcher.Weights.Km(1.0),
-            years = EventMatcher.Weights.Years(1L),
-            name = EventMatcher.Weights.Name(1.0),
-            finding = EventMatcher.Weights.Finding(1.0),
-            minScore = EventMatcher.Weights.MinScore(0.0),
-            minNameChars = EventMatcher.Weights.MinNameChars(0),
-            maxCandidates = EventMatcher.Weights.MaxCandidates(10),
-            sourcesPerName = EventMatcher.Weights.SourcesPerName(3),
-            nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit(12)
+          settings = Live.fixed(
+            EventLinkService.Settings(
+              weights = EventMatcher.Weights(
+                km = EventMatcher.Weights.Km(1.0),
+                years = EventMatcher.Weights.Years(1L),
+                name = EventMatcher.Weights.Name(1.0),
+                finding = EventMatcher.Weights.Finding(1.0),
+                minScore = EventMatcher.Weights.MinScore(0.0),
+                minNameChars = EventMatcher.Weights.MinNameChars(0),
+                maxCandidates = EventMatcher.Weights.MaxCandidates(10),
+                sourcesPerName = EventMatcher.Weights.SourcesPerName(3),
+                nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit(12)
+              ),
+              passageTimeoutMs = Passage.Source.Search.TimeoutMs.of(2000L)
+            )
           )
         )
       )
