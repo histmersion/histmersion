@@ -60,12 +60,12 @@ final class PostgresPlaceRepository extends PlaceService.Repository:
   def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary] =
     PlaceWriteQueries.addPlace(in)
 
-  def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
     PlaceWriteQueries.addName(id = id, name = name, lang = lang)
 
-  def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
     PlaceWriteQueries.removeName(id = id, name = name, lang = lang)

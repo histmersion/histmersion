@@ -16,6 +16,9 @@ import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 
 object GazetteerImport:
+  private[gazetteer] def placeLang(lang: Gazetteer.GazName.Lang): Option[Place.Name.Lang] =
+    Place.Name.Lang.stored(Gazetteer.GazName.Lang.rawOf(lang))
+
   enum Placement derives CanEqual:
     case Create(id: Place.Id)
     case Own(id: Place.Id)
@@ -244,7 +247,7 @@ object GazetteerImport:
       Place.Name(
         placeId = id,
         name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
-        lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
+        lang = GazetteerImport.placeLang(n.lang),
         period = n.span,
         manual = Place.Name.Manual.lifted(raw = false),
         importSource = Place.Name.ImportSource.lifted(key),
@@ -457,7 +460,7 @@ object GazetteerImport:
             Place.Name(
               placeId = pid,
               name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
-              lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
+              lang = GazetteerImport.placeLang(n.lang),
               period = n.span,
               manual = Place.Name.Manual.lifted(false),
               importSource = Place.Name.ImportSource.lifted(""),

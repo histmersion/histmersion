@@ -352,7 +352,7 @@ private[places] object PlaceQueries:
             placeId = row.placeId,
             label = row.label,
             name = Place.Name.Value.lifted(row.name),
-            lang = Place.Name.Lang.lifted(row.lang)
+            lang = row.lang.lang
           )
         )
       )
@@ -408,7 +408,7 @@ private[places] object PlaceQueries:
         _.map(row =>
           Place.Description(
             placeId = id,
-            lang = Place.Name.Lang.lifted(row.lang),
+            lang = row.lang.lang,
             text = Place.Description.Text.lifted(row.text),
             importSource = Place.Name.ImportSource.lifted(row.importSource),
             importRef = Place.Name.ImportRef.lifted(row.importRef),

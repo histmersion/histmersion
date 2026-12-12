@@ -109,7 +109,7 @@ abstract class PlaceServiceContract extends FunSuite:
       )
       assertEquals(
         entry.map(_.descriptions.map(d => (d.lang, d.text))),
-        Right(Vector((Place.Name.Lang.lifted("en"), Place.Description.Text.lifted("A hilltop site"))))
+        Right(Vector((Some(Place.Name.Lang("en")), Place.Description.Text.lifted("A hilltop site"))))
       )
       assertEquals(entry.map(_.findings), Right(Place.Hit.Findings.lifted(1)))
       assertEquals(entry.map(_.timeBasis), Right(Place.Entry.TimeBasis.Dated))
@@ -145,7 +145,7 @@ abstract class PlaceServiceContract extends FunSuite:
             (
               hillId,
               Place.Name.Value.lifted("Zzhill Höyük"),
-              Place.Name.Lang.lifted("tr")
+              Some(Place.Name.Lang("tr"))
             )
           )
         )
@@ -251,7 +251,7 @@ abstract class PlaceServiceContract extends FunSuite:
           point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
           source = Place.Source.lifted("a survey map"),
           names = Vector(Place.Name.Value.lifted("Zzlager")),
-          lang = Place.Name.Lang.lifted("de"),
+          lang = Some(Place.Name.Lang("de")),
           period = Some(Place.Period(start = Some(Year(-1350L)), end = Some(Year(-1250L))))
         )
       )
@@ -273,7 +273,7 @@ abstract class PlaceServiceContract extends FunSuite:
           point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
           source = Place.Source.lifted("a survey map"),
           names = Vector.empty,
-          lang = Place.Name.Lang.lifted(""),
+          lang = None,
           period = None
         )
       )
@@ -289,7 +289,7 @@ abstract class PlaceServiceContract extends FunSuite:
           point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
           source = Place.Source.lifted("a survey map"),
           names = Vector.empty,
-          lang = Place.Name.Lang.lifted(""),
+          lang = None,
           period = None
         )
       )
@@ -305,7 +305,7 @@ abstract class PlaceServiceContract extends FunSuite:
           point = Place.Point(lat = Place.Lat.lifted(39.9), lon = Place.Lon.lifted(36.4)),
           source = Place.Source.lifted("a survey map"),
           names = Vector.empty,
-          lang = Place.Name.Lang.lifted(""),
+          lang = None,
           period = None
         )
       )
@@ -326,7 +326,7 @@ abstract class PlaceServiceContract extends FunSuite:
     withService { places =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
-      val en = Place.Name.Lang.lifted("en")
+      val en = Some(Place.Name.Lang("en"))
       val added = places.addName(hillId, Place.Name.Value.lifted("Zzhill Camp"), en)
       assertEquals(
         added.map(a => (a.added, a.changed, a.wasImported)),
@@ -350,7 +350,7 @@ abstract class PlaceServiceContract extends FunSuite:
         imported.map(a => (a.changed, a.wasImported)),
         Right((Place.NameChanged.Changed.Changed, Place.NameChanged.WasImported.Imported))
       )
-      val removed = places.removeName(hillId, Place.Name.Value.lifted("Zzhill Höyük"), Place.Name.Lang.lifted("tr"))
+      val removed = places.removeName(hillId, Place.Name.Value.lifted("Zzhill Höyük"), Some(Place.Name.Lang("tr")))
       assertEquals(
         removed.map(a => (a.added, a.changed, a.wasImported)),
         Right(
@@ -389,6 +389,70 @@ abstract class PlaceServiceContract extends FunSuite:
       )
       val missing = places.removeName(noneId, Place.Name.Value.lifted("Nope"), en)
       assertEquals(missing.left.toOption.map(_.toVector), Some(Vector(Place.Problem.Missing(noneId))))
+    }
+
+  test("a name keeps its language, a name without one reads back as none, and a blank language is none"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val camp = Place.Name.Value.lifted("Zzhill Camp")
+      val tell = Place.Name.Value.lifted("Zzhill Tell")
+      val hoyuk = Place.Name.Value.lifted("Zzhill Höyük")
+      val de = Place.Name.Lang.written(" DE ")
+      val blank = Place.Name.Lang.written("   ")
+      assertEquals(de, Some(Place.Name.Lang("de")))
+      assertEquals(blank, None)
+      assertEquals(places.addName(hillId, camp, de).map(_.lang), Right(de))
+      assertEquals(
+        places.addName(hillId, tell, None).map(a => (a.lang, a.changed)),
+        Right((None, Place.NameChanged.Changed.Changed))
+      )
+      assertEquals(
+        places.addName(hillId, tell, blank).map(a => (a.lang, a.changed)),
+        Right((None, Place.NameChanged.Changed.Unchanged))
+      )
+      assertEquals(
+        places.manualNames(Some(hillId)).map(_.map(n => (n.name, n.lang)).toSet),
+        Right(Set((camp, de), (tell, None), (hoyuk, Some(Place.Name.Lang("tr")))))
+      )
+      assertEquals(
+        places.removeName(hillId, tell, de).left.toOption.map(_.toVector),
+        Some(
+          Vector(
+            Place.Problem.MissingName(
+              id = hillId,
+              label = Place.Label.lifted("Zzhill"),
+              name = tell,
+              lang = de,
+              langs = Vector(None)
+            )
+          )
+        )
+      )
+      assertEquals(places.removeName(hillId, tell, blank).map(_.lang), Right(None))
+      assertEquals(places.manualNames(Some(hillId)).map(_.map(_.name).toSet), Right(Set(camp, hoyuk)))
+    }
+
+  test("a removal that misses names the languages the name has by hand, none first, then in code-point order"):
+    withService { places =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      val tell = Place.Name.Value.lifted("Zzhill Tell")
+      val langs = Vector(Place.Name.Lang.written("la"), Place.Name.Lang.written("Grc"), None)
+      langs.foreach(lang => assert(places.addName(hillId, tell, lang).isRight))
+      assertEquals(
+        places.removeName(hillId, tell, Place.Name.Lang.written("tr")).left.toOption.map(_.toVector),
+        Some(
+          Vector(
+            Place.Problem.MissingName(
+              id = hillId,
+              label = Place.Label.lifted("Zzhill"),
+              name = tell,
+              lang = Some(Place.Name.Lang("tr")),
+              langs = Vector(None, Some(Place.Name.Lang("grc")), Some(Place.Name.Lang("la")))
+            )
+          )
+        )
+      )
     }
 
   test("overrides set and merge per bound, a point replaces only a point, reset restores the source"):

@@ -46,7 +46,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
           Place.Name(
             placeId = landId,
             name = Place.Name.Value.lifted("Zzland"),
-            lang = Place.Name.Lang.lifted("en"),
+            lang = Some(Place.Name.Lang("en")),
             period = Place.Period(start = None, end = None),
             manual = Place.Name.Manual.lifted(raw = false),
             importSource = Place.Name.ImportSource.lifted(""),
@@ -57,7 +57,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
           Place.Name(
             placeId = landId,
             name = Place.Name.Value.lifted("Zzlandia"),
-            lang = Place.Name.Lang.lifted("la"),
+            lang = Some(Place.Name.Lang("la")),
             period = Place.Period(start = None, end = None),
             manual = Place.Name.Manual.lifted(raw = false),
             importSource = Place.Name.ImportSource.lifted(""),
@@ -68,7 +68,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
           Place.Name(
             placeId = hillId,
             name = Place.Name.Value.lifted("Zzhill"),
-            lang = Place.Name.Lang.lifted("en"),
+            lang = Some(Place.Name.Lang("en")),
             period = Place.Period(start = None, end = None),
             manual = Place.Name.Manual.lifted(raw = false),
             importSource = Place.Name.ImportSource.lifted(""),
@@ -79,7 +79,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
           Place.Name(
             placeId = hillId,
             name = Place.Name.Value.lifted("Zzhill Höyük"),
-            lang = Place.Name.Lang.lifted("tr"),
+            lang = Some(Place.Name.Lang("tr")),
             period = Place.Period(start = None, end = None),
             manual = Place.Name.Manual.lifted(raw = true),
             importSource = Place.Name.ImportSource.lifted(""),
@@ -149,7 +149,7 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
         descriptions = Vector(
           Place.Description(
             placeId = hillId,
-            lang = Place.Name.Lang.lifted("en"),
+            lang = Some(Place.Name.Lang("en")),
             text = Place.Description.Text.lifted("A hilltop site"),
             importSource = Place.Name.ImportSource.lifted("local"),
             importRef = Place.Name.ImportRef.lifted("test"),

@@ -376,11 +376,14 @@ object PlacesControllers:
         case (None, Some(b))    => Right(Some(Place.Period(start = Some(b), end = Some(b))))
     yield period
 
-  private def langOf(asked: Option[WirePlace.Lang]): Either[Problems, Place.Name.Lang] =
-    asked.map(l => l.shown.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty) match
-      case None                            => Right(Place.Name.Lang.lifted(""))
-      case Some(l) if LangShape.matches(l) => Right(Place.Name.Lang.lifted(l))
-      case Some(l)                         => Left(NonEmptyVector.one(Place.Problem.BadLang(Place.Malformed.lifted(l))))
+  private def langOf(asked: Option[WirePlace.Lang]): Either[Problems, Option[Place.Name.Lang]] =
+    asked.flatMap(l => Place.Name.Lang.written(l.shown)) match
+      case None                                  => Right(None)
+      case Some(l) if LangShape.matches(l.shown) => Right(Some(l))
+      case Some(l) => Left(NonEmptyVector.one(Place.Problem.BadLang(Place.Malformed.lifted(l.shown))))
+
+  private def wireLang(lang: Option[Place.Name.Lang]): WirePlace.Lang =
+    lang.fold(WirePlace.Lang(""))(WirePlace.Lang.lift.carried(_))
 
   private def reasonOf(asked: Option[WirePlace.Reason]): Either[Problems, Option[Place.Override.Reason]] =
     val raw = asked.map(r => r.shown.trim.replaceAll("\\s+", " ")).filter(_.nonEmpty)
@@ -528,7 +531,7 @@ object PlacesControllers:
       placeId = WirePlace.Id.lift.carried(name.placeId),
       label = WirePlace.Label.lift.carried(name.label),
       name = WirePlace.Name.lift.carried(name.name),
-      lang = WirePlace.Lang.lift.carried(name.lang)
+      lang = wireLang(name.lang)
     )
 
   def wireOverride(view: OverrideView): WirePlace.Override =
@@ -555,7 +558,7 @@ object PlacesControllers:
       placeId = WirePlace.Id.lift.carried(changed.placeId),
       label = WirePlace.Label.lift.carried(changed.label),
       name = WirePlace.Name.lift.carried(changed.name),
-      lang = WirePlace.Lang.lift.carried(changed.lang),
+      lang = wireLang(changed.lang),
       added = if changed.added == Place.NameChanged.Added.Added then WirePlace.Added(literal = true)
       else WirePlace.Added(literal = false),
       changed = if changed.changed == Place.NameChanged.Changed.Changed then WirePlace.Changed(literal = true)
@@ -731,7 +734,7 @@ object PlacesControllers:
       descriptions = entry.descriptions.map { d =>
         WirePlace.Description(
           text = WirePlace.DescriptionText.lift.carried(d.text),
-          lang = WirePlace.Lang.lift.carried(d.lang),
+          lang = wireLang(d.lang),
           source = WirePlace.Source.lift.carried(d.importSource)
         )
       },

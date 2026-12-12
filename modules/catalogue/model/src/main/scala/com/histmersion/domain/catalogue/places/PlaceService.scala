@@ -28,10 +28,10 @@ trait PlaceService:
   def overrides(id: Option[Place.Id])(using Granted.CatalogueRead): Either[Problems, Vector[OverrideView]]
   def geo(asked: Place.Geo)(using Granted.CatalogueRead): Either[Problems, PlaceService.GeoJson]
   def add(in: Place.Add)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Place.Summary]
-  def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       Granted.CatalogueWrite
   ): Either[Problems, Place.NameChanged]
-  def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       Granted.CatalogueWrite
   ): Either[Problems, Place.NameChanged]
   def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
@@ -121,10 +121,10 @@ object PlaceService:
     def linkedFindings(id: Place.Id)(using ReadTx): Either[Problems, Vector[String]]
     def summaryOf(id: Place.Id)(using ReadTx): Either[Problems, Option[Place.Summary]]
     def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary]
-    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         WriteTx
     ): Either[Problems, Place.NameChanged]
-    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         WriteTx
     ): Either[Problems, Place.NameChanged]
     def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
@@ -208,12 +208,12 @@ object PlaceService:
     )(using grant: Granted.CatalogueWrite): Either[Problems, Place.Summary] =
       transactor.write(repository.addPlace(in))
 
-    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Place.NameChanged] =
       transactor.write(repository.addName(resolved(id), name, lang))
 
-    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Place.NameChanged] =
       transactor.write(repository.removeName(resolved(id), name, lang))
@@ -593,7 +593,12 @@ object PlaceService:
     private def contestedOf(place: Place): Boolean =
       place.properties.exists(p => Place.Properties.rawOf(p).contains("\"contested\":true"))
 
-    private def nameRow(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang, manual: Boolean): Place.Name =
+    private def nameRow(
+        id: Place.Id,
+        name: Place.Name.Value,
+        lang: Option[Place.Name.Lang],
+        manual: Boolean
+    ): Place.Name =
       Place.Name(
         placeId = id,
         name = name,
@@ -636,7 +641,7 @@ object PlaceService:
             nameRow(
               in.id,
               Place.Name.Value.lifted(Place.Label.rawOf(in.label)),
-              Place.Name.Lang.lifted(""),
+              None,
               manual = false
             )
           val extra = in.names.map(n => nameRow(in.id, n, in.lang, manual = false))
@@ -652,7 +657,7 @@ object PlaceService:
           }
           Right(summaryOf(place, None))
 
-    def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Place.NameChanged] =
       val resolved = resolveAlias(id)
@@ -698,7 +703,7 @@ object PlaceService:
             )
           )
 
-    def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+    def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Place.NameChanged] =
       val resolved = resolveAlias(id)
@@ -709,6 +714,9 @@ object PlaceService:
           if same.isEmpty then
             val langs = current.names
               .filter(n => n.placeId == resolved && n.name == name && Place.Name.Manual.rawOf(n.manual))
+              .sortBy(n =>
+                (n.lang, Place.Name.ImportSource.rawOf(n.importSource), Place.Name.ImportRef.rawOf(n.importRef))
+              )
               .map(_.lang)
             Left(NonEmptyVector.one(Place.Problem.MissingName(resolved, place.label, name, lang, langs)))
           else if !same.exists(n => Place.Name.Manual.rawOf(n.manual)) then

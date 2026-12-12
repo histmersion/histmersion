@@ -672,8 +672,9 @@ object ServerAnswers:
         WireProblem.Group("place"),
         WireProblem.Case("MissingName"),
         ServerAnswers.text(
-          s"`${label.shown}` (`${id.shown}`) has no name `${name.shown}` (${lang.shown})" +
-            (if langs.isEmpty then "" else s"; it has it in: ${langs.map(_.shown).mkString(", ")}")
+          s"`${label.shown}` (`${id.shown}`) has no name `${name.shown}` (${lang.fold("")(_.shown)})" +
+            (if langs.isEmpty then ""
+             else s"; it has it in: ${langs.map(_.fold("")(_.shown)).mkString(", ")}")
         )
       )
     case Place.Problem.NameByHand(name, id, label) =>

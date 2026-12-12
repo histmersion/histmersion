@@ -55,7 +55,7 @@ final class PlacesControllersSuite extends FunSuite:
           Place.Name(
             placeId = hillId,
             name = Place.Name.Value.lifted("Zzhill Höyük"),
-            lang = Place.Name.Lang.lifted("tr"),
+            lang = Some(Place.Name.Lang("tr")),
             period = Place.Period(start = None, end = None),
             manual = Place.Name.Manual.lifted(raw = true),
             importSource = Place.Name.ImportSource.lifted(""),
@@ -464,6 +464,27 @@ final class PlacesControllersSuite extends FunSuite:
     val removed = h.answer(PlacesOperations.NameRemove, (WirePlace.Id("zz_hill"), body), person)
     assert(removed.isRight, removed.toString)
     assertEquals(removed.toOption.get.added.shown, "false")
+
+  test("a name's language is trimmed and lower-cased; an absent or blank one answers as the empty lang"):
+    val h = writeHandlers
+    val hill = WirePlace.Id("zz_hill")
+    val tepe = WirePlace.NameBody(name = WirePlace.Name("Zzhill Tepe"), lang = Some(WirePlace.Lang(" EN ")))
+    val tell = WirePlace.NameBody(name = WirePlace.Name("Zzhill Tell"), lang = None)
+    val blankTell = WirePlace.NameBody(name = WirePlace.Name("Zzhill Tell"), lang = Some(WirePlace.Lang("   ")))
+    assertEquals(h.answer(PlacesOperations.NameAdd, (hill, tepe), person).map(_.lang.shown), Right("en"))
+    assertEquals(
+      h.answer(PlacesOperations.NameAdd, (hill, tell), person).map(c => (c.lang.shown, c.changed.shown)),
+      Right(("", "true"))
+    )
+    assertEquals(
+      h.answer(PlacesOperations.NameAdd, (hill, blankTell), person).map(c => (c.lang.shown, c.changed.shown)),
+      Right(("", "false"))
+    )
+    assertEquals(
+      h.answer(PlacesOperations.Names, Some(hill), person).map(_.map(n => (n.name.shown, n.lang.shown)).toSet),
+      Right(Set(("Zzhill Höyük", "tr"), ("Zzhill Tepe", "en"), ("Zzhill Tell", "")))
+    )
+    assertEquals(h.answer(PlacesOperations.NameRemove, (hill, blankTell), person).map(_.lang.shown), Right(""))
 
   test("override refuses half a point, reset mixed with fields, and an empty edit; accepts a kind and a reset"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)

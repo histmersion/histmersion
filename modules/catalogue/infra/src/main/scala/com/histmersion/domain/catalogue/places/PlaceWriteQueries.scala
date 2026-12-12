@@ -11,7 +11,7 @@ import com.histmersion.kernel.boundary.db.TextArrayDb.given
 import com.histmersion.util.database.Sql.{rows, written}
 import com.histmersion.util.database.stored.StoredCreator
 import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.domain.catalogue.places.stored.SummaryRow
+import com.histmersion.domain.catalogue.places.stored.{LangText, SummaryRow}
 import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
@@ -140,8 +140,8 @@ private[places] object PlaceWriteQueries:
           creator
         )}::jsonb, now())""".update.written
     val names =
-      (Place.Name.Value.lifted(Place.Label.rawOf(in.label)) -> Place.Name.Lang.lifted("")) +:
-        in.names.map(n => n -> in.lang)
+      (Place.Name.Value.lifted(Place.Label.rawOf(in.label)) -> LangText.of(None)) +:
+        in.names.map(n => n -> LangText.of(in.lang))
     val distinct = names.distinctBy((n, l) => (Place.Name.Value.rawOf(n).toLowerCase(Locale.ROOT), l))
     val _ = distinct.map { (n, l) =>
       sql"INSERT INTO place_names (place_id, name, lang) VALUES (${in.id}, $n, $l)".update.written
@@ -151,20 +151,21 @@ private[places] object PlaceWriteQueries:
       case None        => Left(one(Place.Problem.Missing(in.id)))
     }
 
-  def addName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
+    val stored = LangText.of(lang)
     for
       label <- labelOf(id)
       before <-
-        sql"SELECT manual FROM place_names WHERE place_id = $id AND name = $name AND lang = $lang AND import_source = ''"
+        sql"SELECT manual FROM place_names WHERE place_id = $id AND name = $name AND lang = $stored AND import_source = ''"
           .query[Boolean]
           .rows
           .map(_.headOption)
     yield
       if !before.contains(true) then
         val _ =
-          sql"""INSERT INTO place_names (place_id, name, lang, manual) VALUES ($id, $name, $lang, true)
+          sql"""INSERT INTO place_names (place_id, name, lang, manual) VALUES ($id, $name, $stored, true)
                 ON CONFLICT (place_id, name, lang, import_source, import_ref) DO UPDATE SET manual = true""".update.written
       Place.NameChanged(
         placeId = id,
@@ -178,26 +179,29 @@ private[places] object PlaceWriteQueries:
           if before.contains(false) then Place.NameChanged.WasImported.Imported else Place.NameChanged.WasImported.Local
       )
 
-  def removeName(id: Place.Id, name: Place.Name.Value, lang: Place.Name.Lang)(using
+  def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
+    val stored = LangText.of(lang)
     for
       label <- labelOf(id)
       found <-
-        sql"SELECT bool_or(manual) FROM place_names WHERE place_id = $id AND name = $name AND lang = $lang HAVING count(*) > 0"
+        sql"SELECT bool_or(manual) FROM place_names WHERE place_id = $id AND name = $name AND lang = $stored HAVING count(*) > 0"
           .query[Boolean]
           .rows
           .map(_.headOption)
-      langs <- sql"SELECT lang FROM place_names WHERE place_id = $id AND name = $name AND manual"
-        .query[Place.Name.Lang]
+      langs <- sql"""SELECT lang FROM place_names WHERE place_id = $id AND name = $name AND manual
+                     ORDER BY lang COLLATE "C", import_source COLLATE "C", import_ref COLLATE "C""""
+        .query[LangText]
         .rows
+        .map(_.map(_.lang))
       result <- found match
         case None =>
           Left(one(Place.Problem.MissingName(id = id, label = label, name = name, lang = lang, langs = langs)))
         case Some(false) => Left(one(Place.Problem.NameByHand(name = name, id = id, label = label)))
         case Some(true)  =>
           val _ =
-            sql"DELETE FROM place_names WHERE place_id = $id AND name = $name AND lang = $lang AND manual".update.written
+            sql"DELETE FROM place_names WHERE place_id = $id AND name = $name AND lang = $stored AND manual".update.written
           Right(
             Place.NameChanged(
               placeId = id,

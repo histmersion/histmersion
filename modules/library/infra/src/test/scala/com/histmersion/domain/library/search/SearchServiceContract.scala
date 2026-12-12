@@ -634,7 +634,7 @@ object SearchServiceContract:
   private def named(place: Place.Id, name: Place.Name.Value): Place.Name = Place.Name(
     placeId = place,
     name = name,
-    lang = Place.Name.Lang("en"),
+    lang = Some(Place.Name.Lang("en")),
     period = Place.Period(start = None, end = None),
     manual = Place.Name.Manual(literal = false),
     importSource = Place.Name.ImportSource(""),

@@ -138,7 +138,7 @@ object Place:
   final case class Name(
       placeId: Id,
       name: Name.Value,
-      lang: Name.Lang,
+      lang: Option[Name.Lang],
       period: Period,
       manual: Name.Manual,
       importSource: Name.ImportSource,
@@ -155,7 +155,9 @@ object Place:
 
     type Lang = Lang.T
     object Lang extends Newtype[String, Pure]:
-      private[catalogue] def lifted(raw: String): Lang = carry(raw)
+      private[catalogue] def written(raw: String): Option[Lang] =
+        Some(raw.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(text => carry(text))
+      private[catalogue] def stored(raw: String): Option[Lang] = Option.when(raw.nonEmpty)(carry(raw))
       private[catalogue] def rawOf(value: Lang.T): String = unwrap(value)
 
     type Manual = Manual.T
@@ -433,7 +435,7 @@ object Place:
 
   final case class Description(
       placeId: Id,
-      lang: Name.Lang,
+      lang: Option[Name.Lang],
       text: Description.Text,
       importSource: Name.ImportSource,
       importRef: Name.ImportRef,
@@ -544,7 +546,7 @@ object Place:
       point: Point,
       source: Source,
       names: Vector[Name.Value],
-      lang: Name.Lang,
+      lang: Option[Name.Lang],
       period: Option[Period]
   )
 
@@ -552,7 +554,7 @@ object Place:
       placeId: Id,
       label: Label,
       name: Name.Value,
-      lang: Name.Lang,
+      lang: Option[Name.Lang],
       added: NameChanged.Added,
       changed: NameChanged.Changed,
       wasImported: NameChanged.WasImported
@@ -726,7 +728,13 @@ object Place:
     case Claimed(id: Id, clash: Problem.Clash)
     case AlreadyExists(id: Id)
     case Aliased(id: Id, aliasOf: Id)
-    case MissingName(id: Id, label: Label, name: Name.Value, lang: Name.Lang, langs: Vector[Name.Lang])
+    case MissingName(
+        id: Id,
+        label: Label,
+        name: Name.Value,
+        lang: Option[Name.Lang],
+        langs: Vector[Option[Name.Lang]]
+    )
     case NameByHand(name: Name.Value, id: Id, label: Label)
     case PointOnly(id: Id, label: Label)
     case Referred(id: Id, label: Label, refs: Vector[Problem.Reference])
