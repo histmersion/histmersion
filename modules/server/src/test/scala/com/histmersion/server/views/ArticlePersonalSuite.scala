@@ -14,8 +14,11 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
-import com.histmersion.domain.research.articles.{Article, ArticleService, ResearchState, Slug}
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
+import com.histmersion.domain.research.articles.{Article, ArticleService, ResearchState, Slug, WritingService}
 import com.histmersion.kernel.Words
+import com.histmersion.server.{PersonalOwners, TestComposition}
 import com.histmersion.util.identity.{
   Ids,
   Origin,
@@ -152,4 +155,67 @@ final class ArticlePersonalSuite extends FunSuite:
         .unread(Reference.Kind.Article, Set(Reference(Reference.Kind.Source, Target.Key("stone-walls"), None)), page)
         .map(_.total),
       Right(Paging.Total(1))
+    )
+
+  test("a renamed and a deleted article leave no bookmark dangling in the in-memory twins (G102)"):
+    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+    val other = article
+      .modify(_.slug)
+      .setTo(Slug("gate"))
+      .modify(_.uid)
+      .setTo(Id.v7[Record](clock.instant(), Id.Random(high = 2L, low = 3L)))
+    val kept = AtomicReference(state.modify(_.articles).setTo(Map(article.slug -> article, other.slug -> other)))
+    val articles = ArticleService.InMemory(kept)
+    val fates = AtomicReference(Record.Fates.none)
+    val composition = TestComposition(
+      "histmersion { server { port = 8000 } }",
+      Vector.empty,
+      TestComposition.owner,
+      articles = articles
+    ).composition
+    val owners = PersonalOwners
+      .of(composition.sources, articles, RecordService.InMemory(fates))
+      .getOrElse(fail("owners"))
+    val writing = WritingService.InMemory(
+      WritingService.Site(
+        articles = articles,
+        sources = composition.sources,
+        citations = composition.citations,
+        formatting = composition.articleFormatting,
+        reasons = Article.Rationale.Chars(500),
+        ids = Ids(clock, Random(37)),
+        origin = origin,
+        clock = clock
+      ),
+      RecordService.InMemory(fates)
+    )
+    val bookmarks = BookmarkService.InMemory(
+      AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+      BookmarkService.Site(clock, Ids(clock, Random(17)), origin, owners.referables)
+    )
+    Vector(item, Target.Item(Reference.Kind.Article, Target.Key("gate"), None)).foreach { marked =>
+      bookmarks
+        .add(Personal.Owner.Local, BookmarkService.Added(marked, None, None), Creator.unrecorded)
+        .getOrElse(fail("bookmark article"))
+    }
+    assertEquals(
+      writing.rename(slug = article.slug, to = Slug("stone-walls"), Creator.unrecorded).map(_.to),
+      Right(Slug("stone-walls"))
+    )
+    assertEquals(writing.delete(Slug("gate")), Right(Slug("gate")))
+    val states = bookmarks
+      .list(Personal.Owner.Local, BookmarkService.Asked(None, Words.everything, Paging.Size(10)))
+      .getOrElse(fail("bookmarks"))
+      .flatMap(found => Target.item(found.shown.target).map(_.key -> found.shown.state))
+    assertEquals(states.size, 2)
+    assert(
+      states.contains(Target.Key("stone-walls") -> Referable.State.Renamed(Target.Key("stone-walls"))),
+      states.toString
+    )
+    assert(
+      states.exists {
+        case (key, Referable.State.Deleted(_)) => key == Target.Key("gate")
+        case _                                 => false
+      },
+      states.toString
     )

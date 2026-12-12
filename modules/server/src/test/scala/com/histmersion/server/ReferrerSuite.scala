@@ -23,7 +23,18 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
+import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
+import com.histmersion.domain.library.formatting.MarkdownParser
+import com.histmersion.domain.research.articles.{
+  Article,
+  ArticleService,
+  FormattingService,
+  PostgresArticleRepository,
+  Slug,
+  WritingService
+}
 import com.histmersion.kernel.Words
+import com.histmersion.server.views.ArticleTitles
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
 import com.histmersion.util.identity.{
   Ids,
@@ -61,10 +72,50 @@ final class ReferrerSuite extends FunSuite:
       referrers = Source.Referrer.Registry.none
     )
 
-  private def changed(library: SourceService)(using
-      Granted.LibraryWrite
+  private def writing(
+      database: Database,
+      library: SourceService,
+      articles: ArticleService,
+      origin: Id[Origin]
+  ): WritingService =
+    val citations = CitationService(
+      transactor = database.transactor,
+      repository = PostgresEdgeRepository(),
+      site = CitationService.Site(
+        sources = library,
+        articles = ArticleTitles(articles),
+        depth = LibraryOracleServer.settings.graph.depth,
+        deepest = LibraryOracleServer.settings.graph.maxDepth
+      )
+    )
+    WritingService(
+      WritingService.Site(
+        articles = articles,
+        sources = library,
+        citations = citations,
+        formatting = FormattingService(
+          FormattingService.Site(articles, library, MarkdownParser.tables, TestComposition.clock)
+        ),
+        reasons = Article.Rationale.Chars(500),
+        ids = Ids(TestComposition.clock, Random(53)),
+        origin = origin,
+        clock = TestComposition.clock
+      )
+    )
+
+  private def changed(library: SourceService, research: WritingService)(using
+      Granted.LibraryWrite,
+      Granted.ResearchWrite
   ): Map[Reference.Kind, Vector[Either[String, Unit]]] =
     Map(
+      Reference.Kind.Article -> Vector(
+        research
+          .rename(slug = MovedArticle.slug, to = MovedArticleTo.slug, manual)
+          .map(_ => ())
+          .left
+          .map(_.toString),
+        research.delete(GoneArticle.slug).map(_ => ()).left.map(_.toString)
+      ),
       Reference.Kind.Source -> Vector(
         library
           .rename(citekey = Moved.citekey, to = MovedTo.citekey, creator = manual)
@@ -87,6 +138,7 @@ final class ReferrerSuite extends FunSuite:
 
   test("a deleted or renamed item of every referable kind leaves no bookmark or read mark dangling (G102)"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
     TestDatabase.scratch("referrers") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-referrers")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -94,8 +146,10 @@ final class ReferrerSuite extends FunSuite:
           .here()
           .fold(problems => fail(problems.toString), _.id)
         val library = sources(database, here)
+        val articles = ArticleService(database.transactor, PostgresArticleRepository())
+        val research = writing(database, library, articles, here)
         val owners = PersonalOwners
-          .of(library, RecordService(database.transactor, PostgresRecordRepository()))
+          .of(library, articles, RecordService(database.transactor, PostgresRecordRepository()))
           .fold(problems => fail(problems.toString), identity)
         val bookmarks = BookmarkService(
           transactor = database.transactor,
@@ -120,14 +174,22 @@ final class ReferrerSuite extends FunSuite:
         )
         Vector(Kept, Moved, Gone).foreach { sample =>
           library.put(sample.citekey, written(sample.title), manual).fold(problems => fail(problems.toString), _ => ())
-          bookmarks
-            .add(Personal.Owner.Local, BookmarkService.Added(target = sample.item, label = None, shown = None), manual)
-            .fold(problems => fail(problems.toString), _ => ())
-          reading
-            .mark(Personal.Owner.Local, ReadingService.Marked(sample.item, ReadMark.Change.Read, None))
+        }
+        Vector(KeptArticle, MovedArticle, GoneArticle).foreach { sample =>
+          research
+            .put(sample.slug, article(sample.title), WritingService.Gate.Lenient, manual)
             .fold(problems => fail(problems.toString), _ => ())
         }
-        val changes = changed(library)
+        Vector(Kept.item, Moved.item, Gone.item, KeptArticle.item, MovedArticle.item, GoneArticle.item).foreach {
+          item =>
+            bookmarks
+              .add(Personal.Owner.Local, BookmarkService.Added(target = item, label = None, shown = None), manual)
+              .fold(problems => fail(problems.toString), _ => ())
+            reading
+              .mark(Personal.Owner.Local, ReadingService.Marked(item, ReadMark.Change.Read, None))
+              .fold(problems => fail(problems.toString), _ => ())
+        }
+        val changes = changed(library, research)
         assertEquals(changes.keySet, owners.referables.kinds)
         assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
         val stored = bookmarks
@@ -136,7 +198,7 @@ final class ReferrerSuite extends FunSuite:
         val described = owners.referables
           .describe(stored.map(_.reference).toSet)
           .fold(problems => fail(problems.toString), identity)
-        assertEquals(stored.size, 3)
+        assertEquals(stored.size, 6)
         assertEquals(stored.filterNot(found => described.contains(found.reference)), Vector.empty)
         val listed = bookmarks
           .list(Personal.Owner.Local, asked)
@@ -148,15 +210,18 @@ final class ReferrerSuite extends FunSuite:
           )
           .fold(problems => fail(problems.toString), _.map(found => (found.shown.target, found.shown.state)))
         Vector(shown(listed), shown(marked)).foreach { states =>
-          assertEquals(states.get(Kept.key), Some(Referable.State.Live))
-          assertEquals(states.get(MovedTo.key), Some(Referable.State.Renamed(MovedTo.key)))
-          assert(
-            states.get(Gone.key).exists {
-              case Referable.State.Deleted(_) => true
-              case _                          => false
-            },
-            states.toString
-          )
+          Vector((Kept.key, MovedTo.key, Gone.key), (KeptArticle.key, MovedArticleTo.key, GoneArticle.key)).foreach {
+            (kept, movedTo, gone) =>
+              assertEquals(states.get(kept), Some(Referable.State.Live))
+              assertEquals(states.get(movedTo), Some(Referable.State.Renamed(movedTo)))
+              assert(
+                states.get(gone).exists {
+                  case Referable.State.Deleted(_) => true
+                  case _                          => false
+                },
+                states.toString
+              )
+          }
         }
       }
     }
@@ -178,6 +243,32 @@ object ReferrerSuite:
 
   private def MovedTo: Sample =
     Sample(Citekey("zqmoved2002_harbour"), Target.Key("zqmoved2002_harbour"), Source.Title("The Harbour"))
+
+  final private case class Titled(slug: Slug, key: Target.Key, title: Article.Title):
+    def item: Target.Item = Target.Item(Reference.Kind.Article, key, None)
+
+  private def KeptArticle: Titled = Titled(Slug("zqkept_walls"), Target.Key("zqkept_walls"), Article.Title("Walls"))
+
+  private def MovedArticle: Titled =
+    Titled(Slug("zqmoved_harbour"), Target.Key("zqmoved_harbour"), Article.Title("Harbour"))
+
+  private def MovedArticleTo: Titled =
+    Titled(Slug("zqmoved_port"), Target.Key("zqmoved_port"), Article.Title("Harbour"))
+
+  private def GoneArticle: Titled = Titled(Slug("zqgone_report"), Target.Key("zqgone_report"), Article.Title("Report"))
+
+  private def article(title: Article.Title): Article.Put.Asked = Article.Put.Asked(
+    title = title,
+    kind = Article.Kind.Word("concept"),
+    body = Article.Body("## Overview\n\nA reading.\n"),
+    summary = None,
+    tags = Vector.empty,
+    regions = Vector.empty,
+    start = None,
+    end = None,
+    filter = None,
+    reasons = Vector.empty
+  )
 
   private def written(title: Source.Title): Put = Put(
     title = title,

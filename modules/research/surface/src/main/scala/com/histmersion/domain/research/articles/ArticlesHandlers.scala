@@ -14,6 +14,8 @@ final class ArticlesHandlers(
     puts: PutControllers,
     patches: PatchControllers,
     versions: VersionsControllers,
+    renames: RenameControllers,
+    deletes: DeleteControllers,
     authorizer: Authorizer
 ) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -35,3 +37,7 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchRead, principal)(versions.versions(input)).flatten
       case ArticleOperations.ArticleVersion =>
         authorizer.lend(Grant.ResearchRead, principal)(versions.version(input._1, input._2)).flatten
+      case ArticleOperations.RenameArticle =>
+        authorizer.lend(Grant.ResearchWrite, principal)(renames.rename(input._1, input._2)).flatten
+      case ArticleOperations.DeleteArticle =>
+        authorizer.lend(Grant.ResearchWrite, principal)(deletes.delete(input)).flatten

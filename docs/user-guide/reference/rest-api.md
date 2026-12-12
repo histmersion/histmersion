@@ -76,6 +76,21 @@ version; a patch of critique reasons alone saves none. `GET /api/articles/{slug}
 body included. An old slug reads the article it was renamed to; an unknown article is 404
 (`article`, `Missing`), an unknown version of a known article 404 (`article`, `Unversioned`).
 
+On `next`, `POST /api/articles/{slug}/rename` with `{"to": "<new slug>"}` (CLI `article rename
+<slug> --body '{"to":"…"}'`, no MCP tool) requires `research.write` and gives an article a new
+slug: its versions, links, critique reasons, review ledger and old slugs move with it, every
+`[[old]]` in an article's body or summary (and a reason keyed by it) is rewritten, each rewritten
+article keeping its replaced text as a version, and the old slug stays an alias. The answer is
+`{entity, from, to, rewritten}`. The new slug is trimmed but not lower-cased; a malformed one is
+400 (`research`, `Malformed`), a slug another article has (the same slug included) 409
+(`article`, `Taken`), an old slug that still names another article 409 (`article`, `Aliased`), an
+unknown article 404 (`article`, `Missing`); an old slug renames the article it names.
+`DELETE /api/articles/{slug}` (CLI `article delete <slug>`, no MCP tool) requires
+`research.write` and deletes the article with its versions, links, old slugs and critique
+reasons, answering `{slug, deleted: true}`; an old slug deletes the article it names, other
+articles' text and links are left as written, and a second delete is 404 (`article`, `Missing`).
+Bookmarks, notes and read marks of a deleted article show it as deleted.
+
 The server's HTTP API, under `<public-url>/api`. The web page, the CLI and the MCP tools all use it.
 A request from a trusted network (this computer, by default) needs nothing; one from an authenticated
 network needs `Authorization: Bearer <auth.api-key>` for every method, reads included (401 otherwise), except

@@ -417,6 +417,14 @@ object ServerAnswers:
         WireProblem.Case("Unversioned"),
         text(s"no version id '${id.shown}' of article '${slug.shown}'")
       )
+    case Article.Problem.Taken(slug) =>
+      entry(WireProblem.Group("article"), WireProblem.Case("Taken"), text(s"slug '${slug.shown}' already exists"))
+    case Article.Problem.Aliased(slug, other) =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Aliased"),
+        text(s"slug '${slug.shown}' is an old slug of '${other.shown}', and still names it")
+      )
 
   private def coverage(problem: Coverage.Problem): WireProblem = problem match
     case Coverage.Problem.Unrecorded(_) =>

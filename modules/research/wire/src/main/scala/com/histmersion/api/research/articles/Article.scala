@@ -14,6 +14,7 @@ import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -224,10 +225,39 @@ object Article:
     private def previewed(text: String, most: Int): String =
       text.substring(0, text.offsetByCodePoints(0, most.min(text.codePointCount(0, text.length))))
 
-  export Asked.{Patch, Put}
+  final case class Renamed(entity: Renamed.Entity, from: Slug, to: Slug, rewritten: Vector[Slug])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Renamed:
+    enum Entity derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+      @named("article") case Article
+
+    def markdown(renamed: Renamed): Markdown =
+      val links =
+        if renamed.rewritten.isEmpty then ""
+        else s" Links rewritten in ${renamed.rewritten.map(slug => s"`${slug.shown}`").mkString(", ")}."
+      Markdown.lines(
+        Vector(
+          s"**Article renamed** `${renamed.from.shown}` → `${renamed.to.shown}`; the old label stays an alias — " +
+            s"reads and writes naming it go to `${renamed.to.shown}`.$links"
+        )
+      )
+
+  final case class Deleted(slug: Slug, deleted: Deleted.Done) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  object Deleted:
+    type Done = Done.T
+    object Done extends Newtype[Boolean, Pure]
+
+    def markdown(deleted: Deleted): Markdown = Markdown.lines(Vector(s"deleted ${deleted.slug.shown}"))
+
+  export Asked.{Patch, Put, Rename}
 
   object Asked:
     import api.kernel.WireConfig.Strict.given
+
+    final case class Rename(to: Slug) derives KindlingsJsonValueCodec, KindlingsSchema
 
     final case class Put(
         title: Title,

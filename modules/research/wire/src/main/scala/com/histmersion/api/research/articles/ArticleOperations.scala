@@ -47,10 +47,16 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object ArticleVersion
       extends ArticleOperations[(Slug, Article.Version.Id), Article.Version.Full]
       with Requires[Permission.ResearchRead]
+  case object RenameArticle
+      extends ArticleOperations[(Slug, Article.Rename), Article.Renamed]
+      with Requires[Permission.ResearchWrite]
+  case object DeleteArticle extends ArticleOperations[Slug, Article.Deleted] with Requires[Permission.ResearchWrite]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
-    case PutArticle   => Vector(Command.Word("article"), Command.Word("put"))
-    case PatchArticle => Vector(Command.Word("article"), Command.Word("patch"))
+    case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
+    case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
+    case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
+    case DeleteArticle => Vector(Command.Word("article"), Command.Word("delete"))
     case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat | ArticleVersions | ArticleVersion =>
       Command.Word.of(operation(declared).id)
 
@@ -64,6 +70,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case PatchArticle     => Article.Shown.markdown(answer)
     case ArticleVersions  => Article.Version.markdown(asked, answer)
     case ArticleVersion   => Article.Version.markdown(answer)
+    case RenameArticle    => Article.Renamed.markdown(answer)
+    case DeleteArticle    => Article.Deleted.markdown(answer)
 
   private def citing(citekey: Citekey, found: Vector[Backlink]): Markdown =
     if found.isEmpty then Markdown.lines(Vector(s"_No article cites ${citekey.shown}._"))
@@ -79,7 +87,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val patch: Catalogue.Declared[ArticleOperations, ?, ?] = declare(PatchArticle)
     val versions: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleVersions)
     val version: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleVersion)
-    Vector(slugs, citing, put, patch, coverage, versions, version, lint, fixed)
+    val rename: Catalogue.Declared[ArticleOperations, ?, ?] = declare(RenameArticle)
+    val delete: Catalogue.Declared[ArticleOperations, ?, ?] = declare(DeleteArticle)
+    Vector(slugs, citing, put, patch, rename, delete, coverage, versions, version, lint, fixed)
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
     case CoverageOf =>
@@ -143,6 +153,21 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
           "Fetch the full body and summary of one historical version of an article, by the version id " +
             "`article_versions` lists. Use it to read what the article said before a rewrite, or to recover text " +
             "that a bad patch overwrote. An unknown article and an unknown version are told apart."
+        )
+      )
+    case RenameArticle =>
+      Some(
+        Operation.Guidance(
+          "Give an article a new slug — versions, links and every [[old]] in other articles follow. The old slug " +
+            "stays an alias: every read and every write that names it (put, patch, delete, rename, a reference) goes " +
+            "to the record under its new slug, and the answer names the new slug."
+        )
+      )
+    case DeleteArticle =>
+      Some(
+        Operation.Guidance(
+          "Remove one article with its versions, its links, its old slugs and its critique reasons; an old slug " +
+            "deletes the article it was renamed to. Other articles' [[links]] to it are left as written."
         )
       )
     case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
@@ -270,6 +295,38 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             Input.capture(path[Article.Version.Id]("versionId").description("The version id from article_versions"))
           ),
           Output.body(Operation.json[Article.Version.Full])
+        )
+      )
+    case RenameArticle =>
+      Operation(
+        id = Operation.Id("rename_article"),
+        summary = Operation.Summary("give an article a new slug; the old one stays its alias"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("renaming compiled knowledge is the person's decision; master offered agents no tool for it")
+        ),
+        exchange = Exchange.post(
+          Input.pair(
+            Input
+              .capture(path[Slug]("slug").description("The article's slug"))
+              .at("api", "articles")
+              .followedBy("rename"),
+            Input.body(Operation.json[Article.Rename])
+          ),
+          Output.body(Operation.json[Article.Renamed])
+        )
+      )
+    case DeleteArticle =>
+      Operation(
+        id = Operation.Id("delete_article"),
+        summary = Operation.Summary("delete an article with its versions, links, old slugs and critique reasons"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("dropping compiled knowledge is the person's decision; master offered agents no tool for it")
+        ),
+        exchange = Exchange.delete(
+          Input.capture(path[Slug]("slug").description("The article's slug")).at("api", "articles"),
+          Output.body(Operation.json[Article.Deleted])
         )
       )
     case FixArticleFormat =>
