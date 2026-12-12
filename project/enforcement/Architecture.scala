@@ -150,7 +150,7 @@ object Architecture {
 
   val infraMechanisms: Seq[String] = Seq("util.database", "util.storage", "util.process", "util.http", "util.plugins")
 
-  val yamlWriters: Seq[String] = Seq("library")
+  val yamlWriters: Seq[String] = Seq("library", "research")
 
   private val modelLibraries = Seq(L.iron, L.optics, L.parser)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
