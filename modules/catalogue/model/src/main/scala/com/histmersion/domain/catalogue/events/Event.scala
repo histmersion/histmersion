@@ -4,9 +4,11 @@ package domain.catalogue.events
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.database.ReadTx
+import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.identity.{Record, Referable as IdentityReferable, Reference}
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -41,6 +43,9 @@ final case class Event(
 )
 
 object Event:
+  private[catalogue] def jsonString(raw: String): String =
+    "\"" + raw.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
   type RawYear = RawYear.T
   object RawYear extends Newtype[Long, Pure]:
     private[catalogue] def lifted(raw: Long): RawYear = carry(raw)
@@ -277,6 +282,71 @@ object Event:
         lo <- Year.lift.parsed(RawYear.lifted(math.min(a.rawValue, b.rawValue))).toOption
         hi <- Year.lift.parsed(RawYear.lifted(math.max(a.rawValue, b.rawValue))).toOption
       yield (lo, hi)
+
+  final case class Put(
+      label: Event.Label,
+      kind: Event.Kind,
+      timeSpan: Event.TimeSpan,
+      historicity: Event.Historicity,
+      geometry: Option[Event.Geometry],
+      placeId: Option[Place.Id],
+      parentId: Option[Event.Id],
+      description: Option[Event.Description],
+      citekey: Option[Event.Citekey],
+      scale: Option[Event.Scale],
+      datings: Vector[Event.Dating],
+      edges: Vector[Event.Edge],
+      participants: Vector[Event.Participant]
+  )
+
+  final case class Patch(
+      label: Option[Event.Label],
+      kind: Option[Event.Kind],
+      timeSpan: Option[Event.TimeSpan],
+      historicity: Option[Event.Historicity],
+      geometry: Option[Event.Geometry],
+      placeId: Option[Place.Id],
+      parentId: Option[Event.Id],
+      description: Option[Event.Description],
+      citekey: Option[Event.Citekey],
+      scale: Option[Event.Scale],
+      wikidata: Option[Event.Wikidata],
+      datings: Option[Vector[Event.Dating]],
+      edges: Option[Vector[Event.Edge]],
+      participants: Option[Vector[Event.Participant]]
+  ):
+    def fields: Vector[(Event.Correction.Field, Event.Correction.Value)] =
+      Vector(
+        label.map(v => "label" -> Event.jsonString(Event.Label.rawOf(v))),
+        kind.map(v => "kind" -> Event.jsonString(Event.Kind.rawOf(v))),
+        description.map(v => "description" -> Event.jsonString(Event.Description.rawOf(v))),
+        citekey.map(v => "citekey" -> Event.jsonString(Event.Citekey.rawOf(v))),
+        timeSpan.map(ts =>
+          "timeSpan" ->
+            (s"""{"notBefore":${ts.notBefore.map(_.rawValue.toString).getOrElse("null")},""" +
+              s""""beginBy":${ts.beginBy.map(_.rawValue.toString).getOrElse("null")},""" +
+              s""""endFrom":${ts.endFrom.map(_.rawValue.toString).getOrElse("null")},""" +
+              s""""notAfter":${ts.notAfter.map(_.rawValue.toString).getOrElse("null")}}""")
+        ),
+        historicity.map(v => "historicity" -> Event.jsonString(Event.Historicity.rawOf(v))),
+        placeId.map(v => "placeId" -> Event.jsonString(Place.Id.rawOf(v))),
+        parentId.map(v => "parentId" -> Event.jsonString(Event.Id.rawOf(v))),
+        scale.map(v => "scale" -> Event.jsonString(Event.Scale.rawOf(v))),
+        wikidata.map(v => "wikidata" -> Event.jsonString(Event.Wikidata.rawOf(v)))
+      ).collect { case Some(pair) => (Event.Correction.Field.lifted(pair._1), Event.Correction.Value.lifted(pair._2)) }
+
+  object Patch:
+    def fieldsOfPut(in: Event.Put): Vector[(Event.Correction.Field, Event.Correction.Value)] =
+      Vector(
+        "label" -> Event.jsonString(Event.Label.rawOf(in.label)),
+        "kind" -> Event.jsonString(Event.Kind.rawOf(in.kind)),
+        "description" -> in.description.map(v => Event.jsonString(Event.Description.rawOf(v))).getOrElse("null"),
+        "citekey" -> in.citekey.map(v => Event.jsonString(Event.Citekey.rawOf(v))).getOrElse("null"),
+        "historicity" -> Event.jsonString(Event.Historicity.rawOf(in.historicity)),
+        "placeId" -> in.placeId.map(v => Event.jsonString(Place.Id.rawOf(v))).getOrElse("null"),
+        "parentId" -> in.parentId.map(v => Event.jsonString(Event.Id.rawOf(v))).getOrElse("null"),
+        "scale" -> in.scale.map(v => Event.jsonString(Event.Scale.rawOf(v))).getOrElse("null")
+      ).map((f, v) => (Event.Correction.Field.lifted(f), Event.Correction.Value.lifted(v)))
 
   final case class Page(total: Page.Total, events: Vector[Event], offset: Page.Offset, next: Option[Page.Offset])
 
@@ -604,6 +674,24 @@ object Event:
 
       def known: Vector[Raw] = Vector(Raw.lifted("active"), Raw.lifted("agreed"), Raw.lifted("conflict"))
 
+    enum Outcome derives CanEqual:
+      case Keep, Retire, Conflict
+
+    def reconcile(
+        value: Event.Correction.Value,
+        upstreamThen: Event.Correction.UpstreamValue,
+        upstreamNow: Event.Correction.UpstreamValue
+    ): Outcome =
+      if Event.Correction.UpstreamValue.rawOf(upstreamNow) == Event.Correction.Value.rawOf(value) then Outcome.Retire
+      else if Event.Correction.UpstreamValue.rawOf(upstreamNow) == Event.Correction.UpstreamValue.rawOf(upstreamThen)
+      then Outcome.Keep
+      else Outcome.Conflict
+
+    def statusOf(outcome: Outcome): Status = outcome match
+      case Outcome.Keep     => Status.Active
+      case Outcome.Retire   => Status.Agreed
+      case Outcome.Conflict => Status.Conflict
+
     type Label = Label.T
     object Label extends Newtype[String, Pure]:
       private[catalogue] def lifted(raw: String): Label = carry(raw)
@@ -626,6 +714,70 @@ object Event:
       object Total extends Newtype[Int, Pure]:
         private[catalogue] def counted(raw: Int): Total = carry(raw)
         private[catalogue] def rawOf(value: Total): Int = unwrap(value)
+
+  final case class CatalogueRecord(
+      provider: CatalogueRecord.Provider,
+      providerId: CatalogueRecord.ProviderId,
+      url: Option[CatalogueRecord.Url],
+      label: Event.Label,
+      kind: Event.Kind,
+      timeSpan: Event.TimeSpan,
+      central: Option[Event.Central],
+      plusMinus: Option[Event.PlusMinus],
+      datingMethod: Option[Event.DatingMethod],
+      lat: Option[Place.Lat],
+      lon: Option[Place.Lon],
+      vei: Option[CatalogueRecord.Vei],
+      magnitude: Option[CatalogueRecord.Magnitude],
+      deaths: Option[CatalogueRecord.Deaths],
+      historicity: Event.Historicity,
+      description: Option[Event.Description],
+      names: Vector[Event.Names],
+      wikidata: Option[Event.Wikidata],
+      group: Option[CatalogueRecord.Group],
+      raw: CatalogueRecord.Raw
+  )
+
+  object CatalogueRecord:
+    type Provider = Provider.T
+    object Provider extends Newtype[String, Pure]:
+      private[catalogue] def lifted(raw: String): Provider = carry(raw)
+      private[catalogue] def rawOf(value: Provider): String = unwrap(value)
+
+    type ProviderId = ProviderId.T
+    object ProviderId extends Newtype[String, Pure]:
+      private[catalogue] def lifted(raw: String): ProviderId = carry(raw)
+      private[catalogue] def rawOf(value: ProviderId): String = unwrap(value)
+
+    type Url = Url.T
+    object Url extends Newtype[String, Pure]:
+      private[catalogue] def lifted(raw: String): Url = carry(raw)
+      private[catalogue] def rawOf(value: Url): String = unwrap(value)
+
+    type Vei = Vei.T
+    object Vei extends Newtype[Int, Pure]:
+      private[catalogue] def lifted(raw: Int): Vei = carry(raw)
+      private[catalogue] def rawOf(value: Vei): Int = unwrap(value)
+
+    type Magnitude = Magnitude.T
+    object Magnitude extends Newtype[Double, Pure]:
+      private[catalogue] def lifted(raw: Double): Magnitude = carry(raw)
+      private[catalogue] def rawOf(value: Magnitude): Double = unwrap(value)
+
+    type Deaths = Deaths.T
+    object Deaths extends Newtype[Long, Pure]:
+      private[catalogue] def lifted(raw: Long): Deaths = carry(raw)
+      private[catalogue] def rawOf(value: Deaths): Long = unwrap(value)
+
+    type Group = Group.T
+    object Group extends Newtype[String, Pure]:
+      private[catalogue] def lifted(raw: String): Group = carry(raw)
+      private[catalogue] def rawOf(value: Group): String = unwrap(value)
+
+    type Raw = Raw.T
+    object Raw extends Newtype[String, Pure]:
+      private[catalogue] def lifted(raw: String): Raw = carry(raw)
+      private[catalogue] def rawOf(value: Raw): String = unwrap(value)
 
   final case class CatalogueInfo(
       id: CatalogueInfo.Id,
@@ -967,9 +1119,38 @@ object Event:
     case UnknownStatus(raw: Malformed, known: Vector[Malformed])
     case MalformedYear(raw: Malformed)
     case MalformedGeometry
+    case UnknownScale(raw: Malformed, known: Vector[Malformed])
+    case AlreadyExists(id: Id)
+    case Aliased(id: Id, current: Id)
 
     def outcome: Outcome = this match
       case Missing(_)          => Outcome.NotFound
       case UnknownStatus(_, _) => Outcome.Usage
       case MalformedYear(_)    => Outcome.Usage
       case MalformedGeometry   => Outcome.Usage
+      case UnknownScale(_, _)  => Outcome.Usage
+      case AlreadyExists(_)    => Outcome.Conflict
+      case Aliased(_, _)       => Outcome.Conflict
+
+  final class Referable(events: EventService) extends IdentityReferable.Owner:
+    def kind: Reference.Kind = Reference.Kind.Event
+
+    def known(
+        keys: Set[Reference.Key],
+        uids: Set[EntityId[Record]]
+    ): Either[Problems, IdentityReferable.Known] =
+      val ids: Set[Event.Id] = keys.flatMap(key => Event.Id.lift.parsed(key).toOption)
+      for
+        labels <- events.knownLabels(ids)
+        aliases <- events.aliasMap
+      yield IdentityReferable.Known(
+        live = labels.map((id, label) =>
+          Reference.Key.lift.carried(id) -> IdentityReferable.Kept(
+            uid = None,
+            title = Reference.Label.lift.carried(label)
+          )
+        ),
+        aliases = aliases.map((alias, current) =>
+          Reference.Key.lift.carried(Event.Id.lifted(alias)) -> Reference.Key.lift.carried(current)
+        )
+      )

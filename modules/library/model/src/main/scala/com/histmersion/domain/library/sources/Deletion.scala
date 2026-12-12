@@ -102,10 +102,12 @@ object Deletion:
     case Article, Event, EventEdge, EventParticipant, Job
 
   type Id = Id.T
-  object Id extends Newtype[String, Pure]
+  object Id extends Newtype[String, Pure]:
+    private[library] def lifted(raw: String): Id = carry(raw)
 
   type Title = Title.T
-  object Title extends Newtype[String, Pure]
+  object Title extends Newtype[String, Pure]:
+    private[library] def lifted(raw: String): Title = carry(raw)
 
   final case class Blocker(kind: Kind, id: Id, title: Option[Title])
 

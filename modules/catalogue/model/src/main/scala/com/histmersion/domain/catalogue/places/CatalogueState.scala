@@ -39,7 +39,9 @@ final case class CatalogueState(
     catalogueRefs: Map[Event.Id, Vector[Event.CatalogueRef]] = Map.empty,
     eventFindings: Vector[Event.FindingRef.Located] = Vector.empty,
     clippedPlaceGeometry: Map[Place.Id, Place.Geometry] = Map.empty,
-    candidates: Map[Event.Id, Vector[Event.Candidate]] = Map.empty
+    candidates: Map[Event.Id, Vector[Event.Candidate]] = Map.empty,
+    catalogueRecords: Map[Event.Id, Vector[Event.CatalogueRecord]] = Map.empty,
+    importParts: Map[String, Map[String, Int]] = Map.empty
 )
 
 object CatalogueState:

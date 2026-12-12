@@ -3,12 +3,13 @@ package domain.catalogue.events
 
 import domain.catalogue.events.stored.{EventCorrectionRow, EventDatingRow, EventGeoRow, EventLeadRow, EventRow}
 import domain.catalogue.places.Place
-import domain.kernel.database.ReadTx
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
-import util.database.Sql.rows
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
 
@@ -332,7 +333,7 @@ final class PostgresEventRepository(
             )
     yield entry
 
-  private def correctionsOf(id: Event.Id)(using
+  private[catalogue] def correctionsOf(id: Event.Id)(using
       ReadTx
   ): Either[Problems, Vector[Event.Correction]] =
     sql"SELECT c.id, c.target_kind, c.target_id, c.field, c.value::text, c.upstream_value::text, c.status, c.upstream, c.upstream_now::text, c.created_at::text, c.checked_at::text, e.label FROM corrections c LEFT JOIN events e ON e.id = c.target_id WHERE c.target_kind = 'event' AND c.target_id = $id ORDER BY c.field, c.id"
@@ -627,6 +628,191 @@ final class PostgresEventRepository(
       .query[Event.Id]
       .rows
       .map(_.headOption)
+
+  def exists(id: Event.Id)(using ReadTx): Either[Problems, Boolean] =
+    sql"SELECT 1 FROM events WHERE id = $id".query[Int].rows.map(_.nonEmpty)
+
+  private val sameSpan =
+    sql"(events.not_before, events.begin_by, events.end_from, events.not_after) IS NOT DISTINCT FROM (EXCLUDED.not_before, EXCLUDED.begin_by, EXCLUDED.end_from, EXCLUDED.not_after)"
+
+  def put(id: Event.Id, in: Event.Put)(using WriteTx, Creator): Either[Problems, Unit] =
+    val creator = summon[Creator]
+    val geom = in.geometry.map(Event.Geometry.rawOf(_).trim).filter(_.nonEmpty)
+    val scale = in.scale.map(Event.Scale.rawOf(_))
+    val _ =
+      sql"""INSERT INTO events (id, label, kind, not_before, begin_by, end_from, not_after,
+                              historicity, geom, place_id, parent_id, description, citekey, scale, creator)
+          VALUES ($id, ${in.label}, ${in.kind},
+                  ${in.timeSpan.notBefore}, ${in.timeSpan.beginBy},
+                  ${in.timeSpan.endFrom}, ${in.timeSpan.notAfter},
+                  ${in.historicity},
+                  CASE WHEN $geom::text IS NULL THEN NULL
+                       ELSE ST_SetSRID(ST_GeomFromGeoJSON($geom::text), 4326) END,
+                  ${in.placeId}, ${in.parentId}, ${in.description}, ${in.citekey}, $scale,
+                  ${StoredCreator.written(creator)}::jsonb)
+          ON CONFLICT (id) DO UPDATE SET
+            label = EXCLUDED.label, kind = EXCLUDED.kind,
+            not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by,
+            end_from = EXCLUDED.end_from, not_after = EXCLUDED.not_after,
+            historicity = EXCLUDED.historicity, geom = EXCLUDED.geom,
+            place_id = EXCLUDED.place_id, parent_id = EXCLUDED.parent_id,
+            description = EXCLUDED.description, citekey = EXCLUDED.citekey,
+            scale = EXCLUDED.scale,
+            central = CASE WHEN $sameSpan THEN events.central END,
+            plus_minus = CASE WHEN $sameSpan THEN events.plus_minus END,
+            dating_method = CASE WHEN $sameSpan THEN events.dating_method END""".update.written
+    val _ = sql"DELETE FROM event_datings WHERE event_id = $id".update.written
+    val _ = sql"DELETE FROM event_edges WHERE src_id = $id OR dst_id = $id".update.written
+    val _ = sql"DELETE FROM event_participants WHERE event_id = $id".update.written
+    in.datings.foreach { d =>
+      val _ =
+        sql"""INSERT INTO event_datings (event_id, citekey, not_before, begin_by, end_from, not_after,
+                                       method, note)
+            VALUES ($id, ${d.citekey}, ${d.timeSpan.notBefore}, ${d.timeSpan.beginBy},
+                    ${d.timeSpan.endFrom}, ${d.timeSpan.notAfter}, ${d.method}, ${d.note})
+            ON CONFLICT (event_id, citekey) DO UPDATE SET
+              not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by,
+              end_from = EXCLUDED.end_from, not_after = EXCLUDED.not_after,
+              method = EXCLUDED.method, note = EXCLUDED.note""".update.written
+    }
+    in.edges.foreach { eg =>
+      val _ =
+        sql"""INSERT INTO event_edges (src_id, dst_id, kind, citekey, note)
+            VALUES (${eg.srcId}, ${eg.dstId}, ${eg.kind}, ${eg.citekey}, ${eg.note})
+            ON CONFLICT (src_id, dst_id, kind) DO UPDATE SET
+              citekey = EXCLUDED.citekey, note = EXCLUDED.note""".update.written
+    }
+    in.participants.foreach { p =>
+      val _ =
+        sql"""INSERT INTO event_participants (event_id, actor, role, citekey)
+            VALUES ($id, ${p.actor}, ${p.role}, ${p.citekey})
+            ON CONFLICT (event_id, actor, role) DO UPDATE SET citekey = EXCLUDED.citekey""".update.written
+    }
+    Right(())
+
+  def patch(id: Event.Id, p: Event.Patch)(using WriteTx, Creator): Either[Problems, Unit] =
+    p.label.foreach(v => sql"UPDATE events SET label = $v WHERE id = $id".update.written)
+    p.kind.foreach(v => sql"UPDATE events SET kind = $v WHERE id = $id".update.written)
+    p.historicity.foreach(v => sql"UPDATE events SET historicity = $v WHERE id = $id".update.written)
+    p.placeId.foreach(v => sql"UPDATE events SET place_id = $v WHERE id = $id".update.written)
+    p.parentId.foreach(v => sql"UPDATE events SET parent_id = $v WHERE id = $id".update.written)
+    p.description.foreach(v => sql"UPDATE events SET description = $v WHERE id = $id".update.written)
+    p.citekey.foreach(v => sql"UPDATE events SET citekey = $v WHERE id = $id".update.written)
+    p.scale.foreach(v => sql"UPDATE events SET scale = ${Event.Scale.rawOf(v)} WHERE id = $id".update.written)
+    p.wikidata.map(w => Event.Wikidata.rawOf(w).trim).foreach { q =>
+      val v = Option(q).filter(_.nonEmpty)
+      val _ = sql"UPDATE events SET wikidata = $v WHERE id = $id".update.written
+    }
+    p.geometry.map(g => Event.Geometry.rawOf(g).trim).foreach { raw =>
+      val g = Option(raw).filter(_.nonEmpty)
+      val _ =
+        sql"""UPDATE events SET geom = CASE WHEN $g::text IS NULL THEN NULL
+            ELSE ST_SetSRID(ST_GeomFromGeoJSON($g::text), 4326) END WHERE id = $id""".update.written
+    }
+    p.timeSpan.foreach { ts =>
+      val _ =
+        sql"""UPDATE events SET not_before = ${ts.notBefore}, begin_by = ${ts.beginBy},
+            end_from = ${ts.endFrom}, not_after = ${ts.notAfter} WHERE id = $id""".update.written
+      val _ =
+        sql"UPDATE events SET central = NULL, plus_minus = NULL, dating_method = NULL WHERE id = $id".update.written
+    }
+    p.datings.foreach { dts =>
+      val _ = sql"DELETE FROM event_datings WHERE event_id = $id".update.written
+      dts.foreach { d =>
+        val _ =
+          sql"""INSERT INTO event_datings (event_id, citekey, not_before, begin_by, end_from, not_after,
+                                       method, note)
+                VALUES ($id, ${d.citekey}, ${d.timeSpan.notBefore}, ${d.timeSpan.beginBy},
+                        ${d.timeSpan.endFrom}, ${d.timeSpan.notAfter}, ${d.method}, ${d.note})""".update.written
+      }
+    }
+    p.edges.foreach { es =>
+      val _ = sql"DELETE FROM event_edges WHERE src_id = $id OR dst_id = $id".update.written
+      es.foreach { eg =>
+        val _ =
+          sql"""INSERT INTO event_edges (src_id, dst_id, kind, citekey, note)
+              VALUES (${eg.srcId}, ${eg.dstId}, ${eg.kind}, ${eg.citekey}, ${eg.note})""".update.written
+      }
+    }
+    p.participants.foreach { ps =>
+      val _ = sql"DELETE FROM event_participants WHERE event_id = $id".update.written
+      ps.foreach { pp =>
+        val _ =
+          sql"""INSERT INTO event_participants (event_id, actor, role, citekey)
+              VALUES ($id, ${pp.actor}, ${pp.role}, ${pp.citekey})""".update.written
+      }
+    }
+    Right(())
+
+  def rename(from: Event.Id, to: Event.Id)(using WriteTx): Either[Problems, Unit] =
+    for
+      existsFrom <- exists(from)
+      existsTo <- exists(to)
+      aliasOf <- sql"SELECT event_id FROM event_aliases WHERE alias = $to".query[Event.Id].rows.map(_.headOption)
+      result <-
+        if !existsFrom then Left(NonEmptyVector.one(Event.Problem.Missing(from)))
+        else if existsTo then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to)))
+        else if aliasOf.exists(_ != from) then Left(NonEmptyVector.one(Event.Problem.Aliased(to, aliasOf.get)))
+        else
+          val _ = sql"DELETE FROM event_aliases WHERE alias = $to".update.written
+          val _ = sql"UPDATE events SET id = $to WHERE id = $from".update.written
+          val _ =
+            sql"UPDATE attestations SET target_id = $to WHERE target_type = 'event' AND target_id = $from".update.written
+          val _ =
+            sql"""INSERT INTO event_aliases (alias, event_id) VALUES ($from, $to)
+                  ON CONFLICT (alias) DO UPDATE SET event_id = EXCLUDED.event_id""".update.written
+          Right(())
+    yield result
+
+  def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean] =
+    Right(sql"DELETE FROM events WHERE id = $id".update.written > 0)
+
+  def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[(Event.Correction.Upstream, String)]] =
+    sql"SELECT provider, record::text FROM event_catalogue WHERE event_id = $id ORDER BY retrieved_at DESC, provider_id LIMIT 1"
+      .query[(String, String)]
+      .rows
+      .map(_.headOption.map((p, r) => (Event.Correction.Upstream.lifted(p), r)))
+
+  def recordCorrection(
+      targetId: Event.Id,
+      field: Event.Correction.Field,
+      value: Event.Correction.Value,
+      upstreamValue: Event.Correction.UpstreamValue,
+      upstream: Event.Correction.Upstream
+  )(using WriteTx, Creator): Either[Problems, Unit] =
+    val creator = summon[Creator]
+    val v = Event.Correction.Value.rawOf(value)
+    val u = Event.Correction.UpstreamValue.rawOf(upstreamValue)
+    val _ =
+      sql"""INSERT INTO corrections (target_kind, target_id, field, value, upstream, upstream_value, creator)
+            VALUES ('event', $targetId, $field, $v::jsonb, ${Event.Correction.Upstream.rawOf(
+          upstream
+        )}, $u::jsonb, ${StoredCreator.written(creator)}::jsonb)
+            ON CONFLICT (target_kind, target_id, field) DO UPDATE SET value = EXCLUDED.value,
+              upstream = EXCLUDED.upstream, upstream_value = EXCLUDED.upstream_value, upstream_now = NULL,
+              status = 'active', updated_at = now(), checked_at = NULL""".update.written
+    Right(())
+
+  def dropCorrection(targetId: Event.Id, field: Event.Correction.Field)(using
+      WriteTx
+  ): Either[Problems, Unit] =
+    val _ =
+      sql"DELETE FROM corrections WHERE target_kind = 'event' AND target_id = $targetId AND field = $field".update.written
+    Right(())
+
+  def labelsOf(ids: Set[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, Event.Label]] =
+    if ids.isEmpty then Right(Map.empty)
+    else
+      sql"SELECT id, label FROM events WHERE id = ANY(${ids.toVector}::text[]) ORDER BY id"
+        .query[(Event.Id, Event.Label)]
+        .rows
+        .map(_.toMap)
+
+  def aliases(using ReadTx): Either[Problems, Map[String, Event.Id]] =
+    sql"SELECT alias, event_id FROM event_aliases ORDER BY alias"
+      .query[(String, Event.Id)]
+      .rows
+      .map(_.toMap)
 
   private def contains(raw: String): String = "%" + escapeLike(raw.trim) + "%"
 

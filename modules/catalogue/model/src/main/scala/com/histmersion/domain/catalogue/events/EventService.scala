@@ -3,16 +3,23 @@ package domain.catalogue.events
 
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.{CatalogueState, Place}
-import domain.kernel.database.{ReadTx, Transactor}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
+import scala.util.Try
 
 trait EventService:
   def list(query: Event.Query)(using Granted.CatalogueRead): Either[Problems, Event.Page]
@@ -34,6 +41,12 @@ trait EventService:
       limit: EventService.Limit,
       offset: EventService.Offset
   )(using Granted.CatalogueRead): Either[Problems, Event.Lead.Page]
+  def put(id: Event.Id, in: Event.Put)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Entry]
+  def patch(id: Event.Id, p: Event.Patch)(using Creator)(using Granted.CatalogueWrite): Either[Problems, Event.Entry]
+  def rename(from: Event.Id, to: Event.Id)(using Granted.CatalogueWrite): Either[Problems, (Event.Id, Event.Id)]
+  def delete(id: Event.Id)(using Granted.CatalogueWrite): Either[Problems, Boolean]
+  def knownLabels(ids: Set[Event.Id]): Either[Problems, Map[Event.Id, Event.Label]]
+  def aliasMap: Either[Problems, Map[String, Event.Id]]
 
 object EventService:
   type GeoTolerance = GeoTolerance.T
@@ -94,6 +107,24 @@ object EventService:
         offset: Offset
     )(using ReadTx): Either[Problems, Event.Lead.Page]
     def renamedTo(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]]
+    def exists(id: Event.Id)(using ReadTx): Either[Problems, Boolean]
+    def put(id: Event.Id, in: Event.Put)(using WriteTx, Creator): Either[Problems, Unit]
+    def patch(id: Event.Id, p: Event.Patch)(using WriteTx, Creator): Either[Problems, Unit]
+    def rename(from: Event.Id, to: Event.Id)(using WriteTx): Either[Problems, Unit]
+    def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean]
+    def upstreamOf(id: Event.Id)(using ReadTx): Either[Problems, Option[(Event.Correction.Upstream, String)]]
+    def recordCorrection(
+        targetId: Event.Id,
+        field: Event.Correction.Field,
+        value: Event.Correction.Value,
+        upstreamValue: Event.Correction.UpstreamValue,
+        upstream: Event.Correction.Upstream
+    )(using WriteTx, Creator): Either[Problems, Unit]
+    def dropCorrection(targetId: Event.Id, field: Event.Correction.Field)(using
+        WriteTx
+    ): Either[Problems, Unit]
+    def labelsOf(ids: Set[Event.Id])(using ReadTx): Either[Problems, Map[Event.Id, Event.Label]]
+    def aliases(using ReadTx): Either[Problems, Map[String, Event.Id]]
 
   def apply(
       transactor: Transactor,
@@ -102,6 +133,32 @@ object EventService:
       catalogues: Vector[Event.CatalogueInfo]
   ): EventService =
     Implementation(transactor = transactor, repository = repository, sources = sources, catalogues = catalogues)
+
+  private[catalogue] def upstreamFields(recordJson: String): Map[String, String] =
+    val parsed = Try(readFromString[Json](recordJson)(using jsonValueCodec)).toOption
+    val obj = parsed.flatMap(_.asObject).getOrElse(JsonObject.empty)
+    def str(field: String): Option[String] = obj(field).flatMap(_.asString)
+    def jsonOf(field: String): String = str(field).map(v => Event.jsonString(v)).getOrElse("null")
+    Map(
+      "label" -> jsonOf("label"),
+      "kind" -> jsonOf("kind"),
+      "description" -> jsonOf("description"),
+      "historicity" -> jsonOf("historicity"),
+      "citekey" -> jsonOf("citekey"),
+      "placeId" -> jsonOf("placeId"),
+      "parentId" -> jsonOf("parentId"),
+      "scale" -> jsonOf("scale"),
+      "wikidata" -> jsonOf("wikidata"),
+      "timeSpan" ->
+        obj("timeSpan")
+          .flatMap(_.asObject)
+          .map(ts =>
+            def year(f: String): String = ts(f).flatMap(_.asNumber).map(_.toString).getOrElse("null")
+            s"""{"notBefore":${year("notBefore")},"beginBy":${year("beginBy")},""" +
+              s""""endFrom":${year("endFrom")},"notAfter":${year("notAfter")}}"""
+          )
+          .getOrElse("null")
+    )
 
   final private class Implementation(
       transactor: Transactor,
@@ -118,6 +175,9 @@ object EventService:
       transactor.read(repository.geo(query.normalized, sources, limit, tolerance))
 
     def get(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Event.Entry]] =
+      entryOf(id)
+
+    private def entryOf(id: Event.Id): Either[Problems, Option[Event.Entry]] =
       transactor.read(repository.renamedTo(id).flatMap(current => repository.get(current.getOrElse(id))))
 
     def corrections(
@@ -139,6 +199,81 @@ object EventService:
         offset: Offset
     )(using grant: Granted.CatalogueRead): Either[Problems, Event.Lead.Page] =
       transactor.read(repository.leads(query.normalized, sources, km, years, limit, offset))
+
+    private def current(id: Event.Id): Event.Id =
+      transactor.read(repository.renamedTo(id)).toOption.flatten.getOrElse(id)
+
+    private def recordCorrections(
+        id: Event.Id,
+        fields: Vector[(Event.Correction.Field, Event.Correction.Value)]
+    )(using WriteTx, Creator): Either[Problems, Unit] =
+      repository.upstreamOf(id).flatMap {
+        case None                         => Right(())
+        case Some((upstream, recordJson)) =>
+          val upstreamFields = EventService.upstreamFields(recordJson)
+          fields.foldLeft(Right(()): Either[Problems, Unit]) { (acc, pair) =>
+            val (field, value) = pair
+            val upstreamValue = Event.Correction.UpstreamValue.lifted(
+              upstreamFields.getOrElse(Event.Correction.Field.rawOf(field), "null")
+            )
+            acc.flatMap { _ =>
+              if Event.Correction.Value.rawOf(value) == Event.Correction.UpstreamValue.rawOf(upstreamValue) then
+                repository.dropCorrection(id, field)
+              else repository.recordCorrection(id, field, value, upstreamValue, upstream)
+            }
+          }
+      }
+
+    def put(id: Event.Id, in: Event.Put)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Event.Entry] =
+      val to = current(id)
+      transactor
+        .write(repository.put(to, in).flatMap(_ => recordCorrections(to, Event.Patch.fieldsOfPut(in))))
+        .flatMap(_ => entryOf(to))
+        .flatMap {
+          case Some(entry) => Right(entry)
+          case None        => Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+        }
+
+    def patch(id: Event.Id, p: Event.Patch)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Event.Entry] =
+      val to = current(id)
+      transactor
+        .write(
+          repository.exists(to).flatMap { found =>
+            if !found then Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+            else repository.patch(to, p).flatMap(_ => recordCorrections(to, p.fields))
+          }
+        )
+        .flatMap(_ => entryOf(to))
+        .flatMap {
+          case Some(entry) => Right(entry)
+          case None        => Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+        }
+
+    def rename(from: Event.Id, to: Event.Id)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, (Event.Id, Event.Id)] =
+      val currentId = current(from)
+      transactor.write(repository.rename(currentId, to)).map(_ => (currentId, to))
+
+    def delete(id: Event.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Boolean] =
+      val to = current(id)
+      transactor.write(repository.delete(to)).flatMap { had =>
+        if had then Right(true) else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+      }
+
+    def knownLabels(ids: Set[Event.Id]): Either[Problems, Map[Event.Id, Event.Label]] =
+      transactor.read(repository.labelsOf(ids))
+
+    def aliasMap: Either[Problems, Map[String, Event.Id]] =
+      transactor.read(repository.aliases)
 
   final class InMemory(
       state: AtomicReference[CatalogueState],
@@ -393,7 +528,10 @@ object EventService:
       }
     }
 
-    def get(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Event.Entry]] = {
+    def get(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Event.Entry]] =
+      entryOf(id)
+
+    private def entryOf(id: Event.Id): Either[Problems, Option[Event.Entry]] = {
       val current = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
       catalogue.events.get(current) match
         case None        => Right(None)
@@ -535,3 +673,264 @@ object EventService:
       val page = sorted.drop(from).take(Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
       Event.Lead.Page(Event.Lead.Page.Total.counted(total), page)
     }
+
+    private def scaleOf(in: Event.Put, hasParent: Boolean): Event.Scale =
+      EventScale.effective(
+        stated = in.scale,
+        kind = in.kind,
+        hasParent = EventScale.HasParent.lifted(hasParent),
+        placeKind = in.placeId.flatMap(id => catalogue.places.get(id)).map(_.kind),
+        geometryType = in.geometry.map(g => Event.Geometry.rawOf(g))
+      )
+
+    private def toEvent(id: Event.Id, in: Event.Put, creator: Option[Creator]): Event =
+      Event(
+        id = id,
+        label = in.label,
+        kind = in.kind,
+        timeSpan = in.timeSpan,
+        historicity = in.historicity,
+        placeId = in.placeId,
+        parentId = in.parentId,
+        description = in.description,
+        citekey = in.citekey,
+        scale = scaleOf(in, hasParent = in.parentId.isDefined),
+        scaleStated = if in.scale.isDefined then Event.ScaleStated.Stated else Event.ScaleStated.Inferred,
+        tier = if in.citekey.isDefined then Event.Tier.Attested else Event.Tier.Catalogue,
+        precision = EventPrecision.of(EventPrecision.uncertainty(in.timeSpan, None)),
+        central = None,
+        plusMinus = None,
+        datingMethod = None,
+        names = Vector.empty,
+        catalogue = None,
+        wikidata = None,
+        geometry = in.geometry,
+        creator = creator,
+        createdAt = None
+      )
+
+    private def applyPatch(event: Event, p: Event.Patch): Event =
+      val kind = p.kind.getOrElse(event.kind)
+      val placeId = p.placeId.orElse(event.placeId)
+      val parentId = p.parentId.orElse(event.parentId)
+      val geometry = p.geometry match
+        case Some(g) if Event.Geometry.rawOf(g).trim.isEmpty => None
+        case Some(g)                                         => Some(g)
+        case None                                            => event.geometry
+      val scale = p.scale match
+        case Some(s) =>
+          EventScale.effective(
+            stated = Some(s),
+            kind = kind,
+            hasParent = EventScale.HasParent.lifted(parentId.isDefined),
+            placeKind = placeId.flatMap(id => catalogue.places.get(id)).map(_.kind),
+            geometryType = geometry.map(g => Event.Geometry.rawOf(g))
+          )
+        case None => event.scale
+      event
+        .modify(_.label)
+        .setTo(p.label.getOrElse(event.label))
+        .modify(_.kind)
+        .setTo(kind)
+        .modify(_.timeSpan)
+        .setTo(p.timeSpan.getOrElse(event.timeSpan))
+        .modify(_.historicity)
+        .setTo(p.historicity.getOrElse(event.historicity))
+        .modify(_.geometry)
+        .setTo(geometry)
+        .modify(_.placeId)
+        .setTo(placeId)
+        .modify(_.parentId)
+        .setTo(parentId)
+        .modify(_.description)
+        .setTo(p.description.orElse(event.description))
+        .modify(_.citekey)
+        .setTo(p.citekey.orElse(event.citekey))
+        .modify(_.scale)
+        .setTo(scale)
+        .modify(_.scaleStated)
+        .setTo(if p.scale.isDefined then Event.ScaleStated.Stated else event.scaleStated)
+        .modify(_.wikidata)
+        .setTo(p.wikidata.orElse(event.wikidata))
+        .modify(_.tier)
+        .setTo(if p.citekey.isDefined || event.citekey.isDefined then Event.Tier.Attested else event.tier)
+
+    private def recordCorrections(
+        id: Event.Id,
+        fields: Vector[(Event.Correction.Field, Event.Correction.Value)]
+    ): Unit =
+      catalogue.catalogueRecords.get(id).flatMap(_.headOption).foreach { record =>
+        val upstream = Event.Correction.Upstream.lifted(Event.CatalogueRecord.Provider.rawOf(record.provider))
+        val upstreamFields = EventService.upstreamFields(Event.CatalogueRecord.Raw.rawOf(record.raw))
+        fields.foreach { (field, value) =>
+          val upstreamValue = Event.Correction.UpstreamValue.lifted(
+            upstreamFields.getOrElse(Event.Correction.Field.rawOf(field), "null")
+          )
+          val _ = state.updateAndGet { s =>
+            val kept = s.corrections.filterNot(c =>
+              Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(id) &&
+                Event.Correction.Field.rawOf(c.field) == Event.Correction.Field.rawOf(field)
+            )
+            if Event.Correction.Value.rawOf(value) == Event.Correction.UpstreamValue.rawOf(upstreamValue) then
+              s.copy(corrections = kept)
+            else
+              val nextId = s.corrections.map(c => Event.Correction.Id.rawOf(c.id)).maxOption.getOrElse(0L) + 1L
+              s.copy(corrections =
+                kept :+ Event.Correction(
+                  id = Event.Correction.Id.lifted(nextId),
+                  targetKind = Event.Correction.TargetKind.Event,
+                  targetId = Event.Correction.TargetId.lifted(Event.Id.rawOf(id)),
+                  field = field,
+                  value = value,
+                  upstream = Some(upstream),
+                  upstreamValue = upstreamValue,
+                  upstreamNow = None,
+                  status = Event.Correction.Status.Active,
+                  label = None,
+                  createdAt = Event.Correction.CreatedAt.lifted(""),
+                  checkedAt = None
+                )
+              )
+          }
+        }
+      }
+
+    def put(id: Event.Id, in: Event.Put)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Event.Entry] =
+      val to = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+      val _ = state.updateAndGet { s =>
+        val event = toEvent(to, in, Some(creator))
+        s.copy(
+          events = s.events.updated(to, event),
+          eventDatings = s.eventDatings.filterNot(_.eventId == to) ++ in.datings.map(_.copy(eventId = to)),
+          eventEdges = s.eventEdges.filterNot(e => e.srcId == to || e.dstId == to) ++ in.edges,
+          eventParticipants =
+            s.eventParticipants.filterNot(_.eventId == to) ++ in.participants.map(_.copy(eventId = to))
+        )
+      }
+      recordCorrections(to, Event.Patch.fieldsOfPut(in))
+      entryOf(to).flatMap {
+        case Some(entry) => Right(entry)
+        case None        => Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+      }
+
+    def patch(id: Event.Id, p: Event.Patch)(using
+        creator: Creator
+    )(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, Event.Entry] =
+      val to = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+      catalogue.events.get(to) match
+        case None        => Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+        case Some(event) =>
+          val _ = state.updateAndGet { s =>
+            s.copy(
+              events = s.events.updated(to, applyPatch(event, p)),
+              eventDatings = p.datings match
+                case Some(ds) => s.eventDatings.filterNot(_.eventId == to) ++ ds.map(_.copy(eventId = to))
+                case None     => s.eventDatings,
+              eventEdges = p.edges match
+                case Some(es) => s.eventEdges.filterNot(e => e.srcId == to || e.dstId == to) ++ es
+                case None     => s.eventEdges,
+              eventParticipants = p.participants match
+                case Some(ps) => s.eventParticipants.filterNot(_.eventId == to) ++ ps.map(_.copy(eventId = to))
+                case None     => s.eventParticipants
+            )
+          }
+          recordCorrections(to, p.fields)
+          entryOf(to).flatMap {
+            case Some(entry) => Right(entry)
+            case None        => Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+          }
+
+    private def renamed(fromId: Event.Id, to: Event.Id)(s: CatalogueState): CatalogueState =
+      def ren(i: Event.Id): Event.Id = if i == fromId then to else i
+      s
+        .modify(_.events)
+        .using(
+          _.map((k, v) =>
+            ren(k) -> v
+              .modify(_.id)
+              .setTo(ren(v.id))
+              .modify(_.parentId)
+              .using(_.map(p => if p == fromId then to else p))
+          )
+        )
+        .modify(_.eventDatings)
+        .using(_.map(d => d.modify(_.eventId).setTo(ren(d.eventId))))
+        .modify(_.eventEdges)
+        .using(_.map(e => e.modify(_.srcId).setTo(ren(e.srcId)).modify(_.dstId).setTo(ren(e.dstId))))
+        .modify(_.eventParticipants)
+        .using(_.map(p => p.modify(_.eventId).setTo(ren(p.eventId))))
+        .modify(_.attestations)
+        .using(
+          _.map(a =>
+            if a.targets(Attestation.TargetType.Event, Attestation.TargetId.lifted(Event.Id.rawOf(fromId))) then
+              a.modify(_.targetId).setTo(Attestation.TargetId.lifted(Event.Id.rawOf(to)))
+            else a
+          )
+        )
+        .modify(_.corrections)
+        .using(
+          _.map(c =>
+            if Event.Correction.TargetKind.rawOf(c.targetKind) == "event" &&
+              Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(fromId)
+            then c.modify(_.targetId).setTo(Event.Correction.TargetId.lifted(Event.Id.rawOf(to)))
+            else c
+          )
+        )
+        .modify(_.catalogueRefs)
+        .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRef]) => ren(k) -> v))
+        .modify(_.candidates)
+        .using(_.map((k: Event.Id, v: Vector[Event.Candidate]) => ren(k) -> v.map(_.copy(eventId = ren(k)))))
+        .modify(_.linkChecks)
+        .using(_.map(ren))
+        .modify(_.eventAliases)
+        .setTo(
+          (s.eventAliases - Event.Id.rawOf(to)).map((a, t) => a -> ren(t)) + (Event.Id.rawOf(fromId) -> to)
+        )
+
+    def rename(from: Event.Id, to: Event.Id)(using
+        grant: Granted.CatalogueWrite
+    ): Either[Problems, (Event.Id, Event.Id)] =
+      val fromId = catalogue.eventAliases.get(Event.Id.rawOf(from)).getOrElse(from)
+      if !catalogue.events.contains(fromId) then Left(NonEmptyVector.one(Event.Problem.Missing(fromId)))
+      else if catalogue.events.contains(to) then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to)))
+      else if catalogue.eventAliases.get(Event.Id.rawOf(to)).exists(_ != fromId) then
+        Left(
+          NonEmptyVector.one(
+            Event.Problem.Aliased(id = to, current = catalogue.eventAliases(Event.Id.rawOf(to)))
+          )
+        )
+      else
+        val _ = state.updateAndGet(renamed(fromId, to))
+        Right((fromId, to))
+
+    def delete(id: Event.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Boolean] =
+      val to = catalogue.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
+      val had = catalogue.events.contains(to)
+      val _ = state.updateAndGet { s =>
+        s.copy(
+          events = s.events - to,
+          eventDatings = s.eventDatings.filterNot(_.eventId == to),
+          eventEdges = s.eventEdges.filterNot(e => e.srcId == to || e.dstId == to),
+          eventParticipants = s.eventParticipants.filterNot(_.eventId == to),
+          corrections = s.corrections.filterNot(c =>
+            Event.Correction.TargetKind.rawOf(c.targetKind) == "event" &&
+              Event.Correction.TargetId.rawOf(c.targetId) == Event.Id.rawOf(to)
+          ),
+          catalogueRefs = s.catalogueRefs - to,
+          candidates = s.candidates - to,
+          linkChecks = s.linkChecks - to
+        )
+      }
+      if had then Right(true) else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+
+    def knownLabels(ids: Set[Event.Id]): Either[Problems, Map[Event.Id, Event.Label]] =
+      Right(catalogue.events.filter((k, _) => ids.contains(k)).map((k, v) => k -> v.label))
+
+    def aliasMap: Either[Problems, Map[String, Event.Id]] =
+      Right(catalogue.eventAliases)
