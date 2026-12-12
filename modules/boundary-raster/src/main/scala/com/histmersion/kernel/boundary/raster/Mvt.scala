@@ -6,6 +6,7 @@ import kernel.{Newtype, Refusal}
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Interval
 
+import java.lang.Double as JDouble
 import java.nio.charset.StandardCharsets
 
 import scala.collection.mutable.ArrayBuffer
@@ -27,6 +28,14 @@ object Mvt:
   object Number extends Newtype[Long, Pure]:
     def signed(raw: Long): Number = carry(raw)
     private[raster] def long(value: Number): Long = unwrap(value)
+
+  type Real = Real.T
+  object Real extends Newtype[Double, Pure]:
+    def decimal(raw: Double): Real = carry(raw)
+    private[raster] def bits(value: Real): Long = JDouble.doubleToLongBits(unwrap(value))
+
+  enum Flag derives CanEqual:
+    case Off, On
 
   type X = X.T
   object X extends Newtype[Int, Interval.Closed[-1073741824, 1073741823]]:
@@ -54,6 +63,8 @@ object Mvt:
   enum Value derives CanEqual:
     case Text(value: Mvt.Text)
     case Integer(value: Number)
+    case Real(value: Mvt.Real)
+    case Flag(value: Mvt.Flag)
 
   enum Kind derives CanEqual:
     case Point, Line
@@ -92,7 +103,8 @@ object Mvt:
     }
     commands.result()
 
-  def tile(layers: Vector[Layer]): Vector[Byte] = layers.flatMap(layer => field(3, encode(layer)))
+  def tile(layers: Vector[Layer]): Vector[Byte] =
+    layers.filter(_.features.nonEmpty).flatMap(layer => field(3, encode(layer)))
 
   private def encode(layer: Layer): Vector[Byte] =
     val properties = layer.features.flatMap(_.properties)
@@ -115,6 +127,10 @@ object Mvt:
         val encoded = value match
           case Value.Text(text)      => field(1, utf8(Text.text(text)))
           case Value.Integer(number) => scalar(number = 6, value = zigzag(Number.long(number)))
+          case Value.Real(number)    =>
+            val bits = Real.bits(number)
+            varint((3L << 3) | 1L) ++ Vector.tabulate(8)(index => ((bits >>> (index * 8)) & 255L).toByte)
+          case Value.Flag(flag) => scalar(number = 7, value = if flag == Flag.On then 1L else 0L)
         field(4, encoded)
       } ++ scalar(number = 5, value = Extent.lift.raw(extent).toLong)
 
