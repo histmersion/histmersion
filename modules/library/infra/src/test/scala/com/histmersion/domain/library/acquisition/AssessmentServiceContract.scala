@@ -1,0 +1,72 @@
+package com.histmersion.domain.library.acquisition
+
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.problem.Problem
+import com.histmersion.domain.library.{Citekey, LibraryState}
+import com.histmersion.domain.library.sources.{Samples, Source}
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import munit.FunSuite
+
+abstract class AssessmentServiceContract extends FunSuite:
+  protected def withService[A](seeded: LibraryState, clock: Clock)(
+      use: AssessmentService => Granted.LibraryWrite ?=> A
+  ): A
+
+  protected def clock: Clock = Clock.fixed(Instant.parse("2026-12-12T10:15:30.123456Z"), ZoneOffset.UTC)
+
+  protected def library: LibraryState = Samples.only(Samples.tell)
+
+  private def rows: Vector[Retraction] = Retraction.parsed(
+    Retraction.Csv(
+      "OriginalPaperDOI,RetractionNature,RetractionDate,Reason\n" +
+        "10.5555/zq.retracted,Retraction,3/4/2020 0:00,\"+Concerns, about data\"\n" +
+        "10.5555/zq.other,Correction,,\n"
+    )
+  )
+
+  test("the mirror is replaced whole, counted, and read by DOI"):
+    withService(library, clock) { service =>
+      assertEquals(service.mirrored(), Right(Retraction.Count.of(Vector.empty)))
+      assertEquals(service.mirror(rows), Right(Retraction.Count.of(rows)))
+      val retracted = rows.find(_.notice.date.contains(LocalDate.of(2020, 3, 4))).getOrElse(fail("the parsed row"))
+      assertEquals(service.noticed(retracted.doi), Right(Vector(retracted.notice)))
+      val kept = Vector(retracted)
+      assertEquals(service.mirror(kept), Right(Retraction.Count.of(kept)))
+      assertEquals(
+        rows.filterNot(_.doi == retracted.doi).map(row => service.noticed(row.doi)),
+        Vector(Right(Vector.empty[Assessment.Notice]))
+      )
+    }
+
+  test("a verdict is recorded for a stored source, again over the first, and refused for a missing one"):
+    withService(library, clock) { service =>
+      val record = Assessment.Record(
+        Samples.tell.citekey,
+        Assessment.Verdict.Corrected,
+        Vector(Assessment.Notice(Some(Assessment.Nature("Correction")), Some(Assessment.Reason("+Error")), None)),
+        Vector(Assessment.Update(Some(Assessment.Update.Kind("erratum")), None, None)),
+        Some(Work.Count(12)),
+        None
+      )
+      val creator = Creator.Manual(Creator.Part.Unrecorded)
+      val checked = Assessment.Checked.of(clock)
+      assertEquals(service.record(record, creator), Right(checked))
+      assertEquals(service.recorded(Samples.tell.citekey), Right(Some(Assessment.Recorded(record, checked))))
+      val again =
+        Assessment.Record(Samples.tell.citekey, Assessment.Verdict.Current, Vector.empty, Vector.empty, None, None)
+      assertEquals(service.record(again, creator), Right(checked))
+      assertEquals(service.recorded(Samples.tell.citekey).map(_.map(_.record)), Right(Some(again)))
+      val missing = Citekey("zqnobody1900_y")
+      assertEquals(
+        service
+          .record(
+            Assessment.Record(missing, Assessment.Verdict.Current, Vector.empty, Vector.empty, None, None),
+            creator
+          )
+          .left
+          .map(_.toVector),
+        Left(Vector[Problem](Source.Problem.Missing(missing)))
+      )
+      assertEquals(service.recorded(missing), Right(None))
+    }

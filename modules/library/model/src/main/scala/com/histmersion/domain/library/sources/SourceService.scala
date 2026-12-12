@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
   def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]]
+  def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]]
   def get(citekey: Citekey): Either[Problems, Source]
   def current(citekey: Citekey): Either[Problems, Option[Citekey]]
   def body(citekey: Citekey): Either[Problems, Body]
@@ -98,6 +99,9 @@ object SourceService:
   ): SourceService =
     Implementation(transactor = transactor, repository = repository, site = site, referrers = referrers)
 
+  private def firstHolders(rows: Vector[(Source.Doi, Citekey)]): Map[Source.Doi, Citekey] =
+    rows.reverseIterator.toMap
+
   private def refused(problem: Rename.Problem): Problems = NonEmptyVector.one(problem)
 
   private def missing(citekey: Citekey): Problems = NonEmptyVector.one(Source.Problem.Missing(citekey))
@@ -109,6 +113,11 @@ object SourceService:
       referrers: Source.Referrer.Registry
   ) extends SourceService:
     def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] = transactor.read(repository.holders(sha256))
+
+    def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]] =
+      val lowered = dois.map(_.lowered).toVector.sorted
+      if lowered.isEmpty then Right(Map.empty)
+      else transactor.read(repository.holdingDois(lowered)).map(SourceService.firstHolders)
 
     def get(citekey: Citekey): Either[Problems, Source] =
       transactor.read(found(citekey))
@@ -387,6 +396,20 @@ object SourceService:
   ) extends SourceService:
     def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.valuesIterator.filter(_.sha256.contains(sha256)).map(_.citekey).toVector.sorted)
+
+    def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]] =
+      val lowered = dois.map(_.lowered)
+      Right(
+        SourceService.firstHolders(
+          state
+            .get()
+            .sources
+            .valuesIterator
+            .flatMap(source => source.doi.map(_.lowered).filter(lowered.contains).map(_ -> source.citekey))
+            .toVector
+            .sorted
+        )
+      )
 
     def get(citekey: Citekey): Either[Problems, Source] =
       found(state.get(), citekey)

@@ -19,6 +19,10 @@ object Citekey extends Newtype[String, Citekey.Rule]:
         .filter(index => index > 0 && text.charAt(index) == '_')
         .flatMap(index => refine(text.take(index)).toOption)
 
+    private[library] def prefixedBy(guess: Citekey): Boolean =
+      val stem = unwrap(guess).takeWhile(_ != '_')
+      unwrap(citekey) == stem || unwrap(citekey).startsWith(stem + "_")
+
     private[library] def continues(name: Citekey): Boolean =
       val pattern = unwrap(name).split("_", -1).map(part => Pattern.quote(part)).mkString(".") + "_.*"
       unwrap(citekey).matches(pattern)

@@ -14,6 +14,7 @@ import com.histmersion.util.identity.{Origin, Readable as Unreads, Record, Refer
 import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import scala.annotation.tailrec
 
 final case class Source(
@@ -56,7 +57,9 @@ object Source:
     type Resolver = Resolver.T
     object Resolver extends Newtype[String, Pure]
 
-    extension (doi: Doi) def present: Option[Doi] = Option.when(unwrap(doi).trim.nonEmpty)(doi)
+    extension (doi: Doi)
+      def present: Option[Doi] = Option.when(unwrap(doi).trim.nonEmpty)(doi)
+      def lowered: Doi = carry(unwrap(doi).trim.toLowerCase(Locale.ROOT))
 
   type Venue = Venue.T
   object Venue extends Newtype[String, Pure]:
@@ -201,6 +204,7 @@ object Source:
 
   trait Repository:
     def holders(sha256: Sha256)(using ReadTx): Either[Problems, Vector[Citekey]]
+    def holdingDois(dois: Vector[Doi])(using ReadTx): Either[Problems, Vector[(Doi, Citekey)]]
     def unread(read: Read, page: Paging)(using ReadTx): Either[Problems, Paging.Paged[Source]]
     def known(citekeys: Set[Citekey], uids: Set[Id[Record]])(using ReadTx): Either[Problems, Known]
     def find(citekey: Citekey)(using ReadTx): Either[Problems, Option[Source]]

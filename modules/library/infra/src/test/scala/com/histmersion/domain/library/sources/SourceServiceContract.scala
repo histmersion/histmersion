@@ -34,6 +34,15 @@ abstract class SourceServiceContract extends FunSuite:
       assertEquals(sources.body(Citekey("zqalpha1989_walls")), Right(Samples.tellBody))
     }
 
+  test("the sources holding DOIs are found whatever the case the DOI is written in, and none for none"):
+    withService(library) { sources =>
+      assertEquals(
+        sources.holdingDois(Set(Source.Doi(" 10.1234/ZQ.1990"), Source.Doi("10.9999/zq.none"))),
+        Right(Map(Source.Doi("10.1234/zq.1990") -> Samples.tell.citekey))
+      )
+      assertEquals(sources.holdingDois(Set.empty), Right(Map.empty[Source.Doi, Citekey]))
+    }
+
   test("a source without chunks has an empty body; a citekey no source has is missing"):
     withService(library) { sources =>
       assertEquals(sources.body(Samples.bare.citekey), Right(Body.empty))
