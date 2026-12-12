@@ -38,8 +38,10 @@ object Canary {
 
   val pluginScanTarget: String = "plugin-fixtures-hello"
 
+  val pluginScanTargets: Set[String] = Set(pluginScanTarget, "plugins-gazetteers", "plugins-events")
+
   def pluginScanFixture(part: String): Option[File] =
-    Option.when(is(PluginScan.ruleId) && part == pluginScanTarget) {
+    Option.when(is(PluginScan.ruleId) && pluginScanTargets.contains(part)) {
       val directory = java.nio.file.Files.createTempDirectory("histmersion-canary-pluginscan")
       val owner = "com/histmersion/fixtures/hello/Canary"
       val bytes = new java.io.ByteArrayOutputStream()

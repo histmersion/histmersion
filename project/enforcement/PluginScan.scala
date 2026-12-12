@@ -9,6 +9,27 @@ import scala.jdk.CollectionConverters.*
 object PluginScan {
   val ruleId: String = "E-PLUGINSCAN"
 
+  val firstPartyEntrypoints: Map[String, Set[String]] = Map(
+    "plugins-gazetteers" -> Set(
+      "com.histmersion.plugins.gazetteers.ClassicalWorld",
+      "com.histmersion.plugins.gazetteers.NamedPeriods",
+      "com.histmersion.plugins.gazetteers.PolityPolygons"
+    ),
+    "plugins-events" -> Set(
+      "com.histmersion.plugins.events.GvpPlugin",
+      "com.histmersion.plugins.events.NoaaPlugin",
+      "com.histmersion.plugins.events.WikidataPlugin"
+    )
+  )
+
+  def entrypointFindings(part: String, resources: File): Seq[String] =
+    firstPartyEntrypoints.get(part).toSeq.flatMap { expected =>
+      val service = resources / "META-INF" / "services" / "com.histmersion.plugin.api.Plugin"
+      val actual =
+        if service.isFile then IO.readLines(service).map(_.trim).filter(_.nonEmpty).toSet else Set.empty[String]
+      actual.diff(expected).toSeq.map(name => s"the plugin entrypoint $name has not been approved").sorted
+    }
+
   final case class Named(owner: String, member: Option[String])
 
   private val bannedClasses: Seq[(String, String)] = Seq(
@@ -170,7 +191,7 @@ object PluginScan {
     Compile / compile := Def.uncached {
       val analysis = (Compile / compile).value
       val inputs = (Compile / classDirectory).value +: Canary.pluginScanFixture(thisProject.value.id).toSeq
-      val found = findings(inputs)
+      val found = findings(inputs) ++ entrypointFindings(thisProject.value.id, (Compile / resourceDirectory).value)
       if found.nonEmpty then
         throw new MessageOnlyException(
           found

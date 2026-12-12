@@ -20,7 +20,20 @@ for directory in "$canaries"/*/; do
     echo "FAIL $id: '$command' failed without [$id] (log: $log)"
     failures=$((failures + 1))
   else
-    echo "ok   builds/$id"
+    missing=0
+    if [ -f "$directory/required" ]; then
+      while IFS= read -r required; do
+        if [ -n "$required" ] && ! grep -qF "$required" "$log"; then
+          echo "FAIL $id: missing required diagnostic '$required' (log: $log)"
+          missing=1
+        fi
+      done < "$directory/required"
+    fi
+    if [ "$missing" -eq 0 ]; then
+      echo "ok   builds/$id"
+    else
+      failures=$((failures + 1))
+    fi
   fi
 done
 

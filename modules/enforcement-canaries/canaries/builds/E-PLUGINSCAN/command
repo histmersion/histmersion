@@ -1,1 +1,1 @@
-plugin-fixtures-hello/compile
+all plugin-fixtures-hello/compile plugins-gazetteers/compile plugins-events/compile
