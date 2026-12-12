@@ -1,4 +1,4 @@
-# M6 acceptance (started 2026-12-07, lane 3)
+# M6 acceptance (started 2026-12-07, lane 3; audited against `next` on 2026-12-12)
 
 The M6 row of `../roadmap.md` (the catalogue: places, periods, events, attestations, map tiles; the gazetteer and
 event-catalogue plugins), slice by slice: the evidence that it holds on `next`, what is in flight, and what is
@@ -9,14 +9,21 @@ missing and why. "CI" is the `next` workflow.
 | slice | state | evidence |
 |---|---|---|
 | periods (seed, PeriodO) | met (#386–#399) | `PostgresPeriodServiceSuite`/`InMemoryPeriodServiceSuite` on both twins, `PeriodsOracleSuite` (server) replaying `periods.txt` |
-| **S1** the oracle fixture and harness | met | `CatalogueOracleSuite`, `PeriodsOracleSuite` (server) — the recorded lines replay end to end |
-| **S2** places: model, store, reads | met | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
+| **S1** the oracle fixture and harness | met (#407; `fixture.sql` re-captured with `source_chunks`, #482) | `CatalogueOracleSuite`, `PeriodsOracleSuite` (server) — the recorded lines replay end to end |
+| **S2** places: model, store, reads | met (#408–#413) | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
 | **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
 | **S4** the gazetteer | met except the site types, deferred to S6/S7 (#437, #438, #446, #448) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
-| **S5 / S5b** the basemap | implemented and locally verified; acceptance takes effect when #461 lands with its required checks passing | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
-| **S6** the plugin kinds and upstreams | met locally; PR #460 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
-| **S7** the first-party plugins | not started; carries the existing site-types item below | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
-| **S8**–**S11** events, attestations, tiles | not started | — |
+| **S5 / S5b** the basemap | met: S5 (1/7–3/7) in #451–#453, the rest of S5 and S5b in #461, merged 2026-12-11 with its required checks | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
+| **S6** the plugin kinds and upstreams | met: #460, merged 2026-12-11 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
+| **S7** the first-party plugins | not started (2026-12-12: no `plugins/gazetteers` or `plugins/events` on `next`); carries the existing site-types item below | `plan.md`'s "slices meet" bullet; `migration.md` §6's `POST /api/site-types/refine` row |
+| **S8** events: model, store, reads | in flight: #465, a draft pull request, not on `next` | — |
+| **S9**–**S11** event writes and imports, attestations and leads, tiles | not started | — |
+
+Against the roadmap's acceptance (2026-12-12): of `oracle/catalogue/*`, `periods.txt`, `places.txt`, `gazetteer.txt`
+and the place lines of `written.txt` are replayed; `events.txt`, `evidence.txt`, `passages.txt`, `map.txt`,
+`data.txt` and `exchange.txt` wait for S8–S11 (and M8 for the exchange). `map.txt`'s reads are classed as waiting for
+"M3+S2" (`CatalogueOracle`), both of which have landed: they are not replayed yet and should be re-classified. Tile equivalence on the live copy and the map
+budgets at live density need S11 and have not been run.
 
 ## 2. Deferred items
 
