@@ -45,14 +45,8 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
-    case Histogram.Refusal.UnknownGrouping(word) =>
-      ServerAnswers.entry(
-        WireProblem.Group("library"),
-        WireProblem.Case("UnknownGrouping"),
-        ServerAnswers.text(
-          s"unsupported by='${word.shown}' — use ${Histogram.Grouping.values.toVector.map(_.word.shown).mkString(" | ")}"
-        )
-      )
+    case Histogram.Refusal.UnknownGrouping(_) =>
+      ServerAnswers.library(LibraryControllers.Problem.Malformed(Histogram.AxisWord.typeName))
     case Grant.Problem.NotPermitted(_, _) =>
       ServerAnswers.entry(
         WireProblem.Group("grant"),

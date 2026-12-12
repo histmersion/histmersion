@@ -504,21 +504,17 @@ final class CatalogueOracleSuite extends FunSuite:
                     val (group, problemCase) =
                       if step.file == "events" then ("event", "UnknownStatus")
                       else if step.file == "evidence" then ("attestation", "UnknownTarget")
-                      else if step.file == "map" then ("library", "UnknownGrouping")
+                      else if step.file == "map" then ("library", "Malformed")
                       else ("place", "UnknownPick")
                     assertEquals(problem("group").flatMap(_.asString), Some(group), actual)
                     assertEquals(problem("case").flatMap(_.asString), Some(problemCase), actual)
                     if step.file == "map" then
-                      val recorded = parsed(expectedBody).asObject
-                        .flatMap(_("problems"))
-                        .flatMap(_.asArray)
-                        .flatMap(_.headOption)
-                        .flatMap(_.asObject)
-                        .flatMap(_("text"))
-                        .flatMap(_.asString)
                       assertEquals(
                         problem("text").flatMap(_.asString),
-                        recorded,
+                        Some(
+                          "the request names a value the library cannot hold: a citekey, a year, a coordinate, or a word outside " +
+                            "its vocabulary (a status, sort, facet field, histogram axis or unit)"
+                        ),
                         actual
                       )
                   else

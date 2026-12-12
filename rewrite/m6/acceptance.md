@@ -819,9 +819,11 @@ each reproduced exactly by a feature permutation in the final run. The two
 fixture failures did not recur.
 
 The map replay also exposed the old generic grouping refusal's incorrect
-`citekey`/`year` wording. The library now retains the unknown grouping word and
-the server states master's captured `unsupported by='nonsense' — use time |
-region | time,region | region,time`. The model's seven histogram cases and all
+`citekey`/`year` wording. The library retains the unknown grouping word. After
+rebasing S11, the server keeps next's landed `library`/`Malformed` response and
+its sentence naming the library's vocabularies. The map oracle checks that
+contract; master's captured `unsupported by` response stays unchanged, with the
+difference recorded in migration.md §6. The model's seven histogram cases and all
 six library surface suites (75 cases) pass. Root `Test/compile` passed again,
 and the subsequent catalogue replay still fails only at the 76 tile hashes.
 
