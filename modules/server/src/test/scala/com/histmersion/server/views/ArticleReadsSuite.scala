@@ -83,13 +83,18 @@ final class ArticleReadsSuite extends FunSuite:
 
   test("one article reads by any case, brief leaves out the formatting and coverage, and an unknown is not found"):
     val state = written
-    served(TestComposition.researcher, state) { send =>
+    served(TestComposition.owner, state) { send =>
       val full = send(Method.GET, "/api/articles/ZR_INDEX", "")
       assert(full.startsWith("200 ") && full.contains("wikilink-unresolved"), full)
       val brief = send(Method.GET, "/api/articles/zr_index?brief=true", "")
       assert(brief.contains("\"formatting\" : [\n  ]") && brief.contains("\"coverage\" : null"), brief)
+      val noting = """{"title":"Notes on walls","notes":"See [[zr_walls|the walls]].","edges":[]}"""
+      val put = send(Method.PUT, "/api/sources/zrnotes2001_walls", noting)
+      assert(put.startsWith("200 "), put)
       val walls = send(Method.GET, "/api/articles/zr_walls", "")
       assert(walls.contains("\"id\" : \"zr_harbour\"") && walls.contains("\"id\" : \"zr_index\""), walls)
+      assert(walls.indexOf("\"id\" : \"zr_index\"") < walls.indexOf("\"id\" : \"zrnotes2001_walls\""), walls)
+      assert(walls.contains("\"kind\" : \"source\""), walls)
       val missing = send(Method.GET, "/api/articles/zr_nothing", "")
       assert(missing.startsWith("404 ") && missing.contains("Missing"), missing)
     }

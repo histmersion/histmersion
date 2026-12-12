@@ -121,7 +121,7 @@ final class ListingMarkdownSuite extends FunSuite:
       creator = Creation(Creation.Kind.Manual, None, None, None, None, None),
       createdAt = None
     ),
-    backlinks = Vector(Backlink(Slug("zr_index"), Backlink.Referrer.Article, Article.Title("Zr *index*"))),
+    backlinks = Vector(Backlink(Backlink.Id("zr_index"), Backlink.Referrer.Article, Article.Title("Zr *index*"))),
     sourcesCited = Vector(
       Article.Cited(
         citekey = Citekey("zralpha1990_walls"),

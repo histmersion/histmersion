@@ -28,6 +28,7 @@ trait SourceService:
   def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]]
   def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages]
   def citekeys: Either[Problems, Vector[Citekey]]
+  def noting(slug: ArticleMentions.Slug): Either[Problems, Vector[ArticleMentions.Noting]]
   def aliases: Either[Problems, Vector[Source.Alias]]
   def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]]
   def unread(read: Source.Read, page: Paging): Either[Problems, Paging.Paged[Source]]
@@ -149,6 +150,9 @@ object SourceService:
 
     def citekeys: Either[Problems, Vector[Citekey]] =
       transactor.read(repository.citekeys)
+
+    def noting(slug: ArticleMentions.Slug): Either[Problems, Vector[ArticleMentions.Noting]] =
+      transactor.read(repository.noting(slug))
 
     def aliases: Either[Problems, Vector[Source.Alias]] =
       transactor.read(repository.aliases)
@@ -449,6 +453,19 @@ object SourceService:
 
     def citekeys: Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.keys.toVector.sorted)
+
+    def noting(slug: ArticleMentions.Slug): Either[Problems, Vector[ArticleMentions.Noting]] =
+      val name = Source.Notes.lift.carried(slug)
+      Right(
+        state
+          .get()
+          .sources
+          .values
+          .toVector
+          .filter(_.notes.exists(_.linking(name)))
+          .sortBy(_.citekey)
+          .map(source => ArticleMentions.Noting(source.citekey, source.title))
+      )
 
     def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
       Right(Source.Link.chosen(links(state.get(), names)))

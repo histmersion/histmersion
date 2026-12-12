@@ -8,7 +8,7 @@ import com.histmersion.domain.kernel.paging.Paging
 import com.histmersion.domain.kernel.time.{Period, Year}
 import com.histmersion.domain.library.Citekey
 import com.histmersion.domain.library.search.Filter as SearchFilter
-import com.histmersion.domain.library.sources.{Rename as SourceRename, Source}
+import com.histmersion.domain.library.sources.{ArticleMentions, Rename as SourceRename, Source}
 import com.histmersion.kernel.Newtype
 import com.histmersion.util.identity.{Origin, Record}
 import com.histmersion.util.nonempty.NonEmptyVector
@@ -835,7 +835,12 @@ object Article:
 
   final case class Read(slugs: Set[Slug], uids: Set[Id[Record]])
 
-  final case class View(article: Article, backlinks: Vector[Backlink], cited: Vector[Cited])
+  final case class View(
+      article: Article,
+      backlinks: Vector[Backlink],
+      noted: Vector[ArticleMentions.Noting],
+      cited: Vector[Cited]
+  )
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(slug: Slug)

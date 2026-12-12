@@ -82,7 +82,12 @@ object Source:
 
   type Notes = Notes.T
   object Notes extends Newtype[String, Pure]:
-    extension (notes: Notes) def trimmed: Option[Notes] = Some(unwrap(notes).trim).filter(_.nonEmpty).map(carry)
+    extension (notes: Notes)
+      def trimmed: Option[Notes] = Some(unwrap(notes).trim).filter(_.nonEmpty).map(carry)
+
+      private[library] def linking(name: Notes): Boolean =
+        val text = unwrap(notes)
+        text.contains(s"[[${unwrap(name)}]]") || text.contains(s"[[${unwrap(name)}|")
 
   type Provenance = Provenance.T
   object Provenance extends Newtype[String, Pure]
@@ -212,6 +217,7 @@ object Source:
     def body(citekey: Citekey)(using ReadTx): Either[Problems, Body]
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]]
     def citekeys(using ReadTx): Either[Problems, Vector[Citekey]]
+    def noting(slug: ArticleMentions.Slug)(using ReadTx): Either[Problems, Vector[ArticleMentions.Noting]]
     def aliases(using ReadTx): Either[Problems, Vector[Alias]]
     def linked(names: Set[Citekey])(using ReadTx): Either[Problems, Vector[Link]]
     def formers(citekey: Citekey)(using ReadTx): Either[Problems, Set[Citekey]]

@@ -17,6 +17,7 @@ import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.sources.{ArticleMentions, Body, Passages, Put, Source, SourceService}
 import util.identity.{Ids, Origin, Record}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -147,10 +148,18 @@ final class ArticlesControllersSuite extends FunSuite:
     val alpha = library
       .put(Citekey("zralpha1990_walls"), put(Source.Title("The Walls of Zrtown")), Creator.unrecorded)
       .getOrElse(fail("alpha"))
+    val noting = library
+      .put(
+        Citekey("zrnotes2001_walls"),
+        put(Source.Title("Notes on walls")).modify(_.notes).setTo(Some(Source.Notes("See [[walls|the walls]]."))),
+        Creator.unrecorded
+      )
+      .getOrElse(fail("noting"))
     val controllers = ArticlesControllers(articles, library)
     val expected = Article.View(
       article = walls,
       backlinks = Vector(Article.Backlink(index.slug, index.title)),
+      noted = Vector(ArticleMentions.Noting(noting.citekey, noting.title)),
       cited = Vector(
         Article.Cited(Article.Target("Not A Citekey"), None),
         Article.Cited(Article.Target("zralpha1990_walls"), Some(alpha)),
@@ -177,7 +186,9 @@ final class ArticlesControllersSuite extends FunSuite:
     val controllers = ArticlesControllers(articles, library)
     assertEquals(
       controllers.sourceArticles(WireCitekey("zralpha1990_walls")),
-      Right(Vector(WireBacklink(WireSlug("walls"), WireBacklink.Referrer.Article, WireArticle.Title("The walls"))))
+      Right(
+        Vector(WireBacklink(WireBacklink.Id("walls"), WireBacklink.Referrer.Article, WireArticle.Title("The walls")))
+      )
     )
     assertEquals(
       controllers.sourceArticles(WireCitekey("zrnone2000_x")).left.map(_.toVector),

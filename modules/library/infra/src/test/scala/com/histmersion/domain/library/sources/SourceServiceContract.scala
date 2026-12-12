@@ -133,6 +133,42 @@ abstract class SourceServiceContract extends FunSuite:
       )
     }
 
+  test("the sources whose notes link a name are those holding [[name]] or [[name|label]], in citekey order"):
+    val noted = LibraryState(
+      sources = Map(
+        Samples.tell.citekey -> Samples.tell
+          .modify(_.notes)
+          .setTo(Some(Source.Notes("See [[zr_walls]] and [[zr_harbour|the myth]]."))),
+        Samples.bare.citekey -> Samples.bare
+          .modify(_.notes)
+          .setTo(Some(Source.Notes("Also [[zr_walls|walls]], not [[zr_gate#east]] nor [[ZR_KINGS]].")))
+      ),
+      renamed = Map.empty,
+      bodies = Map.empty,
+      scans = Map.empty,
+      edges = Vector.empty,
+      unresolved = Vector.empty,
+      findings = Vector.empty
+    )
+    withService(noted) { sources =>
+      assertEquals(
+        sources.noting(ArticleMentions.Slug("zr_walls")),
+        Right(
+          Vector(
+            ArticleMentions.Noting(Samples.tell.citekey, Samples.tell.title),
+            ArticleMentions.Noting(Samples.bare.citekey, Samples.bare.title)
+          )
+        )
+      )
+      assertEquals(
+        sources.noting(ArticleMentions.Slug("zr_harbour")),
+        Right(Vector(ArticleMentions.Noting(Samples.tell.citekey, Samples.tell.title)))
+      )
+      assertEquals(sources.noting(ArticleMentions.Slug("zr_gate")), Right(Vector.empty))
+      assertEquals(sources.noting(ArticleMentions.Slug("zr_kings")), Right(Vector.empty))
+      assertEquals(sources.noting(ArticleMentions.Slug("zr_wall")), Right(Vector.empty))
+    }
+
   test("the citekeys are every source's, in byte order; the aliases every former citekey with its current one"):
     withService(library) { sources =>
       assertEquals(sources.citekeys, Right(Vector(Samples.tell.citekey, Samples.bare.citekey)))

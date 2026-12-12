@@ -99,7 +99,8 @@ count every match, `limit`/`offset` page the rows (the page size is search's), a
 its review `badge` as `review`. The MCP tool's full-text argument is `text`.
 `GET /api/articles/{slug}` (MCP `get_article`, CLI `article get <slug>`) requires `research.read`
 and answers the article's full view, the slug read in any case and an old slug read as the article
-it was renamed to; `brief=true` leaves the formatting check and the coverage out; an unknown article
+it was renamed to: its `backlinks` are the other articles linking to it, by slug, then the sources
+whose notes hold `[[slug]]` or `[[slug|…]]` (`kind` `source`), by citekey; `brief=true` leaves the formatting check and the coverage out; an unknown article
 is 404 (`article`, `Missing`). `parts` (`body`, `summary`, `coverage`, `cited`, `backlinks`,
 comma-separated) selects the sections of the Markdown answer, in the article's order; a part it does
 not know is left out.
