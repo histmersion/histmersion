@@ -637,3 +637,28 @@ Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`,
 `-verified` and `architecture` `testOnly *`: 45 suites, 295 tests, 0 failed, 0 ignored. `server/testOnly *`: 59 suites,
 649 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing.
 `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
+
+## R5: verified pairing decision and bridge (proved; native image not rebuilt in this lane)
+
+Branch `m5-r5` (2026-12-12), stacked on `m5-r11`. The specification is the owner's decision of 2026-12-07 (plan §2.3,
+[pairing-scope.md](pairing-scope.md)); `../design/verification.md` §3.1 now states it.
+
+| item | implementation | proof |
+|---|---|---|
+| the checklist decision | `research-verified` `critique.Checklist.of`/`decided` over opaque `Work` tokens, `Link(src, dst, Kind)`, prose units and reasons (`Pair`): the eligible links (a disagreeing kind, `src ≠ dst`, an end cited) gathered into an ascending list of `Check(src, dst, challenges, refutes, updates, superseded, state)` | Stainless: the result is strictly ascending and unique; every check is attested by an eligible link (`allAttested`); its four kinds are exactly those of its eligible links and its state is addressed (both in one unit) before reasoned (a reason either way round) before open (`allValid`); `complete`: a pair is listed iff an eligible link attests it; `kinded`: an attested pair has a kind; `at` reads an element proved valid and attested, `ordered` proves read order. A work may appear in several pairs |
+| the repairs decision | `critique.Repairs.of`/`decided` per prose unit over the unit's works, the works cited anywhere, the cited works' names, the links and name evidence (`Evidence(partner, name, Strong/Weak)`, the first non-conflicting name, computed outside) | Stainless: hits strictly ascending by partner, unique; each hit's partner is eligible (not cited in the unit, joined by a disagreement to a work it cites, with evidence), its critic is in the unit, joined to it and is `criticOf`'s, its name the evidence's, mechanical exactly when cited elsewhere and strong or unshared (`allValid`); `complete`: a partner is named iff eligible; `lowest`: the critic is the lowest joined work the unit cites; `at`/`ordered` as above |
+| M-VERIFY | the part's own task, as for every verified part | 949 verification conditions valid, termination included; re-run with the cache off (`-Dhistmersion.verify.fresh`, 32 s): 949 valid. No escape, no public `require` (invariants are class invariants, as `Bins`) |
+| the bridge | `Critique.checklist` and `Pairing.of` (research-model) feed the verified builders (`Ranks`: citekeys in their sort order, so token order is the checklist's; names by first appearance) and read the decision back by index; titles, years, mentions, `where`, each hit's display links and the text analysis stay unverified. R4's algorithms are gone from production | `CritiqueBridgeSuite`: the shipped decisions equal R4's algorithms (kept in the test as the reference model) exhaustively: 60,236 checklists (every edge set of up to two of 27 links over three works and three kinds, duplicates, a four-kind reciprocal set; 37 unit sets; four reason sets, a blank reason among them) and 2,304 pairings (every subset of eight links: self, reciprocal, unrelated kinds; nine bodies: empty, an alias, shared names, two critics for one partner, several partners, list items) |
+| M-LAW | `CritiqueLawSuite` (research-verified tests) | the shipped bytecode of both decisions against brute-force models on 2,000 generated inputs each |
+| R3/R4 fields | unchanged contracts and replay | `CritiqueSuite`, `PairingSuite`, `CritiqueServiceContract`, `CoverageServiceContract` on both twins; `ResearchOracleReplaySuite`'s checklist (844, 4870) and `lint.txt` pairing (524, 1060) fields pass through the proved decision |
+
+Not done here: the native image was not rebuilt in this lane, so "the native image uses the same source's product
+bytecode" is owed to the next native build (the verified part is plain JVM bytecode without reflection, as the other
+verified parts). Ranking for prompts (`Critique.ranked`, `bearing`)
+is presentation, not part of the decision, and stays unverified.
+
+Ledger: 83 `same`, 32 `intended`, 312 `notYet` (no step changes: R5 adds no surface).
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified`, `architecture` and `server` `testOnly *`: 106 suites, 948 tests, 0 failed, 1 ignored
+(`RealConverterDbSuite`), `ResearchOracleReplaySuite` 448 passing. `scripts/enforcement/format-check.sh` passed.
