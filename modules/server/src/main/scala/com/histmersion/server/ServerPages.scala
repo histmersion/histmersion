@@ -59,21 +59,26 @@ final class ServerPages(
       }
 
 object ServerPages:
-  def framed(title: String, body: Html, shell: SourcePage.Shell, build: BuildId): Html = shell match
-    case SourcePage.Shell.Fragment => body
-    case SourcePage.Shell.Page     =>
-      Html.joined(
-        Vector(
-          html"""<!doctype html><html lang="en"><head><meta charset="utf-8">""",
-          html"""<meta name="viewport" content="width=device-width,initial-scale=1"><title>$title · Histmersion</title>""",
-          html"""<link rel="stylesheet" href="/web/style.css?v=${BuildId.written(build)}"></head>""" ++
-            html"""<body${Html.classes(Class.ArticlePage)} data-page="source">""",
-          html"""<div${Html.classes(Class.Nav)}><a href="/">← Histmersion</a></div>""",
-          html"""<main id="page-content">$body</main>""",
-          html"""</body></html>"""
-        ),
-        lineBreak
-      )
+  enum Kind(val word: String) derives CanEqual:
+    case Source extends Kind("source")
+    case Article extends Kind("article")
+
+  def framed(title: String, body: Html, shell: SourcePage.Shell, build: BuildId, kind: Kind = Kind.Source): Html =
+    shell match
+      case SourcePage.Shell.Fragment => body
+      case SourcePage.Shell.Page     =>
+        Html.joined(
+          Vector(
+            html"""<!doctype html><html lang="en"><head><meta charset="utf-8">""",
+            html"""<meta name="viewport" content="width=device-width,initial-scale=1"><title>$title · Histmersion</title>""",
+            html"""<link rel="stylesheet" href="/web/style.css?v=${BuildId.written(build)}"></head>""" ++
+              html"""<body${Html.classes(Class.ArticlePage)} data-page="${kind.word}">""",
+            html"""<div${Html.classes(Class.Nav)}><a href="/">← Histmersion</a></div>""",
+            html"""<main id="page-content">$body</main>""",
+            html"""</body></html>"""
+          ),
+          lineBreak
+        )
 
   private def lineBreak: Html = html"""
 """

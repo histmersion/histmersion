@@ -32,7 +32,7 @@ import domain.research.articles.{
 }
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository, ReviewService}
 import kernel.boundary.text.Show.shown
-import server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
+import server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles, PageCapture}
 import util.database.{Database, Instance, TestDatabase}
 import util.identity.Ids
 import util.runtime.Scope
@@ -1202,6 +1202,48 @@ final class ResearchOracleReplaySuite extends FunSuite:
         else assertNoDiff(laid(body), laid(answer.body), answer.path)
       }
       assertEquals(reviewRows(connection), before)
+    }
+
+  private def pageRows(connection: Connection): Vector[Vector[String]] =
+    Vector(
+      "SELECT row_to_json(a)::text FROM public.articles a ORDER BY slug COLLATE \"C\"",
+      "SELECT row_to_json(a)::text FROM public.article_versions a ORDER BY id",
+      "SELECT row_to_json(a)::text FROM public.article_links a ORDER BY src_slug, target_kind, target",
+      "SELECT row_to_json(a)::text FROM public.article_aliases a ORDER BY alias",
+      "SELECT row_to_json(a)::text FROM public.article_critique_reasons a ORDER BY slug, src, dst",
+      "SELECT row_to_json(a)::text FROM public.review_ledgers a ORDER BY slug",
+      "SELECT row_to_json(a)::text FROM public.sources a ORDER BY citekey"
+    ).map(lines(connection, _))
+
+  test("R16: all eight article page requests match master's captured pages under the shared shell and class policy"):
+    val captures = checkedCaptures
+    val pages = ResearchOracle.ledger.filter(_.owner == "R16")
+    assertEquals(pages.size, 8)
+    withServer("article_pages") { (connection, port, client) =>
+      pages.foreach { entry =>
+        val capture = ResearchOracle.captured(entry, captures).getOrElse(fail(entry.block.heading))
+        restore(connection, capture, tables(captures))
+        val before = pageRows(connection)
+        val (status, body, location) = request(client, port, capture.method, capture.path, "")
+        val answer = if capture.path == "/articles" then s"$status $location" else s"$status $body"
+        assertNoDiff(answer, PageCapture(entry.block.body).adapted, entry.block.heading)
+        assertEquals(pageRows(connection), before, entry.block.heading)
+      }
+    }
+
+  test(
+    "R16: the populated review's article page matches master's captured history, goals and badge without GET writes"
+  ):
+    val captures = checkedCaptures
+    val capture = captures.find(_.database == "review").getOrElse(fail("no review fixture"))
+    val answer = reviewAnswers.find(_.path.startsWith("/article/")).getOrElse(fail("no review page"))
+    withServer("review_page") { (connection, port, client) =>
+      restore(connection, capture, tables(captures))
+      val before = pageRows(connection) ++ reviewRows(connection)
+      val (status, body, _) = request(client, port, answer.method, answer.path, "")
+      assertEquals(status, answer.status)
+      assertNoDiff(body, PageCapture(answer.body).adapted)
+      assertEquals(pageRows(connection) ++ reviewRows(connection), before)
     }
 
   test("R10b: the list rows' review badges are master's, read for the whole page at once"):

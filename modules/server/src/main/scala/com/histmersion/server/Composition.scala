@@ -97,7 +97,14 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import operations.registry.{Mcp, Registry, Tool}
 import plugin.api.UpstreamBudget
-import server.views.{ArticleFilters, ArticleFormatWording, ResolveControllers, ResolveHandlers}
+import server.views.{
+  ArticleFilters,
+  ArticleFormatWording,
+  ArticlePages,
+  ArticleRoutes,
+  ResolveControllers,
+  ResolveHandlers
+}
 import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
 import util.data.credits.{CreditControllers, Credits}
@@ -423,6 +430,15 @@ final class Composition(
     answers = answers,
     build = webBuild
   )
+  lazy val articlePages: ArticlePages = ArticlePages(
+    articles = articles,
+    sources = sources,
+    get = getControllers,
+    reviews = reviewControllers,
+    prose = MarkdownHtml.tables,
+    resolver = doiResolver
+  )
+  lazy val articleRoutes: ArticleRoutes = ArticleRoutes(articlePages, authentication, authorizer, answers, webBuild)
   lazy val basemapRunner: BasemapJobs = new BasemapJobs(basemap, jobs)
   lazy val basemapControllers: BasemapControllers =
     new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
@@ -512,12 +528,12 @@ final class Composition(
 
   private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
-    rest :+ registry.mcp(
+    (rest :+ registry.mcp(
       tools,
       rest,
       Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
       () => mcpLimits.current
-    )
+    )) ++ articleRoutes.endpoints
 
 object Composition:
   def dataRegistry: DataRegistry = DataRegistry

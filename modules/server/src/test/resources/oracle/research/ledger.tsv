@@ -164,8 +164,8 @@ articles	6569	== page article/zr_city_walls?fragment=true&q=walls	step	R16	R1+R2
 articles	6584	== page article/zr_walls?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_walls?fragment=true	before named request
 articles	6599	== page article/zr_index?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_index?fragment=true	before named request
 articles	6606	== page article/zr_nothing	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_nothing	before named request
-articles	6614	== page article/zr_nothing?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_nothing?fragment=true	before named request
-articles	6616	== page articles (the redirect)	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/articles	before named request
+articles	6614	== page article/zr_nothing?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	same	GET	/article/zr_nothing?fragment=true	before named request
+articles	6616	== page articles (the redirect)	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	same	GET	/articles	before named request
 articles	6618	# the rows	section	R9a+R9b+R9c	M4-W3+identity	notYet			scenario prerequisite
 articles	6619	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
 articles	6627	## article_versions 26 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint

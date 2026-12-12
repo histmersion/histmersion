@@ -42,10 +42,19 @@ object Review:
   object Number extends Newtype[Int, Pure]
 
   type Label = Label.T
-  object Label extends Newtype[String, Pure]
+  object Label extends Newtype[String, Pure]:
+    def reviewer(named: Reviewer): Label = carry(Review.reviewer(named))
+    def stage(stage: Goal.Stage): Label = carry(Goal.word(stage))
 
   type Detail = Detail.T
-  object Detail extends Newtype[String, Pure]
+  object Detail extends Newtype[String, Pure]:
+    def fate(finding: Finding): Detail = carry(Review.fate(finding))
+    def stage(stage: Goal.Stage): Detail = carry(stage match
+      case Goal.Stage.Planned  => "created; nothing works on it yet"
+      case Goal.Stage.Seeding  => "finding and reading sources, writing its articles"
+      case Goal.Stage.Compiled => "its articles are written; not all have passed review yet"
+      case Goal.Stage.Reviewed => "every article (and sub-goal) passed the review panel"
+      case Goal.Stage.Done     => "finished: only you set this, the autopilot never does")
 
   enum State derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("unreviewed") case Unreviewed

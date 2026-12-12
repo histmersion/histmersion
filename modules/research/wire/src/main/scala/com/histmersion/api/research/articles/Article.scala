@@ -30,7 +30,8 @@ object Article:
   object Kind extends Newtype[String, Pure]
 
   type Body = Body.T
-  object Body extends Newtype[String, Pure]
+  object Body extends Newtype[String, Pure]:
+    def withoutSources(body: Body): Body = carry(Shown.withoutSources(unwrap(body)))
 
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]
@@ -206,7 +207,7 @@ object Article:
         }
         .mkString
 
-    private def withoutSources(head: String): String =
+    private[Article] def withoutSources(head: String): String =
       val heading = """^#{1,6}\s*(sources\b.*|references|bibliography|works cited)\s*$""".r
       val lines = head.linesIterator.toVector
       lines.lastIndexWhere(line => heading.matches(line.trim.toLowerCase(Locale.ROOT))) match
