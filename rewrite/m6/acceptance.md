@@ -566,3 +566,37 @@ and PostgreSQL returned zero databases named `histmersion_l3s8_test`. The final 
 not recreate it. Only aggregate counts and command/build logs remain under `target/`.
 Final free disk was 17.27 GB. These local checks pass; the 35 historical-range differences
 above still prevent claiming restored-copy acceptance.
+
+### S8 restored-copy re-check after the −10,000,000 bound (2026-12-12)
+
+next's #473 moved the earliest historical year to −10,000,000. The same tool re-ran unchanged
+(`events-read-equivalence.py run`) on one restored copy of the newest backup,
+`histmersion-20261212T025347Z.dump`, into `histmersion_l3s8_test` on 55473, with branch `m6-s9`
+rebased onto `origin/next` (classpath copied to `target/s8-cp` so later compiles could not change
+the running server). `run` started master's installed native server first, then next's.
+The copy held 4,247 events (4,057 dated, 190 imprecise, no corrections), 1,818,744 places,
+1,378 sources, 16,663 findings, 1,816,711 finding/place links, 138,733 chunks, 127 attestations,
+4,267 catalogue records, 4,562 link candidates and 29 import parts; the schema stayed at V116.
+
+| Read | Requests | Differences |
+|---|---:|---:|
+| REST event list | 1,646 | 0 |
+| REST event geo | 1,646 | 0 |
+| REST event detail | 45 | 0 |
+| REST missing event | 1 | 0 under §6 |
+| REST corrections | 20 | 0 under §6 |
+| REST catalogues | 1 | 0 |
+| REST leads | 28 | 0 |
+| MCP `events` list | 88 | 0 |
+| MCP `events` with id → `event` | 45 | 0 |
+| MCP `event_corrections` | 5 | 0 under §6 |
+| **Total** | **3,525** | **0** |
+
+The nine §6 allowances are the same as before (four UnknownStatus and three request refusals on
+the new `Error`, the missing event, one MCP problem projection). The Zanclean flood
+(`wikidata_q3612703`, −5,340,001 to −5,310,002) now reads on every list and MCP call: the 35
+historical-range differences are gone. Mixed-filter p50/p95: list master 43.7/56.3 ms, next
+14.6/20.8 ms; geo master 64.0/81.4 ms, next 15.5/23.6 ms (comparison timings, not a benchmark).
+The finalizer stopped both servers, dropped the copy (zero databases named
+`histmersion_l3s8_test` afterwards) and removed the scratch tree; 74 GB free afterwards.
+**S8's restored-copy read gate is met.**
