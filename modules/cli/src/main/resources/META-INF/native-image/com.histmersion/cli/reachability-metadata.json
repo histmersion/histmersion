@@ -1,12 +1,7998 @@
 {
   "reflection": [
     {
+      "type": "apple.security.AppleProvider",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Cache$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$DryRun$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Focus$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$FocusName$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$KeepAll$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy6"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Attribution$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy23"
+        },
+        {
+          "name": "lift$lzy23"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Bbox$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy20"
+        },
+        {
+          "name": "lift$lzy20"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Bytes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy19"
+        },
+        {
+          "name": "lift$lzy19"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Dropped$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy28"
+        },
+        {
+          "name": "lift$lzy28"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Error$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy29"
+        },
+        {
+          "name": "lift$lzy29"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$FetchedAt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy26"
+        },
+        {
+          "name": "lift$lzy26"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$File$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy18"
+        },
+        {
+          "name": "lift$lzy18"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Kept$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy27"
+        },
+        {
+          "name": "lift$lzy27"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Present$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy17"
+        },
+        {
+          "name": "lift$lzy17"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Source$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy25"
+        },
+        {
+          "name": "lift$lzy25"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$TileType$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy22"
+        },
+        {
+          "name": "lift$lzy22"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Tiles$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy21"
+        },
+        {
+          "name": "lift$lzy21"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerInfo$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy24"
+        },
+        {
+          "name": "lift$lzy24"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$LayerWire$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$OnDemand$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$OnDemand$Enabled$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$OnDemand$MaxBytes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$OnDemand$OfflineUntil$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy16"
+        },
+        {
+          "name": "lift$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Region$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy7"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Removed$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy10"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy9"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Removed$Bytes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy41"
+        },
+        {
+          "name": "lift$lzy41"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Removed$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy40"
+        },
+        {
+          "name": "lift$lzy40"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy9"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$Available$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy32"
+        },
+        {
+          "name": "lift$lzy32"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$Bbox$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy34"
+        },
+        {
+          "name": "lift$lzy34"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$Dir$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy33"
+        },
+        {
+          "name": "lift$lzy33"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$FetchCommand$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy35"
+        },
+        {
+          "name": "lift$lzy35"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$FreeBytes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy38"
+        },
+        {
+          "name": "lift$lzy38"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$Hints$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy39"
+        },
+        {
+          "name": "lift$lzy39"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$MapMaxZoom$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy37"
+        },
+        {
+          "name": "lift$lzy37"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Status$Running$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy36"
+        },
+        {
+          "name": "lift$lzy36"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$StyleState$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy8"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$StyleState$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy30"
+        },
+        {
+          "name": "lift$lzy30"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$StyleState$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy31"
+        },
+        {
+          "name": "lift$lzy31"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$CacheControl$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$Column$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$ContentEncoding$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$ContentType$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$Keys$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$Layers$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Tile$Row$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.basemap.Basemap$Zoom$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.Dataset$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Authority$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Detail$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$Periods$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$Presets$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$Removed$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$Roots$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$ImportResult$SkippedCount$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Region$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Skip$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$SkipDetail$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$SkippedPeriod$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.HistoricalPeriod$Span$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$",
+      "fields": [
+        {
+          "name": "datasetCodec$lzy1"
+        },
+        {
+          "name": "replaceCodec$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$Collection$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$DatasetBody$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$Query$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$Region$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$Replace$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PeriodsOperations$Source$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.periods.PresetRegion$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$AccuracyM$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$AddBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Added$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy39"
+        },
+        {
+          "name": "lift$lzy39"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Applied$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy43"
+        },
+        {
+          "name": "lift$lzy43"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Certainty$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Changed$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy40"
+        },
+        {
+          "name": "lift$lzy40"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Citekey$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Contested$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy48"
+        },
+        {
+          "name": "lift$lzy48"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy38"
+        },
+        {
+          "name": "lift$lzy38"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Counts$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy27"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy27"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$CreatedAt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy26"
+        },
+        {
+          "name": "lift$lzy26"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Creator$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy28"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy28"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$CreatorKind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy35"
+        },
+        {
+          "name": "lift$lzy35"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$CreatorPart$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy37"
+        },
+        {
+          "name": "lift$lzy37"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$CreatorSurface$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy36"
+        },
+        {
+          "name": "lift$lzy36"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$DateSource$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy28"
+        },
+        {
+          "name": "lift$lzy28"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Dating$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy13"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Depth$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy24"
+        },
+        {
+          "name": "lift$lzy24"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Description$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy22"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy22"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$DescriptionText$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy34"
+        },
+        {
+          "name": "lift$lzy34"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Designation$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy23"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy23"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$DesignationId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy29"
+        },
+        {
+          "name": "lift$lzy29"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$DesignationLabel$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy30"
+        },
+        {
+          "name": "lift$lzy30"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Detail$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy30"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy30"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Entity$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy45"
+        },
+        {
+          "name": "lift$lzy45"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$ExternalId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy17"
+        },
+        {
+          "name": "lift$lzy17"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Findings$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy25"
+        },
+        {
+          "name": "lift$lzy25"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Footprint$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy19"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy19"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$FootprintId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Geometry$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Gone$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy9"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$HasBoundary$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy50"
+        },
+        {
+          "name": "lift$lzy50"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Hit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy17"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy17"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$ImportSource$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$JobId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy47"
+        },
+        {
+          "name": "lift$lzy47"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Lang$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Lat$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy22"
+        },
+        {
+          "name": "lift$lzy22"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Link$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy20"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy20"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$LinkRelation$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy18"
+        },
+        {
+          "name": "lift$lzy18"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$LocationPrecision$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy15"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Lon$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy23"
+        },
+        {
+          "name": "lift$lzy23"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$ManualName$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy31"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy31"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$MatchedName$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Media$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy29"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy29"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$MergeBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$NameBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$NameChanged$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Names$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Override$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy32"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy32"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$OverrideBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$OverrideChanged$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Period$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy12"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$PeriodSet$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy49"
+        },
+        {
+          "name": "lift$lzy49"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$PeriodText$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy44"
+        },
+        {
+          "name": "lift$lzy44"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Reason$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy20"
+        },
+        {
+          "name": "lift$lzy20"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Record$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy26"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy26"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$RecordPeriod$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy24"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy24"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Register$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy25"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy25"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$RegisterId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy33"
+        },
+        {
+          "name": "lift$lzy33"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$RegisterProperty$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy32"
+        },
+        {
+          "name": "lift$lzy32"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$RemoveBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$RenameBody$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Renamed$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy10"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Reset$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy42"
+        },
+        {
+          "name": "lift$lzy42"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Rewritten$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy46"
+        },
+        {
+          "name": "lift$lzy46"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Role$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Scheme$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy16"
+        },
+        {
+          "name": "lift$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$SiteType$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy21"
+        },
+        {
+          "name": "lift$lzy21"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$SiteTypesRefineResult$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy11"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Source$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$SpanMark$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy31"
+        },
+        {
+          "name": "lift$lzy31"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Summary$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy16"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$TimeBasis$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy14"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$TreeRow$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy18"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy18"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$Type$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy21"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy21"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$TypeLabel$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy19"
+        },
+        {
+          "name": "lift$lzy19"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$UpdatedAt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy27"
+        },
+        {
+          "name": "lift$lzy27"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.Place$WasImported$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy41"
+        },
+        {
+          "name": "lift$lzy41"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.PlacesOperations$Depth$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.PlacesOperations$GeoJson$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.PlacesOperations$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.PlacesOperations$Pick$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.catalogue.places.PlacesOperations$Query$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$Licence$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$OnMap$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$Url$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credit$UsedFor$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.credits.Credits$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Advice$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Bytes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Detail$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Exists$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Files$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Group$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Host$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Partial$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Entry$Path$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Problem$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Volume$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.data.storage.StorageReport$Volume$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.InitPlan$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.InitPlan$Check$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.InitPlan$Fetch$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.InitPlan$Gazetteer$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.InitPlan$Presets$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobDetail$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobDetail$About$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobDetail$Raw$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobDetail$SkippedCount$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$AcquireItem$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Citekey$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$CreatedAt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Progress$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Sha256$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$Status$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.JobInfo$UpdatedAt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.SkippedPeriod$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.SkippedPeriod$Detail$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.SkippedPeriod$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.SkippedPeriod$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.jobs.SkippedPeriod$Reason$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.BuildId$package$BuildId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.Markdown$package$Markdown$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.WireConfig$",
+      "fields": [
+        {
+          "name": "json$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.WireConfig$Strict$",
+      "fields": [
+        {
+          "name": "json$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Agent$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Agent$Runner$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Definition$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Job$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Model$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Plugin$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Provider$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Surface$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.creator.Creation$Workflow$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Body$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Listing$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Method$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Parameter$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Parameter$About$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Parameter$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Parameter$Presence$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Segment$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Segment$Role$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Segment$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Command$Word$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Operation$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Operation$Summary$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Permission$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Permission$Named$",
+      "fields": [
+        {
+          "name": "catalogueRead$lzy1"
+        },
+        {
+          "name": "catalogueWrite$lzy1"
+        },
+        {
+          "name": "instanceRead$lzy1"
+        },
+        {
+          "name": "libraryRead$lzy1"
+        },
+        {
+          "name": "libraryWrite$lzy1"
+        },
+        {
+          "name": "personalRead$lzy1"
+        },
+        {
+          "name": "personalWrite$lzy1"
+        },
+        {
+          "name": "researchRead$lzy1"
+        },
+        {
+          "name": "researchWrite$lzy1"
+        },
+        {
+          "name": "settingsRead$lzy1"
+        },
+        {
+          "name": "settingsWrite$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Rationale$package$Rationale$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Surface$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.operation.Surfaces$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Case$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Group$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.problem.Problem$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.kernel.time.Year$package$Year$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.Citekey$package$Citekey$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.LibraryOperations$",
+      "fields": [
+        {
+          "name": "kinds$lzy1"
+        },
+        {
+          "name": "sections$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Abstract$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Arxiv$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Author$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Doi$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$FoundBy$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Index$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy16"
+        },
+        {
+          "name": "lift$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Listed$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Mark$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Marked$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Offset$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$OpenAccess$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$State$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Subject$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Tally$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Title$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Venue$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Candidate$Watch$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Answer$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Attempt$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Generation$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$History$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Item$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Licence$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Oa$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy9"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Outcome$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Provider$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$State$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Totals$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Url$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Verdict$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Research$Who$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy9"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Actor$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Agent$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$All$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Check$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Creation$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Document$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Edit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Goal$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$GoalName$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy8"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$GoalRef$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Job$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Listed$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$New$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Reason$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Status$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Topic$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.acquisition.Worklist$Tries$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Contradictions$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Contradictions$Row$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Contradictions$Total$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Edge$Direction$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Edge$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Edge$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Graph$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Graph$Depth$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Graph$Link$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Graph$Node$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Neighbor$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Neighbor$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Neighbor$Target$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Neighbor$Title$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Outgoing$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Resolved$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.citations.Resolved$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Claim$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Confidence$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Degrees$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Input$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$PeriodName$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Region$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Significance$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Tag$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.findings.Finding$Uid$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Column$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Excerpt$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Field$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Fix$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Line$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Message$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatIssue$Severity$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatReport$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatReport$Fixed$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatReport$Subject$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatReport$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatRule$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.formatting.FormatRule$Word$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Asked$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Cell$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Column$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Field$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Field$DataType$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Field$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Field$Nullable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Millis$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Sql$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Table$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Table$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Table$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Tables$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.query.Query$Truncated$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Contested$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Field$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Prefix$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Facet$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Axis$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Bucket$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Depth$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$Kind$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$PlaceId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Node$Sample$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Samples$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Unit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Histogram$Width$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Author$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Found$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Heading$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Hit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Listed$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Match$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Match$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Match$Place$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Place$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Reason$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Snippet$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Sort$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Status$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Tag$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$TitlePart$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Topic$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Verbose$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Search$Words$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Spot$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Spot$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.search.Spot$Page$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Alias$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Delete$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Delete$Apply$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Applied$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Blocker$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Citing$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Count$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Coverage$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$File$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$LogEntry$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Mention$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Part$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Rows$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Deletion$Title$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Import$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Import$Force$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Import$Mtime$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Import$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Imported$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Imported$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Imported$Failure$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Capped$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Heading$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Hit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Query$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Regex$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Span$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Passages$Units$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy7"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Edges$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Field$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Findings$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Metadata$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Span$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Patch$Tags$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Put$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Rename$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$Article$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$Column$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$Counts$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$Rows$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Renamed$Table$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Added$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy18"
+        },
+        {
+          "name": "lift$lzy18"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy19"
+        },
+        {
+          "name": "lift$lzy19"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Author$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$CalibreId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Detail$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Doi$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Notes$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Origin$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Provenance$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy16"
+        },
+        {
+          "name": "lift$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Region$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Scan$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy17"
+        },
+        {
+          "name": "lift$lzy17"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Shown$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Status$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Strict$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Summary$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Tag$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Title$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Topic$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Uid$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$Venue$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.Source$WithBody$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.View$FullText$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.View$Heading$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.View$Length$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.View$Offset$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.library.sources.View$Section$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$Edit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$New$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Bookmark$Words$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$Edit$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$New$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Note$Words$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.PersonalOperations$",
+      "fields": [
+        {
+          "name": "kinds$lzy1"
+        },
+        {
+          "name": "shows$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$At$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$Read$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$Set$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadMark$Show$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.ReadOpened$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Latitude$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Longitude$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$State$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Title$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.Target$Zoom$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$Author$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$Offset$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$Row$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$Status$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.personal.UnreadPage$Total$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$Enabled$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$Entry$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$Id$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$Provides$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$SpiVersion$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$State$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.plugins.PluginsReport$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Change$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Change$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$Form$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Credential$Rule$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Doc$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Lock$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Restart$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Section$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Source$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Text$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Field$Variable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Exists$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Path$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Problem$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Restartable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Section$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$SetupDue$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Page$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Restart$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Restart$Accepted$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Restart$Notice$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Write$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Write$LiteralConsent$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Write$Reload$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$Backup$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$Created$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$File$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$ReloadReport$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$ReloadReport$Generation$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$ReloadReport$Line$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$ReloadReport$Part$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$ReloadReport$Published$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$RestartNote$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.Written$Warning$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$Commit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$Date$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$Dirty$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$Licence$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Build$Source$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$ConfigFile$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$ConfigFile$Loaded$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$ConfigFile$Path$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Jobs$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Jobs$Count$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.About$Problem$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Converter$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Database$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Status$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Health$Warning$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Info$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$Name$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.Session$Principal$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        },
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy6"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Debounce$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy1"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Degrees$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy13"
+        },
+        {
+          "name": "lift$lzy13"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Depth$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy11"
+        },
+        {
+          "name": "lift$lzy11"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Docs$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy16"
+        },
+        {
+          "name": "lift$lzy16"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Events$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy3"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Interval$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy12"
+        },
+        {
+          "name": "lift$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$KeyRequired$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy14"
+        },
+        {
+          "name": "lift$lzy14"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Limit$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy10"
+        },
+        {
+          "name": "lift$lzy10"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$MapStart$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy5"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$MapStart$Label$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$MapStart$Level$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$MapStart$Mode$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$MapTiles$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy4"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Millis$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy7"
+        },
+        {
+          "name": "lift$lzy7"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Pixels$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy6"
+        },
+        {
+          "name": "lift$lzy6"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Rows$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy9"
+        },
+        {
+          "name": "lift$lzy9"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Seconds$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy8"
+        },
+        {
+          "name": "lift$lzy8"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$SetupDue$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy17"
+        },
+        {
+          "name": "lift$lzy17"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Tiles$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Time$",
+      "fields": [
+        {
+          "name": "derived$KindlingsJsonValueCodec$lzy2"
+        },
+        {
+          "name": "derived$KindlingsSchema$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Tone$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy15"
+        },
+        {
+          "name": "lift$lzy15"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.api.settings.instance.UiConfig$Zoom$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.cli.kernel.Exit$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.cli.kernel.Shell$Asked$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.CliConfig$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.CliConfig$Block$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.CliConfig$Root$",
+      "fields": [
+        {
+          "name": "derived$ConfigReader$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.config.settings.ReferenceConf$Shape$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.kernel.boundary.json.NewtypeJson$",
+      "fields": [
+        {
+          "name": "boolean$lzy1"
+        },
+        {
+          "name": "double$lzy1"
+        },
+        {
+          "name": "instant$lzy1"
+        },
+        {
+          "name": "int$lzy1"
+        },
+        {
+          "name": "localDate$lzy1"
+        },
+        {
+          "name": "long$lzy1"
+        },
+        {
+          "name": "string$lzy1"
+        },
+        {
+          "name": "uuid$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Catalogue$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Cli$ServerUrl$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Cli$TokenFile$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$Presence$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Page$File$Version$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy12"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Change$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Credential$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Doc$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy3"
+        },
+        {
+          "name": "lift$lzy3"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Kind$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Placement$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Restart$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Section$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy2"
+        },
+        {
+          "name": "lift$lzy2"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Value$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy4"
+        },
+        {
+          "name": "lift$lzy4"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.settings.Setting$Variable$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy5"
+        },
+        {
+          "name": "lift$lzy5"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Key$package$Key$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Location$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.histmersion.util.storage.Root$package$Root$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.AESCipher$General",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ARCFOURCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ChaCha20Cipher$ChaCha20Poly1305",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DESedeCipher",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.DHParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.GaloisCounterMode$AESGCM",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ML_KEM_Impls$KF3",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.ML_KEM_Impls$KF5",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "com.sun.crypto.provider.TlsMasterSecretGenerator",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "hearth.kindlings.jsoniterderivation.JsoniterConfig$",
+      "fields": [
+        {
+          "name": "EnforcePascalCase$lzy1"
+        },
+        {
+          "name": "enforce$minuskebab$minuscase$lzy1"
+        },
+        {
+          "name": "enforce$minuskebab$minuscase2$lzy1"
+        },
+        {
+          "name": "enforceCamelCase$lzy1"
+        },
+        {
+          "name": "enforce_snake_case$lzy1"
+        },
+        {
+          "name": "enforce_snake_case2$lzy1"
+        },
+        {
+          "name": "makeCirceLike$lzy1"
+        },
+        {
+          "name": "makeCirceLikeSnakeCased$lzy1"
+        },
+        {
+          "name": "makeOpenapiLike$lzy1"
+        },
+        {
+          "name": "makeOpenapiLikeWithoutDiscriminator$lzy1"
+        },
+        {
+          "name": "makeWithRequiredCollectionFields$lzy1"
+        },
+        {
+          "name": "makeWithRequiredCollectionFieldsAndNameAsDiscriminatorFieldName$lzy1"
+        },
+        {
+          "name": "makeWithRequiredDefaultFields$lzy1"
+        },
+        {
+          "name": "makeWithSkipNestedOptionValues$lzy1"
+        },
+        {
+          "name": "makeWithoutDiscriminator$lzy1"
+        },
+        {
+          "name": "screamingSnakeCase$lzy1"
+        },
+        {
+          "name": "simpleClassName$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Boolean",
+      "jniAccessible": true,
+      "methods": [
+        {
+          "name": "getBoolean",
+          "parameterTypes": [
+            "java.lang.String"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.ClassValue"
+    },
+    {
+      "type": "java.lang.Math",
+      "methods": [
+        {
+          "name": "unsignedMultiplyHigh",
+          "parameterTypes": [
+            "long",
+            "long"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "java.lang.Object[][]"
+    },
+    {
+      "type": "java.lang.String[]"
+    },
+    {
+      "type": "java.security.AlgorithmParametersSpi"
+    },
+    {
+      "type": "java.security.KeyStoreSpi"
+    },
+    {
       "type": "org.ekrich.config.impl.AbstractConfigObject[]"
+    },
+    {
+      "type": "scala.collection.immutable.ArraySeq$",
+      "fields": [
+        {
+          "name": "emptyImpl$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.collection.immutable.LazyList$",
+      "fields": [
+        {
+          "name": "_tailUpdater$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.math.BigDecimal$",
+      "fields": [
+        {
+          "name": "cache$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "scala.util.matching.Regex$Match",
+      "fields": [
+        {
+          "name": "ends$lzy1"
+        },
+        {
+          "name": "scala$util$matching$Regex$MatchData$$nameToIndex$lzy1"
+        },
+        {
+          "name": "starts$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.client4.httpclient.HttpClientBackend",
+      "fields": [
+        {
+          "name": "wsIllegalHeaders$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.client4.httpclient.HttpClientSyncBackend$$anon$3",
+      "fields": [
+        {
+          "name": "sttp$client4$internal$httpclient$InputStreamBodyFromHttpClient$$inputStreamBodyFromResponseAs$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.model.MediaType",
+      "fields": [
+        {
+          "name": "hashCode$lzy1"
+        },
+        {
+          "name": "toStringCache$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Codec$",
+      "fields": [
+        {
+          "name": "cookieWithMeta$lzy1"
+        },
+        {
+          "name": "cookiesWithMeta$lzy1"
+        },
+        {
+          "name": "date$lzy1"
+        },
+        {
+          "name": "duration$lzy1"
+        },
+        {
+          "name": "instant$lzy1"
+        },
+        {
+          "name": "localDate$lzy1"
+        },
+        {
+          "name": "localDateTime$lzy1"
+        },
+        {
+          "name": "localTime$lzy1"
+        },
+        {
+          "name": "offsetDateTime$lzy1"
+        },
+        {
+          "name": "offsetTime$lzy1"
+        },
+        {
+          "name": "path$lzy1"
+        },
+        {
+          "name": "period$lzy1"
+        },
+        {
+          "name": "zoneId$lzy1"
+        },
+        {
+          "name": "zoneOffset$lzy1"
+        },
+        {
+          "name": "zonedDateTime$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Endpoint",
+      "fields": [
+        {
+          "name": "method$lzy1"
+        },
+        {
+          "name": "show$lzy1"
+        },
+        {
+          "name": "showDetail$lzy1"
+        },
+        {
+          "name": "showShort$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Schema",
+      "fields": [
+        {
+          "name": "hasRuntimeValidation$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.Schema$",
+      "fields": [
+        {
+          "name": "schemaForDate$lzy1"
+        },
+        {
+          "name": "schemaForInstant$lzy1"
+        },
+        {
+          "name": "schemaForJavaDuration$lzy1"
+        },
+        {
+          "name": "schemaForLocalDate$lzy1"
+        },
+        {
+          "name": "schemaForLocalDateTime$lzy1"
+        },
+        {
+          "name": "schemaForLocalTime$lzy1"
+        },
+        {
+          "name": "schemaForOffsetDateTime$lzy1"
+        },
+        {
+          "name": "schemaForOffsetTime$lzy1"
+        },
+        {
+          "name": "schemaForPeriod$lzy1"
+        },
+        {
+          "name": "schemaForZoneId$lzy1"
+        },
+        {
+          "name": "schemaForZoneOffset$lzy1"
+        },
+        {
+          "name": "schemaForZonedDateTime$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.json.jsoniter.package$",
+      "fields": [
+        {
+          "name": "readerConfig$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sttp.tapir.package$",
+      "fields": [
+        {
+          "name": "NoTrailingSlash$lzy1"
+        },
+        {
+          "name": "filesGetEndpoint$lzy1"
+        },
+        {
+          "name": "resourcesGetEndpoint$lzy1"
+        },
+        {
+          "name": "sttp$tapir$static$TapirStaticContentEndpoints$$staticHeadEndpoint$lzy1"
+        }
+      ]
+    },
+    {
+      "type": "sun.net.www.protocol.http.Handler",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.pkcs12.PKCS12KeyStore$DualFormatPKCS12",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA224withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.DSA$SHA256withDSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.NativePRNG",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.security.SecureRandomParameters"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA224",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA2$SHA256",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA384",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.SHA5$SHA512",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.provider.X509Factory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.PSSParameters",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAKeyFactory$Legacy",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSAPSSSignature",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.rsa.RSASignature$SHA224withRSA",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.KeyManagerFactoryImpl$SunX509",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.SSLContextImpl$DefaultSSLContext",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.ssl.TrustManagerFactoryImpl$PKIXFactory",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityInfoAccessExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.AuthorityKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.BasicConstraintsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CRLDistributionPointsExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.CertificatePoliciesExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.ExtendedKeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.KeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.NetscapeCertTypeExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.PrivateKeyUsageExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
+    },
+    {
+      "type": "sun.security.x509.SubjectKeyIdentifierExtension",
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "java.lang.Boolean",
+            "java.lang.Object"
+          ]
+        }
+      ]
     }
   ],
   "resources": [
     {
+      "glob": "META-INF/services/java.net.spi.URLStreamHandlerProvider"
+    },
+    {
+      "glob": "META-INF/services/java.nio.channels.spi.SelectorProvider"
+    },
+    {
       "glob": "reference.conf"
+    },
+    {
+      "module": "java.base",
+      "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
     }
   ]
 }

@@ -1,6 +1,17 @@
 {
   "reflection": [
     {
+      "type": "com.histmersion.api.kernel.BuildId$package$BuildId$",
+      "fields": [
+        {
+          "name": "given_CanEqual_T_T$lzy1"
+        },
+        {
+          "name": "lift$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.api.kernel.WireConfig$",
       "fields": [
         {
@@ -593,6 +604,14 @@
       ]
     },
     {
+      "type": "com.histmersion.server.ServerExit$",
+      "fields": [
+        {
+          "name": "derived$CanEqual$lzy1"
+        }
+      ]
+    },
+    {
       "type": "com.histmersion.util.database.DatabaseSettings$LockCheck$",
       "fields": [
         {
@@ -763,6 +782,9 @@
       "fields": [
         {
           "name": "derived$CanEqual$lzy11"
+        },
+        {
+          "name": "derived$CanEqual$lzy12"
         }
       ]
     },
@@ -981,6 +1003,21 @@
           "name": "prev"
         }
       ]
+    },
+    {
+      "type": "com.vladsch.flexmark.util.ast.TextContainer$Flags"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.BasedOptionsHolder$Options"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.LineAppendable$Options"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.LineInfo$Flags"
+    },
+    {
+      "type": "com.vladsch.flexmark.util.sequence.builder.ISegmentBuilder$Options"
     },
     {
       "type": "com.zaxxer.hikari.HikariConfig",
@@ -2642,27 +2679,9 @@
           "java.sql.Connection"
         ]
       }
-    },
-    {
-      "type": "com.vladsch.flexmark.util.ast.TextContainer$Flags"
-    },
-    {
-      "type": "com.vladsch.flexmark.util.sequence.BasedOptionsHolder$Options"
-    },
-    {
-      "type": "com.vladsch.flexmark.util.sequence.LineAppendable$Options"
-    },
-    {
-      "type": "com.vladsch.flexmark.util.sequence.LineInfo$Flags"
-    },
-    {
-      "type": "com.vladsch.flexmark.util.sequence.builder.ISegmentBuilder$Options"
     }
   ],
   "resources": [
-    {
-      "glob": "com/vladsch/flexmark/util/sequence/entities.properties"
-    },
     {
       "glob": "META-INF/native/libnetty_transport_native_kqueue.dylib"
     },
@@ -2698,6 +2717,9 @@
     },
     {
       "glob": "META-INF/services/org.slf4j.spi.SLF4JServiceProvider"
+    },
+    {
+      "glob": "com/vladsch/flexmark/util/sequence/entities.properties"
     },
     {
       "glob": "db/callback"
