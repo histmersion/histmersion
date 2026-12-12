@@ -87,6 +87,7 @@ final class McpSuite extends FunSuite:
         "place_name_remove",
         "place_override",
         "places_sources",
+        "event_catalogues",
         "job",
         "job_pause",
         "job_resume",
@@ -180,6 +181,7 @@ final class McpSuite extends FunSuite:
         "place_footprints",
         "place_links",
         "places_sources",
+        "event_catalogues",
         "job",
         "data_credits",
         "data_storage"
