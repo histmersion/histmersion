@@ -517,3 +517,11 @@ Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`,
 `-verified` and `architecture` `testOnly *`: 29 suites, 176 tests, 0 failed, 0 ignored (research 27 suites/169 tests).
 `server/testOnly *`: 52 suites, 612 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite`
 444 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
+
+## The R3 capture gap closed
+
+PR #482 re-captured master's research checkpoints with `source_chunks`, `findings` and `finding_places` (rebased onto
+`next` with it). `GET coverage of zr_walls` (4870), `tool article_coverage` (5127), `patch zr_walls: reasons` (3775),
+`patch zr_walls: critique reasons` (4051) and `patch zr_walls: by the old slug` (5945) now answer master's whole and are
+`same`; the exclusions that covered the gap (`coverage.searches` in the R3 test, its `_Method:` filter, R7's
+`searchless`) are gone. Ledger: 41 `same`, 24 `intended`, 362 `notYet`. `ResearchOracleReplaySuite`: 444 passing.

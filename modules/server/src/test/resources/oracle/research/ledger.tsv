@@ -65,8 +65,8 @@ articles	3449	== patch zr_harbour: period	step	R7	R7-WritingService+R0-pinned-ma
 articles	3503	== patch zr_harbour: kind	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3557	== patch zr_harbour: kind back	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3611	== patch zr_harbour: filter	step	R7	R7-WritingService+R3-CoverageService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
-articles	3775	== patch zr_walls: reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4051	== patch zr_walls: critique reasons	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	3775	== patch zr_walls: reasons	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
+articles	4051	== patch zr_walls: critique reasons	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
 articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	4361	== patch zr_harbour: with the current ifUpdatedAt	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
@@ -83,11 +83,11 @@ articles	4809	== GET an unknown version	step	R8	R8-ArticleService.version+R0-pin
 articles	4824	== GET versions of an unknown article	step	R8	R8-ArticleService.versions+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/versions	before named request
 articles	4839	== tool article_versions	step	R8	R8-ArticleService.versions+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	4857	== tool article_version	step	R8	R8-ArticleService.version+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
-articles	4870	== GET coverage of zr_walls	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-capture-source_chunks+M6-event-leads-open	notYet	GET	/api/articles/zr_walls/coverage	before named request
+articles	4870	== GET coverage of zr_walls	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls/coverage	before named request
 articles	5070	== GET coverage of zr_harbour	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_harbour/coverage	before named request
 articles	5091	== GET coverage of zr_kings	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_kings/coverage	before named request
 articles	5112	== GET coverage of zr_nothing	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/coverage	before named request
-articles	5127	== tool article_coverage	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-capture-source_chunks+M6-event-leads-open	notYet	POST	/mcp	before named request
+articles	5127	== tool article_coverage	step	R3	R3-CoverageService+library-selection/membership/disagreeing+R4-checklist-read+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	5157	== tool article_coverage (no filter)	step	R3	R3-CoverageService+R0-pinned-master-HTTP-replay+migration-6-MCP-refusal-text	intended	POST	/mcp	before named request
 articles	5159	== GET review of zr_walls	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_walls/review	before named request
 articles	5181	== GET review of zr_nothing	step	R10b	R10a+automation-read-adapter+populated-review-fixture	notYet	GET	/api/articles/zr_nothing/review	before named request
@@ -138,7 +138,7 @@ articles	5816	== rename refused: taken	step	R9a	R9a-WritingService+R0-pinned-mas
 articles	5831	== rename refused: invalid	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
 articles	5852	== rename refused: unknown	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_nothing/rename	before named request
 articles	5867	== GET by the old slug	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_walls?brief=true	before named request
-articles	5945	== patch zr_walls: by the old slug	step	R7	R6+R3+R4+R10b+R12+M4-W4+R9a	notYet			scenario prerequisite
+articles	5945	== patch zr_walls: by the old slug	step	R7	R7-WritingService+R9a-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
 articles	6222	== GET the index after the rename	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_index?brief=true	before named request
 articles	6257	== rename alpha (cited)	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
 articles	6323	== GET walls after the source's rename	step	R9c	R2+M4-W3+source-referrer-transaction	notYet	GET	/api/articles/zr_city_walls?brief=true	before named request

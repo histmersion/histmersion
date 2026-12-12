@@ -350,7 +350,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
   }
 
-  test("notYet R3: zr_walls coverage is master's but for the free-text search whose chunks R0 did not capture"):
+  test("R3: zr_walls coverage over REST and MCP is master's whole, its free-text search counted on captured chunks"):
     val captures = checkedCaptures
     val answers = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
     def entry(heading: String): ResearchOracle.Entry =
@@ -359,22 +359,15 @@ final class ResearchOracleReplaySuite extends FunSuite:
         .getOrElse(fail(s"no ledger entry $heading"))
     val walls = entry("== GET coverage of zr_walls")
     val tool = entry("== tool article_coverage")
-    def unmethodical(text: String): String = text.linesIterator.filterNot(_.startsWith("_Method:")).mkString("\n")
     withServer("coverage") { (connection, port, client) =>
       val read = ResearchOracle.captured(walls, captures).getOrElse(fail("no walls checkpoint"))
       restore(connection, read, tables(captures))
       val (status, body, _) = request(client, port, read.method, read.path, read.body)
-      assertNoDiff(
-        OracleAnswer.without(answers.of(status, body), Set("searches")),
-        OracleAnswer.without(walls.block.body, Set("searches"))
-      )
+      assertNoDiff(answers.of(status, body), walls.block.body)
       val called = ResearchOracle.captured(tool, captures).getOrElse(fail("no tool checkpoint"))
       restore(connection, called, tables(captures))
       val (toolStatus, toolBody, _) = request(client, port, called.method, called.path, called.body)
-      assertNoDiff(
-        unmethodical(answers.of(toolStatus, toolText(toolBody)).stripPrefix(s"$toolStatus ")),
-        unmethodical(tool.block.body)
-      )
+      assertNoDiff(answers.of(toolStatus, toolText(toolBody)).stripPrefix(s"$toolStatus "), tool.block.body)
     }
 
   private def entry(file: String, heading: String): ResearchOracle.Entry =
@@ -595,18 +588,6 @@ final class ResearchOracleReplaySuite extends FunSuite:
       }
     }
 
-  private def searchless(answer: String): String =
-    val (status, body) = answer.splitAt(4)
-    readFromString(body)(using JsonCodec.jsonValueCodec) match
-      case Json.Obj(fields) =>
-        val kept = fields.fields.map {
-          case ("coverage", Json.Obj(covered)) =>
-            "coverage" -> Json.Obj(JsonObject(covered.fields.filterNot((key, _) => key == "searches")))
-          case other => other
-        }
-        status + OracleAnswer.laidOut(OracleAnswer.sorted(Json.Obj(JsonObject(kept))))
-      case _ => fail(s"no JSON object in $answer")
-
   private def patchedRows(connection: Connection, slug: String): Vector[Vector[String]] =
     Vector(
       bound(
@@ -636,8 +617,6 @@ final class ResearchOracleReplaySuite extends FunSuite:
     val selected = tables(captures)
     val patches = ResearchOracle.ledger.filter(entry => entry.owner == "R7" && entry.kind == "step")
     assertEquals(patches.size, 32)
-    val searching =
-      Set("== patch zr_walls: reasons", "== patch zr_walls: critique reasons", "== patch zr_walls: by the old slug")
     val refusedOtherwise = Map(
       "== patch zr_harbour: refused: a stale ifUpdatedAt" -> 409,
       "== patch zr_harbour: refused: a malformed ifUpdatedAt" -> 400
@@ -680,7 +659,6 @@ final class ResearchOracleReplaySuite extends FunSuite:
           if heading == "== patch zr_harbour: refused: strict, a formatting error" then
             val sentence = field(field(answered(entry), "problems").asArray.toVector.flatten.head, "text")
             assert(body.contains(writeToString(sentence)(using JsonCodec.jsonValueCodec)), body)
-        else if searching(heading) then assertNoDiff(searchless(names.of(status, body)), searchless(master), heading)
         else assertNoDiff(names.of(status, body), master, heading)
         if refused then assertEquals(researchRows(connection), before, heading)
         else
