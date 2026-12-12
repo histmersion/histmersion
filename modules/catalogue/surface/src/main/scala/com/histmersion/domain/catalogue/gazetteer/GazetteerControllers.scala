@@ -18,6 +18,8 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
+import java.util.Locale
+
 import scala.caps.SharedCapability
 import scala.util.Try
 
@@ -102,11 +104,11 @@ final class GazetteerControllers(
       document: GazetteerOperations.Document
   )(using granted: Granted.CatalogueWrite): Either[Problems, WireGazetteer.ImportResult] =
     val defaultKind = kind
-      .map(value => value.shown.trim.toLowerCase(java.util.Locale.ROOT))
+      .map(value => value.shown.trim.toLowerCase(Locale.ROOT))
       .filter(k => Place.Kind.known.contains(k))
       .map(k => Place.Kind.lifted(k))
       .getOrElse(Place.Kind.lifted("region"))
-    val which = dataset.map(value => value.shown.trim.toLowerCase(java.util.Locale.ROOT)) match
+    val which = dataset.map(value => value.shown.trim.toLowerCase(Locale.ROOT)) match
       case Some("seed") => GazetteerService.Dataset.Seed
       case _            => GazetteerService.Dataset.Local
     val size = batch
@@ -135,7 +137,11 @@ final class GazetteerControllers(
           ): Either[Problems, Gazetteer.ImportResult]
         ) { (acc, group) =>
           acc
-            .flatMap(sum => gazetteer.importText(None, which, group)(using creator(granted.principal)).map(add(sum, _)))
+            .flatMap(sum =>
+              gazetteer
+                .importText(None, which, group)(using creator(granted.principal))
+                .map(part => add(sum = sum, part = part))
+            )
         }
     yield wireImport(result)
 

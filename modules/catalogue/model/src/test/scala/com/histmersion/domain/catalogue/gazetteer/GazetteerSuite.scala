@@ -38,7 +38,7 @@ final class GazetteerSuite extends FunSuite:
       geometry = geom.map(g => Gazetteer.GazGeometry.GeoJson(Gazetteer.GazGeometry.GeoJson.Text.lifted(g))),
       span = Place.Period(start = None, end = None),
       names = names.toVector.map((n, l) =>
-        Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(n), lang = Gazetteer.GazName.Lang.lifted(l))
+        Gazetteer.GazName(name = Gazetteer.GazName.Name.lifted(n), lang = Gazetteer.GazName.Lang.written(l))
       ),
       links = links,
       relations = Vector.empty,

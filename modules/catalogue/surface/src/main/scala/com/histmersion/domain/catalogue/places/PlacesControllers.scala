@@ -46,7 +46,7 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       picked <- pickOf(pick)
       asked = Place.Geo(
         kind = kind.map(value => Place.Kind.lift.carried(value)),
-        time = Place.Geo.Pick.resolve(at, lo, hi, picked),
+        time = Place.Geo.Pick.resolve(asOf = at, from = lo, to = hi, picked),
         limit = Some(Place.Geo.Limit.lifted(geoLimit(limits, limit)))
       )
       found <- places.geo(asked)
@@ -108,7 +108,7 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
       id <- idOf(body.id, label)
       point <- pointOf(body.lon, body.lat)
       source <- text(name = "source", raw = body.source.shown)
-      period <- periodOf(body.periodStart, body.periodEnd)
+      period <- periodOf(start = body.periodStart, end = body.periodEnd)
       lang <- langOf(body.lang)
       names <- body.names
         .getOrElse(Vector.empty)
@@ -186,7 +186,7 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
     for
       _ <- reasonOf(body.reason)
       into <- idOf(Some(body.into), "")
-      gone <- places.merge(Place.Id.lift.carried(id), into)(using granted)
+      gone <- places.merge(Place.Id.lift.carried(id), into = into)(using granted)
     yield wireGone(gone)
 
   def remove(id: WirePlace.Id, body: WirePlace.RemoveBody)(using
@@ -202,7 +202,7 @@ final class PlacesControllers(places: PlaceService, limits: PlacesControllers.Li
   ): Either[Problems, WirePlace.Renamed] =
     for
       to <- idOf(Some(body.to), "")
-      renamed <- places.rename(Place.Id.lift.carried(id), to)(using granted)
+      renamed <- places.rename(Place.Id.lift.carried(id), to = to)(using granted)
     yield wireRenamed(renamed)
 
   def siteTypesRefineStub()(using granted: Granted.CatalogueWrite): Either[Problems, WirePlace.SiteTypesRefineResult] =
@@ -404,8 +404,8 @@ object PlacesControllers:
         Year.lift.parsed(read).map(Some(_)).left.map { refusal =>
           NonEmptyVector.one(
             Place.Problem.NotAYear(
-              Place.Malformed.lifted(name),
-              Place.Malformed.lifted(s"${read.shown}: ${refusal.reason.text}")
+              bound = Place.Malformed.lifted(name),
+              reason = Place.Malformed.lifted(s"${read.shown}: ${refusal.reason.text}")
             )
           )
         }

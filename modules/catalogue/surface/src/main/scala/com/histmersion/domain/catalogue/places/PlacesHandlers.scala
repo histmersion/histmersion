@@ -16,7 +16,7 @@ final class PlacesHandlers(controllers: PlacesControllers, authorizer: Authorize
       case PlacesOperations.Geo =>
         authorizer
           .lend(Grant.CatalogueRead, principal)(
-            controllers.geo(input._1, input._2, input._3, input._4, input._5, input._6)
+            controllers.geo(input._1, asOf = input._2, input._3, from = input._4, to = input._5, input._6)
           )
           .flatten
       case PlacesOperations.Names =>

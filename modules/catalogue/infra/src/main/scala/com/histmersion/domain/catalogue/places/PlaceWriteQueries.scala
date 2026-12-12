@@ -114,16 +114,18 @@ private[places] object PlaceWriteQueries:
       result <-
         if taken.nonEmpty then Left(one(Place.Problem.Claimed(in.id, Place.Problem.Clash.Taken)))
         else if gone.nonEmpty then Left(one(Place.Problem.Claimed(in.id, Place.Problem.Clash.Removed)))
-        else if alias.nonEmpty then
-          Left(
-            one(
-              Place.Problem.Claimed(
-                in.id,
-                Place.Problem.Clash.OldKeyOf(owner = Place.Malformed.lifted(Place.Id.rawOf(alias.head)))
+        else
+          alias.headOption match
+            case Some(owner) =>
+              Left(
+                one(
+                  Place.Problem.Claimed(
+                    in.id,
+                    Place.Problem.Clash.OldKeyOf(owner = Place.Malformed.lifted(Place.Id.rawOf(owner)))
+                  )
+                )
               )
-            )
-          )
-        else insertPlace(in)
+            case None => insertPlace(in)
     yield result
 
   private def insertPlace(in: Place.Add)(using WriteTx)(using creator: Creator): Either[Problems, Place.Summary] =
@@ -244,8 +246,8 @@ private[places] object PlaceWriteQueries:
                 else Place.OverrideChanged.Reset.Set,
               kindBefore = row.kind,
               kindAfter = a.kind,
-              periodBefore = periodOf(row.start, row.end),
-              periodAfter = periodOf(a.start, a.end),
+              periodBefore = periodOf(start = row.start, end = row.end),
+              periodAfter = periodOf(start = a.start, end = a.end),
               findingsBefore = Place.OverrideChanged.Count.lifted(had.size),
               findingsAfter = Place.OverrideChanged.Count.lifted(now.size),
               unlocated = Place.OverrideChanged.Count.lifted(lost),
@@ -332,7 +334,7 @@ private[places] object PlaceWriteQueries:
               )
             )
           )
-        else mergeOn(from, into, fromLabel, intoLabel)
+        else mergeOn(from = from, into = into, fromLabel = fromLabel, intoLabel = intoLabel)
     yield result
 
   private def mergeOn(from: Place.Id, into: Place.Id, fromLabel: Place.Label, intoLabel: Place.Label)(using
@@ -430,11 +432,13 @@ private[places] object PlaceWriteQueries:
       result <-
         if !present.contains(from) then Left(one(Place.Problem.Missing(from)))
         else if present.contains(to) then Left(one(Place.Problem.AlreadyExists(to)))
-        else if alias.exists(_ != from) then Left(one(Place.Problem.Aliased(id = to, aliasOf = alias.head)))
         else
-          val _ = sql"DELETE FROM place_aliases WHERE alias = $to".update.written
-          val _ = sql"UPDATE places SET id = $to WHERE id = $from".update.written
-          val _ = sql"""INSERT INTO place_aliases (alias, place_id) VALUES ($from, $to)
-                        ON CONFLICT (alias) DO UPDATE SET place_id = EXCLUDED.place_id""".update.written
-          Right(())
+          alias.find(_ != from) match
+            case Some(owner) => Left(one(Place.Problem.Aliased(id = to, aliasOf = owner)))
+            case None        =>
+              val _ = sql"DELETE FROM place_aliases WHERE alias = $to".update.written
+              val _ = sql"UPDATE places SET id = $to WHERE id = $from".update.written
+              val _ = sql"""INSERT INTO place_aliases (alias, place_id) VALUES ($from, $to)
+                            ON CONFLICT (alias) DO UPDATE SET place_id = EXCLUDED.place_id""".update.written
+              Right(())
     yield result

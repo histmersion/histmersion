@@ -290,7 +290,7 @@ object GazetteerService:
           for
             ids <- repository.pruneCandidates(source, kinds)
             removed <- ids
-              .grouped(math.max(1, BatchSize.rawOf(batchSize)))
+              .grouped(BatchSize.rawOf(batchSize).max(1))
               .toVector
               .foldLeft(Right(Gazetteer.Count.lifted(0)): Either[Problems, Gazetteer.Count]) { (acc, chunk) =>
                 acc.flatMap(n =>

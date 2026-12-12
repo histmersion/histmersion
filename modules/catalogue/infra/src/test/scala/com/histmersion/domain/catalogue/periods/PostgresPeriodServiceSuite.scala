@@ -1,6 +1,7 @@
 package com.histmersion.domain.catalogue.periods
 
 import com.histmersion.util.database.{Instance, TestDatabase}
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class PostgresPeriodServiceSuite extends PeriodServiceContract:
   private def application: Instance.Holder = Instance.Holder("period-service-suite")
@@ -13,9 +14,7 @@ final class PostgresPeriodServiceSuite extends PeriodServiceContract:
           PeriodService(
             transactor = database.transactor,
             repository = PostgresPeriodRepository(),
-            site = PeriodService.Site(clock =
-              java.time.Clock.fixed(java.time.Instant.parse("2026-12-05T10:15:30Z"), java.time.ZoneOffset.UTC)
-            )
+            site = PeriodService.Site(clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC))
           )
         )
       }

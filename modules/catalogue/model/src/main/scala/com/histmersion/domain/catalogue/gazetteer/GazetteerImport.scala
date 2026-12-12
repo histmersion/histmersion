@@ -16,6 +16,9 @@ import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 
 object GazetteerImport:
+  private[gazetteer] def placeLang(lang: Option[Gazetteer.GazName.Lang]): Place.Name.Lang =
+    lang.fold(Place.Name.Lang.lifted(""))(written => Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(written)))
+
   enum Placement derives CanEqual:
     case Create(id: Place.Id)
     case Own(id: Place.Id)
@@ -164,7 +167,9 @@ object GazetteerImport:
       _ <- repository.deleteTextNamesAndRelations(batch.map(_.placeId).distinct)
       _ <- repository.insertTextNames(batch.flatMap(r => r.names.map(n => (r.placeId, n))))
       wanted = batch.flatMap(r =>
-        r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+        r.relations.map(rel =>
+          Place.Relation(childId = r.placeId, parentId = rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)
+        ) ++
           r.links.flatMap(l =>
             l.relation match
               case Gazetteer.LinkMatch.IsPartOf =>
@@ -172,7 +177,12 @@ object GazetteerImport:
                   .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
                   .orElse(Some(l.id))
                   .map(e =>
-                    Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                    Place.Relation(
+                      childId = r.placeId,
+                      parentId = ExternalId.placeIdOf(e),
+                      Place.Relation.Kind.lifted("part_of"),
+                      r.span
+                    )
                   )
               case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso =>
                 None
@@ -244,7 +254,7 @@ object GazetteerImport:
       Place.Name(
         placeId = id,
         name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
-        lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
+        lang = GazetteerImport.placeLang(n.lang),
         period = n.span,
         manual = Place.Name.Manual.lifted(raw = false),
         importSource = Place.Name.ImportSource.lifted(key),
@@ -290,7 +300,7 @@ object GazetteerImport:
         val rows = nameRowsOf(r, p.placeId)
         val before =
           current.names.count(n => n.placeId == p.placeId && Place.Name.ImportSource.rawOf(n.importSource) == key)
-        (rows.size - math.min(before, rows.size)).max(0)
+        (rows.size - before.min(rows.size)).max(0)
       }
       .sum
       .toLong
@@ -393,7 +403,9 @@ object GazetteerImport:
     val ids = batch.map(_.placeId).distinct
     val names = batch.flatMap(r => r.names.map(r.placeId -> _))
     val wanted = batch.flatMap(r =>
-      r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+      r.relations.map(rel =>
+        Place.Relation(childId = r.placeId, parentId = rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)
+      ) ++
         r.links.flatMap(l =>
           l.relation match
             case Gazetteer.LinkMatch.IsPartOf =>
@@ -401,7 +413,12 @@ object GazetteerImport:
                 .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
                 .orElse(Some(l.id))
                 .map(e =>
-                  Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                  Place.Relation(
+                    childId = r.placeId,
+                    parentId = ExternalId.placeIdOf(e),
+                    Place.Relation.Kind.lifted("part_of"),
+                    r.span
+                  )
                 )
             case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
         )
@@ -457,9 +474,9 @@ object GazetteerImport:
             Place.Name(
               placeId = pid,
               name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
-              lang = Place.Name.Lang.lifted(Gazetteer.GazName.Lang.rawOf(n.lang)),
+              lang = GazetteerImport.placeLang(n.lang),
               period = n.span,
-              manual = Place.Name.Manual.lifted(false),
+              manual = Place.Name.Manual.lifted(raw = false),
               importSource = Place.Name.ImportSource.lifted(""),
               importRef = Place.Name.ImportRef.lifted(""),
               importVersion = None,

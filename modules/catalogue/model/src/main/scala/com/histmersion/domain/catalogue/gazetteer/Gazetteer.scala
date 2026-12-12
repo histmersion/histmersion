@@ -311,15 +311,15 @@ object Gazetteer:
         n.modify(_.name)
           .setTo(GazName.Name.lifted(GazName.Name.rawOf(n.name).trim))
           .modify(_.lang)
-          .setTo(GazName.Lang.lifted(GazName.Lang.rawOf(n.lang).trim.toLowerCase(Locale.ROOT)))
+          .setTo(n.lang.flatMap(lang => GazName.Lang.written(GazName.Lang.rawOf(lang))))
       )
       .filter(n => GazName.Name.rawOf(n.name).nonEmpty)
-    val grouped: Map[(String, String), Vector[GazName]] =
-      trimmed.groupBy(n => (GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang)))
+    val grouped: Map[(String, Option[GazName.Lang]), Vector[GazName]] =
+      trimmed.groupBy(n => (GazName.Name.rawOf(n.name), n.lang))
     val merged: Vector[GazName] = grouped
-      .map((key: (String, String), group: Vector[GazName]) =>
+      .map((key: (String, Option[GazName.Lang]), group: Vector[GazName]) =>
         val name: String = key._1
-        val lang: String = key._2
+        val lang: Option[GazName.Lang] = key._2
         val dated = group.filterNot(n => n.span.start.isEmpty && n.span.end.isEmpty)
         val span =
           if dated.isEmpty then Place.Period(start = None, end = None)
@@ -340,14 +340,14 @@ object Gazetteer:
           .sorted
         GazName(
           GazName.Name.lifted(name),
-          GazName.Lang.lifted(lang),
+          lang,
           span,
           Option.when(cites.nonEmpty)(GazName.Citation.lifted(cites.mkString("; ")))
         )
       )
       .toVector
     merged.sortBy(n =>
-      (GazName.Name.rawOf(n.name).toLowerCase(Locale.ROOT), GazName.Name.rawOf(n.name), GazName.Lang.rawOf(n.lang))
+      (GazName.Name.rawOf(n.name).toLowerCase(Locale.ROOT), GazName.Name.rawOf(n.name), n.lang.map(GazName.Lang.rawOf))
     )
 
   def placeIdFor(own: Option[ExternalId], ref: GazRecord.Ref, dataset: DatasetName): Place.Id =
@@ -414,7 +414,7 @@ object Gazetteer:
 
   final case class GazName(
       name: GazName.Name,
-      lang: GazName.Lang = GazName.Lang.lifted(""),
+      lang: Option[GazName.Lang] = None,
       span: Place.Period = Place.Period(start = None, end = None),
       citation: Option[GazName.Citation] = None
   )
@@ -426,7 +426,8 @@ object Gazetteer:
       private[gazetteer] def rawOf(value: Name.T): String = unwrap(value)
     type Lang = Lang.T
     object Lang extends Newtype[String, Pure]:
-      private[gazetteer] def lifted(raw: String): Lang = carry(raw)
+      private[gazetteer] def written(raw: String): Option[Lang] =
+        Some(raw.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(text => carry(text))
       private[gazetteer] def rawOf(value: Lang.T): String = unwrap(value)
     type Citation = Citation.T
     object Citation extends Newtype[String, Pure]:
@@ -450,7 +451,7 @@ object Gazetteer:
         private[gazetteer] def lifted(raw: String): Text = carry(raw)
         private[gazetteer] def rawOf(value: Text.T): String = unwrap(value)
 
-  final case class GazDescription(text: GazDescription.Text, lang: GazDescription.Lang = GazDescription.Lang.lifted(""))
+  final case class GazDescription(text: GazDescription.Text, lang: Option[GazDescription.Lang] = None)
   object GazDescription:
     type Text = Text.T
     object Text extends Newtype[String, Pure]:
@@ -458,7 +459,8 @@ object Gazetteer:
       private[gazetteer] def rawOf(value: Text.T): String = unwrap(value)
     type Lang = Lang.T
     object Lang extends Newtype[String, Pure]:
-      private[gazetteer] def lifted(raw: String): Lang = carry(raw)
+      private[gazetteer] def written(raw: String): Option[Lang] =
+        Some(raw.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(text => carry(text))
       private[gazetteer] def rawOf(value: Lang.T): String = unwrap(value)
 
   final case class LpfDataset(
@@ -567,14 +569,22 @@ object Gazetteer:
         case "tgn"             => LinkScheme.Tgn
         case "whg"             => LinkScheme.Whg
       val candidates: List[(LinkScheme, String)] =
-        Prefixed.findFirstMatchIn(s).map(m => (schemeOf(m.group(1).nn), m.group(2).nn)).toList ++
+        Prefixed
+          .findFirstMatchIn(s)
+          .flatMap(m =>
+            for
+              prefix <- Option(m.group(1))
+              id <- Option(m.group(2))
+            yield (schemeOf(prefix), id)
+          )
+          .toList ++
           List(
             (WikidataUri, LinkScheme.Wikidata),
             (GeonamesUri, LinkScheme.Geonames),
             (PleiadesUri, LinkScheme.Pleiades),
             (TgnUri, LinkScheme.Tgn),
             (WhgUri, LinkScheme.Whg)
-          ).collect { case (r, scheme) => r.findFirstMatchIn(s).map(m => (scheme, m.group(1).nn)) }.flatten
+          ).flatMap((r, scheme) => r.findFirstMatchIn(s).flatMap(m => Option(m.group(1))).map(id => (scheme, id)))
       candidates.collectFirst { case (scheme, id) => make(scheme, id) }.flatten
 
   final case class LoadCounts(
