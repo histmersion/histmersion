@@ -4,6 +4,7 @@ package util.log
 import domain.kernel.database.Transactor
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
+import util.log.Event.Page
 import util.nonempty.NonEmptyVector
 
 import java.time.Clock

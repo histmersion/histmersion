@@ -1,6 +1,7 @@
 package com.histmersion.util.log
 
 import com.histmersion.domain.kernel.entity.Id
+import com.histmersion.util.log.Event.Page
 import java.time.Instant
 import java.util.UUID
 import munit.FunSuite

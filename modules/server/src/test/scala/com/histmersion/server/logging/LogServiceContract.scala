@@ -1,7 +1,8 @@
 package com.histmersion.server.logging
 
 import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.util.log.{Event, JournalFiles, LogProblem, LogService, Page, Query, Retention, Trace}
+import com.histmersion.util.log.{Event, JournalFiles, LogProblem, LogService, Query, Retention, Trace}
+import com.histmersion.util.log.Event.Page
 import com.histmersion.util.storage.{Files, Location}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.SplittableRandom

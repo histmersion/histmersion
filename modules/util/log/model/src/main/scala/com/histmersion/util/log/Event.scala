@@ -27,6 +27,13 @@ final case class Event(
   def keeping: Event.Keeping = what.keeping
 
 object Event:
+  final case class Page(events: Vector[Event], next: Option[Query.Cursor], origin: Page.Origin) derives CanEqual:
+    def oldestFirst: Page = Page(events = events.reverse, next = next, origin = origin)
+
+  object Page:
+    enum Origin derives CanEqual:
+      case Database, File
+
   trait Repository:
     def page(query: Query)(using ReadTx): Either[Problems, Vector[Event]]
     def first(subject: Subject)(using ReadTx): Either[Problems, Option[Event]]

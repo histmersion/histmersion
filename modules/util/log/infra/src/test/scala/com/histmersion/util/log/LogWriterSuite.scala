@@ -2,6 +2,7 @@ package com.histmersion.util.log
 
 import com.histmersion.domain.kernel.entity.IdSource
 import com.histmersion.domain.kernel.problem.Problems
+import com.histmersion.util.log.Event.Page
 import com.histmersion.util.storage.{Files, Location, Root}
 import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
