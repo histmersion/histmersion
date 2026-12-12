@@ -321,6 +321,7 @@ object Article:
       private[articles] def named(kind: Kind): Word = carry(kind.toString.toLowerCase(Locale.ROOT))
       private[articles] def written(word: Word): Option[Word] =
         Option(unwrap(word).trim.toLowerCase(Locale.ROOT)).filter(shaped.matches).map(carry)
+      private[articles] def stated(word: Word): Option[Word] = Option(unwrap(word).trim).filter(_.nonEmpty).map(carry)
       private[articles] def asked(word: Word): Option[Word] =
         Option(unwrap(word).trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(carry)
       private def shaped: Regex = "[a-z][a-z0-9_-]*".r
