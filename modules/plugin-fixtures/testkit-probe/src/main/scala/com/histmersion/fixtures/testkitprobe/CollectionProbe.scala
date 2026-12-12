@@ -62,8 +62,8 @@ final class CollectionProbe(writable: Boolean) extends SourceCollection:
       Vector(
         SourceCollection.Change(
           SourceCollection.Name("title"),
-          SourceCollection.Value.of(current.metadata.title.fold("")(_.plain)),
-          SourceCollection.Value.of(metadata.title.fold("")(_.plain))
+          before = SourceCollection.Value.of(current.metadata.title.fold("")(_.plain)),
+          after = SourceCollection.Value.of(metadata.title.fold("")(_.plain))
         )
       )
     }

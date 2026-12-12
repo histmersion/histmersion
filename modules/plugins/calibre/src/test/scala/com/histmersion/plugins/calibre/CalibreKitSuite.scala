@@ -325,8 +325,8 @@ final class CalibreKitSuite extends FunSuite:
       assertEquals(
         PluginHarness.run(Plugin.Info.Id("calibre"), block, HttpMode.offline, site) { harness =>
           harness.status match
-            case PluginSet.Status.Failed(_) => ()
-            case status                     => fail(status.toString)
+            case PluginSet.Status.Failed(_)                                         => ()
+            case status @ (PluginSet.Status.Registered | PluginSet.Status.Disabled) => fail(status.toString)
         },
         Right(())
       )

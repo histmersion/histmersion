@@ -98,7 +98,7 @@ object Calibre:
       id <- number(SourceCollection.Id.of(rawId.toString))
     yield
       def text(name: String): Option[String] = fields(name).flatMap(_.asString).map(_.trim).filter(_.nonEmpty)
-      val files = strings(fields, "formats", encoding, "\\|").map(Book.Path.of)
+      val files = strings(fields, name = "formats", encoding, separator = "\\|").map(Book.Path.of)
       val cover = text("cover").map(Book.Path.of)
       val identifiers = encoding match
         case Encoding.Machine =>
@@ -128,7 +128,7 @@ object Calibre:
             published = text("pubdate").map(SourceCollection.Value.of),
             publisher = text("publisher").map(SourceCollection.Value.of),
             description = text("comments").map(SourceCollection.Description.of),
-            tags = strings(fields, "tags", encoding, ",").map(SourceCollection.Value.of),
+            tags = strings(fields, name = "tags", encoding, separator = ",").map(SourceCollection.Value.of),
             identifiers = identifiers
           ),
           files.map(extension).distinct,
@@ -239,7 +239,7 @@ object Calibre:
         _ <- CalibreMetadata.valid(metadata)
         _ <- writeReady
         current <- existing(number)
-        changes = CalibreMetadata.changes(current.item.metadata, metadata)
+        changes = CalibreMetadata.changes(current = current.item.metadata, proposed = metadata)
         _ <- written(number, changes.map(change => SourceCollection.Field(change.name, change.after)))
       yield changes
 
@@ -372,7 +372,10 @@ object Calibre:
                 Collection(
                   directory,
                   writable.exists(_.plain),
-                  Limits(SourceCollection.Limit.of(all.plain.toInt), SourceCollection.Limit.of(search.plain.toInt)),
+                  Limits(
+                    all = SourceCollection.Limit.of(all.plain.toInt),
+                    search = SourceCollection.Limit.of(search.plain.toInt)
+                  ),
                   context.files,
                   context.processes
                 )
