@@ -1,16 +1,20 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.plugins.PluginHostConfig
-import com.histmersion.config.settings.Layers
-import com.histmersion.plugin.api.{Plugin, Registry, SourceFetcher}
-import com.histmersion.util.http.{Http, Response, Status, Url}
-import com.histmersion.util.plugins.{CopyLimit, FetchOrder, FetchOutcome, PluginSet, ProviderCalled}
-import com.histmersion.util.plugins.guard.{Guarded, HostDownload}
-import com.histmersion.util.runtime.{Graph, Live, Plan}
-import com.histmersion.util.storage.Content
+import config.plugins.PluginHostConfig
+import config.settings.Layers
+import plugin.api.{Plugin, Registry, SourceFetcher}
+import util.http.{Http, Response, Status, Url}
+import util.plugins.{CopyLimit, FetchOrder, FetchOutcome, PluginSet, ProviderCalled}
+import util.plugins.guard.{Guarded, HostDownload}
+import util.runtime.{Graph, Live, Plan}
+import util.storage.Content
+
+import munit.FunSuite
+
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
+
 import scala.io.Source
 
 final class FirstPartyPluginsSuite extends FunSuite:
@@ -49,10 +53,21 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("oa-unpaywall"),
         Plugin.Info.Id("oa-core"),
         Plugin.Info.Id("oa-landing"),
-        Plugin.Info.Id("calibre")
+        Plugin.Info.Id("calibre"),
+        Plugin.Info.Id("gazetteer-awmc"),
+        Plugin.Info.Id("gazetteer-chronontology"),
+        Plugin.Info.Id("gazetteer-cliopatria"),
+        Plugin.Info.Id("events-gvp"),
+        Plugin.Info.Id("events-noaa"),
+        Plugin.Info.Id("events-wikidata")
       )
     )
-    assertEquals(set.plugins.size, 8)
+    assertEquals(set.plugins.size, 14)
+    assertEquals(
+      set.gazetteers.map(_.id).toSet,
+      Set(Registry.Id("awmc"), Registry.Id("chronontology"), Registry.Id("cliopatria"))
+    )
+    assertEquals(set.catalogues.map(_.id).toSet, Set(Registry.Id("gvp"), Registry.Id("noaa"), Registry.Id("wikidata")))
     assertEquals(set.collections, Vector.empty)
     assertEquals(
       set.fetchers.map(_.id).toSet,
@@ -100,6 +115,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
         assertEquals(before, Vector.empty)
       case FetchOutcome.Missing(answers) => fail(answers.toString)
     assertEquals(requests.get(), Vector(url))
+
     val disabled = initial
       .withUserText("histmersion.plugins.arxiv.enabled = false")
       .fold(problem => fail(problem.toString), identity)
@@ -111,3 +127,24 @@ final class FirstPartyPluginsSuite extends FunSuite:
     assert(!composition.plugins.current.fetchers.exists(_.id == Registry.Id("arxiv")))
     assertEquals(generation.status(Plugin.Info.Id("arxiv")), Some(PluginSet.Status.Registered))
     assertEquals(requests.get(), Vector(url))
+
+  test("changing one catalogue's host settings rebuilds only its contribution and retains the old generation"):
+    given Http = TestComposition.offline
+    val initial = layers
+    val (graph, live) = plugins(initial)
+    val before = live.current
+    val revised = initial
+      .withUserText("histmersion.events.gvp.window-years = 250")
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      graph.reload(revised, Set(Plan.Key("histmersion.events.gvp.window-years")), Duration.ZERO).map(_.rebuilt),
+      Right(Vector(PluginBoot.name))
+    )
+    val after = live.current
+    before.catalogues.foreach { earlier =>
+      val current = after.catalogues.find(_.id == earlier.id).get
+      assertEquals(current.eq(earlier), earlier.id != Registry.Id("gvp"))
+    }
+    before.gazetteers.foreach(earlier => assert(after.gazetteers.find(_.id == earlier.id).get.eq(earlier)))
+    assertEquals(before.catalogues.size, 3)
+    assertEquals(after.catalogues.size, 3)

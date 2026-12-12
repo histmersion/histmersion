@@ -1,15 +1,49 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
+import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
+
 import scala.caps.SharedCapability
 
 object Gazetteer:
+  trait Contributions extends SharedCapability:
+    def sources: Either[Problems, Vector[Contributions.Source]]
+    def fetch(source: SourceKey, apply: GazetteerService.LoadApply)(using
+        Creator,
+        Granted.CatalogueWrite
+    ): Either[Problems, ImportResult]
+
+  object Contributions:
+    final case class Source(
+        key: SourceKey,
+        title: SourceInfo.Title,
+        licence: SourceInfo.Licence,
+        citation: SourceInfo.Citation
+    )
+
+    def empty: Contributions = new Contributions:
+      def sources: Either[Problems, Vector[Source]] = Right(Vector.empty)
+      def fetch(source: SourceKey, apply: GazetteerService.LoadApply)(using
+          Creator,
+          Granted.CatalogueWrite
+      ): Either[Problems, ImportResult] =
+        Left(
+          NonEmptyVector.one(
+            GazetteerService.Problem.UnknownSource(GazetteerService.Problem.Text.lift.carried(source), Vector.empty)
+          )
+        )
+
   type YearLong = YearLong.T
   object YearLong extends Newtype[Long, Pure]:
     private[gazetteer] def rawOf(year: Year): Long = Place.Geo.RawYear.rawOf(Place.Geo.RawYear.lift.carried(year))
@@ -17,6 +51,7 @@ object Gazetteer:
 
   type Count = Count.T
   object Count extends Newtype[Long, Pure]:
+    def sizeOf[A](values: Iterable[A]): Count = carry(values.size.toLong)
     private[gazetteer] def lifted(raw: Long): Count = carry(raw)
     private[gazetteer] def rawOf(value: Count.T): Long = unwrap(value)
 
@@ -378,6 +413,18 @@ object Gazetteer:
   )
 
   object GazRecord:
+    def placeRelations(records: Vector[GazRecord]): Vector[Place.Relation] =
+      records.flatMap(record =>
+        record.relations.map(relation =>
+          Place.Relation(
+            childId = record.placeId,
+            parentId = relation.parent,
+            kind = Place.Relation.Kind.lifted("part_of"),
+            period = record.span
+          )
+        )
+      )
+
     final case class Relation(parent: Place.Id) derives CanEqual
 
     type Ref = Ref.T
@@ -662,6 +709,22 @@ object Gazetteer:
       failed: Vector[Message],
       job: Option[JobRef] = None
   )
+
+  object ImportResult:
+    def relations(wanted: Vector[Place.Relation], existing: Set[Place.Id]): ImportResult =
+      val (kept, dangling) = wanted.partition(relation => existing.contains(relation.parentId))
+      ImportResult(
+        places = Count(0L),
+        names = Count(0L),
+        relations = Count.sizeOf(kept),
+        failed = dangling
+          .map(relation =>
+            Message.lifted(
+              s"${Place.Id.rawOf(relation.childId)}: no such parent '${Place.Id.rawOf(relation.parentId)}'"
+            )
+          )
+          .distinct
+      )
 
   final case class RebuildResult(
       links: Count,

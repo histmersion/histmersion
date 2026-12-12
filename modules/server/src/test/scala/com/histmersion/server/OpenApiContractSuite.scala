@@ -82,6 +82,7 @@ object OpenApiContractSuite:
       "/api/periods/seed",
       "/api/periods/import",
       "/api/periods/fetch",
+      "/api/events/catalogues",
       "/api/places",
       "/api/places/geo",
       "/api/places/names",
@@ -115,6 +116,7 @@ object OpenApiContractSuite:
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
       formatting ++ query ++ periods ++ places ++ placeWrites ++
       Vector(
+        "/api/events/catalogues: only next serves it",
         "/api/article-slugs: only next serves it",
         "/api/sources/{citekey}/articles: only next serves it",
         "/api/resolve/{id}: only next serves it",

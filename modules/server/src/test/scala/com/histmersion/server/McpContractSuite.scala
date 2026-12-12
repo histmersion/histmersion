@@ -129,6 +129,8 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "event_catalogues: only next offers it" ->
+      "the read-only event catalogue listing projects the same operation as REST and the CLI (S7, G72)",
     "search: argument query only on master" -> "the REST query parameter's name, q, is the argument's",
     "search: argument q only on next" -> "the REST query parameter's name, q, is the argument's",
     "search: argument tags only on master" -> "the REST query parameter's name, tag (repeated), is the argument's",

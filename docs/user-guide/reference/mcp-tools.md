@@ -1,5 +1,9 @@
 # MCP tools
 
+`event_catalogues` lists the registered event catalogues with their titles, licences, citations and home pages.
+It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
+`histmersion events catalogues`.
+
 On `next`, `put_source` and `patch_source` accept the optional Boolean `strict`
 (default `false`). With `strict: true`, errors in supplied summary and notes refuse
 the whole write; warnings are accepted and the stored scan is excluded. Successful

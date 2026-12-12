@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.basemap.BasemapOperations
+import api.catalogue.events.EventCataloguesOperations
 import api.catalogue.gazetteer.GazetteerOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
@@ -193,6 +194,8 @@ final class Composition(
     val reloading: Reloading^,
     val restarter: Restarter,
     val plugins: Live[PluginSet],
+    val pluginHttp: Http^,
+    val pluginGuard: Guarded,
     val upstreamQuotas: UpstreamQuotaService,
     val upstreamBudgets: UpstreamBudget.Lender,
     val worklist: WorklistService,
@@ -301,6 +304,7 @@ final class Composition(
       registry.commands[PeriodsOperations](PeriodsOperations) ++
       registry.commands[PlacesOperations](PlacesOperations) ++
       registry.commands[GazetteerOperations](GazetteerOperations) ++
+      registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
@@ -318,6 +322,7 @@ final class Composition(
       PeriodsOperations.requirements ++
       PlacesOperations.requirements ++
       GazetteerOperations.requirements ++
+      EventCataloguesOperations.requirements ++
       JobsOperations.requirements ++
       CreditOperations.requirements ++
       StorageOperations.requirements ++
@@ -400,10 +405,14 @@ final class Composition(
     periodSources = periodsSources,
     bounds = periodsBounds,
     clock = clock,
-    settings = gazetteerSettings
+    settings = gazetteerSettings,
+    contributions = registeredGazetteers
   )
+  lazy val registeredGazetteers: RegisteredGazetteers =
+    RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
+  lazy val eventCatalogues: CatalogueProviderHandlers = CatalogueProviderHandlers(plugins, pluginGuard, authorizer)
   lazy val gazetteerControllers: GazetteerControllers =
-    new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits)
+    new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
   lazy val gazetteerHandlers: GazetteerHandlers =
     new GazetteerHandlers(gazetteerControllers, authorizer)
   lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
@@ -471,6 +480,7 @@ final class Composition(
       registry.documented[PeriodsOperations](PeriodsOperations) ++
       registry.documented[PlacesOperations](PlacesOperations) ++
       registry.documented[GazetteerOperations](GazetteerOperations) ++
+      registry.documented[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
@@ -491,6 +501,7 @@ final class Composition(
       registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
       registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
       registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
+      registry.rest[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
       registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
@@ -516,6 +527,8 @@ final class Composition(
       registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
       registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
       registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
+      registry
+        .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++

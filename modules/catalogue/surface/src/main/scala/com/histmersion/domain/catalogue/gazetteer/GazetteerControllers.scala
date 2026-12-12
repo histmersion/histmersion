@@ -26,28 +26,35 @@ final class GazetteerControllers(
     files: Gazetteer.Files^,
     jobs: JobService,
     runner: CatalogueJobs^,
-    limits: GazetteerControllers.Limits
+    limits: GazetteerControllers.Limits,
+    contributions: Gazetteer.Contributions^ = Gazetteer.Contributions.empty
 ) extends SharedCapability:
   import GazetteerControllers.*
 
   def sources()(using granted: Granted.CatalogueRead): Either[Problems, Vector[WireGazetteer.SourceInfo]] =
-    gazetteer.sources(files).map(_.map(wireSource))
+    for
+      stored <- gazetteer.sources(files)
+      registered <- contributions.sources
+    yield stored.map(wireSource) ++ registered.map(wireContribution)
 
   def init(fetch: Option[WireGazetteer.Fetch])(using granted: Granted.CatalogueWrite): Either[Problems, JobInfo] =
-    val wanted =
-      if fetch.exists(value => value.shown == "true") then
-        Gazetteer.Kind.all.map(kind => InitPlan.Fetch.lift.carried(Gazetteer.Kind.wireOf(kind)))
-      else Vector.empty
-    start(
-      kind = JobInfo.Kind.Init,
-      plan = InitPlan(
-        gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = true)),
-        periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = true)),
-        fetch = wanted,
-        check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
-      ),
-      about = None
-    )(using creator(granted.principal))
+    contributions.sources.flatMap { registered =>
+      val wanted =
+        if fetch.exists(value => value.shown == "true") then
+          Gazetteer.Kind.all.map(kind => InitPlan.Fetch.lift.carried(Gazetteer.Kind.wireOf(kind))) ++
+            registered.map(source => InitPlan.Fetch.lift.carried(source.key))
+        else Vector.empty
+      start(
+        kind = JobInfo.Kind.Init,
+        plan = InitPlan(
+          gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = true)),
+          periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = true)),
+          fetch = wanted,
+          check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
+        ),
+        about = None
+      )(using creator(granted.principal))
+    }
 
   def load(source: WireGazetteer.Source, apply: Option[WireGazetteer.Apply])(using
       granted: Granted.CatalogueWrite
@@ -68,18 +75,21 @@ final class GazetteerControllers(
     }
 
   def fetch(source: WireGazetteer.Source)(using granted: Granted.CatalogueWrite): Either[Problems, JobInfo] =
-    kindOf(source).flatMap { kind =>
-      val name = Gazetteer.Kind.Wire.rawOf(Gazetteer.Kind.wireOf(kind))
-      start(
-        kind = JobInfo.Kind.PlacesFetch,
-        plan = InitPlan(
-          gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
-          periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
-          fetch = Vector(InitPlan.Fetch.lift.carried(Gazetteer.Kind.Wire.lifted(name))),
-          check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
-        ),
-        about = Some(s"fetch $name")
-      )(using creator(granted.principal))
+    contributions.sources.flatMap { registered =>
+      val selected = if registered.exists(_.key.shown == source.shown) then Right(source.shown)
+      else kindOf(source).map(kind => Gazetteer.Kind.Wire.rawOf(Gazetteer.Kind.wireOf(kind)))
+      selected.flatMap { name =>
+        start(
+          kind = JobInfo.Kind.PlacesFetch,
+          plan = InitPlan(
+            gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
+            periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
+            fetch = Vector(InitPlan.Fetch.lift.carried(Gazetteer.Kind.Wire.lifted(name))),
+            check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
+          ),
+          about = Some(s"fetch $name")
+        )(using creator(granted.principal))
+      }
     }
 
   private def kindOf(source: WireGazetteer.Source): Either[Problems, Gazetteer.Kind] =
@@ -191,6 +201,25 @@ final class GazetteerControllers(
   private def detailCodec: KindlingsJsonValueCodec[JobDetail] = summon[KindlingsJsonValueCodec[JobDetail]]
 
 object GazetteerControllers:
+  private def wireContribution(source: Gazetteer.Contributions.Source): WireGazetteer.SourceInfo =
+    WireGazetteer.SourceInfo(
+      key = WireGazetteer.Key.lift.carried(source.key),
+      kind = WireGazetteer.Kind("plugin"),
+      title = WireGazetteer.Title.lift.carried(source.title),
+      file = None,
+      present = WireGazetteer.Present(literal = true),
+      pinnedVersion = None,
+      importedVersion = None,
+      importedAt = None,
+      places = None,
+      names = None,
+      links = None,
+      licence = Some(WireGazetteer.Licence.lift.carried(source.licence)),
+      citation = Some(WireGazetteer.Citation.lift.carried(source.citation)),
+      periodStart = None,
+      periodEnd = None
+    )
+
   final case class Limits(importBatch: GazetteerService.BatchSize, toleranceKm: GazetteerService.ToleranceKm)
 
   private def creator(principal: Principal): Creator = principal match

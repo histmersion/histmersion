@@ -46,7 +46,8 @@ final class CatalogueJobs(
     periodSources: PeriodsSources,
     bounds: PeriodoDataset.Bounds,
     clock: Clock,
-    settings: CatalogueJobs.Settings
+    settings: CatalogueJobs.Settings,
+    contributions: Gazetteer.Contributions^ = Gazetteer.Contributions.empty
 ) extends SharedCapability:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
 
@@ -283,6 +284,22 @@ final class CatalogueJobs(
     s"$count $noun${if count == 1 then "" else "s"}"
 
   private def loadSource(name: String, dry: Boolean)(using
+      Granted.CatalogueWrite
+  )(using Creator): Either[Problems, String] =
+    contributions.sources.flatMap { registered =>
+      if registered.exists(_.key.shown == name) then
+        contributions
+          .fetch(
+            Gazetteer.SourceInfo.Key.lift.carried(RawText.lifted(name)),
+            if dry then GazetteerService.LoadApply.DryRun else GazetteerService.LoadApply.Apply
+          )
+          .map(result =>
+            s"${result.places.shown} places, ${result.names.shown} names, ${result.relations.shown} relations"
+          )
+      else loadStoredSource(name, dry = dry)
+    }
+
+  private def loadStoredSource(name: String, dry: Boolean)(using
       Granted.CatalogueWrite
   )(using Creator): Either[Problems, String] =
     Gazetteer.Kind.parse(Gazetteer.Kind.Wire.lifted(name)) match

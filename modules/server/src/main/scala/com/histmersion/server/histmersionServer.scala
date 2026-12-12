@@ -92,6 +92,8 @@ import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, Post
 import util.jobs.{JobService, PostgresJobRepository}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
+import util.plugins.ProviderCalled
+import util.plugins.guard.Guarded
 import util.process.Processes
 import util.runtime.{Graph, Live, Scope, Serial}
 import util.settings.{Page, Reload, Setting}
@@ -685,6 +687,8 @@ import scala.jdk.CollectionConverters.*
                               reloading = Reloading(graph, settings, reload.drain),
                               restarter = stop,
                               plugins = plugins,
+                              pluginHttp = summon[Http],
+                              pluginGuard = Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
                               upstreamQuotas = quotas,
                               upstreamBudgets = budgets,
                               worklist = worklist,

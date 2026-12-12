@@ -1,16 +1,18 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
+
+import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
@@ -628,6 +630,12 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
             FROM jsonb_to_recordset(${jsonText(doc)}::jsonb)
               AS d(child text, parent text, kind text, lo bigint, hi bigint)
             ON CONFLICT (child_id, parent_id, kind) DO UPDATE SET period = EXCLUDED.period""".update.written
+      Right(())
+
+  override def deleteRelations(ids: Vector[Place.Id])(using WriteTx): Either[Problems, Unit] =
+    if ids.isEmpty then Right(())
+    else
+      val _ = sql"DELETE FROM place_relations WHERE child_id = ANY($ids::text[])".update.written
       Right(())
 
   override def existingPlaceIds(ids: Vector[Place.Id])(using ReadTx): Either[Problems, Set[Place.Id]] =

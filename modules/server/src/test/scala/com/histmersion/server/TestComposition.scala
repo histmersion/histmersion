@@ -75,6 +75,8 @@ import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.PluginSet
+import util.plugins.ProviderCalled
+import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import util.storage.{Content, Files, Key, Location}
@@ -412,6 +414,8 @@ final case class TestComposition(
       restarter = Restarter.manual,
       converterSupervisor = supervisor,
       plugins = plugins,
+      pluginHttp = TestComposition.offline,
+      pluginGuard = Guarded(java.time.Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
       upstreamQuotas =
         UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
       upstreamBudgets = UpstreamBudget.Lender.withheld,

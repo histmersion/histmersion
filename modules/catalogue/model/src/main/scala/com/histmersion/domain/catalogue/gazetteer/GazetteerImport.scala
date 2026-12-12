@@ -1,18 +1,14 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.gazetteer.Gazetteer.{
-  ExternalId,
-  GazRecord,
-  LinkScheme,
-  LoadCounts,
-  Match,
-  SourceKey
-}
-import com.histmersion.domain.catalogue.places.{CatalogueState, Place}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.WriteTx
-import com.histmersion.domain.kernel.problem.Problems
+import domain.catalogue.gazetteer.Gazetteer.{ExternalId, GazRecord, LinkScheme, LoadCounts, Match, SourceKey}
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.creator.Creator
+import domain.kernel.database.WriteTx
+import domain.kernel.problem.Problems
+
 import hearth.kindlings.optics.syntax.*
+
 import java.util.concurrent.atomic.AtomicReference
 
 object GazetteerImport:
@@ -343,7 +339,38 @@ object GazetteerImport:
                     )
                   )
                 )
-            case Placement.Own(_) | Placement.Join(_) => ()
+            case Placement.Own(id) =>
+              val validity = Gazetteer.validity(source, r.span, site.openStartWindowYears)
+              next = next
+                .modify(_.places)
+                .using(places =>
+                  places.get(id).fold(places) { stored =>
+                    places.updated(
+                      id,
+                      stored
+                        .modify(_.label)
+                        .setTo(Place.Label.lifted(Gazetteer.GazRecord.Label.rawOf(r.label)))
+                        .modify(_.kind)
+                        .setTo(Place.Kind.lifted(Gazetteer.GazRecord.Kind.rawOf(r.kind)))
+                        .modify(_.geometry)
+                        .setTo(geometryOf(r))
+                        .modify(_.period)
+                        .setTo(Place.Period(start = validity.from, end = validity.to))
+                        .modify(_.source)
+                        .setTo(r.source.map(value => Place.Source.lifted(Gazetteer.GazRecord.Source.rawOf(value))))
+                        .modify(_.properties)
+                        .setTo(
+                          r.properties
+                            .map(value => Place.Properties.lifted(Gazetteer.GazRecord.Properties.rawOf(value)))
+                        )
+                        .modify(_.importVersion)
+                        .setTo(Some(Place.ImportVersion.lifted(LoadCounts.Version.rawOf(version))))
+                        .modify(_.startUnknown)
+                        .setTo(validity.startUnknown)
+                    )
+                  }
+                )
+            case Placement.Join(_) => ()
         }
         placements.foreach { (r, placement) =>
           val id = placement.placeId
@@ -352,8 +379,8 @@ object GazetteerImport:
             .modify(_.names)
             .using(ns =>
               ns.filterNot(n =>
-                n.placeId == id && Place.Name.ImportSource.rawOf(n.importSource) == key &&
-                  !nameRows.exists(m => m.name == n.name && m.lang == n.lang)
+                Place.Name.ImportSource.rawOf(n.importSource) == key &&
+                  Place.Name.ImportRef.rawOf(n.importRef) == Gazetteer.GazRecord.Ref.rawOf(r.ref)
               ) ++ nameRows
             )
           val linkRows = linkRowsOf(r, id)
@@ -366,7 +393,7 @@ object GazetteerImport:
             )
         }
         val refs = records.map(r => Gazetteer.GazRecord.Ref.rawOf(r.ref)).toSet
-        next.modify(_.seenRefs).using(_.updated(key, refs))
+        next.modify(_.seenRefs).using(seen => seen.updated(key, seen.getOrElse(key, Set.empty) ++ refs))
       }
     LoadCounts(
       source = source,

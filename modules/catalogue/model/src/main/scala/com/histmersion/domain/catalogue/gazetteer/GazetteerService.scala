@@ -1,15 +1,18 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.gazetteer.Gazetteer.{GazRecord, SourceInfo, SourceKey}
-import com.histmersion.domain.catalogue.places.{CatalogueState, Place}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
+import domain.catalogue.gazetteer.Gazetteer.{GazRecord, SourceInfo, SourceKey}
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.Year
+import kernel.Newtype
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.concurrent.atomic.AtomicReference
 
 trait GazetteerService:
@@ -45,6 +48,9 @@ trait GazetteerService:
   def rebuild(toleranceKm: GazetteerService.ToleranceKm)(using
       Granted.CatalogueWrite
   ): Either[Problems, Gazetteer.RebuildResult]
+  def importRelations(source: SourceKey, records: Vector[GazRecord], apply: GazetteerService.LoadApply)(using
+      Granted.CatalogueWrite
+  ): Either[Problems, Gazetteer.ImportResult]
   def buildHierarchy()(using Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult]
   def geocode(
       name: Geocode.Attempt.Name,
@@ -213,6 +219,7 @@ object GazetteerService:
     def deleteTextNamesAndRelations(ids: Vector[Place.Id])(using WriteTx): Either[Problems, Unit]
     def insertTextNames(names: Vector[(Place.Id, Gazetteer.GazName)])(using WriteTx): Either[Problems, Unit]
     def insertTextRelations(relations: Vector[Place.Relation])(using WriteTx): Either[Problems, Unit]
+    def deleteRelations(ids: Vector[Place.Id])(using WriteTx): Either[Problems, Unit]
     def existingPlaceIds(ids: Vector[Place.Id])(using ReadTx): Either[Problems, Set[Place.Id]]
     def rebuildFindings(toleranceKm: ToleranceKm)(using WriteTx): Either[Problems, Gazetteer.RebuildResult]
     def buildHierarchy(using WriteTx): Either[Problems, Gazetteer.HierarchyResult]
@@ -349,6 +356,27 @@ object GazetteerService:
     ): Either[Problems, Gazetteer.RebuildResult] =
       transactor.write(repository.rebuildFindings(toleranceKm))
 
+    def importRelations(source: SourceKey, records: Vector[GazRecord], apply: LoadApply)(using
+        Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.ImportResult] =
+      transactor.write {
+        for
+          stored <- repository.storedPlaces(records.map(_.placeId), source, records.map(_.ref))
+          owned = stored.filter(_.importSource.contains(source)).map(_.id).toSet
+          eligible =
+            if apply == LoadApply.DryRun then
+              records.filter(record => stored.find(_.id == record.placeId).forall(_.importSource.contains(source)))
+            else records.filter(record => owned.contains(record.placeId))
+          wanted = GazRecord.placeRelations(eligible)
+          existing <- repository.existingPlaceIds(wanted.map(_.parentId).distinct)
+          parents = if apply == LoadApply.DryRun then existing ++ records.map(_.placeId) else existing
+          _ <- if apply == LoadApply.DryRun then Right(()) else repository.deleteRelations(owned.toVector)
+          _ <-
+            if apply == LoadApply.DryRun then Right(())
+            else repository.insertTextRelations(wanted.filter(relation => parents.contains(relation.parentId)))
+        yield Gazetteer.ImportResult.relations(wanted, parents)
+      }
+
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
       transactor.write(repository.buildHierarchy)
 
@@ -446,6 +474,12 @@ object GazetteerService:
           )
           st.modify(_.names)
             .setTo(names)
+            .modify(_.relations)
+            .using(
+              _.filterNot(relation =>
+                removedPlaces.contains(relation.childId) || removedPlaces.contains(relation.parentId)
+              )
+            )
             .modify(_.links)
             .setTo(links)
             .modify(_.descriptions)
@@ -466,6 +500,41 @@ object GazetteerService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.RebuildResult] =
       Right(GazetteerImport.inMemoryRebuild(state.get()))
+
+    def importRelations(source: SourceKey, records: Vector[GazRecord], apply: LoadApply)(using
+        Granted.CatalogueWrite
+    ): Either[Problems, Gazetteer.ImportResult] =
+      val current = state.get()
+      val asked = records.map(_.placeId).toSet
+      val owned = current.places.values
+        .filter(place =>
+          asked.contains(place.id) && place.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source)
+        )
+        .map(_.id)
+        .toSet
+      val eligible = if apply == LoadApply.DryRun then
+        records.filter(record =>
+          current.places
+            .get(record.placeId)
+            .forall(_.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source))
+        )
+      else records.filter(record => owned.contains(record.placeId))
+      val wanted = GazRecord.placeRelations(eligible)
+      if apply == LoadApply.Apply then
+        val _ = state.updateAndGet((st: CatalogueState) =>
+          st.modify(_.relations)
+            .using(existing =>
+              (existing.filterNot(relation => owned.contains(relation.childId)) ++ wanted.filter(relation =>
+                st.places.contains(relation.parentId)
+              )).distinctBy(relation => (relation.childId, relation.parentId, relation.kind))
+            )
+        )
+      Right(
+        Gazetteer.ImportResult.relations(
+          wanted,
+          if apply == LoadApply.DryRun then current.places.keySet ++ records.map(_.placeId) else current.places.keySet
+        )
+      )
 
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
       Right(GazetteerImport.inMemoryHierarchy(state.get()))

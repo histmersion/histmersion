@@ -7,6 +7,13 @@ on your computer has everything a plugin compiles against, in a Maven repository
 
 ## Where the plugin API comes from
 
+The rewrite's SPI generation 13 includes event catalogue and gazetteer registries. A gazetteer declares
+`gazetteer-sources` and its HTTP hosts in its grants manifest; a catalogue declares `event-catalogues` and its
+hosts. The host checks both grants and every call. `Zip.first`, `Json` and `Text` process supplied values in memory,
+so a plugin can decode a downloaded archive without acquiring filesystem access. First-party main sources compile
+in safe mode with capture checking, separation checking and explicit nulls. Their tests use the real host and replay
+recordings without upstream network access.
+
 Histmersion is an application, not a library, so its plugin API is **not published to Maven
 Central**. Instead, every install carries a small **Maven repository** of its own, in `maven/`, and a
 plugin build reads from it as it reads from any other repository:

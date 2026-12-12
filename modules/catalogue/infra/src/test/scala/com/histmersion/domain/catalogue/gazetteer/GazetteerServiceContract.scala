@@ -1,17 +1,21 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.util.http.{Http, Response, Status, Url}
-import com.histmersion.util.plugins.Grants
-import com.histmersion.util.storage.{Content, Key, Location}
-import com.histmersion.util.storage.Files as StorageFiles
+import domain.catalogue.places.Place
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.time.Year
+import util.http.{Http, Response, Status, Url}
+import util.plugins.Grants
+import util.storage.Files as StorageFiles
+import util.storage.{Content, Key, Location}
+
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import munit.FunSuite
 
 abstract class GazetteerServiceContract extends FunSuite:
   protected def withService[A](use: (GazetteerService, Gazetteer.Files) => A): A
@@ -153,6 +157,103 @@ abstract class GazetteerServiceContract extends FunSuite:
       assertEquals(first.map(countOf), Right((1L, 1L, 1L, 1L)))
       val second = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply)
       assertEquals(second.map(counts => (countOf(counts), counts.unchanged)), Right(((1L, 0L, 0L, 0L), true)))
+    }
+
+  test("an owned place refreshes from a changed record, then becomes unchanged"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      val first = record(ref = "1001", id = "geonames_1001", label = "Zzalpha", kind = "site", geom = Some(pointGeom))
+      val changed = first.modify(_.label).setTo(Gazetteer.GazRecord.Label.lifted("Zz updated"))
+      assert(service.beginImport(geonames, GazetteerService.LoadApply.Apply).isRight)
+      assert(service.importBatch(geonames, version, Vector(first), GazetteerService.LoadApply.Apply).isRight)
+      assertEquals(
+        service
+          .importBatch(geonames, version, Vector(changed), GazetteerService.LoadApply.Apply)
+          .map(counts => Gazetteer.Count.rawOf(counts.placesChanged)),
+        Right(1L)
+      )
+      assert(
+        service.importBatch(geonames, version, Vector(changed), GazetteerService.LoadApply.Apply).toOption.get.unchanged
+      )
+    }
+
+  test("a sweep keeps every batch in one import, and the next import remains unchanged"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      val records = Vector(
+        record(
+          ref = "1001",
+          id = "geonames_1001",
+          label = "Zzalpha",
+          kind = "site",
+          geom = Some(pointGeom),
+          names = Vector("Zzalpha" -> "en")
+        ),
+        record(
+          ref = "1002",
+          id = "geonames_1002",
+          label = "Zzbeta",
+          kind = "site",
+          geom = Some(pointGeom),
+          names = Vector("Zzbeta" -> "en")
+        )
+      )
+      assert(service.beginImport(geonames, GazetteerService.LoadApply.Apply).isRight)
+      records.foreach { rec =>
+        assert(service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply).isRight)
+      }
+      val firstSweep = service.sweepImport(geonames, version, GazetteerService.LoadApply.Apply).toOption.get
+      assertEquals(Gazetteer.Count.rawOf(firstSweep.placesRemoved), 0L)
+      assertEquals(Gazetteer.Count.rawOf(firstSweep.namesRemoved), 0L)
+      assert(service.beginImport(geonames, GazetteerService.LoadApply.Apply).isRight)
+      records.foreach { rec =>
+        val again = service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply).toOption.get
+        assert(again.unchanged)
+      }
+      val repeatedSweep = service.sweepImport(geonames, version, GazetteerService.LoadApply.Apply).toOption.get
+      assertEquals(Gazetteer.Count.rawOf(repeatedSweep.placesRemoved), 0L)
+      assertEquals(Gazetteer.Count.rawOf(repeatedSweep.namesRemoved), 0L)
+    }
+
+  test("imported relations are restored after all batches, protect other sources and report dangling parents"):
+    withService { (service, _) =>
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = creator
+      val parent = record(ref = "parent", id = "geonames_parent", label = "Zz parent", kind = "region")
+      val child = record(ref = "child", id = "geonames_child", label = "Zz child", kind = "site")
+        .modify(_.relations)
+        .setTo(Vector(Gazetteer.GazRecord.Relation(parent.placeId)))
+      val records = Vector(parent, child)
+      assertEquals(
+        service
+          .importRelations(geonames, records, GazetteerService.LoadApply.DryRun)
+          .map(result => Gazetteer.Count.rawOf(result.relations)),
+        Right(1L)
+      )
+      assert(service.beginImport(geonames, GazetteerService.LoadApply.Apply).isRight)
+      records.foreach { rec =>
+        assert(service.importBatch(geonames, version, Vector(rec), GazetteerService.LoadApply.Apply).isRight)
+      }
+      assertEquals(
+        service
+          .importRelations(geonames, records, GazetteerService.LoadApply.Apply)
+          .map(result => Gazetteer.Count.rawOf(result.relations)),
+        Right(1L)
+      )
+      val foreign = Gazetteer.SourceInfo.Key.lifted("another-source")
+      assertEquals(
+        service
+          .importRelations(foreign, records, GazetteerService.LoadApply.Apply)
+          .map(result => Gazetteer.Count.rawOf(result.relations)),
+        Right(0L)
+      )
+      val dangling =
+        child.modify(_.relations).setTo(Vector(Gazetteer.GazRecord.Relation(Place.Id.lifted("missing-parent"))))
+      val refused = service.importRelations(geonames, Vector(dangling), GazetteerService.LoadApply.Apply).toOption.get
+      assertEquals(Gazetteer.Count.rawOf(refused.relations), 0L)
+      assert(refused.failed.nonEmpty)
     }
 
   test("a dry-run batch reports the changes but persists nothing"):
