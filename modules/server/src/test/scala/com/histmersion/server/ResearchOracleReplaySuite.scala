@@ -9,13 +9,21 @@ import com.histmersion.domain.library.search.{PostgresSearchRepository, SearchSe
 import com.histmersion.domain.library.findings.{FindingService, PostgresFindingRepository}
 import com.histmersion.domain.library.sources.{PostgresSourceRepository, Source, SourceService}
 import com.histmersion.domain.library.formatting.MarkdownParser
+import com.histmersion.domain.kernel.creator.Creator
+import com.histmersion.domain.kernel.grant.Granted
+import com.histmersion.domain.kernel.principal.Principal
 import com.histmersion.domain.research.articles.{
+  Article,
+  ArticlesControllers,
   ArticleService,
   CritiqueControllers,
   CritiqueService,
   FormattingControllers,
   FormattingService,
-  PostgresArticleRepository
+  PostgresArticleRepository,
+  PutControllers,
+  Slug,
+  WritingService
 }
 import com.histmersion.server.views.{ArticleFormatWording, ArticleMentioning, ArticleTitles}
 import com.histmersion.util.database.{Database, Instance, TestDatabase}
@@ -76,6 +84,21 @@ final class ResearchOracleReplaySuite extends FunSuite:
         articles,
         FormattingService(FormattingService.Site(articles, sources, MarkdownParser.tables, TestComposition.clock)),
         ArticleFormatWording()
+      )
+    def writing: WritingService =
+      WritingService(
+        WritingService.Site(
+          articles = articles,
+          sources = sources,
+          citations = citations,
+          formatting = FormattingService(
+            FormattingService.Site(articles, sources, MarkdownParser.tables, TestComposition.clock)
+          ),
+          reasons = Article.Rationale.Chars(500),
+          ids = Ids(TestComposition.clock, Random(59)),
+          origin = TestComposition.origin,
+          clock = TestComposition.clock
+        )
       )
 
   private def reads(database: Database): Reads =
@@ -181,6 +204,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         basicRequest.put(target).header("Content-Type", "application/json").body(body).send(client)
       case "PATCH" if path.startsWith("/api/articles/") =>
         basicRequest.patch(target).header("Content-Type", "application/json").body(body).send(client)
+      case "DELETE" if path.startsWith("/api/articles/") => basicRequest.delete(target).send(client)
       case other => fail(s"R0 never replays a fixture-producing write: $other $path")
     (response.code.code, response.body.fold(identity, identity), response.header("Location").getOrElse("-"))
 
@@ -706,6 +730,127 @@ final class ResearchOracleReplaySuite extends FunSuite:
         assertEquals(researchRows(connection), before, heading)
         if heading == "== GET versions of harbour" then
           assertEquals(readFromString(body)(using JsonCodec.jsonValueCodec).asArray.map(_.size), Some(15))
+      }
+    }
+
+  private def boundEach(connection: Connection, query: String, slugs: Vector[String]): Vector[String] =
+    val statement = connection.prepareStatement(query)
+    try
+      slugs.zipWithIndex.foreach((slug, index) => statement.setString(index + 1, slug))
+      val result = statement.executeQuery()
+      Iterator.continually(result.next()).takeWhile(identity).map(_ => result.getString(1)).toVector
+    finally statement.close()
+
+  private def identityRows(connection: Connection): Vector[Vector[String]] =
+    Vector(
+      "SELECT ROW(uid, kind, origin)::text FROM public.tombstones ORDER BY uid",
+      "SELECT ROW(alias, source_uid, origin)::text FROM public.alias_tombstones ORDER BY alias COLLATE \"C\"",
+      "SELECT ROW(alias_uid, uid, kind, merge_id)::text FROM public.uid_aliases ORDER BY alias_uid",
+      "SELECT ROW(slug, ledger)::text FROM public.review_ledgers ORDER BY slug COLLATE \"C\""
+    ).map(lines(connection, _))
+
+  private def renamedRows(connection: Connection, rewritten: Vector[String]): Vector[Vector[String]] =
+    Vector(
+      boundEach(
+        connection,
+        query =
+          """SELECT ROW(slug, uid, title, kind, body, summary, tags, regions, period, coverage_filter, coverage_reasons,
+                      creator, origin, created_at, CASE WHEN slug IN (?, ?) THEN NULL ELSE updated_at END)::text
+           FROM public.articles ORDER BY slug COLLATE "C"""",
+        slugs = rewritten
+      ),
+      lines(
+        connection,
+        """SELECT ROW(slug, body, summary, updated_at)::text FROM public.article_versions
+           ORDER BY slug COLLATE "C", updated_at, id"""
+      )
+    ) ++ researchRows(connection).drop(2) ++ identityRows(connection)
+
+  private def deletedRows(connection: Connection): Vector[Vector[String]] =
+    researchRows(connection) ++ identityRows(connection)
+
+  private def problemCases(body: String): Vector[String] =
+    field(readFromString(body)(using JsonCodec.jsonValueCodec), "problems").asArray.toVector.flatten
+      .map(found => field(found, "case").asString.getOrElse(fail("case")))
+
+  test("R9a/R9b: next's own rename and delete, on master's state before each, answer master's and leave its rows"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    def step(heading: String): (ResearchOracle.Entry, ResearchOracle.Capture, ResearchOracle.Capture) =
+      val found = entry(file = "articles", heading = heading)
+      val index =
+        captures.indexWhere(capture => capture.database == "art" && capture.step == heading.stripPrefix("== "))
+      assert(index >= 0, s"no capture for $heading")
+      val after = captures.drop(index + 1).find(_.database == "art").getOrElse(fail(s"no state after $heading"))
+      (found, captures(index), after)
+    val rewritten = Vector("zr_harbour", "zr_index")
+    withServer("renames") { (connection, port, client) =>
+      val (rename, renaming, renamed) = step("== rename walls")
+      restore(connection, renaming, selected)
+      val creators = lines(connection, "SELECT creator::text FROM public.article_versions ORDER BY id")
+      val (status, body, _) = request(client, port, renaming.method, renaming.path, renaming.body)
+      assertNoDiff(names.of(status, body), rename.block.body)
+      val mine = renamedRows(connection, rewritten)
+      assertEquals(mine.take(4).map(_.size), Vector(8, 21, 13, 1))
+      val written = lines(connection, "SELECT creator::text FROM public.article_versions ORDER BY id")
+      assertEquals(written.take(creators.size), creators)
+      assertEquals(written.drop(creators.size).map(_.contains("\"manual\"")), Vector(true, true))
+      restore(connection, renamed, selected)
+      assertEquals(mine, renamedRows(connection, rewritten))
+      Vector(
+        "== rename refused: taken" -> "Taken",
+        "== rename refused: invalid" -> "Malformed",
+        "== rename refused: unknown" -> "Missing"
+      ).foreach { (heading, problem) =>
+        val (refusal, before, _) = step(heading)
+        restore(connection, before, selected)
+        val unchanged = renamedRows(connection, rewritten)
+        val (refusedStatus, refusedBody, _) = request(client, port, before.method, before.path, before.body)
+        assertEquals(refusedStatus.toString, refusal.block.body.take(3), heading)
+        assertEquals(problemCases(refusedBody), Vector(problem), heading)
+        assertEquals(renamedRows(connection, rewritten), unchanged, heading)
+      }
+      val (delete, deleting, deleted) = step("== delete the citing article")
+      restore(connection, deleting, selected)
+      val (deleteStatus, deleteBody, _) = request(client, port, deleting.method, deleting.path, deleting.body)
+      assertNoDiff(names.of(deleteStatus, deleteBody), delete.block.body)
+      val gone = deletedRows(connection)
+      assertEquals(gone.headOption.map(_.size), Some(7))
+      restore(connection, deleted, selected)
+      assertEquals(gone, deletedRows(connection))
+      assertEquals(lines(connection, "SELECT kind FROM public.tombstones ORDER BY kind"), Vector("article"))
+      val (again, before, _) = step("== delete it again")
+      restore(connection, before, selected)
+      val (againStatus, againBody, _) = request(client, port, before.method, before.path, before.body)
+      assertEquals(againStatus.toString, again.block.body.take(3))
+      assertEquals(problemCases(againBody), Vector("Missing"))
+      assertEquals(deletedRows(connection), gone)
+    }
+
+  test("notYet R2: after next's own rename, the brief views by the old slug and of the index are master's"):
+    val captures = checkedCaptures
+    val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+    withReads("renamed") { (connection, reads) =>
+      val renaming = ResearchOracle
+        .captured(entry(file = "articles", heading = "== rename walls"), captures)
+        .getOrElse(fail("no rename checkpoint"))
+      restore(connection, renaming, tables(captures))
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      val done = reads.writing.rename(
+        slug = Slug("zr_walls"),
+        to = Slug("zr_city_walls"),
+        Creator.Manual(Creator.Part.Unrecorded)
+      )
+      assertEquals(done.map(_.rewritten), Right(Vector(Slug("zr_harbour"), Slug("zr_index"))))
+      val controllers = ArticlesControllers(reads.articles, reads.sources)
+      Vector(
+        "== GET by the old slug" -> Slug.Asked("zr_walls"),
+        "== GET the index after the rename" -> Slug.Asked("zr_index")
+      ).foreach { (heading, asked) =>
+        val view = controllers.view(asked).getOrElse(fail(s"no view in $heading"))
+        val brief = writeToString(PutControllers.wire(view, Vector.empty, None))
+        assertNoDiff(names.of(200, brief), entry(file = "articles", heading = heading).block.body, heading)
       }
     }
 

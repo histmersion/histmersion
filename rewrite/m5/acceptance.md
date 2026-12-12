@@ -479,3 +479,41 @@ Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`,
 (`RealConverterDbSuite`); of them research 24 suites/149 tests, architecture 2/7, server 51/605 with
 `ResearchOracleReplaySuite` 442 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or
 capture changed.
+
+## R9a/R9b: article rename and delete (implemented; R9c not started)
+
+Branch `m5-r9` (2026-12-12), stacked on `m5-r8`.
+
+| item | implementation | proof |
+|---|---|---|
+| the rename's rules | `Article.Rename.of` (the same slug is `Taken`, as master's `AlreadyExists`), `Rename.after`, `Rename.mentions` (body, summary, reason keys and texts, any case: the store's candidate set), `Rename.retexted` (`Body.retargeted`: `[[old]]`, `[[Old|label]]`, `[[ old #anchor ]]` and master's escaped form point at the new slug with label, anchor and spacing kept; embeds, other slugs and prose left; a reason keyed by the old slug moves), `Rename.Retext.applied` (only over the time it read, the replaced text a version); `Slug.stated` trims the new slug but never lower-cases it (master's label check) | `ArticleRenameSuite` (5 cases) |
+| rename through its service | `WritingService.rename`: an old slug followed, the article's mentioning set read, each rewrite's links derived again through the library (`Article.Link.of`), the plan handed to `ArticleService.renamed`; a `Stale` answer is planned again. The store (both twins) refuses `Missing`, `Taken`, `Aliased` (an old slug of another article), checks the mentioning set and every rewrite's `updated_at` unchanged, then moves the row (Postgres: one `UPDATE`, versions, links, critique reasons, review ledger and aliases following by their FK cascades; the twin the same maps), points other articles' article links at the new slug (a duplicate merged), drops an alias named like the new slug (renaming back), saves each rewritten article's replaced text as a version, writes body, summary, reasons and links, and keeps the old slug as an alias, in one transaction | `RenamingServiceContract` on `InMemoryRenamingServiceSuite` (7) and `PostgresRenamingServiceSuite` (8): rename by an old slug moves article, version, critique reason, links and aliases (uid kept), rewrites two articles each with one version, leaves a prose mention and an embed; five refusals change nothing; a stale planned rewrite and a changed mentioning set roll the whole rename back; renaming back to an own old slug and a chain keep every old slug resolving; a rival write between plan and rename is replanned and rewritten; Postgres: the review ledger follows |
+| delete through its service | `WritingService.delete`: an old slug followed, `ArticleService.deleted` removes the article with its versions, outgoing links, aliases and critique reasons (Postgres: one `DELETE`, the cascades and the identity's tombstone triggers, `article` and `article-version`; the twin's maps, and `WritingService.InMemory` records the article's tombstone in the in-memory `RecordService`). Other articles' text and link rows are left as written; the twin's issued version ids are never reset | contract: delete by an old slug, everything gone, the tombstone recorded (Postgres: read from `tombstones`), a second delete and an unknown slug `Missing`, the next version id after the deleted ones; Postgres: the review ledger goes |
+| operations | `rename_article` (`POST /api/articles/{slug}/rename`, body `{to}`, unknown key refused) and `delete_article` (`DELETE /api/articles/{slug}`), REST and CLI (`article rename`, `article delete`), no MCP tool (master's deliberate absence), `research.write`; `RenameControllers`, `DeleteControllers`; master's answers `{entity, from, to, rewritten}` and `{slug, deleted}` and their Markdown; `article`/`Taken`, `Aliased` in `ServerAnswers` | server `ArticleRenamesSuite` (in-memory composition, 4): master's rename record, the old slug patches and lists versions of the renamed article; six refusals answer their status and case, `Aliased` after a rename; delete by an old slug and again 404; neither in `tools/list`; 403 for a reader and for `research.read` alone, nothing written |
+| personal and identity (G102) | `ArticleReferable`/`ArticleReadable` (R1) resolve a renamed article through its aliases and a deleted one through the identity's tombstone; no referrer is needed | `ReferrerSuite` (scratch database) now renames and deletes an article beside a source: every bookmark and read mark stays described (`Renamed` under the new slug, `Deleted`, the untouched `Live`), the article kind registered and covered; `ArticlePersonalSuite`: the same through the in-memory twins |
+
+Oracle (`articles.txt`): `rename walls` (5806) and `delete the citing article` (6419) are `same` (the generic replay
+compares the whole answers); `rename refused: taken` (5816, 409), `invalid` (5831, 400), `unknown` (5852, 404) and
+`delete it again` (6424, 404) are `intended` (master's status, next's `Error{outcome, problems}`, migration.md §6). The
+"R9a/R9b" replay test restores master's checkpoint before each step and sends master's request: after the rename every
+research table equals master's checkpoint after it (articles with every column but the two rewritten articles'
+`updated_at`; 21 versions by slug, body, summary and replaced time, the two new ones `manual`; 13 links; the alias;
+the critique reason) and the identity tables (`tombstones`, `alias_tombstones`, `uid_aliases`) and `review_ledgers`
+are unchanged; each refusal names `Taken`, `Malformed` or `Missing` and changes nothing; after the delete all research
+and identity rows equal master's, its one `article` tombstone included (uid, kind, origin); the second delete names
+`Missing` and changes nothing. A second test renames through `WritingService` on master's pre-rename checkpoint and
+compares the brief views of `GET by the old slug` (5867) and `GET the index after the rename` (6222) whole with master's
+answers; those two stay `notYet` for R2's GET route. `rows before the renames` (5748) and `rows after the renames and
+deletes` (6467) stay `notYet`: the latter follows R9c's source rename and delete.
+
+Ledger: 36 `same`, 24 `intended`, 367 `notYet`. Proposed migration.md §6 line R9 (CLI body projection, problem
+entries, the clock and attribution of rewritten versions, replanning instead of overwriting, merged link rows).
+`docs/user-guide/reference/cli.md` is generated and does not show the two commands yet (R17's CLI audit). Not done:
+goal links following a renamed article (master's `UPDATE goal_links`) belong to the automation's tables; with no
+automation goal service on `next` yet, M9 must register that follow-up (an article-rename port) when goals land.
+R9c (`ArticleSourceReferrer`, source rename/delete through research) is not started.
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`, `-surface`, `-infra`, `-config`,
+`-verified` and `architecture` `testOnly *`: 29 suites, 176 tests, 0 failed, 0 ignored (research 27 suites/169 tests).
+`server/testOnly *`: 52 suites, 612 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite`
+444 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.

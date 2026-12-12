@@ -133,18 +133,18 @@ articles	5797	## tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a
 articles	5798	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
 articles	5799	## sources 5 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
 articles	5805	## source_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5806	== rename walls	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
-articles	5816	== rename refused: taken	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
-articles	5831	== rename refused: invalid	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
-articles	5852	== rename refused: unknown	step	R9a	R6+R7+R8+R10a+identity	notYet			scenario prerequisite
+articles	5806	== rename walls	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_walls/rename	before named request
+articles	5816	== rename refused: taken	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
+articles	5831	== rename refused: invalid	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
+articles	5852	== rename refused: unknown	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_nothing/rename	before named request
 articles	5867	== GET by the old slug	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_walls?brief=true	before named request
 articles	5945	== patch zr_walls: by the old slug	step	R7	R6+R3+R4+R10b+R12+M4-W4+R9a	notYet			scenario prerequisite
 articles	6222	== GET the index after the rename	step	R9a	R2+R6+R7+R8+identity	notYet	GET	/api/articles/zr_index?brief=true	before named request
 articles	6257	== rename alpha (cited)	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
 articles	6323	== GET walls after the source's rename	step	R9c	R2+M4-W3+source-referrer-transaction	notYet	GET	/api/articles/zr_city_walls?brief=true	before named request
 articles	6402	== delete eps refused (cited)	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
-articles	6419	== delete the citing article	step	R9b	R9a+personal+identity	notYet			scenario prerequisite
-articles	6424	== delete it again	step	R9b	R9a+personal+identity	notYet			scenario prerequisite
+articles	6419	== delete the citing article	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay	same	DELETE	/api/articles/zr_lost	before named request
+articles	6424	== delete it again	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	DELETE	/api/articles/zr_lost	before named request
 articles	6439	== delete eps	step	M4-W3+R9c	R9a+R9b+source-referrer-transaction	notYet			scenario prerequisite
 articles	6467	== rows after the renames and deletes	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
 articles	6468	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
