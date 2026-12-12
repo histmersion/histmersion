@@ -1,10 +1,12 @@
 package com.histmersion.util.log
 
+import com.histmersion.domain.kernel.entity.IdSource
 import com.histmersion.domain.kernel.problem.Problems
 import com.histmersion.util.storage.{Files, Location, Root}
-import java.time.{Duration, Instant}
+import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
+import scala.caps.SharedCapability
 
 final class LogWriterSuite extends FunSuite:
   private def filed: Query = everything(Query.Store.File)
@@ -41,7 +43,7 @@ final class LogWriterSuite extends FunSuite:
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 1L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
     val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
-    val writer = LogWriter(
+    val writer = LogWriterSuite.Writer(
       service,
       journal,
       recording(queue = Recording.Queue(10), backlog = Recording.Backlog(10)),
@@ -71,7 +73,7 @@ final class LogWriterSuite extends FunSuite:
     val moments = Moments(Instant.parse("2026-11-20T12:00:30Z"), seed = 2L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
     val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
-    val writer = LogWriter(
+    val writer = LogWriterSuite.Writer(
       service,
       journal,
       recording(queue = Recording.Queue(10), backlog = Recording.Backlog(10)),
@@ -114,7 +116,7 @@ final class LogWriterSuite extends FunSuite:
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 3L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
     val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
-    val writer = LogWriter(
+    val writer = LogWriterSuite.Writer(
       service,
       journal,
       recording(queue = Recording.Queue(2), backlog = Recording.Backlog(10)),
@@ -136,7 +138,7 @@ final class LogWriterSuite extends FunSuite:
     val working = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
     val down = AtomicReference(true)
     val service = LogWriterSuite.Flaky(working, down)
-    val writer = LogWriter(
+    val writer = LogWriterSuite.Writer(
       service,
       journal,
       recording(queue = Recording.Queue(10), backlog = Recording.Backlog(2)),
@@ -161,7 +163,7 @@ final class LogWriterSuite extends FunSuite:
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 5L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
     val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
-    val writer = LogWriter(
+    val writer = LogWriterSuite.Writer(
       service,
       journal,
       recording(queue = Recording.Queue(10), backlog = Recording.Backlog(10)),
@@ -183,6 +185,18 @@ final class LogWriterSuite extends FunSuite:
     )
 
 object LogWriterSuite:
+  final class Writer(service: LogService, journal: Event.Journal, recording: Recording, clock: Clock, ids: IdSource)
+      extends SharedCapability:
+    private val inbox = LogInbox(recording, clock, ids)
+    private val writer = LogWriter(inbox, service, journal, recording, clock)
+
+    def record(trace: Trace, actor: Event.Actor, subjects: Vector[Event.Subject], what: Event.What): Unit =
+      inbox.record(trace, actor, subjects, what)
+
+    def count(operation: Event.Operation, keeping: Event.Keeping): Unit = inbox.count(operation, keeping)
+
+    def round(): Unit = writer.round()
+
   final class Flaky(working: LogService, down: AtomicReference[Boolean]) extends LogService:
     def page(query: Query): Either[Problems, Page] = working.page(query)
     def around(problem: Event.ProblemId, limit: Query.Limit): Either[Problems, Page] = working.around(problem, limit)

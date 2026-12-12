@@ -123,7 +123,7 @@ object LogService:
         val drainedNow = written ++ drained(finished.sorted(using Event.Tally.ordering), ids)
         taken.set(drainedNow)
         val known = current.events.map(_.id).toSet
-        val added = (pending ++ drainedNow).filterNot(event => known.contains(event.id))
+        val added = (pending ++ drainedNow).filterNot(event => known.contains(event.id)).distinctBy(_.id)
         State(events = current.events ++ added, staged = waiting, tallies = open)
       }
       Right(taken.get())

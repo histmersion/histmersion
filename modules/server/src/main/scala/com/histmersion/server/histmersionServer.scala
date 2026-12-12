@@ -13,7 +13,7 @@ import config.library.{IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
-import config.settings.{AccessConfig, LayeredSettings, Layers, ReferenceConf, ReloadConfig, RolesConfig, Ui}
+import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
@@ -85,6 +85,7 @@ import util.http.Response
 import util.http.{Http, Request, Url}
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
 import util.jobs.{JobService, PostgresJobRepository}
+import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresEventRepository, TracedTransactor, Tracing}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.process.Processes
@@ -228,10 +229,21 @@ import scala.jdk.CollectionConverters.*
       acquiredFiles <- Files.mount(Location.Spool, ingest.acquire.spoolDir.orElse(fallbackSpool)).left.map(_.toString)
       originals = StoredOriginals(originals = originalFiles, acquired = acquiredFiles)
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
+      logConf <- LogConfig.settings(layers.resolved).left.map(_.toString)
+      recording = logConf.recording(runtime.fold(fallbackData)(_.data) / Key("logs/structured"))
+      logFiles <- Files.mount(Location.Logs, recording.dir).left.map(_.toString)
     yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
       opened.holding {
+        val logIds = Ids(clock, SecureRandom())
+        val journal = JournalFiles(logFiles)
+        val logService = LogService(opened.transactor, PostgresEventRepository(), journal, clock, logIds)
+        val inbox = LogInbox(recording, clock, logIds)
+        val logWriter = LogWriter(inbox, logService, journal, recording, clock)
+        val tracing = Tracing(logIds)
+        val transactor = TracedTransactor(opened.transactor, tracing)
+        val log = ServerLog(logService, logWriter, inbox, tracing, recording, clock)
         def sourcesOf(origin: Id[Origin], articles: ArticleService): SourceService = SourceService(
-          transactor = opened.transactor,
+          transactor = transactor,
           repository = PostgresSourceRepository(),
           site = SourceService.Site(
             clock = clock,
@@ -247,13 +259,13 @@ import scala.jdk.CollectionConverters.*
         opened
           .migrate()
           .flatMap(schema =>
-            OriginService(opened.transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
+            OriginService(transactor, PostgresOriginRepository()).here().map(origin => (schema, origin))
           )
           .flatMap((schema, origin) =>
-            val articles = ArticleService(opened.transactor, PostgresArticleRepository())
+            val articles = ArticleService(transactor, PostgresArticleRepository())
             val sources = sourcesOf(origin.id, articles)
             PersonalOwners
-              .of(sources, articles, RecordService(opened.transactor, PostgresRecordRepository()))
+              .of(sources, articles, RecordService(transactor, PostgresRecordRepository()))
               .map(owners => (schema, origin, owners, sources, articles))
           ) match
           case Left(problems) =>
@@ -444,17 +456,17 @@ import scala.jdk.CollectionConverters.*
                               )
                             )
                             val quotas =
-                              UpstreamQuotaService(opened.transactor, PostgresUpstreamQuotaRepository(), clock)
+                              UpstreamQuotaService(transactor, PostgresUpstreamQuotaRepository(), clock)
                             val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                             val jobs =
-                              JobService(opened.transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
+                              JobService(transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
                             val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
                             val ingestQueue =
                               Ingest.Queue(
                                 sources,
                                 originals,
                                 jobs,
-                                AcquisitionItems(opened.transactor),
+                                AcquisitionItems(transactor),
                                 ingest.limits.uploadBytes,
                                 details = StoredIngest
                               )
@@ -495,7 +507,7 @@ import scala.jdk.CollectionConverters.*
                                 if underService then Page.Restart.Restartable else Page.Restart.Manual,
                                 restartCode
                               )
-                            val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
+                            val worklist = WorklistService(transactor, PostgresWorklistRepository(), clock)
                             val composition = Composition(
                               settings = settings,
                               access = access,
@@ -525,7 +537,7 @@ import scala.jdk.CollectionConverters.*
                               ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
                               subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
                               bookmarks = BookmarkService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresBookmarkRepository(),
                                 site = BookmarkService.Site(
                                   clock = clock,
@@ -535,7 +547,7 @@ import scala.jdk.CollectionConverters.*
                                 )
                               ),
                               notes = NoteService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresNoteRepository(),
                                 site = NoteService.Site(
                                   clock = clock,
@@ -545,7 +557,7 @@ import scala.jdk.CollectionConverters.*
                                 )
                               ),
                               reading = ReadingService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresReadMarkRepository(),
                                 site = ReadingService.Site(
                                   clock = clock,
@@ -556,7 +568,7 @@ import scala.jdk.CollectionConverters.*
                                 )
                               ),
                               periods =
-                                PeriodService(opened.transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
+                                PeriodService(transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
                               periodsSources = PeriodsSources(
                                 seedDocument = () =>
                                   Files
@@ -571,13 +583,13 @@ import scala.jdk.CollectionConverters.*
                               periodsBounds =
                                 PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
                               places = PlaceService(
-                                opened.transactor,
+                                transactor,
                                 PostgresPlaceRepository(),
                                 PlaceService.Site(modernFrom = placesConf.modernFrom),
                                 referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
                               ),
                               gazetteer = GazetteerService(
-                                opened.transactor,
+                                transactor,
                                 PostgresGazetteerRepository(),
                                 GazetteerService.Site(
                                   placeholderMin =
@@ -641,10 +653,10 @@ import scala.jdk.CollectionConverters.*
                               mcpLimits = mcpLimits,
                               sources = sources,
                               search = SearchService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresSearchRepository(),
                                 site = SearchService.Site(
-                                  places = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                                  places = PlaceScopeService(transactor, PostgresPlaceScopeRepository()),
                                   snippet = library.searching.snippet.words
                                 )
                               ),
@@ -655,12 +667,12 @@ import scala.jdk.CollectionConverters.*
                               ingestQueue = worker,
                               uploadLimit = ingest.limits.uploadBytes,
                               findings = FindingService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresFindingRepository(),
                                 sources = sources
                               ),
                               citations = CitationService(
-                                transactor = opened.transactor,
+                                transactor = transactor,
                                 repository = PostgresEdgeRepository(),
                                 site = CitationService.Site(
                                   sources = sources,
@@ -678,8 +690,8 @@ import scala.jdk.CollectionConverters.*
                               upstreamQuotas = quotas,
                               upstreamBudgets = budgets,
                               worklist = worklist,
-                              candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
-                              attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
+                              candidates = CandidateService(transactor, PostgresCandidateRepository(), clock),
+                              attempts = AttemptService(transactor, PostgresAttemptRepository(), worklist),
                               acquisitionClock = clock,
                               verdictSettings = verdicts,
                               acquisitionGeneration = Live.fixed(None),
@@ -687,6 +699,7 @@ import scala.jdk.CollectionConverters.*
                               research = research,
                               ids = Ids(clock, SecureRandom()),
                               origin = origin.id,
+                              log = log,
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
                             )
@@ -774,6 +787,7 @@ import scala.jdk.CollectionConverters.*
                                       s"restarting: exit ${asked.code.toString}, for the service to start the server again"
                                     )
                                     binding.stop()
+                                    composition.log.writer.round()
                                     asked
                                   }
                                 )
