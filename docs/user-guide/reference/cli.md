@@ -110,7 +110,7 @@ hand.
 | `histmersion article coverage [--json] <slug>` | The article's filter against the corpus: sources cited, not used (with reasons), statuses, edges, drift, the critique checklist (disagreements checked), and the generated sections |
 | `histmersion article review [--json] <slug>` | The article's review state (unreviewed, queued, in review, passed, majors open, stopped), the goals linking it, and every review finding by run and round with what became of it |
 | `histmersion article delete [--json] <slug>` | Remove one article (its links go with it) |
-| `histmersion article export [--json] <dir>` | Write each article to &lt;dir&gt;/&lt;kind&gt;/&lt;slug&gt;.md |
+| `histmersion article export [--json] <slug>` | On `next`, print one article's Markdown note, including frontmatter and generated coverage; an old slug exports its current article. |
 | `histmersion article import [--force] [--json] <dir>` | Import &lt;dir&gt;/&lt;kind&gt;/*.md (and any *.md in &lt;dir&gt; itself) |
 | `histmersion article versions [--json] <slug>` | Show the edit history of one article |
 | `histmersion article version [--json] <slug> <id>` | Show one historical version's full body |

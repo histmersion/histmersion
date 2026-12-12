@@ -106,10 +106,10 @@ articles	5442	== lint messy	step	R12	R12-FormattingService+M4-W4-Format+R0-pinne
 articles	5461	== lint/fix messy	step	R12	R12-FormattingService+R12-guarded-rewrite+M4-W4-Format+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_messy/lint/fix	before named request
 articles	5471	== lint messy after	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
 articles	5480	== lint unknown	step	R12	R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	GET	/api/articles/zr_nothing/lint	before named request
-articles	5495	== export zr_walls	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_walls/export	before named request
-articles	5543	== export zr_index	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_index/export	before named request
-articles	5560	== export zr_nothing	step	R14	R1+R3+R4	notYet	GET	/api/articles/zr_nothing/export	before named request
-articles	5575	== tool export_article	step	R14	R1+R3+R4	notYet	POST	/mcp	before named request
+articles	5495	== export zr_walls	step	R14	R1+R3+R4	same	GET	/api/articles/zr_walls/export	before named request
+articles	5543	== export zr_index	step	R14	R1+R3+R4	same	GET	/api/articles/zr_index/export	before named request
+articles	5560	== export zr_nothing	step	R14	R1+R3+R4	intended	GET	/api/articles/zr_nothing/export	before named request
+articles	5575	== tool export_article	step	R14	R1+R3+R4	same	POST	/mcp	before named request
 articles	5623	== article slugs	step	R1	R1-Postgres-twin+R0-pinned-master-HTTP-replay	same	GET	/api/article-slugs	before named request
 articles	5633	== backlinks of zralpha1990_walls	step	R1	R1-library-SourceService+R1-Postgres-twin+R0-pinned-master-HTTP-replay	same	GET	/api/sources/zralpha1990_walls/articles	before named request
 articles	5651	== backlinks of zrdelta2010_survey	step	R1	R1-library-SourceService+R1-Postgres-twin+R0-pinned-master-HTTP-replay	same	GET	/api/sources/zrdelta2010_survey/articles	before named request

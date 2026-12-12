@@ -15,6 +15,7 @@ import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
+import api.research.articles.ArticleOperations
 import api.settings.SettingsOperations
 import api.settings.instance.InstanceOperations
 import cli.kernel.{Invocation, Shell}
@@ -51,7 +52,7 @@ object CatalogueRendering:
         QueryOperations
       ) ++ of(
         AcquisitionOperations
-      ) ++ of(DiscoveryOperations) ++ of(
+      ) ++ of(DiscoveryOperations) ++ of(ArticleOperations) ++ of(
         BasemapOperations
       )
     )

@@ -28,7 +28,7 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import sttp.tapir.{path, query}
+import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, Codec, CodecFormat}
 
 sealed trait ArticleOperations[I, O]
 
@@ -40,6 +40,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       extends ArticleOperations[(Slug, Article.Brief, Option[Article.Parts]), Article.Shown]
       with Requires[Permission.ResearchRead]
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
+  case object ExportArticle extends ArticleOperations[Slug, Markdown] with Requires[Permission.ResearchRead]
   case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
   case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
   case object PutArticle
@@ -67,6 +68,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case CheckDraft    => Vector(Command.Word("article"), Command.Word("check"))
     case ListArticles  => Vector(Command.Word("article"), Command.Word("list"))
     case GetArticle    => Vector(Command.Word("article"), Command.Word("get"))
+    case ExportArticle => Vector(Command.Word("article"), Command.Word("export"))
     case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
     case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
     case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
@@ -81,6 +83,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case ListArticles     => Listing.markdown(answer)
     case GetArticle       => Article.Shown.markdown(answer, asked._3)
     case CoverageOf       => Coverage.markdown(answer)
+    case ExportArticle    => answer
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
     case PutArticle       => Article.Shown.markdown(answer)
@@ -112,6 +115,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val delete: Catalogue.Declared[ArticleOperations, ?, ?] = declare(DeleteArticle)
     val review: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleReview)
     val check: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CheckDraft)
+    val exported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ExportArticle)
     Vector(
       slugs,
       citing,
@@ -122,6 +126,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       rename,
       delete,
       check,
+      exported,
       coverage,
       review,
       versions,
@@ -131,6 +136,15 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     )
 
   override def guidance[I, O](declared: ArticleOperations[I, O]): Option[Operation.Guidance] = declared match
+    case ExportArticle =>
+      Some(
+        Operation.Guidance(
+          "Export an article as the Markdown note it would be in wiki/<kind>/<slug>.md: YAML frontmatter, " +
+            "the body and the generated Not used and Method sections from its recorded filter. The filter, " +
+            "extra queries and reasons travel in the frontmatter. An old slug exports the article under its " +
+            "current slug; an unknown article is not found."
+        )
+      )
     case ListArticles =>
       Some(
         Operation.Guidance(
@@ -344,6 +358,19 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   private def versionsShape: KindlingsSchema[Vector[Article.Version]] = summon[KindlingsSchema[Vector[Article.Version]]]
 
   def operation[I, O](declared: ArticleOperations[I, O]): Operation[I, O] = declared match
+    case ExportArticle =>
+      Operation(
+        id = Operation.Id("export_article"),
+        summary = Operation.Summary("the article as its Markdown note, with frontmatter and generated coverage"),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input
+            .capture(path[Slug]("slug").description("The article's slug"))
+            .at("api", "articles")
+            .followedBy("export"),
+          Output.body(stringBodyUtf8AnyFormat(summon[Codec[String, Markdown, CodecFormat.TextPlain]]))
+        )
+      )
     case Slugs =>
       Operation(
         id = Operation.Id("article_slugs"),

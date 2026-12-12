@@ -80,6 +80,7 @@ import domain.research.articles.{
   DeleteControllers,
   DraftControllers,
   DraftService,
+  ExportControllers,
   FormattingControllers,
   FormattingService,
   GetControllers,
@@ -93,6 +94,7 @@ import domain.research.articles.{
   WritingService
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
+import domain.research.articles.stored.Yaml
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -369,6 +371,7 @@ final class Composition(
     PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage)
   lazy val patchControllers: PatchControllers = PatchControllers(articlesControllers, articleWriting, putControllers)
   lazy val versionsControllers: VersionsControllers = VersionsControllers(articles, research.articleVersions)
+  lazy val articleExports: ExportControllers = ExportControllers(articles, coverage, Yaml())
   lazy val renameControllers: RenameControllers = RenameControllers(articleWriting)
   lazy val deleteControllers: DeleteControllers = DeleteControllers(articleWriting)
   lazy val reviews: ReviewService = ReviewService(ReviewService.Site(articles, ledgers, subjects))

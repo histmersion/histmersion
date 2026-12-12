@@ -424,6 +424,25 @@ final class ResearchOracleReplaySuite extends FunSuite:
     val lint = captures.find(c => c.database == "lint" && c.method == "ROWS").getOrElse(fail("no lint rows"))
     assertEquals(count(lint, "article_versions"), 0)
 
+  test("R14 renders the five captured mirror notes from the restored home corpus through the export operation"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val notes = ResearchOracle.blocks("links").filter(_.heading.startsWith("== the mirror's note of "))
+    assertEquals(notes.size, 5)
+    withServer("r14_mirror_notes") { (connection, port, client) =>
+      notes.foreach { note =>
+        val slug = note.heading.stripPrefix("== the mirror's note of ")
+        val path = s"/api/articles/$slug/export"
+        val capture = captures
+          .find(c => c.database == "lhome" && c.method == "GET" && c.path == path)
+          .getOrElse(fail(s"no captured mirror note $slug"))
+        restore(connection, capture, selected)
+        val (status, body, _) = request(client, port, "GET", path, "")
+        assertEquals(status, 200)
+        assertNoDiff(s"200 $body", note.body, slug)
+      }
+    }
+
   Vector("articles", "lint").foreach { file =>
     test(s"R0 $file read checkpoints run over HTTP against next; unavailable operations remain named notYet"):
       val captures = checkedCaptures
@@ -437,6 +456,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
           restore(connection, capture, selected)
           val (status, body, location) = lintRule(capture.path)
             .fold(request(client, port, capture.method, capture.path, asked(capture)))(linted(built, _))
+          if entry.owner == "R14" && entry.status == "same" then
+            val note = if capture.path == "/mcp" then toolText(body) else s"$status $body"
+            assertNoDiff(note, entry.block.body, entry.block.heading)
           entry.status match
             case "notYet" => assert(status < 500, s"${entry.owner} ${entry.block.heading}: $status $body")
             case "same"   =>

@@ -20,6 +20,7 @@ final class ArticlesHandlers(
     deletes: DeleteControllers,
     reviews: ReviewControllers,
     drafts: DraftControllers,
+    exports: ExportControllers,
     authorizer: Authorizer
 ) extends Handlers[ArticleOperations]:
   def answer[I, O](operation: ArticleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -33,6 +34,8 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchRead, principal)(gets.get(input._1, input._2)).flatten
       case ArticleOperations.CoverageOf =>
         authorizer.lend(Grant.ResearchRead, principal)(coverage.coverage(input)).flatten
+      case ArticleOperations.ExportArticle =>
+        authorizer.lend(Grant.ResearchRead, principal)(exports.exported(input)).flatten
       case ArticleOperations.LintArticle =>
         authorizer.lend(Grant.ResearchRead, principal)(formatting.lint(input)).flatten
       case ArticleOperations.FixArticleFormat =>

@@ -66,6 +66,13 @@ formatting error in the article as patched. The answer is the article's full vie
 patches the article it was renamed to. An unknown key is refused; the MCP tool takes the patch
 as its `body` argument.
 
+On `next`, `GET /api/articles/{slug}/export` (MCP `export_article`, CLI `article export <slug>`)
+requires `research.read` and returns the Markdown note: frontmatter in stable order, the trimmed body,
+and the marked generated Not used and Method sections when a filter is recorded. The frontmatter
+preserves the filter, including `extra_queries`, and reasons sorted by citekey. Old slugs export the
+current article under its current slug; an unknown article is 404 (`article`, `Missing`). Reading an
+export changes no article or version.
+
 On `next`, `GET /api/articles/{slug}/versions` (MCP `article_versions`, CLI `article versions
 <slug>`) requires `research.read` and lists the text an article's writes replaced, newest first
 (the time it was archived, then the later id), at most `limits.article-versions` (20): each

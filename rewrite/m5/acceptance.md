@@ -812,3 +812,60 @@ The first settings run failed `SettingsContractSuite` with
 had been removed; restoring the existing description fixed it. A thin-client attempt returned
 `[error] failed to connect to server`; validation ran with `sbt --server -batch` to retain the test-database
 environment. Neither failure required a rule change or a test exemption.
+
+## R14: article note export (met)
+
+Branch `m5-r14` (2026-12-12), stacked on R13 → R5 → R11 → R2. The first, enforcement-only commit applies the
+owner's explicit 2026-12-12 approval ("add research"): `Architecture.yamlWriters` contains library and research.
+`YamlEdgesSuite` checks the exact two infra consumers of `boundary-yaml`. No other enforcement, compiler-plugin,
+workflow or canary change is part of this lane.
+
+`Article.Note` and `articles.stored.Yaml` supply one pure renderer through `Article.Note.Format`.
+`ExportControllers` resolves old slugs, loads the current article and its coverage, and supplies the marked R3
+Not used and Method sections to that renderer. The registry declares `export_article` once: REST
+`GET /api/articles/{slug}/export`, MCP `export_article`, CLI `article export <slug>`, all requiring `research.read`.
+The future mirror can consume the same controller or renderer; no filesystem runner is introduced here. R15b owns
+the directory commands. The CLI's catalogue now includes research's Markdown renderers, including this text response.
+
+| item | evidence |
+|---|---|
+| stable frontmatter | `YamlSuite`: master's field order and YAML quoting; null summary/period; empty regions/tags; absent filter/reasons omitted; every filter field including `extra_queries`; extra queries alone; sorted reason keys; open article kind; changing timestamps leaves the note unchanged |
+| body and generated coverage | `ArticleNoteSuite`: trimming and blank-part cases; `CoverageMarkdownSuite`: master's generated-block markers surrounding the same R3 sections; `ArticleExportSuite`: an empty corpus and extra query still generate one marked block |
+| canonical exports and access | `ArticleServiceContract` on both twins supplies identical current/former-slug notes; HTTP/MCP `ArticleExportSuite` checks a two-rename chain, uppercase slug, identical notes, missing article, research.read refusals and unchanged article/history state; CLI `ArticleExportSuite` checks the generated command and verbatim text rendering |
+| restored master notes | `ResearchOracleReplaySuite` compares the two successful REST exports and MCP export directly, before answer normalization; it restores all five `links.txt` home-note checkpoints and compares their exported bytes, without claiming M8's mirror traversal or exchange ran |
+
+The four R14 ledger entries move to three `same` and one `intended` (the missing article's existing 404, with
+next's accepted wire-problem shape under `migration.md` §6). Combined with R16's landed page entries, totals are
+118 `same`, 33 `intended`, 276 `notYet`.
+The five M8 mirror entries remain `notYet`: note-body equivalence is R14's evidence, filesystem/exchange execution
+is M8's. No oracle answer, checkpoint or capture is edited or re-recorded. `migration.md` §6 records the CLI
+projection as proposed; it introduces no additional `intended` entry.
+
+Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-infra`, `-wire`, `-wire-js`, `-config`,
+`-surface`, `-verified` and `architecture` `testOnly *` all have passing runs: 58 suites, 359 tests, none ignored.
+The final complete `server/testOnly *` passed 62 suites and 656 tests, with the existing `RealConverterDbSuite`
+ignored; its `ResearchOracleReplaySuite` passed all 449 tests. `cli/testOnly *` passed four suites and 25 tests.
+The final format check, the package/import audit of all 18 touched application/test Scala files and
+`git diff --check` passed. Database suites used only the configured port 55473 test cluster and `*_test` names.
+
+The infra tests ran with `Test / parallelExecution := false`. The server used the R13 section's transient
+one-fork-per-suite grouping and a one-at-a-time `Tags.ForkedTestGroup` limit, without changing repository test
+settings. The first complete server run exposed an incorrect permission assertion in the new test: the registry
+hides an unavailable tool (`-32601`, `Unknown tool: export_article`), rather than returning an `isError` tool result.
+The corrected test and the entire server selection then passed. Earlier new-test request errors (excluding
+`text/plain` from Accept and supplying an unanchored extra-query filter) were corrected without changing the product.
+Architecture's duplicate `NoteYaml` name was corrected to the article-scoped `Yaml`; no rule changed for it.
+
+The fresh checkout lacked `jsdom`. A default npm install failed with `EPERM` on its external cache, and the
+escalation request returned `approval request failed`. No installation was needed for the passing checks:
+`NODE_PATH` used the predecessor R13 checkout's existing dependencies read-only, after checking byte-identical
+lockfiles and the versions of all 39 installed packages. The root/JavaScript run used `sbt --server -batch` to
+preserve that environment. No file in the predecessor checkout was changed. No validation blocker remains.
+
+Commit boundaries (paths below name files, not oracle re-records):
+
+| subject | files |
+|---|---|
+| Allow research note rendering through the YAML boundary | `project/enforcement/Architecture.scala`; architecture's `YamlEdgesSuite.scala` |
+| Render article notes through the shared YAML boundary | research model's `Article.scala`, `ArticleNoteSuite.scala`; infra's `articles/stored/Yaml.scala`, `articles/stored/YamlSuite.scala`, `ArticleServiceContract.scala`; wire's `Coverage.scala`, `CoverageMarkdownSuite.scala`; the package/import declarations of `YamlEdgesSuite.scala` |
+| Expose article note export across REST, MCP and CLI | research surface's `ExportControllers.scala`, `ArticlesHandlers.scala`; wire's `ArticleOperations.scala`; server's `Composition.scala`, `McpSuite.scala`, `McpContractSuite.scala`, `ResearchOracleReplaySuite.scala`, `views/ArticleExportSuite.scala`; CLI's `CatalogueRendering.scala`, `rendering/ArticleExportSuite.scala`; `oracle/research/ledger.tsv`; the CLI/MCP/REST reference pages; `rewrite/migration.md` and this acceptance file |
