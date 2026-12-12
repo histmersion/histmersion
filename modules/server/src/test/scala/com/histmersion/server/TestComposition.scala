@@ -591,7 +591,7 @@ object TestComposition:
       Roles.Permission("catalogue.read")
     ),
     researcher -> Vector(Roles.Permission("research.read"), Roles.Permission("library.read")),
-    Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
+    Roles.anonymousRole -> Vector(Roles.Permission("instance.read"), Roles.Permission("research.read"))
   )
 
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)

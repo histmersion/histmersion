@@ -14,10 +14,12 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.util.concurrent.atomic.AtomicReference
 
 final class ArticlePagesSuite extends FunSuite:
-  private def served[A](role: Roles.Name)(
+  private def served[A](
+      role: Roles.Name,
+      state: AtomicReference[ResearchState] = AtomicReference(ResearchState.empty)
+  )(
       work: (AtomicReference[ResearchState], (Method, String, String) => ServerPagesSuite.Answered) -> A
   ): A =
-    val state = AtomicReference(ResearchState.empty)
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(
       "histmersion { server { port = 8000 } }",
@@ -85,7 +87,34 @@ final class ArticlePagesSuite extends FunSuite:
       assertEquals(state.get(), before)
     }
 
-  test("a page requires research.read and reveals no article to an unauthorised caller"):
+  test("the anonymous role reads article and index pages and fragments without credentials, but cannot write"):
+    val state = AtomicReference(ResearchState.empty)
+    val article = """{"title":"Open article","kind":"concept","body":"## Open reading\n\nAvailable to readers."}"""
+    served(TestComposition.owner, state) { (_, send) =>
+      Vector("index", "zr_open").foreach { slug =>
+        assertEquals(send(Method.PUT, s"/api/articles/$slug", article).status, 200)
+      }
+    }
+    val before = state.get()
+    served(Roles.anonymousRole, state) { (_, send) =>
+      Vector("index", "zr_open").foreach { slug =>
+        val full = send(Method.GET, s"/article/$slug", "")
+        assertEquals((full.status, full.policy), (200, Some(WebPage.policy)))
+        assert(full.body.contains("<title>Open article · Histmersion</title>"), full.body)
+        assert(full.body.contains("<h2>Open reading</h2>"), full.body)
+        val fragment = send(Method.GET, s"/article/$slug?fragment=true", "")
+        assertEquals((fragment.status, fragment.policy), (200, Some(WebPage.policy)))
+        assert(fragment.body.startsWith("<h1>Open article</h1>"), fragment.body)
+        assert(fragment.body.contains("<h2>Open reading</h2>"), fragment.body)
+        assert(!fragment.body.contains("<!doctype"), fragment.body)
+      }
+      val refused = send(Method.PUT, "/api/articles/zr_open", article)
+      assertEquals(refused.status, 403, refused.body)
+      assert(refused.body.contains("\"case\":\"NotPermitted\""), refused.body)
+      assertEquals(state.get(), before)
+    }
+
+  test("a role without research.read reveals no article"):
     served(TestComposition.reader) { (_, send) =>
       val refused = send(Method.GET, "/article/index?fragment=true", "")
       assertEquals((refused.status, refused.policy), (403, Some(WebPage.policy)))

@@ -730,7 +730,7 @@ the article, formatting, coverage and review through the existing services/contr
 
 | item | implementation | evidence |
 |---|---|---|
-| routes | `ArticleRoutes`, registered in `Composition.served`: `/article/{slug}` (including `index`), fragments and `q`; canonical reads through old slugs; full/fragment missing or malformed articles; `/articles` → 302 `/article/index`; `research.read`, the shared CSP and build-versioned shell | `ArticlePagesSuite`; all eight captured page requests in `ResearchOracleReplaySuite` |
+| routes | `ArticleRoutes`, registered in `Composition.served`: `/article/{slug}` (including `index`), fragments and `q`; canonical reads through old slugs; full/fragment missing or malformed articles; `/articles` → 302 `/article/index`; `research.read` is included in the bundled anonymous role (owner decision, 2026-12-12); the shared CSP and build-versioned shell | `ArticlePagesSuite`; all eight captured page requests in `ResearchOracleReplaySuite`; `ServerPolicySuite` verifies the anonymous research-read grant and research-write refusal from bundled settings |
 | page assembly | `ArticlePage`, `ArticleNotice`, `ArticleReview`; title heading before metadata; body, formatting notice, article/source backlinks, Sources cited and review history | `ArticleRenderSuite` compares the copied `pages/pages.txt` article models' renderable parts, the complete review history and the known goal's badge/meaning; the populated R10 page compares whole in `ResearchOracleReplaySuite` |
 | links and numbering | `ArticleLinks`: one batched `sources.linked`, `sources.known` and `articles.known` lookup, source precedence, former/short citekeys, old article slugs, explicit labels and escaped links. Numbers follow canonical sources' first appearance; hand-written Not used and generated coverage have no numbers; missing stored citations remain in the footer. The shared `Article.Body.withoutSources` only strips a terminal source list, preserving prose and later sections | copied page models; eight HTTP captures; alias/precedence/escaped-link HTTP case; pure numbering and source-list cases. Regression cases cover a blank backlink title and footer bylines with an absent author/year |
 | rendering boundary | existing `MarkdownHtml` and `Html`, `SourcePage.highlighted`; every written class is a generated `Class` case. Page rules live in the shared stylesheet; no enforcement code is changed | hostile Markdown, unsafe URL, escaped explicit label, attributes/entities left intact under search marking; the captured `q=walls` page retains all eight marks in order |
@@ -779,3 +779,36 @@ Coherent commit grouping (implementation: `19fd34b4a`):
   `ResearchOracleReplaySuite.scala`; test views `ArticleRenderSuite.scala`, `ArticlePagesSuite.scala`, `PageCapture.scala`;
   the copied `oracle/pages/pages.txt`, `oracle/research/ledger.tsv`, web-kernel `style.css`, and `rewrite/migration.md`.
 - `Record R16 article-page acceptance evidence`: this file.
+
+Anonymous-read follow-up (owner decision, 2026-12-12): the bundled
+`histmersion.people.roles.anonymous` adds `research.read` alongside `instance.read`, at the shared role
+definition. Research writes retain their existing permission. `ServerPolicySuite` loads the bundled roles
+and proves that `Principal.Anonymous` receives the research-read grant and is refused the research-write
+grant. `RolesConfigSuite` checks the default and that an explicit anonymous-role setting still replaces it.
+`ArticlePagesSuite` sends requests with no credentials from an admitted loopback configured as
+`trusted-as=anonymous`: both `/article/index` and `/article/zr_open`, full pages and fragments, answer 200
+with the shared CSP; a PUT is refused 403 `NotPermitted` and the complete research state stays unchanged.
+This HTTP test exercises the anonymous role through the existing network admission policy; it does not
+claim that the HTTP authenticator produces `Principal.Anonymous` (it currently produces `Local` for
+admitted requests). The follow-up changes the role definition only, not network admission.
+The R16 proposal in `../migration.md` §6 no longer lists `research.read` as a difference from master.
+No oracle answer, capture, checkpoint or ledger status changes.
+
+One coherent follow-up commit, `Keep article reads open to the anonymous role`, contains the settings
+`reference.conf` and `RolesConfigSuite.scala`; server tests `TestComposition.scala`, `ServerPolicySuite.scala`
+and `views/ArticlePagesSuite.scala`; `rewrite/migration.md` and this acceptance evidence.
+
+Follow-up validation (2026-12-12): final root `Test/compile` passed. `research-model`, `-infra`, `-config`,
+`-wire`, `-wire-js`, `-surface`, `-verified`, `util-settings-config`, `operations` and `architecture`
+`testOnly *`: 71 suites, 440 executed tests passing, none ignored. Full `server/testOnly *`: 64 suites,
+667 executed tests passing, zero failures, with the existing `RealConverterDbSuite` case ignored.
+The new HTTP case and bundled anonymous-principal policy case both passed. Infra ran sequentially;
+server used the per-suite fork grouping above, sequentially. Every database suite used port 55473 and
+scratch names ending `_test`. `scripts/enforcement/format-check.sh`, the import audit of all four
+changed Scala files, and `git diff --check` passed.
+
+The first settings run failed `SettingsContractSuite` with
+`munit.FailException: histmersion.people.roles.anonymous` because the setting's inline documentation
+had been removed; restoring the existing description fixed it. A thin-client attempt returned
+`[error] failed to connect to server`; validation ran with `sbt --server -batch` to retain the test-database
+environment. Neither failure required a rule change or a test exemption.

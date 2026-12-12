@@ -1,6 +1,8 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.settings.Roles
+import util.settings.Roles
+
 import munit.FunSuite
 
 final class RolesConfigSuite extends FunSuite:
@@ -12,6 +14,8 @@ final class RolesConfigSuite extends FunSuite:
       Roles.Permission("instance.read"),
       Roles.Permission("settings.read"),
       Roles.Permission("settings.write"),
+      Roles.Permission("research.read"),
+      Roles.Permission("research.write"),
       Roles.Permission("library.read"),
       Roles.Permission("catalogue.read")
     )
@@ -28,7 +32,10 @@ final class RolesConfigSuite extends FunSuite:
   test("the bundled roles read: a trusted request is the owner, holding every permission"):
     val found = roles(None).fold(problems => fail(problems.toString), identity)
     assertEquals(found.trusted, Roles.Holds.Every)
-    assertEquals(found.anonymous, Roles.Holds.Listed(Set(Roles.Permission("instance.read"))))
+    assertEquals(
+      found.anonymous,
+      Roles.Holds.Listed(Set(Roles.Permission("instance.read"), Roles.Permission("research.read")))
+    )
 
   test("trusted-as names a role of the user's own"):
     val user = "histmersion.people.roles.editor = [\"settings.read\", \"settings.write\"]\n" +
@@ -38,6 +45,11 @@ final class RolesConfigSuite extends FunSuite:
       found.trusted,
       Roles.Holds.Listed(Set(Roles.Permission("settings.read"), Roles.Permission("settings.write")))
     )
+
+  test("an explicit anonymous role replaces the bundled research read permission"):
+    val found = roles(Some("histmersion.people.roles.anonymous = [\"instance.read\"]"))
+      .fold(problems => fail(problems.toString), identity)
+    assertEquals(found.anonymous, Roles.Holds.Listed(Set(Roles.Permission("instance.read"))))
 
   test("a role that names an unknown permission, or a trusted-as no role has, keeps the server from starting"):
     val user = "histmersion.people.roles.reader = [\"settings.burn\"]\nhistmersion.auth.trusted-as = nobody"
