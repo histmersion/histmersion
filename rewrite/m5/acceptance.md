@@ -1,10 +1,26 @@
 # M5 acceptance evidence
 
+**Status on 2026-12-12 (audit against `next`).** Landed: R0 (#447), R1 (#450, #474), R3 (#476), R4 (#478), R12
+(#479), R6 (#480), R7 (#481), R8 (#484), and the re-capture of the oracle fixtures with `source_chunks` (#482). In
+review: R9a/R9b (#485). R9c in part: R1 implemented M3's `ArticleMentions` and the citations' `Articles` port; no
+article `Source.Referrer` is registered (the composition registers only the places'). Not started: R2, R5 (no
+`research-verified` sources on `next`), R10a, R10b, R11, R13, R14, R15a, R15b, R16, R17. The ledger (`oracle/research/ledger.tsv`) reads 34 `same`, 20 `intended`, 373 `notYet`; of
+the `notYet`, 176 are M8's, 36 R9's, 34 R2's, 30 R13's, 24 R6's (whole answers waiting on M9's attribution), 20 the
+library writes that produce the scenarios' sources. None of the plan's restored-copy, density, write-equivalence or
+cross-read evidence exists yet. The branch names in the sections below are where each slice was built; each landed in
+the pull request named here.
+
 ## R0: harness and dependency ledger
 
 The pinned-master harness and dependency ledger are present. Database-backed replay now executes against the
 scratch cluster; the R1 evidence below records the accepted read. Checkpoints do not prove prerequisite writes
 or complete M5 acceptance. The initial capture and validation evidence follows.
+
+Landed in #447. Two items below were resolved after they were written: the `generic-api-key` false positive is
+allowed for those two synthetic citekeys only (bff76dd1d, owner-approved 2026-12-07), and the fixtures were
+re-captured on pinned master with `source_chunks` (#482: 246 captures, 85 checkpoints, the answer files unchanged).
+The statements below that the changes are uncommitted, or that the replay is unverified, describe the session that
+wrote them.
 
 The four answer files in `modules/server/src/test/resources/oracle/research/` are byte-identical to master
 `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`. `answers.sha256` pins their bytes. The executable dependency
@@ -155,7 +171,7 @@ validated master run. Re-run the normal oracle replay checks separately; neither
 master re-capture proves next's research writes or completes M5 acceptance.
 
 
-## R1: independent records, storage reads and slugs (met)
+## R1: independent records, storage reads and slugs (met; landed in #450 and #474)
 
 R1 is met on branch `m5-r1-finish` (2026-12-11); the completion is recorded under "R1 completion" at the end of
 this section. The first part landed in PR #450. That branch included the merged library interfaces, separation checking and
@@ -217,7 +233,7 @@ write-equivalence claim is made.
 Validation on 2026-12-11: see the final report of this lane (compile of every part, main and test;
 `research-*`, `library-surface`, `server` and `architecture` suites; the format check).
 
-## R2: list and get surfaces (not started: dependencies)
+## R2: list and get surfaces (not started: dependencies; R3 and R12 have landed since, R10a/R10b have not)
 
 No R2 surface is landed. Every R2 answer carries a field another slice owns, so none could be compared whole
 and an interim answer would serve a wrong field:
@@ -236,9 +252,11 @@ Recommended order: R3 (coverage wire and service, including the empty-filter `nu
 R2's surfaces, with the library's filter-membership port; then R2 lands GET, `get_article` and the list on
 R1's `ArticlesControllers.view` and replays 844–2969 whole.
 
-## R3: coverage (implemented; two whole answers wait on the R0 capture)
+## R3: coverage (landed in #476; two whole answers wait on the R0 capture)
 
-Branch `m5-r3` (2026-12-11), stacked on `m5-r1-finish`.
+Branch `m5-r3` (2026-12-11), stacked on `m5-r1-finish`. The re-capture with `source_chunks` that the two answers
+wait on landed in #482; on 2026-12-12 `ResearchOracleReplaySuite` still leaves `searches` out of them (and out of
+R6's and R7's), so whether they now equal master's is unverified until the replay compares that field.
 
 | item | implementation | proof |
 |---|---|---|
@@ -275,7 +293,7 @@ R2 after R3: the full GET's `coverage` and `get_article`'s `coverage` part can u
 `formatting`. The list's filtered selection can use `SearchService.membership(filter, citekeys of the articles'
 source links)` (exact, no paging). R2 is not started.
 
-## R4: critique checklist and pairing inputs (implemented; its oracle steps belong to R6/R7/R13)
+## R4: critique checklist and pairing inputs (landed in #478; its oracle steps belong to R6/R7/R13)
 
 Branch `m5-r4` (2026-12-11), stacked on `m5-r3`. The pairing scope is the owner's (plan §2.3,
 [pairing-scope.md](pairing-scope.md)). All text and Markdown work is in research-model; nothing is in
@@ -322,7 +340,7 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 real converter), `ResearchOracleReplaySuite` 437 passing. `scripts/enforcement/format-check.sh` passed. No answer
 file, checkpoint or capture changed.
 
-## R12: article formatting lint and repair (implemented; its put/patch answers belong to R6/R7)
+## R12: article formatting lint and repair (landed in #479; its put/patch answers belong to R6/R7)
 
 Branch `m5-r12` (2026-12-11), stacked on `m5-r4`. The rules are M4 W4's `library.formatting.Format`, unchanged.
 
@@ -356,7 +374,7 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 439 passing. `scripts/enforcement/format-check.sh`
 passed. No answer file, checkpoint or capture changed.
 
-## R6: whole writes (implemented; whole answers wait on M9 attribution and the R3 capture gap)
+## R6: whole writes (landed in #480; whole answers wait on M9 attribution and the R3 capture gap)
 
 Branch `m5-r6` (2026-12-11), stacked on `m5-r12`.
 
@@ -398,7 +416,7 @@ Validation on 2026-12-11: root `Test/compile` passed. `research-model`, `-wire`,
 `ResearchOracleReplaySuite` 440 passing. `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or
 capture changed.
 
-## R7: patch (implemented; three whole answers wait on the R3 capture gap)
+## R7: patch (landed in #481; three whole answers wait on the R3 capture gap)
 
 Branch `m5-r7` (2026-12-12), stacked on `m5-r6`.
 
@@ -435,7 +453,7 @@ Validation on 2026-12-12: root `Test/compile` passed. `research-model`, `-wire`,
 600 tests, 0 failed, 1 ignored (`RealConverterDbSuite`), `ResearchOracleReplaySuite` 441 passing.
 `scripts/enforcement/format-check.sh` passed. No answer file, checkpoint or capture changed.
 
-## R8: versions (implemented)
+## R8: versions (landed in #484)
 
 Branch `m5-r8` (2026-12-12), stacked on `m5-r7`.
 
