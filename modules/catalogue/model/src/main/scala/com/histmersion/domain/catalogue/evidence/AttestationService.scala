@@ -11,6 +11,7 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.concurrent.atomic.AtomicReference
@@ -184,12 +185,18 @@ object AttestationService:
       }
 
   final class InMemory(
-      state: AtomicReference[CatalogueState],
-      sources: Event.Citekey => Option[Event.Citekey] = citekey => Some(citekey),
-      placeAlias: Place.Id => Option[Place.Id] = _ => None,
-      eventAlias: Event.Id => Option[Event.Id] = _ => None
+      state: AtomicReference[CatalogueState]
   ) extends AttestationService:
     private def catalogue: CatalogueState = state.get()
+
+    private def sources(citekey: Event.Citekey): Option[Event.Citekey] =
+      catalogue.canonicalSources.get(Event.Citekey.rawOf(citekey))
+
+    private def placeAlias(alias: Place.Id): Option[Place.Id] =
+      catalogue.aliases.get(Place.Alias.Alias.lifted(Place.Id.rawOf(alias)))
+
+    private def eventAlias(alias: Event.Id): Option[Event.Id] =
+      catalogue.eventAliases.get(Event.Id.rawOf(alias))
 
     private def named(raw: Option[String]): Option[String] =
       raw.map(_.trim).filter(_.nonEmpty)
@@ -276,10 +283,7 @@ object AttestationService:
               ctsUrn = att.ctsUrn,
               note = att.note
             )
-            s.copy(
-              attestations = s.attestations :+ created,
-              lastAttestationId = CatalogueState.LastAttestationId.counted(id)
-            )
+            appended(s, id, created)
           }
           Right(after.attestations.last)
 
@@ -289,26 +293,47 @@ object AttestationService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       find(id).map { found =>
-        val patched = found.copy(
-          quote = edit.quote.orElse(found.quote),
-          prefix = edit.prefix.orElse(found.prefix),
-          suffix = edit.suffix.orElse(found.suffix),
-          charStart = edit.charStart.orElse(found.charStart),
-          charEnd = edit.charEnd.orElse(found.charEnd),
-          chunkOrd = edit.chunkOrd.orElse(found.chunkOrd),
-          page = edit.page.orElse(found.page),
-          canvas = edit.canvas.orElse(found.canvas),
-          xywh = edit.xywh.orElse(found.xywh),
-          ctsUrn = edit.ctsUrn.orElse(found.ctsUrn),
-          note = edit.note.orElse(found.note)
-        )
-        val _ =
-          state.updateAndGet(s => s.copy(attestations = s.attestations.map(a => if a.id == id then patched else a)))
+        val patched = found
+          .modify(_.quote)
+          .setTo(edit.quote.orElse(found.quote))
+          .modify(_.prefix)
+          .setTo(edit.prefix.orElse(found.prefix))
+          .modify(_.suffix)
+          .setTo(edit.suffix.orElse(found.suffix))
+          .modify(_.charStart)
+          .setTo(edit.charStart.orElse(found.charStart))
+          .modify(_.charEnd)
+          .setTo(edit.charEnd.orElse(found.charEnd))
+          .modify(_.chunkOrd)
+          .setTo(edit.chunkOrd.orElse(found.chunkOrd))
+          .modify(_.page)
+          .setTo(edit.page.orElse(found.page))
+          .modify(_.canvas)
+          .setTo(edit.canvas.orElse(found.canvas))
+          .modify(_.xywh)
+          .setTo(edit.xywh.orElse(found.xywh))
+          .modify(_.ctsUrn)
+          .setTo(edit.ctsUrn.orElse(found.ctsUrn))
+          .modify(_.note)
+          .setTo(edit.note.orElse(found.note))
+        val _ = state.updateAndGet(s => replaced(s, id, patched))
         patched
       }
 
     def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =
       find(id).map { found =>
-        val _ = state.updateAndGet(s => s.copy(attestations = s.attestations.filterNot(_.id == id)))
+        val _ = state.updateAndGet(s => removed(s, id))
         found
       }
+
+    private def appended(s: CatalogueState, id: Long, created: Attestation): CatalogueState =
+      s.modify(_.attestations)
+        .setTo(s.attestations :+ created)
+        .modify(_.lastAttestationId)
+        .setTo(CatalogueState.LastAttestationId.counted(id))
+
+    private def replaced(s: CatalogueState, id: Attestation.Id, patched: Attestation): CatalogueState =
+      s.modify(_.attestations).setTo(s.attestations.map(a => if a.id == id then patched else a))
+
+    private def removed(s: CatalogueState, id: Attestation.Id): CatalogueState =
+      s.modify(_.attestations).setTo(s.attestations.filterNot(_.id == id))

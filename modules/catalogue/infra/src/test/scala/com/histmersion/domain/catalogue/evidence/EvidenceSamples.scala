@@ -152,6 +152,14 @@ object EvidenceSamples:
       .setTo(Map(zzBattle.id -> zzBattle, zzWar.id -> zzWar, gvp.id -> gvp))
       .modify(_.eventAliases)
       .setTo(Map("zz_ash" -> gvp.id))
+      .modify(_.canonicalSources)
+      .setTo(
+        Map(
+          "zzold_ash" -> Event.Citekey.lifted("zzvolc2004_ash"),
+          "zzhill1990_battle" -> Event.Citekey.lifted("zzhill1990_battle"),
+          "zzvolc2004_ash" -> Event.Citekey.lifted("zzvolc2004_ash")
+        )
+      )
       .modify(_.aliases)
       .setTo(Map(Place.Alias.Alias.lifted("zz_old_hill") -> zzHill.id))
       .modify(_.attestations)

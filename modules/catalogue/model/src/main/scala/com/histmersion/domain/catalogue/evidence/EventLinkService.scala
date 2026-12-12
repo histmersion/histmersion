@@ -522,30 +522,7 @@ object EventLinkService:
           named,
           weights
         )
-        val _ = state.updateAndGet { s =>
-          val kept = s.candidates.getOrElse(id, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
-          val merged = cands.foldLeft(kept) { (acc, c) =>
-            val at = acc.indexWhere(o => o.citekey == c.citekey)
-            if at >= 0 then
-              acc.updated(
-                at,
-                acc(at)
-                  .modify(_.score)
-                  .setTo(c.score)
-                  .modify(_.findings)
-                  .setTo(c.findings)
-                  .modify(_.passages)
-                  .setTo(c.passages)
-                  .modify(_.reasons)
-                  .setTo(c.reasons)
-              )
-            else acc :+ c
-          }
-          s.copy(
-            candidates = s.candidates.updated(id, merged),
-            linkChecks = s.linkChecks + id
-          )
-        }
+        val _ = state.updateAndGet(s => computed(s, id, cands))
       }
 
     private def passagesIn(ck: Event.Citekey, names: Vector[String]): Vector[Event.Candidate.Passage] =
@@ -614,10 +591,7 @@ object EventLinkService:
             )
           else acc :+ c.modify(_.eventId).setTo(current).modify(_.status).setTo(Event.Candidate.Status.Proposed)
         }
-        s.copy(
-          candidates = s.candidates.updated(current, merged),
-          linkChecks = s.linkChecks + current
-        )
+        saved(s, current, merged)
       }
       Right(())
 
@@ -626,20 +600,63 @@ object EventLinkService:
     ): Either[Problems, Boolean] =
       val current = aliasOf(id)
       val had = catalogue.candidates.getOrElse(current, Vector.empty).exists(_.citekey == citekey)
-      val _ = state.updateAndGet(s =>
-        s.copy(candidates =
-          s.candidates.updated(
-            current,
-            s.candidates
-              .getOrElse(current, Vector.empty)
-              .map(c => if c.citekey == citekey then c.modify(_.status).setTo(status) else c)
-          )
-        )
-      )
+      val _ = state.updateAndGet(s => statusSet(s, current, citekey, status))
       Right(had)
 
     def checked(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Boolean] =
       Right(catalogue.linkChecks.contains(aliasOf(id)))
+
+    private def saved(s: CatalogueState, current: Event.Id, merged: Vector[Event.Candidate]): CatalogueState =
+      s.modify(_.candidates)
+        .setTo(s.candidates.updated(current, merged))
+        .modify(_.linkChecks)
+        .setTo(s.linkChecks + current)
+
+    private def statusSet(
+        s: CatalogueState,
+        current: Event.Id,
+        citekey: Event.Citekey,
+        status: Event.Candidate.Status
+    ): CatalogueState =
+      withCandidate(s, current, citekey, _.modify(_.status).setTo(status))
+
+    private def withCandidate(
+        s: CatalogueState,
+        id: Event.Id,
+        citekey: Event.Citekey,
+        f: Event.Candidate => Event.Candidate
+    ): CatalogueState =
+      s.modify(_.candidates)
+        .setTo(
+          s.candidates.updated(
+            id,
+            s.candidates.getOrElse(id, Vector.empty).map(c => if c.citekey == citekey then f(c) else c)
+          )
+        )
+
+    private def computed(s: CatalogueState, id: Event.Id, cands: Vector[Event.Candidate]): CatalogueState =
+      val kept = s.candidates.getOrElse(id, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
+      val merged = cands.foldLeft(kept) { (acc, c) =>
+        val at = acc.indexWhere(o => o.citekey == c.citekey)
+        if at >= 0 then
+          acc.updated(
+            at,
+            acc(at)
+              .modify(_.score)
+              .setTo(c.score)
+              .modify(_.findings)
+              .setTo(c.findings)
+              .modify(_.passages)
+              .setTo(c.passages)
+              .modify(_.reasons)
+              .setTo(c.reasons)
+          )
+        else acc :+ c
+      }
+      s.modify(_.candidates)
+        .setTo(s.candidates.updated(id, merged))
+        .modify(_.linkChecks)
+        .setTo(s.linkChecks + id)
 
     def recompute(id: Event.Id)(using
         creator: Creator
@@ -680,18 +697,9 @@ object EventLinkService:
         Right((Vector.empty[Attestation], Vector.empty[Result.Refused]))
       ) { (acc: Either[Problems, (Vector[Attestation], Vector[Result.Refused])], citekey: Event.Citekey) =>
         acc.flatMap { (attested: Vector[Attestation], refused: Vector[Result.Refused]) =>
-          val _ = state.updateAndGet { s =>
-            s.copy(candidates =
-              s.candidates.updated(
-                current,
-                s.candidates
-                  .getOrElse(current, Vector.empty)
-                  .map(c =>
-                    if c.citekey == citekey then c.modify(_.status).setTo(Event.Candidate.Status.Confirmed) else c
-                  )
-              )
-            )
-          }
+          val _ = state.updateAndGet(s =>
+            withCandidate(s, current, citekey, _.modify(_.status).setTo(Event.Candidate.Status.Confirmed))
+          )
           val already =
             ownCitekey.contains(citekey) ||
               catalogue.attestations.exists(a =>
@@ -737,18 +745,9 @@ object EventLinkService:
         val ownCitekey = catalogue.events.get(current).flatMap(_.citekey)
         val worked = confirmAll(current, ownCitekey, request.confirm)
         val _ = request.reject.foreach { citekey =>
-          val _ = state.updateAndGet { s =>
-            s.copy(candidates =
-              s.candidates.updated(
-                current,
-                s.candidates
-                  .getOrElse(current, Vector.empty)
-                  .map(c =>
-                    if c.citekey == citekey then c.modify(_.status).setTo(Event.Candidate.Status.Rejected) else c
-                  )
-              )
-            )
-          }
+          val _ = state.updateAndGet(s =>
+            withCandidate(s, current, citekey, _.modify(_.status).setTo(Event.Candidate.Status.Rejected))
+          )
         }
         worked.map { (attested, refused) =>
           Result(links = answerOf(current), attested = attested, refused = refused, rejected = request.reject)

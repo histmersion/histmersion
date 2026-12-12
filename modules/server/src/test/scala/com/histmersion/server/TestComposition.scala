@@ -127,6 +127,7 @@ final case class TestComposition(
     runtimeSettings: Option[LayeredSettings] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
+  val catalogue: AtomicReference[CatalogueState] = AtomicReference(CatalogueState.empty)
 
   def composition: Composition^ = memory(TestComposition.noConverter)
   def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =
@@ -181,13 +182,13 @@ final case class TestComposition(
       gazetteerSettings: CatalogueJobs.Settings,
       basemap: BasemapService = TestComposition.basemap,
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
-      events: EventService = TestComposition.events,
-      placeScope: PlaceScopeService = TestComposition.placeScope,
+      events: EventService = TestComposition.events(catalogue),
+      placeScope: PlaceScopeService = TestComposition.placeScope(catalogue),
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
-      attestations: AttestationService = TestComposition.attestations,
-      eventLinks: EventLinkService = TestComposition.eventLinks,
-      eventImports: EventImportService = TestComposition.eventImports,
-      leads: LeadService = TestComposition.leads,
+      attestations: AttestationService = TestComposition.attestations(catalogue),
+      eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
+      eventImports: EventImportService = TestComposition.eventImports(catalogue),
+      leads: LeadService = TestComposition.leads(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     memory(
@@ -219,7 +220,7 @@ final case class TestComposition(
   private def memory(
       converter: Converter,
       supervisor: ConverterSupervisor = ConverterSupervisor.none,
-      places: PlaceService = PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      places: PlaceService = PlaceService.InMemory(catalogue),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
@@ -229,13 +230,13 @@ final case class TestComposition(
       gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings,
       basemap: BasemapService = TestComposition.basemap,
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
-      events: EventService = TestComposition.events,
-      placeScope: PlaceScopeService = TestComposition.placeScope,
+      events: EventService = TestComposition.events(catalogue),
+      placeScope: PlaceScopeService = TestComposition.placeScope(catalogue),
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
-      attestations: AttestationService = TestComposition.attestations,
-      eventLinks: EventLinkService = TestComposition.eventLinks,
-      eventImports: EventImportService = TestComposition.eventImports,
-      leads: LeadService = TestComposition.leads,
+      attestations: AttestationService = TestComposition.attestations(catalogue),
+      eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
+      eventImports: EventImportService = TestComposition.eventImports(catalogue),
+      leads: LeadService = TestComposition.leads(catalogue),
       sourcesOverride: Option[SourceService] = None
   ): Composition^ =
     val originals =
@@ -260,7 +261,7 @@ final case class TestComposition(
         state = library,
         placed = AtomicReference(Vector.empty),
         site = SearchService.Site(
-          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          places = TestComposition.placeScope(catalogue),
           snippet = TestComposition.searching.snippet.words
         )
       ),
@@ -308,7 +309,7 @@ final case class TestComposition(
         state = AtomicReference(LibraryState.empty),
         placed = AtomicReference(Vector.empty),
         site = SearchService.Site(
-          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          places = TestComposition.placeScope(catalogue),
           snippet = TestComposition.searching.snippet.words
         )
       ),
@@ -319,7 +320,7 @@ final case class TestComposition(
       items: Ingest.Queue.Items = TestComposition.noItems,
       converter: Converter = TestComposition.noConverter,
       supervisor: ConverterSupervisor = ConverterSupervisor.none,
-      places: PlaceService = PlaceService.InMemory(AtomicReference(CatalogueState.empty)),
+      places: PlaceService = PlaceService.InMemory(catalogue),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
@@ -329,13 +330,13 @@ final case class TestComposition(
       gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings,
       basemap: BasemapService = TestComposition.basemap,
       basemapSite: BasemapService.Site = TestComposition.basemapSite,
-      events: EventService = TestComposition.events,
-      placeScope: PlaceScopeService = TestComposition.placeScope,
+      events: EventService = TestComposition.events(catalogue),
+      placeScope: PlaceScopeService = TestComposition.placeScope(catalogue),
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
-      attestations: AttestationService = TestComposition.attestations,
-      eventLinks: EventLinkService = TestComposition.eventLinks,
-      eventImports: EventImportService = TestComposition.eventImports,
-      leads: LeadService = TestComposition.leads
+      attestations: AttestationService = TestComposition.attestations(catalogue),
+      eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
+      eventImports: EventImportService = TestComposition.eventImports(catalogue),
+      leads: LeadService = TestComposition.leads(catalogue)
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -615,9 +616,9 @@ object TestComposition:
       .flatMap(layers => EventsConfig.settings(layers.resolved).left.map(_.toString))
       .fold(problem => throw AssertionError(problem), identity)
 
-  def events: EventService =
+  def events(state: AtomicReference[CatalogueState]): EventService =
     EventService.InMemory(
-      AtomicReference(CatalogueState.empty),
+      state,
       geometry = GeometryCodec(),
       proximity = EventService.Proximity(
         linksKm = EventService.Tolerance.Km(150.0),
@@ -629,8 +630,8 @@ object TestComposition:
       catalogues = Composition.catalogueInfos(bundledEvents)
     )
 
-  def placeScope: PlaceScopeService =
-    PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty))
+  def placeScope(state: AtomicReference[CatalogueState]): PlaceScopeService =
+    PlaceScopeService.InMemory(state)
 
   def proximity: EventService.Proximity =
     EventService.Proximity(
@@ -658,27 +659,27 @@ object TestComposition:
       passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(passages.time)
     )
 
-  def attestations: AttestationService =
-    AttestationService.InMemory(AtomicReference(CatalogueState.empty))
+  def attestations(state: AtomicReference[CatalogueState]): AttestationService =
+    AttestationService.InMemory(state)
 
-  def eventLinks: EventLinkService =
+  def eventLinks(state: AtomicReference[CatalogueState]): EventLinkService =
     EventLinkService.InMemory(
-      AtomicReference(CatalogueState.empty),
+      state,
       GeometryCodec(),
       proximity,
       settings = Live.fixed(linkSettings)
     )
 
-  def eventImports: EventImportService =
+  def eventImports(state: AtomicReference[CatalogueState]): EventImportService =
     EventImportService.InMemory(
-      AtomicReference(CatalogueState.empty),
+      state,
       EventImportService.CatalogueReader.none,
       Composition.catalogueInfos(bundledEvents),
-      eventLinks
+      eventLinks(state)
     )
 
-  def leads: LeadService =
-    LeadService.InMemory(AtomicReference(CatalogueState.empty), GeometryCodec(), proximity)
+  def leads(state: AtomicReference[CatalogueState]): LeadService =
+    LeadService.InMemory(state, GeometryCodec(), proximity)
 
   def eventsLimits: EventsControllers.Limits =
     val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
