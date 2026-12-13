@@ -1,15 +1,19 @@
-package com.histmersion.cli.kernel
+package com.histmersion
+package cli.kernel
 
-import com.histmersion.api.kernel.operation.{Asked, Command}
-import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
-import scala.annotation.tailrec
+import api.kernel.operation.{Asked, Command}
+import kernel.boundary.cli.NewtypeCli.spelled
+
 import sttp.model.Uri
+
+import scala.annotation.tailrec
 
 final case class Invocation(
     command: Command,
     captures: Vector[String],
     query: Vector[(String, String)],
-    body: Option[String]
+    body: Option[String],
+    output: Invocation.Output = Invocation.Output.Plain
 ):
   def asked: Asked = Asked(captures = captures, parameters = query, body = body)
 
@@ -17,6 +21,9 @@ final case class Invocation(
     server.addPath(Invocation.filled(command.path.toList, captures.toList, Vector.empty)).addParams(query*)
 
 object Invocation:
+  enum Output derives CanEqual:
+    case Plain, Json
+
   enum Problem derives CanEqual:
     case NoCommand(words: Vector[String])
     case UnknownOption(name: String)
@@ -25,6 +32,7 @@ object Invocation:
     case MissingOption(name: String)
     case ExtraArgument(text: String)
     case NoBody
+    case InvalidSwitch(name: String)
 
     def sentence: String = this match
       case NoCommand(words)      => s"no command '${words.mkString(" ")}': histmersion --help lists them"
@@ -34,6 +42,7 @@ object Invocation:
       case MissingOption(name)   => s"the command needs --$name"
       case ExtraArgument(text)   => s"the command takes no argument '$text'"
       case NoBody                => "the command takes no --body"
+      case InvalidSwitch(name)   => s"--$name needs true or false"
 
   def of(listing: Command.Listing, arguments: Vector[String]): Either[Vector[Problem], Invocation] =
     listing.commands
@@ -43,9 +52,18 @@ object Invocation:
       .flatMap(command => supplied(command, arguments.drop(command.words.size)))
 
   private def supplied(command: Command, rest: Vector[String]): Either[Vector[Problem], Invocation] =
-    val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty)
-    val captureNames = command.path.filter(_.role == Command.Segment.Role.Capture).map(_.text.spelled)
-    val optionNames = command.parameters.map(_.name.spelled).toSet + "body"
+    val baseline = command.projection.flatMap(_.baseline).map(_.spelled)
+    val switches =
+      command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ Option.when(baseline.isEmpty)("json")
+    val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty, switches)
+    val captureNames = command.projection
+      .flatMap(_.argument)
+      .map(name => Vector(name.spelled))
+      .getOrElse(
+        command.path.filter(_.role == Command.Segment.Role.Capture).map(_.text.spelled)
+      )
+    val optionNames = command.parameters.map(_.name.spelled).toSet ++ switches ++
+      command.projection.toVector.flatMap(_.fields).map(_.option.spelled) ++ baseline + "body"
     val missingCaptures = captureNames.drop(read.positional.size).map(Problem.MissingArgument(_))
     val extra = read.positional.drop(captureNames.size).map(Problem.ExtraArgument(_))
     val unknown = read.options.map(_._1).filterNot(optionNames.contains).distinct.map(Problem.UnknownOption(_))
@@ -56,14 +74,20 @@ object Invocation:
       .map(Problem.MissingOption(_))
     val body = read.options.collectFirst { case ("body", text) => text }
     val bodyRefused = body.filter(_ => command.body == Command.Body.Empty).map(_ => Problem.NoBody).toVector
-    val problems = read.problems ++ missingCaptures ++ extra ++ unknown ++ missingOptions ++ bodyRefused
+    val invalidSwitches = read.options.collect {
+      case (name, value) if switches.contains(name) && value != "true" && value != "false" =>
+        Problem.InvalidSwitch(name)
+    }
+    val problems =
+      read.problems ++ missingCaptures ++ extra ++ unknown ++ missingOptions ++ bodyRefused ++ invalidSwitches
     Either.cond(
       problems.isEmpty,
       Invocation(
         command = command,
         captures = read.positional,
-        query = read.options.filterNot(_._1 == "body"),
-        body = body
+        query = read.options.filterNot(pair => pair._1 == "body" || baseline.isEmpty && pair._1 == "json"),
+        body = body,
+        output = if baseline.isEmpty && read.options.contains("json" -> "true") then Output.Json else Output.Plain
       ),
       problems
     )
@@ -79,17 +103,20 @@ object Invocation:
         rest: List[String],
         positional: Vector[String],
         options: Vector[(String, String)],
-        problems: Vector[Problem]
+        problems: Vector[Problem],
+        switches: Set[String]
     ): Read = rest match
       case Nil                                                               => Read(positional, options, problems)
       case option :: tail if option.startsWith("--") && option.contains('=') =>
         val (name, value) = option.drop(2).span(_ != '=')
-        of(tail, positional, options :+ (name -> value.drop(1)), problems)
+        of(tail, positional, options :+ (name -> value.drop(1)), problems, switches)
+      case option :: tail if option.startsWith("--") && switches.contains(option.drop(2)) =>
+        of(tail, positional, options :+ (option.drop(2) -> "true"), problems, switches)
       case option :: value :: tail if option.startsWith("--") && !value.startsWith("--") =>
-        of(tail, positional, options :+ (option.drop(2) -> value), problems)
+        of(tail, positional, options :+ (option.drop(2) -> value), problems, switches)
       case option :: tail if option.startsWith("--") =>
-        of(tail, positional, options, problems :+ Problem.MissingValue(option.drop(2)))
-      case argument :: tail => of(tail, positional :+ argument, options, problems)
+        of(tail, positional, options, problems :+ Problem.MissingValue(option.drop(2)), switches)
+      case argument :: tail => of(tail, positional :+ argument, options, problems, switches)
 
   @tailrec private def filled(
       segments: List[Command.Segment],

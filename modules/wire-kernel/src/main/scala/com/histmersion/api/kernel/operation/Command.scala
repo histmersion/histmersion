@@ -1,8 +1,10 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.WireConfig.given
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -17,7 +19,8 @@ final case class Command(
     method: Command.Method,
     path: Vector[Command.Segment],
     parameters: Vector[Command.Parameter],
-    body: Command.Body
+    body: Command.Body,
+    projection: Option[Projection] = None
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -82,7 +85,12 @@ object Command:
     @named("json") case Json
     @named("text") case Text
 
-  def of[I, O](operation: Operation[I, O], words: Vector[Word], permission: Permission.Name): Command =
+  def of[I, O](
+      operation: Operation[I, O],
+      words: Vector[Word],
+      permission: Permission.Name,
+      projection: Option[Projection] = None
+  ): Command =
     val inputs = basics(operation.endpoint.input)
     Command(
       words = words,
@@ -101,7 +109,8 @@ object Command:
           about = info.description.map(Parameter.About.of)
         )
       },
-      body = inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty)
+      body = inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty),
+      projection = projection
     )
 
   private def basics(input: EndpointInput[?]): Vector[EndpointInput.Basic[?]] = input match

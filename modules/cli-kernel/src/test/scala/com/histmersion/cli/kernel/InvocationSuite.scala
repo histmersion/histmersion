@@ -1,12 +1,20 @@
-package com.histmersion.cli.kernel
+package com.histmersion
+package cli.kernel
 
-import com.histmersion.api.kernel.operation.Command
-import com.histmersion.api.kernel.operation.Operation
-import com.histmersion.api.kernel.operation.Permission
+import api.kernel.operation.Command
+import api.kernel.operation.Operation
+import api.kernel.operation.Permission
+
 import munit.FunSuite
 import sttp.client4.UriContext
 
 final class InvocationSuite extends FunSuite:
+  test("an output JSON switch after the command does not become an HTTP query parameter"):
+    val invoked = Invocation.of(listing, Vector("notes", "--json"))
+    assertEquals(invoked.map(_.output), Right(Invocation.Output.Json))
+    assertEquals(invoked.map(_.query), Right(Vector.empty))
+    assert(Invocation.of(listing, Vector("notes", "--json=maybe")).isLeft)
+
   private def segment(kind: Command.Segment.Role, text: Command.Segment.Text): Command.Segment =
     Command.Segment(kind, text)
 

@@ -1,4 +1,5 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
 trait Catalogue[Op[_, _]]:
   def operations: Vector[Catalogue.Declared[Op, ?, ?]]
@@ -8,8 +9,10 @@ trait Catalogue[Op[_, _]]:
 
   def guidance[I, O](declared: Op[I, O]): Option[Operation.Guidance] = None
 
+  def projection[I, O](declared: Op[I, O]): Option[Projection] = None
+
   final def command[I, O](declared: Op[I, O] & Requires[?]): Command =
-    Command.of(operation(declared), words(declared), declared.permission)
+    Command.of(operation(declared), words(declared), declared.permission, projection(declared))
 
   final def requirements: Vector[Operation.Requirement] =
     operations.map { case Catalogue.Declared(declared) => requirement(declared) }

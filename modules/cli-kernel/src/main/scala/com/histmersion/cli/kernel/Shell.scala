@@ -1,16 +1,24 @@
-package com.histmersion.cli.kernel
+package com.histmersion
+package cli.kernel
+
+import api.kernel.Markdown
+import api.kernel.operation.Command
+import api.kernel.problem.Error
+import kernel.boundary.cli.NewtypeCli.spelled
+import util.console.Console
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonValueCodec}
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.Command
-import com.histmersion.api.kernel.problem.Error
-import com.histmersion.kernel.boundary.cli.NewtypeCli.spelled
-import com.histmersion.util.console.Console
-import scala.annotation.tailrec
-import scala.util.control.NonFatal
 import sttp.model.Uri
 
-final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Rendering):
+import scala.annotation.tailrec
+import scala.util.control.NonFatal
+
+final class Shell(
+    transport: Transport,
+    reach: Shell.Reach,
+    rendering: Shell.Rendering,
+    files: FileAccess = FileAccess.unavailable
+):
   def run(arguments: Vector[String])(using console: Console): Exit =
     run(Shell.Options.of(arguments))
 
@@ -53,31 +61,67 @@ final class Shell(transport: Transport, reach: Shell.Reach, rendering: Shell.Ren
           problems.foreach(problem => console.problem(problem.sentence))
           Exit.Usage
         case Right(invocation) =>
-          transport.send(
-            Transport.Request(
-              method = invocation.command.method,
-              url = invocation.url(server),
-              body = invocation.body,
-              key = key,
-              contentType = invocation.command.body match
-                case Command.Body.Text  => Some("text/plain")
-                case Command.Body.Json  => None
-                case Command.Body.Empty => None
-            )
-          ) match
-            case Left(unreachable)                                                  => Shell.unreachable(unreachable)
-            case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
-              val rendered =
-                if options.json == Shell.Asked.Yes then None
-                else rendering.markdown(invocation, answer.status, answer.body)
-              console.line(rendered.fold(answer.body)(_.spelled))
-              Exit.Done
-            case Right(answer) => failed(answer)
+          FileProjection(
+            files,
+            new FileProjection.Exchange:
+              def send(invocation: Invocation): Either[FileProjection.Failure, Transport.Answer] =
+                sent(invocation).left
+                  .map(unreachable =>
+                    FileProjection.Failure(s"${unreachable.url.toString}: ${unreachable.reason}", Exit.Unreachable)
+                  )
+                  .flatMap { answer =>
+                    if answer.succeeded == Transport.Answer.Kind.Success then Right(answer)
+                    else
+                      Left(
+                        Shell
+                          .decoded[Error](answer.body)
+                          .fold(
+                            FileProjection
+                              .Failure(s"the server answered ${answer.status.toString}: ${answer.body}", Exit.Fault)
+                          )(error =>
+                            FileProjection.Failure(
+                              error.problems.toVector.map(_.text.spelled).mkString("; "),
+                              Exit.of(error.outcome)
+                            )
+                          )
+                      )
+                  }
+              def show(invocation: Invocation): Exit = shown(invocation)
+          ).run(invocation, listing) match
+            case Right(exit)   => exit
+            case Left(problem) =>
+              console.problem(problem.sentence)
+              problem.exit
 
-    private def failed(answer: Transport.Answer): Exit =
+    private def sent(invocation: Invocation): Either[Transport.Unreachable, Transport.Answer] =
+      transport.send(
+        Transport.Request(
+          method = invocation.command.method,
+          url = invocation.url(server),
+          body = invocation.body,
+          key = key,
+          contentType = invocation.command.body match
+            case Command.Body.Text  => Some("text/plain")
+            case Command.Body.Json  => None
+            case Command.Body.Empty => None
+        )
+      )
+
+    private def shown(invocation: Invocation): Exit =
+      sent(invocation) match
+        case Left(unreachable)                                                  => Shell.unreachable(unreachable)
+        case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
+          val rendered =
+            if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then None
+            else rendering.markdown(invocation, answer.status, answer.body)
+          console.line(rendered.fold(answer.body)(_.spelled))
+          Exit.Done
+        case Right(answer) => failed(answer, invocation.output)
+
+    private def failed(answer: Transport.Answer, output: Invocation.Output = Invocation.Output.Plain): Exit =
       Shell.decoded[Error](answer.body) match
         case Some(error) =>
-          if options.json == Shell.Asked.Yes then console.line(answer.body)
+          if options.json == Shell.Asked.Yes || output == Invocation.Output.Json then console.line(answer.body)
           else error.problems.toVector.foreach(problem => console.problem(problem.text.spelled))
           Exit.of(error.outcome)
         case None =>
@@ -117,18 +161,34 @@ object Shell:
 
   def usage(command: Command): String =
     val captures =
-      command.path.filter(_.role == Command.Segment.Role.Capture).map(segment => s"<${segment.text.spelled}>")
+      command.projection
+        .flatMap(_.argument)
+        .map(name => Vector(s"<${name.spelled}>"))
+        .getOrElse(
+          command.path.filter(_.role == Command.Segment.Role.Capture).map(segment => s"<${segment.text.spelled}>")
+        )
     val parameters = command.parameters.map { parameter =>
-      val option = s"--${parameter.name.spelled} <value>"
+      val option = if command.projection.exists(_.switches.contains(parameter.name)) then s"--${parameter.name.spelled}"
+      else s"--${parameter.name.spelled} <value>"
       parameter.presence match
         case Command.Parameter.Presence.Required => option
         case Command.Parameter.Presence.Optional => s"[$option]"
     }
-    val body = command.body match
-      case Command.Body.Json  => Vector("[--body <json>]")
-      case Command.Body.Text  => Vector("[--body <text>]")
-      case Command.Body.Empty => Vector.empty
-    val line = (command.words.map(_.spelled) ++ captures ++ parameters ++ body).mkString(" ")
+    val projected = command.projection.toVector.flatMap { projection =>
+      projection.switches
+        .filterNot(name => command.parameters.exists(_.name == name))
+        .map(name => s"[--${name.spelled}]") ++
+        projection.fields.map(field => s"[--${field.option.spelled} <value>]") ++
+        projection.baseline.map(name => s"[--${name.spelled} <json>]").toVector ++
+        Option.when(projection.baseline.isEmpty)("[--json]").toVector
+    }
+    val body = if command.projection.exists(_.files.isDefined) then Vector.empty
+    else
+      command.body match
+        case Command.Body.Json  => Vector("[--body <json>]")
+        case Command.Body.Text  => Vector("[--body <text>]")
+        case Command.Body.Empty => Vector.empty
+    val line = (command.words.map(_.spelled) ++ captures ++ parameters ++ projected ++ body).mkString(" ")
     s"$line\n    ${command.summary.spelled}"
 
   def selfCheck(using console: Console): Exit =

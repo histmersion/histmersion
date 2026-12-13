@@ -1,12 +1,18 @@
-package com.histmersion.kernel.boundary.cli
+package com.histmersion
+package kernel.boundary.cli
 
-import com.histmersion.kernel.boundary.cli.Arguments.{Label, Limit}
-import com.histmersion.kernel.boundary.cli.NewtypeCli.{spelled, given}
+import kernel.boundary.cli.Arguments.{Label, Limit}
+import kernel.boundary.cli.NewtypeCli.{spelled, given}
+
 import munit.FunSuite
 import org.rogach.scallop.{stringConverter, ValueConverter}
 import org.scalacheck.{Arbitrary, Prop, Test}
 
 final class NewtypeCliLawSuite extends FunSuite:
+  test("the CLI boundary retains a long newtype's exact number"):
+    import NewtypeCli.number
+    assertEquals(Arguments.Limit(1700000000123L).number, 1700000000123L)
+
   private def holds(property: Prop): Unit =
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(500), property)
     assert(result.passed, result.status.toString)
