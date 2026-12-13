@@ -24,6 +24,12 @@ final class PostgresTransactor private[database] (
   private val reads = Magnum(pool, (connection: Connection) => connection.setReadOnly(true))
   private val writes = Magnum(pool)
   private val current = context.current
+  private val snapshots = Magnum(
+    pool,
+    (connection: Connection) =>
+      connection.setReadOnly(true)
+      connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ)
+  )
 
   def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
     if current.isBound then
@@ -79,6 +85,9 @@ final class PostgresTransactor private[database] (
           }
         catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
       if mode == PostgresTransactor.Mode.Write then admitted(opened) else opened
+
+  def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
+    snapshots.transact(work(using ReadConnected(summon[DbTx])))
 
   private def committed[A](work: WriteTx ?=> Either[Problems, A]): Either[Problems, A] =
     try
