@@ -22,6 +22,46 @@ trait OwnerPort[Snapshot, Change, State]:
 object OwnerPort:
   final case class Changed[Snapshot, State](snapshot: Snapshot, state: State)
 
+  trait Component:
+    type Snapshot
+    type Change
+    type State
+    def port: OwnerPort[Snapshot, Change, State]
+
+  def component[A, B, C](value: OwnerPort[A, B, C]): Component {
+    type Snapshot = A
+    type Change = B
+    type State = C
+  } = new Component:
+    type Snapshot = A
+    type Change = B
+    type State = C
+    def port: OwnerPort[A, B, C] = value
+
+  enum Conflict derives CanEqual:
+    case DuplicateOwner(owner: Contribution.Owner)
+    case UnknownOwner(owner: Contribution.Owner)
+    case MissingOwner(owner: Contribution.Owner)
+    case OwnerOrder(expected: Vector[Contribution.Owner], actual: Vector[Contribution.Owner])
+
+  final class Registered[Snapshot, Change, State] private[OwnerPort] (
+      val registry: Registry,
+      val port: OwnerPort[Snapshot, Change, State]
+  )
+
+  def registered[Snapshot, Change, State](
+      registry: Registry,
+      port: OwnerPort[Snapshot, Change, State]
+  ): Either[Conflict, Registered[Snapshot, Change, State]] =
+    val actual = port.owners.toVector
+    val expected = registry.owners
+    for
+      _ <- actual.find(owner => actual.count(_ == owner) > 1).map(Conflict.DuplicateOwner(_)).toLeft(())
+      _ <- actual.find(owner => !expected.contains(owner)).map(Conflict.UnknownOwner(_)).toLeft(())
+      _ <- expected.find(owner => !actual.contains(owner)).map(Conflict.MissingOwner(_)).toLeft(())
+      _ <- Either.cond(actual == expected, (), Conflict.OwnerOrder(expected = expected, actual = actual))
+    yield new Registered(registry = registry, port = port)
+
   def together[A, B, C, D, S, T](
       first: OwnerPort[A, C, S],
       second: OwnerPort[B, D, T]

@@ -24,8 +24,8 @@ object DataService:
 
   def apply[Snapshot, Change, State](
       transactor: Transactor,
-      port: OwnerPort[Snapshot, Change, State]
-  ): DataService[Snapshot, Change] = Implementation(transactor = transactor, port = port)
+      registered: OwnerPort.Registered[Snapshot, Change, State]
+  ): DataService[Snapshot, Change] = Implementation(transactor = transactor, port = registered.port)
 
   final private class Implementation[Snapshot, Change, State](
       transactor: Transactor,
@@ -40,8 +40,10 @@ object DataService:
 
   final class InMemory[Snapshot, Change, State](
       state: AtomicReference[DataState[State]],
-      port: OwnerPort[Snapshot, Change, State]
+      registered: OwnerPort.Registered[Snapshot, Change, State]
   ) extends DataService[Snapshot, Change]:
+    private val port = registered.port
+
     def snapshot()(using Granted.SettingsRead): Either[Problems, Snapshot] = port.snapshot(state.get().owners)
 
     def write(expected: Snapshot, change: Change, creator: Creator)(using

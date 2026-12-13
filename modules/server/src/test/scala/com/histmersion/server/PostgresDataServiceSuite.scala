@@ -4,10 +4,10 @@ package server
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import domain.library.Citekey
-import domain.library.data.{ReindexLocks, ReindexPort}
+import domain.library.{Citekey, LibraryState}
+import domain.library.data.{LibraryProtocol, ReindexLocks, ReindexPort}
 import domain.library.sources.{Body, PostgresSourceRepository, Put, Source, SourceService}
-import util.data.registry.DataService
+import util.data.registry.{DataService, OwnerPort, Registry}
 import util.database.{Instance, TestDatabase}
 import util.identity.{OriginService, PostgresOriginRepository}
 
@@ -34,9 +34,16 @@ final class PostgresDataServiceSuite extends DataServiceContract:
         ReindexLocks.postgres,
         sourceSite.modify(_.chunk).setTo(Body.Length(30))
       )
-      val data = DataService(database.transactor, port)
+      val registry = Registry
+        .from(Vector(LibraryProtocol.contribution))
+        .fold(conflict => fail(conflict.toString), identity)
+      val registered = OwnerPort
+        .registered(registry = registry, port = port)
+        .fold(conflict => fail(conflict.toString), identity)
+      val data = DataService(database.transactor, registered)
       use(new World:
         def service: DataService[ReindexPort.Snapshot, ReindexPort.Change] = data
+        def port: OwnerPort[ReindexPort.Snapshot, ReindexPort.Change, LibraryState] = registered.port
 
         def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
           sources.put(citekey = citekey, put = put, creator = creator)
