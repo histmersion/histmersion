@@ -16,7 +16,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** fixtures and replay ledger | compact scenario replay inputs implemented; local validation below; CI not run | 22 immutable answers, 1,894 ledger sections, nine original master tests, 763 paired requests/responses, six small base inputs and 24 final-state digests; §7.1 supersedes checkpoint storage in §7 |
-| **S1** contribution protocol | partial; fixture prerequisite resolved, registration gates and ownership ledger exercised; §8–§9 | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
+| **S1** contribution protocol | implemented for the clarified mandatory-binding/dispatch scope; local checks §10; CI not run | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership; concrete owner behaviours remain in S5, S10 and S11 |
 | **S2** backups | not started | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; backup section and matching archived contents |
 | **S3** restore/maintenance | M1 database/gate prerequisites only | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | not started | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
@@ -350,6 +350,9 @@ data operations, restored-live-density measurements and the later slices' contra
 
 ## 8. S1 partial local implementation and stop (2026-12-13)
 
+This section records the earlier stop. Section 9 resolves its fixture prerequisite, and the owner's scope
+clarification in §7.1 and §10 supersedes the earlier requirement to instantiate all concrete adapters in S1.
+
 S1 was branched from the completed S0 tip `6352e36a6a4a4c023f5c55d2c63887b9b930dfb0`.
 Code head at the stop is `bc82849b22`; no enforcement file or immutable answer changed. This is **not S1
 acceptance**. The brief explicitly requires stopping when an enforcement prerequisite is needed.
@@ -495,11 +498,11 @@ checks the negative full-composition path with the real library port. Registry v
 table-backed cache that claims another owner's table; tests cover the previously unexercised duplicate record,
 merge-rule, mirror, figure and import-step cases.
 
-This is a typed composition boundary, **not an instantiated all-owner production composition**. Library reindex
-remains the only populated concrete owner port exercised here. No empty adapter was supplied for another owner,
-and the all-owner/cross-owner-trigger execution contract remains unestablished. S1 is therefore still partial;
-passing compilation and registration checks do not establish its complete acceptance. No behavior difference or
-new enforcement exception was accepted.
+This is a typed composition boundary. Library reindex remains the populated concrete owner port exercised here.
+No empty adapter was supplied for another owner. Under the owner's 2026-12-13 clarification, mandatory owner
+bindings and dispatch establish S1's scope; concrete owner behaviours and cross-owner integration remain with
+S5, S10 and S11. These checks do not establish those later behaviours. No behaviour difference or new enforcement
+exception was accepted.
 
 [`M8Ownership.py`](../../tools/refactor/M8Ownership.py) and its five tests generate the supporting
 [`ownership.jsonl`](../../modules/server/src/test/resources/oracle/m8/ownership.jsonl) index: every one of the 358
@@ -544,3 +547,45 @@ canary and tracked-source check. The strict documentation build reported no issu
 signatures. Local signature verification could not read the sandbox-protected GPG trust database
 (`Operation not permitted`); the escalation request returned `approval request failed`. No oracle was re-recorded,
 no external message was posted, and nothing was pushed.
+
+## 10. Rebased compact S0 and preserved S1 validation (2026-12-13)
+
+S0 now contains three signed commits above `next-base`: `a07ac0cf0c` (capture/compaction tools and their tests),
+`a6f158b3ad` (small oracle inputs, immutable answers and server replay/integrity suites), and `9651b3a6ce`
+(plan and acceptance). No replacement commit contains an M8 SQL checkpoint. S1's thirteen commits were rebased
+onto that S0 tip, reaching code head `9efa592ccf`. Comparing its entire non-document diff with the original
+S1 diff is byte-for-byte identical. The only conflicts were the acceptance table; both evidence sections survive.
+The only enforcement diff remains PR #523's two test-database wiring lines in `PartExtras.scala`.
+
+The owner clarified that S1's mandatory binding and dispatch protocol is its complete scope. Concrete owner
+behaviours are assigned to S5, S10 and S11. No additional owner decision or enforcement prerequisite is pending
+for this rework. Full M8 operation equivalence remains accounted for by its existing slice/ledger assignments.
+
+On rebased S1, the exact task argument to `sbt --server -batch` was:
+
+```text
+Test/compile; util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+The environment supplied `HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`,
+`HISTMERSION_TEST_CONVERTER=true`, and the checkout's converter directory through
+`HISTMERSION_TEST_CONVERTER_DIR`. Root `Test/compile` passed. All **93 suites / 775 cases** passed with zero
+failures, errors, ignored/skipped cases or cached test results. Server contributed **81 suites / 737 cases**;
+util-data contributed **7 suites / 26 cases**, including the PostgreSQL collation contract; architecture
+contributed **5 suites / 12 cases**. The requested util-data surface/config/verified parts contain no suites.
+
+The format script passed its negative canary and all tracked sources. All 34 M8 refactoring-tool tests and 15
+capture-tool tests pass; both S1 generators' `--check` modes and all 22 immutable master answers pass.
+The five new Scala sources pass the package/import audit. `just -f docs/Justfile build` passed in strict mode.
+The compactor reproduces the committed bytes from the original capture without running master again.
+Only port-55473 test databases and test fixture directories were used. Nothing was pushed.
+
+S0 adds **4,904,757 oracle bytes** (4.68 MiB). S1 adds a **96,659-byte** ownership index, so its cumulative oracle
+addition is **5,001,416 bytes** (4.77 MiB). The M8 directory itself occupies **3,739,997 bytes** on S1.
+
+To measure new Git objects independently of the clone's old reflogs, `git rev-list --objects HEAD ^BASE` was
+packed into an isolated repository under `target/`, then measured with `git count-objects -vH`. At the code
+heads above, S0 adds 756 objects / **1.06 MiB** packed over `next-base`; S1 adds 346 objects / **122.64 KiB**
+packed over S0; S1 cumulatively adds 1,102 objects / **1.15 MiB** packed over `next-base`. Each measurement has
+zero loose objects, one pack, no garbage and no prune-packable objects. This evidence-only update is additional
+documentation. The working clone still retains its original objects and reflogs; no pruning was performed.
