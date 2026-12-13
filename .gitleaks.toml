@@ -44,3 +44,11 @@ paths = [
 ]
 regexTarget = "match"
 regexes = ['''^(?:citekey"\s*:\s*|key\s*==\s*)"zzvolc2004_ash"$''']
+
+[[allowlists]]
+description = "The structured log test's synthetic event key is an id, not a key"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^modules/util/log/infra/src/test/scala/com/histmersion/util/log/stored/StoredEventSuite\.scala$''']
+regexTarget = "match"
+regexes = ['''^key"\s*:\s*"01a20a68-abc5-77ec-9ba4-617a94ad0fb3"$''']
