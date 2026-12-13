@@ -64,7 +64,7 @@ compile and test scope rather than CI's complete root `testOnly *` run; no datab
 | P2 upstreams and fetchers | landed (#370, #374, #395, #397) | `plugins/fetchers`: archive-org, oa-unpaywall, oa-openalex, oa-core (on the host's CORE budget), oa-landing, pmc, arxiv, each with a testkit suite over recordings (`ArchiveOrgKitSuite`, `OpenAccessKitSuite`, `CoreKitSuite`, `LandingKitSuite`, `PmcKitSuite`, `FetcherPluginsKitSuite`); the fetch chain with its order and legal gate in `util.plugins`; `FirstPartyPluginsSuite` (server). The allow-list scan runs on each first-party plugin through E-PLUGINSCAN |
 | A1 acquisition reads and assessment | landed on the `m4-a1` branch (2026-12-12); `licence.txt`'s fill-licences lines not built | `library-model`: `Identifier` (DOI, arXiv, citekey-shaped name), `Work` (the proposed citekey, folded and legacy; `Found.marked` by DOI then citekey), `Deposited.resolved` (a deposited reference by DOI, proposed citekey, one prefix), `Followup` (master's cue classification, ranking, `since`), `Assessment` (verdict, recommendation, status decision with `Force`), `Retraction` (the export's CSV, its `Mirror`: asked, run by the server's ticker, failure kept), `Wikirefs`, the `Scholarly` port, `Discovery` (search, meta, wikirefs, references and follow-ups with `Apply` through W1's patch and W2's edges, assess recording and applying a status), `AssessmentService` (`assessments`, `retraction_watch`) on both twins; `SourceService.holdingDois` on both twins. `library-infra`: `HttpScholarly` over `util.http` (OpenAlex, Crossref fallback with Unpaywall, Semantic Scholar with OpenAlex fallback, Wikipedia, the Retraction Watch export), `PostgresAssessmentRepository`, `StoredNotices`. `library-wire`/`library-surface`: `DiscoveryOperations` (`discover`, `work_meta`, `wikirefs`, `refs`, `followups`, `assess`, `retractions`, `update_retractions` on REST, MCP and CLI), master's Markdown, `DiscoveryWording`. `library-config`: `DiscoveryConfig`. Tests: `WorkSuite` 5, `RulesSuite` 7, `HttpScholarlySuite` 4, `AssessmentServiceContract` 2 on both twins, `SourceServiceContract` +1 on both twins, `DiscoveryConfigSuite` 2, `DiscoveryMarkdownSuite` 2, `DiscoveryHandlersSuite` 3. Oracle: `discovery.txt` (copied unchanged from master) replayed by `DiscoveryReplaySuite` over HTTP on a scratch database with master's fake upstreams scripted in-process (no network): 26 steps answer master's answer, the 5 puts without `illustration`/`creator`/`uid` (as `written.txt`), 7 refusals master's status, 2 MCP steps elsewhere (master's multi-argument tools, `../migration.md` §6), and every step asks the upstreams exactly as master asked them; afterwards `edges` holds the one `cites` edge `--apply` wrote and `assessments` 4 rows. Upstream quotas: the CORE budget (`UpstreamQuotaService`) was already on `next`; A1 calls no metered upstream. Not built: `POST /api/media/fill-licences` (`licence.txt`, needs A2's ingest of a licensed copy), Semantic Scholar's key (§6) |
 | A2 ingest by identifier | implemented on `m4-a2` (2026-12-12); verification below | `Acquiring` reuses A1's `Discovery`, `Identifier.parse` and proposed citekeys. `ChainFetching` uses the hot plugin generation, configured order followed by other registrations, one memo and the shared CORE lender. Fetched bytes go to W6's `Ingest.Queue`, whose worker stores the original, body and chunks. Existing originals are kept unless refetched; metadata-only sources retain the drop-in instructions; reference edges, assessment and a copy's licence are stored. REST `POST /api/acquire/ingest`, MCP `ingest_doi` (`body`, legal-only even if the legacy agent switch is on), generated CLI `ingest --body …`, typed refusals and Markdown are wired in production. ADR 0038's per-fetcher miss logging is shared by every caller. `SourceServiceContract` runs licence recording on both twins; `AcquiringSuite` and `ChainFetchingSuite` cover the domain and adapter. `IdentifierIngestReplaySuite` uses first-party plugins, scripted HTTP, Postgres under an ICU collation, W6's worker and master's unchanged `ingest.txt`; §5 names the compared fields and differences. The media licence fill still needs M7's assets service, not another fetch operation. |
-| A3 collections | prerequisites landed under #428; server/plugin implementation in `m4-a3`, CLI provider incomplete | guarded Calibre previews and archive.org collections; collection metadata, imports, links, original push/replace, update, batch preview/apply, explicit fields, audit, gaps and sync; `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`; unchanged `collections.txt` replay on Postgres. The CLI renders the descriptors but does not yet host a local provider; see §7. |
+| A3 collections | implemented on `m4-a3`; verification in §7 | guarded Calibre previews and archive.org collections; collection metadata, imports, links, original push/replace, update, batch preview/apply, explicit fields, audit, gaps and sync; `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`; unchanged `collections.txt` replay on Postgres. The database-free CLI hosts configured local providers through the guarded plugin host; see §7. |
 | A4 the acquire worklist and candidates | implementation gaps closed on `m4-a4` (2026-12-13); shared wire limitation remains: §6 | acquire mutations, legal manual/scheduled rechecks and restart resumption; candidate sweeps, marks and watches; full research state and acquisition history on all three surfaces. Postgres/InMemory twins share contracts and total ordering. All 35 replayable acquire blocks pass unchanged; three goal writes are synthetic master prerequisites. All 454 restored-copy reads match except the recorded `Problem.data` omission; strict comparison still fails. §6 records evidence and required checks. |
 
 
@@ -468,3 +468,39 @@ Rebase integration (2026-12-13): preserve next's generation 13 ZIP/text addition
 refiners, and record the collection additions as generation 15. The collection audit belongs to `Collection.Audit`;
 its metadata comparisons and findings are unchanged. This keeps the collection-specific model beside its
 collection and preserves research's landed top-level `Audit`, satisfying E-CONCEPT without a rule change.
+
+Rebase verification (2026-12-13, `pr3-m4-a3` onto `next-base` at `d8373c4c8`): the seven collection commits
+remain separate; the candidate-retention commit is already in the base. Shared acquisition code keeps both
+`Work.richer` and `Work.propose`. Server registries and problem rendering keep collections alongside rechecks
+and sweeps. The CLI keeps local collection hosting and projection-file support. The A4 acceptance row and
+evidence remain in §6; the completed A3 row points to §7. Migration rows and MCP tool lists retain both lanes.
+
+Root `Test/compile` passed. Actual `testOnly *` runs returned success for every project below, with no failures
+or errors; counts are executed cases from this run, excluding the existing opt-in ignore.
+
+| project | passed | ignored |
+|---|---:|---:|
+| plugin-api | 16 | 0 |
+| plugin-testkit | 23 | 0 |
+| upstreams-archiveorg | 0 (no tests defined) | 0 |
+| plugins-calibre | 21 | 0 |
+| plugins-fetchers | 63 | 0 |
+| util-plugins-model | 11 | 0 |
+| util-plugins-host | 74 | 0 |
+| util-plugins-infra | 0 (no tests defined) | 0 |
+| library-model | 162 | 0 |
+| library-infra | 299 | 0 |
+| library-wire | 44 | 0 |
+| library-wire-js | 44 | 0 |
+| library-surface | 80 | 0 |
+| cli | 66 | 0 |
+| architecture | 12 | 0 |
+| server | 703 | 1 |
+
+The ignore is `RealConverterDbSuite`. Database suites used `*_test` databases on port 55473.
+`bash scripts/enforcement/format-check.sh` passed, including its rejecting canary. No merge-related code fix
+was needed. No enforcement source or frozen oracle/contract answer changed; the collection oracle still
+matches master's blob `4184a3e3247aacdd3645902ccae6aef0d726c8fb`. The sbt runs printed the non-fatal startup
+diagnostic `fatal: No names found, cannot describe anything.` and all returned exit 0. Evidence logs are
+`target/rebase-root-compile.log`, `target/rebase-plugin-tests.log`, `target/rebase-library-server-tests.log`
+and `target/rebase-format-check.log`.
