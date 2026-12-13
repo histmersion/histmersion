@@ -27,6 +27,9 @@ object NewFigure:
 
   final case class File(name: Name, bytes: Bytes, width: Option[Width], height: Option[Height])
 
+  trait Measure:
+    def file(name: Name, bytes: Bytes): File
+
   def select(files: Vector[File], limit: Bytes.Limit): Vector[NewFigure] =
     val byName = files.groupBy(_.name)
     Name.ordered(files.map(_.name).distinct).flatMap(name => byName.getOrElse(name, Vector.empty)).flatMap { file =>

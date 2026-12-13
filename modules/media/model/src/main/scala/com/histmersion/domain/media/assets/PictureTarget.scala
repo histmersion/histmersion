@@ -23,6 +23,7 @@ enum PictureTarget derives CanEqual:
 object PictureTarget:
   type Id = Id.T
   object Id extends Newtype[String, Pure]:
+    private[media] def asked(key: Id): Option[Id] = Option.when(unwrap(key).trim.nonEmpty)(carry(unwrap(key).trim))
 
     extension (key: Id)
       private[media] def precedes(other: Id): Boolean =

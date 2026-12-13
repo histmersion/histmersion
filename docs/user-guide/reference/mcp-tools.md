@@ -1,5 +1,14 @@
 # MCP tools
 
+On `next`, `media`, `get_media`, `media_facets` and `media_geo` require `media.read` and share the
+picture REST reads. They return Markdown; their declared arguments carry the same filters and year
+types as HTTP. Binary file and thumbnail downloads use the HTTP URLs in picture records.
+
+`get_asset` reads source figure metadata with `citekey` and `name` and requires `media.read`.
+`patch_asset` requires `media.write`, the same two path arguments and a `body` containing the current
+`revision` plus supplied metadata. Omission retains a field and null clears it. An inverted period and
+a stale revision leave the figure unchanged. Uploads and binary downloads use HTTP.
+
 `event_catalogues` lists the registered event catalogues with their titles, licences, citations and home pages.
 It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
 `histmersion events catalogues`.

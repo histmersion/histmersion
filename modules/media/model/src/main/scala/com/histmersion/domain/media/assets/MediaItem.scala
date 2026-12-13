@@ -43,13 +43,17 @@ object MediaItem:
     def all: Query = Query(provider = None, licence = None, place = None, event = None, text = None)
 
   type Text = Text.T
-  object Text extends Newtype[String, Pure]
+  object Text extends Newtype[String, Pure]:
+    private[media] def asked(text: Text): Option[Text] =
+      Option.when(unwrap(text).trim.nonEmpty)(carry(unwrap(text).trim))
 
   final case class Facet(key: Facet.Key, count: Paging.Total)
 
   object Facet:
     type Key = Key.T
     object Key extends Newtype[String, Pure]:
+      private[media] def asked(key: Key): Option[Key] = Option.when(unwrap(key).trim.nonEmpty)(carry(unwrap(key).trim))
+
       private[media] def provider(origin: Asset.Origin): Key = origin match
         case Asset.Origin.Source(_, _, _)             => carry("source")
         case Asset.Origin.Provider(provider, _, _, _) => lift.carried(provider)

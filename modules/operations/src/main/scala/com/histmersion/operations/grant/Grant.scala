@@ -1,9 +1,11 @@
-package com.histmersion.operations.grant
+package com.histmersion
+package operations.grant
 
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.Newtype
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 sealed abstract class Grant[P <: Permission](val name: Grant.Name):
@@ -76,5 +78,15 @@ object Grant:
       LibraryRead,
       LibraryWrite,
       CatalogueRead,
-      CatalogueWrite
+      CatalogueWrite,
+      MediaRead,
+      MediaWrite
     )
+
+  object MediaRead extends Grant[Permission.MediaRead](Name("media.read")):
+    type Case = Granted.MediaRead
+    private[grant] def minted(principal: Principal): Granted.MediaRead = Granted.MediaRead(principal)
+
+  object MediaWrite extends Grant[Permission.MediaWrite](Name("media.write")):
+    type Case = Granted.MediaWrite
+    private[grant] def minted(principal: Principal): Granted.MediaWrite = Granted.MediaWrite(principal)

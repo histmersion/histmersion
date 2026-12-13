@@ -858,3 +858,28 @@ payload is decoded. The in-memory and PostgreSQL owners share the distinction be
 (usage error), an unknown valid citekey (not found) and a canonical existing key. Read behavior is retained.
 The shared contract now has twenty-four cases on each of the four C/ICU twins; admission leaves the source
 and figure state unchanged. These cases and the existing ordering, rollback and stored-row laws passed in §23.
+
+## 25. Registered picture reads and revisioned figure writes
+
+The shared registry now serves picture list/show/facets/geo, binary originals/thumbnails, source detail/file,
+base64 uploads and revisioned metadata patches. `media.read` and `media.write` are independently lent before
+service calls. REST, MCP, generated CLI declarations, wording and reference pages are composed together;
+binary responses and legacy base64 upload retain their written HTTP-only reasons. Metadata pages retain
+master's field names, offsets, filters and total ordering. Binary reads retain MIME and cache headers, including
+figure/cover fallback and the old incorrect API binary URLs' 404s. Malformed picture references remain 404.
+
+Uploads check the source before decoding, retain supplied MIME, compute the actual digest, measure missing
+dimensions through the raster port and refuse the whole batch on a bad payload. The legacy accepted-input
+count is retained. Patches retain omission, clear explicit nulls, refuse stale revisions with 409 and leave all
+metadata unchanged on an inverted period. Read Markdown exposes identifiers, revisions, licences and credit.
+Two additional wire laws passed on JVM/JS, and the focused HTTP/MCP suites passed. A composition regression
+first reproduced the two same-seeded ID generators' collision, then passed with one shared media ID source.
+The final rerun passed root `Test/compile`, architecture and all 83 server suites with no failures or ignores;
+logs are `target/m7-media-markdown-validation.log` and `target/m7-media-composition-acceptance.log`.
+The final import audit and format gate passed. No rule, flag, pin, suppression or original answer changed.
+
+S2 is still incomplete: the source-list MCP policy question remains open, the original read/write sequences
+have not yet been replayed against next, and restored-copy cross-reading and density timings remain unproven.
+The source metadata list service/controller is implemented, but its shared operation is held for that policy.
+S3 has not begun. Current nightly backups were subsequently located through the deployment notes; their
+archive and capacity checks precede any isolated port-55473 restoration.

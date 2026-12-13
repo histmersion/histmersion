@@ -28,6 +28,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
+import domain.media.assets.{Asset, FigureControllers, FigureUploads, MediaWording, PictureControllers}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
 import domain.research.articles.review.Ledger
@@ -112,6 +113,10 @@ final class ServerAnswers extends Answers:
     case stored: Originals.Problem             => IngestWording.original(stored)
     case request: IngestControllers.Problem    => IngestWording.request(request)
     case asked: LibraryControllers.Problem     => ServerAnswers.library(asked)
+    case asset: Asset.Problem                  => MediaWording.asset(asset)
+    case asked: PictureControllers.Problem     => MediaWording.request(asked)
+    case asked: FigureControllers.Problem      => MediaWording.figure(asked)
+    case upload: FigureUploads.Problem         => MediaWording.upload(upload)
     case asked: ArticlesControllers.Problem    => ServerAnswers.research(asked)
     case ImportControllers.Problem.Frontmatter =>
       ServerAnswers.entry(

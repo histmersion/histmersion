@@ -129,6 +129,12 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "get_asset: only next offers it" -> "D6 projects the source figure metadata REST read through the shared registry",
+    "patch_asset: only next offers it" -> "M7 restores the revisioned metadata write absent from this frozen M2 excerpt",
+    "media: only next offers it" -> "D6 projects the picture list REST read through the shared registry",
+    "media_facets: only next offers it" -> "D6 projects picture facet counts through the shared registry",
+    "media_geo: only next offers it" -> "D6 projects the located-picture REST read through the shared registry",
+    "get_media: only next offers it" -> "D6 projects the picture detail REST read through the shared registry",
     "event_catalogues: only next offers it" ->
       "the read-only event catalogue listing projects the same operation as REST and the CLI (S7, G72)",
     "collection_list: only next offers it" -> "A3 exposes the collection catalogue through its typed descriptor",

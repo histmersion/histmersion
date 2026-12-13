@@ -1,5 +1,23 @@
 # REST API
 
+On `next`, picture reads require `media.read`: `GET /api/media` (provider, license, place, event, q,
+limit, offset), `GET /api/media/facets`, `GET /api/media/{uid}` and `GET /api/media-geo`
+(kind, provider, license, from, to, limit). Lists include revisions and the next offset; metadata reads
+do not load image blobs. `GET /media/{uid}/file` returns original bytes and their MIME type.
+`GET /media/{uid}/thumb` returns a stored thumbnail, with original-byte fallback for source figures
+and Calibre/Open Library covers. Other provider pictures without thumbnails return 404.
+
+Source figure uploads use `POST /api/sources/{citekey}/assets` with a JSON array of base64 inputs and require
+`media.write`. Admission checks the source before decoding; any invalid payload refuses the whole batch.
+The legacy `stored` count counts accepted inputs after batch deduplication; an existing filename retains its
+bytes and still counts as accepted.
+`GET /api/sources/{citekey}/assets/{name}/detail` requires `media.read` and includes `uid`, `revision`, hash,
+dimensions and creation metadata. `PATCH /api/sources/{citekey}/assets/{name}` requires `media.write` and the
+current `revision`; stale writes return 409. Omitted metadata stays, JSON null clears it, and an inverted
+period refuses the whole patch. Clearing either coordinate clears the point; replacing a point takes both
+coordinates. The binary `/source/{citekey}/assets/{name}` read requires `media.read` and retains its immutable
+cache header.
+
 On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
 `PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
 `POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,

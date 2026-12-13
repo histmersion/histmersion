@@ -10,6 +10,7 @@ import config.data.DataConfig
 import config.database.DatabaseConfig
 import config.http.HttpConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
+import config.media.MediaConfig
 import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
@@ -42,6 +43,7 @@ import domain.catalogue.gazetteer.{
   PostgresGazetteerRepository
 }
 import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, PostgresPeriodRepository}
+import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
   PlacesControllers,
   PlaceScopeService,
@@ -84,11 +86,21 @@ import domain.library.sources.{
   AttestationSourceReferrer,
   EventSourceReferrer,
   PostgresPassageSource,
+  PostgresSourceFacts,
   PostgresSourceRepository,
   Source,
   SourceService
 }
 import domain.library.stored.StoredIngest
+import domain.media.assets.{
+  AssetService,
+  AssetStore,
+  CatalogueTargetFacts,
+  FigureHeader,
+  PictureControllers,
+  PictureStore,
+  ReadStore
+}
 import domain.personal.{
   BookmarkService,
   NoteService,
@@ -235,6 +247,7 @@ import scala.jdk.CollectionConverters.*
       pluginHost <- PluginHostConfig.settings(layers.resolved).left.map(_.toString)
       fetchChain <- FetchChainConfig.settings(layers.resolved).left.map(_.toString)
       library <- LibraryConfig.settings(layers.resolved).left.map(_.toString)
+      media <- MediaConfig.settings(layers.resolved).left.map(_.toString)
       timeline <- LibraryConfig.timeline(layers.resolved).left.map(_.toString)
       research <- ResearchConfig.settings(layers.resolved).left.map(_.toString)
       ingest <- IngestConfig.settings(layers.resolved).left.map(_.toString)
@@ -648,7 +661,24 @@ import scala.jdk.CollectionConverters.*
                               attestations = PostgresAttestationRepository(),
                               filter = PostgresEventSourceFilter()
                             )
+                            val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
                             val composition = Composition(
+                              assets = AssetStore(
+                                opened.transactor,
+                                PostgresSourceFacts(PostgresSourceRepository()),
+                                mediaSite
+                              ),
+                              figureMeasure = FigureHeader,
+                              assetLimit = media.limits.assetBytes,
+                              mediaReads =
+                                ReadStore(opened.transactor, PostgresSourceFacts(PostgresSourceRepository())),
+                              pictures = PictureStore(
+                                opened.transactor,
+                                PostgresSourceFacts(PostgresSourceRepository()),
+                                CatalogueTargetFacts(PostgresPictureSites()),
+                                mediaSite
+                              ),
+                              pictureLimits = PictureControllers.Limits.of(library.maxPage),
                               openWork = domain.automation.subjects.OpenWorkService(
                                 opened.transactor,
                                 domain.automation.subjects.PostgresOpenWorkRepository()

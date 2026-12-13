@@ -6,6 +6,7 @@ import api.kernel.time.Year
 import api.media.assets.Asset
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
@@ -39,12 +40,17 @@ final case class Picture(
       KindlingsSchema
 
 object Picture:
+  type Reference = Reference.T
+  object Reference extends Newtype[String, Pure]
+
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
   type Key = Key.T
   object Key extends Newtype[String, Pure]
   type Url = Url.T
-  object Url extends Newtype[String, Pure]
+  object Url extends Newtype[String, Pure]:
+    def file(uid: Asset.Uid): Url = carry(s"/media/${uid.shown}/file")
+    def thumbnail(uid: Asset.Uid): Url = carry(s"/media/${uid.shown}/thumb")
   type Author = Author.T
   object Author extends Newtype[String, Pure]
   type Credit = Credit.T
@@ -60,18 +66,18 @@ object Picture:
   type Count = Count.T
   object Count extends Newtype[Int, Pure]
 
-  final case class Page(total: Count, items: Vector[Picture], offset: Offset)
+  final case class Page(total: Count, items: Vector[Picture], offset: Offset, next: Option[Offset])
       derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   final case class Facet(key: Filter, n: Count) derives KindlingsJsonValueCodec, KindlingsSchema
-  final case class Facets(providers: Vector[Facet], licenses: Vector[Facet])
+  final case class Facets(providers: Vector[Facet], licences: Vector[Facet])
       derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   final case class Geo(
       citekey: Option[Asset.Source],
-      name: Asset.Name,
+      assetName: Asset.Name,
       kind: Option[Asset.Kind],
       lat: Asset.Latitude,
       lon: Asset.Longitude,

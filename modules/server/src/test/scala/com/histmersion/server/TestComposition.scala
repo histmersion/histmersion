@@ -7,6 +7,7 @@ import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
+import config.media.MediaConfig
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -62,6 +63,7 @@ import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
 import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
+import domain.media.assets.{AssetService, FigureHeader, PictureControllers, PictureService, ReadService, TargetFacts}
 import domain.personal.{
   Bookmark,
   BookmarkService,
@@ -76,6 +78,7 @@ import domain.personal.{
 }
 import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
+import kernel.Like
 import kernel.Secret
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Mcp
@@ -401,6 +404,11 @@ final case class TestComposition(
     )
     val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist))
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+    val media = MediaConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+    val mediaMaximum =
+      LibraryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), _.maxPage)
+    val mediaSite =
+      AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), TestComposition.origin)
     val scholarlySettings = DiscoveryConfig
       .scholarly(bundledLayers)
       .fold(problem => throw AssertionError(problem.toString), identity)
@@ -409,6 +417,21 @@ final case class TestComposition(
       AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
     )
     Composition(
+      assets = AssetService.InMemory(
+        library,
+        Source.Media(),
+        mediaSite
+      ),
+      figureMeasure = FigureHeader,
+      assetLimit = media.limits.assetBytes,
+      mediaReads = ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode),
+      pictures = PictureService.InMemory(
+        library,
+        Source.Media(),
+        TargetFacts.Known[LibraryState](Map.empty),
+        mediaSite
+      ),
+      pictureLimits = PictureControllers.Limits.of(mediaMaximum),
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(AtomicReference(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,

@@ -1,12 +1,40 @@
 package com.histmersion
 package api.media.assets
 
+import api.media.pictures.{Picture, PictureOperations}
+import kernel.boundary.text.Show.shown
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import munit.FunSuite
 import sttp.tapir.Validator
 
 final class AssetSuite extends FunSuite:
+  test("picture Markdown keeps selectable identities, license and credit"):
+    val picture = readFromString[Picture](
+      """{"uid":"00000000-0000-0000-0000-000000000001","revision":7,"name":"a.png","mime":"image/png","bytes":3,"license":"CC0","credit":"Museum credit","fileUrl":"/media/00000000-0000-0000-0000-000000000001/file","targets":[]}"""
+    )
+    val detail = PictureOperations
+      .markdown(PictureOperations.Show, Picture.Reference("00000000-0000-0000-0000-000000000001"), picture)
+      .shown
+    assert(detail.contains("UID: 00000000-0000-0000-0000-000000000001"), detail)
+    assert(detail.contains("License: CC0"), detail)
+    assert(detail.contains("Credit: Museum credit"), detail)
+    val page = Picture.Page(Picture.Count(1), Vector(picture), Picture.Offset(0), None)
+    val listing =
+      PictureOperations.markdown(PictureOperations.List, ((None, None, None, None, None), (None, None)), page).shown
+    assert(listing.contains("00000000-0000-0000-0000-000000000001"), listing)
+    assert(listing.contains("CC0"), listing)
+    assert(listing.contains("Museum credit"), listing)
+
+  test("figure Markdown exposes the identity and revision needed by a subsequent patch"):
+    val asset = readFromString[Asset](
+      """{"uid":"00000000-0000-0000-0000-000000000001","revision":7,"name":"a.png","mime":"image/png","bytes":3,"sha256":"039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81","creator":{"kind":"unknown"}}"""
+    )
+    val text = Asset.markdown(Asset.Source("source2026"), asset).shown
+    assert(text.contains("**UID:** 00000000-0000-0000-0000-000000000001"), text)
+    assert(text.contains("**Revision:** 7"), text)
+
   test("patch JSON distinguishes omitted, cleared and supplied fields and refuses unknown keys"):
     val empty = readFromString[Asset.Patch]("""{"revision":7}""")
     assertEquals(empty.revision, Asset.Revision(7L))

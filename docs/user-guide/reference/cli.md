@@ -1,5 +1,14 @@
 # Command line (CLI)
 
+On `next`, `media list`, `media show --uid <uuid>`, `media facets` and `media geo` require
+`media.read` and support `--json`. List filters are `--provider`, `--license`, `--place`, `--event`,
+`--q`, `--limit` and `--offset`; geo accepts `--kind`, `--provider`, `--license`, `--from`, `--to`
+and `--limit`. All use the server's declared picture operations.
+
+`asset show --citekey <key> --name <name>` reads metadata with `media.read`.
+`asset patch --citekey <key> --name <name> --body '{"revision":1,"caption":null}'` requires
+`media.write`; read the current revision before patching. These commands support `--json`.
+
 On `next`, `histmersion article put file.md` deliberately imports one note with force,
 then reports its formatting. `--kind` supplies a fallback and `--strict` refuses formatting
 errors. `article import dir` visits sorted top-level and one-level child `.md` files,

@@ -1,6 +1,8 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 sealed trait Permission
@@ -17,6 +19,8 @@ object Permission:
   sealed trait LibraryWrite extends Permission
   sealed trait CatalogueRead extends Permission
   sealed trait CatalogueWrite extends Permission
+  sealed trait MediaRead extends Permission
+  sealed trait MediaWrite extends Permission
 
   type Name = Name.T
   object Name extends Newtype[String, Pure]
@@ -35,6 +39,8 @@ object Permission:
     given libraryWrite: Named[LibraryWrite] = Named(Name("library.write"))
     given catalogueRead: Named[CatalogueRead] = Named(Name("catalogue.read"))
     given catalogueWrite: Named[CatalogueWrite] = Named(Name("catalogue.write"))
+    given mediaRead: Named[MediaRead] = Named(Name("media.read"))
+    given mediaWrite: Named[MediaWrite] = Named(Name("media.write"))
 
     def all: Vector[Name] =
       Vector(
@@ -48,5 +54,7 @@ object Permission:
         libraryRead,
         libraryWrite,
         catalogueRead,
-        catalogueWrite
+        catalogueWrite,
+        mediaRead,
+        mediaWrite
       ).map(_.name)

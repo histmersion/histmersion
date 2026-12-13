@@ -12,3 +12,6 @@ final case class FigureHeader(name: Name, bytes: Bytes):
       header.map(h => NewFigure.Width.of(ImageHeader.Width.int(h.width))),
       header.map(h => NewFigure.Height.of(ImageHeader.Height.int(h.height)))
     )
+
+object FigureHeader extends NewFigure.Measure:
+  def file(name: Name, bytes: Bytes): NewFigure.File = FigureHeader(name, bytes).measured

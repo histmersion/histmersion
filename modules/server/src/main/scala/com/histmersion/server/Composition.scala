@@ -23,6 +23,8 @@ import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
+import api.media.assets.AssetOperations
+import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
@@ -111,6 +113,18 @@ import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
+import domain.media.assets.{
+  AssetService,
+  Bytes,
+  FigureControllers,
+  FigureHandlers,
+  FigureUploads,
+  NewFigure,
+  PictureControllers,
+  PictureHandlers,
+  PictureService,
+  ReadService
+}
 import domain.personal.{
   BookmarkService,
   MarksControllers,
@@ -250,6 +264,12 @@ final class Composition(
     val searchLimits: Search.Limits,
     val timeline: Histogram.Limits,
     val query: QueryService,
+    val mediaReads: ReadService,
+    val assets: AssetService,
+    val figureMeasure: NewFigure.Measure,
+    val assetLimit: Bytes.Limit,
+    val pictures: PictureService,
+    val pictureLimits: PictureControllers.Limits,
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
@@ -568,6 +588,11 @@ final class Composition(
   lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
   lazy val queryControllers: QueryControllers = DI.wire[QueryControllers]
   lazy val queryHandlers: QueryHandlers = DI.wire[QueryHandlers]
+  lazy val pictureControllers: PictureControllers = PictureControllers(mediaReads, pictures, pictureLimits)
+  lazy val pictureHandlers: PictureHandlers = PictureHandlers(pictureControllers, authorizer)
+  lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
+  lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
+  lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,
     findings = findings,
@@ -683,6 +708,8 @@ final class Composition(
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
       registry.documented[QueryOperations](QueryOperations) ++
+      registry.documented[PictureOperations](PictureOperations) ++
+      registry.documented[AssetOperations](AssetOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
       registry.documented[ResolveOperations](ResolveOperations) ++
@@ -713,6 +740,8 @@ final class Composition(
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
       registry.rest[SearchOperations](SearchOperations, searchHandlers) ++
       registry.rest[QueryOperations](QueryOperations, queryHandlers) ++
+      registry.rest[PictureOperations](PictureOperations, pictureHandlers) ++
+      registry.rest[AssetOperations](AssetOperations, figureHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
         Composition.BodyLimit.bounded(limit, endpoint)
@@ -747,6 +776,8 @@ final class Composition(
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
+      registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
+      registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
       registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
