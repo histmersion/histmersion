@@ -103,6 +103,43 @@ final class ProtocolSuite extends FunSuite:
       Left(Registry.Conflict.ForeignTable(owner = value.owner, table = Schema.Table("sources")))
     )
 
+  test("a table cache cannot claim state owned by another contribution"):
+    val value = source
+      .modify(_.caches)
+      .setTo(source.caches.map(_.modify(_.holding).setTo(CacheSpec.Holding.InTables(Vector(Schema.Table("jobs"))))))
+    assertEquals(
+      Registry.from(Vector(value)),
+      Left(Registry.Conflict.ForeignTable(owner = value.owner, table = Schema.Table("jobs")))
+    )
+
+  test("duplicate merge, mirror, figure and record registrations refuse rather than shadow"):
+    val second = Contribution(owner = Contribution.Owner("research"), stores = Vector.empty)
+    assertEquals(
+      Registry.from(Vector(source, second.modify(_.mergeRules).setTo(source.mergeRules))),
+      Left(Registry.Conflict.DuplicateMergeRule(Kind.Source))
+    )
+    assertEquals(
+      Registry.from(Vector(source, second.modify(_.mirror).setTo(source.mirror))),
+      Left(Registry.Conflict.DuplicateMirror(Export.Name("sources")))
+    )
+    assertEquals(
+      Registry.from(Vector(source, second.modify(_.figures).setTo(source.figures))),
+      Left(Registry.Conflict.DuplicateFigure(Figure.Noun("sources")))
+    )
+    val repeated = source.carried.map(_.modify(_.name).setTo(Entry.Name("entities/repeated.ndjson")))
+    assertEquals(
+      Registry.from(Vector(source, second.modify(_.carried).setTo(repeated))),
+      Left(Registry.Conflict.DuplicateRecord(Kind.Source))
+    )
+
+  test("an import stage and rank cannot be registered twice for the same entry"):
+    val step = Entry.Step(Entry.Stage.Rows, Entry.Rank(10))
+    val value = source.modify(_.carried).setTo(source.carried.map(_.modify(_.steps).setTo(Vector(step, step))))
+    assertEquals(
+      Registry.from(Vector(value)),
+      Left(Registry.Conflict.DuplicateImportStep(entry = Kind.Source.entry, step = step))
+    )
+
   test("record entries need their canonical name, owned table and at least one import step"):
     val wrongName = source
       .modify(_.carried)

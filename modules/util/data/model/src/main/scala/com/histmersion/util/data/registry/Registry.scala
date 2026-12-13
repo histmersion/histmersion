@@ -127,8 +127,11 @@ object Registry:
 
   private def invalid(contribution: Contribution): Vector[Conflict] =
     val owned = contribution.tables.map(_.name).toSet
+    val cached = contribution.caches.flatMap(_.holding match
+      case CacheSpec.Holding.InTables(tables)                           => tables
+      case CacheSpec.Holding.InMemory | CacheSpec.Holding.InStore(_, _) => Vector.empty)
     val claimed = contribution.backup.guarded.map(_.table) ++ contribution.backup.rowsLeftOut ++
-      contribution.carried.flatMap(_.table) ++ contribution.mergeRules.flatMap(_.label.map(_.table))
+      contribution.carried.flatMap(_.table) ++ contribution.mergeRules.flatMap(_.label.map(_.table)) ++ cached
     val foreign =
       claimed.filterNot(owned).map(table => Conflict.ForeignTable(owner = contribution.owner, table = table))
     foreign ++ contribution.carried.flatMap { entry =>
