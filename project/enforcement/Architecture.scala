@@ -541,7 +541,7 @@ object Architecture {
           "operations",
           Runtime,
           Seq("com.histmersion.operations"),
-          Seq("domain-kernel", "wire-kernel", "boundary-faults"),
+          Seq("domain-kernel", "wire-kernel", "boundary-faults", "util-runtime-model"),
           Seq(L.tapirServer, L.chimp),
           Seq(L.scala, L.iron, L.optics) ++ wireAllowed ++ Seq(L.tapirServer, L.chimp)
         ),
