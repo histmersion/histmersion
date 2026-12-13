@@ -89,6 +89,38 @@ object TestDatabase:
       val _ = connection.createStatement().execute(script)
     finally connection.close()
 
+  def contents(settings: DatabaseSettings, excluded: Set[String]): Map[String, Vector[String]] =
+    val url = DatabaseSettings.Url.text(settings.url)
+    checkedTarget(url)
+    val connection = DriverManager.getConnection(url, setting("login"), "")
+    try
+      def rows(statement: String): Vector[String] =
+        val query = connection.createStatement()
+        try
+          val result = query.executeQuery(statement)
+          try
+            val found = Vector.newBuilder[String]
+            while result.next() do
+              val _ = found.addOne(Option(result.getString(1)).getOrElse(fail("null snapshot row")))
+            found.result()
+          finally result.close()
+        finally query.close()
+      def quoted(name: String): String = "public.\"" + name.replace("\"", "\"\"") + "\""
+      val tables = rows("""SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass
+                        AND d.objid = c.oid AND d.deptype = 'e') ORDER BY c.relname""")
+      val sequences = rows("SELECT sequencename FROM pg_sequences WHERE schemaname = 'public' ORDER BY sequencename")
+      tables
+        .filterNot(excluded)
+        .map(name =>
+          name -> rows(s"SELECT to_jsonb(t)::text FROM ${quoted(name)} t ORDER BY to_jsonb(t)::text COLLATE \"C\"")
+        )
+        .toMap ++ sequences.map(name =>
+        s"sequence:$name" -> rows(s"SELECT last_value::text || ':' || is_called::text FROM ${quoted(name)}")
+      )
+    finally connection.close()
+
   def scratchQuery[A](suite: String)(use: DatabaseSettings => A): A =
     val login = s"histmersion_query_${scratchName(suite).stripPrefix("util_database_").stripSuffix("_test")}"
     val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
