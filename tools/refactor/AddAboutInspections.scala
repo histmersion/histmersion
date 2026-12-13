@@ -10,14 +10,15 @@ object AddAboutInspections:
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val insertions = tree.collect {
-      case application @ Term.Apply(Term.Name("About"), arguments)
-          if !arguments.exists {
+      case application @ Term.Apply(Term.Name("About"), arguments) if !arguments.exists {
             case Term.Assign(Term.Name("acquireRecheck"), _) => true
-            case _ => false
-          } => application.pos.end - 1
+            case _                                           => false
+          } =>
+        application.pos.end - 1
     }
     insertions.sorted.reverse.foldLeft(source)((text, at) =>
-      text.substring(0, at) + ", acquireRecheck = None, upstreams = Vector.empty" + text.substring(at))
+      text.substring(0, at) + ", acquireRecheck = None, upstreams = Vector.empty" + text.substring(at)
+    )
 
   def main(arguments: Array[String]): Unit =
     if arguments.toVector == Vector("--self-test") then
@@ -27,11 +28,12 @@ object AddAboutInspections:
       require(rewritten(before) == expected)
       require(rewritten(expected) == expected)
       println("About inspections: fixture and idempotence passed")
-    else arguments.foreach { file =>
-      val path = Path.of(file)
-      val before = Files.readString(path, UTF_8)
-      val after = rewritten(before)
-      if before != after then
-        val _ = Files.writeString(path, after, UTF_8)
-        println(s"added About inspection arguments in $file")
-    }
+    else
+      arguments.foreach { file =>
+        val path = Path.of(file)
+        val before = Files.readString(path, UTF_8)
+        val after = rewritten(before)
+        if before != after then
+          val _ = Files.writeString(path, after, UTF_8)
+          println(s"added About inspection arguments in $file")
+      }
