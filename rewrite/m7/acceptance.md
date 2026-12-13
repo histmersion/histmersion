@@ -583,3 +583,25 @@ lines retain `1 error` from that diagnostic. The client exited 0 and the suite s
 or ignored test. No Metals MCP tool was exposed; compiler diagnostics came from sbt. Local logs are
 `target/m7-s2-draft-root-compile.log`, `target/m7-s2-scoped-root-compile.log`,
 `target/m7-s2-scoped-tests.log`, `target/m7-s2-format.log` and `target/m7-s2-imports.log`.
+
+## 11. Immutable binary boundary prerequisite
+
+`boundary-db` now owns `Binary`, an immutable `ArraySeq[Byte]` newtype, and its single-column bytea codec
+in `BinaryDb`. Reads copy JDBC arrays into immutable storage; writes copy into fresh JDBC arrays. The codec
+does not derive a product codec or expose a captured array to its callers. No compiler flag, rule, canary,
+dependency pin or separation-checking deferral changed; `boundary-db` retains its existing flags.
+
+`BinaryDbSuite` checks the binary column representation, all byte values, empty values, defensive reads and
+the distinction between SQL NULL and an empty value. `BinaryDbRoundTripSuite` exercises actual PostgreSQL
+binding and reading, mutates the source array after binding, and checks present and absent optional SQL
+arguments under util-database-infra's separation checking. These laws establish the boundary prerequisite;
+they do not establish S2 storage, surfaces or oracle equivalence. The Kindlings collections-map gap in §8
+remains upstream work.
+
+Before the boundary commit, root `Test/compile` passed. Uncached `testOnly *` runs passed for boundary-db,
+util-database-infra, every media and library JVM part, media-wire-js, library-wire-js, architecture and server:
+1,439 cases across 191 suites, 0 failed and 0 ignored. The real converter test was enabled against the scratch
+converter; database suites used port 55473 and `_test` names. The format canary and tracked-source check
+passed, as did the package/import audit of all four new Scala files. The validation log is
+`target/m7-binary-validation.log`. The tagless-clone diagnostic described in §10 still appears at build load;
+the build process exited 0 and all suite summaries report success.
