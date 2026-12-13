@@ -1,0 +1,7 @@
+package com.histmersion
+package util.log
+
+final case class Event(id: String)
+
+object Event:
+  private[Event] def key: String = "Event"

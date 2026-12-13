@@ -1,0 +1,14 @@
+package com.histmersion
+package server
+
+import util.log.Log.Event
+
+import domain.catalogue.events.PostgresEventRepository
+import util.log.{PostgresLogRepository, Trace}
+import util.log.stored.{StoredEvent, LogTables}
+
+val catalogue = PostgresEventRepository()
+val log = PostgresLogRepository()
+val column = StoredEvent.Row.Column.Kind
+val event: Option[Event] = None
+val text = "EventRow PostgresEventRepository"

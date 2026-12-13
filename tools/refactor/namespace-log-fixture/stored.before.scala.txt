@@ -1,0 +1,11 @@
+package com.histmersion
+package util.log
+
+import util.log.Event.Page
+
+final class PostgresEventRepository:
+  def rows: Vector[EventRow] = Vector.empty
+  def page: Option[Event.Page] = None
+
+object PostgresEventRepository:
+  def empty: PostgresEventRepository = PostgresEventRepository()
