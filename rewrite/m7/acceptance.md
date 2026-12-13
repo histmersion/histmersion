@@ -815,3 +815,13 @@ master, and all 209 HTTP exchanges and artifact digests verified. Supporting out
 `target/m7-media-capture-run3`; it is not committed as a completed replay corpus. Direct controller calls,
 provider fixture traces, the complete executable ledger, supplementary correct binary URLs and replay against
 next are still required by S0/S2. This evidence does not establish restored-copy density or cross-reading.
+
+## 21. Supporting fixture installation checks
+
+`scripts/dev/media-oracle-fixtures.py` checks the pinned master, the exact capture patch, all five unchanged
+answers, the successful uncached log and a JUnit report containing four passes with no skips. It records
+runtime and artifact provenance, refuses replacement of different evidence, and verifies a complete artifact
+inventory, hashes and lengths. The verifier rejects unlisted files and paths outside the fixture directory.
+Three Python tests passed for tampering, unlisted data and path traversal. A read-only check of capture run 3
+confirmed four passing original scenarios and 343 supporting artifacts. Installation is a separate generated-data
+step; this tool does not classify the full oracle ledger or establish replay equivalence.
