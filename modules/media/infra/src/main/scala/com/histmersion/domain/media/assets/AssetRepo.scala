@@ -1,0 +1,83 @@
+package com.histmersion
+package domain.media.assets
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.{Id, Revision}
+import domain.kernel.problem.Problems
+import domain.media.assets.stored.AssetRow
+import kernel.boundary.db.Binary
+import kernel.boundary.db.BinaryDb.given
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
+
+import com.augustnagro.magnum.sql
+
+final private[assets] class AssetRepo extends Asset.Repository:
+  def figures(source: Asset.Source)(using ReadTx): Either[Problems, Vector[Asset]] =
+    sql"${AssetRow.selected} WHERE citekey = $source ORDER BY name COLLATE \"C\", uid"
+      .query[AssetRow.Columns]
+      .rows
+      .map(_.map(AssetRow.fromTuple))
+      .flatMap(AssetRow.decoded)
+
+  def find(uid: Id[Asset])(using ReadTx): Either[Problems, Option[Asset]] =
+    sql"${AssetRow.selected} WHERE uid = $uid ORDER BY uid"
+      .query[AssetRow.Columns]
+      .rows
+      .map(_.map(AssetRow.fromTuple))
+      .flatMap(AssetRow.decoded)
+      .map(_.headOption)
+
+  def named(source: Asset.Source, name: Name)(using ReadTx): Either[Problems, Option[Asset]] =
+    sql"${AssetRow.selected} WHERE citekey = $source AND name = $name ORDER BY uid"
+      .query[AssetRow.Columns]
+      .rows
+      .map(_.map(AssetRow.fromTuple))
+      .flatMap(AssetRow.decoded)
+      .map(_.headOption)
+
+  private def saved(uid: Id[Asset])(using ReadTx): Either[Problems, Asset] =
+    find(uid).flatMap(_.toRight(NonEmptyVector.one(Asset.Problem.Missing(uid))))
+
+  def insert(asset: Asset)(using WriteTx): Either[Problems, Asset] =
+    val (source, provider, key, page, original) = asset.origin match
+      case Asset.Origin.Source(source)                          => (Some(source), None, None, None, None)
+      case Asset.Origin.Provider(provider, key, page, original) => (None, Some(provider), Some(key), page, original)
+    val period = AssetRow.range(asset.period)
+    val count = sql"""INSERT INTO assets
+      (uid, citekey, provider, provider_key, source_url, original_url, name, mime, bytes, sha256,
+       width, height, kind, caption, license, license_url, author, credit, period, geom,
+       thumb, thumb_mime, thumb_width, thumb_height, retrieved_at, creator, created_at, updated_at, origin)
+      VALUES (${asset.uid}, $source, $provider, $key, $page, $original, ${asset.figure.name}, ${asset.figure.mime},
+        ${Binary.lift.carried(
+        asset.figure.bytes
+      )}, ${asset.figure.sha256}, ${asset.figure.width}, ${asset.figure.height},
+        ${asset.kind.map(AssetRow.word)}, ${asset.caption}, ${asset.rights.statement}, ${asset.rights.url},
+        ${asset.rights.author}, ${asset.rights.credit}, $period::int8range,
+        ST_GeomFromText(${asset.geometry}, 4326),
+        ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, ${asset.thumbnail.map(_.mime)},
+        ${asset.thumbnail.flatMap(_.width)}, ${asset.thumbnail.flatMap(_.height)}, ${asset.retrieved},
+        ${StoredCreator.written(asset.provenance.creator)}::jsonb, ${asset.provenance.created},
+        ${asset.provenance.updated}, ${asset.provenance.origin})""".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
+
+  def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset] =
+    val period = AssetRow.range(asset.period)
+    val count = sql"""UPDATE assets SET name = ${asset.figure.name}, mime = ${asset.figure.mime},
+       bytes = ${Binary.lift.carried(asset.figure.bytes)}, sha256 = ${asset.figure.sha256},
+       width = ${asset.figure.width}, height = ${asset.figure.height}, kind = ${asset.kind.map(AssetRow.word)},
+       caption = ${asset.caption}, license = ${asset.rights.statement}, license_url = ${asset.rights.url},
+       author = ${asset.rights.author}, credit = ${asset.rights.credit}, period = coalesce($period::int8range, period),
+       geom = ST_GeomFromText(${asset.geometry}, 4326),
+       thumb = ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, thumb_mime = ${asset.thumbnail.map(_.mime)},
+       thumb_width = ${asset.thumbnail.flatMap(_.width)}, thumb_height = ${asset.thumbnail.flatMap(_.height)},
+       retrieved_at = ${asset.retrieved}
+       WHERE uid = ${asset.uid} AND (extract(epoch FROM updated_at) * 1000000)::bigint = $expected""".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
+
+  def remove(asset: Asset)(using WriteTx): Either[Problems, Unit] =
+    val count = sql"""DELETE FROM assets WHERE uid = ${asset.uid}
+      AND (extract(epoch FROM updated_at) * 1000000)::bigint = ${asset.revision}""".update.written
+    Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))

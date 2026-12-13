@@ -17,7 +17,7 @@ revision and limitations. CI means the required `next` workflow checks.
 |---|---|---|
 | **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | not started; blocked on completing S1 (§8) | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S2** assets and picture reads/writes | source-figure storage implemented locally (§12); remaining picture operations, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -605,3 +605,38 @@ converter; database suites used port 55473 and `_test` names. The format canary 
 passed, as did the package/import audit of all four new Scala files. The validation log is
 `target/m7-binary-validation.log`. The tagless-clone diagnostic described in §10 still appears at build load;
 the build process exited 0 and all suite summaries report success.
+
+## 12. Source-figure storage with explicit row assembly
+
+The saved storage draft has been restored without its failed IArray conversion. `AssetRepo` reads nested
+tuples of at most four elements and assembles the thirty stored columns explicitly. Both original and optional
+thumbnail bytes use the boundary's `Binary` codec under media-infra's unchanged separation checking.
+No product codec, compiler exception, rule change or dependency update was added.
+
+`AssetService` supplies additive upload, conversion replacement, detail/show and atomic metadata patches.
+PostgreSQL and the shared-state in-memory twin retain identity and creator, deduplicate incoming figures,
+follow source facts, touch the source on upload and invalidate old revisions on replacement. Library implements
+the source-facts/touch port and carries `MediaState` alongside its own state. The repository uses binary text
+collation and a final uid for source-figure reads. Undated inserts retain master's SQL NULL representation;
+metadata rewrites preserve existing open-range representation. Optional period bounds have round-trip laws.
+
+The shared `AssetServiceContract` runs six cases on each twin: additive preservation and source touch,
+replacement/rename/delete identity and stale revisions, one-sided patches and atomic inversion refusal,
+code-point order including supplementary Unicode under an ICU database collation, rollback after a source-touch
+refusal, and missing/empty inputs. Pure `AssetRowSuite` laws cover populated provider fields, absent creation
+dates, malformed rows, every kind and undated serialization. `AssetStoredRowSuite` reads a populated PostgreSQL
+row through the public service and compares every field, including binary data and thumbnail dimensions; a
+corrupt stored digest refuses the whole read. This stored-row fixture is a decoder law, not provider-write proof.
+
+The import-conventions tool normalized only the declarations in `PeriodDb.scala`, `Source.scala`,
+`AssetRepo.scala` and the new stored-row integration suite. No oracle answer, registry snapshot or contract
+capture was re-recorded. S2 still needs provider operations, displayed-picture persistence, picture queries,
+facets/geo/files, surfaces/authorization/registries and oracle read/write comparisons. S3 has not begun.
+
+Before the source-storage commit, root `Test/compile` and uncached `testOnly *` runs passed for boundary-db,
+every media and library JVM part, media-wire-js, library-wire-js, architecture and server. The real converter
+test was enabled, database suites used port 55473 and `_test` names, and no suite was ignored. The final log
+is `target/m7-source-figure-validation.log`. Both format gates and the import audit of all 17 changed Scala
+files passed. An earlier root compile correctly failed E-FORMAT on the new SQL interpolation; the file was
+formatted and the complete validation was rerun successfully. The tagless-clone load diagnostic remains
+unchanged and the final build process exited 0.

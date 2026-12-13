@@ -7,12 +7,16 @@ import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.{Period, Year}
-import domain.library.Citekey
+import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.findings.Finding
+import domain.media.MediaState
+import domain.media.assets.{Asset, AssetService}
 import kernel.Newtype
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
+import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
@@ -223,6 +227,24 @@ object Source:
     def key(citekey: Citekey): Reference.Key = Reference.Key.lift.carried(citekey)
 
     def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
+
+  final class Media extends AssetService.Memory[LibraryState]:
+    def media(state: LibraryState): MediaState = state.media
+
+    def updated(state: LibraryState, media: MediaState): LibraryState = state.modify(_.media).setTo(media)
+
+    def current(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
+      for
+        key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+        current = state.renamed.getOrElse(key, key)
+        _ <- state.sources.get(current).toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+      yield Asset.Source.lift.carried(current)
+
+    def touched(state: LibraryState, source: Asset.Source, at: Asset.Time): Either[Problems, LibraryState] =
+      for
+        key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+        stored <- state.sources.get(key).toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+      yield state.modify(_.sources).using(_.updated(key, stored.modify(_.updated).setTo(Source.Time.lift.carried(at))))
 
   trait Repository:
     def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Isbn]]

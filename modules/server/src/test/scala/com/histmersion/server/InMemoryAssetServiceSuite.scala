@@ -1,0 +1,52 @@
+package com.histmersion
+package server
+
+import domain.kernel.problem.Problems
+import domain.library.LibraryState
+import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
+import domain.media.MediaState
+import domain.media.assets.{Asset, AssetService}
+import util.identity.Ids
+import util.nonempty.NonEmptyVector
+
+import java.time.{Clock, Duration}
+import java.util.Random
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemoryAssetServiceSuite extends AssetServiceContract:
+  protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
+    val state = AtomicReference(LibraryState.empty)
+    val library = Source.Media()
+    val memory = new AssetService.Memory[LibraryState]:
+      def media(state: LibraryState): MediaState = library.media(state)
+      def updated(state: LibraryState, media: MediaState): LibraryState = library.updated(state, media)
+      def current(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
+        library.current(state, source)
+      def touched(state: LibraryState, source: Asset.Source, at: Asset.Time): Either[Problems, LibraryState] =
+        if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+        else library.touched(state, source, at)
+    use(
+      AssetServiceContract.World(
+        sources = SourceService.InMemory(
+          state,
+          SourceService.Site(
+            clock = TestComposition.clock,
+            passages = TestComposition.passages,
+            fullText = Body.Length(60000),
+            chunk = Body.Length(4000),
+            mentions = ArticleMentions.none,
+            ids = Ids(TestComposition.clock, Random(67)),
+            origin = TestComposition.origin
+          )
+        ),
+        assets = AssetService.InMemory(
+          state,
+          memory,
+          AssetService.Site(
+            clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
+            ids = Ids(TestComposition.clock, Random(71)),
+            origin = TestComposition.origin
+          )
+        )
+      )
+    )

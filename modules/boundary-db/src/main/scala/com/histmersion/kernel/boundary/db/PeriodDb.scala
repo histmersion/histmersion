@@ -1,9 +1,12 @@
-package com.histmersion.kernel.boundary.db
+package com.histmersion
+package kernel.boundary.db
+
+import domain.kernel.time.{Period, Year}
+import kernel.{Newtype, Refusal}
+import kernel.verified.time.Int8Range
 
 import com.augustnagro.magnum.DbCodec
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.kernel.{Newtype, Refusal}
-import com.histmersion.kernel.verified.time.Int8Range
+
 import java.sql.{PreparedStatement, ResultSet, Types}
 
 object PeriodDb:
@@ -44,3 +47,19 @@ object PeriodDb:
           period <- Period.from(start = start, end = end).toOption
         yield period
       case _ => None
+
+  private def OpenStart = """\(,(-?\d+)\)""".r
+  private def OpenEnd = """\[(-?\d+),\)""".r
+
+  def bounds(text: String): Option[(Option[Year], Option[Year])] = text match
+    case "(,)"            => Some(None -> None)
+    case OpenStart(upper) =>
+      upper.nn.toLongOption.flatMap(n => Year.fromLong(Int8Range.endOf(n)).toOption).map(end => None -> Some(end))
+    case OpenEnd(lower) =>
+      lower.nn.toLongOption.flatMap(n => Year.fromLong(n).toOption).map(start => Some(start) -> None)
+    case other => period(other).map(period => Some(period.start) -> Some(period.end))
+
+  def text(start: Option[Year], end: Option[Year]): String =
+    val lower = start.fold("")(year => Year.lift.raw(year).toString)
+    val upper = end.fold("")(year => Int8Range.upperOf(Year.lift.raw(year)).toString)
+    s"${if start.isDefined then "[" else "("}$lower,$upper)"

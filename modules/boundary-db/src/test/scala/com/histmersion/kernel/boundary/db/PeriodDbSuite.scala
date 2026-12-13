@@ -51,3 +51,19 @@ final class PeriodDbSuite extends FunSuite:
   test("an empty, unbounded, year-0 or reversed range is no period, never a default"):
     List("empty", "(,5)", "[3,)", "[0,3)", "[5,3)", "[1,1)", "[-1,1)", "[1,2]", "[99999999999999999999,1)")
       .foreach(text => assertEquals(PeriodDb.period(text), None, text))
+
+  test("optional period bounds round trip, including either open side and BCE ends"):
+    holds(Prop.forAll(periods) { period =>
+      Vector(
+        (None, None),
+        (Some(period.start), None),
+        (None, Some(period.end)),
+        (Some(period.start), Some(period.end))
+      ).forall((start, end) => PeriodDb.bounds(PeriodDb.text(start, end)).contains(start -> end))
+    })
+    assertEquals(PeriodDb.text(start = None, end = Some(Year(-1L))), "(,0)")
+    assertEquals(PeriodDb.bounds("(,0)"), Some(None -> Some(Year(-1L))))
+
+  test("invalid optional bounds are refused without turning them into an open period"):
+    Vector("empty", "[0,)", "(,1)", "[5,3)", "[1,2]", "(,99999999999999999999)", "[1000001,)")
+      .foreach(text => assertEquals(PeriodDb.bounds(text), None, text))

@@ -1,14 +1,19 @@
 package com.histmersion
 package domain.media.assets
 
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, Revision}
-import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.rights.Licence
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.identity.Origin as InstanceOrigin
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.Instant
+import java.time.{Clock, Instant}
+import java.time.temporal.ChronoUnit
 
 final case class Asset(
     uid: Id[Asset],
@@ -21,7 +26,8 @@ final case class Asset(
     period: Asset.Period,
     geometry: Option[Asset.Geometry],
     thumbnail: Option[NewFigure],
-    retrieved: Option[Asset.Retrieved]
+    retrieved: Option[Asset.Retrieved],
+    provenance: Asset.Provenance
 )
 
 object Asset:
@@ -53,6 +59,38 @@ object Asset:
   type Retrieved = Retrieved.T
   object Retrieved extends Newtype[Instant, Pure]
 
+  type Time = Time.T
+  object Time extends Newtype[Instant, Pure]:
+    def of(clock: Clock): Time = carry(clock.instant())
+    private[media] def serial(at: Time): Serial =
+      Serial.of(ChronoUnit.MICROS.between(Instant.EPOCH, unwrap(at)))
+
+  type Serial = Serial.T
+  object Serial extends Newtype[Long, Pure]:
+    private[assets] def of(micros: Long): Serial = carry(micros)
+
+  final case class Provenance(creator: Creator, created: Option[Time], updated: Time, origin: Id[InstanceOrigin])
+
+  final case class Patch(
+      revision: Revision[Asset],
+      kind: Option[Kind],
+      caption: Option[Caption],
+      statement: Option[Licence.Statement],
+      geometry: Option[Geometry],
+      start: Option[Year],
+      end: Option[Year]
+  )
+
+  trait Repository:
+    def figures(source: Source)(using ReadTx): Either[Problems, Vector[Asset]]
+    def find(uid: Id[Asset])(using ReadTx): Either[Problems, Option[Asset]]
+    def named(source: Source, name: Name)(using ReadTx): Either[Problems, Option[Asset]]
+    def insert(asset: Asset)(using WriteTx): Either[Problems, Asset]
+    def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
+    def remove(asset: Asset)(using WriteTx): Either[Problems, Unit]
+
+  def revision(at: Time): Revision[Asset] = Revision.lift.carried(Time.serial(at))
+
   final case class Period private (start: Option[Year], end: Option[Year]) derives CanEqual
 
   object Period:
@@ -64,4 +102,12 @@ object Asset:
 
   enum Problem extends KernelProblem derives CanEqual:
     case InvertedPeriod
-    def outcome: Outcome = Outcome.Usage
+    case Missing(uid: Id[Asset])
+    case MissingFigure(source: Source, name: Name)
+    case MissingSource(source: Source)
+    case Conflict(uid: Id[Asset])
+
+    def outcome: Outcome = this match
+      case InvertedPeriod                                      => Outcome.Usage
+      case Missing(_) | MissingFigure(_, _) | MissingSource(_) => Outcome.NotFound
+      case Conflict(_)                                         => Outcome.Conflict

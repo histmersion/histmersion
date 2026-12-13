@@ -1,0 +1,66 @@
+package com.histmersion
+package server
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.library.sources.{
+  ArticleMentions,
+  Body,
+  PostgresSourceFacts,
+  PostgresSourceRepository,
+  Source,
+  SourceService
+}
+import domain.media.assets.{Asset, AssetService, AssetStore, SourceFacts}
+import util.database.{Instance, TestDatabase}
+import util.identity.{Ids, OriginService, PostgresOriginRepository}
+import util.nonempty.NonEmptyVector
+
+import java.time.{Clock, Duration}
+import java.util.Random
+
+final class PostgresAssetServiceSuite extends AssetServiceContract:
+  protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
+    TestDatabase.scratch("media_assets", collation = TestDatabase.Collation.Linguistic) { settings =>
+      TestDatabase.opened(settings, Instance.Holder("asset-service-suite")) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        val here = OriginService(database.transactor, PostgresOriginRepository())
+          .here()
+          .fold(problems => fail(problems.toString), _.id)
+        val repository = PostgresSourceRepository()
+        val library = PostgresSourceFacts(repository)
+        val facts = new SourceFacts:
+          def current(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] = library.current(source)
+          def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
+            library.touch(source, at).flatMap { _ =>
+              if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source))) else Right(())
+            }
+        use(
+          AssetServiceContract.World(
+            sources = SourceService(
+              database.transactor,
+              repository,
+              SourceService.Site(
+                clock = TestComposition.clock,
+                passages = TestComposition.passages,
+                fullText = Body.Length(60000),
+                chunk = Body.Length(4000),
+                mentions = ArticleMentions.none,
+                ids = Ids(TestComposition.clock, Random(67)),
+                origin = here
+              ),
+              Source.Referrer.Registry.none
+            ),
+            assets = AssetStore(
+              database.transactor,
+              facts,
+              AssetService.Site(
+                clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
+                ids = Ids(TestComposition.clock, Random(71)),
+                origin = here
+              )
+            )
+          )
+        )
+      }
+    }

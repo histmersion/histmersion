@@ -5,6 +5,7 @@ import domain.kernel.entity.Id
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
+import domain.media.MediaState
 import util.identity.Record
 
 final case class LibraryState(
@@ -15,7 +16,8 @@ final case class LibraryState(
     edges: Vector[Edge],
     unresolved: Vector[Edge.Unresolved],
     findings: Vector[Finding],
-    isbns: Map[Id[Record], Vector[Source.Isbn]] = Map.empty
+    isbns: Map[Id[Record], Vector[Source.Isbn]] = Map.empty,
+    media: MediaState = MediaState.empty
 )
 
 object LibraryState:

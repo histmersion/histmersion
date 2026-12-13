@@ -13,7 +13,7 @@ final case class NewFigure(
     bytes: Bytes,
     width: Option[NewFigure.Width],
     height: Option[NewFigure.Height]
-):
+) derives CanEqual:
   def sha256: Bytes.Digest = Bytes.sha256(bytes)
 
 object NewFigure:
