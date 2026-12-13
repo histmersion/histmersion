@@ -43,6 +43,14 @@ final private[assets] class AssetRepo extends Asset.Repository:
   private def saved(uid: Id[Asset])(using ReadTx): Either[Problems, Asset] =
     find(uid).flatMap(_.toRight(NonEmptyVector.one(Asset.Problem.Missing(uid))))
 
+  def locked(uid: Id[Asset])(using WriteTx): Either[Problems, Asset] =
+    sql"${AssetRow.selected} WHERE uid = $uid ORDER BY uid FOR UPDATE"
+      .query[AssetRow.Columns]
+      .rows
+      .map(_.map(AssetRow.fromTuple))
+      .flatMap(AssetRow.decoded)
+      .flatMap(_.headOption.toRight(NonEmptyVector.one(Asset.Problem.Missing(uid))))
+
   def provider(provider: Asset.Provider, key: Asset.Key)(using ReadTx): Either[Problems, Option[Asset]] =
     sql"${AssetRow.selected} WHERE provider = $provider AND provider_key = $key ORDER BY uid"
       .query[AssetRow.Columns]

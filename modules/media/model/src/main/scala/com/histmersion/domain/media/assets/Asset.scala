@@ -92,6 +92,7 @@ object Asset:
   trait Repository:
     def figures(source: Source)(using ReadTx): Either[Problems, Vector[Asset]]
     def find(uid: Id[Asset])(using ReadTx): Either[Problems, Option[Asset]]
+    def locked(uid: Id[Asset])(using WriteTx): Either[Problems, Asset]
     def named(source: Source, name: Name)(using ReadTx): Either[Problems, Option[Asset]]
     def provider(provider: Provider, key: Key)(using ReadTx): Either[Problems, Option[Asset]]
     def known(provider: Provider, keys: Vector[Key])(using ReadTx): Either[Problems, Map[Key, Known]]

@@ -13,6 +13,9 @@ import domain.media.assets.{
   Asset,
   AssetService,
   Bytes,
+  DisplayedPicture,
+  DisplayService,
+  MediaRole,
   Mime,
   Name,
   NewFigure,
@@ -24,6 +27,7 @@ import domain.media.assets.{
 }
 import util.runtime.Scope
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import scala.caps.SharedCapability
@@ -245,13 +249,153 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(stored.figure, first.figure)
     }
 
+  test("display links upsert their metadata and retain a matching basis when none replaces it"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("a.png"), 1)), creator))
+      val stored = figures(world).head
+      val link = DisplayedPicture(
+        stored.uid,
+        place,
+        MediaRole.Image,
+        Some(DisplayedPicture.Property("P18")),
+        Some(DisplayedPicture.Item("Q1")),
+        DisplayedPicture.Rank(1),
+        Some(DisplayedPicture.Basis("own"))
+      )
+      assertEquals(loaded(world.displays.display(link, creator)), DisplayedPicture.Change.Inserted)
+      val next = link
+        .modify(_.property)
+        .setTo(None)
+        .modify(_.item)
+        .setTo(Some(DisplayedPicture.Item("Q2")))
+        .modify(_.rank)
+        .setTo(DisplayedPicture.Rank(2))
+        .modify(_.basis)
+        .setTo(None)
+      assertEquals(loaded(world.displays.display(next, creator)), DisplayedPicture.Change.Updated)
+      val expected = next.modify(_.basis).setTo(link.basis)
+      assertEquals(loaded(world.displays.links(stored.uid)), Vector(expected))
+      assertEquals(loaded(world.displays.displayed(place, Some(MediaRole.Image))), Vector(expected))
+      val refused = next.modify(_.target).setTo(PictureTarget.Event(PictureTarget.Id("zq_absent")))
+      assert(world.displays.display(refused, creator).isLeft)
+      assertEquals(loaded(world.displays.links(stored.uid)), Vector(expected))
+    }
+
+  test("source selection replaces only its role and preserves an existing link's rank, item and basis"):
+    admitted() { world =>
+      val _ =
+        loaded(world.assets.addFigures(source, Vector(figure(Name("a.png"), 1), figure(Name("b.png"), 2)), creator))
+      val a = figures(world).head
+      val b = figures(world).last
+      val existing = DisplayedPicture(
+        a.uid,
+        PictureTarget.Source(source),
+        MediaRole.Cover,
+        Some(DisplayedPicture.Property("P18")),
+        Some(DisplayedPicture.Item("Q1")),
+        DisplayedPicture.Rank(7),
+        Some(DisplayedPicture.Basis("own"))
+      )
+      val _ = loaded(world.displays.display(existing, creator))
+      val selected = loaded(
+        world.displays
+          .setSourcePicture(source, a.uid, MediaRole.Cover, Some(DisplayedPicture.Property("P279")), creator)
+      )
+      assertEquals(selected.rank, existing.rank)
+      assertEquals(selected.item, existing.item)
+      assertEquals(selected.basis, existing.basis)
+      val retained = existing.modify(_.target).setTo(place)
+      val _ = loaded(world.displays.display(retained, creator))
+      val _ = loaded(world.displays.setSourcePicture(source, b.uid, MediaRole.Cover, None, creator))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)).map(_.uid), Some(b.uid))
+      assertEquals(loaded(world.displays.links(a.uid)), Vector(retained))
+      assertEquals(
+        loaded(world.displays.displayed(PictureTarget.Source(source), Some(MediaRole.Cover))).map(_.asset),
+        Vector(b.uid)
+      )
+    }
+
+  test("conversion preserves displayed links to a renamed figure and cascades deleted figures"):
+    admitted() { world =>
+      val _ =
+        loaded(world.assets.addFigures(source, Vector(figure(Name("a.png"), 1), figure(Name("b.png"), 2)), creator))
+      val a = figures(world).head
+      val b = figures(world).last
+      val _ = loaded(
+        world.displays
+          .display(DisplayedPicture(a.uid, place, MediaRole.Image, None, None, DisplayedPicture.Rank(0), None), creator)
+      )
+      val _ = loaded(world.displays.setSourcePicture(source, b.uid, MediaRole.Illustration, None, creator))
+      val moved = figure(Name("c.png"), 2)
+      val _ = loaded(world.assets.replaceFigures(source, Vector(moved), creator))
+      val selected =
+        loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).getOrElse(fail("no illustration"))
+      assertEquals(selected.uid, b.uid)
+      assertEquals(selected.figure, moved)
+      assertEquals(loaded(world.displays.displayed(place, None)), Vector.empty)
+      assert(world.displays.links(a.uid).isLeft)
+      assert(world.displays.setSourcePicture(source, a.uid, MediaRole.Cover, None, creator).isLeft)
+    }
+
+  test("nested display lists keep code-point target order under the database's ICU collation"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("a.png"), 1)), creator))
+      val stored = figures(world).head
+      orderedTargets.reverse.foreach { target =>
+        val _ = loaded(
+          world.displays.display(
+            DisplayedPicture(stored.uid, target, MediaRole.Image, None, None, DisplayedPicture.Rank(0), None),
+            creator
+          )
+        )
+      }
+      assertEquals(loaded(world.displays.links(stored.uid)).map(_.target), orderedTargets)
+      assertEquals(loaded(world.displays.links(stored.uid)).map(_.target), orderedTargets)
+    }
+
+  test("concurrent source picture selections publish exactly one selected asset"):
+    admitted() { world =>
+      val _ =
+        loaded(world.assets.addFigures(source, Vector(figure(Name("a.png"), 1), figure(Name("b.png"), 2)), creator))
+      val a = figures(world).head
+      val b = figures(world).last
+      val race = SelectionRace(world.displays, summon[Granted.MediaWrite])
+      val key = source
+      val by = creator
+      val results = Scope.supervisedWith(race) {
+        val one =
+          Scope.fork(race.displays.setSourcePicture(key, a.uid, MediaRole.Cover, None, by)(using race.authority))
+        val two =
+          Scope.fork(race.displays.setSourcePicture(key, b.uid, MediaRole.Cover, None, by)(using race.authority))
+        Vector(one.join(), two.join())
+      }
+      assert(results.forall(_.isRight))
+      val selected = loaded(world.displays.displayed(PictureTarget.Source(source), Some(MediaRole.Cover)))
+      assertEquals(selected.size, 1)
+      assert(Set(a.uid, b.uid).contains(selected.head.asset))
+    }
+
 object AssetServiceContract:
   final class Race(val pictures: PictureService, val authority: Granted.MediaWrite) extends SharedCapability
+  final class SelectionRace(val displays: DisplayService, val authority: Granted.MediaWrite) extends SharedCapability
 
-  final case class World(sources: SourceService, assets: AssetService, pictures: PictureService)
+  final case class World(
+      sources: SourceService,
+      assets: AssetService,
+      pictures: PictureService,
+      displays: DisplayService
+  )
 
   def place: PictureTarget = PictureTarget.Place(PictureTarget.Id("zq_place"))
   def event: PictureTarget = PictureTarget.Event(PictureTarget.Id("zq_event"))
+  def orderedTargets: Vector[PictureTarget] = Vector(
+    PictureTarget.Id("zq_A"),
+    PictureTarget.Id("zq_a"),
+    PictureTarget.Id("zq_á"),
+    PictureTarget.Id("zq_\ue000"),
+    PictureTarget.Id("zq_𐎀")
+  ).map(PictureTarget.Place(_))
+
   def locations: Map[PictureTarget, TargetFacts.Location] = Map(
     place -> TargetFacts.Location(
       Asset.Period
@@ -260,7 +404,7 @@ object AssetServiceContract:
       Some(Asset.Geometry("POINT(34.5 40)"))
     ),
     event -> TargetFacts.Location(Asset.Period.open, Some(Asset.Geometry("POINT(35.5 39.2)")))
-  )
+  ) ++ orderedTargets.map(_ -> TargetFacts.Location(Asset.Period.open, None)).toMap
 
   def provider(owner: Asset.Provider, key: Asset.Key, tag: Int): ProviderAsset =
     ProviderAsset(

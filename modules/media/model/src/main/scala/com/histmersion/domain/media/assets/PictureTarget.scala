@@ -22,7 +22,22 @@ enum PictureTarget derives CanEqual:
 
 object PictureTarget:
   type Id = Id.T
-  object Id extends Newtype[String, Pure]
+  object Id extends Newtype[String, Pure]:
+
+    extension (key: Id)
+      private[media] def precedes(other: Id): Boolean =
+        val left = unwrap(key)
+        val right = unwrap(other)
+        var a = 0
+        var b = 0
+        var compared = 0
+        while a < left.length && b < right.length && compared == 0 do
+          val x = left.codePointAt(a)
+          val y = right.codePointAt(b)
+          compared = x - y
+          a += Character.charCount(x)
+          b += Character.charCount(y)
+        compared < 0 || (compared == 0 && left.length < right.length)
 
   private[media] def from(word: String, key: Id): Option[PictureTarget] = word match
     case "place"  => Some(Place(key))

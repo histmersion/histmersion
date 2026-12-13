@@ -5,7 +5,7 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
-import domain.media.assets.{Asset, AssetService, PictureService, TargetFacts}
+import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, TargetFacts}
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
@@ -50,6 +50,8 @@ final class InMemoryAssetServiceSuite extends AssetServiceContract:
           site
         ),
         pictures =
-          PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site)
+          PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site),
+        displays =
+          DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations))
       )
     )

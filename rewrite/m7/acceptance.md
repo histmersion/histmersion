@@ -17,7 +17,7 @@ revision and limitations. CI means the required `next` workflow checks.
 |---|---|---|
 | **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | source-figure and provider storage implemented locally (§12–13); displayed links, picture queries, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S2** assets and picture reads/writes | source-figure, provider and displayed-picture storage implemented locally (§12–14); picture queries, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -677,3 +677,31 @@ passed, as did the import audit of all 19 changed Scala files. The final process
 `target/m7-provider-validation.log`. Initial primitive-visibility, exhaustive-match and scoped-authority errors
 were fixed in code, and the land-clipping fixture was corrected to exercise the real trigger. No capture error
 remains in the codec or its application callers.
+
+## 14. Displayed-picture storage and selection
+
+`DisplayService` and both twins own `media_links` reads, metadata upserts and source picture selection.
+Upserts replace property/item/rank and retain an existing matching basis when the new basis is absent.
+Selecting a source picture removes other assets only for that source/role; updating the selected picture's
+property preserves its existing item, rank and basis. Conversion retains links across figure renames and
+cascades deleted assets in PostgreSQL and the shared in-memory state.
+
+Source figure writes, source-targeted provider saves and display selection now use the same source-row locks.
+Display writes resolve canonical source keys, lock them in a deterministic order, and lock the asset before
+publishing links. The in-memory twin publishes the corresponding state with compare-and-set. Two concurrent
+source selections both finish while publishing exactly one selected asset; the shared contract exercises this
+alongside the metadata-refresh race. The contract now has fifteen cases on each twin.
+
+Displayed rows use explicit nested tuple assembly and refuse unknown target/role vocabulary without a partial
+result. SQL uses binary collation for target/role text and a unique composite ordering. Model ordering compares
+target keys by code point and UUIDs by unsigned bytes. Pure and actual PostgreSQL laws cover both signed-long
+boundaries, supplemented by an ICU-collation contract with case, accents, private-use and supplementary text.
+No schema, enforcement, library pin, suppression, oracle answer or snapshot changed. These are displayed
+pictures; S3's semantic links and identity/referrer contribution remain separate work.
+
+Final displayed-picture validation passed root `Test/compile` and uncached `testOnly *` for domain-kernel,
+boundary-db, util-database-infra, every media and library JVM part, their wire JS twins, architecture and server.
+The real converter test was enabled; no database suite skipped and all scratch databases used port 55473 and
+`_test` names. Both format gates and the import audit of all 20 changed Scala files passed. The final process
+exited 0; its log is `target/m7-display-validation.log`. Initial test-only Java null assertions were replaced by
+non-null UUID constructors without changing a rule or flag.

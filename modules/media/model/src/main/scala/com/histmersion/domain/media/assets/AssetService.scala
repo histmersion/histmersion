@@ -136,7 +136,7 @@ object AssetService:
       val at = Asset.Time.of(site.clock)
       transactor.write { (transaction: WriteTx) ?=>
         for
-          key <- sources.current(source)
+          key <- sources.current(source).flatMap(sources.locked)
           stored <- repository.figures(key)
           _ <- if replace then replaced(key, stored, incoming) else Right(())
           current <- repository.figures(key)
@@ -190,7 +190,7 @@ object AssetService:
       val at = Asset.Time.of(site.clock)
       transactor.write {
         for
-          key <- sources.current(source)
+          key <- sources.current(source).flatMap(sources.locked)
           asset <- repository.named(key, name).flatMap(_.toRight(missing(Asset.Problem.MissingFigure(source, name))))
           next <- patched(asset, patch, at)
           saved <- repository.rewrite(next, asset.revision)

@@ -6,7 +6,7 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.media.assets.{Asset, SourceFacts}
 import kernel.boundary.db.NewtypeDb.given
-import util.database.Sql.written
+import util.database.Sql.{rows, written}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
@@ -23,3 +23,9 @@ final class PostgresSourceFacts(repository: Source.Repository) extends SourceFac
   def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
     val count = sql"UPDATE sources SET updated_at = $at WHERE citekey = $source".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+
+  def locked(source: Asset.Source)(using WriteTx): Either[Problems, Asset.Source] =
+    sql"SELECT citekey FROM sources WHERE citekey = $source ORDER BY citekey COLLATE \"C\" FOR UPDATE"
+      .query[Asset.Source]
+      .rows
+      .flatMap(_.headOption.toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source))))

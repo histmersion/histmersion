@@ -134,7 +134,7 @@ object PictureService:
         for
           location <- target match
             case PictureTarget.Source(source) =>
-              sources.current(source).map(_ => TargetFacts.Location(Asset.Period.open, None))
+              sources.current(source).flatMap(sources.locked).map(_ => TargetFacts.Location(Asset.Period.open, None))
             case PictureTarget.Place(_) | PictureTarget.Event(_) => targets.current(target)
           previous <- assets.provider(picture.provider, picture.key)
           next <- saved(previous, incoming, expected, location)

@@ -11,7 +11,7 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{Asset, AssetService, AssetStore, PictureStore, SourceFacts, TargetFacts}
+import domain.media.assets.{Asset, AssetService, AssetStore, DisplayStore, PictureStore, SourceFacts, TargetFacts}
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.nonempty.NonEmptyVector
@@ -36,6 +36,7 @@ final class PostgresAssetServiceSuite extends AssetServiceContract:
         )
         val facts = new SourceFacts:
           def current(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] = library.current(source)
+          def locked(source: Asset.Source)(using WriteTx): Either[Problems, Asset.Source] = library.locked(source)
           def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
             library.touch(source, at).flatMap { _ =>
               if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source))) else Right(())
@@ -62,7 +63,9 @@ final class PostgresAssetServiceSuite extends AssetServiceContract:
               site
             ),
             pictures =
-              PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
+              PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
+            displays =
+              DisplayStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
           )
         )
       }
