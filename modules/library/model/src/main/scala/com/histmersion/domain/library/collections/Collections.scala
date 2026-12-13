@@ -6,6 +6,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.Citekey
 import domain.library.acquisition.Acquiring
+import domain.library.collections.Collection.Audit
 import domain.library.ingest.{Ingest, Originals, Upload}
 import domain.library.sources.{Patch, Put, Source, SourceService}
 import util.jobs.Job

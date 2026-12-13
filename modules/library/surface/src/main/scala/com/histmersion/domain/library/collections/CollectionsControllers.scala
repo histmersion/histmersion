@@ -11,6 +11,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryControllers}
 import domain.library.acquisition.Acquiring
+import domain.library.collections.Collection.Audit
 import domain.library.ingest.Upload
 import domain.library.sources.{Patch, Source, SourceService}
 import kernel.Newtype

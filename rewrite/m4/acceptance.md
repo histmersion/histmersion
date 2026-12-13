@@ -463,3 +463,8 @@ The collection oracle retains master blob `4184a3e3247aacdd3645902ccae6aef0d726c
 oracle retains master blob `8a84f903c8ca5ed167df2f504820cb15237fc864`. No oracle or frozen contract was
 re-recorded. The only enforcement edit is the authorized architecture structure and edges; compiler policy,
 canary sources and `databaseFree` are unchanged. No capture/separation blocker or owner decision remains.
+
+Rebase integration (2026-12-13): preserve next's generation 13 ZIP/text additions and generation 14 site-type
+refiners, and record the collection additions as generation 15. The collection audit belongs to `Collection.Audit`;
+its metadata comparisons and findings are unchanged. This keeps the collection-specific model beside its
+collection and preserves research's landed top-level `Audit`, satisfying E-CONCEPT without a rule change.
