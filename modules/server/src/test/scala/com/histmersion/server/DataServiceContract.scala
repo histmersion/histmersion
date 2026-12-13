@@ -5,10 +5,11 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
-import domain.library.Citekey
-import domain.library.data.ReindexPort
+import domain.library.{Citekey, LibraryState}
+import domain.library.data.{LibraryProtocol, ReindexPort}
 import domain.library.sources.{ArticleMentions, Body, Put, Source, SourceService}
-import util.data.registry.DataService
+import server.data.{Contributions, OwnerComposition}
+import util.data.registry.{Contribution, DataService, OwnerPort, Registry}
 import util.identity.Ids
 
 import hearth.kindlings.optics.syntax.*
@@ -85,9 +86,54 @@ abstract class DataServiceContract extends FunSuite:
       assertEquals(read(world), changed)
     }
 
+  test("services require registered owner ports and refuse duplicate, unknown and missing adapters"):
+    fixture { world =>
+      val library = Contribution.Owner("library")
+      val own = Registry
+        .from(Vector(LibraryProtocol.contribution))
+        .fold(conflict => fail(conflict.toString), identity)
+      val all = Contributions.registry.fold(conflict => fail(conflict.toString), identity)
+      val empty = Registry.from(Vector.empty).fold(conflict => fail(conflict.toString), identity)
+      assert(OwnerPort.registered(registry = own, port = world.port).isRight)
+      assertEquals(
+        OwnerPort.registered(registry = own, port = OwnerPort.together(world.port, world.port)).left.toOption,
+        Some(OwnerPort.Conflict.DuplicateOwner(library))
+      )
+      assertEquals(
+        OwnerPort.registered(registry = empty, port = world.port).left.toOption,
+        Some(OwnerPort.Conflict.UnknownOwner(library))
+      )
+      assertEquals(
+        OwnerPort.registered(registry = all, port = world.port).left.toOption,
+        Some(OwnerPort.Conflict.MissingOwner(Contribution.Owner("automation")))
+      )
+      val component = OwnerPort.component(world.port)
+      val composition = OwnerComposition(
+        automation = component,
+        catalogue = component,
+        media = component,
+        library = component,
+        research = component,
+        personal = component,
+        data = component,
+        jobs = component,
+        identity = component,
+        log = component,
+        database = component
+      )
+      val one = ReindexPort.Change(Vector(Citekey("zz_moved")))
+      val changes: composition.Change = ((one, one), ((one, one), ((one, one), ((one, one), ((one, one), one)))))
+      assertEquals(changes._1._1.citekeys, one.citekeys)
+      assertEquals(
+        composition.registered.left.toOption,
+        Some(OwnerComposition.Conflict.Adapters(OwnerPort.Conflict.DuplicateOwner(library)))
+      )
+    }
+
 object DataServiceContract:
   trait World:
     def service: DataService[ReindexPort.Snapshot, ReindexPort.Change]
+    def port: OwnerPort[ReindexPort.Snapshot, ReindexPort.Change, LibraryState]
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source]
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Unit]
 

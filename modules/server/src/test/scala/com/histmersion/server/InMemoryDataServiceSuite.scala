@@ -5,9 +5,9 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
-import domain.library.data.{ReindexLocks, ReindexPort}
+import domain.library.data.{LibraryProtocol, ReindexLocks, ReindexPort}
 import domain.library.sources.{Body, PostgresSourceRepository, Put, Source, SourceService}
-import util.data.registry.DataService
+import util.data.registry.{DataService, OwnerPort, Registry}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
@@ -23,9 +23,16 @@ final class InMemoryDataServiceSuite extends DataServiceContract:
     val sourceSite = site
     val port =
       ReindexPort(PostgresSourceRepository(), ReindexLocks.postgres, sourceSite.modify(_.chunk).setTo(Body.Length(30)))
-    val data = DataService.InMemory(state, port)
+    val registry = Registry
+      .from(Vector(LibraryProtocol.contribution))
+      .fold(conflict => fail(conflict.toString), identity)
+    val registered = OwnerPort
+      .registered(registry = registry, port = port)
+      .fold(conflict => fail(conflict.toString), identity)
+    val data = DataService.InMemory(state, registered)
     use(new World:
       def service: DataService[ReindexPort.Snapshot, ReindexPort.Change] = data
+      def port: OwnerPort[ReindexPort.Snapshot, ReindexPort.Change, LibraryState] = registered.port
 
       private def changed[B](work: SourceService => Either[Problems, B]): Either[Problems, B] =
         val before = state.get()
