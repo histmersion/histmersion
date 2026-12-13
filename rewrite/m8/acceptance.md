@@ -15,7 +15,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 
 | slice | state | evidence required before met |
 |---|---|---|
-| **S0** fixtures and replay ledger | not started | unchanged answers and hash manifest, passing pinned-master original suites, request/process/file/SQL checkpoints and identities, executable complete dependency ledger |
+| **S0** fixtures and replay ledger | compact scenario replay inputs implemented; local validation below; CI not run | 22 immutable answers, 1,894 ledger sections, nine original master tests, 763 paired requests/responses, six small base inputs and 24 final-state digests; §7.1 supersedes checkpoint storage in §7 |
 | **S1** contribution protocol | existing store/cache foundation only | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
 | **S2** backups | not started | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; backup section and matching archived contents |
 | **S3** restore/maintenance | M1 database/gate prerequisites only | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
@@ -177,3 +177,173 @@ The docs site excludes `rewrite/`; a separate check passed all 27 local Markdown
 checking passed. No Scala compile/test, architecture,
 native, proof or database run is claimed for a documentation-only change; their implementation gates remain
 unproved above.
+
+## 7. S0 local implementation evidence (2026-12-13)
+
+The original raw-capture evidence below is historical. The owner's 2026-12-13 storage decision and the compact
+replay implementation in §7.1 supersede its committed-checkpoint claims. The original answer bytes, comparison
+reports and provenance pin are retained; none was re-recorded.
+
+Code and fixture head: `68e273f3e8aaf6121bccedf86d1b4532fdec6b5c`. This is local implementation evidence,
+not landed-head or CI acceptance. Nothing was pushed. S1 has not started at this point. No enforcement file,
+applied migration, immutable answer or accepted behavior difference changed.
+
+### Inventory and replay boundary
+
+[`CopyM8Oracles.py`](../../tools/refactor/CopyM8Oracles.py) copies only git objects at
+`4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`, refuses an existing different file and checks the audit-base
+fixtures before retaining them. It accounts for 22 answers, including the complete 24,602-line planner answer,
+and retains seven existing library/research/catalogue fixtures in their original locations. The independent
+answer-manifest SHA-256 is `dd9cc702f1d5512e515eaae1ae317b8f8511302157d67d1e1263f43822952ca6`.
+
+The generated [ledger](../../modules/server/src/test/resources/oracle/m8/ledger.jsonl) has 1,894 entries.
+Every dedicated data answer and all four domain exchange files include their actual headings, nested table and
+archive sections, with slice, prerequisites and section hash. Catalogue retains three plan rounds; media retains
+two; the planner retains all 16 scenarios and their projections. Resolution-template comments remain payload.
+[Evidence links](../../modules/server/src/test/resources/oracle/m8/evidence.json) join each entry to its immutable
+answer hash and, where captured, its original suite's generated checkpoint hashes. `fixture_scope` explicitly
+distinguishes a suite's preconditions from an answer-only supporting fixture. Every next step remains `notYet`.
+No restored precondition or copied final row earns write-execution credit. A claimed `same` replay must execute
+its callback and reproduce the original section hash.
+
+### Original comparisons and generated captures
+
+[`m8-oracle-fixture.sh`](../../scripts/dev/m8-oracle-fixture.sh),
+[`m8-oracle-capture.py`](../../scripts/dev/m8-oracle-capture.py),
+[`InstrumentM8Capture.py`](../../tools/refactor/InstrumentM8Capture.py) and the generated
+[patch](../../scripts/dev/m8-oracle-fixture.patch) are committed. The instrumenter checks exact pinned sites;
+the patch adds observation without changing the original comparisons. Preflight rejects other hosts, ports,
+database names, credentials/options, enabled oracle updates and missing client tools. Finalization rejects
+absent, failed or skipped original comparison reports and changed answers.
+
+The actual run used the detached pinned checkout `target/m8-instrumentation-check`, created by
+`git worktree add --detach target/m8-instrumentation-check 4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`,
+with `git apply --check` followed by the committed patch. `server/Test/compile` passed there. The capture
+used `HISTMERSION_UPDATE_ORACLE=0`, `PGUSER=histmersion`, the clone's pinned PostgreSQL tools through
+`HISTMERSION_PG_BIN`/`HISTMERSION_PG_BIN_DIR`, and
+`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_m8_capture_test`.
+`HISTMERSION_M8_CAPTURE` selected the committed Python tool and `HISTMERSION_M8_CAPTURE_DIR` selected
+`target/m8-captures`. The exact task argument to `sbt --server -batch` was:
+
+```text
+server/testOnly com.histmersion.server.DataOracleSuite com.histmersion.server.DataTreeOracleSuite; server/testOnly com.histmersion.server.LibraryOracleSuite -- *exchange*; server/testOnly com.histmersion.server.ResearchOracleSuite -- *exchange*; server/testOnly com.histmersion.server.CatalogueOracleSuite; server/testOnly com.histmersion.server.MediaOracleSuite -- *exchange*; core/testOnly com.histmersion.domain.MergePlanOracleSuite
+```
+
+All seven suites passed: Data 1, DataTree 1, Library 1, Research 1, Catalogue 3, Media 1 and MergePlan 1;
+nine tests, zero failures/errors/skips, with original updates disabled. This includes the data backup/restore
+row-equality assertion and every domain exchange comparison. The master test inputs and original normalization
+remain authoritative; raw supporting captures retain the identities and bytes hidden by those normalizations.
+
+The committed [capture provenance](../../modules/server/src/test/resources/oracle/m8/capture/provenance.json)
+records 787 generated pre-request/final SQL checkpoints, 763 paired HTTP responses, identity maps, normalized
+comparison projections and fixture file trees. Twenty-four collection states have final checkpoints. The 2,724
+artifacts include complete schema/triggers, row/bytea/sequence state, request method/path/query/body/headers,
+binary response bytes, real archive bytes and files. PostgreSQL dump snapshots are generated in one consistent
+dump, not hand-written desired state. The original fixture setup calls remain in the pinned scenario sources;
+replaying those setup writes through next's owner services belongs to the named later slices.
+
+Tool/runtime evidence: PostgreSQL client tools and the test cluster were 18.6; GraalVM Java was
+`25.0.5.0.3`; pinned master compiled with Scala `3.10.1` and sbt `2.1.0`. Next used Scala `3.10.2-RC2`
+and sbt `2.1.2`. HTTP servers used the original loopback/port-0 fixtures and offline upstreams. The live
+database and ports 5432/55573 were not test targets.
+The created `histmersion_m8_capture_test` base was dropped after recording evidence. Raw/normalized outputs
+and the detached capture checkout remain under `target/` for review; no other lane's resources were removed.
+
+### Portable supporting snapshots
+
+[`NormalizeM8Capture.py`](../../tools/refactor/NormalizeM8Capture.py) binds only synthetic fixture roots read
+from the helper's generated metadata. It preserves raw digests and rejects a binary rewrite. Ten raw response
+bodies needed root binding. No ordinary payload arrays are sorted. The resulting artifacts contain no machine
+path matches. [`CopyM8Capture.py`](../../tools/refactor/CopyM8Capture.py) verifies the complete artifact manifest,
+refuses replacements and verifies that captured comparison projections equal the immutable answer bytes.
+
+The final tracked-file gate initially rejected procedural comments inside generated SQL dollar bodies with
+`[E-ASSETCOMMENT] a comment in a non-Scala file`. The fix removes comments only from executable SQL/PLpgSQL
+function bodies, preserving quoted values and stored text. Three distinct bodies changed; their source and
+normalized hashes are recorded. No scanner, exemption or migration pin changed. This is supporting-fixture
+normalization, not a schema migration or a changed oracle answer.
+
+The original raw provenance hash is `77aed1be67fd5f596639e2dfc09d7cbd8765443132c31e54f3142c96ab54b49c`.
+Initial root binding produced `288e95e4e1fc85b3c592ec65e8b38bce2674a5b1642906c6d0253df7b785f720`;
+procedural normalization retains that provenance and produces the final pinned
+`351aa31e38699667e65f46f22d3f1fd9fd05c564803938905fe3f360ed67c0cc`. The provenance records each tool hash
+and the prior normalization. The current reusable runner performs both normalizations in one pass; this local
+run performed them as two recorded stages.
+
+[`m8-sql-normalization.py`](../../scripts/dev/m8-sql-normalization.py) independently restored a populated work
+checkpoint before and after the procedural normalization into `histmersion_m8_raw_fixture_test` and
+`histmersion_m8_clean_fixture_test`, both on port 55473. Both restores succeeded. Their complete 56,070-byte
+data-only dumps, including bytea and identity values, were identical, SHA-256
+`dbdfa923ff67701611ba3341a1589717079148727431354eb2e1c744bf8c31d0`.
+The [proof](../../modules/server/src/test/resources/oracle/m8/sql-normalization-proof.json) records the two
+checkpoint hashes and client versions. Both proof databases were dropped by the script. Data-only comparison
+dumps emitted the expected circular-FK warnings for events/goals/periods; the restores used complete snapshots.
+
+### Final next checks
+
+The following exact task argument passed with `sbt --server -batch`, using the port-55473 `histmersion_test`
+admin database, `HISTMERSION_TEST_CONVERTER=true` and the clone's converter directory through
+`HISTMERSION_TEST_CONVERTER_DIR`. The lightweight converter dependencies were installed with
+`uv sync --frozen --no-dev` in `converter`; this enabled the previously configured real-converter fixture.
+
+```text
+Test/compile; util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+Root `Test/compile`, including the existing asset-comment gate, passed. Util-data-model ran three cases;
+wire and wire-js ran six each; the other listed util-data parts had no suites. Architecture ran 12 cases in
+five suites. Server ran 716 cases in 76 suites, including the real converter and the 12 new M8 integrity/replay
+cases: zero failures, errors or skips, no cached test results. The M8 suites verify all artifact hashes and
+links, final-state coverage, unchanged answers, the independent restore proof and backup digests beyond the
+original `DIGEST` normalization.
+
+`bash scripts/enforcement/format-check.sh` passed its negative canary and tracked-source check. The four new
+Scala sources passed `ImportConventions.scala --check` with zero package/import changes required.
+`python3 -m unittest discover -s tools/refactor/tests -p 'test_*m8*.py'` passed 19 cases;
+`python3 -m unittest discover -s scripts/dev/tests -p 'test_*oracle_capture.py'` passed 14.
+
+### 7.1 Compact replay inputs (owner decision, 2026-12-13)
+
+S0's local history is rewritten from `next-base`; no full checkpoint or generated archive is in the replacement
+commits. The 22 master answer files, `answers.json`, ledger sections and comparison bytes are unchanged.
+`CompactM8Capture.py` verifies the original content-addressed capture before retaining 763 ordered requests and
+paired responses, six base-input documents (one per suite scenario), identity maps and 24 final-state summaries.
+Each base contains only initial data rows and small file inputs; schema/triggers come from next's migrations.
+Archives and log files produced by earlier steps are rebuild references. Final tables retain row counts,
+SHA-256 over sorted insert representations and a compact per-row digest, including stored text and bytea.
+No later database state is a replay input. The original source-provenance hash remains
+`351aa31e38699667e65f46f22d3f1fd9fd05c564803938905fe3f360ed67c0cc`.
+
+The compact capture is **2,874,445 bytes**. The entire `oracle/m8` directory is **3,643,338 bytes**; all oracle
+files added by S0, including the unchanged master answer files outside that directory, total **4,904,757 bytes**
+(4.68 MiB). Files already present at `next-base` are not counted again. `CopyM8Capture.py` now publishes only
+this compact representation. Full capture/normalization outputs inside the checkout are rejected outside
+`target/`, including attempts to write into committed oracle resources. The original capture tooling and
+normalization proof remain available; the tests do not invoke master or regenerate its answers.
+
+`DataReplay` opens fresh migrated scratch databases, validates port 55473 and `_test` names before connection,
+and supplies the entire earlier request prefix to the scenario's next composition. Export/import dependencies
+consume the earlier **next** response. Direct setup inputs from master's `editBoth`, crafted lint corruption,
+catalogue divergence and media fixture setup are explicit, source-labelled actions; the replay requires their
+dispatch callback. Implementing owner behaviour still belongs to the slices assigned in the unchanged ledger.
+No capture-integrity check grants those operations execution credit.
+
+`DataReplaySuite` exercises catalogue's seed/import prefix through next's HTTP composition and PostgreSQL
+repositories, rebuilding twice from a fresh database and comparing each answer with the original capture.
+Its negative case omits the seed and proves the import answer differs because the presets are absent. Safety
+and missing-scenario/step checks fail before replay. `DataCaptureOracleSuite` verifies every retained hash,
+the size budget, request/response coverage, final summaries, original comparison projections and ledger links.
+The remaining M8 operations retain `notYet`; this work changes replay storage and reconstruction, not their
+implementation status.
+
+Owner scope clarification: S1 establishes mandatory owner bindings and the dispatch protocol. Concrete owner
+behaviours remain in S5, S10 and S11. Instantiating every concrete adapter is not an S1 acceptance requirement.
+
+S0 validation: `server/Test/compile` passed. Fresh `server/testOnly *DataOracleSuite *DataCaptureOracleSuite
+*DataReplaySuite` passed all three suites and 16 cases. The compactor reproduces the committed compact bytes
+from the original capture with `--check`; all 24 M8 tooling tests and 15 capture-tool tests pass.
+`CopyM8Oracles.py --check` verifies all 22 immutable answers. The format script passes its negative canary and
+tracked-source check. The package/import audit covers the five new Scala sources. The full S1 checks are
+recorded after rebasing S1 onto these replacement S0 commits.
+Both copy tools' `--check` modes and git whitespace checking passed. Required CI, native M8 smoke, production
+data operations, restored-live-density measurements and the later slices' contracts/proofs remain unclaimed.
