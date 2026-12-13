@@ -1,7 +1,10 @@
-package com.histmersion.cli.kernel
+package com.histmersion
+package cli.kernel
 
-import com.histmersion.util.console.Console
+import util.console.Console
+
 import munit.FunSuite
+
 import scala.collection.mutable.ArrayBuffer
 
 final class ShellSuite extends FunSuite:

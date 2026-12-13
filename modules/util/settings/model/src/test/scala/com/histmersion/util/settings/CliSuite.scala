@@ -1,8 +1,11 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.util.storage.{Key, Root}
-import java.time.Duration
+import util.storage.{Key, Root}
+
 import munit.FunSuite
+
+import java.time.Duration
 
 final class CliSuite extends FunSuite:
   test("an empty token file names no file"):

@@ -9,10 +9,12 @@ import util.console.Console
 import util.settings.Cli
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import java.time.Duration
 import munit.FunSuite
-import scala.collection.mutable.ArrayBuffer
 import sttp.model.Uri
+
+import java.time.Duration
+
+import scala.collection.mutable.ArrayBuffer
 
 final class JobFollowingSuite extends FunSuite:
   final private class Recorded extends Console:
@@ -83,7 +85,12 @@ final class JobFollowingSuite extends FunSuite:
     }
     val following = JobFollowing.every(limits(timeout), paused)
     val exit =
-      Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw, following)
+      Shell(
+        transport,
+        Shell.Reach(server = Some("http://127.0.0.1:1"), key = None),
+        Shell.Rendering.raw,
+        following = following
+      )
         .run(arguments)(using recorded)
     Followed(
       exit = exit,

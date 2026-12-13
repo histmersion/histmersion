@@ -1,8 +1,10 @@
-package com.histmersion.api.personal
+package com.histmersion
+package api.personal
+
+import api.kernel.operation.{Answer, Asked, Input}
+import kernel.boundary.json.NewtypeJson.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.kernel.operation.{Answer, Asked, Input}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import munit.FunSuite
 
 final class PersonalExchangeSuite extends FunSuite:

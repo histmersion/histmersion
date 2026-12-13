@@ -1,7 +1,9 @@
-package com.histmersion.api.personal
+package com.histmersion
+package api.personal
+
+import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.kernel.boundary.text.Show.shown
 import munit.FunSuite
 
 final class PersonalMarkdownSuite extends FunSuite:

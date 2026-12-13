@@ -1,9 +1,9 @@
-package com.histmersion.api.personal
+package com.histmersion
+package api.personal
 
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -17,10 +17,12 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.NewtypeJson.given
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
-import com.histmersion.util.nonempty.NonEmptyVector
 import sttp.tapir.{path, query, Codec, CodecFormat}
 
 sealed trait PersonalOperations[I, O]

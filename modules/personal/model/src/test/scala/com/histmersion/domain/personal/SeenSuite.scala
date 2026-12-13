@@ -1,9 +1,12 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.{Clock, Instant, ZoneOffset}
+import domain.kernel.problem.Outcome
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class SeenSuite extends FunSuite:
   private def time(at: String): Personal.Time = Personal.Time.of(Clock.fixed(Instant.parse(at), ZoneOffset.UTC))

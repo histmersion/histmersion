@@ -1,7 +1,9 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.Cli
+import kernel.boundary.config.NewtypeConfig.given
+import util.settings.Cli
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 

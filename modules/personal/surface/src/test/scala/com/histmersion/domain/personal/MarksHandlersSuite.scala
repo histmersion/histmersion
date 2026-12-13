@@ -1,9 +1,9 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.kernel.operation.Requires
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.personal.{
+import api.kernel.operation.Requires
+import api.kernel.time.Year as WireYear
+import api.personal.{
   Bookmark as WireBookmark,
   Note as WireNote,
   PersonalOperations,
@@ -13,18 +13,21 @@ import com.histmersion.api.personal.{
   Target as WireTarget,
   UnreadPage as WireUnreadPage
 }
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.{Outcome, Problems}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.principal.{Principal, User}
+import domain.kernel.problem.{Outcome, Problems}
+import kernel.boundary.json.NewtypeJson.given
+import operations.grant.{Authorizer, Grant}
+import util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
+import util.runtime.Live
+
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
-import com.histmersion.util.runtime.Live
-import munit.FunSuite
 
 final class MarksHandlersSuite extends FunSuite:
   private val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))

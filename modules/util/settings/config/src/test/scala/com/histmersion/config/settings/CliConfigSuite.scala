@@ -1,6 +1,8 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.settings.Cli
+import util.settings.Cli
+
 import munit.FunSuite
 
 final class CliConfigSuite extends FunSuite:

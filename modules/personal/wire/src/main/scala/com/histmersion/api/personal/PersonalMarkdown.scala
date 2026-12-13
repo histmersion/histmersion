@@ -1,8 +1,9 @@
-package com.histmersion.api.personal
+package com.histmersion
+package api.personal
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import api.kernel.time.Year
+import kernel.boundary.text.Show.shown
 
 object PersonalMarkdown:
   def of[I, O](declared: PersonalOperations[I, O], answer: O): Markdown = declared match

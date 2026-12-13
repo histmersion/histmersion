@@ -1,7 +1,8 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.api.personal.{
+import api.kernel.time.Year as WireYear
+import api.personal.{
   Bookmark as WireBookmark,
   Note as WireNote,
   ReadMark as WireReadMark,
@@ -10,17 +11,17 @@ import com.histmersion.api.personal.{
   Target as WireTarget,
   UnreadPage as WireUnreadPage
 }
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.geo.{Latitude, Longitude}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.{Newtype, Refusal, Words}
-import com.histmersion.util.identity.{Readable, Reference}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Live
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, Longitude}
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.{Newtype, Refusal, Words}
+import util.identity.{Readable, Reference}
+import util.nonempty.NonEmptyVector
+import util.runtime.Live
 
 final class MarksControllers(
     bookmarks: BookmarkService,

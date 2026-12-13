@@ -1,10 +1,14 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.kernel.{Newtype, Refusal}
-import com.histmersion.util.storage.{Key, Root}
+import kernel.{Newtype, Refusal}
+import util.storage.{Key, Root}
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
+
 import java.time.Duration
+
 import scala.annotation.tailrec
 
 final case class Cli(serverUrl: Cli.ServerUrl, tokenFile: Cli.TokenFile)
