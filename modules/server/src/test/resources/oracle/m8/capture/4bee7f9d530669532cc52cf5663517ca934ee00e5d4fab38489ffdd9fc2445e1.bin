@@ -1,0 +1,1 @@
+{"label":"Zzhill burns","kind":"destruction","timeSpan":{"notBefore":-1290,"notAfter":-1270},"placeId":"zz_hill","edges":[{"srcId":"zz_fire","dstId":"zz_battle","kind":"after","citekey":"zzhill1990_battle"}],"parentId":"zz_battle"}

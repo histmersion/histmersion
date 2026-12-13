@@ -1,0 +1,182 @@
+{
+  "answers": [
+    {
+      "answer": "data/backup.txt",
+      "existing": false,
+      "lines": 55,
+      "resource": "modules/server/src/test/resources/oracle/data/backup.txt",
+      "sha256": "02c49e16eb85728ba67057a8e317e51b64223a5ef6b3b8fa4019b3dcdd8618d8",
+      "source": "modules/server/src/test/resources/oracle/data/backup.txt"
+    },
+    {
+      "answer": "data/bundle.txt",
+      "existing": false,
+      "lines": 423,
+      "resource": "modules/server/src/test/resources/oracle/data/bundle.txt",
+      "sha256": "b40b620e3eb30fdaf4cb51584cb48193b7223b0d307d09921aff45722c0aa9f5",
+      "source": "modules/server/src/test/resources/oracle/data/bundle.txt"
+    },
+    {
+      "answer": "data/import.txt",
+      "existing": false,
+      "lines": 320,
+      "resource": "modules/server/src/test/resources/oracle/data/import.txt",
+      "sha256": "042bca55c5bda539ca3740ba2cd4d3f63e2e47cdbc78e2dce39dc02f6f8dbb66",
+      "source": "modules/server/src/test/resources/oracle/data/import.txt"
+    },
+    {
+      "answer": "data/merge.txt",
+      "existing": false,
+      "lines": 1187,
+      "resource": "modules/server/src/test/resources/oracle/data/merge.txt",
+      "sha256": "71484e6ca2b64fa4a0a2a2a8c1d4d6805519d63f6faeb6c768ebdf33e2ff46c0",
+      "source": "modules/server/src/test/resources/oracle/data/merge.txt"
+    },
+    {
+      "answer": "data/lint.txt",
+      "existing": false,
+      "lines": 347,
+      "resource": "modules/server/src/test/resources/oracle/data/lint.txt",
+      "sha256": "3d7d322fec7eecd2582cc7677632db1549a90f9b030429df963bdf3c8b191f17",
+      "source": "modules/server/src/test/resources/oracle/data/lint.txt"
+    },
+    {
+      "answer": "data/notes.txt",
+      "existing": false,
+      "lines": 196,
+      "resource": "modules/server/src/test/resources/oracle/data/notes.txt",
+      "sha256": "46575d057d6812e9a11521d9bee6b91050e0ad7c49d3bdcdd7d749117fce5d24",
+      "source": "modules/server/src/test/resources/oracle/data/notes.txt"
+    },
+    {
+      "answer": "data/storage.txt",
+      "existing": false,
+      "lines": 277,
+      "resource": "modules/server/src/test/resources/oracle/data/storage.txt",
+      "sha256": "61cf0a15b9a215ce97acbffbcab344632063bbe241b5886c5b89465d54b54ad9",
+      "source": "modules/server/src/test/resources/oracle/data/storage.txt"
+    },
+    {
+      "answer": "data-tree.txt",
+      "existing": false,
+      "lines": 37,
+      "resource": "modules/server/src/test/resources/oracle/data-tree.txt",
+      "sha256": "0a257035ca74ab32aebfffcdec6ff0741e034e9992c96f1dc7dfaf88132b292d",
+      "source": "modules/server/src/test/resources/oracle/data-tree.txt"
+    },
+    {
+      "answer": "alias-tables.txt",
+      "existing": false,
+      "lines": 27,
+      "resource": "modules/server/src/test/resources/oracle/alias-tables.txt",
+      "sha256": "82627ac6dcb75388d835ce002f12aac42c1ab3a4b6a25e5a0f40c7b7b679bd9b",
+      "source": "modules/server/src/test/resources/oracle/alias-tables.txt"
+    },
+    {
+      "answer": "job-kinds.txt",
+      "existing": false,
+      "lines": 161,
+      "resource": "modules/server/src/test/resources/oracle/job-kinds.txt",
+      "sha256": "189334d2648ca010a0d1eca1e50a7376cf9bc113c026de640abd1d723aab61d5",
+      "source": "modules/server/src/test/resources/oracle/job-kinds.txt"
+    },
+    {
+      "answer": "registries/data.txt",
+      "existing": false,
+      "lines": 133,
+      "resource": "modules/server/src/test/resources/oracle/registries/data.txt",
+      "sha256": "325485db3a6b474a455626e8a3bdbfd30b0603e57409c444235e22b196882faf",
+      "source": "modules/server/src/test/resources/oracle/registries/data.txt"
+    },
+    {
+      "answer": "library/exchange.txt",
+      "existing": false,
+      "lines": 3662,
+      "resource": "modules/server/src/test/resources/oracle/library/exchange.txt",
+      "sha256": "fe56a22d417b30ee61f55d00d188e62b1cd18e89223ee0b0cc959e78ac876df5",
+      "source": "modules/server/src/test/resources/oracle/library/exchange.txt"
+    },
+    {
+      "answer": "research/exchange.txt",
+      "existing": true,
+      "lines": 2145,
+      "resource": "modules/server/src/test/resources/oracle/research/exchange.txt",
+      "sha256": "36994a9cc3e2dcd46cdfa9c0f3c4395462ca55e9b9b6a8800aa56fe7cb3e9085",
+      "source": "modules/server/src/test/resources/oracle/research/exchange.txt"
+    },
+    {
+      "answer": "catalogue/exchange.txt",
+      "existing": true,
+      "lines": 4542,
+      "resource": "modules/server/src/test/resources/oracle/catalogue/exchange.txt",
+      "sha256": "52dd1b3a3a4798727e45898d27eb564880be001dd8033e8755a6383ea918ad13",
+      "source": "modules/server/src/test/resources/oracle/catalogue/exchange.txt"
+    },
+    {
+      "answer": "catalogue/data.txt",
+      "existing": true,
+      "lines": 567,
+      "resource": "modules/server/src/test/resources/oracle/catalogue/data.txt",
+      "sha256": "14bbe15a30a038c62f59384e09be3a151657a00e5f51a247aceeddde33da10e4",
+      "source": "modules/server/src/test/resources/oracle/catalogue/data.txt"
+    },
+    {
+      "answer": "media/exchange.txt",
+      "existing": false,
+      "lines": 850,
+      "resource": "modules/server/src/test/resources/oracle/media/exchange.txt",
+      "sha256": "9a77ce6a21e006f972dae11aef5b7740512afa11a3617145cf4df0b1e9420229",
+      "source": "modules/server/src/test/resources/oracle/media/exchange.txt"
+    },
+    {
+      "answer": "merge/plans.txt",
+      "existing": false,
+      "lines": 24602,
+      "resource": "modules/server/src/test/resources/oracle/merge/plans.txt",
+      "sha256": "ace23cc188353ed5931cfc8bc2ed465d96e521fa993873832f2021e4c5d57ba4",
+      "source": "modules/core/src/test/resources/oracle/merge/plans.txt"
+    },
+    {
+      "answer": "library/lint.txt",
+      "existing": true,
+      "lines": 2593,
+      "resource": "modules/library/infra/src/test/resources/oracle/library/lint.txt",
+      "sha256": "eaba8206615aaee02db07c9b81a51b6274acd370a4c7775376648d7ae5dbf06b",
+      "source": "modules/server/src/test/resources/oracle/library/lint.txt"
+    },
+    {
+      "answer": "research/lint.txt",
+      "existing": true,
+      "lines": 1491,
+      "resource": "modules/server/src/test/resources/oracle/research/lint.txt",
+      "sha256": "e4ffc908485088b1c1eb25d0fbd752fb1b99fd3f8202100b3cb7602e5838c78d",
+      "source": "modules/server/src/test/resources/oracle/research/lint.txt"
+    },
+    {
+      "answer": "research/links.txt",
+      "existing": true,
+      "lines": 1735,
+      "resource": "modules/server/src/test/resources/oracle/research/links.txt",
+      "sha256": "8b180e837f48b2125f97404fb4734b5816cc9f78e546d86507a84e7e51c6a644",
+      "source": "modules/server/src/test/resources/oracle/research/links.txt"
+    },
+    {
+      "answer": "research/articles.txt",
+      "existing": true,
+      "lines": 6683,
+      "resource": "modules/server/src/test/resources/oracle/research/articles.txt",
+      "sha256": "c6e69d4d2933d855c3f6477507f3aaba68adc307bab192e36041144fa1995f03",
+      "source": "modules/server/src/test/resources/oracle/research/articles.txt"
+    },
+    {
+      "answer": "media/pictures.txt",
+      "existing": false,
+      "lines": 2367,
+      "resource": "modules/server/src/test/resources/oracle/media/pictures.txt",
+      "sha256": "8ab71a2b90e79f21667126aa6f6062024b867d4469da7217b3f505f72f127fd4",
+      "source": "modules/server/src/test/resources/oracle/media/pictures.txt"
+    }
+  ],
+  "base": "3e23bbf55a464d437abbd38139346c40257e6809",
+  "master": "4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21"
+}

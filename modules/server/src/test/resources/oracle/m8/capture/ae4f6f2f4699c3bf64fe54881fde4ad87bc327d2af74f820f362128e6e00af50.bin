@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unknown","data":{"typeName":"Correction.StatusValue","raw":"open","known":["active","agreed","conflict"],"at":[]},"text":"unknown status value 'open' (one of: active, agreed, conflict)"}],"code":"invalid"}

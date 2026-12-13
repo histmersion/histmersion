@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"places","arguments":{"id":"zzs_vale","asOf":-1500}}}

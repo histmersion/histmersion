@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unknown","data":{"typeName":"EventSummary.Scale","raw":"huge","known":["local","regional","auto"],"at":[]},"text":"unknown event summary scale 'huge' (one of: local, regional, auto)"}],"code":"invalid"}

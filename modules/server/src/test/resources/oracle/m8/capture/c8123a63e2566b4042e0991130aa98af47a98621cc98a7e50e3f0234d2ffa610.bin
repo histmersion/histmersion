@@ -1,0 +1,1 @@
+{"periods":280,"roots":0,"presets":149,"skipped":[{"id":"p0m64tdgpvd","label":"Palaeolithic, Lower","reason":"out_of_range","detail":"-14000001 → -250001 lies outside -3000000..2100"},{"id":"p0m64tdp282","label":"Palaeolithic","reason":"out_of_range","detail":"-14000001 → -18001 lies outside -3000000..2100"}],"skippedCount":2,"removed":0}

@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"passages","arguments":{"citekey":"zzvolc2004_ash","query":"Zzvolc","context":10}}}

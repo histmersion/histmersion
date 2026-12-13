@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"_'Zztell' [zzs_tell] has no name 'Zztell'_"}],"structuredContent":{"problems":[{"group":"NotFound","case":"Name","data":{"place":"zzs_tell","label":"Zztell","name":"Zztell","lang":"","has":[]},"text":"'Zztell' [zzs_tell] has no name 'Zztell'"}],"code":"not_found"},"isError":true}}

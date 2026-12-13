@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"geo_when","arguments":{"from":-1320,"to":-1280}}}

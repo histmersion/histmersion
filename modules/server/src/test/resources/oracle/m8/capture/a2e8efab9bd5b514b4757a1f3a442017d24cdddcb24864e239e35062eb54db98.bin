@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[{"@id":"zx_pt1","type":"Feature","properties":{"title":"Zxville"},
+ "geometry":{"type":"Point","coordinates":[30.0,30.0]}},{"@id":"zx_pt2","type":"Feature","properties":{"title":"Zxpoint 2"},
+ "geometry":{"type":"Point","coordinates":[30.0,30.0]}},{"@id":"zx_pt3","type":"Feature","properties":{"title":"Zxpoint 3"},
+ "geometry":{"type":"Point","coordinates":[30.0,30.0]}},{"@id":"zx_pt4","type":"Feature","properties":{"title":"Zxpoint 4"},
+ "geometry":{"type":"Point","coordinates":[30.0,30.0]}},
+{"@id":"zx_fort","type":"Feature","properties":{"title":"Zxfort"},"geometry":{"type":"Point","coordinates":[33.0,36.0]}}]}

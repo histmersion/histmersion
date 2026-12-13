@@ -1,0 +1,13 @@
+{
+  "equal": true,
+  "normalized": "63b3f0373fa06180355fdeaacff13a868b8dada5ae392f273a2e99781e34fdb0",
+  "port": 55473,
+  "row_bytes": 56070,
+  "rows_sha256": "dbdfa923ff67701611ba3341a1589717079148727431354eb2e1c744bf8c31d0",
+  "source": "cadaef82ce159e2fbec7582fd106a7903a64c1dba315b59fe8277fc17d959c68",
+  "tools": {
+    "pg_dump": "pg_dump (PostgreSQL) 18.6",
+    "pg_restore": "pg_restore (PostgreSQL) 18.6",
+    "psql": "psql (PostgreSQL) 18.6"
+  }
+}

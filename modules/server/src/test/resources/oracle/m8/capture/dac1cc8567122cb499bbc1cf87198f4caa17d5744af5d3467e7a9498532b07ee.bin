@@ -1,0 +1,12 @@
+# the oracle's settings
+histmersion {
+  db.url = "jdbc:postgresql://127.0.0.1:55473/histmersion_m8_capture_server_4_test"
+  runtime.data-dir = "M8_FIXTURE_ROOT/data"
+  converter.spool-dir = "M8_FIXTURE_ROOT/spool"
+  acquire.spool-dir = "M8_FIXTURE_ROOT/acquire-spool"
+  backups.dir = "M8_FIXTURE_ROOT/backups"
+  bundles.dir = "M8_FIXTURE_ROOT/bundles"
+  basemap.dir = "M8_FIXTURE_ROOT/basemap"
+  agents.runtimes.dir = "M8_FIXTURE_ROOT/data/agents"
+  limits.search = 5
+}

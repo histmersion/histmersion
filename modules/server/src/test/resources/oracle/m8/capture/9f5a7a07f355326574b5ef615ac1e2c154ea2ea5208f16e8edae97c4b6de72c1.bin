@@ -1,0 +1,1 @@
+{"problems":[{"group":"NotFound","case":"Entity","data":{"typeName":"Event.Id","key":"zz_gone"},"text":"no event id 'zz_gone'"}],"code":"not_found"}

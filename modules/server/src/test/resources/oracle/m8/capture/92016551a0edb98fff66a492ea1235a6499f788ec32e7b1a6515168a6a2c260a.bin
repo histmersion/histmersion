@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Broken","data":{"rule":{"AssetBase64":{"asset":"bad.png","reported":"Illegal base64 character 25"}},"at":[]},"text":"asset 'bad.png': not valid base64 (Illegal base64 character 25)"}],"code":null}

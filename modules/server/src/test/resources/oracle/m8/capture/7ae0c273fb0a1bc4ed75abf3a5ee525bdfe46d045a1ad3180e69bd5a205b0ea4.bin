@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Broken","data":{"rule":{"AssetBase64":{"asset":"fig2.png","reported":"Input byte array has incorrect ending byte at 16"}},"at":[]},"text":"asset 'fig2.png': not valid base64 (Input byte array has incorrect ending byte at 16)"}],"code":null}

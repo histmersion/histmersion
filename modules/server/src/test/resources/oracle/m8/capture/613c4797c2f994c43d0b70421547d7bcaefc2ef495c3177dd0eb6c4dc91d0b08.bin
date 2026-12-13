@@ -1,0 +1,14 @@
+# resolutions for bundle 8356f97a-4cb9-8cfe-85ae-9b7c76fc454a from zxlib — plan 57a9bf5e
+# left = this collection (here), right = the bundle. An id with no value is still open.
+# Use with: histmersion merge plan <bundle> --resolutions <this file>
+bundle: 8356f97a-4cb9-8cfe-85ae-9b7c76fc454a
+policy:
+  # editions: merge        # every year-gap question at once: merge | separate
+resolve:
+  S-2a465f1e: keep-right    # source — notes differ
+  S-52c03f7e: rename-right:zxtaken2020_xlib    # source — same citekey, different works (score +4)
+  S-6c3771de: keep-right    # source — changed on both sides since the last import
+  S-b87fc4fd: keep-right    # source — summary differs
+  S-c77c019b: keep-right    # source — changed on both sides since the last import
+  S-d4731ad0: keep-right    # source — summary differs
+  # O-13e7795e: keep-left    # default — source — OCR bodies differ (MinHash 0.00); decide keep-left | keep-right

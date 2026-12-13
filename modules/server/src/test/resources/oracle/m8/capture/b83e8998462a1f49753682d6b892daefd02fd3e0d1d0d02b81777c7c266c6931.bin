@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Broken","data":{"rule":{"AssetEmpty":{"asset":"none.png"}},"at":[]},"text":"asset 'none.png': empty"}],"code":null}

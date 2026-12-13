@@ -1,0 +1,11 @@
+{"type":"FeatureCollection","features":[
+{"@id":"zzs_tell","type":"Feature","properties":{"title":"Zztell"},
+ "when":{"timespans":[{"start":{"in":"-1700"},"end":{"in":"-1200"}}]},
+ "names":[{"toponym":"Zztell","lang":"en"},{"toponym":"Zzhöyük","lang":"tr"}],
+ "geometry":{"type":"Point","coordinates":[34.6,40.0]}},
+{"@id":"zzs_ford","type":"Feature","properties":{"title":"Zzford"},
+ "geometry":{"type":"Point","coordinates":[35.1,39.4]}},
+{"@id":"zzs_orphan","type":"Feature","properties":{"title":"Zzorphan"},
+ "geometry":{"type":"Point","coordinates":[34.0,39.0]},
+ "relations":[{"relationType":"gvp:broaderPartitive","relationTo":"zzs_nowhere"}]}
+]}

@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Broken","data":{"rule":{"NameByHand":{"name":"Zzhügel","place":"zz_hill","label":"Zzhill"}},"at":[]},"text":"'Zzhügel' is a name the gazetteer seed or an imported source gives 'Zzhill' [zz_hill], not one added by hand — removing it would last only until the next import"}],"code":"invalid"}

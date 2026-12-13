@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"periods","arguments":{"from":-1500,"to":-1300,"query":"bronze"}}}

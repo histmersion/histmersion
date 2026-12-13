@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unknown","data":{"typeName":"AttestationTarget","raw":"planet","known":["finding","event","event_dating","place","edge"],"at":[]},"text":"unknown attestation target 'planet' (one of: finding, event, event_dating, place, edge)"}],"code":"invalid"}

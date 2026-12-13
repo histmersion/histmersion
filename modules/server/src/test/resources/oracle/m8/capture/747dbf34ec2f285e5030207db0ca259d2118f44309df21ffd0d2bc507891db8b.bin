@@ -1,0 +1,9 @@
+# resolutions for bundle c0a5dbe4-2de2-8058-8d4d-1e094160d35d from work — plan 05e8222f
+# left = this collection (here), right = the bundle. An id with no value is still open.
+# Use with: histmersion merge plan <bundle> --resolutions <this file>
+bundle: c0a5dbe4-2de2-8058-8d4d-1e094160d35d
+policy:
+  # editions: merge        # every year-gap question at once: merge | separate
+resolve:
+  S-c75221f7: keep-right    # source — changed on both sides since the last import
+  A-8cf0a777: keep-right    # article — changed on both sides since a common version: 1 conflicting region

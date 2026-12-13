@@ -1,0 +1,36 @@
+---
+citekey: zzdelta2020_new
+doi: null
+title: A New Book
+authors:
+- Doe, Jane
+year: 2020
+venue: null
+source: null
+calibre_id: null
+status: current
+superseded_by: null
+topics:
+- bronze age
+regions:
+- Anatolia
+tags:
+- zz-oracle
+period_start: null
+period_end: null
+cited_by_count: null
+influential_citations: null
+summary: null
+findings:
+- claim: new at work
+  region: Anatolia
+  lat: 40.0
+  lon: 34.6
+  period_start: -1400
+  period_end: -1200
+  period_name: LBA
+  tags:
+  - oracle
+  confidence: high
+  significance: null
+---

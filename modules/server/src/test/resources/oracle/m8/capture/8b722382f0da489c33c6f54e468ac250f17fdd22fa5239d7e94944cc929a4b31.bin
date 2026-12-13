@@ -1,0 +1,31 @@
+01a27049-be1f-7496-aac4-440754c795db	instance:work
+01a27049-bf79-732e-b02b-da7cb9d87ab0	instance:home
+01a27049-c0b4-715d-a6c0-7b2e1c28bc83	instance:copy
+01a27049-c356-73c7-a8a7-5f06b5bf887f	instance:fixed
+01a27049-c3a5-705d-acbb-7600a55e86da	source:zzalpha2001_storm
+01a27049-c3ac-7c96-8048-a0c049b474d9	finding:zzalpha2001_storm#1
+01a27049-c3b0-767a-9699-6cb0a583945b	finding:zzalpha2001_storm#2
+01a27049-c3da-7a10-ad18-f7389c312d06	source:zzbeta2005_hittites
+01a27049-c3db-76fc-a8af-c791c0a18b3c	finding:zzbeta2005_hittites#1
+01a27049-c3e1-7b66-9c21-85a34cd6631b	source:zzgamma1903_prolegomena
+01a27049-c402-7b7c-8785-827db3e9f76c	article:zz_storm
+01a27049-c40c-7c06-a889-cde0f690ab1b	article:zz_kingdom
+01a27049-c413-73f5-8421-df4f7f8e9856	goal:zz_goal
+01a27049-c415-707b-9b27-70bb4756ba13	tombstone:goal
+01a27049-c41e-724e-aa29-34375273e548	place:zz_site
+01a27049-c42e-713d-aaa3-71bf516e9a02	period:zz_period
+01a27049-c437-79a0-9491-d6bbcc13775f	event:zz_event
+01a27049-c440-7054-a8c6-e88fe429a98a	tombstone:event
+01a27049-c451-7aff-b4cd-9490e84f3f9b	asset:zzalpha2001_storm/fig1.png
+01a27049-c452-7bc9-b870-ba36bbe3e80c	asset:zzalpha2001_storm/fig2.png
+01a27049-c459-71af-b076-5dadec314dea	attestation:zzalpha2001_storm:zz_site
+01a27049-c462-7544-b392-ca5ce605558b	queue:tasks:check the storm god
+01a27049-c468-7f00-8244-318d4615354a	queue:log:crafted the oracle
+01a27049-c469-7d3b-9e80-2928c723bfe9	queue:acquire:Doe, The Lost Book (1900)
+01a27049-d2d1-72fa-8681-dab425e5fb02	finding:zzalpha2001_storm#3
+01a27049-d32e-7e83-ae6f-d74c3f2b1733	source:zzdelta2020_new
+01a27049-d32f-78c5-97d7-5a0f9b6c1494	finding:zzdelta2020_new#1
+01a27049-d333-7ce2-9012-49028354481c	queue:tasks:a task work added
+01a27049-f784-7278-9598-025b5362e1d4	queue:tasks:/review-article zz_kingdom --fix — merged with work's (merge 01a27049)
+01a27049-f785-7037-aff2-b390d8aa0d0a	queue:tasks:/review-article zz_storm --fix — merged with work's (merge 01a27049)
+01a27049-f785-7a9d-974c-9e8605492470	queue:log:Merged the bundle of work (c0a5dbe4…) as merge 01a27049: 0 sources merged, 1 new, 2 articles to review; backup histmersion-20261213T164345Z.dump

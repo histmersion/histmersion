@@ -1,0 +1,9 @@
+{"type":"FeatureCollection","features":[
+{"@id":"zzs_shore","type":"Feature","properties":{"title":"Zzshore"},
+ "names":[{"toponym":"Zzshore","lang":"en"},{"toponym":"Zzküste","lang":"de"}],
+ "geometry":{"type":"Polygon","coordinates":[[[30.0,36.0],[40.0,36.0],[40.0,42.0],[30.0,42.0],[30.0,36.0]]]}},
+{"@id":"zzs_vale","type":"Feature","properties":{"title":"Zzvale"},
+ "when":{"timespans":[{"start":{"in":"-1800"},"end":{"in":"-1100"}}]},
+ "geometry":{"type":"Polygon","coordinates":[[[33.0,38.0],[36.0,38.0],[36.0,41.0],[33.0,41.0],[33.0,38.0]]]},
+ "relations":[{"relationType":"gvp:broaderPartitive","relationTo":"zzs_shore"}]}
+]}

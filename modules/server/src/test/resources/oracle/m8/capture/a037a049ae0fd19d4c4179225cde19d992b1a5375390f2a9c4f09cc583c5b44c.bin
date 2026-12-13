@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"attestations","arguments":{"citekey":"zzhill1990_battle"}}}

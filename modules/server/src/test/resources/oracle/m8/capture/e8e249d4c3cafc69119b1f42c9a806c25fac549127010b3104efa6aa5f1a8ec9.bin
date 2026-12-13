@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"histogram","arguments":{"from":-1700,"to":-1200}}}

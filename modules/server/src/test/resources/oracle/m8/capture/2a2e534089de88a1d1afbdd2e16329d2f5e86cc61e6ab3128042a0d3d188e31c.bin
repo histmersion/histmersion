@@ -1,0 +1,1 @@
+{"rules":[{"rule":"finding-geocode","description":"findings whose point the OLD geocoder chose for their place name (before #981 it let an alias, a placeholder point or the wrong dated snapshot win) and that the current ranking puts elsewhere; hand-placed points are never listed — `lint --rule finding-geocode --fix` moves them","count":0,"items":[]}],"fixed":[]}

@@ -1,0 +1,18 @@
+{"type":"FeatureCollection","features":[
+{"@id":"zz_hill","type":"Feature","properties":{"title":"Zzhill"},
+ "when":{"timespans":[{"start":{"in":"-1650"},"end":{"in":"-1180"}}]},
+ "names":[{"toponym":"Zzhill","lang":"en"},{"toponym":"Zzhügel","lang":"de"}],
+ "geometry":{"type":"Point","coordinates":[34.6,40.0]}},
+{"@id":"zz_port","type":"Feature","properties":{"title":"Zzport"},
+ "when":{"timespans":[{"start":{"in":"-1400"}}]},
+ "geometry":{"type":"Point","coordinates":[35.5,39.2]}},
+{"@id":"zz_well","type":"Feature","properties":{"title":"Zzwell"},
+ "geometry":{"type":"Point","coordinates":[34.9,39.7]}},
+{"@id":"zz_mound","type":"Feature","properties":{"title":"Zzmound"},
+ "when":{"timespans":[{"start":{"in":"-1500"},"end":{"in":"-1300"}}]},
+ "geometry":{"type":"Point","coordinates":[37.2,38.1]}},
+{"@id":"zz_mound_dup","type":"Feature","properties":{"title":"Zzmound (again)"},
+ "geometry":{"type":"Point","coordinates":[37.21,38.11]}},
+{"@id":"zz_lonely","type":"Feature","properties":{"title":"Zzlonely"},
+ "geometry":{"type":"Point","coordinates":[25.0,32.0]}}
+]}
