@@ -1,8 +1,11 @@
-package com.histmersion.domain.kernel.grant
+package com.histmersion
+package domain.kernel.grant
 
-import com.histmersion.domain.kernel.capability.Authority
-import com.histmersion.domain.kernel.principal.Principal
+import domain.kernel.capability.Authority
+import domain.kernel.principal.Principal
+
 import hearth.MacroCommonsScala3
+
 import scala.annotation.publicInBinary
 import scala.language.adhocExtensions
 import scala.quoted.{Expr as Quoted, Quotes}
@@ -97,6 +100,21 @@ object Granted:
     inline def apply(principal: Principal): ResearchWrite =
       Minting.atOperations()
       new ResearchWrite(principal)
+
+  final class MediaRead @publicInBinary private[grant] (val principal: Principal) extends Granted[Permission.MediaRead]
+
+  object MediaRead:
+    inline def apply(principal: Principal): MediaRead =
+      Minting.atOperations()
+      new MediaRead(principal)
+
+  final class MediaWrite @publicInBinary private[grant] (val principal: Principal)
+      extends Granted[Permission.MediaWrite]
+
+  object MediaWrite:
+    inline def apply(principal: Principal): MediaWrite =
+      Minting.atOperations()
+      new MediaWrite(principal)
 
   final class Minting(q: Quotes) extends MacroCommonsScala3(using q):
     private val operations = "com.histmersion.operations"

@@ -1,4 +1,5 @@
-package com.histmersion.domain.kernel.grant
+package com.histmersion
+package domain.kernel.grant
 
 sealed trait Permission
 
@@ -14,3 +15,5 @@ object Permission:
   sealed trait LibraryWrite extends Permission
   sealed trait CatalogueRead extends Permission
   sealed trait CatalogueWrite extends Permission
+  sealed trait MediaRead extends Permission
+  sealed trait MediaWrite extends Permission

@@ -1,9 +1,12 @@
-package com.histmersion.domain.kernel.grant
+package com.histmersion
+package domain.kernel.grant
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import java.time.Instant
+import domain.kernel.entity.Id
+import domain.kernel.principal.{Principal, User}
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class GrantedSuite extends FunSuite:
   private val owner = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
@@ -27,4 +30,10 @@ final class GrantedSuite extends FunSuite:
 
   test("a grant of one permission is no grant of another"):
     val errors = compileErrors("writer(using Granted.SettingsRead(owner))")
+    assert(errors.contains("Found:"), errors)
+
+  test("media grants retain their principal and a read grant cannot authorize a write"):
+    assertEquals(Granted.MediaRead(owner).principal, owner)
+    assertEquals(Granted.MediaWrite(owner).principal, owner)
+    val errors = compileErrors("val grant: Granted.MediaWrite = Granted.MediaRead(owner)")
     assert(errors.contains("Found:"), errors)

@@ -16,8 +16,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
-| **S1** records, pure rules and rights | not started | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | not started | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S1** records, pure rules and rights | partial kernel step; stopped at format-boundary prerequisite (§7) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
+| **S2** assets and picture reads/writes | not started; blocked on S1 and the same prerequisite (§7) | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; boundary prerequisite required | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -148,3 +148,86 @@ Because that site excludes `rewrite/`, a separate local-target check also passed
 two files. Git whitespace checking passed. No Scala compile/test, architecture, native build or database suite
 was run for this documentation change; those implementation gates remain unproved above. No planning blocker
 or new owner decision is outstanding; the concrete implementation prerequisites are recorded in the plan.
+
+## 7. S1 kernel step and format-boundary stop (2026-12-13)
+
+Local work starts at `8c714a51d` on `m7-s1`; neither S1 nor S2 is complete. There was no WIP commit to replace.
+The independent kernel step adds `Permission.MediaRead`/`MediaWrite`, their separately minted `Granted` cases,
+and `domain.kernel.rights` licence/attribution records and pure rules. Names, versions, ports, translated licence
+URLs, first-known name precedence, reusable-family allowlists, statement-before-URL precedence and trimmed
+credit/author behavior were read from master's `Licence.scala`, `Attribution.scala`, `LicenceFamilySuite.scala`,
+`LicencePolicySuite.scala` and `HostLicences.scala`. An absent unknown licence id is represented by `None` in the
+domain. Canonical document URLs are supplied to host attribution constructors rather than embedded in model
+code. The plugin host adapter, media settings, media records and complete oracle replay are still missing.
+No `licences.txt` or other oracle answer has been copied, changed or re-recorded by this step; no ledger entry
+has been marked `same` or `intended` and no migration difference has been accepted.
+
+The first blocked port is S1's required `FiguresSuite` header-measurement case, also used by S2's upload decoder.
+At inspected master `411ba5c21f77bb722d9e4423279904fb4d9ef256`:
+
+- `modules/core/src/test/scala/com/histmersion/domain/media/figures/FiguresSuite.scala` builds a 24-byte PNG header
+  and requires `Figures.of` to measure it as 40 × 30, filter empty/oversized/nonimage inputs and retain name order.
+- `modules/core/src/main/scala/com/histmersion/domain/media/figures/Figures.scala` obtains those dimensions from
+  `api.media.ImageSize.of`. That parser reads PNG/GIF/JPEG format identifiers and offsets; it does not require a
+  complete decodable image. Substituting full PNG decode would change the required truncated-header case.
+- `modules/core/src/main/scala/com/histmersion/domain/media/assets/NewFigure.scala` uses the same parser when an
+  upload omits dimensions. Moving the work to a later IIIF slice would leave S2's stored metadata different.
+
+[The format-part decision](../design/modules.md#2-the-kernel-projects) places binary codecs and their fixed
+format identifiers/algorithm constants in `boundary-raster`. However,
+[`Architecture.rasterWriters`](../../project/enforcement/Architecture.scala) contains only `util.basemap` and
+`catalogue`; `areaParts` consequently gives `media-infra` no `boundary-raster` dependency. The existing
+[`RasterEdgesSuite`](../../modules/architecture/src/test/scala/com/histmersion/architecture/RasterEdgesSuite.scala)
+asserts exactly `Set("util-basemap-infra", "catalogue-infra")`. This is a source/graph finding, not a claimed
+compiler failure for a media implementation that does not exist yet. No edge, enforcement source, architecture
+test, canary or rule was edited to bypass it.
+
+The proposed prerequisite is an enforcement-only change admitting `media-infra` to the format boundary, with
+the corresponding architecture assertion, documentation and integrity proofs. A media-owned model port can
+then take parsed dimensions from its infra adapter; format parsing stays out of model/wire/server code. Its
+header parser must retain master's lenient measurement semantics independently of S4's bounded full-image
+decoder. The task expressly forbids enforcement edits and requires stopping when a slice needs one, so this
+prerequisite is reported for the owner instead of implemented. `m7-s2` has not been created from an incomplete S1.
+
+### Local verification of the kernel step
+
+The following sbt commands exited 0 with oracle updates disabled:
+
+```sh
+sbt --client "domain-kernel/compile; domain-kernel/testOnly *; Test/compile; media-model/testOnly *; media-infra/testOnly *; media-wire/testOnly *; media-wire-js/testOnly *; media-surface/testOnly *; media-config/testOnly *; architecture/testOnly *; server/testOnly *"
+sbt --client "Test/compile; domain-kernel/testOnly *; architecture/testOnly *"
+```
+
+The second command verifies the final Scala sources after the committed `ImportConventions.scala` tool normalized
+the package/import declarations in `Granted.scala`, `Permission.scala` and `GrantedSuite.scala`. New files were
+written individually. No refactoring tool or enforcement file was changed.
+
+| check | observed result and limit |
+|---|---|
+| Root `Test/compile` | passed twice; the final run took 32 seconds |
+| `domain-kernel/testOnly *` | 40 cases in 9 suites, 0 failed/ignored; includes 10 new rights cases and 1 new media-grant case |
+| `architecture/testOnly *` | 9 cases in 4 suites, 0 failed/ignored; the existing two-consumer raster assertion still passes |
+| Six `media-*` test commands | exited 0; no media sources or suites exist, so these provide no media behavior proof |
+| `server/testOnly *` | 681 cases passed in 66 reported suites, 0 failed, 1 ignored suite; **not a clean no-skips gate** |
+| Test database | generated server/database test resources name only `127.0.0.1:55473/histmersion_test`; scratch databases are created by the existing `TestDatabase` fixture with `_test` suffixes |
+| `bash scripts/enforcement/format-check.sh` | passed the unparseable-source canary and all tracked sources, including the staged new files |
+| `scala-cli tools/refactor/ImportConventions.scala -- --check` with the eight changed Scala files | 8 inspected, 0 require changes |
+| `git diff --cached --check` | passed |
+
+`RealConverterDbSuite` reports `0 failed, 1 ignored, 0 total`: its checked-in `converter-fixture.conf` has
+`enabled = false` unless `HISTMERSION_TEST_CONVERTER` is set. The real converter environment was not prepared or
+enabled for this kernel step. Its ignore is recorded as an unmet database-suite gate, despite sbt exiting 0.
+No S1 media parser/model/config/row law, full licence oracle, S2 contract, binary digest or restored-copy comparison
+was run, and neither slice is marked met.
+
+The tagless clone also prints `fatal: No names found, cannot describe anything.` during sbt loading; it does not
+fail either command. Metals 2.0.0-RC1 was attempted over MCP stdio, but its automatic Bloop import generated
+`project/metals.sbt`, rejected by the unchanged build with
+`[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`. Its generated files were
+removed, the Metals process exited, and sbt supplied the successful compiler/test results above. Initial
+`E-EMPTY`, `E-ARG` and `E-FQN` diagnostics in the new kernel code were corrected without changing any rule.
+
+The kernel step was committed with `git commit -S`; its commit object contains a PGP signature. Independent
+`git verify-commit` could not finish because the sandbox denied GPG access to its trust database (`Operation not
+permitted`). The requested escalation failed with `Rejected("approval request failed")`. Signature presence is
+established; local cryptographic verification is not claimed.
