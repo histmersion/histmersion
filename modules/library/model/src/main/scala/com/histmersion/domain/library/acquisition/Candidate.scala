@@ -1,15 +1,20 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.LocalDate
 import java.util.Locale
+
+import scala.annotation.tailrec
 
 final case class Candidate(
     id: Candidate.Id,
@@ -47,11 +52,19 @@ object Candidate:
   type Venue = Venue.T
   object Venue extends Newtype[String, Pure]
   type Abstract = Abstract.T
-  object Abstract extends Newtype[String, Pure]
+  object Abstract extends Newtype[String, Pure]:
+    def shortened(text: Work.Abstract, chars: Chars): Abstract = carry(unwrap(lift.carried(text)).take(chars.count))
+    type Chars = Chars.T
+    object Chars extends Newtype[Int, Pure]:
+      extension (chars: Chars) private[Abstract] def count: Int = unwrap(chars).max(0)
   type Arxiv = Arxiv.T
   object Arxiv extends Newtype[String, Pure]
   type FoundBy = FoundBy.T
-  object FoundBy extends Newtype[String, Pure]
+  object FoundBy extends Newtype[String, Pure]:
+    def watch(key: WatchKey): FoundBy = carry(key.kind match
+      case WatchKind.Query  => s"${key.index} query \"${key.subject}\""
+      case WatchKind.Citing => s"${key.index} citing ${key.subject}"
+      case WatchKind.Author => s"${key.index} author ${key.subject}")
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def ofSize[A](values: Vector[A]): Count = carry(values.size)
@@ -87,11 +100,24 @@ object Candidate:
     object Wire extends Newtype[String, Pure]
 
   type Subject = Subject.T
-  object Subject extends Newtype[String, Pure]
+  object Subject extends Newtype[String, Pure]:
+    def listed: Ordering[Subject] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
+
+    private def before(one: String, other: String): Boolean =
+      @tailrec
+      def from(at: Int): Boolean =
+        if at >= one.length || at >= other.length then one.length < other.length
+        else if one.charAt(at) == other.charAt(at) then from(at + 1)
+        else one.codePointAt(at) < other.codePointAt(at)
+      from(0)
   type Index = Index.T
   object Index extends Newtype[String, Pure]
 
   final case class WatchKey(goal: Worklist.Goal, kind: WatchKind, subject: Subject, index: Index) derives CanEqual
+  object WatchKey:
+    def listed: Ordering[WatchKey] = Ordering.by((key: WatchKey) =>
+      (Subject.lift.carried(key.kind.wire), key.subject, Subject.lift.carried(key.index))
+    )(using Ordering.Tuple3(using Subject.listed, Subject.listed, Subject.listed))
   final case class Watch(
       key: WatchKey,
       watermark: Option[LocalDate],
@@ -113,7 +139,7 @@ object Candidate:
       .modify(_.lastSeen)
       .setTo(incoming.lastSeen)
       .modify(_.foundBy)
-      .setTo((current.foundBy ++ incoming.foundBy).distinct.sorted)
+      .setTo((current.foundBy ++ incoming.foundBy).distinct.sortBy(Subject.lift.carried(_))(using Subject.listed))
       .modify(_.abstractText)
       .setTo(current.abstractText.orElse(incoming.abstractText))
       .modify(_.isOa)
@@ -133,4 +159,4 @@ object Candidate:
       .modify(_.lastSeen)
       .setTo(at)
       .modify(_.foundBy)
-      .setTo(incoming.foundBy.distinct.sorted)
+      .setTo(incoming.foundBy.distinct)

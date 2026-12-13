@@ -1,9 +1,11 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.runtime.Serial
+import domain.kernel.database.Transactor
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.problem.Problems
+import util.runtime.Serial
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
@@ -57,7 +59,13 @@ object WorklistService:
     def list(scope: Worklist.Scope)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Vector[Worklist.Item]] = serial {
-      Right(state.get().items.filter(item => scope == Worklist.Scope.All || item.status == Worklist.Status.Open))
+      Right(
+        state
+          .get()
+          .items
+          .filter(item => scope == Worklist.Scope.All || item.status == Worklist.Status.Open)
+          .sortBy(_.id)
+      )
     }
     def find(
         id: Worklist.Id

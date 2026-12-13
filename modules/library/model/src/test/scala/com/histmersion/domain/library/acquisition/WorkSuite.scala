@@ -1,11 +1,38 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
+import domain.kernel.time.Year
+import domain.library.Citekey
+
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class WorkSuite extends FunSuite:
+  test("candidate metadata fills missing fields, keeps its first values and preserves open access"):
+    val doi = Work.Doi("10.5555/candidate")
+    val first = Work.empty(doi).modify(_.title).setTo(Some(Work.Title("First title")))
+    val next = Work
+      .empty(doi)
+      .modify(_.title)
+      .setTo(Some(Work.Title("Other title")))
+      .modify(_.authors)
+      .setTo(Vector(Work.Author("Fixture Author")))
+      .modify(_.summary)
+      .setTo(Some(Work.Abstract("A synthetic abstract")))
+      .modify(_.access)
+      .setTo(Work.Access.Open)
+    val merged = Work.richer(first = first, next = next)
+    assertEquals(merged.title, first.title)
+    assertEquals(merged.authors, next.authors)
+    assertEquals(merged.summary, next.summary)
+    assertEquals(merged.access, Work.Access.Open)
+    assertEquals(merged.candidateDoi, Some(doi))
+    val preprint = first.modify(_.doi).setTo(None).modify(_.arxiv).setTo(Some(Work.ArxivId("2401.12345")))
+    assertEquals(preprint.candidateDoi, Some(Work.Doi("10.48550/arxiv.2401.12345")))
+    assertEquals(
+      Candidate.Abstract.shortened(Work.Abstract("abcdef"), Candidate.Abstract.Chars(3)),
+      Candidate.Abstract("abc")
+    )
   private def titled(authors: Vector[Work.Author], year: Option[Year], title: Option[Work.Title]): Work =
     Work
       .empty(Work.Doi("10.5555/zq.any"))

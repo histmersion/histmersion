@@ -1,19 +1,26 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.library.acquisition.{
+import api.library.acquisition.{
   AcquisitionOperations,
   Candidate as WireCandidate,
   Research as WireResearch,
   Worklist as WireWorklist
 }
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.runtime.Live
-import java.time.{Clock, Duration, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Outcome
+import domain.library.{LibraryHandlersSuite, LibraryState}
+import domain.library.sources.{ArticleMentions, Body, SourceService}
+import operations.grant.{Authorizer, Grant}
+import util.identity.Ids
+import util.runtime.Live
+
 import munit.FunSuite
+
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.util.Random
+import java.util.concurrent.atomic.AtomicReference
 
 final class AcquisitionHandlersSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:15:30Z"), ZoneOffset.UTC)
@@ -23,6 +30,18 @@ final class AcquisitionHandlersSuite extends FunSuite:
     val worklist = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), clock)
     val candidates = CandidateService.InMemory(AtomicReference(CandidateService.State.empty), clock)
     val attempts = AttemptService.InMemory(AtomicReference(Map.empty), worklist)
+    val sources = SourceService.InMemory(
+      AtomicReference(LibraryState.empty),
+      SourceService.Site(
+        clock = clock,
+        passages = LibraryHandlersSuite.limits,
+        fullText = Body.Length(12),
+        chunk = Body.Length(4000),
+        mentions = ArticleMentions.Known(Map.empty),
+        ids = Ids(clock, Random(7)),
+        origin = LibraryHandlersSuite.origin
+      )
+    )
     val policy = new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = grants
     AcquisitionHandlers(
@@ -40,7 +59,8 @@ final class AcquisitionHandlersSuite extends FunSuite:
           )
         ),
         Live.fixed(generation),
-        Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500)))
+        Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
+        AcquisitionFacts(sources, worklist, attempts)
       ),
       Authorizer(policy)
     )
@@ -114,7 +134,11 @@ final class AcquisitionHandlersSuite extends FunSuite:
     val prose = WireWorklist.New(WireWorklist.Text("A synthetic atlas"), None, None, None, None, None, None)
     val owner = service.answer(AcquisitionOperations.Add, prose, Principal.Local).getOrElse(fail("add"))
     val state = service
-      .answer(AcquisitionOperations.State, (Some(WireResearch.Who("owner")), None, None), Principal.Local)
+      .answer(
+        AcquisitionOperations.State,
+        (Some(WireResearch.Who("owner")), None, Some(WireResearch.Kind("acquisition"))),
+        Principal.Local
+      )
       .getOrElse(fail("state"))
     assertEquals(state.totals, WireResearch.Totals(WireCandidate.Count(1), WireCandidate.Count(1)))
     assertEquals(state.items.size, 1)
@@ -129,8 +153,17 @@ final class AcquisitionHandlersSuite extends FunSuite:
 
   test("a missing fetch generation is an explicit unavailable result"):
     val service = handlers(both, None)
-    val result = service.answer(AcquisitionOperations.State, (None, None, None), Principal.Local)
+    val result =
+      service.answer(AcquisitionOperations.State, (None, None, Some(WireResearch.Kind("acquisition"))), Principal.Local)
     assertEquals(result.left.toOption.map(_.toVector.map(_.outcome)), Some(Vector(Outcome.Unavailable)))
+
+  test("an unfiltered or non-acquisition state cannot succeed with a partial projection"):
+    val service = handlers(both, Some(Attempt.Generation("fixture")))
+    Vector(None, Some(WireResearch.Kind("decision")), Some(WireResearch.Kind("task")), Some(WireResearch.Kind("run")))
+      .foreach { kind =>
+        val result = service.answer(AcquisitionOperations.State, (None, None, kind), Principal.Local)
+        assertEquals(result.left.toOption.map(_.toVector), Some(Vector(Worklist.Problem.IncompleteState)))
+      }
 
   test("candidate list normalizes a blank goal and a negative offset"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))

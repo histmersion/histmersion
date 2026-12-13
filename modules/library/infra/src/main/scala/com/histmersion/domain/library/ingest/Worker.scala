@@ -1,18 +1,22 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.SourceService
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.faults.Faults
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.SourceService
+import kernel.Newtype
+import kernel.boundary.faults.Faults
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.concurrent.LinkedBlockingQueue
+
 import scala.caps.SharedCapability
 
 final class Worker(
@@ -20,7 +24,8 @@ final class Worker(
     sources: SourceService,
     originals: Originals,
     jobs: JobService,
-    converter: Converter
+    converter: Converter,
+    completion: Ingest.Completion = Ingest.Completion.none
 ) extends Ingest.Queue:
   import Worker.*
   private val waiting = LinkedBlockingQueue[Work]()
@@ -76,6 +81,7 @@ final class Worker(
       document <- converter.convert(file, work.quality)
       _ <- jobs.progress(job, Job.Progress("storing body"))
       _ <- sources.converted(work.asked.citekey, document.body, work.original.sha256, work.creator)
+      _ <- completion.stored(work.asked.citekey, work.asked.acquireItem, job)
     yield document
 
 object Worker:

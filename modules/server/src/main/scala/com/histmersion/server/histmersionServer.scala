@@ -9,7 +9,7 @@ import config.catalogue.{PeriodsConfig, PlacesConfig}
 import config.data.DataConfig
 import config.database.DatabaseConfig
 import config.http.HttpConfig
-import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
+import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
 import config.ocr.OcrRuntimeConfig
 import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
@@ -38,10 +38,13 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{
   AssessmentService,
+  Attempt,
   AttemptService,
   CandidateService,
   ChainFetching,
   Discovery,
+  Fulfilment,
+  HttpCandidates,
   HttpScholarly,
   PostgresAssessmentRepository,
   PostgresAttemptRepository,
@@ -70,10 +73,12 @@ import domain.personal.{
 }
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
+import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
 import operations.grant.Grant
 import operations.registry.Undecodable
+import plugin.api.{Credential, Plugin}
 import server.views.{ArticleMentioning, ArticleTitles}
 import util.basemap.{
   Basemap,
@@ -89,7 +94,7 @@ import util.data.credits.Credits
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Database, Instance}
 import util.http.Response
-import util.http.{Http, Request, Url}
+import util.http.{Header, Http, Request, Url}
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
 import util.jobs.{JobService, PostgresJobRepository}
 import util.ocr.ConverterSupervisor
@@ -207,6 +212,7 @@ import scala.jdk.CollectionConverters.*
       ocr <- OcrConfig.settings(layers.resolved).left.map(_.toString)
       discoverySettings <- DiscoveryConfig.settings(layers.resolved).left.map(_.toString)
       scholarlySettings <- DiscoveryConfig.scholarly(layers.resolved).left.map(_.toString)
+      candidateAddresses <- CandidateSweepConfig.addresses(layers.resolved).left.map(_.toString)
       fallbackSpool <- ConfigReader[Root]
         .from(ConfigValueFactory.fromAnyRef(s"${System.getProperty("java.io.tmpdir")}/histmersion-acquire"))
         .left
@@ -286,6 +292,8 @@ import scala.jdk.CollectionConverters.*
                     plugins <- PluginBoot(loader, pluginHost, environment, clock).node(graph)
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
+                    recheckSettings <- Composition.recheckSettings(graph)
+                    sweepSettings <- Composition.sweepSettings(graph)
                     candidateLimits <- Composition.candidateLimits(graph)
                     acquirePolicy <- Composition.acquirePolicy(graph)
                     fetchSettings <- Composition.fetchSettings(graph)
@@ -297,6 +305,8 @@ import scala.jdk.CollectionConverters.*
                     plugins,
                     coreLimits,
                     verdicts,
+                    recheckSettings,
+                    sweepSettings,
                     candidateLimits,
                     acquirePolicy,
                     fetchSettings
@@ -314,6 +324,8 @@ import scala.jdk.CollectionConverters.*
                           plugins,
                           coreLimits,
                           verdicts,
+                          recheckSettings,
+                          sweepSettings,
                           candidateLimits,
                           acquirePolicy,
                           fetchSettings
@@ -476,7 +488,9 @@ import scala.jdk.CollectionConverters.*
                                 ingest.limits.uploadBytes,
                                 details = StoredIngest
                               )
-                            val worker = Worker(ingestQueue, sources, originals, jobs, converter)
+                            val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
+                            val worker =
+                              Worker(ingestQueue, sources, originals, jobs, converter, Fulfilment(sources, worklist))
                             val supervisor: ConverterSupervisor = runtime match
                               case None        => ConverterSupervisor.none
                               case Some(local) =>
@@ -513,10 +527,17 @@ import scala.jdk.CollectionConverters.*
                                 if underService then Page.Restart.Restartable else Page.Restart.Manual,
                                 restartCode
                               )
-                            val worklist = WorklistService(opened.transactor, PostgresWorklistRepository(), clock)
                             val scholarly = HttpScholarly(summon[Http], scholarlySettings)
                             val assessments =
                               AssessmentService(opened.transactor, PostgresAssessmentRepository(), clock)
+                            val fetching = ChainFetching(
+                              Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                              PluginBoot.Logged,
+                              HostDownload(summon[Http], fetchChain.largest),
+                              budgets,
+                              plugins,
+                              fetchSettings
+                            )
                             val composition = Composition(
                               settings = settings,
                               access = access,
@@ -709,21 +730,30 @@ import scala.jdk.CollectionConverters.*
                               attempts = AttemptService(opened.transactor, PostgresAttemptRepository(), worklist),
                               acquisitionClock = clock,
                               verdictSettings = verdicts,
-                              acquisitionGeneration = Live.fixed(None),
+                              acquisitionGeneration = new Live[Option[Attempt.Generation]]:
+                                def current: Option[Attempt.Generation] = Some(fetching.generation)
+                              ,
+                              recheckSettings = recheckSettings,
+                              sweepSettings = sweepSettings,
+                              searching = HttpCandidates(
+                                summon[Http],
+                                scholarlySettings,
+                                candidateAddresses,
+                                new Live[Option[Secret[Header.Value]]]:
+                                  def current: Option[Secret[Header.Value]] = plugins.current
+                                    .credential(Plugin.Info.Id("oa-core"), Credential.Setting("api-key"))
+                                    .map(_.map(Header.Value.lift.rewrapped(_)))
+                                ,
+                                budgets,
+                                clock
+                              ),
                               candidateLimits = candidateLimits,
                               research = research,
                               ids = Ids(clock, SecureRandom()),
                               origin = origin.id,
                               discovery = Discovery(sources, scholarly, assessments, discoverySettings),
                               retractions = Retraction.Mirror(scholarly, assessments, scholarlySettings.retractions),
-                              fetching = ChainFetching(
-                                Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
-                                PluginBoot.Logged,
-                                HostDownload(summon[Http], fetchChain.largest),
-                                budgets,
-                                plugins,
-                                fetchSettings
-                              ),
+                              fetching = fetching,
                               acquirePolicy = acquirePolicy,
                               converterSupervisor = supervisor,
                               ocrParallelism = ocr.converter.parallelism
@@ -768,6 +798,15 @@ import scala.jdk.CollectionConverters.*
                                         .left
                                         .foreach(problems =>
                                           Logger.root.warn(s"the Retraction Watch refresh failed: ${problems.toString}")
+                                        )
+                                    )
+                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                      composition.authorizer
+                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.drain())
+                                        .flatMap(identity)
+                                        .left
+                                        .foreach(problems =>
+                                          Logger.root.warn(s"the acquisition recheck failed: ${problems.toString}")
                                         )
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(

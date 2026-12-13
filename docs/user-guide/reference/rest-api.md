@@ -1,5 +1,18 @@
 # REST API
 
+On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
+`PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
+`POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,
+`POST /api/acquire/candidates/mark`, `POST /api/acquire/candidates/sweep` and
+`GET /api/acquire/candidates/watches?goal=…`. Reads require `library.read`; writes
+require `library.write`. Recheck bodies accept `dryRun`, `all`, `id`, `limit` and
+`by`; sweep bodies require `goal` and accept `dryRun`.
+`GET /api/research/state?kind=acquisition` and
+`GET /api/research/state/acquisitions/{id}` read stored acquisition evidence.
+Full research state answers 503 until decisions, tasks and paused runs are available.
+Rechecks are legal-only. Automatic manager passes and restart resumption are not
+available on this branch.
+
 On `next`, library reads require `library.read`. `GET /api/sources` accepts the search
 filter (`q`, repeated `tag`, `author`, `place`, `topic`, `status`, publication years,
 deep-time years and a bounding box), paging and sorting. `GET /api/search` serves the

@@ -1,9 +1,13 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.kernel.Newtype
+import domain.kernel.time.Year
+import domain.library.Citekey
+import kernel.Newtype
+
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.text.Normalizer
 import java.util.Locale
 
@@ -30,7 +34,26 @@ final case class Work(
 
   def candidates: Vector[Citekey] = Work.Proposal.candidates(authors, year, title)
 
+  def candidateDoi: Option[Work.Doi] = doi.orElse(arxiv.map(_.doi))
+
 object Work:
+  def richer(first: Work, next: Work): Work = first
+    .modify(_.title)
+    .setTo(first.title.orElse(next.title))
+    .modify(_.year)
+    .setTo(first.year.orElse(next.year))
+    .modify(_.authors)
+    .setTo(if first.authors.nonEmpty then first.authors else next.authors)
+    .modify(_.venue)
+    .setTo(first.venue.orElse(next.venue))
+    .modify(_.access)
+    .setTo(if first.access == Access.Open || next.access == Access.Open then Access.Open else Access.Closed)
+    .modify(_.summary)
+    .setTo(first.summary.orElse(next.summary))
+    .modify(_.arxiv)
+    .setTo(first.arxiv.orElse(next.arxiv))
+    .modify(_.openalex)
+    .setTo(first.openalex.orElse(next.openalex))
   type Written = Written.T
   object Written extends Newtype[String, Pure]:
     extension (written: Written)

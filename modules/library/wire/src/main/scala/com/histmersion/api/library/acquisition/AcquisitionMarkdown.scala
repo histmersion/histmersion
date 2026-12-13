@@ -1,7 +1,8 @@
-package com.histmersion.api.library.acquisition
+package com.histmersion
+package api.library.acquisition
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import kernel.boundary.text.Show.shown
 
 object AcquisitionMarkdown:
   def of[I, O](declared: AcquisitionOperations[I, O], answer: O): Markdown = declared match
@@ -30,8 +31,10 @@ object AcquisitionMarkdown:
       Markdown.lines(
         Vector(s"### Acquisition #${answer.item.shown}", "", answer.text.shown, "", verdict(answer.verdict)) ++
           answer.attempts.flatMap(a =>
-            Vector("", s"- ${a.at.shown} · ${a.trigger.shown} · ${outcome(a.outcome)}") ++
-              a.answers.map(answer => s"  - ${answer.fetcher.shown}: ${answer.said.shown} — ${answer.why.text.shown}")
+            Vector("", s"- ${a.at.shown} · ${a.trigger.toString} · ${outcome(a.outcome)}") ++
+              a.answers.map(answer =>
+                s"  - ${answer.fetcher.shown}: ${answer.said.toString} — ${answer.why.text.shown}"
+              )
           )
       )
 
@@ -40,20 +43,28 @@ object AcquisitionMarkdown:
     s"$box ${item.text.shown}  `#${item.id.shown}`" + item.reason.fold("")(why => s" — _${why.shown}_")
 
   private def candidateLines(page: Candidate.Listed): Vector[String] =
-    val goal = page.goal.fold("every goal")(goal => s"goal `${goal.shown}`")
+    val goal = page.goal.fold(" (every goal)")(goal => s" for goal `${goal.shown}`")
     Vector(
-      s"# Candidates for $goal — ${page.state.shown}",
+      s"# Candidates$goal — ${page.state.shown}",
       "",
-      "Counts: " + page.counts.map(c => s"${c.count.shown} ${c.state.shown}").mkString(", ") + ".",
+      "Counts: " + (if page.counts.isEmpty then "none yet"
+                    else page.counts.map(c => s"${c.count.shown} ${c.state.shown}").mkString(", ")) + ".",
       ""
     ) ++
-      page.candidates.flatMap(c =>
-        Vector(
-          s"- **#${c.id.shown}** `${c.doi.shown}` — ${c.title.shown}",
-          "  found by " + c.foundBy.map(_.shown).mkString("; ") + s" · first seen ${c.firstSeen.shown.take(10)}"
-        ) ++
-          c.abstractText.map(a => s"  ${a.shown}").toVector
-      )
+      (if page.candidates.isEmpty then Vector(s"No ${page.state.shown} candidates.")
+       else
+         page.candidates.flatMap { c =>
+           val author =
+             c.authors.headOption.fold("")(a => s"${a.shown}${if c.authors.size > 1 then " et al." else ""}, ")
+           val details = s"$author${c.year.fold("n.d.")(_.shown)}${c.venue.fold("")(v => s", ${v.shown}")}"
+           val access = if c.isOa == Candidate.OpenAccess(literal = true) then " · open access" else ""
+           val target = if page.goal.isEmpty then s" · goal `${c.goal.shown}`" else ""
+           Vector(
+             s"- **#${c.id.shown}** `${c.doi.shown}` — ${c.title.shown} ($details)$access$target",
+             "  found by " + c.foundBy.map(_.shown).mkString("; ") + s" · first seen ${c.firstSeen.shown.take(10)}"
+           ) ++
+             c.abstractText.map(a => s"  ${a.shown}").toVector
+         }) ++ page.next.toVector.flatMap(next => Vector("", s"More: `--offset ${next.shown}`."))
 
   private def verdict(v: Research.Verdict): String = v match
     case Research.Verdict.Unchecked(due)     => s"Not checked under the current providers yet; due ${due.shown}"

@@ -44,7 +44,7 @@ object JobInfo:
             .map(initialization)
             .orElse(detail.planHash.map(hash => s"merge plan ${hash.shown}"))
             .orElse(detail.vacuum.flatMap(vacuum))
-            .orElse(detail.recheck.flatMap(recheck))
+            .orElse(detail.recheck.map(recheck))
             .orElse(detail.about.map(_.shown))
             .orElse(detail.events.map(_.shown))
             .orElse(detail.media.map(_.shown))
@@ -79,16 +79,11 @@ object JobInfo:
         val operation = if analyze then "VACUUM (ANALYZE)" else "VACUUM"
         s"$operation of ${tables.mkString(", ")}"
 
-    private def recheck(raw: JobDetail.Raw): Option[String] =
-      for
-        fields <- document(raw).flatMap(_.asObject)
-        all <- fields("all").flatMap(_.asBoolean)
-        count <- fields("upTo").fold(Option(0))(_.asNumber.flatMap(_.value.toIntOption))
-      yield
-        val scope = if all then "every open item with a DOI"
-        else s"up to $count ${if count == 1 then "due item" else "due items"}"
-        val resumed = fields("resumes").flatMap(_.asString).fold("")(id => s" (resuming job $id)")
-        s"the acquisition list's legal re-check of $scope$resumed"
+    private def recheck(plan: JobDetail.RecheckJob): String =
+      val scope = if JobDetail.RecheckJob.All.enabled(plan.all) then "every open item with a DOI"
+      else s"up to ${plan.upTo.shown} ${if plan.upTo == JobDetail.RecheckJob.UpTo(1) then "due item" else "due items"}"
+      val resumed = plan.resumes.fold("")(id => s" (resuming job ${id.shown})")
+      s"the acquisition list's legal re-check of $scope$resumed"
 
   final case class Ingest(citekey: Citekey, sha256: Sha256, acquireItem: Option[Ingest.Item])
       derives KindlingsJsonValueCodec

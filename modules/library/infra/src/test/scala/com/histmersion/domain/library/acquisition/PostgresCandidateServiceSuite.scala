@@ -1,15 +1,18 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
+
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.written
+
 import java.time.Clock
 
 final class PostgresCandidateServiceSuite extends CandidateServiceContract:
   protected def withService[A](clock: Clock)(use: CandidateService => Granted.LibraryWrite ?=> A): A =
-    TestDatabase.scratch("a4_candidates") { settings =>
+    TestDatabase.scratch("a4_candidates", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("a4-candidate-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("migration"))
         val _ = database.transactor

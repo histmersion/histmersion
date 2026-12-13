@@ -869,4 +869,11 @@ object ServerAnswers:
           WireProblem.Case("Unavailable"),
           WireProblem.Text("acquisition verdicts need the fetch-generation host, which is not connected yet")
         )
+      case Worklist.Problem.IncompleteState =>
+        (
+          WireProblem.Case("IncompleteState"),
+          WireProblem.Text(
+            "decision, task and paused-run state is unavailable; request kind=acquisition for acquisition state"
+          )
+        )
     entry(WireProblem.Group("acquire"), kind, text)

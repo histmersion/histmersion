@@ -11,7 +11,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.{Clock, Duration, Instant}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -71,6 +71,9 @@ object Worklist:
 
     private[acquisition] def plus(at: Time, duration: Duration): Time = carry(unwrap(at).plus(duration))
     private[acquisition] def due(at: Time, now: Time): Boolean = !unwrap(at).isAfter(unwrap(now))
+    private[acquisition] def dayStart(at: Time): Time = carry(
+      unwrap(at).atZone(ZoneOffset.UTC).toLocalDate.atStartOfDay(ZoneOffset.UTC).toInstant
+    )
 
   enum Status(val wire: Status.Wire) derives CanEqual:
     case Open extends Status(Status.Wire("open"))
@@ -104,13 +107,14 @@ object Worklist:
     case Missing(id: Id)
     case NotOpen(id: Id)
     case Unavailable
+    case IncompleteState
 
     def outcome: Outcome = this match
-      case Unknown(_)  => Outcome.Usage
-      case BlankText   => Outcome.Usage
-      case Missing(_)  => Outcome.NotFound
-      case NotOpen(_)  => Outcome.Conflict
-      case Unavailable => Outcome.Unavailable
+      case Unknown(_)                    => Outcome.Usage
+      case BlankText                     => Outcome.Usage
+      case Missing(_)                    => Outcome.NotFound
+      case NotOpen(_)                    => Outcome.Conflict
+      case Unavailable | IncompleteState => Outcome.Unavailable
 
   final case class Item(
       id: Id,

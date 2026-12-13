@@ -1,17 +1,19 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
+
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Sql.rows
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class AcquisitionItems(transactor: Transactor) extends Ingest.Queue.Items:
   def check(item: Ingest.Item): Either[Problems, Unit] =
     transactor
       .read(
-        sql"SELECT list, status FROM queue_items WHERE id = $item".query[(Ingest.State, Ingest.State)].rows
+        sql"SELECT list, status FROM queue_items WHERE id = $item ORDER BY id".query[(Ingest.State, Ingest.State)].rows
       )
       .flatMap(_.headOption match
         case Some((list, _)) if list != Ingest.State("acquire") =>

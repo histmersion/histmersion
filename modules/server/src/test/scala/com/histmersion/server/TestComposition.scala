@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.data.DataConfig
-import config.library.{DiscoveryConfig, IngestConfig, LibraryConfig}
+import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
@@ -36,9 +36,12 @@ import domain.library.acquisition.{
   CoreQuota,
   Discovery,
   Fetching,
+  Fulfilment,
   HttpScholarly,
+  Recheck,
   Retraction,
   Scholarly,
+  Searching,
   UpstreamQuotaService,
   Verdict,
   WorklistService
@@ -110,7 +113,9 @@ final case class TestComposition(
     fetching: Fetching = TestComposition.noCopies,
     acquirePolicy: Acquiring.Policy = TestComposition.legalOnly,
     acquireItems: Option[WorklistService] = None,
-    acquireAttempts: Option[AttemptService] = None
+    acquireAttempts: Option[AttemptService] = None,
+    candidateSearching: Searching = Searching.Known(Map.empty, Map.empty),
+    candidateStore: Option[CandidateService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -308,13 +313,13 @@ final case class TestComposition(
       )
     )
     val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
-    val queue = Worker(queued, sources, originals, jobs, converter)
     val owners = PersonalOwners
       .of(sources, articles, RecordService.InMemory(AtomicReference(Record.Fates.none)))
       .fold(problems => throw AssertionError(problems.toString), identity)
     val worklist = acquireItems.getOrElse(
       WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
     )
+    val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist))
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
     val scholarlySettings = DiscoveryConfig
       .scholarly(bundledLayers)
@@ -432,7 +437,9 @@ final case class TestComposition(
         UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
       upstreamBudgets = UpstreamBudget.Lender.withheld,
       worklist = worklist,
-      candidates = CandidateService.InMemory(AtomicReference(CandidateService.State.empty), TestComposition.clock),
+      candidates = candidateStore.getOrElse(
+        CandidateService.InMemory(AtomicReference(CandidateService.State.empty), TestComposition.clock)
+      ),
       attempts = acquireAttempts.getOrElse(AttemptService.InMemory(AtomicReference(Map.empty), worklist)),
       acquisitionClock = TestComposition.clock,
       verdictSettings = Live.fixed(
@@ -443,7 +450,17 @@ final case class TestComposition(
           giveUpAfter = Duration.ofDays(14L)
         )
       ),
-      acquisitionGeneration = Live.fixed(Some(Attempt.Generation("fixture"))),
+      acquisitionGeneration = new Live[Option[Attempt.Generation]]:
+        def current: Option[Attempt.Generation] = Some(fetching.generation)
+      ,
+      recheckSettings =
+        Live.fixed(Recheck.Settings(perPass = Recheck.Count(3), perDay = Recheck.Count(40), kept = Attempt.Kept(20))),
+      sweepSettings = Live.fixed(
+        CandidateSweepConfig
+          .read(bundledLayers)
+          .fold(error => throw IllegalArgumentException(error.toString), _.settings)
+      ),
+      searching = candidateSearching,
       candidateLimits = Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
       research = ResearchConfig(
         coverageSources = Search.Selection.Most(1000),

@@ -45,11 +45,30 @@ final class AcquireReplayFixture:
       case "api.core.ac.uk"    => "/core" + raw.stripPrefix("/v3")
       case "www.ebi.ac.uk"     => "/europepmc" + raw.stripPrefix("/europepmc/webservices/rest")
       case "arxiv.org"         => "/arxiv" + raw
+      case "export.arxiv.org"  => "/arxiv-api" + raw.stripPrefix("/api")
       case "api.datacite.org"  => "/datacite" + raw
       case "repo.zq.example"   => raw
       case _                   => "/unanswered"
     val query = Option(uri.getQuery).getOrElse("")
     val (status, body) = path match
+      case "/openalex/works/https://doi.org/10.5555/zq.open2" =>
+        (
+          200,
+          Content.utf8(
+            """{"id":"https://openalex.org/W2","doi":"https://doi.org/10.5555/zq.open2","display_name":"Bronze of Zqcove","publication_year":2018,"authorships":[{"author":{"display_name":"Lu Zqsecond"}}],"open_access":{"is_oa":true,"oa_status":"green"},"cited_by_count":12,"type":"article"}"""
+          )
+        )
+      case "/openalex/works" if query.contains("cites:") =>
+        val (_, _, later) = DiscoveryUpstream.answer("/openalex/works/https://doi.org/10.5555/zq.later", "")
+        (200, Content.utf8(s"""{"results":[$later]}"""))
+      case "/crossref/works" =>
+        (
+          200,
+          Content.utf8(
+            """{"message":{"items":[{"DOI":"10.5555/zq.fresh2","title":["Tin isotopes of Zqland"],"author":[{"given":"Ox","family":"Zqiso"}],"issued":{"date-parts":[[2025]]},"type":"journal-article"},{"DOI":"10.5555/zq.fresh3","title":["Zq slag heaps"],"author":[{"given":"Pi","family":"Zqslag"}],"issued":{"date-parts":[[2025]]},"type":"journal-article","container-title":["Zq Notes"]}]}}"""
+          )
+        )
+      case "/arxiv-api/query"               => (200, Content.utf8("<feed></feed>"))
       case p if p.startsWith("/files/")     => (200, AcquireReplayFixture.pdf(p.stripPrefix("/files/")))
       case p if p.startsWith("/arxiv/pdf/") =>
         (200, AcquireReplayFixture.pdf("arxiv-" + p.stripPrefix("/arxiv/pdf/")))
@@ -58,6 +77,13 @@ final class AcquireReplayFixture:
           200,
           Content.utf8(
             """{"is_oa":true,"best_oa_location":{"url_for_pdf":"https://repo.zq.example/files/zq-open.pdf","license":"cc-by"}}"""
+          )
+        )
+      case "/unpaywall/10.5555/zq.open2" =>
+        (
+          200,
+          Content.utf8(
+            """{"is_oa":true,"best_oa_location":{"url_for_pdf":"https://repo.zq.example/files/zq-open2.pdf","license":"CC BY-SA 4.0"}}"""
           )
         )
       case p if p.startsWith("/unpaywall/") =>

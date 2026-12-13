@@ -1,10 +1,14 @@
-package com.histmersion.domain.automation.subjects
+package com.histmersion
+package domain.automation.subjects
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+
 import java.util.concurrent.atomic.AtomicReference
 
 trait SubjectService:
+  def goal(slug: Goal.Slug): Either[Problems, Option[Goal]]
+  def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]]
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]]
   def rounds(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Round]]
   def starts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, AgentRun.Start]]
@@ -16,6 +20,8 @@ object SubjectService:
     Implementation(transactor = transactor, repository = repository)
 
   final private class Implementation(transactor: Transactor, repository: Subject.Repository) extends SubjectService:
+    def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] = transactor.read(repository.goal(slug))
+    def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] = transactor.read(repository.links(slug))
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]] =
       if targets.isEmpty then Right(Map.empty)
       else transactor.read(repository.items(manager, kind, targets)).map(Item.byTarget)
@@ -34,6 +40,10 @@ object SubjectService:
       else transactor.read(repository.waiting(kinds, subjects)).map(Approval.waiting)
 
   final class InMemory(state: AtomicReference[SubjectState]) extends SubjectService:
+    def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] = Right(state.get().goals.find(_.slug == slug))
+    def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] = Right(
+      state.get().links.filter(_.goal == slug).distinct.sorted(using Goal.Link.listed)
+    )
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]] =
       Right(Item.byTarget(state.get().items(manager, kind, targets)))
 

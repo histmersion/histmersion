@@ -30,6 +30,16 @@ final class Acquiring(
   import Acquiring.*
 
   def ingest(asked: Asked, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Report] =
+    ingestInto(asked, creator, None)
+
+  private[acquisition] def recheck(asked: Asked, creator: Creator, item: Worklist.Id)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Report] =
+    ingestInto(asked, creator, Some(Ingest.Item.lift.carried(item)))
+
+  private def ingestInto(asked: Asked, creator: Creator, item: Option[Ingest.Item])(using
+      Granted.LibraryWrite
+  ): Either[Problems, Report] =
     val policy = settings.current
     for
       path <- Acquiring.path(asked.caller, asked.chain)
@@ -39,7 +49,7 @@ final class Acquiring(
       citekey <- Acquiring
         .named(asked.citekey, found, aim.existing)
         .toRight(NonEmptyVector.one(Problem.NoRecord(asked.id)))
-      report <- acquired(asked, aim, found.map(_.work), citekey, path, Acquiring.declared(path, policy), creator)
+      report <- acquired(asked, aim, found.map(_.work), citekey, path, Acquiring.declared(path, policy), creator, item)
     yield report
 
   private def aimed(identifier: Identifier, arxiv: Option[Work.ArxivId]): Either[Problems, Aim] = identifier match
@@ -58,7 +68,8 @@ final class Acquiring(
       citekey: Citekey,
       path: Path,
       legalOnly: Option[Step],
-      creator: Creator
+      creator: Creator,
+      item: Option[Ingest.Item]
   )(using Granted.LibraryWrite): Either[Problems, Report] =
     for
       existing <- stored(citekey)
@@ -78,7 +89,7 @@ final class Acquiring(
       created = written.created
       source = written.source
       job <- copy.fold[Either[Problems, Option[Job]]](Right(None))(found =>
-        queue.enqueue(Ingest(source.citekey, Ingest.Force.Safe, None), found.upload, creator).map(Some(_))
+        queue.enqueue(Ingest(source.citekey, Ingest.Force.Safe, item), found.upload, creator).map(Some(_))
       )
       licensed <- copy
         .flatMap(_.licence)

@@ -1,24 +1,34 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.automation.subjects.{
-  AgentRun,
-  Approval,
-  Goal,
-  Item,
-  Subject,
-  SubjectService,
-  SubjectState
-}
-import com.histmersion.kernel.Newtype
+import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, SubjectService, SubjectState}
+import kernel.Newtype
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.Instant
 import munit.FunSuite
+
+import java.time.Instant
 
 abstract class SubjectServiceContract extends FunSuite:
   import SubjectServiceContract.*
 
   protected def withService[A](state: SubjectState)(use: SubjectService => A): A
+
+  test("a goal and its candidate-search links read back in total Unicode order under linguistic collations"):
+    val goal = Goal(Goal.Slug("zqa-goal"), Goal.Title("Synthetic goal"), Goal.Status.Planned)
+    val refs = Vector("z", "é", "a", "A", "-", "\uE000", "𐀀").map(Text.of)
+    val links = refs.map(ref => Goal.Link(goal.slug, Goal.Link.Kind.Query, Subject.lift.carried(ref)))
+    val state = SubjectState.empty.modify(_.goals).setTo(Vector(goal)).modify(_.links).setTo(links)
+    withService(state) { service =>
+      assertEquals(service.goal(goal.slug), Right(Some(goal)))
+      assertEquals(service.goal(Goal.Slug("zqa-absent")), Right(None))
+      val expected = Vector("-", "A", "a", "z", "é", "\uE000", "𐀀")
+        .map(Text.of)
+        .map(ref => Goal.Link(goal.slug, Goal.Link.Kind.Query, Subject.lift.carried(ref)))
+      assertEquals(service.links(goal.slug), Right(expected))
+      assertEquals(service.links(Goal.Slug("zqa-absent")), Right(Vector.empty))
+    }
 
   test("the one item of a manager's kind for each target, whole; other managers and kinds stay apart"):
     withService(world) { service =>
@@ -71,6 +81,8 @@ abstract class SubjectServiceContract extends FunSuite:
     }
 
 object SubjectServiceContract:
+  private[server] object Text extends Newtype[String, Pure]:
+    def of(text: String): T = carry(text)
   private object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 

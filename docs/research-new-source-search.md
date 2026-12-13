@@ -1,5 +1,14 @@
 # Deterministic new-source search (#3761, the design of #3645; 2026-10-24)
 
+On `next`, manual candidate sweeps are exposed on REST, MCP and CLI. The live
+`acquire.candidates` settings select indexes, lookback, per-watch results, source
+count and authors per source. Stored candidates retain at most `stored-authors`
+authors (default 8, `HISTMERSION_ACQUIRE_CANDIDATES_STORED_AUTHORS`) and
+`abstract-chars` abstract characters (default 2000,
+`HISTMERSION_ACQUIRE_CANDIDATES_ABSTRACT_CHARS`). A failed watch retains its
+watermark; a dry run reads without storing candidates or watermarks. CORE search
+uses the `oa-core` plugin's credential and the same persisted budget as PDF lookup.
+
 ## What it replaces
 
 A research goal's scheduled `acquisition-sweep` searched OpenAlex live with the goal's queries (its title

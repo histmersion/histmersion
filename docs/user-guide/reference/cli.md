@@ -17,6 +17,16 @@ the draft body. Use `--json` for raw HTTP output; on patch, it takes the baselin
 so prefix the command with `--json` to select raw output. All file operations
 run on the client through the server's command descriptors and require the same HTTP permissions.
 
+On `next`, the acquire commands are `acquire add`, `acquire list`, `acquire done`,
+`acquire rm`, `acquire recheck`, `acquire export` and `acquire why`. Writes take
+their JSON request under `--body`; marking an item done is
+`histmersion acquire done --id 6 --body '{"status":"done","reason":"bought"}'`.
+Preview a legal recheck with `histmersion acquire recheck --body '{"dryRun":true}'`.
+Candidates use `candidates list`, `candidates sweep --body '{"goal":"my-goal"}'`,
+`candidates mark --body '{"ids":[1],"state":"seen"}'` and `candidates watches --goal my-goal`.
+Research acquisition state is `histmersion state --kind acquisition`; full research
+state is unavailable on this branch. All commands support `--json`.
+
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
 applies safe repairs and reports what remains. Both support `--json`. Source

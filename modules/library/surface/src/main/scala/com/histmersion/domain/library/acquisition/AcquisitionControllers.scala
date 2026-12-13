@@ -1,19 +1,17 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.api.library.acquisition.AcquisitionMarkdown
-import com.histmersion.api.library.acquisition.{
-  Candidate as WireCandidate,
-  Research as WireResearch,
-  Worklist as WireWorklist
-}
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Live
+import api.kernel.problem.Problem as WireProblem
+import api.kernel.time.Year as WireYear
+import api.library.acquisition.AcquisitionMarkdown
+import api.library.acquisition.{Candidate as WireCandidate, Research as WireResearch, Worklist as WireWorklist}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import util.nonempty.NonEmptyVector
+import util.runtime.Live
+
 import java.time.Clock
 
 final class AcquisitionControllers(
@@ -23,7 +21,8 @@ final class AcquisitionControllers(
     clock: Clock,
     verdictSettings: Live[Verdict.Settings],
     generation: Live[Option[Attempt.Generation]],
-    candidateLimits: Live[CandidateService.Limits]
+    candidateLimits: Live[CandidateService.Limits],
+    facts: AcquisitionFacts
 ):
   import AcquisitionControllers.*
 
@@ -136,20 +135,7 @@ final class AcquisitionControllers(
   def watches(goal: WireWorklist.Goal)(using Granted.LibraryRead): Either[Problems, Vector[WireCandidate.Watch]] =
     candidates
       .watches(Worklist.Goal.lift.carried(goal))
-      .map(
-        _.map(watch =>
-          WireCandidate.Watch(
-            goal = WireWorklist.Goal.lift.carried(watch.key.goal),
-            kind = WireCandidate.Kind.lift.carried(watch.key.kind.wire),
-            subject = WireCandidate.Subject.lift.carried(watch.key.subject),
-            index = WireCandidate.Index.lift.carried(watch.key.index),
-            watermark = watch.watermark,
-            lastRun = watch.lastRun.map(WireWorklist.At.lift.carried(_)),
-            lastError = watch.lastError.map(_.map(issue)),
-            lastFound = WireCandidate.Count.lift.carried(watch.lastFound)
-          )
-        )
-      )
+      .map(_.map(AcquisitionControllers.watch))
 
   def state(who: Option[WireResearch.Who], goal: Option[WireWorklist.Goal], kind: Option[WireResearch.Kind])(using
       Granted.LibraryRead
@@ -173,18 +159,21 @@ final class AcquisitionControllers(
         (),
         unknown(Worklist.Field.Kind)
       )
+      _ <- Either.cond(
+        kind.contains(WireResearch.Kind("acquisition")),
+        (),
+        NonEmptyVector.one(Worklist.Problem.IncompleteState)
+      )
       currentGeneration <- generation.current.toRight(NonEmptyVector.one(Worklist.Problem.Unavailable))
-      items <- worklist.list(Worklist.Scope.Open)
-      histories <- attempts.of(items.map(_.id))
+      open <- facts.open()
     yield
-      val judged = items
-        .filter(item => goal.forall(g => item.goal.contains(Worklist.Goal.lift.carried(g))))
-        .map { item =>
-          val history = histories.getOrElse(item.id, Vector.empty)
+      val judged = open
+        .filter(fact => goal.forall(g => fact.item.goal.contains(Worklist.Goal.lift.carried(g))))
+        .map { fact =>
           (
-            item,
-            history,
-            Verdict.of(Worklist.Text.identifier(item.text), history, currentGeneration, verdictSettings.current, now)
+            fact.item,
+            fact.attempts,
+            fact.verdict(currentGeneration, verdictSettings.current, now)
           )
         }
         .filter(_ => kind.forall(_ == WireResearch.Kind("acquisition")))
@@ -216,16 +205,14 @@ final class AcquisitionControllers(
       currentGeneration <- generation.current.toRight(NonEmptyVector.one(Worklist.Problem.Unavailable))
       item <- worklist.find(Worklist.Id.lift.carried(id))
       _ <- Either.cond(item.status == Worklist.Status.Open, (), NonEmptyVector.one(Worklist.Problem.NotOpen(item.id)))
-      all <- attempts.of(Vector(item.id))
+      fact <- facts.one(item)
     yield
-      val history = all.getOrElse(item.id, Vector.empty)
+      val history = fact.attempts
       WireResearch.History(
         id,
         WireWorklist.Text.lift.carried(item.text),
         wireVerdict(
-          Verdict.of(
-            Worklist.Text.identifier(item.text),
-            history,
+          fact.verdict(
             currentGeneration,
             verdictSettings.current,
             Worklist.Time.of(clock)
@@ -235,6 +222,16 @@ final class AcquisitionControllers(
       )
 
 object AcquisitionControllers:
+  def watch(watch: Candidate.Watch): WireCandidate.Watch = WireCandidate.Watch(
+    goal = WireWorklist.Goal.lift.carried(watch.key.goal),
+    kind = WireCandidate.Kind.lift.carried(watch.key.kind.wire),
+    subject = WireCandidate.Subject.lift.carried(watch.key.subject),
+    index = WireCandidate.Index.lift.carried(watch.key.index),
+    watermark = watch.watermark,
+    lastRun = watch.lastRun.map(WireWorklist.At.lift.carried(_)),
+    lastError = watch.lastError.map(_.map(issue)),
+    lastFound = WireCandidate.Count.lift.carried(watch.lastFound)
+  )
   private def count[A](all: Vector[A]): WireCandidate.Count =
     WireCandidate.Count.lift.carried(Candidate.Count.ofSize(all))
   private def unknown(field: Worklist.Field): Problems = NonEmptyVector.one(Worklist.Problem.Unknown(field))
@@ -383,13 +380,28 @@ object AcquisitionControllers:
         )
     WireResearch.Attempt(
       WireWorklist.At.lift.carried(attempt.attemptedAt),
-      WireWorklist.Label.lift.carried(attempt.trigger.wire),
+      attempt.trigger match
+        case Attempt.Trigger.PersonIngest   => WireResearch.Trigger.PersonIngest
+        case Attempt.Trigger.WatcherBacklog => WireResearch.Trigger.WatcherBacklog
+        case Attempt.Trigger.Recheck        => WireResearch.Trigger.Recheck
+        case Attempt.Trigger.Legacy         => WireResearch.Trigger.OldCheck
+      ,
       WireResearch.Generation.lift.carried(attempt.generation),
       outcome,
       attempt.answers.map(a =>
         WireResearch.Answer(
           WireResearch.Provider.lift.carried(a.fetcher),
-          WireWorklist.Label.lift.carried(a.said.wire),
+          a.said match
+            case Attempt.Said.NoIdentifier   => WireResearch.Said.NoIdentifier
+            case Attempt.Said.NotHeld        => WireResearch.Said.NotHeld
+            case Attempt.Said.Unanswered     => WireResearch.Said.Unanswered
+            case Attempt.Said.RateLimited    => WireResearch.Said.RateLimited
+            case Attempt.Said.Unconfigured   => WireResearch.Said.Unconfigured
+            case Attempt.Said.BotChallenge   => WireResearch.Said.BotChallenge
+            case Attempt.Said.LendingOnly    => WireResearch.Said.LendingOnly
+            case Attempt.Said.NoEntitlement  => WireResearch.Said.NoEntitlement
+            case Attempt.Said.LicenceForbids => WireResearch.Said.LicenceForbids
+          ,
           issue(a.why)
         )
       ),
@@ -398,7 +410,9 @@ object AcquisitionControllers:
           o.status.map(WireWorklist.Status.lift.carried(_)),
           o.url.map(WireResearch.Url.lift.carried(_)),
           o.licence.map(WireResearch.Licence.lift.carried(_)),
-          WireWorklist.Label.lift.carried(o.scripts.wire)
+          o.scripts match
+            case Attempt.Scripts.Allowed => WireResearch.Scripts.Allowed
+            case Attempt.Scripts.Refused => WireResearch.Scripts.Refused
         )
       )
     )

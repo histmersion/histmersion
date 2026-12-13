@@ -18,7 +18,7 @@ final case class JobDetail(
     init: Option[InitPlan],
     media: Option[JobDetail.Raw],
     planHash: Option[JobDetail.Raw],
-    recheck: Option[JobDetail.Raw],
+    recheck: Option[JobDetail.RecheckJob],
     skippedPeriodCount: JobDetail.SkippedCount,
     skippedPeriods: Vector[SkippedPeriod],
     vacuum: Option[JobDetail.Raw]
@@ -27,6 +27,32 @@ final case class JobDetail(
       CanEqual
 
 object JobDetail:
+  final case class RecheckJob(
+      all: RecheckJob.All,
+      upTo: RecheckJob.UpTo,
+      since: RecheckJob.Since,
+      by: RecheckJob.By,
+      resumes: Option[RecheckJob.Resumes]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+  object RecheckJob:
+    type All = All.T
+    object All extends Newtype[Boolean, Pure]:
+      private[jobs] def enabled(all: All): Boolean = unwrap(all)
+    type UpTo = UpTo.T
+    object UpTo extends Newtype[Long, Pure]:
+      def counted(count: Count): UpTo = carry(Count.widened(count))
+      type Count = Count.T
+      object Count extends Newtype[Int, Pure]:
+        private[UpTo] def widened(count: Count): Long = unwrap(count).toLong
+    type Since = Since.T
+    object Since extends Newtype[String, Pure]
+    type By = By.T
+    object By extends Newtype[String, Pure]
+    type Resumes = Resumes.T
+    object Resumes extends Newtype[String, Pure]
+
   type About = About.T
   object About extends Newtype[String, Pure]
 

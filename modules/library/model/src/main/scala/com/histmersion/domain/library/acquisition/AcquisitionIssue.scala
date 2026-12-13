@@ -1,6 +1,9 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.kernel.Newtype
+import domain.kernel.problem.Problem
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class AcquisitionIssue(
@@ -11,6 +14,8 @@ final case class AcquisitionIssue(
 ) derives CanEqual
 
 object AcquisitionIssue:
+  def of(problem: Problem): AcquisitionIssue =
+    AcquisitionIssue(Group("acquisition"), Kind("Failed"), Text.decoded(problem.toString), Value.Empty)
   type Group = Group.T
   object Group extends Newtype[String, Pure]
   type Kind = Kind.T

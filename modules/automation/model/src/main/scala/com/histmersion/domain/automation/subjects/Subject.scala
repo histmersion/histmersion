@@ -1,14 +1,18 @@
-package com.histmersion.domain.automation.subjects
+package com.histmersion
+package domain.automation.subjects
 
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 type Subject = Subject.T
 
 object Subject extends Newtype[String, Pure]:
   private[subjects] trait Repository:
+    def goal(slug: Goal.Slug)(using ReadTx): Either[Problems, Option[Goal]]
+    def links(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[Goal.Link]]
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject])(using
         ReadTx
     ): Either[Problems, Vector[Item]]

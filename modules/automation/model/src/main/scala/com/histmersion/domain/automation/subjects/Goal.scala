@@ -1,7 +1,10 @@
-package com.histmersion.domain.automation.subjects
+package com.histmersion
+package domain.automation.subjects
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import scala.annotation.tailrec
 
 final case class Goal(slug: Goal.Slug, title: Goal.Title, status: Goal.Status) derives CanEqual
@@ -38,6 +41,9 @@ object Goal:
   final case class Link(goal: Slug, kind: Link.Kind, ref: Subject) derives CanEqual
 
   object Link:
+    def listed: Ordering[Link] = Ordering.by((link: Link) =>
+      (Slug.lift.carried(link.kind.wire), Slug.lift.carried(link.ref))
+    )(using Ordering.Tuple2(using Slug.listed, Slug.listed))
     enum Kind(val wire: Kind.Wire) derives CanEqual:
       case Source extends Kind(Kind.Wire("source"))
       case Article extends Kind(Kind.Wire("article"))
@@ -45,6 +51,7 @@ object Goal:
       case QueueItem extends Kind(Kind.Wire("queue-item"))
 
     object Kind:
+      def read(wire: Wire): Option[Kind] = values.find(_.wire == wire)
       type Wire = Wire.T
       object Wire extends Newtype[String, Pure]
 

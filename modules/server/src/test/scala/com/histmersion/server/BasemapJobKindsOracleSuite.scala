@@ -49,8 +49,12 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
       .modify(_.recheck)
       .setTo(
         Some(
-          JobDetail.Raw(
-            """{"all":true,"upTo":7,"since":"2026-10-01","by":"","resumes":null}"""
+          JobDetail.RecheckJob(
+            JobDetail.RecheckJob.All(literal = true),
+            JobDetail.RecheckJob.UpTo(7),
+            JobDetail.RecheckJob.Since("2026-10-01"),
+            JobDetail.RecheckJob.By(""),
+            None
           )
         )
       )
@@ -114,11 +118,47 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
       empty.modify(_.init).setTo(Some(nothing)) -> "nothing to import",
       empty.modify(_.init).setTo(Some(dry)) -> "dry run of land, water",
       empty.modify(_.vacuum).setTo(Some(JobDetail.Raw("""{"analyze":false,"tables":[]}"""))) -> "VACUUM of ",
-      empty.modify(_.recheck).setTo(Some(JobDetail.Raw("""{"all":false,"upTo":1,"resumes":"previous"}"""))) ->
+      empty
+        .modify(_.recheck)
+        .setTo(
+          Some(
+            JobDetail.RecheckJob(
+              JobDetail.RecheckJob.All(literal = false),
+              JobDetail.RecheckJob.UpTo(1),
+              JobDetail.RecheckJob.Since(""),
+              JobDetail.RecheckJob.By(""),
+              Some(JobDetail.RecheckJob.Resumes("previous"))
+            )
+          )
+        ) ->
         "the acquisition list's legal re-check of up to 1 due item (resuming job previous)",
-      empty.modify(_.recheck).setTo(Some(JobDetail.Raw("""{"all":false,"upTo":7}"""))) ->
+      empty
+        .modify(_.recheck)
+        .setTo(
+          Some(
+            JobDetail.RecheckJob(
+              JobDetail.RecheckJob.All(literal = false),
+              JobDetail.RecheckJob.UpTo(7),
+              JobDetail.RecheckJob.Since(""),
+              JobDetail.RecheckJob.By(""),
+              None
+            )
+          )
+        ) ->
         "the acquisition list's legal re-check of up to 7 due items",
-      empty.modify(_.recheck).setTo(Some(JobDetail.Raw("""{"all":false}"""))) ->
+      empty
+        .modify(_.recheck)
+        .setTo(
+          Some(
+            JobDetail.RecheckJob(
+              JobDetail.RecheckJob.All(literal = false),
+              JobDetail.RecheckJob.UpTo(0),
+              JobDetail.RecheckJob.Since(""),
+              JobDetail.RecheckJob.By(""),
+              None
+            )
+          )
+        ) ->
         "the acquisition list's legal re-check of up to 0 due items"
     )
     cases.foreach((detail, expected) => assertEquals(subject(job(Some(detail), None)), expected))

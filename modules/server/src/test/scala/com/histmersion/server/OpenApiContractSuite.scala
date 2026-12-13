@@ -243,8 +243,6 @@ object OpenApiContractSuite:
     "schema JobDetail.properties.eventImport: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties.eventRederive: only master has anyOf = [{\"$ref\":\"#/components/schemas/EventRederiveReport\"},{\"type\":\"null\"}]",
     "schema JobDetail.properties.eventRederive: only next has type = [\"string\",\"null\"]",
-    "schema JobDetail.properties.recheck: only master has anyOf = [{\"$ref\":\"#/components/schemas/RecheckJob\"},{\"type\":\"null\"}]",
-    "schema JobDetail.properties.recheck: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties.vacuum: only master has anyOf = [{\"$ref\":\"#/components/schemas/VacuumPlan\"},{\"type\":\"null\"}]",
     "schema JobDetail.properties.vacuum: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties: only next has basemap = {\"type\":[\"string\",\"null\"]}",
@@ -455,6 +453,7 @@ object OpenApiContractSuite:
   def session: Vector[String] = Vector("/api/session: only next serves it")
 
   def statedFields: Vector[String] = Vector(
+    "schema RecheckJob.required: only next lists upTo, since, by",
     "schema Health.required: only next lists warnings",
     "schema Page1 (next: Page): only next has required = " +
       """["exists","version","sections","problems","restartable","setupDue"]""",

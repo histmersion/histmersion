@@ -1,21 +1,25 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.library.acquisition.Worklist
+import util.runtime.Scope
+import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.library.acquisition.Worklist
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import java.time.Instant
 import munit.FunSuite
+import sttp.client4.{basicRequest, DefaultSyncBackend}
+import sttp.model.{Method, Uri}
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.time.Instant
+
 import scala.io.Source
 import scala.util.Try
-import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
-import sttp.model.Method
-import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class AcquireOracleReplaySuite extends FunSuite:
   private def oracle: Vector[(String, String)] =
@@ -72,9 +76,9 @@ final class AcquireOracleReplaySuite extends FunSuite:
       ("acquire add (to remove)", Method.POST, "acquire", "{\"text\":\"Remove me (zq)\"}"),
       ("acquire add (to close by hand)", Method.POST, "acquire", "{\"text\":\"A Zq atlas (buy)\"}"),
       ("acquire add (blank)", Method.POST, "acquire", "{\"text\":\" \"}"),
-      ("acquire done", Method.PATCH, "8", "{\"status\":\"done\",\"reason\":\"bought\"}"),
-      ("acquire rm", Method.DELETE, "7", "{}"),
-      ("acquire rm (again)", Method.DELETE, "7", "{}")
+      ("acquire done", Method.PATCH, "items/8", "{\"status\":\"done\",\"reason\":\"bought\"}"),
+      ("acquire rm", Method.DELETE, "items/7", "{}"),
+      ("acquire rm (again)", Method.DELETE, "items/7", "{}")
     )
     val expected = oracle.toMap
     Scope.supervised {
@@ -85,7 +89,7 @@ final class AcquireOracleReplaySuite extends FunSuite:
       try
         writes.foreach { (name, method, path, body) =>
           val response = basicRequest
-            .method(method, uri"http://127.0.0.1:${binding.port}/api/queue/$path")
+            .method(method, Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/api/queue/$path"))
             .contentType("application/json")
             .body(body)
             .send(backend)
@@ -100,49 +104,3 @@ final class AcquireOracleReplaySuite extends FunSuite:
         }
       finally backend.close()
     }
-
-  test("every remaining oracle step is named as blocked, rather than counted as replayed"):
-    val replayed = Set(
-      "acquire add (an open copy)",
-      "acquire add (held already)",
-      "acquire add (no legal copy)",
-      "acquire add (no copy)",
-      "acquire add (to remove)",
-      "acquire add (to close by hand)",
-      "acquire add (blank)",
-      "acquire done",
-      "acquire rm",
-      "acquire rm (again)"
-    )
-    val blocked = Set(
-      "acquire list",
-      "recheck --dry-run",
-      "recheck --id (dry)",
-      "recheck",
-      "recheck again (nothing due)",
-      "acquire list --all (with the checks)",
-      "acquire export",
-      "about: the re-check",
-      "mcp queue acquire",
-      "put goal zqa-goal",
-      "link a query",
-      "link a source",
-      "candidates (none yet)",
-      "sweep --dry-run",
-      "sweep",
-      "sweep (no such goal)",
-      "candidates",
-      "candidates --limit 1 --offset 1",
-      "mark seen",
-      "mark (bad state)",
-      "candidates --state seen",
-      "candidates --state wrong",
-      "sweep again (CORE's budget spent)",
-      "about: the upstream quotas",
-      "mcp candidates",
-      "mcp candidates sweep dry",
-      "mcp candidates sweep (no goal)",
-      "mcp candidates mark"
-    )
-    assertEquals(oracle.map(_._1).toSet, replayed ++ blocked)
-    assertEquals(replayed.intersect(blocked), Set.empty[String])

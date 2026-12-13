@@ -1,12 +1,14 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.library.stored.AttemptRow
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Sql.{rows, written}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.stored.AttemptRow
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresAttemptRepository extends Attempt.Repository:
   def of(items: Vector[Worklist.Id])(using ReadTx): Either[Problems, Map[Worklist.Id, Vector[Attempt]]] =
@@ -18,7 +20,7 @@ final class PostgresAttemptRepository extends Attempt.Repository:
       .flatMap(AttemptRow.decoded)
 
   def record(item: Worklist.Id, attempt: Attempt, kept: Attempt.Kept)(using WriteTx): Either[Problems, Unit] =
-    sql"SELECT id FROM queue_items WHERE id = $item AND list = ${"acquire"} FOR UPDATE"
+    sql"SELECT id FROM queue_items WHERE id = $item AND list = ${"acquire"} ORDER BY id FOR UPDATE"
       .query[Worklist.Id]
       .rows
       .flatMap(_.headOption.toRight(Worklist.missing(item)))

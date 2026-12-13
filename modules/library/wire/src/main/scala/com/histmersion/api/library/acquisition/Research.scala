@@ -1,10 +1,12 @@
-package com.histmersion.api.library.acquisition
+package com.histmersion
+package api.library.acquisition
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.problem.Problem
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.WireConfig.given
+import api.kernel.problem.Problem
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -56,7 +58,7 @@ object Research:
         KindlingsSchema
   final case class Attempt(
       at: Worklist.At,
-      trigger: Worklist.Label,
+      trigger: Trigger,
       generation: Generation,
       outcome: Outcome,
       answers: Vector[Answer],
@@ -69,13 +71,18 @@ object Research:
     case NoCopy
     case Failed(why: NonEmptyVector[Problem])
     case OldCheck(note: Option[Worklist.Reason], checks: Worklist.Tries)
-  final case class Answer(fetcher: Provider, said: Worklist.Label, why: Problem)
-      derives KindlingsJsonValueCodec,
-        KindlingsSchema
+  enum Trigger derives KindlingsJsonValueCodec, KindlingsSchema:
+    case PersonIngest, WatcherBacklog, Recheck, OldCheck
+  enum Said derives KindlingsJsonValueCodec, KindlingsSchema:
+    case NoIdentifier, NotHeld, Unanswered, RateLimited, Unconfigured, BotChallenge, LendingOnly, NoEntitlement,
+      LicenceForbids
+  enum Scripts derives KindlingsJsonValueCodec, KindlingsSchema:
+    case Allowed, Refused
+  final case class Answer(fetcher: Provider, said: Said, why: Problem) derives KindlingsJsonValueCodec, KindlingsSchema
   final case class Oa(
       status: Option[Worklist.Status],
       url: Option[Url],
       licence: Option[Licence],
-      scripts: Worklist.Label
+      scripts: Scripts
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema

@@ -1,7 +1,9 @@
-package com.histmersion.api.library.acquisition
+package com.histmersion
+package api.library.acquisition
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.WireConfig.given
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -13,8 +15,8 @@ import com.histmersion.api.kernel.operation.{
   Requires,
   Surfaces
 }
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import sttp.tapir.{path, plainBody, query}
@@ -107,7 +109,10 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
         surfaces = Surfaces.All,
         exchange = Exchange.patch(
           Input
-            .pair(Input.capture(path[Worklist.Id]("id")).at("api", "queue"), Input.body(Operation.json[Worklist.Edit])),
+            .pair(
+              Input.capture(path[Worklist.Id]("id")).at("api", "queue", "items"),
+              Input.body(Operation.json[Worklist.Edit])
+            ),
           Output.body(Operation.json[Worklist])
         )
       )
@@ -117,7 +122,7 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
         summary = Operation.Summary("remove an acquisition item"),
         surfaces = Surfaces.All,
         exchange = Exchange.delete(
-          Input.capture(path[Worklist.Id]("id")).at("api", "queue"),
+          Input.capture(path[Worklist.Id]("id")).at("api", "queue", "items"),
           Output.body(Operation.json[Worklist])
         )
       )

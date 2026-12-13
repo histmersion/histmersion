@@ -1,15 +1,43 @@
-package com.histmersion.domain.automation.subjects
+package com.histmersion
+package domain.automation.subjects
+
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.{DatabaseProblem, Schema}
+import util.database.Sql.rows
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresSubjectRepository extends Subject.Repository:
+  def goal(slug: Goal.Slug)(using ReadTx): Either[Problems, Option[Goal]] =
+    sql"""SELECT slug, title, status FROM goals WHERE slug = $slug ORDER BY slug COLLATE "C""""
+      .query[(Goal.Slug, Goal.Title, Goal.Status.Wire)]
+      .rows
+      .flatMap { rows =>
+        val parsed = rows.map((slug, title, status) => Goal.Status.read(status).map(Goal(slug, title, _)))
+        Either.cond(
+          parsed.forall(_.isDefined),
+          parsed.flatten.headOption,
+          NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("goals"), Schema.Column("status")))
+        )
+      }
+
+  def links(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[Goal.Link]] =
+    sql"""SELECT kind, ref FROM goal_links WHERE goal_slug = $slug ORDER BY kind COLLATE "C", ref COLLATE "C""""
+      .query[(Goal.Link.Kind.Wire, Subject)]
+      .rows
+      .flatMap { rows =>
+        val parsed = rows.map((kind, ref) => Goal.Link.Kind.read(kind).map(Goal.Link(slug, _, ref)))
+        Either.cond(
+          parsed.forall(_.isDefined),
+          parsed.flatten,
+          NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("goal_links"), Schema.Column("kind")))
+        )
+      }
+
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject])(using
       ReadTx
   ): Either[Problems, Vector[Item]] =

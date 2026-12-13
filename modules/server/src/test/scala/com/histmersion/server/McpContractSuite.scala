@@ -208,6 +208,8 @@ object McpContractSuite:
       "M5 R2 adds this operation; the frozen M2 master contract contains no research tools",
     "export_article: only next offers it" ->
       "M5 R14 adds this operation; the frozen M2 master contract contains no research tools",
+    "acquire_recheck: only next offers it" -> "A4 adds manual legal rechecks; the frozen M2 master contract contains no acquisition tools",
+    "candidates_sweep: only next offers it" -> "A4 adds candidate sweeps; the frozen M2 master contract contains no acquisition tools",
     "article_coverage: only next offers it" ->
       "M5 R3 adds this operation; the frozen M2 master contract contains no research tools",
     "put_article: only next offers it" ->

@@ -1,13 +1,18 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.time.Year
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.{Clock, Instant, LocalDate, ZoneOffset}
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
+
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 
 abstract class CandidateServiceContract extends FunSuite:
   protected def withService[A](clock: Clock)(use: CandidateService => Granted.LibraryWrite ?=> A): A
@@ -59,6 +64,7 @@ abstract class CandidateServiceContract extends FunSuite:
       assertEquals(closedAgain.isOa, Candidate.OpenAccess.Open)
       assertEquals(closedAgain.abstractText, again.abstractText)
       assertEquals(service.list(asked(Candidate.State.New)).map(_.candidates), Right(Vector.empty))
+      assertEquals(service.dois(first.goal), Right(Set(first.doi)))
     }
 
   test("counts include every state; marks count distinct existing ids including unchanged states"):
@@ -148,3 +154,62 @@ abstract class CandidateServiceContract extends FunSuite:
       assertEquals(service.watches(key.goal), Right(Vector(recovered)))
       assertEquals(service.watches(Worklist.Goal("a4-other")), Right(Vector.empty))
     }
+
+  test("watch keys and merged provenance use the same Unicode order under a linguistic collation"):
+    withService(clock) { service =>
+      val subjects = Vector("z", "é", "a", "A", "-", "\uE000", "𐀀").map(Text.of)
+      val ordered = Vector("-", "A", "a", "z", "é", "\uE000", "𐀀").map(Text.of)
+      val key = Candidate.WatchKey(
+        candidate.goal,
+        Candidate.WatchKind.Query,
+        Candidate.Subject("same"),
+        Candidate.Index("openalex")
+      )
+      subjects.foreach { subject =>
+        subjects.foreach { index =>
+          val _ = service
+            .record(
+              Candidate.Watch(
+                Candidate.WatchKey(
+                  key.goal,
+                  key.kind,
+                  Candidate.Subject.lift.carried(subject),
+                  Candidate.Index.lift.carried(index)
+                ),
+                None,
+                None,
+                None,
+                Candidate.Count(0),
+                candidate.creator
+              )
+            )
+            .getOrElse(fail("watch"))
+        }
+      }
+      val watches: Vector[Candidate.Watch] =
+        service.watches(candidate.goal).fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        watches.map(_.key),
+        ordered.flatMap { subject =>
+          ordered.map { index =>
+            Candidate.WatchKey(
+              key.goal,
+              key.kind,
+              Candidate.Subject.lift.carried(subject),
+              Candidate.Index.lift.carried(index)
+            )
+          }
+        }
+      )
+      val first = service
+        .upsert(candidate.modify(_.foundBy).setTo(subjects.map(Candidate.FoundBy.lift.carried(_))))
+        .getOrElse(fail("candidate"))
+      assertEquals(first.foundBy, subjects.map(Candidate.FoundBy.lift.carried(_)))
+      val again = service
+        .upsert(candidate.modify(_.foundBy).setTo(subjects.reverse.map(Candidate.FoundBy.lift.carried(_))))
+        .getOrElse(fail("rediscovery"))
+      assertEquals(again.foundBy, ordered.map(Candidate.FoundBy.lift.carried(_)))
+    }
+
+  private object Text extends Newtype[String, Pure]:
+    def of(text: String): T = carry(text)

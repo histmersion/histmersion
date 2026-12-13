@@ -1,24 +1,37 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.domain.library.sources.SourceService
-import com.histmersion.util.storage.Key
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.concurrent.atomic.AtomicReference
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import domain.library.Citekey
+import domain.library.sources.Source
+import domain.library.sources.SourceService
+import kernel.Newtype
+import util.jobs.{Job, JobService}
+import util.nonempty.NonEmptyVector
+import util.storage.Key
+
 import io.github.iltotore.iron.constraint.any.Pure
+
+import java.util.concurrent.atomic.AtomicReference
+
 import scala.caps.SharedCapability
 
 final case class Ingest(citekey: Citekey, force: Ingest.Force, acquireItem: Option[Ingest.Item])
 
 object Ingest:
+  trait Completion:
+    def stored(citekey: Citekey, item: Option[Item], job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Unit]
+
+  object Completion:
+    def none: Completion = new Completion:
+      def stored(citekey: Citekey, item: Option[Item], job: Id[Job])(using
+          Granted.LibraryWrite
+      ): Either[Problems, Unit] = Right(())
+
   final case class Context(citekey: Citekey, sha256: Source.Sha256, acquireItem: Option[Item]) derives CanEqual
 
   trait Details:

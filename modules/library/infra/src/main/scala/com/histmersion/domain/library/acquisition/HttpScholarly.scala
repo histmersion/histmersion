@@ -1,15 +1,19 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
+
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.http.{Http, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.http.{Http, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.nio.charset.StandardCharsets
+
 import scala.annotation.tailrec
 import scala.util.Try
 
@@ -291,7 +295,7 @@ object HttpScholarly:
       }
       .mkString
 
-  private object Read:
+  private[acquisition] object Read:
     def works(json: Json): Vector[Work] = Field.elements(json, "results").map(work)
 
     def work(json: Json): Work =

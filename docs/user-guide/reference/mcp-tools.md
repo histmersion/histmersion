@@ -4,6 +4,16 @@
 It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
 `histmersion events catalogues`.
 
+On `next`, acquisition reads are `acquire_list`, `acquire_export`, `candidates`,
+`candidate_watches`, `research_state` and `acquire_why` (`id`). They require
+`library.read`. `research_state` currently requires `kind: "acquisition"`; the full
+state is unavailable. Writes require `library.write`: `acquire_add`, `acquire_edit`,
+`acquire_remove`, `acquire_recheck`, `candidates_mark` and `candidates_sweep`.
+JSON write requests are under `body`; for example,
+`candidates_sweep` takes `{"body":{"goal":"my-goal","dryRun":true}}`.
+Rechecks always use the legal fetch chain. A dry recheck asks no upstream; a dry
+candidate sweep reads upstreams and stores neither candidates nor watch watermarks.
+
 On `next`, `put_source` and `patch_source` accept the optional Boolean `strict`
 (default `false`). With `strict: true`, errors in supplied summary and notes refuse
 the whole write; warnings are accepted and the stored scan is excluded. Successful

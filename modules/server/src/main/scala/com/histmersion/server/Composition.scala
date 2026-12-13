@@ -14,7 +14,7 @@ import api.kernel.operation.{Command, Operation}
 import api.kernel.time.Year
 import api.library.LibraryOperations
 import api.library.acquisition.DiscoveryOperations
-import api.library.acquisition.{AcquireOperations, AcquisitionOperations}
+import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
 import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
@@ -25,7 +25,13 @@ import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
 import config.library.OcrConfig
-import config.library.{AcquirePolicyConfig, AcquisitionConfig, CandidateLimitsConfig}
+import config.library.{
+  AcquirePolicyConfig,
+  AcquisitionConfig,
+  CandidateLimitsConfig,
+  CandidateSweepConfig,
+  RecheckConfig
+}
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -51,6 +57,7 @@ import domain.library.acquisition.{
   AcquireRoutes,
   Acquiring,
   AcquisitionControllers,
+  AcquisitionFacts,
   AcquisitionHandlers,
   Attempt,
   AttemptService,
@@ -61,7 +68,15 @@ import domain.library.acquisition.{
   DiscoveryControllers,
   DiscoveryRoutes,
   Fetching,
+  Recheck,
+  RecheckControllers,
+  Rechecking,
+  RecheckRoutes,
   Retraction,
+  Searching,
+  SweepControllers,
+  Sweeping,
+  SweepRoutes,
   Verdict,
   WorklistService
 }
@@ -216,6 +231,9 @@ final class Composition(
     private val acquisitionClock: Clock,
     val verdictSettings: Live[Verdict.Settings],
     val acquisitionGeneration: Live[Option[Attempt.Generation]],
+    val recheckSettings: Live[Recheck.Settings],
+    val sweepSettings: Live[Sweeping.Settings],
+    val searching: Searching,
     val candidateLimits: Live[CandidateService.Limits],
     val research: ResearchConfig,
     val ids: IdSource,
@@ -231,6 +249,7 @@ final class Composition(
     for
       _ <- recoverKinds(jobKinds.entries.toList)
       count <- ingestQueue.recover()
+      _ <- rechecking.recover()
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
       converterSupervisor.start()
@@ -328,6 +347,8 @@ final class Composition(
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
+      registry.commands[RecheckOperations](RecheckOperations) ++
+      registry.commands[SweepOperations](SweepOperations) ++
       registry.commands[DiscoveryOperations](DiscoveryOperations) ++
       registry.commands[AcquireOperations](AcquireOperations) ++
       registry.commands[BasemapOperations](BasemapOperations)
@@ -347,6 +368,8 @@ final class Composition(
       ArticleOperations.requirements ++
       ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
+      RecheckOperations.requirements ++
+      SweepOperations.requirements ++
       DiscoveryOperations.requirements ++
       AcquireOperations.requirements ++
       BasemapOperations.requirements
@@ -480,9 +503,35 @@ final class Composition(
     acquisitionClock,
     verdictSettings,
     acquisitionGeneration,
-    candidateLimits
+    candidateLimits,
+    AcquisitionFacts(sources, worklist, attempts)
   )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
+  lazy val rechecking: Rechecking = Rechecking(
+    sources,
+    worklist,
+    attempts,
+    fetching,
+    acquiring,
+    jobs,
+    acquisitionClock,
+    verdictSettings,
+    recheckSettings
+  )
+  lazy val recheckControllers: RecheckControllers =
+    RecheckControllers(rechecking, acquisitionClock, JobsControllers.info)
+  lazy val recheckHandlers: RecheckRoutes = RecheckRoutes(recheckControllers, authorizer)
+  lazy val sweeping: Sweeping = Sweeping(
+    candidates,
+    sources,
+    subjects,
+    ArticleCandidates(articles),
+    worklist,
+    searching,
+    sweepSettings,
+    acquisitionClock
+  )
+  lazy val sweepHandlers: SweepRoutes = SweepRoutes(SweepControllers(sweeping), authorizer)
   lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
   lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
   lazy val acquiring: Acquiring = Acquiring(
@@ -521,6 +570,8 @@ final class Composition(
       registry.documented[ArticleOperations](ArticleOperations) ++
       registry.documented[ResolveOperations](ResolveOperations) ++
       registry.documented[AcquisitionOperations](AcquisitionOperations) ++
+      registry.documented[RecheckOperations](RecheckOperations) ++
+      registry.documented[SweepOperations](SweepOperations) ++
       registry.documented[DiscoveryOperations](DiscoveryOperations) ++
       registry.documented[AcquireOperations](AcquireOperations) ++
       registry.documented[BasemapOperations](BasemapOperations)
@@ -547,6 +598,8 @@ final class Composition(
       registry.rest[ArticleOperations](ArticleOperations, articleHandlers) ++
       registry.rest[ResolveOperations](ResolveOperations, resolveHandlers) ++
       registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
+      registry.rest[RecheckOperations](RecheckOperations, recheckHandlers) ++
+      registry.rest[SweepOperations](SweepOperations, sweepHandlers) ++
       registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
       registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
       registry.rest[BasemapOperations](BasemapOperations, basemapHandlers)
@@ -569,6 +622,8 @@ final class Composition(
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
+      registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
+      registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations)) ++
       registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
       registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations))
 
@@ -715,5 +770,35 @@ object Composition:
           .map(_.limits)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.limits"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def recheckSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Recheck.Settings]] =
+    graph
+      .node[Recheck.Settings](
+        Plan.Name("acquire.recheck"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.recheck"))
+      )(building =>
+        RecheckConfig
+          .read(building.config.resolved)
+          .map(_.settings)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def sweepSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Sweeping.Settings]] =
+    graph
+      .node[Sweeping.Settings](
+        Plan.Name("acquire.candidates"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.candidates"))
+      )(building =>
+        CandidateSweepConfig
+          .read(building.config.resolved)
+          .map(_.settings)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.candidates"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))

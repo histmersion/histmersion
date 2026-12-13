@@ -1,15 +1,21 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.runtime.Serial
+import domain.kernel.database.Transactor
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import util.runtime.Serial
+
 import hearth.kindlings.optics.syntax.*
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
 trait CandidateService:
+  def dois(goal: Worklist.Goal)(using
+      Granted[Permission.LibraryRead | Permission.LibraryWrite]
+  ): Either[Problems, Set[Candidate.Doi]]
   def list(asked: CandidateService.Asked)(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
   ): Either[Problems, CandidateService.Page]
@@ -57,6 +63,9 @@ object CandidateService:
 
   final private class Implementation(transactor: Transactor, repository: Candidate.Repository, clock: Clock)
       extends CandidateService:
+    def dois(goal: Worklist.Goal)(using
+        Granted[Permission.LibraryRead | Permission.LibraryWrite]
+    ): Either[Problems, Set[Candidate.Doi]] = transactor.read(repository.all(Some(goal))).map(_.map(_.doi).toSet)
     def list(asked: Asked)(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Page] =
       transactor.read(repository.all(asked.goal)).map(page(_, asked))
     def upsert(candidate: Candidate)(using Granted.LibraryWrite): Either[Problems, Candidate] =
@@ -75,9 +84,14 @@ object CandidateService:
 
   final class InMemory(state: AtomicReference[State], clock: Clock) extends CandidateService:
     private val serial = Serial()
+    def dois(goal: Worklist.Goal)(using
+        Granted[Permission.LibraryRead | Permission.LibraryWrite]
+    ): Either[Problems, Set[Candidate.Doi]] = serial {
+      Right(state.get().candidates.filter(_.goal == goal).map(_.doi).toSet)
+    }
     def list(asked: Asked)(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Page] =
       serial {
-        Right(page(state.get().candidates.filter(c => asked.goal.forall(_ == c.goal)), asked))
+        Right(page(state.get().candidates.filter(c => asked.goal.forall(_ == c.goal)).sortBy(_.id), asked))
       }
     def upsert(candidate: Candidate)(using Granted.LibraryWrite): Either[Problems, Candidate] = serial {
       val before: State = state.get()
@@ -111,7 +125,7 @@ object CandidateService:
     def watches(goal: Worklist.Goal)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Vector[Candidate.Watch]] = serial {
-      Right(state.get().watches.filter(_.key.goal == goal).sortBy(w => (w.key.kind.wire, w.key.subject, w.key.index)))
+      Right(state.get().watches.filter(_.key.goal == goal).sortBy(_.key)(using Candidate.WatchKey.listed))
     }
     def record(watch: Candidate.Watch)(using Granted.LibraryWrite): Either[Problems, Candidate.Watch] = serial {
       val before: State = state.get()
