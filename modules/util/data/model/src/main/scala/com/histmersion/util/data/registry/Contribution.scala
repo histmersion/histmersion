@@ -2,11 +2,30 @@ package com.histmersion
 package util.data.registry
 
 import kernel.Newtype
+import util.data.backup.BackupShare
+import util.data.checks.Rule
+import util.data.diagnostics.Figure
+import util.data.exchange.{Entry, MergeRule}
+import util.data.maintenance.{CacheSpec, Task}
+import util.data.mirror.Export
 import util.storage.{Key, Location}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class Contribution(owner: Contribution.Owner, stores: Vector[Contribution.Store]) derives CanEqual
+final case class Contribution(
+    owner: Contribution.Owner,
+    stores: Vector[Contribution.Store],
+    tables: Vector[OwnedTable] = Vector.empty,
+    backup: BackupShare = BackupShare.none,
+    carried: Vector[Entry] = Vector.empty,
+    mergeRules: Vector[MergeRule] = Vector.empty,
+    mirror: Vector[Export] = Vector.empty,
+    caches: Vector[CacheSpec] = Vector.empty,
+    tasks: Vector[Task] = Vector.empty,
+    checks: Vector[Rule] = Vector.empty,
+    figures: Vector[Figure.Noun] = Vector.empty,
+    figuresScope: Figure.Scope = Figure.Scope.Corpus
+) derives CanEqual
 
 object Contribution:
   type Owner = Owner.T
