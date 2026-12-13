@@ -1,7 +1,8 @@
 package com.histmersion
 package domain.catalogue.places.stored
 
-import domain.catalogue.places.{Place, SiteType}
+import domain.catalogue.places.Place
+import domain.catalogue.places.refinement.SiteType
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.Json
@@ -17,7 +18,7 @@ final class SiteTypeDecoder extends SiteType.Decoder, Place.Properties.Modern.De
       .contains(true)
     if flag then Place.Properties.Modern.Present else Place.Properties.Modern.Absent
 
-  def of(place: Place): Option[SiteType] =
+  def of(place: Place): Option[SiteType.Kind] =
     val obj = place.properties.map(p => readFromString[Json](Place.Properties.rawOf(p))).flatMap(_.asObject)
     def field(name: String): Option[SiteType.Token] =
       obj.flatMap(_(name)).flatMap(_.asString).map(SiteType.Token.lifted)

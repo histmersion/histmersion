@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.places.refinement.SiteType
+
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
@@ -9,7 +11,9 @@ final class SiteTypeSuite extends FunSuite:
     SiteType.Attributes(stored = None, featureTypes = None, fcode = None, p31 = Vector.empty, importedClass = None)
 
   test("every classification word maps back to its type"):
-    SiteType.values.foreach { kind =>
+    assertEquals(SiteType.Kind.classifications.toSet, SiteType.Kind.values.toSet)
+    assertEquals(SiteType.Kind.classifications.size, SiteType.Kind.values.length)
+    SiteType.Kind.classifications.foreach { kind =>
       kind.pleiades.foreach(word =>
         assertEquals(
           SiteType.of(Place.Kind("site"), empty.modify(_.featureTypes).setTo(Some(SiteType.Token.lifted(word)))),
@@ -42,14 +46,14 @@ final class SiteTypeSuite extends FunSuite:
           importedClass = Some(SiteType.Token("Q486972"))
         )
       ),
-      Some(SiteType.Bridge)
+      Some(SiteType.Kind.Bridge)
     )
     assertEquals(
       SiteType.of(
         Place.Kind("site"),
         empty.modify(_.featureTypes).setTo(Some(SiteType.Token(" settlement, TEMPLE-2, palace ")))
       ),
-      Some(SiteType.Palace)
+      Some(SiteType.Kind.Palace)
     )
     assertEquals(
       SiteType.of(
@@ -60,7 +64,7 @@ final class SiteTypeSuite extends FunSuite:
           .modify(_.p31)
           .setTo(Vector(SiteType.Token("Q44539")))
       ),
-      Some(SiteType.Settlement)
+      Some(SiteType.Kind.Settlement)
     )
     assertEquals(
       SiteType.of(
@@ -71,7 +75,7 @@ final class SiteTypeSuite extends FunSuite:
           .modify(_.importedClass)
           .setTo(Some(SiteType.Token("Q16560")))
       ),
-      Some(SiteType.Sanctuary)
+      Some(SiteType.Kind.Sanctuary)
     )
     assertEquals(
       SiteType.of(
@@ -82,6 +86,6 @@ final class SiteTypeSuite extends FunSuite:
           .modify(_.importedClass)
           .setTo(Some(SiteType.Token(" Q12280 ")))
       ),
-      Some(SiteType.Bridge)
+      Some(SiteType.Kind.Bridge)
     )
     assertEquals(SiteType.of(Place.Kind("region"), empty.modify(_.stored).setTo(Some(SiteType.Token("bridge")))), None)

@@ -2,7 +2,8 @@ package com.histmersion
 package domain.catalogue.maptiles
 
 import domain.catalogue.events.{Event, EventLeads, EventPrecision, EventService}
-import domain.catalogue.places.{CatalogueState, Place, SiteType}
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.catalogue.places.refinement.SiteType
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -302,7 +303,7 @@ object MapTileService:
                         p.importSource.exists(s => Set("wikidata", "geonames", "tgn")(Place.ImportSource.rawOf(s)))
                       val informative =
                         !Place.Label.rawOf(p.label).matches("(?i)^\\s*(untitled|unnamed(\\s+\\w+)?)\\s*$")
-                      val siteType = places.of(p).map(_.wire)
+                      val siteType = places.of(p).map(kind => SiteType.Kind.Wire.rawOf(kind.wire))
                       val typed = query.siteType
                         .map(t => TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT))
                         .filter(_.nonEmpty)

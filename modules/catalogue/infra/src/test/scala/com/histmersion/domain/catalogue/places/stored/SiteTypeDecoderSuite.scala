@@ -1,7 +1,8 @@
 package com.histmersion
 package domain.catalogue.places.stored
 
-import domain.catalogue.places.{Place, SiteType}
+import domain.catalogue.places.Place
+import domain.catalogue.places.refinement.SiteType
 
 import munit.FunSuite
 
@@ -15,8 +16,8 @@ final class SiteTypeDecoderSuite extends FunSuite:
       siteType = Some(Place.Entry.SiteType.lifted(stored))
     )
     val decoder = SiteTypeDecoder()
-    assertEquals(decoder.of(place("sanctuary")), Some(SiteType.Sanctuary))
-    assertEquals(decoder.of(place("legacy-type")), Some(SiteType.Palace))
+    assertEquals(decoder.of(place("sanctuary")), Some(SiteType.Kind.Sanctuary))
+    assertEquals(decoder.of(place("legacy-type")), Some(SiteType.Kind.Palace))
 
   test("the modern flag is read structurally, regardless of whitespace or unrelated text"):
     val decoder = SiteTypeDecoder()
