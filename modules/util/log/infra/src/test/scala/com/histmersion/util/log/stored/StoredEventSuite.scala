@@ -2,7 +2,8 @@ package com.histmersion
 package util.log.stored
 
 import domain.kernel.entity.Id
-import util.log.{Event, Trace}
+import util.log.Trace
+import util.log.Log.Event
 
 import munit.FunSuite
 

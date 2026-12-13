@@ -2,6 +2,7 @@ package com.histmersion
 package util.log
 
 import domain.kernel.entity.IdSource
+import util.log.Log.Event
 
 final class Tracing(ids: IdSource):
   private val current = ThreadLocal.withInitial[Option[Tracing.Span]](() => None)

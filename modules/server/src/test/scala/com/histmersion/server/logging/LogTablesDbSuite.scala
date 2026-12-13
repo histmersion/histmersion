@@ -7,8 +7,9 @@ import kernel.boundary.db.NewtypeDb.given
 import util.database.{Instance, Sql, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.jobs.{Job, JobService, PostgresJobRepository}
-import util.log.{Event, JournalFiles, LogService, PostgresEventRepository, Query, Trace, TracedTransactor, Tracing}
-import util.log.stored.{EventRow, LogTables}
+import util.log.{JournalFiles, LogService, PostgresLogRepository, Query, Trace, TracedTransactor, Tracing}
+import util.log.Log.Event
+import util.log.stored.{LogTables, StoredEvent}
 import util.storage.{Files, Location}
 
 import com.augustnagro.magnum.sql
@@ -32,7 +33,7 @@ final class LogTablesDbSuite extends FunSuite:
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val made = ids(1L)
         val journal = JournalFiles(Files.inMemory(Location.Logs))
-        val log = LogService(database.transactor, PostgresEventRepository(), journal, clock, made)
+        val log = LogService(database.transactor, PostgresLogRepository(), journal, clock, made)
         val trace = Trace.minted(made, label = Some(Trace.Label("session-7")))
         val events = Vector(
           Event(
@@ -79,9 +80,9 @@ final class LogTablesDbSuite extends FunSuite:
               events = LogTables.Events(
                 read = 2L,
                 unreadable = Map(
-                  LogTables.Unread("Mystery", EventRow.Column.Document) -> 1L,
-                  LogTables.Unread("ToolCalled", EventRow.Column.Identity) -> 1L,
-                  LogTables.Unread("ToolCalled", EventRow.Column.Problem) -> 1L
+                  LogTables.Unread("Mystery", StoredEvent.Row.Column.Document) -> 1L,
+                  LogTables.Unread("ToolCalled", StoredEvent.Row.Column.Identity) -> 1L,
+                  LogTables.Unread("ToolCalled", StoredEvent.Row.Column.Problem) -> 1L
                 )
               ),
               writes = LogTables.Rows(read = 1L, unreadable = 0L),

@@ -1,6 +1,8 @@
 package com.histmersion
 package util.log
 
+import util.log.Log.Event
+
 import munit.FunSuite
 
 import java.time.Instant

@@ -2,7 +2,8 @@ package com.histmersion
 package util.log
 
 import domain.kernel.problem.Problems
-import util.log.Event.Page
+import util.log.Log.Event
+import util.log.Log.Event.Page
 import util.log.stored.StoredEvent
 import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files, Key}

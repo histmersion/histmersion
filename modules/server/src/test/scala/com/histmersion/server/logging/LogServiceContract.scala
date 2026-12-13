@@ -2,8 +2,9 @@ package com.histmersion
 package server.logging
 
 import domain.kernel.entity.{Id, IdSource}
-import util.log.{Event, JournalFiles, LogProblem, LogService, Query, Retention, Trace}
-import util.log.Event.Page
+import util.log.{JournalFiles, LogProblem, LogService, Query, Retention, Trace}
+import util.log.Log.Event
+import util.log.Log.Event.Page
 import util.storage.{Files, Location}
 
 import munit.FunSuite

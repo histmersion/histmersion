@@ -2,6 +2,7 @@ package com.histmersion
 package util.log
 
 import domain.kernel.entity.{Id, IdSource}
+import util.log.Log.Event
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.SplittableRandom

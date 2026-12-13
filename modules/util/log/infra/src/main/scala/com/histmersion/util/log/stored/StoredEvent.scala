@@ -3,8 +3,10 @@ package util.log.stored
 
 import domain.kernel.entity.Id
 import kernel.boundary.json.NewtypeJson.given
-import util.log.{Event, Trace}
+import util.log.Trace
+import util.log.Log.Event
 
+import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.Json
@@ -34,6 +36,52 @@ final case class StoredEvent(
     )
 
 object StoredEvent:
+  final case class Row(
+      id: Id[Event],
+      at: Event.At,
+      trace: Id[Trace],
+      label: Option[Trace.Label],
+      kind: String,
+      problem: Boolean,
+      subjects: Vector[Event.Ref],
+      event: String
+  ):
+    def unreadable: Vector[Row.Column] =
+      StoredEvent.read(event) match
+        case None        => Vector(Row.Column.Document)
+        case Some(found) =>
+          Vector(
+            Option.when(found.id != id || found.at != at || found.trace != Trace(id = trace, label = label))(
+              Row.Column.Identity
+            ),
+            Option.when(!StoredKind.read(kind).map(_.kind).contains(found.kind))(Row.Column.Kind),
+            Option.when(problem != (found.keeping == Event.Keeping.Problem))(Row.Column.Problem),
+            Option.when(subjects != found.subjects.map(_.ref))(Row.Column.Subjects)
+          ).flatten
+
+  object Row:
+    enum Column derives CanEqual:
+      case Document, Identity, Kind, Problem, Subjects
+
+    type Tuple = (
+        (Id[Event], Event.At, Id[Trace], Option[Trace.Label]),
+        (String, Boolean, Vector[Event.Ref], String)
+    )
+
+    def fromTuple(tuple: Tuple): Row =
+      Row(
+        id = tuple._1._1,
+        at = tuple._1._2,
+        trace = tuple._1._3,
+        label = tuple._1._4,
+        kind = tuple._2._1,
+        problem = tuple._2._2,
+        subjects = tuple._2._3,
+        event = tuple._2._4
+      )
+
+    def selected: Frag = sql"SELECT id, at, trace, label, kind, problem, subjects, event::text FROM log_events"
+
   final case class Keyed(key: Event.Key) derives KindlingsJsonValueCodec
   final case class Raised(key: Event.ProblemId) derives KindlingsJsonValueCodec
   final case class Requested(key: Id[Trace]) derives KindlingsJsonValueCodec

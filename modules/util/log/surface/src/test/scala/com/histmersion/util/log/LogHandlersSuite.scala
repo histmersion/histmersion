@@ -7,7 +7,8 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
-import util.log.Event.Page
+import util.log.Log.Event
+import util.log.Log.Event.Page
 
 import munit.FunSuite
 

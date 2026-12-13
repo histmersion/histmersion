@@ -1,7 +1,7 @@
 package com.histmersion
 package util.log.stored
 
-import util.log.Event
+import util.log.Log.Event
 
 enum StoredLoss(val loss: Event.Loss):
   case QueueFull extends StoredLoss(Event.Loss.QueueFull)

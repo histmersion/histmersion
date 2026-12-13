@@ -7,7 +7,8 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
-import util.log.{Event, LogService, PostgresEventRepository}
+import util.log.{LogService, PostgresLogRepository}
+import util.log.Log.Event
 import util.log.stored.StoredChange
 
 import com.augustnagro.magnum.sql
@@ -27,7 +28,7 @@ final class PostgresLogServiceSuite extends LogServiceContract:
         )
         assert(cleared.isRight, "the migrations' own staged writes are cleared")
         use(
-          LogService(transactor, PostgresEventRepository(), journal, clock, ids),
+          LogService(transactor, PostgresLogRepository(), journal, clock, ids),
           PostgresLogServiceSuite.Triggers(transactor)
         )
       }

@@ -7,19 +7,20 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
+import util.log.Log.Event
 import util.log.stored.{CountRow, StagedRow, StoredEvent, StoredKind}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresEventRepository extends Event.Repository:
+final class PostgresLogRepository extends Event.Repository:
   def page(query: Query)(using ReadTx): Either[Problems, Vector[Event]] =
     val limit = query.limit.andOne
-    sql"SELECT event::text FROM log_events WHERE TRUE ${PostgresEventRepository.conditions(query)} ORDER BY at DESC, id DESC LIMIT $limit"
+    sql"SELECT event::text FROM log_events WHERE TRUE ${PostgresLogRepository.conditions(query)} ORDER BY at DESC, id DESC LIMIT $limit"
       .query[String]
       .rows match
       case Left(problems)   => Left(problems)
-      case Right(documents) => PostgresEventRepository.decoded(documents)
+      case Right(documents) => PostgresLogRepository.decoded(documents)
 
   def first(subject: Event.Subject)(using ReadTx): Either[Problems, Option[Event]] =
     val refs = Vector(subject.ref)
@@ -27,10 +28,10 @@ final class PostgresEventRepository extends Event.Repository:
       .query[String]
       .rows match
       case Left(problems)   => Left(problems)
-      case Right(documents) => PostgresEventRepository.decoded(documents).map(_.headOption)
+      case Right(documents) => PostgresLogRepository.decoded(documents).map(_.headOption)
 
   def insert(events: Vector[Event])(using WriteTx): Either[Problems, Event.Count] =
-    Right(Event.Count.sum(events.map(PostgresEventRepository.inserted)))
+    Right(Event.Count.sum(events.map(PostgresLogRepository.inserted)))
 
   def staged(limit: Query.Limit)(using WriteTx): Either[Problems, Vector[Event]] =
     sql"""DELETE FROM log_writes
@@ -43,7 +44,7 @@ final class PostgresEventRepository extends Event.Repository:
         val ordered = found.map(StagedRow.fromTuple).sortBy(_.seq)
         val events = ordered.flatMap(_.event)
         if events.size == ordered.size then Right(events)
-        else PostgresEventRepository.unreadable(PostgresEventRepository.writes)
+        else PostgresLogRepository.unreadable(PostgresLogRepository.writes)
 
   def counted(using WriteTx): Either[Problems, Vector[Event.Tally]] =
     sql"DELETE FROM log_counts WHERE minute < date_trunc('minute', now()) RETURNING ${CountRow.selected}"
@@ -53,7 +54,7 @@ final class PostgresEventRepository extends Event.Repository:
       case Right(found)   =>
         val tallies = found.map(CountRow.fromTuple).flatMap(_.tally).sorted(using Event.Tally.ordering)
         if tallies.size == found.size then Right(tallies)
-        else PostgresEventRepository.unreadable(PostgresEventRepository.counts)
+        else PostgresLogRepository.unreadable(PostgresLogRepository.counts)
 
   def expire(ordinary: Event.At, problems: Event.At)(using WriteTx): Either[Problems, Event.Count] =
     val deleted =
@@ -83,7 +84,7 @@ final class PostgresEventRepository extends Event.Repository:
             sql"DELETE FROM log_events WHERE id IN (SELECT id FROM log_events ORDER BY at, id LIMIT $excess)".update.written
           Right(Event.Count.of(deleted.toLong))
 
-object PostgresEventRepository:
+object PostgresLogRepository:
   private def inserted(event: Event)(using WriteTx): Event.Count =
     val problem = event.keeping match
       case Event.Keeping.Problem  => sql"TRUE"

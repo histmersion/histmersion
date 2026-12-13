@@ -1,6 +1,7 @@
 package com.histmersion
 package util.log
 
+import util.log.Log.Event
 import util.storage.Root
 
 import munit.FunSuite

@@ -3,7 +3,8 @@ package util.log
 
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
-import util.log.Event.Page
+import util.log.Log.Event
+import util.log.Log.Event.Page
 import util.storage.{Files, Location, Root}
 
 import munit.FunSuite

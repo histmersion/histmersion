@@ -2,6 +2,7 @@ package com.histmersion
 package util.log
 
 import kernel.Newtype
+import util.log.Log.Event
 import util.storage.Root
 
 import io.github.iltotore.iron.constraint.any.Pure

@@ -44,12 +44,13 @@ import domain.catalogue.gazetteer.{
 import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, PostgresPeriodRepository}
 import domain.catalogue.places.{
   PlacesControllers,
+  PlaceScopeService,
   PlaceService,
   PostgresPlaceRepository,
+  PostgresPlaceScopeRepository,
   PostgresPlaceSourceReferrer,
   Referrers
 }
-import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
@@ -122,15 +123,7 @@ import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
 import util.jobs.{JobService, PostgresJobRepository}
-import util.log.{
-  JournalFiles,
-  LogInbox,
-  LogService,
-  LogWriter,
-  PostgresEventRepository as PostgresLogEventRepository,
-  TracedTransactor,
-  Tracing
-}
+import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, TracedTransactor, Tracing}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled
@@ -287,7 +280,7 @@ import scala.jdk.CollectionConverters.*
       opened.holding {
         val logIds = Ids(clock, SecureRandom())
         val journal = JournalFiles(logFiles)
-        val logService = LogService(opened.transactor, PostgresLogEventRepository(), journal, clock, logIds)
+        val logService = LogService(opened.transactor, PostgresLogRepository(), journal, clock, logIds)
         val inbox = LogInbox(recording, clock, logIds)
         val logWriter = LogWriter(inbox, logService, journal, recording, clock)
         val tracing = Tracing(logIds)

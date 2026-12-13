@@ -2,6 +2,7 @@ package com.histmersion
 package util.log
 
 import domain.kernel.problem.{Outcome, Problem}
+import util.log.Log.Event
 
 enum LogProblem extends Problem derives CanEqual:
   case UnreadableTrace(text: Query.TraceText)

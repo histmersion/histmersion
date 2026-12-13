@@ -2,7 +2,8 @@ package com.histmersion
 package util.log.stored
 
 import domain.kernel.entity.Id
-import util.log.{Event, Trace}
+import util.log.Trace
+import util.log.Log.Event
 
 import munit.FunSuite
 
@@ -19,8 +20,8 @@ final class LogTablesSuite extends FunSuite:
     what = Event.What.ProblemRaised(id = Some(Event.ProblemId("p1")), problem = Event.ProblemCase("x.Y"))
   )
 
-  private def row(kind: String, problem: Boolean, subjects: Vector[Event.Ref], document: String): EventRow =
-    EventRow(
+  private def row(kind: String, problem: Boolean, subjects: Vector[Event.Ref], document: String): StoredEvent.Row =
+    StoredEvent.Row(
       id = event.id,
       at = event.at,
       trace = event.trace.id,
@@ -45,10 +46,10 @@ final class LogTablesSuite extends FunSuite:
       LogTables.Events(
         read = 1L,
         unreadable = Map(
-          LogTables.Unread("Written", EventRow.Column.Kind) -> 1L,
-          LogTables.Unread("ProblemRaised", EventRow.Column.Problem) -> 1L,
-          LogTables.Unread("ProblemRaised", EventRow.Column.Subjects) -> 1L,
-          LogTables.Unread("ProblemRaised", EventRow.Column.Document) -> 1L
+          LogTables.Unread("Written", StoredEvent.Row.Column.Kind) -> 1L,
+          LogTables.Unread("ProblemRaised", StoredEvent.Row.Column.Problem) -> 1L,
+          LogTables.Unread("ProblemRaised", StoredEvent.Row.Column.Subjects) -> 1L,
+          LogTables.Unread("ProblemRaised", StoredEvent.Row.Column.Document) -> 1L
         )
       )
     )

@@ -2,6 +2,7 @@ package com.histmersion
 package util.log
 
 import domain.kernel.database.ReadTx
+import util.log.Log.Event
 import util.runtime.{Scope, Serial}
 
 import java.time.Clock

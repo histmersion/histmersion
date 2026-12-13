@@ -1,7 +1,7 @@
 package com.histmersion
 package util.log.stored
 
-import util.log.Event
+import util.log.Log.Event
 
 enum StoredKind(val kind: Event.Kind):
   case RequestAnswered extends StoredKind(Event.Kind.RequestAnswered)

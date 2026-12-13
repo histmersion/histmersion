@@ -1,7 +1,8 @@
 package com.histmersion
 package util.log
 
-import util.log.Event.Page
+import util.log.Log.Event
+import util.log.Log.Event.Page
 import util.storage.{Content, Files, Key, Location}
 
 import munit.FunSuite

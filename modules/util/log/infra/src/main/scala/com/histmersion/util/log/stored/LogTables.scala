@@ -15,9 +15,9 @@ import scala.annotation.tailrec
 final class LogTables:
   def check(fetch: Sql.FetchSize)(using ReadTx): Either[Problems, LogTables.Report] =
     for
-      events <- sql"${EventRow.selected} ORDER BY at, id"
-        .query[EventRow.Tuple]
-        .streamed(fetch)(rows => LogTables.events(rows.map(EventRow.fromTuple)))
+      events <- sql"${StoredEvent.Row.selected} ORDER BY at, id"
+        .query[StoredEvent.Row.Tuple]
+        .streamed(fetch)(rows => LogTables.events(rows.map(StoredEvent.Row.fromTuple)))
       writes <- sql"SELECT ${StagedRow.selected} FROM log_writes ORDER BY seq"
         .query[StagedRow.Tuple]
         .streamed(fetch)(rows => LogTables.counted(rows.map(row => StagedRow.fromTuple(row).event.isDefined)))
@@ -27,7 +27,7 @@ final class LogTables:
     yield LogTables.Report(events = events, writes = writes, counts = counts)
 
 object LogTables:
-  final case class Unread(kind: String, column: EventRow.Column)
+  final case class Unread(kind: String, column: StoredEvent.Row.Column)
 
   final case class Events(read: Long, unreadable: Map[Unread, Long])
 
@@ -35,7 +35,7 @@ object LogTables:
 
   final case class Report(events: Events, writes: Rows, counts: Rows)
 
-  def events(rows: Iterator[EventRow]^): Events =
+  def events(rows: Iterator[StoredEvent.Row]^): Events =
     @tailrec def loop(read: Long, unreadable: Map[Unread, Long]): Events =
       if !rows.hasNext then Events(read = read, unreadable = unreadable)
       else

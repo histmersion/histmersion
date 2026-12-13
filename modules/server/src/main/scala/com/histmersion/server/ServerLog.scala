@@ -6,7 +6,8 @@ import domain.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.registry.Answers
-import util.log.{Event, LogInbox, LogService, LogWriter, Recording, Trace, Tracing}
+import util.log.{LogInbox, LogService, LogWriter, Recording, Trace, Tracing}
+import util.log.Log.Event
 
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.model.{Header, StatusCode}
