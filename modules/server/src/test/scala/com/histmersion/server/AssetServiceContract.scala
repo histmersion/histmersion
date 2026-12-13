@@ -55,6 +55,24 @@ abstract class AssetServiceContract extends FunSuite:
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
 
+  test("upload admission distinguishes an invalid source from an unknown source without changing state"):
+    admitted() { world =>
+      val invalid = Asset.Source("not a citekey")
+      val absent = Asset.Source("missing2026_source")
+      val before = loaded(world.sources.get(key))
+      assertEquals(world.assets.admitted(source), Right(source))
+      assertEquals(
+        world.assets.admitted(invalid).left.map(_.toVector),
+        Left(Vector(Asset.Problem.InvalidSource(invalid)))
+      )
+      assertEquals(
+        world.assets.admitted(absent).left.map(_.toVector),
+        Left(Vector(Asset.Problem.MissingSource(absent)))
+      )
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(figures(world), Vector.empty)
+    }
+
   test("additive figures deduplicate names and hashes, preserve existing bytes and touch the source"):
     admitted() { world =>
       val before = loaded(world.sources.get(key))

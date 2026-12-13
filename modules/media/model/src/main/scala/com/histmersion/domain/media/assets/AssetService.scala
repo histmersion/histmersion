@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 
 trait AssetService:
+  def admitted(source: Asset.Source): Either[Problems, Asset.Source]
   def figures(source: Asset.Source): Either[Problems, Vector[Asset]]
   def detail(source: Asset.Source, name: Name): Either[Problems, Asset]
   def show(uid: Id[Asset]): Either[Problems, Asset]
@@ -62,6 +63,7 @@ object AssetService:
     def media(state: S): MediaState
     def updated(state: S, media: MediaState): S
     def current(state: S, source: Asset.Source): Either[Problems, Asset.Source]
+    def admitted(state: S, source: Asset.Source): Either[Problems, Asset.Source] = current(state, source)
     def touched(state: S, source: Asset.Source, at: Asset.Time): Either[Problems, S]
 
   def apply(transactor: Transactor, repository: Asset.Repository, sources: SourceFacts, site: Site): AssetService =
@@ -108,6 +110,8 @@ object AssetService:
       sources: SourceFacts,
       site: Site
   ) extends AssetService:
+    def admitted(source: Asset.Source): Either[Problems, Asset.Source] = transactor.read(sources.admitted(source))
+
     def figures(source: Asset.Source): Either[Problems, Vector[Asset]] =
       transactor.read(sources.current(source).flatMap(repository.figures))
 
@@ -202,6 +206,8 @@ object AssetService:
       }
 
   final class InMemory[S](state: AtomicReference[S], memory: Memory[S], site: Site) extends AssetService:
+    def admitted(source: Asset.Source): Either[Problems, Asset.Source] = memory.admitted(state.get(), source)
+
     private def mine(current: MediaState, source: Asset.Source): Vector[Asset] =
       ordered(current.assets.values.filter(_.origin.belongsTo(source)).toVector)
 

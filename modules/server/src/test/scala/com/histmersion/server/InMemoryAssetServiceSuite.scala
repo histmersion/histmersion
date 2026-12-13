@@ -30,6 +30,8 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
       def updated(state: LibraryState, media: MediaState): LibraryState = library.updated(state, media)
       def current(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
         library.current(state, source)
+      override def admitted(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
+        library.admitted(state, source)
       def touched(state: LibraryState, source: Asset.Source, at: Asset.Time): Either[Problems, LibraryState] =
         if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
         else library.touched(state, source, at)

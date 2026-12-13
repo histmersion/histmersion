@@ -13,8 +13,21 @@ import com.augustnagro.magnum.sql
 
 final class PostgresSourceFacts(repository: Source.Repository) extends SourceFacts:
   def current(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] =
+    Citekey.lift
+      .parsed(source)
+      .left
+      .map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+      .flatMap(key => located(source, key))
+
+  override def admitted(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] =
+    Citekey.lift
+      .parsed(source)
+      .left
+      .map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
+      .flatMap(key => located(source, key))
+
+  private def located(source: Asset.Source, key: Citekey)(using ReadTx): Either[Problems, Asset.Source] =
     for
-      key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
       alias <- repository.renamed(key)
       found <- repository.find(alias.getOrElse(key))
       stored <- found.toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))

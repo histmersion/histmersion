@@ -196,13 +196,14 @@ object Asset:
     case Missing(uid: Id[Asset])
     case MissingFigure(source: Source, name: Name)
     case MissingSource(source: Source)
+    case InvalidSource(source: Source)
     case MissingTarget(target: PictureTarget)
     case MissingThumbnail(uid: Id[Asset])
     case EmptyGeometry(uid: Id[Asset])
     case Conflict(uid: Id[Asset])
 
     def outcome: Outcome = this match
-      case InvertedPeriod                                                                               => Outcome.Usage
+      case InvertedPeriod | InvalidSource(_)                                                            => Outcome.Usage
       case Missing(_) | MissingFigure(_, _) | MissingSource(_) | MissingTarget(_) | MissingThumbnail(_) =>
         Outcome.NotFound
       case Conflict(_)      => Outcome.Conflict

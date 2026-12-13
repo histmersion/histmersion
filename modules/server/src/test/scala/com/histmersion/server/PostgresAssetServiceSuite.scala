@@ -50,6 +50,8 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
         )
         val facts = new SourceFacts:
           def current(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] = library.current(source)
+          override def admitted(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] =
+            library.admitted(source)
           def locked(source: Asset.Source)(using WriteTx): Either[Problems, Asset.Source] = library.locked(source)
           def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
             library.touch(source, at).flatMap { _ =>

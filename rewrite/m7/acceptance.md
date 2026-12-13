@@ -850,3 +850,11 @@ a duplicate `Wording` name; the committed rename tool changed the new object to 
 passed root compilation, media-surface, architecture and all 82 server suites. Across the completed checks,
 1,573 cases in 210 suite executions passed with no ignored tests. Logs are `target/m7-media-surfaces-acceptance.log`
 and `target/m7-media-surfaces-acceptance-final.log`. Later Markdown usability laws are checked separately below.
+
+## 24. Upload admission stays with the source owner
+
+`AssetService.admitted` asks the library-owned source port to parse and resolve an upload's source before any
+payload is decoded. The in-memory and PostgreSQL owners share the distinction between an invalid citekey
+(usage error), an unknown valid citekey (not found) and a canonical existing key. Read behavior is retained.
+The shared contract now has twenty-four cases on each of the four C/ICU twins; admission leaves the source
+and figure state unchanged. These cases and the existing ordering, rollback and stored-row laws passed in §23.

@@ -234,11 +234,25 @@ object Source:
     def updated(state: LibraryState, media: MediaState): LibraryState = state.modify(_.media).setTo(media)
 
     def current(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
-      for
-        key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
-        current = state.renamed.getOrElse(key, key)
-        _ <- state.sources.get(current).toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
-      yield Asset.Source.lift.carried(current)
+      Citekey.lift
+        .parsed(source)
+        .left
+        .map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+        .flatMap(key => located(state, source, key))
+
+    override def admitted(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
+      Citekey.lift
+        .parsed(source)
+        .left
+        .map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
+        .flatMap(key => located(state, source, key))
+
+    private def located(state: LibraryState, source: Asset.Source, key: Citekey): Either[Problems, Asset.Source] =
+      val current = state.renamed.getOrElse(key, key)
+      state.sources
+        .get(current)
+        .toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
+        .map(stored => Asset.Source.lift.carried(stored.citekey))
 
     def touched(state: LibraryState, source: Asset.Source, at: Asset.Time): Either[Problems, LibraryState] =
       for
