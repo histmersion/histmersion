@@ -790,3 +790,13 @@ restore SQL NULL while an omitted patch preserves an existing stated-open range.
 creation provenance and source-touch behavior are retained. The shared contract now has twenty-three cases
 on each twin under both C and ICU, including full metadata reads and explicit clearing. The complete validation
 in §17 passed these cases and the new stored-metadata laws. Wire/surface registration is still unfinished.
+
+## 19. Media wire records and immutable binary transfer
+
+Media wire records now describe source details, upload inputs, revisioned patches, picture pages, facets,
+targets and geo results. Write inputs use the shared strict policy, including omission versus explicit null.
+Kind and target words derive JSON and schema from the same enum definitions. Binary transfer copies the
+remaining bytes of a received buffer into an immutable value and copies again when producing an outgoing
+buffer. Laws cover defensive copying, empty buffers, strict input rejection and patch round trips on JVM
+and Scala.js. The complete validation in §17 includes these laws and architecture checks. These records
+are not yet registered endpoints; surface and oracle acceptance remain outstanding.
