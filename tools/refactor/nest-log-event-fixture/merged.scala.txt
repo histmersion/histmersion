@@ -1,0 +1,14 @@
+package com.histmersion
+package util.log
+
+import domain.kernel.entity.Id
+import java.time.{Clock, Instant}
+import util.log.LogService.Event
+
+trait LogService:
+  def events: Vector[Event]
+
+object LogService:
+  final case class Event(id: Id[Event])
+
+  def empty: Vector[Event] = Vector.empty

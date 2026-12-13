@@ -1,0 +1,8 @@
+package com.histmersion
+package server
+
+import util.log.Log.Event
+import util.log.Log.Event.Page
+import util.log.LogService
+
+val text = "util.log.Log.Event"

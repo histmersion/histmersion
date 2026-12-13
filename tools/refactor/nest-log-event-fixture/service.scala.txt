@@ -1,0 +1,11 @@
+package com.histmersion
+package util.log
+
+import util.log.Log.Event
+import java.time.Clock
+
+trait LogService:
+  def events: Vector[Event]
+
+object LogService:
+  def empty: Vector[Event] = Vector.empty
