@@ -50,7 +50,6 @@ import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
-import domain.catalogue.data.CatalogueData
 import domain.catalogue.events.{
   Event,
   EventJobs,
@@ -175,6 +174,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
 import operations.registry.{Mcp, Registry, Tool}
 import plugin.api.UpstreamBudget
+import server.data.Contributions
 import server.views.{
   ArticleFilters,
   ArticleFormatWording,
@@ -837,8 +837,7 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
-  def dataRegistry: DataRegistry = DataRegistry
-    .from(Vector(CatalogueData.contribution))
+  def dataRegistry: DataRegistry = Contributions.registry
     .fold(conflict => throw IllegalStateException(conflict.toString), identity)
 
   private[server] type BodyLimit = BodyLimit.T

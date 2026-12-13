@@ -1,0 +1,163 @@
+package com.histmersion
+package domain.library.data
+
+import util.data.backup.BackupShare
+import util.data.checks.Rule
+import util.data.diagnostics.Figure
+import util.data.exchange.Entry
+import util.data.exchange.Kind
+import util.data.exchange.MergeRule
+import util.data.maintenance.Task
+import util.data.mirror.Export
+import util.data.registry.{Contribution, OwnedTable}
+import util.database.Schema
+import util.storage.Location
+
+object LibraryProtocol:
+  def contribution: Contribution = Contribution(
+    owner = Contribution.Owner("library"),
+    stores = Vector(
+      Contribution.Store(
+        Location.IngestOriginals,
+        Contribution.Store.Name("originals"),
+        Contribution.Store.Label("stored originals (uploads)"),
+        Contribution.Store.Group("corpus"),
+        None,
+        Vector.empty,
+        Vector.empty
+      ),
+      Contribution.Store(
+        Location.Spool,
+        Contribution.Store.Name("acquire-spool"),
+        Contribution.Store.Label("acquisition scratch"),
+        Contribution.Store.Group("corpus"),
+        None,
+        Vector.empty,
+        Vector.empty
+      ),
+      Contribution.Store(
+        Location.CorpusFolder,
+        Contribution.Store.Name("corpus"),
+        Contribution.Store.Label("corpus folder (seed)"),
+        Contribution.Store.Group("corpus"),
+        None,
+        Vector.empty,
+        Vector.empty
+      )
+    ),
+    tables = Vector(
+      OwnedTable(Schema.Table("sources")),
+      OwnedTable(Schema.Table("source_aliases")),
+      OwnedTable(Schema.Table("source_candidates")),
+      OwnedTable(Schema.Table("source_chunks")),
+      OwnedTable(Schema.Table("source_identifiers")),
+      OwnedTable(Schema.Table("findings")),
+      OwnedTable(Schema.Table("finding_places")),
+      OwnedTable(Schema.Table("edges")),
+      OwnedTable(Schema.Table("unresolved_edges")),
+      OwnedTable(Schema.Table("assessments")),
+      OwnedTable(Schema.Table("retraction_watch")),
+      OwnedTable(Schema.Table("candidate_watches")),
+      OwnedTable(Schema.Table("acquire_attempts")),
+      OwnedTable(Schema.Table("upstream_quota"))
+    ),
+    backup = BackupShare(
+      Vector.empty,
+      Vector(BackupShare.Guarded(Schema.Table("sources"), Figure.Noun("source"))),
+      Vector.empty
+    ),
+    carried = Vector(
+      Entry(
+        Entry.Name("entities/sources.ndjson"),
+        Some(Kind.Source),
+        Some(Schema.Table("sources")),
+        Vector(
+          Entry.Step(Entry.Stage.Rows, Entry.Rank(10)),
+          Entry.Step(Entry.Stage.AfterBlobs, Entry.Rank(100)),
+          Entry.Step(Entry.Stage.Derived, Entry.Rank(200))
+        ),
+        Vector(Entry.Blob.Body, Entry.Blob.Original)
+      ),
+      Entry(
+        Entry.Name("entities/findings.ndjson"),
+        Some(Kind.Finding),
+        Some(Schema.Table("findings")),
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(23))),
+        Vector.empty
+      ),
+      Entry(
+        Entry.Name("entities/edges.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(20))),
+        Vector.empty
+      ),
+      Entry(
+        Entry.Name("entities/unresolved-edges.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(21))),
+        Vector.empty
+      ),
+      Entry(
+        Entry.Name("entities/assessments.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(24))),
+        Vector.empty
+      ),
+      Entry(
+        Entry.Name("entities/aliases.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(22))),
+        Vector.empty
+      )
+    ),
+    mergeRules = Vector(
+      MergeRule(
+        Kind.Source,
+        Some(MergeRule.Label(Schema.Table("sources"), Schema.Column("citekey"))),
+        MergeRule.Referable.Yes,
+        MergeRule.Planning.Active
+      ),
+      MergeRule(
+        Kind.Finding,
+        Some(MergeRule.Label(Schema.Table("findings"), Schema.Column("id"))),
+        MergeRule.Referable.No,
+        MergeRule.Planning.Active
+      )
+    ),
+    mirror = Vector(Export(Export.Name("sources"), Export.Placement.InDirectory(Export.Directory("sources")))),
+    tasks = Vector(Task(Task.Name("reindex"))),
+    checks = Vector(
+      Rule(Rule.Name("dangling-edges"), None, Rule.Order(0)),
+      Rule(
+        Rule.Name("unresolved-short-citekeys"),
+        Some(Rule.Fix(Rule.Rank(10), Rule.Selection.EveryFix)),
+        Rule.Order(1)
+      ),
+      Rule(Rule.Name("no-findings"), None, Rule.Order(2)),
+      Rule(Rule.Name("no-period"), None, Rule.Order(3)),
+      Rule(Rule.Name("no-regions"), None, Rule.Order(4)),
+      Rule(Rule.Name("empty-summary"), None, Rule.Order(5)),
+      Rule(Rule.Name("unassessed-status"), None, Rule.Order(6)),
+      Rule(Rule.Name("duplicate-doi"), None, Rule.Order(7)),
+      Rule(Rule.Name("duplicate-sha256"), None, Rule.Order(8)),
+      Rule(Rule.Name("orphan-sources"), None, Rule.Order(9)),
+      Rule(Rule.Name("stale-chunks"), Some(Rule.Fix(Rule.Rank(20), Rule.Selection.EveryFix)), Rule.Order(10)),
+      Rule(Rule.Name("undated-findings"), None, Rule.Order(11)),
+      Rule(Rule.Name("unlocated-findings"), None, Rule.Order(12)),
+      Rule(Rule.Name("legacy-figure-links"), None, Rule.Order(13)),
+      Rule(Rule.Name("non-canonical-tag"), None, Rule.Order(15)),
+      Rule(Rule.Name("missing-year"), None, Rule.Order(16)),
+      Rule(Rule.Name("year-citekey-mismatch"), None, Rule.Order(17)),
+      Rule(Rule.Name("author-pipe"), None, Rule.Order(18)),
+      Rule(Rule.Name("superseded-without-edge"), None, Rule.Order(23)),
+      Rule(Rule.Name("note-markdown"), None, Rule.Order(25)),
+      Rule(Rule.Name("finding-geocode"), Some(Rule.Fix(Rule.Rank(30), Rule.Selection.WhenNamed)), Rule.Order(26)),
+      Rule(Rule.Name("finding-unplaced"), Some(Rule.Fix(Rule.Rank(40), Rule.Selection.WhenNamed)), Rule.Order(27)),
+      Rule(Rule.Name("finding-placeholder"), None, Rule.Order(31))
+    ),
+    figures = Vector(Figure.Noun("sources"), Figure.Noun("findings"))
+  )
