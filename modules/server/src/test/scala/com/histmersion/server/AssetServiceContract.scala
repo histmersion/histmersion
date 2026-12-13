@@ -1,8 +1,10 @@
 package com.histmersion
 package server
 
+import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.rights.{Attribution, Licence}
@@ -15,6 +17,7 @@ import domain.media.assets.{
   Bytes,
   DisplayedPicture,
   DisplayService,
+  MediaItem,
   MediaRole,
   Mime,
   Name,
@@ -22,9 +25,11 @@ import domain.media.assets.{
   PictureService,
   PictureTarget,
   ProviderAsset,
+  ReadService,
   Rights,
   TargetFacts
 }
+import kernel.Like
 import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
@@ -36,6 +41,7 @@ abstract class AssetServiceContract extends FunSuite:
   import AssetServiceContract.*
 
   protected def withWorld[A](refusing: Boolean)(use: World => A): A
+  protected def folding: Like.Folding
 
   private def admitted[A](refusing: Boolean = false)(work: World => Granted.MediaWrite ?=> A): A =
     withWorld(refusing) { world =>
@@ -111,7 +117,7 @@ abstract class AssetServiceContract extends FunSuite:
         kind = Some(Asset.Kind.Map),
         caption = Some(Asset.Caption("Refused description")),
         statement = Some(Licence.Statement("CC-BY-4.0")),
-        geometry = Some(Asset.Geometry("POINT(1 2)")),
+        geometry = Some(geometry(lat = Place.Lat(2.0), lon = Place.Lon(1.0))),
         start = None,
         end = Some(Year(-1700L))
       )
@@ -375,6 +381,231 @@ abstract class AssetServiceContract extends FunSuite:
       assert(Set(a.uid, b.uid).contains(selected.head.asset))
     }
 
+  test("media reads retain totals past the final page and use a unique order for tied provider rows"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("source.png"), 17)), creator))
+      val sourceFigure = figures(world).head
+      val owned = Vector(Asset.Key("a"), Asset.Key("b"), Asset.Key("c")).map { key =>
+        loaded(
+          world.pictures.save(provider(Asset.Provider("commons"), key, 1), PictureTarget.Source(source), None, creator)
+        ).asset
+      }
+      val expected = owned.sortWith((left, right) => left.uid.precedes(right.uid)).map(_.uid) :+ sourceFigure.uid
+      val first = loaded(world.reads.list(MediaItem.Query.all, Paging.first(Paging.Size(2))))
+      val second = loaded(world.reads.list(MediaItem.Query.all, Paging(Paging.Size(2), Paging.Offset(2))))
+      val after = loaded(world.reads.list(MediaItem.Query.all, Paging(Paging.Size(2), Paging.Offset(90))))
+      assertEquals(first.items.map(_.uid) ++ second.items.map(_.uid), expected)
+      assertEquals(Vector(first.total, second.total, after.total), Vector.fill(3)(Paging.Total(4)))
+      assertEquals(after.items, Vector.empty)
+      val shown = loaded(world.reads.show(owned.head.uid))
+      assertEquals(shown.name, owned.head.figure.name)
+      assertEquals(shown.size, Bytes.Size(2L))
+      assertEquals(shown.origin, owned.head.origin)
+      assertEquals(shown.thumbnail, MediaItem.Thumbnail.Absent)
+      assertEquals(loaded(world.reads.show(sourceFigure.uid)).origin, sourceFigure.origin)
+      val _ = loaded(world.assets.replaceFigures(source, Vector.empty, creator))
+      assert(world.reads.show(sourceFigure.uid).isLeft)
+    }
+
+  test("media filters use provider, exact licence, displayed target and SQL text wildcard semantics"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("a%c.png"), 17)), creator))
+      val first = loaded(
+        world.pictures.save(provider(Asset.Provider("commons"), Asset.Key("item-a"), 1), place, None, creator)
+      ).asset
+      val second = loaded(
+        world.pictures.save(provider(Asset.Provider("museum"), Asset.Key("item-b"), 2), event, None, creator)
+      ).asset
+      val _ = loaded(
+        world.displays.display(
+          DisplayedPicture(first.uid, place, MediaRole.Image, None, None, DisplayedPicture.Rank(1), None),
+          creator
+        )
+      )
+      val _ = loaded(
+        world.displays.display(
+          DisplayedPicture(second.uid, event, MediaRole.Image, None, None, DisplayedPicture.Rank(1), None),
+          creator
+        )
+      )
+      val paging = Paging.first(Paging.Size(20))
+      def found(query: MediaItem.Query): Vector[MediaItem] = loaded(world.reads.list(query, paging)).items
+      assertEquals(found(MediaItem.Query.all.modify(_.provider).setTo(Some(MediaItem.Facet.Key("source")))).size, 1)
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.provider).setTo(Some(MediaItem.Facet.Key("commons")))).map(_.uid),
+        Vector(first.uid)
+      )
+      assertEquals(found(MediaItem.Query.all.modify(_.licence).setTo(Some(MediaItem.Facet.Key("none")))).size, 1)
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.licence).setTo(Some(MediaItem.Facet.Key("CC-BY-4.0")))).map(_.uid),
+        Vector(second.uid)
+      )
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.place).setTo(Some(PictureTarget.Id("zq_place")))).map(_.uid),
+        Vector(first.uid)
+      )
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.event).setTo(Some(PictureTarget.Id("zq_event")))).map(_.uid),
+        Vector(second.uid)
+      )
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text(" Synthetic CREDIT ")))).map(_.uid),
+        Vector(second.uid)
+      )
+      assertEquals(
+        found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text("item-a")))).map(_.uid),
+        Vector(first.uid)
+      )
+      assertEquals(found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text("a\\%c")))).size, 1)
+      assertEquals(found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text("%")))).size, 3)
+      assertEquals(found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text("  ")))).size, 3)
+      assertEquals(found(MediaItem.Query.all.modify(_.text).setTo(Some(MediaItem.Text("absent")))), Vector.empty)
+      assertEquals(loaded(world.reads.show(first.uid)).targets, loaded(world.displays.links(first.uid)))
+      val facets = loaded(world.reads.facets)
+      assertEquals(
+        facets.providers.map(_.key),
+        Vector(MediaItem.Facet.Key("commons"), MediaItem.Facet.Key("museum"), MediaItem.Facet.Key("source"))
+      )
+      assertEquals(
+        facets.licences.map(_.key),
+        Vector(MediaItem.Facet.Key("CC-BY-4.0"), MediaItem.Facet.Key("CC0-1.0"), MediaItem.Facet.Key("none"))
+      )
+      assert(facets.providers.forall(_.count == Paging.Total(1)))
+    }
+
+  test("geo reads keep point-on-surface metadata, null dates and exclusive window ends"):
+    admitted() { world =>
+      val dated = loaded(
+        world.pictures.save(provider(Asset.Provider("commons"), Asset.Key("dated"), 1), place, None, creator)
+      ).asset
+      val undated = loaded(
+        world.pictures.save(provider(Asset.Provider("commons"), Asset.Key("undated"), 1), event, None, creator)
+      ).asset
+      val noPoint = loaded(
+        world.pictures.save(
+          provider(Asset.Provider("museum"), Asset.Key("no-point"), 1),
+          PictureTarget.Source(source),
+          None,
+          creator
+        )
+      ).asset
+      val all = loaded(world.reads.geo(MediaItem.GeoQuery.all, Paging.Size(20)))
+      assertEquals(all.map(_.picture.uid), Vector(dated.uid, undated.uid))
+      assertEquals(all.head.point, Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.5)))
+      assertEquals(all.head.period, dated.period)
+      assert(!all.exists(_.picture.uid == noPoint.uid))
+      val in = MediaItem.GeoQuery.all.modify(_.from).setTo(Some(Year(-1600L))).modify(_.to).setTo(Some(Year(-1200L)))
+      assertEquals(loaded(world.reads.geo(in, Paging.Size(20))).map(_.picture.uid), Vector(dated.uid))
+      assertEquals(loaded(world.reads.geo(in.modify(_.to).setTo(Some(Year(-1600L))), Paging.Size(20))), Vector.empty)
+      assertEquals(
+        loaded(world.reads.geo(in.modify(_.from).setTo(Some(Year(-1199L))).modify(_.to).setTo(None), Paging.Size(20))),
+        Vector.empty
+      )
+      assertEquals(
+        loaded(world.reads.geo(MediaItem.GeoQuery.all.modify(_.to).setTo(Some(Year(-2000L))), Paging.Size(20))).size,
+        2
+      )
+      assert(world.reads.geo(in.modify(_.from).setTo(Some(Year(-1100L))), Paging.Size(20)).isLeft)
+      assertEquals(
+        loaded(world.reads.geo(MediaItem.GeoQuery.all.modify(_.kind).setTo(Some(Asset.Kind.Map)), Paging.Size(20))),
+        Vector.empty
+      )
+    }
+
+  test("read pages and facet ties use code-point order for punctuation, accents and supplementary text"):
+    admitted() { world =>
+      val names = Vector(Name("!.png"), Name("A.png"), Name("a.png"), Name("á.png"), Name("\ue000.png"), Name("𐎀.png"))
+      val _ = loaded(
+        world.assets.addFigures(source, names.zipWithIndex.map((name, index) => figure(name, index + 1)), creator)
+      )
+      val all = loaded(world.reads.list(MediaItem.Query.all, Paging.first(Paging.Size(20))))
+      assertEquals(all.items.map(_.name), names)
+      val first = loaded(world.reads.list(MediaItem.Query.all, Paging.first(Paging.Size(3))))
+      val second = loaded(world.reads.list(MediaItem.Query.all, Paging(Paging.Size(3), Paging.Offset(3))))
+      assertEquals(first.items ++ second.items, all.items)
+      val providers = Vector(
+        Asset.Provider("A"),
+        Asset.Provider("a"),
+        Asset.Provider("á"),
+        Asset.Provider("\ue000"),
+        Asset.Provider("𐎀")
+      )
+      providers.foreach(owner =>
+        val _ = loaded(
+          world.pictures.save(provider(owner, Asset.Key("unicode"), 1), PictureTarget.Source(source), None, creator)
+        )
+      )
+      assertEquals(
+        loaded(world.reads.facets).providers.map(_.key),
+        Vector(MediaItem.Facet.Key("source")) ++ providers.map(MediaItem.Facet.Key.lift.carried(_))
+      )
+    }
+
+  test("text filters retain the restored collation's lowercase, wildcard and escape behavior"):
+    admitted() { world =>
+      val names = Vector(Name("á.png"), Name("a𐎀c.png"), Name("İ.png"), Name("ı.png"), Name("ς.png"), Name("ß.png"))
+      val _ = loaded(
+        world.assets.addFigures(source, names.zipWithIndex.map((name, index) => figure(name, index + 1)), creator)
+      )
+      val cases = Vector(
+        MediaItem.Text("Á") -> (if folding == Like.Folding.Unicode then Vector(Name("á.png")) else Vector.empty),
+        MediaItem.Text("a_c") -> Vector(Name("a𐎀c.png")),
+        MediaItem.Text("i") -> (if folding == Like.Folding.Unicode then Vector(Name("İ.png")) else Vector.empty),
+        MediaItem.Text("İ") -> Vector(Name("İ.png")),
+        MediaItem.Text("σ") -> Vector.empty,
+        MediaItem.Text("ẞ") -> (if folding == Like.Folding.Unicode then Vector(Name("ß.png")) else Vector.empty)
+      )
+      cases.foreach { (query, expected) =>
+        assertEquals(
+          loaded(
+            world.reads.list(MediaItem.Query.all.modify(_.text).setTo(Some(query)), Paging.first(Paging.Size(20)))
+          ).items.map(_.name),
+          expected
+        )
+      }
+    }
+
+  test("licence filtering distinguishes blank statements from padded labels while facets trim spaces"):
+    admitted() { world =>
+      val cases = Vector(
+        Asset.Key("missing") -> None,
+        Asset.Key("empty") -> Some(Licence.Statement("")),
+        Asset.Key("spaces") -> Some(Licence.Statement("   ")),
+        Asset.Key("literal") -> Some(Licence.Statement("none")),
+        Asset.Key("padded") -> Some(Licence.Statement(" none ")),
+        Asset.Key("tab") -> Some(Licence.Statement("\t")),
+        Asset.Key("plain-cc0") -> Some(Licence.Statement("CC0-1.0")),
+        Asset.Key("padded-cc0") -> Some(Licence.Statement(" CC0-1.0 "))
+      )
+      val stored = cases.map { (key, statement) =>
+        val input = provider(Asset.Provider("commons"), key, 1).modify(_.rights.statement).setTo(statement)
+        key -> loaded(world.pictures.save(input, PictureTarget.Source(source), None, creator)).asset.uid
+      }.toMap
+      val none = MediaItem.Query.all.modify(_.licence).setTo(Some(MediaItem.Facet.Key("none")))
+      val selected = loaded(world.reads.list(none, Paging.first(Paging.Size(20))))
+      assertEquals(
+        selected.items.map(_.uid).toSet,
+        Vector(Asset.Key("missing"), Asset.Key("empty"), Asset.Key("spaces"), Asset.Key("literal"))
+          .flatMap(stored.get)
+          .toSet
+      )
+      assertEquals(selected.total, Paging.Total(4))
+      val cc0 = MediaItem.Query.all.modify(_.licence).setTo(Some(MediaItem.Facet.Key("CC0-1.0")))
+      assertEquals(
+        loaded(world.reads.list(cc0, Paging.first(Paging.Size(20)))).items.map(_.uid),
+        stored.get(Asset.Key("plain-cc0")).toVector
+      )
+      val facets = loaded(world.reads.facets).licences
+      assertEquals(
+        facets,
+        Vector(
+          MediaItem.Facet(MediaItem.Facet.Key("none"), Paging.Total(5)),
+          MediaItem.Facet(MediaItem.Facet.Key("CC0-1.0"), Paging.Total(2)),
+          MediaItem.Facet(MediaItem.Facet.Key("\t"), Paging.Total(1))
+        )
+      )
+    }
+
 object AssetServiceContract:
   final class Race(val pictures: PictureService, val authority: Granted.MediaWrite) extends SharedCapability
   final class SelectionRace(val displays: DisplayService, val authority: Granted.MediaWrite) extends SharedCapability
@@ -383,7 +614,8 @@ object AssetServiceContract:
       sources: SourceService,
       assets: AssetService,
       pictures: PictureService,
-      displays: DisplayService
+      displays: DisplayService,
+      reads: ReadService
   )
 
   def place: PictureTarget = PictureTarget.Place(PictureTarget.Id("zq_place"))
@@ -401,9 +633,9 @@ object AssetServiceContract:
       Asset.Period
         .from(start = Some(Year(-1600L)), end = Some(Year(-1200L)))
         .getOrElse(throw IllegalStateException("period")),
-      Some(Asset.Geometry("POINT(34.5 40)"))
+      Some(geometry(lat = Place.Lat(40.0), lon = Place.Lon(34.5)))
     ),
-    event -> TargetFacts.Location(Asset.Period.open, Some(Asset.Geometry("POINT(35.5 39.2)")))
+    event -> TargetFacts.Location(Asset.Period.open, Some(geometry(lat = Place.Lat(39.2), lon = Place.Lon(35.5))))
   ) ++ orderedTargets.map(_ -> TargetFacts.Location(Asset.Period.open, None)).toMap
 
   def provider(owner: Asset.Provider, key: Asset.Key, tag: Int): ProviderAsset =
@@ -425,6 +657,8 @@ object AssetServiceContract:
       original = if tag == 1 then Some(Asset.Url("https://example.test/original")) else None,
       kind = Some(if tag == 1 then Asset.Kind.Photo else Asset.Kind.Map)
     )
+
+  def geometry(lat: Place.Lat, lon: Place.Lon): Asset.Geometry = Asset.Geometry.point(Place.Point(lat = lat, lon = lon))
 
   def key: Citekey = Citekey("zqfig2001_tell")
   def source: Asset.Source = Asset.Source.lift.carried(key)

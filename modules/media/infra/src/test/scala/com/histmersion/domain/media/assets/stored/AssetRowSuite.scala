@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.assets.stored
 
+import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.rights.{Attribution, Licence}
@@ -42,7 +43,7 @@ final class AssetRowSuite extends FunSuite:
     author = Some(Attribution.Author("Synthetic collection")),
     credit = Some(Attribution.Credit("Synthetic credit")),
     period = Some("[-1600,-1199)"),
-    geometry = Some(Asset.Geometry("POINT(34.5 40)")),
+    geometry = Some(Binary.from(Vector(1.toByte))),
     thumb = Some(Binary.from(Vector(4.toByte))),
     thumbMime = Some(Mime("image/jpeg")),
     thumbWidth = Some(NewFigure.Width(4)),
@@ -51,7 +52,10 @@ final class AssetRowSuite extends FunSuite:
     creator = StoredCreator.written(Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))),
     created = Some(time),
     updated = time,
-    origin = Id.v7[Origin](clock.instant(), Id.Random(high = 3L, low = 4L))
+    origin = Id.v7[Origin](clock.instant(), Id.Random(high = 3L, low = 4L)),
+    latitude = Some(Place.Lat(40.0)),
+    longitude = Some(Place.Lon(34.5)),
+    geometryPoint = true
   )
 
   test("a populated provider row retains bytes, rights, dates, thumbnail and provenance"):
@@ -95,7 +99,10 @@ final class AssetRowSuite extends FunSuite:
       .modify(_.created)
       .setTo(None)
     val asset = stored.asset.fold(column => fail(column.toString), identity)
-    assertEquals(asset.origin, Asset.Origin.Source(Asset.Source("zqfig2001_tell")))
+    assertEquals(
+      asset.origin,
+      Asset.Origin.Source(Asset.Source("zqfig2001_tell"), page = stored.page, original = stored.original)
+    )
     assertEquals(asset.period, Asset.Period.open)
     assertEquals(asset.thumbnail, None)
     assertEquals(asset.provenance.created, None)

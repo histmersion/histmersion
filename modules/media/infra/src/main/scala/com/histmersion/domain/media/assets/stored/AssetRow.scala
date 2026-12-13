@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.assets.stored
 
+import domain.catalogue.places.Place
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.problem.{Problem, Problems}
 import domain.kernel.rights.{Attribution, Licence}
@@ -37,7 +38,7 @@ final private[assets] case class AssetRow(
     author: Option[Attribution.Author],
     credit: Option[Attribution.Credit],
     period: Option[String],
-    geometry: Option[Asset.Geometry],
+    geometry: Option[Binary],
     thumb: Option[Binary],
     thumbMime: Option[Mime],
     thumbWidth: Option[NewFigure.Width],
@@ -46,12 +47,15 @@ final private[assets] case class AssetRow(
     creator: String,
     created: Option[Asset.Time],
     updated: Asset.Time,
-    origin: Id[Origin]
+    origin: Id[Origin],
+    latitude: Option[Place.Lat],
+    longitude: Option[Place.Lon],
+    geometryPoint: Boolean
 ):
   def asset: Either[Schema.Column, Asset] =
     for
       ownership <- (source, provider, key, page, retrieved) match
-        case (Some(source), None, _, _, _)                          => Right(Asset.Origin.Source(source))
+        case (Some(source), None, _, _, _) => Right(Asset.Origin.Source(source, page = page, original = original))
         case (None, Some(provider), Some(key), Some(page), Some(_)) =>
           Right(Asset.Origin.Provider(provider = provider, key = key, page = Some(page), original = original))
         case _ => Left(Schema.Column("provider"))
@@ -91,7 +95,13 @@ final private[assets] case class AssetRow(
       caption = caption,
       rights = Rights(statement = statement, url = licenceUrl, author = author, credit = credit),
       period = span,
-      geometry = geometry,
+      geometry = geometry.map(encoded =>
+        Asset.Geometry.stored(
+          Asset.Geometry.Wkb.lift.carried(encoded),
+          latitude.zip(longitude).map((lat, lon) => Place.Point(lat = lat, lon = lon)),
+          if geometryPoint then Asset.Geometry.Form.Point else Asset.Geometry.Form.Shape
+        )
+      ),
       thumbnail = thumbnail,
       retrieved = retrieved,
       provenance = Asset.Provenance(creator = by, created = created, updated = updated, origin = origin)
@@ -107,10 +117,11 @@ private[assets] object AssetRow:
       ),
       (
           (Option[Licence.Url], Option[Attribution.Author], Option[Attribution.Credit], Option[String]),
-          (Option[Asset.Geometry], Option[Binary], Option[Mime], Option[NewFigure.Width]),
+          (Option[Binary], Option[Binary], Option[Mime], Option[NewFigure.Width]),
           (Option[NewFigure.Height], Option[Asset.Retrieved], String, Option[Asset.Time]),
-          (Asset.Time, Id[Origin])
-      )
+          (Asset.Time, Id[Origin], Option[Place.Lat], Option[Place.Lon])
+      ),
+      Boolean
   )
 
   def fromTuple(tuple: Columns): AssetRow =
@@ -144,7 +155,10 @@ private[assets] object AssetRow:
       creator = tuple._2._3._3,
       created = tuple._2._3._4,
       updated = tuple._2._4._1,
-      origin = tuple._2._4._2
+      origin = tuple._2._4._2,
+      latitude = tuple._2._4._3,
+      longitude = tuple._2._4._4,
+      geometryPoint = tuple._3
     )
 
   def word(kind: Asset.Kind): String = kind.toString.toLowerCase(Locale.ROOT)
@@ -158,8 +172,10 @@ private[assets] object AssetRow:
     sql"""SELECT uid, (extract(epoch FROM updated_at) * 1000000)::bigint,
                  citekey, provider, provider_key, source_url, original_url, name, mime, bytes, sha256,
                  width, height, kind, caption, license, license_url, author, credit, period::text,
-                 ST_AsText(geom), thumb, thumb_mime, thumb_width, thumb_height, retrieved_at,
-                 creator::text, created_at, updated_at, origin FROM assets"""
+                 ST_AsEWKB(geom), thumb, thumb_mime, thumb_width, thumb_height, retrieved_at,
+                 creator::text, created_at, updated_at, origin,
+                 ST_Y(ST_PointOnSurface(geom)), ST_X(ST_PointOnSurface(geom)),
+                 coalesce(GeometryType(geom) = 'POINT' AND ST_NDims(geom) = 2, false) FROM assets"""
 
   def decoded(rows: Vector[AssetRow]): Either[Problems, Vector[Asset]] =
     val read = rows.map(_.asset)

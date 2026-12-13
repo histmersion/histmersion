@@ -5,7 +5,8 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
-import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, TargetFacts}
+import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
+import kernel.Like
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
@@ -13,7 +14,9 @@ import java.time.{Clock, Duration}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
-final class InMemoryAssetServiceSuite extends AssetServiceContract:
+open class InMemoryAssetServiceSuite extends AssetServiceContract:
+  protected def folding: Like.Folding = Like.Folding.Unicode
+
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
     val state = AtomicReference(LibraryState.empty)
     val library = Source.Media()
@@ -52,6 +55,7 @@ final class InMemoryAssetServiceSuite extends AssetServiceContract:
         pictures =
           PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site),
         displays =
-          DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations))
+          DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations)),
+        reads = ReadService.InMemory(state, memory, folding)
       )
     )

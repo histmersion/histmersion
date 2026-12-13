@@ -199,7 +199,7 @@ object AssetService:
 
   final class InMemory[S](state: AtomicReference[S], memory: Memory[S], site: Site) extends AssetService:
     private def mine(current: MediaState, source: Asset.Source): Vector[Asset] =
-      ordered(current.assets.values.filter(_.origin == Asset.Origin.Source(source)).toVector)
+      ordered(current.assets.values.filter(_.origin.belongsTo(source)).toVector)
 
     def figures(source: Asset.Source): Either[Problems, Vector[Asset]] =
       val current = state.get()
@@ -248,7 +248,7 @@ object AssetService:
           val removed = stored.filter(a => plan.deletes.contains(a.figure.name)).map(_.uid).toSet
           val kept = media.assets.filterNot((uid, _) => removed(uid)).map { (uid, asset) =>
             val rename = Option
-              .when(asset.origin == Asset.Origin.Source(key))(
+              .when(asset.origin.belongsTo(key))(
                 plan.renames.find(_._1 == asset.figure.name).map(_._2)
               )
               .flatten
@@ -265,7 +265,7 @@ object AssetService:
             )
           }
           val added = prepared.foldLeft(kept) { (assets, asset) =>
-            assets.values.find(a => a.origin == Asset.Origin.Source(key) && a.figure.name == asset.figure.name) match
+            assets.values.find(a => a.origin.belongsTo(key) && a.figure.name == asset.figure.name) match
               case Some(existing) if replace && existing.figure != asset.figure =>
                 assets.updated(
                   existing.uid,

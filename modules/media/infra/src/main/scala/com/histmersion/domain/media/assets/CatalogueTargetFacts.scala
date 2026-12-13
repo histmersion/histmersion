@@ -17,5 +17,12 @@ final class CatalogueTargetFacts(repository: PictureSite.Repository) extends Tar
         found <- repository.find(kind, id)
         site <- found.toRight(NonEmptyVector.one(Asset.Problem.MissingTarget(target)))
         period <- Asset.Period.from(start = site.period.start, end = site.period.end).left.map(NonEmptyVector.one)
-      yield TargetFacts.Location(period, site.geometry.map(Asset.Geometry.lift.carried(_)))
+      yield TargetFacts.Location(
+        period,
+        site.geometry
+          .map(geometry =>
+            Asset.Geometry
+              .stored(Asset.Geometry.Wkb.lift.carried(geometry.encoded), geometry.position, Asset.Geometry.Form.Point)
+          )
+      )
     }

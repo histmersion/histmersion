@@ -61,7 +61,7 @@ object DisplayService:
       for
         before <- asset(uid)
         origin = before.origin match
-          case Asset.Origin.Source(source)       => Some(source)
+          case Asset.Origin.Source(source, _, _) => Some(source)
           case Asset.Origin.Provider(_, _, _, _) => None
         destination = wanted match
           case PictureTarget.Source(source)                    => Some(source)

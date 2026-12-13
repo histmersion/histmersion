@@ -43,12 +43,12 @@ final class CatalogueTargetFactsSuite extends FunSuite:
         val facts = CatalogueTargetFacts(PostgresPictureSites())
         val place =
           database.transactor.read(facts.current(AssetServiceContract.place)).fold(p => fail(p.toString), identity)
-        assertEquals(place.geometry, Some(Asset.Geometry("POINT(1 1)")))
+        assertEquals(place.geometry, Some(AssetServiceContract.geometry(lat = Place.Lat(1.0), lon = Place.Lon(1.0))))
         assertEquals(place.period.start, Some(Year(-1600L)))
         assertEquals(place.period.end, Some(Year(-1200L)))
         val event =
           database.transactor.read(facts.current(AssetServiceContract.event)).fold(p => fail(p.toString), identity)
-        assertEquals(event.geometry, Some(Asset.Geometry("POINT(2 2)")))
+        assertEquals(event.geometry, Some(AssetServiceContract.geometry(lat = Place.Lat(2.0), lon = Place.Lon(2.0))))
         assertEquals(event.period.start, Some(Year(-1400L)))
         assertEquals(event.period.end, Some(Year(-1300L)))
         val _ = database.transactor.write(
@@ -56,7 +56,7 @@ final class CatalogueTargetFactsSuite extends FunSuite:
         )
         assertEquals(
           database.transactor.read(facts.current(AssetServiceContract.event)).map(_.geometry),
-          Right(Some(Asset.Geometry("POINT(3 3)")))
+          Right(Some(AssetServiceContract.geometry(lat = Place.Lat(3.0), lon = Place.Lon(3.0))))
         )
         val open = PictureTarget.Place(PictureTarget.Id("zq_open"))
         assertEquals(database.transactor.read(facts.current(open)).map(_.period), Right(Asset.Period.open))
@@ -75,7 +75,7 @@ final class CatalogueTargetFactsSuite extends FunSuite:
             AssetServiceContract.creator
           )
           .fold(p => fail(p.toString), _.asset)
-        assertEquals(saved.geometry, Some(Asset.Geometry("POINT(5 5)")))
+        assertEquals(saved.geometry, Some(AssetServiceContract.geometry(lat = Place.Lat(5.0), lon = Place.Lon(5.0))))
         assertEquals(
           database.transactor.read(
             sql"SELECT period IS NULL FROM assets WHERE uid = ${saved.uid} ORDER BY uid".query[Boolean].rows

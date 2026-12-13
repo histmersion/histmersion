@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.assets
 
+import domain.catalogue.places.Place
 import domain.kernel.time.Year
 
 import munit.FunSuite
@@ -36,7 +37,7 @@ final class TargetFactsSuite extends FunSuite:
     val target = PictureTarget.Place(PictureTarget.Id("zq_place"))
     val location = TargetFacts.Location(
       Asset.Period.from(start = Some(Year(-1600L)), end = None).getOrElse(fail("period")),
-      Some(Asset.Geometry("POINT(34.5 40)"))
+      Some(Asset.Geometry.point(Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.5))))
     )
     val facts = TargetFacts.Known[Unit](Map(target -> location))
     assertEquals(facts.current((), target), Right(location))

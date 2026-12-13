@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.assets
 
+import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, Revision}
@@ -14,6 +15,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
+
+import scala.collection.immutable.ArraySeq
 
 final case class Asset(
     uid: Id[Asset],
@@ -32,8 +35,12 @@ final case class Asset(
 
 object Asset:
   enum Origin derives CanEqual:
-    case Source(source: Asset.Source)
+    case Source(source: Asset.Source, page: Option[Url] = None, original: Option[Url] = None)
     case Provider(provider: Asset.Provider, key: Key, page: Option[Url], original: Option[Url])
+
+    private[media] def belongsTo(source: Asset.Source): Boolean = this match
+      case Origin.Source(key, _, _)    => key == source
+      case Origin.Provider(_, _, _, _) => false
 
   enum Kind derives CanEqual:
     case Figure, Photo, Map, Plan, Scan
@@ -53,8 +60,31 @@ object Asset:
   type Caption = Caption.T
   object Caption extends Newtype[String, Pure]
 
-  type Geometry = Geometry.T
-  object Geometry extends Newtype[String, Pure]
+  type Geometry = Geometry.Value
+  object Geometry:
+    sealed trait Value:
+      def position: Option[Place.Point]
+      private[media] def fold[A](point: Place.Point => A, shape: Wkb => A): A
+
+    final private case class Point(value: Place.Point) extends Value:
+      def position: Option[Place.Point] = Some(value)
+      private[media] def fold[A](point: Place.Point => A, shape: Wkb => A): A = point(value)
+
+    final private case class Shape(written: Wkb, position: Option[Place.Point]) extends Value:
+      private[media] def fold[A](point: Place.Point => A, shape: Wkb => A): A = shape(written)
+
+    type Wkb = Wkb.T
+    object Wkb extends Newtype[ArraySeq[Byte], Pure]
+
+    enum Form derives CanEqual:
+      case Point, Shape
+
+    def point(position: Place.Point): Geometry = Point(position)
+
+    private[media] def stored(wkb: Wkb, position: Option[Place.Point], form: Form): Geometry = position match
+      case Some(point) if form == Form.Point => Point(point)
+      case Some(point)                       => Shape(wkb, Some(point))
+      case None                              => Shape(wkb, None)
 
   type Retrieved = Retrieved.T
   object Retrieved extends Newtype[Instant, Pure]
@@ -131,10 +161,12 @@ object Asset:
     case MissingSource(source: Source)
     case MissingTarget(target: PictureTarget)
     case MissingThumbnail(uid: Id[Asset])
+    case EmptyGeometry(uid: Id[Asset])
     case Conflict(uid: Id[Asset])
 
     def outcome: Outcome = this match
       case InvertedPeriod                                                                               => Outcome.Usage
       case Missing(_) | MissingFigure(_, _) | MissingSource(_) | MissingTarget(_) | MissingThumbnail(_) =>
         Outcome.NotFound
-      case Conflict(_) => Outcome.Conflict
+      case Conflict(_)      => Outcome.Conflict
+      case EmptyGeometry(_) => Outcome.Fault

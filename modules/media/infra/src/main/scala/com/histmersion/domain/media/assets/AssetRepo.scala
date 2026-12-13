@@ -14,9 +14,16 @@ import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
 
-import com.augustnagro.magnum.sql
+import com.augustnagro.magnum.{sql, Frag}
 
 final private[assets] class AssetRepo extends Asset.Repository:
+  private def located(geometry: Option[Asset.Geometry]): Frag = geometry.fold(sql"NULL")(
+    _.fold(
+      point = point => sql"ST_SetSRID(ST_Point(${point.lon}, ${point.lat}), 4326)",
+      shape = shape => sql"ST_GeomFromEWKB(${Binary.lift.carried(shape)})"
+    )
+  )
+
   def figures(source: Asset.Source)(using ReadTx): Either[Problems, Vector[Asset]] =
     sql"${AssetRow.selected} WHERE citekey = $source ORDER BY name COLLATE \"C\", uid"
       .query[AssetRow.Columns]
@@ -86,7 +93,7 @@ final private[assets] class AssetRepo extends Asset.Repository:
 
   def insert(asset: Asset)(using WriteTx): Either[Problems, Asset] =
     val (source, provider, key, page, original) = asset.origin match
-      case Asset.Origin.Source(source)                          => (Some(source), None, None, None, None)
+      case Asset.Origin.Source(source, page, original)          => (Some(source), None, None, page, original)
       case Asset.Origin.Provider(provider, key, page, original) => (None, Some(provider), Some(key), page, original)
     val period = AssetRow.range(asset.period)
     val count = sql"""INSERT INTO assets
@@ -99,7 +106,7 @@ final private[assets] class AssetRepo extends Asset.Repository:
       )}, ${asset.figure.sha256}, ${asset.figure.width}, ${asset.figure.height},
         ${asset.kind.map(AssetRow.word)}, ${asset.caption}, ${asset.rights.statement}, ${asset.rights.url},
         ${asset.rights.author}, ${asset.rights.credit}, $period::int8range,
-        ST_GeomFromText(${asset.geometry}, 4326),
+        ${located(asset.geometry)},
         ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, ${asset.thumbnail.map(_.mime)},
         ${asset.thumbnail.flatMap(_.width)}, ${asset.thumbnail.flatMap(_.height)}, ${asset.retrieved},
         ${StoredCreator.written(asset.provenance.creator)}::jsonb, ${asset.provenance.created},
@@ -110,13 +117,13 @@ final private[assets] class AssetRepo extends Asset.Repository:
     val period = AssetRow.range(asset.period)
     val (page, original) = asset.origin match
       case Asset.Origin.Provider(_, _, page, original) => page -> original
-      case Asset.Origin.Source(_)                      => None -> None
+      case Asset.Origin.Source(_, page, original)      => page -> original
     val count = sql"""UPDATE assets SET name = ${asset.figure.name}, mime = ${asset.figure.mime},
        bytes = ${Binary.lift.carried(asset.figure.bytes)}, sha256 = ${asset.figure.sha256},
        width = ${asset.figure.width}, height = ${asset.figure.height}, kind = ${asset.kind.map(AssetRow.word)},
        caption = ${asset.caption}, license = ${asset.rights.statement}, license_url = ${asset.rights.url},
        author = ${asset.rights.author}, credit = ${asset.rights.credit}, period = coalesce($period::int8range, period),
-       geom = ST_GeomFromText(${asset.geometry}, 4326),
+       geom = ${located(asset.geometry)},
        thumb = ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, thumb_mime = ${asset.thumbnail.map(_.mime)},
        thumb_width = ${asset.thumbnail.flatMap(_.width)}, thumb_height = ${asset.thumbnail.flatMap(_.height)},
        retrieved_at = ${asset.retrieved},

@@ -14,6 +14,7 @@ type Bytes = Bytes.T
 object Bytes extends Newtype[ArraySeq[Byte], Pure]:
   def from(bytes: Vector[Byte]): Bytes = carry(ArraySeq.from(bytes))
   def vector(bytes: Bytes): Vector[Byte] = unwrap(bytes).toVector
+  def size(bytes: Bytes): Size = Size.of(unwrap(bytes).length.toLong)
   def sha256(bytes: Bytes): Digest =
     val digest = MessageDigest.getInstance("SHA-256")
     unwrap(bytes).foreach(byte => digest.update(byte))
@@ -24,6 +25,10 @@ object Bytes extends Newtype[ArraySeq[Byte], Pure]:
   type Limit = Limit.T
   object Limit extends Newtype[Long, Pure]:
     private[assets] def long(limit: Limit): Long = unwrap(limit)
+
+  type Size = Size.T
+  object Size extends Newtype[Long, Pure]:
+    private[assets] def of(length: Long): Size = carry(length)
 
   type Digest = Digest.T
   object Digest extends Newtype[String, Pure]:

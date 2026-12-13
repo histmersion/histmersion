@@ -11,7 +11,17 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{Asset, AssetService, AssetStore, DisplayStore, PictureStore, SourceFacts, TargetFacts}
+import domain.media.assets.{
+  Asset,
+  AssetService,
+  AssetStore,
+  DisplayStore,
+  PictureStore,
+  ReadStore,
+  SourceFacts,
+  TargetFacts
+}
+import kernel.Like
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.nonempty.NonEmptyVector
@@ -19,9 +29,13 @@ import util.nonempty.NonEmptyVector
 import java.time.{Clock, Duration}
 import java.util.Random
 
-final class PostgresAssetServiceSuite extends AssetServiceContract:
+open class PostgresAssetServiceSuite extends AssetServiceContract:
+  protected def folding: Like.Folding = Like.Folding.Unicode
+  protected def collation: TestDatabase.Collation = TestDatabase.Collation.Linguistic
+  protected def scratch: String = "media_assets"
+
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
-    TestDatabase.scratch("media_assets", collation = TestDatabase.Collation.Linguistic) { settings =>
+    TestDatabase.scratch(scratch, collation = collation) { settings =>
       TestDatabase.opened(settings, Instance.Holder("asset-service-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val here = OriginService(database.transactor, PostgresOriginRepository())
@@ -65,7 +79,8 @@ final class PostgresAssetServiceSuite extends AssetServiceContract:
             pictures =
               PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
             displays =
-              DisplayStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
+              DisplayStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
+            reads = ReadStore(database.transactor)
           )
         )
       }

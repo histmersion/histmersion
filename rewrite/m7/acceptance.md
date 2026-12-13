@@ -17,7 +17,7 @@ revision and limitations. CI means the required `next` workflow checks.
 |---|---|---|
 | **S0** oracle fixture and harness | unchanged five answers and hash manifest installed locally (§15); capture and replay unfinished | pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | source-figure, provider and displayed-picture storage implemented locally (§12–14); picture queries, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S2** assets and picture reads/writes | storage and metadata reads implemented locally (§12–14, §16); surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -716,3 +716,37 @@ The five original answer files are installed unchanged under server's `oracle/me
 This establishes the original answers' provenance only. It does not establish a passing master execution,
 request captures, generated checkpoints, replay ledger, next comparisons or restored-density measurements.
 Those remain S0/S2 requirements. The existing original 404 binary routes and 400 IIIF answers remain intact.
+
+## 16. Picture metadata queries and immutable geometry
+
+`ReadService` and both twins implement picture list/show, provider and licence facets, and geo metadata.
+PostgreSQL projects byte counts and thumbnail presence without fetching original or thumbnail payloads.
+Displayed targets are fetched in one batch per page. Paging retains its total past the final page. Listing uses
+retrieved time descending with nulls last, source key with nulls last, name and a final unsigned uid; text keys
+use binary collation. Facets use count descending and code-point keys, and geo uses period start with nulls
+last and uid. Every stored metadata row is parsed before the service returns a result.
+
+The shared contract has twenty-one cases on each twin, run under both C and English ICU database collations.
+The memory read twin receives the restored collation's folding rule explicitly; PostgreSQL retains its native
+ILIKE behavior. Tests cover wildcard escapes, supplementary characters, accented letters, dotted/dotless i,
+Greek final sigma, tied pages, target filters, licence/provider facets and exclusive geo windows. The kernel's
+matcher has separate ASCII and Unicode laws. No database collation was changed.
+
+Source ownership now retains existing source/original URL metadata in memory as well as PostgreSQL.
+Geometry carries an immutable EWKB value and the database owner's point-on-surface projection; ordinary
+two-dimensional point inputs use typed coordinates. Both binary forms use the unchanged boundary bytea
+codec. A regression retains a polygon vertex at 1e-100 byte for byte through a provider refresh, avoiding
+WKT rounding during an unrelated metadata update. Both twins refuse empty geometry in a selected geo result
+instead of silently dropping a row or inventing coordinates. Pure geometry and metadata-row laws supplement
+the populated stored-row integration tests.
+
+Final validation passed root `Test/compile` and uncached `testOnly *` for newtype, boundary-db, every media
+and library JVM part, their wire JS twins, catalogue-model, catalogue-infra, architecture and server:
+1,652 cases across 213 suites, 0 failed and 0 ignored. The converter was enabled and every database used
+port 55473 with `_test` names. Both format gates, the import audit of all 28 changed Scala files and the
+refactor tool's fixture/idempotence check passed. The log is `target/m7-read-acceptance.log`; its process
+exited 0. No enforcement, migration, suppression or dependency pin changed. No oracle answer was re-recorded.
+
+These are internal services; S2 still requires wire/surface registration, authorization, reference pages and
+the original oracle read/write comparisons. Restored-copy density and cross-reading have not been established.
+The pinned-master capture prerequisites are being recovered separately. S2 is not complete and S3 has not begun.

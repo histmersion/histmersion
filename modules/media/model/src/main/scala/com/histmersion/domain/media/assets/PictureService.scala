@@ -107,7 +107,7 @@ object PictureService:
       case Some(thumbnail) => Right(thumbnail)
       case None            =>
         asset.origin match
-          case Asset.Origin.Source(_) => Right(asset.figure)
+          case Asset.Origin.Source(_, _, _) => Right(asset.figure)
           case Asset.Origin.Provider(provider, _, _, _)
               if provider == Asset.Provider("calibre") || provider == Asset.Provider("open-library") =>
             Right(asset.figure)
@@ -192,7 +192,7 @@ object PictureService:
         asset.origin match
           case Asset.Origin.Provider(owner, key, _, _) if owner == provider && keys.contains(key) =>
             Some(key -> Asset.Known(asset.uid, asset.revision, asset.rights))
-          case Asset.Origin.Provider(_, _, _, _) | Asset.Origin.Source(_) => None
+          case Asset.Origin.Provider(_, _, _, _) | Asset.Origin.Source(_, _, _) => None
       }.toMap)
 
     def save(picture: ProviderAsset, target: PictureTarget, expected: Option[Revision[Asset]], creator: Creator)(using
@@ -208,7 +208,7 @@ object PictureService:
           media = memory.media(before)
           previous = media.assets.values.find(_.origin match
             case Asset.Origin.Provider(provider, key, _, _) => provider == picture.provider && key == picture.key
-            case Asset.Origin.Source(_)                     => false)
+            case Asset.Origin.Source(_, _, _)               => false)
           next <- saved(previous, incoming, expected, location)
         yield memory.updated(before, media.modify(_.assets).using(_.updated(next.asset.uid, next.asset))) -> next
       }
