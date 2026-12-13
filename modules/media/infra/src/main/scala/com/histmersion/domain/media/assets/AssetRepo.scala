@@ -109,7 +109,7 @@ final private[assets] class AssetRepo extends Asset.Repository:
         ${located(asset.geometry)},
         ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, ${asset.thumbnail.map(_.mime)},
         ${asset.thumbnail.flatMap(_.width)}, ${asset.thumbnail.flatMap(_.height)}, ${asset.retrieved},
-        ${StoredCreator.written(asset.provenance.creator)}::jsonb, ${asset.provenance.created},
+        ${StoredCreator.column(asset.provenance.creator)}, ${asset.provenance.created},
         ${asset.provenance.updated}, ${asset.provenance.origin}) ON CONFLICT DO NOTHING""".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
 

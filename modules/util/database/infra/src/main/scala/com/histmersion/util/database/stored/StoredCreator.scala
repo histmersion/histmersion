@@ -1,9 +1,13 @@
-package com.histmersion.util.database.stored
+package com.histmersion
+package util.database.stored
 
+import domain.kernel.creator.Creator
+import kernel.boundary.json.NewtypeJson.given
+
+import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+
 import java.util.Locale
 
 final case class StoredCreator(
@@ -91,6 +95,8 @@ object StoredCreator:
     catch case _: JsonReaderException => None
 
   def written(creator: Creator): String = writeToString(of(creator))
+
+  def column(creator: Creator): Frag = sql"jsonb_strip_nulls(${written(creator)}::jsonb)"
 
   def word(surface: Creator.Surface): String = surface.toString.toLowerCase(Locale.ROOT)
 
