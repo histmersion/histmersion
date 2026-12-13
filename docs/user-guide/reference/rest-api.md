@@ -18,6 +18,10 @@ period refuses the whole patch. Clearing either coordinate clears the point; rep
 coordinates. The binary `/source/{citekey}/assets/{name}` read requires `media.read` and retains its immutable
 cache header.
 
+`GET /api/sources/{citekey}/assets` lists file metadata with `media.read`; an unknown source returns `200 []`.
+Picture facets retain the `allowed` flag, and retrieval timestamps are emitted at whole-second precision.
+Unknown `/api/…` routes return a JSON 404 problem, including the legacy incorrect picture binary prefix.
+
 On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
 `PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
 `POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,

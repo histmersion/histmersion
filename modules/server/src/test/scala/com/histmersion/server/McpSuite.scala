@@ -122,6 +122,7 @@ final class McpSuite extends FunSuite:
         "media_facets",
         "media_geo",
         "get_media",
+        "assets",
         "get_asset",
         "patch_asset",
         "list_articles",

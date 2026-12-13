@@ -331,6 +331,9 @@ final case class TestComposition(
       sources: SourceService,
       findings: FindingService,
       citations: CitationService,
+      storedAssets: Option[AssetService] = None,
+      storedPictures: Option[PictureService] = None,
+      storedMedia: Option[ReadService] = None,
       sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
@@ -417,19 +420,23 @@ final case class TestComposition(
       AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
     )
     Composition(
-      assets = AssetService.InMemory(
-        library,
-        Source.Media(),
-        mediaSite
+      assets = storedAssets.getOrElse(
+        AssetService.InMemory(
+          library,
+          Source.Media(),
+          mediaSite
+        )
       ),
       figureMeasure = FigureHeader,
       assetLimit = media.limits.assetBytes,
-      mediaReads = ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode),
-      pictures = PictureService.InMemory(
-        library,
-        Source.Media(),
-        TargetFacts.Known[LibraryState](Map.empty),
-        mediaSite
+      mediaReads = storedMedia.getOrElse(ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode)),
+      pictures = storedPictures.getOrElse(
+        PictureService.InMemory(
+          library,
+          Source.Media(),
+          TargetFacts.Known[LibraryState](Map.empty),
+          mediaSite
+        )
       ),
       pictureLimits = PictureControllers.Limits.of(mediaMaximum),
       openWork = domain.automation.subjects.OpenWorkService

@@ -40,6 +40,12 @@ final class FigureControllers(reads: ReadService, assets: AssetService, creation
   def file(source: WireAsset.Source, name: WireAsset.Name): Either[Problems, (Blob.Bytes, WireAsset.Mime)] =
     assets
       .detail(Asset.Source.lift.carried(source), Name.safe(Name.text(Name.lift.carried(name))))
+      .left
+      .map(_.map {
+        case Asset.Problem.MissingFigure(_, _) | Asset.Problem.MissingSource(_) =>
+          Problem.NoFile(Asset.Source.lift.carried(source), Name.lift.carried(name))
+        case other => other
+      })
       .map(found => (Blob.Bytes.lift.carried(found.figure.bytes), WireAsset.Mime.lift.carried(found.figure.mime)))
 
   def patch(source: WireAsset.Source, name: WireAsset.Name, input: WireAsset.Patch)(using
@@ -88,7 +94,10 @@ final class FigureControllers(reads: ReadService, assets: AssetService, creation
 object FigureControllers:
   enum Problem extends KernelProblem derives CanEqual:
     case Malformed(newtype: Newtype.Name)
-    def outcome: Outcome = Outcome.Usage
+    case NoFile(source: Asset.Source, name: Name)
+    def outcome: Outcome = this match
+      case Malformed(_) => Outcome.Usage
+      case NoFile(_, _) => Outcome.NotFound
 
   private def refused[T](refusal: Refusal[T]): Problems = NonEmptyVector.one(Problem.Malformed(refusal.newtype))
 

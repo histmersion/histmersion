@@ -794,7 +794,7 @@ final class Composition(
       rest,
       Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
       () => mcpLimits.current
-    )) ++ articleRoutes.endpoints
+    )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
   def dataRegistry: DataRegistry = DataRegistry

@@ -42,6 +42,8 @@ object MediaWording:
   def figure(problem: FigureControllers.Problem): WireProblem = problem match
     case FigureControllers.Problem.Malformed(newtype) =>
       entry(WireProblem.Case("Malformed"), Line.of(s"The figure request has an invalid ${newtype.text}"))
+    case FigureControllers.Problem.NoFile(source, name) =>
+      entry(WireProblem.Case("MissingFile"), Line.of(s"No asset '${name.shown}' for '${source.shown}'"))
 
   def upload(problem: FigureUploads.Problem): WireProblem = problem match
     case FigureUploads.Problem.InvalidBase64(name, reason) =>

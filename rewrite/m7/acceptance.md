@@ -889,7 +889,7 @@ archive and capacity checks precede any isolated port-55473 restoration.
 The newest available archive is `histmersion-20261213T025359Z.dump`, 8,516,865,210 bytes, SHA-256
 `e7bb95afe1becbc71a9eebfe0396e7c3cdadf1ef9afe92b0503e362832ea7aaa`. Its custom-format TOC records
 PostgreSQL 18.6 and 1,098 entries; database creation specifies UTF-8 with libc C collation. The seven retained
-migration-history rows end at version 109. A read-only streamed data extraction counted 19,880,311,091 SQL
+migration-history rows run from the version-109 baseline through version 116. A read-only streamed data extraction counted 19,880,311,091 SQL
 bytes without retaining private rows. The initial local disk check showed 42 GiB available.
 
 `scripts/dev/media-restored-copy.py` fixes all connections to loopback port 55473, permits only `_test` names,
@@ -921,7 +921,7 @@ This establishes neither read/write equivalence nor latency acceptance yet.
 The native independent copy to `histmersion_m7_s3_next_test` succeeded in 0.545 seconds, with a logical size
 of 18,945,201,855 bytes and 25,259,323,392 bytes free afterward. The method was one complete archive restore
 followed by PostgreSQL's native `CLONE FILE_COPY`, not two archive replays. Both copies use port 55473 and
-retain the version-109 schema. Neither application had written to them when these baselines were measured.
+retain the adopted version-116 schema. Neither application had written to them when these baselines were measured.
 
 `scripts/dev/media-restored-fingerprint.py` reads every column of the four owned tables in primary-key order.
 It includes original and thumbnail lengths and SHA-256 digests, distinguishes NULL from empty bytes and retains
@@ -940,3 +940,27 @@ same-length byte-change detection, NULL/empty distinction and restoring the orig
 was removed afterward. Four restore-guard tests passed, including refusal of names PostgreSQL would truncate.
 No private rows or payloads were exported. Baseline equality establishes the starting state only; HTTP
 equivalence, mutations, cross-reading and density timings remain outstanding.
+
+## 29. Original source and picture HTTP reads replayed
+
+`MediaOracleReadSuite` restores the generated pre-request state and compares all 33 retained S2 HTTP reads
+against next's PostgreSQL-backed composition. It checks statuses, content types, cache headers, binary bytes
+and JSON field values without sorting arrays. Only the required additive identity/revision fields and the
+shared problem envelope are projected; equivalent instant spellings retain their full precision.
+
+The first application comparison found missing facet `allowed` fields, fractional retrieval timestamps where
+master emits whole seconds, different missing-file sentences and plain-text unknown API responses. The code
+now preserves those observable answers. All 33 comparisons passed, including original incorrect binary-prefix
+404s and both source file reads. The five original answers remain byte-identical to pinned master.
+
+Source listing is registered once for REST, MCP `assets` and CLI `assets`, with `media.read` authorization and
+the retained file-table Markdown. It follows REST's empty-list behavior for a missing source across projections;
+the difference from master's MCP refusal is recorded as proposed in migration §6. The earlier policy question
+does not hold the implementation. Reference pages and the explicit MCP declaration expectations were updated.
+
+The complete required gate passed root `Test/compile`, uncached boundary-db, every media/library part, both JS
+wire twins, architecture and all 84 server suites: 1,589 cases in 206 suite executions, with no failures or ignores. The format gate and the
+17-file import audit passed. Logs are `target/m7-media-read-replay-acceptance.log`,
+`target/m7-media-read-replay-format.log` and `target/m7-media-read-replay-imports.log`.
+This establishes captured reads, not the writes that originally produced their checkpoints. Sequential write
+replay, restored-copy application comparisons, cross-reading and density measurements still precede S2 completion.

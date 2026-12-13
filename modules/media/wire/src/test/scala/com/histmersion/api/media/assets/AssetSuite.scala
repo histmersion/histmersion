@@ -2,6 +2,7 @@ package com.histmersion
 package api.media.assets
 
 import api.media.pictures.{Picture, PictureOperations}
+import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
@@ -10,6 +11,25 @@ import munit.FunSuite
 import sttp.tapir.Validator
 
 final class AssetSuite extends FunSuite:
+  test("retrieval timestamps retain master's whole-second wire precision"):
+    val at = readFromString[Asset.At]("\"2026-01-02T03:04:05.987654Z\"")
+    assertEquals(Asset.At.seconds(at).shown, "2026-01-02T03:04:05Z")
+    assertEquals(Asset.At.seconds(Asset.At.seconds(at)), Asset.At.seconds(at))
+
+  test("source figure Markdown retains the file table and its binary URL"):
+    val info = Asset.Info(
+      Asset.Name("a.png"),
+      Asset.Mime("image/png"),
+      Asset.ByteCount(3L),
+      Asset.Sha256("hash"),
+      Some(Asset.Width(2)),
+      Some(Asset.Height(4))
+    )
+    val text = Asset.markdown(Asset.Source("source2026"), Vector(info)).shown
+    assert(text.contains("### 1 asset(s) · source2026"), text)
+    assert(text.contains("| a.png | image/png | 2×4 | 3 | `/source/source2026/assets/a.png` |"), text)
+    assert(Asset.markdown(Asset.Source("missing2026"), Vector.empty).shown.contains("0 asset(s)"))
+
   test("picture Markdown keeps selectable identities, license and credit"):
     val picture = readFromString[Picture](
       """{"uid":"00000000-0000-0000-0000-000000000001","revision":7,"name":"a.png","mime":"image/png","bytes":3,"license":"CC0","credit":"Museum credit","fileUrl":"/media/00000000-0000-0000-0000-000000000001/file","targets":[]}"""

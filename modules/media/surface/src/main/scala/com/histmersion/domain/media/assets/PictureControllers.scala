@@ -128,7 +128,8 @@ object PictureControllers:
 
   private def wire(facet: MediaItem.Facet): Picture.Facet = Picture.Facet(
     Picture.Filter.lift.carried(facet.key),
-    Picture.Count.lift.carried(facet.count)
+    Picture.Count.lift.carried(facet.count),
+    Picture.Allowed(literal = true)
   )
 
   private def wire(found: MediaItem): Picture =
@@ -157,7 +158,7 @@ object PictureControllers:
       credit = found.rights.credit.map(Picture.Credit.lift.carried(_)),
       sourceUrl = page.map(Picture.Url.lift.carried(_)),
       originalUrl = original.map(Picture.Url.lift.carried(_)),
-      retrievedAt = found.retrieved.map(WireAsset.At.lift.carried(_)),
+      retrievedAt = found.retrieved.map(at => WireAsset.At.seconds(WireAsset.At.lift.carried(at))),
       thumbUrl = Option.when(found.thumbnail == MediaItem.Thumbnail.Stored)(
         Picture.Url.thumbnail(uid)
       ),

@@ -11,6 +11,8 @@ final class FigureHandlers(controllers: FigureControllers, uploads: FigureUpload
     extends Handlers[AssetOperations]:
   def answer[I, O](operation: AssetOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
+      case AssetOperations.Figures =>
+        authorizer.lend(Grant.MediaRead, principal)(controllers.figures(input)).flatten
       case AssetOperations.Detail =>
         authorizer.lend(Grant.MediaRead, principal)(controllers.detail(input._1, input._2)).flatten
       case AssetOperations.File =>

@@ -5,6 +5,8 @@ picture REST reads. They return Markdown; their declared arguments carry the sam
 types as HTTP. Binary file and thumbnail downloads use the HTTP URLs in picture records.
 
 `get_asset` reads source figure metadata with `citekey` and `name` and requires `media.read`.
+`assets` takes `citekey` and lists the source's file metadata and binary URLs with `media.read`.
+An unknown source returns an empty file table, matching the REST list operation.
 `patch_asset` requires `media.write`, the same two path arguments and a `body` containing the current
 `revision` plus supplied metadata. Omission retains a field and null clears it. An inverted period and
 a stale revision leave the figure unchanged. Uploads and binary downloads use HTTP.

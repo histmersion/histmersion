@@ -65,12 +65,14 @@ object Picture:
   object Offset extends Newtype[Int, Pure]
   type Count = Count.T
   object Count extends Newtype[Int, Pure]
+  type Allowed = Allowed.T
+  object Allowed extends Newtype[Boolean, Pure]
 
   final case class Page(total: Count, items: Vector[Picture], offset: Offset, next: Option[Offset])
       derives KindlingsJsonValueCodec,
         KindlingsSchema
 
-  final case class Facet(key: Filter, n: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Facet(key: Filter, n: Count, allowed: Allowed) derives KindlingsJsonValueCodec, KindlingsSchema
   final case class Facets(providers: Vector[Facet], licences: Vector[Facet])
       derives KindlingsJsonValueCodec,
         KindlingsSchema

@@ -15,6 +15,7 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 final case class Asset(
@@ -69,7 +70,8 @@ object Asset:
   type Longitude = Longitude.T
   object Longitude extends Newtype[Double, Pure]
   type At = At.T
-  object At extends Newtype[Instant, Pure]
+  object At extends Newtype[Instant, Pure]:
+    def seconds(at: At): At = carry(unwrap(at).truncatedTo(ChronoUnit.SECONDS))
   type Base64 = Base64.T
   object Base64 extends Newtype[String, Pure]
   type Count = Count.T
@@ -120,6 +122,21 @@ object Asset:
         KindlingsSchema
 
   final case class Stored(citekey: Source, stored: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  def markdown(source: Source, assets: Vector[Info]): Markdown =
+    Markdown.lines(
+      Vector(
+        s"### ${assets.size} asset(s) · ${source.shown}",
+        "",
+        "| name | mime | size | bytes | url |",
+        "|---|---|---|---:|---|"
+      ) ++ assets.map { asset =>
+        val dimensions = (asset.width, asset.height) match
+          case (Some(width), Some(height)) => s"${width.shown}×${height.shown}"
+          case _                           => "—"
+        s"| ${asset.name.shown} | ${asset.mime.shown} | $dimensions | ${asset.bytes.shown} | `/source/${source.shown}/assets/${asset.name.shown}` |"
+      }
+    )
 
   object Write:
     import api.kernel.WireConfig.Strict.given

@@ -129,6 +129,7 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "assets: only next offers it" -> "M7 restores source figure listing absent from this frozen M2 excerpt",
     "get_asset: only next offers it" -> "D6 projects the source figure metadata REST read through the shared registry",
     "patch_asset: only next offers it" -> "M7 restores the revisioned metadata write absent from this frozen M2 excerpt",
     "media: only next offers it" -> "D6 projects the picture list REST read through the shared registry",

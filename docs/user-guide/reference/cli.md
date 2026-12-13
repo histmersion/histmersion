@@ -6,6 +6,7 @@ On `next`, `media list`, `media show --uid <uuid>`, `media facets` and `media ge
 and `--limit`. All use the server's declared picture operations.
 
 `asset show --citekey <key> --name <name>` reads metadata with `media.read`.
+`assets --citekey <key>` lists file metadata and URLs with the same grant; an unknown source has no files.
 `asset patch --citekey <key> --name <name> --body '{"revision":1,"caption":null}'` requires
 `media.write`; read the current revision before patching. These commands support `--json`.
 

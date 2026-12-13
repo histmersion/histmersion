@@ -69,6 +69,15 @@ final class FigureRoutesSuite extends FunSuite:
       assertEquals(binary.bytes, Vector[Byte](1, 2, 3))
       assertEquals(binary.mime, Some("application/custom"))
       assertEquals(binary.cache, Some("public, max-age=31536000, immutable"))
+      val listing = send(Method.GET, s"$source/assets", "")
+      assertEquals(listing.status, 200, listing.text)
+      assert(listing.text.contains("\"name\":\"a.png\""), listing.text)
+      val missing = send(Method.GET, "/api/sources/missing2026_source/assets", "")
+      assertEquals(missing.status, 200, missing.text)
+      assertEquals(missing.text, "[]")
+      val noFile = send(Method.GET, "/source/figure2026_source/assets/missing.png", "")
+      assertEquals(noFile.status, 404, noFile.text)
+      assert(noFile.text.contains("No asset 'missing.png' for 'figure2026_source'"), noFile.text)
       assertEquals(
         readFromString[Asset.Stored](send(Method.POST, s"$source/assets", upload).text).stored,
         Asset.Count(1)
@@ -147,6 +156,7 @@ final class FigureRoutesSuite extends FunSuite:
   test("source figure reads and writes require their independent media grants"):
     served(TestComposition.researcher) { send =>
       Vector(
+        send(Method.GET, s"$source/assets", ""),
         send(Method.GET, detail, ""),
         send(Method.GET, "/source/figure2026_source/assets/a.png", ""),
         send(Method.POST, s"$source/assets", upload),
