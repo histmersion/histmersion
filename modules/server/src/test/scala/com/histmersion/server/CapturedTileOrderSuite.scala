@@ -3,7 +3,7 @@ package server
 
 import domain.catalogue.events.{EventService, GeometryCodec}
 import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCoord, TileGrid}
-import domain.catalogue.places.{CatalogueState, Place, SiteType}
+import domain.catalogue.places.{CatalogueState, Place}
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -103,7 +103,7 @@ final class CapturedTileOrderSuite extends FunSuite:
         Place.Kind("site"),
         geometry = Some(Place.Geometry("""{"type":"Point","coordinates":[34.6,40.0]}""")),
         period = Place.Period(Some(Year(-1600L)), Some(Year(-1200L))),
-        siteType = Some(SiteType.Settlement)
+        siteType = Some(Place.Entry.SiteType("settlement"))
       )
     }.toMap
     val state = AtomicReference(CatalogueState(places = places))

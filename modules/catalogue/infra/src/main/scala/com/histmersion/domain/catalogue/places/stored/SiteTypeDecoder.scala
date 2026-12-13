@@ -23,15 +23,13 @@ final class SiteTypeDecoder extends SiteType.Decoder, Place.Properties.Modern.De
       obj.flatMap(_(name)).flatMap(_.asString).map(SiteType.Token.lifted)
     val classes =
       obj.flatMap(_("p31")).flatMap(_.asArray).toVector.flatten.flatMap(_.asString).map(SiteType.Token.lifted)
-    place.siteType.orElse(
-      SiteType.of(
-        place.kind,
-        SiteType.Attributes(
-          stored = None,
-          featureTypes = field("feature_types"),
-          fcode = field("fcode"),
-          p31 = classes,
-          importedClass = field("class")
-        )
+    SiteType.of(
+      place.kind,
+      SiteType.Attributes(
+        stored = place.siteType.map(value => SiteType.Token.lifted(Place.Entry.SiteType.rawOf(value))),
+        featureTypes = field("feature_types"),
+        fcode = field("fcode"),
+        p31 = classes,
+        importedClass = field("class")
       )
     )
