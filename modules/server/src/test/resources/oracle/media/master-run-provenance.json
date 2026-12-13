@@ -1,0 +1,42 @@
+{
+  "answers": {
+    "covers.txt": {
+      "bytes": 5979,
+      "sha256": "af97e843e4473e72a5675ee251f7e30482c58ebc6d3084de33012b5c08cb94c7"
+    },
+    "exchange.txt": {
+      "bytes": 47921,
+      "sha256": "9a77ce6a21e006f972dae11aef5b7740512afa11a3617145cf4df0b1e9420229"
+    },
+    "imports.txt": {
+      "bytes": 114188,
+      "sha256": "0bd89402d663ecc0dc70349491f30d990378ca6dd8e72aa9ccf176e907de9c7a"
+    },
+    "licences.txt": {
+      "bytes": 10065,
+      "sha256": "9f3e596fe221b1180bbaa8b3d0237beb1f5f900f19634d68b0847a0c039a0a7b"
+    },
+    "pictures.txt": {
+      "bytes": 68175,
+      "sha256": "8ab71a2b90e79f21667126aa6f6062024b867d4469da7217b3f505f72f127fd4"
+    }
+  },
+  "counts": {
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "tests": 4
+  },
+  "junit_sha256": "79acb756046713e5425a04780e28c8a5dfe1cde39a2a04d0a3b18097c45f27ed",
+  "log_sha256": "f5bf52472b24f51b4cdabf42e11213dbf0b7e436059d1795a921f13d65858869",
+  "master": "4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21",
+  "runtime": {
+    "java.awt.headless": "true",
+    "java.vendor": "GraalVM Community",
+    "java.version": "25.0.5.0.3",
+    "java.vm.name": "OpenJDK 64-Bit Server VM",
+    "os.arch": "aarch64",
+    "os.name": "Mac OS X"
+  },
+  "suite": "com.histmersion.server.MediaOracleSuite"
+}

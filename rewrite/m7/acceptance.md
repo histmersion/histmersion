@@ -15,7 +15,7 @@ revision and limitations. CI means the required `next` workflow checks.
 
 | slice | state | evidence required before met |
 |---|---|---|
-| **S0** oracle fixture and harness | unchanged five answers and hash manifest installed locally (§15); capture and replay unfinished | pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
+| **S0** oracle fixture and harness | unchanged five answers and a passing pinned-master run recorded locally (§15); capture and replay unfinished | capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | storage and metadata reads implemented locally (§12–14, §16); surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
@@ -713,9 +713,17 @@ The five original answer files are installed unchanged under server's `oracle/me
 `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` and checks the inventory, byte counts and SHA-256 manifest.
 `--install` refuses to overwrite a different answer. No scenario was re-recorded or normalized anew.
 
-This establishes the original answers' provenance only. It does not establish a passing master execution,
-request captures, generated checkpoints, replay ledger, next comparisons or restored-density measurements.
-Those remain S0/S2 requirements. The existing original 404 binary routes and 400 IIIF answers remain intact.
+The original unmodified master suite passed all four scenarios uncached, with 0 failures and 0 skipped.
+The run used GraalVM 25.0.5.0.3 on macOS aarch64, headless AWT, the required test database on port 55473
+and oracle updating disabled. The first run's test JVM exited 134; a headless run completed successfully
+without source or rule edits. All five answers and the detached checkout remained unchanged.
+`--record-master TREE LOG` requires a clean checkout at the exact pin, checks its answer bytes, JUnit counts,
+headless runtime property and successful uncached log, and records their hashes in `master-run-provenance.json`.
+The successful run log is `target/m7-media-master-headless.log`.
+
+This establishes original answer provenance and the original master execution. Request captures, generated
+checkpoints, replay ledger, next comparisons and restored-density measurements remain S0/S2 requirements.
+The existing original 404 binary routes and 400 IIIF answers remain intact.
 
 ## 16. Picture metadata queries and immutable geometry
 
