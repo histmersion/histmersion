@@ -1,0 +1,10 @@
+package com.histmersion
+package domain.catalogue.maptiles
+
+import domain.catalogue.places.{Place, SiteType}
+
+final class Classification(decoder: SiteType.Decoder):
+  def kind: Option[SiteType] = Some(SiteType.Palace)
+  def kinds = SiteType.values
+  def token(kind: SiteType) = SiteType.Token.lifted(kind.wire)
+  def stored: Option[Place.Entry.SiteType] = None
