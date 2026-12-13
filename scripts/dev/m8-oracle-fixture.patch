@@ -1,0 +1,698 @@
+--- a/modules/server/src/test/scala/com/histmersion/server/DataOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/DataOracleSuite.scala
+@@ -102,6 +102,7 @@
+   private lazy val scratch = ScratchDatabases("histmersion_s6o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+ 
+   override def afterSuite(): Unit =
++    M8Capture.finished("DataOracleSuite")
+     if testDb.isDefined then scratch.dropAll()
+ 
+   // ── the servers ────────────────────────────────────────────────────────────────────────────
+@@ -160,18 +161,21 @@
+       val b = Composition
+         .server(cfgFor(name), ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0), OfflineConverter(), system = system)
+         .start()
++      M8Capture.serving(b.port, "DataOracleSuite", cfgFor(name).db.url.value, tmp)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def bytes(url: String): Array[Byte] =
+-    val r = http.send(HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
++    val r = M8Capture.send(http, HttpRequest.newBuilder(URI.create(url)).build(), HttpResponse.BodyHandlers.ofByteArray())
+     assertEquals(r.statusCode, 200, String(r.body, UTF_8).take(500))
+     r.body
+   private def get(url: String): String = String(bytes(url), UTF_8)
+   private def send(req: HttpRequest.Builder): String =
+-    val r = http.send(req.build(), HttpResponse.BodyHandlers.ofString())
++    val r = M8Capture.send(http, req.build(), HttpResponse.BodyHandlers.ofString())
+     s"${r.statusCode} ${r.body}"
+   private def postBytes(url: String, body: Array[Byte]): String =
+     send(
+@@ -524,6 +528,9 @@
+   /** uid → the record it names, in every database the suite made. */
+   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
+   private def names(dss: List[(String, DataSource)]): Map[String, String] =
++    M8Capture.identities("DataOracleSuite", uncapturedNames(dss))
++
++  private def uncapturedNames(dss: List[(String, DataSource)]): Map[String, String] =
+     val queries = List(
+       "SELECT uid::text, 'source:' || citekey FROM sources",
+       "SELECT uid::text, 'finding:' || id FROM findings",
+@@ -659,6 +666,7 @@
+       .mkString("", "\n", "\n")
+ 
+   private def compare(name: String, actual: String): Unit =
++    M8Capture.answer("DataOracleSuite", name, actual)
+     val file = oracleDir.resolve(name)
+     if update then
+       Files.createDirectories(oracleDir)
+--- a/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/LibraryOracleSuite.scala
+@@ -49,6 +49,7 @@
+   private lazy val scratch = ScratchDatabases("histmersion_s10o", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
+ 
+   override def afterSuite(): Unit =
++    M8Capture.finished("LibraryOracleSuite")
+     if testDb.isDefined then scratch.dropAll()
+ 
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+@@ -82,15 +83,18 @@
+           system = FixedClock.system
+         )
+         .start()
++      M8Capture.serving(b.port, "LibraryOracleSuite", cfgFor(name).db.url.value, tmp)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def enc(s: String) = URLEncoder.encode(s, UTF_8)
+ 
+   private def raw(req: HttpRequest.Builder): HttpResponse[Array[Byte]] =
+-    http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray())
++    M8Capture.send(http, req.build(), HttpResponse.BodyHandlers.ofByteArray())
+ 
+   private def get(url: String): String =
+     val r = raw(HttpRequest.newBuilder(URI.create(url)))
+@@ -270,9 +274,11 @@
+ 
+   private def craft(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val _ = step("places import regions", post(s"$url/api/places/import?kind=region", regions, "text/plain"))
+     val _ = step("places import sites", post(s"$url/api/places/import?kind=site", sites, "text/plain"))
+     val h = ok(step("places build-hierarchy", post(s"$url/api/places/build-hierarchy")))
+@@ -497,9 +503,11 @@
+ 
+   private def sources(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val ck = "zqalpha1990_tell"
+     val gets = List(
+       s"sources/$ck",
+@@ -647,9 +655,11 @@
+ 
+   private def citations(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val gets = List(
+       "neighbors/zqalpha1990_tell",
+       "neighbors/zqalpha1990_tell?kind=refutes",
+@@ -682,9 +692,11 @@
+ 
+   private def search(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val filters = List(
+       "",
+       "q=walls",
+@@ -821,9 +833,11 @@
+ 
+   private def referrers(url: String, ds: DataSource, names: () => Map[String, String]): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     log ++= s"== rows before\n${rows(ds, names())}"
+     val renames = List(
+       ("zqalpha1990_tell", "zqalpha1991_walls", "rename alpha"),
+@@ -889,6 +903,9 @@
+ 
+   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
+   private def names(ds: DataSource): Map[String, String] =
++    M8Capture.identities("LibraryOracleSuite", uncapturedNames(ds))
++
++  private def uncapturedNames(ds: DataSource): Map[String, String] =
+     val queries = List(
+       "SELECT uid::text, 'source:' || citekey FROM sources",
+       "SELECT origin::text, 'origin-of:' || citekey FROM sources WHERE origin IS NOT NULL",
+@@ -970,6 +987,7 @@
+       .mkString("", "\n", "\n")
+ 
+   private def compare(name: String, actual: String): Unit =
++    M8Capture.answer("LibraryOracleSuite", name, actual)
+     val file = oracleDir.resolve(name)
+     if update then
+       Files.createDirectories(oracleDir)
+@@ -1018,7 +1036,10 @@
+ 
+   private def craftExchange(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = M8Capture.step(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step("label", send("PUT", s"$url/api/instance", """{"label":"zxlib"}"""))
+     step(
+       "put one",
+@@ -1060,7 +1081,10 @@
+ 
+   private def editExchange(lib: String, home: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = M8Capture.step(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step(
+       "lib: one's findings, body and edges",
+       send(
+@@ -1170,7 +1194,10 @@
+ 
+   private def craftChecks(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = M8Capture.step(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     val sites = (1 to 4)
+       .map(i =>
+         s"""{"@id":"zx_pt$i","type":"Feature","properties":{"title":"${if i == 1 then "Zxville" else s"Zxpoint $i"}"},
+--- a/modules/server/src/test/scala/com/histmersion/server/ResearchOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/ResearchOracleSuite.scala
+@@ -44,6 +44,7 @@
+   private lazy val scratch = ScratchDatabases("histmersion_s11o", base.db.modify(_.url).setTo(TestDb.dbUrl.get))
+ 
+   override def afterSuite(): Unit =
++    M8Capture.finished("ResearchOracleSuite")
+     if testDb.isDefined then scratch.dropAll()
+ 
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+@@ -71,15 +72,18 @@
+       val b = Composition
+         .server(cfgFor(name), ServerConfig.Host("127.0.0.1"), ServerConfig.Port(0), OfflineConverter())
+         .start()
++      M8Capture.serving(b.port, "ResearchOracleSuite", cfgFor(name).db.url.value, tmp)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def enc(s: String) = URLEncoder.encode(s, UTF_8)
+ 
+   private def raw(req: HttpRequest.Builder): HttpResponse[Array[Byte]] =
+-    http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray())
++    M8Capture.send(http, req.build(), HttpResponse.BodyHandlers.ofByteArray())
+ 
+   private def get(url: String): String =
+     val r = raw(HttpRequest.newBuilder(URI.create(url)))
+@@ -274,9 +278,11 @@
+ 
+   private def articles(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put walls (a concept with a filter, extra queries, a reason)",
+@@ -665,9 +671,11 @@
+ 
+   private def craftChecks(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put filler",
+@@ -731,9 +739,11 @@
+ 
+   private def craftExchange(url: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     craftSources(url, step)
+     val _ = step(
+       "put walls",
+@@ -771,7 +781,10 @@
+ 
+   private def editExchange(lib: String, home: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = M8Capture.step(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step(
+       "lib: walls, the first paragraph",
+       send(
+@@ -826,7 +839,10 @@
+ 
+   private def editLinks(lib: String, home: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): Unit = log ++= s"== $name\n$answer\n"
++    def step(name: String, answer: => String): Unit = M8Capture.step(name) {
++      val result = answer
++      val _ = log ++= s"== $name\n$result\n"
++    }
+     step(
+       "lib: rename delta (cited by walls' reasons)",
+       post(s"$lib/api/sources/zrdelta2010_survey/rename", """{"newCitekey":"zrdelta2011_survey"}""")
+@@ -969,6 +985,9 @@
+ 
+   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
+   private def names(ds: DataSource): Map[String, String] =
++    M8Capture.identities("ResearchOracleSuite", uncapturedNames(ds))
++
++  private def uncapturedNames(ds: DataSource): Map[String, String] =
+     val queries = List(
+       "SELECT uid::text, 'source:' || citekey FROM sources",
+       "SELECT uid::text, 'article:' || slug FROM articles",
+@@ -1142,6 +1161,7 @@
+       .mkString("", "\n", "\n")
+ 
+   private def compare(name: String, actual: String): Unit =
++    M8Capture.answer("ResearchOracleSuite", name, actual)
+     val file = oracleDir.resolve(name)
+     if update then
+       Files.createDirectories(oracleDir)
+--- a/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala
+@@ -73,6 +73,7 @@
+   private lazy val scratch = ScratchDatabases("histmersion_s8o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+ 
+   override def afterSuite(): Unit =
++    M8Capture.finished("CatalogueOracleSuite")
+     if testDb.isDefined then scratch.dropAll()
+ 
+   // ── the servers ────────────────────────────────────────────────────────────────────────────
+@@ -123,15 +124,18 @@
+           system = FixedClock.system
+         )
+         .start()
++      M8Capture.serving(b.port, "CatalogueOracleSuite", cfg.db.url.value, tmp)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def enc(s: String) = URLEncoder.encode(s, UTF_8)
+ 
+   private def raw(req: HttpRequest.Builder): HttpResponse[Array[Byte]] =
+-    http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray())
++    M8Capture.send(http, req.build(), HttpResponse.BodyHandlers.ofByteArray())
+ 
+   /** Status and body: every read is recorded as it answers, a refusal included. */
+   private def get(url: String): String =
+@@ -312,9 +316,11 @@
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+   private def craft(url: String, ds: DataSource, name: String = "cat"): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val _ = step("periods seed", post(s"$url/api/periods/seed"))
+     val dump = scala.io.Source.fromResource("periods/periodo_dump.json")(using scala.io.Codec.UTF8).mkString
+     val _ = step("periods import", post(s"$url/api/periods/import?dataset=local", dump, "text/plain"))
+@@ -801,6 +807,9 @@
+   /** uid → the record it names. */
+   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
+   private def names(dss: List[(String, DataSource)]): Map[String, String] =
++    M8Capture.identities("CatalogueOracleSuite", uncapturedNames(dss))
++
++  private def uncapturedNames(dss: List[(String, DataSource)]): Map[String, String] =
+     val queries = List(
+       "SELECT uid::text, 'source:' || citekey FROM sources",
+       "SELECT uid::text, 'finding:' || id FROM findings",
+@@ -945,6 +954,7 @@
+       .mkString("", "\n", "\n")
+ 
+   private def compare(name: String, actual: String): Unit =
++    M8Capture.answer("CatalogueOracleSuite", name, actual)
+     val file = oracleDir.resolve(name)
+     if update then
+       Files.createDirectories(oracleDir)
+@@ -1106,9 +1116,11 @@
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+   private def gazetteer(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     def job(name: String, answer: String): Unit =
+       val started = step(name, answer)
+       if started.startsWith("200 ") then
+@@ -1288,9 +1300,11 @@
+     */
+   private def diverge(catUrl: String, cat: DataSource, homeUrl: String, home: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val imported =
+       connect(cat)(sql"SELECT id FROM events WHERE catalogue IS NOT NULL ORDER BY id".query[String].run().toList)
+     // home first, so that cat's later edits are the newer ones
+--- a/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala
+@@ -106,9 +106,11 @@
+   private lazy val scratch = ScratchDatabases("histmersion_s9o", base.db.modify(_.url).setTo(DbConfig.Url(testDb.get)))
+ 
+   override def afterSuite(): Unit =
++    M8Capture.finished("MediaOracleSuite")
+     if testDb.isDefined then scratch.dropAll()
+ 
+   private def compare(name: String, actual: String): Unit =
++    M8Capture.answer("MediaOracleSuite", name, actual)
+     val file = oracleDir.resolve(name)
+     if update then
+       Files.createDirectories(oracleDir)
+@@ -352,14 +354,17 @@
+           system = FixedClock.system
+         )
+         .start()
++      M8Capture.serving(b.port, "MediaOracleSuite", cfgFor(name).db.url.value, tmp)
+       try body(s"http://127.0.0.1:${b.port}")
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+ 
+   private def raw(req: HttpRequest.Builder): HttpResponse[Array[Byte]] =
+-    http.send(req.build(), HttpResponse.BodyHandlers.ofByteArray())
++    M8Capture.send(http, req.build(), HttpResponse.BodyHandlers.ofByteArray())
+ 
+   private def get(url: String): String =
+     val r = raw(HttpRequest.newBuilder(URI.create(url)))
+@@ -525,9 +530,11 @@
+   /** Writes, each recorded with its answer. */
+   private def craft(url: String, ds: DataSource): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val _ = step("places import sites", post(s"$url/api/places/import?kind=site", sites, "text/plain"))
+     val _ = step(
+       "source with figures",
+@@ -832,6 +839,9 @@
+   /** uid → the record it names. */
+   @tolerated(LintRule.G58Raw, "pending G58 (SQL text only through the codecs)")
+   private def names(dss: List[(String, DataSource)]): Map[String, String] =
++    M8Capture.identities("MediaOracleSuite", uncapturedNames(dss))
++
++  private def uncapturedNames(dss: List[(String, DataSource)]): Map[String, String] =
+     val queries = List(
+       "SELECT uid::text, 'source:' || citekey FROM sources",
+       "SELECT uid::text, 'finding:' || id FROM findings",
+@@ -1426,9 +1436,11 @@
+     */
+   private def diverge(srcUrl: String, src: DataSource, homeUrl: String): String =
+     val log = StringBuilder()
+-    def step(name: String, answer: String): String =
+-      log ++= s"== $name\n$answer\n"
+-      answer
++    def step(name: String, answer: => String): String = M8Capture.step(name) {
++      val result = answer
++      log ++= s"== $name\n$result\n"
++      result
++    }
+     val figD = image(30, 30, 5, "png")
+     val figE = image(30, 30, 6, "png")
+     val _ = step(
+--- a/modules/server/src/test/scala/com/histmersion/server/DataTreeOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/DataTreeOracleSuite.scala
+@@ -78,7 +78,7 @@
+ 
+   private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+   private def send(req: HttpRequest): (Int, String) =
+-    val r = http.send(req, HttpResponse.BodyHandlers.ofString())
++    val r = M8Capture.send(http, req, HttpResponse.BodyHandlers.ofString())
+     (r.statusCode, r.body)
+   private def get(url: String) = send(HttpRequest.newBuilder(URI.create(url)).build())
+   private def post(url: String, body: String) =
+@@ -125,6 +125,7 @@
+           )
+         )
+         .start()
++      M8Capture.serving(b.port, "DataTreeOracleSuite", l.config.db.url.value, root)
+       try
+         val url = s"http://127.0.0.1:${b.port}"
+         assertEquals(get(s"$url/api/health")._1, 200)
+@@ -142,7 +143,9 @@
+         assertEquals(us, 202, ub)
+         val done = awaitHttp(url, field(ub, "jobId").getOrElse(fail(ub)))
+         assert(done.contains("\"done\"") || done.contains("\"failed\""), done)
+-      finally b.stop()
++      finally
++        M8Capture.stopped(b.port)
++        b.stop()
+     }
+ 
+   @tolerated(LintRule.G44, "pending G44 (raw value only in the newtype's companion or at a lifted boundary)")
+@@ -324,6 +327,7 @@
+     serverRun()
+     basemapRun()
+     spoolRun()
++    M8Capture.finished("DataTreeOracleSuite")
+     val actual = tree()
+     if update then
+       Files.createDirectories(oracle.getParent)
+--- /dev/null
++++ b/modules/server/src/test/scala/com/histmersion/server/M8Capture.scala
+@@ -0,0 +1,158 @@
++package com.histmersion
++package server
++
++import util.json.RawJson
++import util.json.RawJson.noSpaces
++
++import hearth.kindlings.jsoniterjson.Json
++
++import java.io.ByteArrayOutputStream
++import java.net.http.{HttpClient, HttpRequest, HttpResponse}
++import java.nio.ByteBuffer
++import java.nio.charset.StandardCharsets.UTF_8
++import java.nio.file.{Files, Path}
++import java.util.concurrent.{CompletableFuture, Flow, TimeUnit}
++
++import scala.collection.concurrent.TrieMap
++object M8Capture:
++  final private case class Site(suite: String, url: String, root: Path)
++
++  private val sites = TrieMap.empty[Int, Site]
++  private val history = TrieMap.empty[(String, String), Site]
++  private val label = ThreadLocal.withInitial(() => "")
++  private val input = Files.createTempDirectory("histmersion-m8-capture-input")
++
++  private def text(value: String): Json = Json.fromString(value)
++
++  private def invoke(action: String, record: Json): String =
++    val metadata = Files.createTempFile(input, "metadata-", ".json")
++    val output = Files.createTempFile(input, "result-", ".json")
++    val _ = Files.writeString(metadata, record.noSpaces, UTF_8)
++    val process = new ProcessBuilder(
++      "python3",
++      sys.env("HISTMERSION_M8_CAPTURE"),
++      action,
++      "--metadata",
++      metadata.toString,
++      "--output",
++      sys.env("HISTMERSION_M8_CAPTURE_DIR")
++    ).redirectOutput(output.toFile).redirectError(ProcessBuilder.Redirect.INHERIT).start()
++    if process.waitFor() != 0 then throw IllegalStateException(s"M8 capture failed: $action")
++    Files.readString(output, UTF_8)
++
++  private def bodyFile(bytes: Array[Byte]): Path =
++    val path = Files.createTempFile(input, "body-", ".bin")
++    val _ = Files.write(path, bytes)
++    path
++
++  def serving(port: Int, suite: String, url: String, root: Path): Unit =
++    val site = Site(suite, url, root)
++    sites.put(port, site)
++    history.put((suite, url), site)
++    ()
++
++  def stopped(port: Int): Unit =
++    sites.remove(port)
++    ()
++
++  def step[A](name: String)(run: => A): A =
++    val previous = label.get()
++    label.set(name)
++    try run
++    finally label.set(previous)
++
++  private def requestBody(request: HttpRequest): Array[Byte] =
++    if request.bodyPublisher().isEmpty then Array.emptyByteArray
++    else
++      val result = CompletableFuture[Array[Byte]]()
++      val bytes = ByteArrayOutputStream()
++      request
++        .bodyPublisher()
++        .get()
++        .subscribe(new Flow.Subscriber[ByteBuffer]:
++          def onSubscribe(subscription: Flow.Subscription): Unit = subscription.request(Long.MaxValue)
++          def onNext(buffer: ByteBuffer): Unit =
++            val part = new Array[Byte](buffer.remaining())
++            buffer.get(part)
++            bytes.write(part)
++          def onError(error: Throwable): Unit =
++            result.completeExceptionally(error)
++            ()
++          def onComplete(): Unit =
++            result.complete(bytes.toByteArray)
++            ())
++      result.get(10, TimeUnit.SECONDS)
++
++  private def checkpoint(site: Site, method: String, path: String, headers: String, bytes: Array[Byte]): String =
++    invoke(
++      "checkpoint",
++      Json.obj(
++        "suite" -> text(site.suite),
++        "url" -> text(site.url),
++        "root" -> text(site.root.toString),
++        "method" -> text(method),
++        "path" -> text(path),
++        "step" -> text(label.get()),
++        "headers" -> text(headers),
++        "body" -> text(bodyFile(bytes).toString)
++      )
++    )
++
++  def send[A <: Matchable](
++      http: HttpClient,
++      request: HttpRequest,
++      handler: HttpResponse.BodyHandler[A]
++  ): HttpResponse[A] =
++    val site = sites.getOrElse(request.uri().getPort, throw IllegalStateException("unknown M8 capture server"))
++    val before = checkpoint(
++      site,
++      request.method(),
++      request.uri().getRawPath + Option(request.uri().getRawQuery).fold("")("?" + _),
++      request.headers().map().toString,
++      requestBody(request)
++    )
++    val result = http.send(request, handler)
++    val bytes = result.body() match
++      case value: String      => value.getBytes(UTF_8)
++      case value: Array[Byte] => value
++      case _                  => throw IllegalStateException("unsupported M8 response body")
++    val _ = invoke(
++      "response",
++      Json.obj(
++        "request" -> RawJson
++          .parse(before)
++          .fold(error => throw IllegalStateException(error.toString), identity),
++        "status" -> Json.fromInt(result.statusCode()),
++        "headers" -> text(result.headers().map().toString),
++        "body" -> text(bodyFile(bytes).toString)
++      )
++    )
++    result
++
++  private def project(suite: String, name: String, kind: String, bytes: Array[Byte]): Unit =
++    val _ = invoke(
++      "projection",
++      Json.obj(
++        "suite" -> text(suite),
++        "name" -> text(name),
++        "kind" -> text(kind),
++        "body" -> text(bodyFile(bytes).toString)
++      )
++    )
++
++  def identities(suite: String, names: Map[String, String]): Map[String, String] =
++    project(
++      suite,
++      "identities",
++      "identities",
++      names.toVector.sorted.map((uid, name) => s"$uid\t$name").mkString("", "\n", "\n").getBytes(UTF_8)
++    )
++    names
++
++  def answer(suite: String, name: String, actual: String): Unit =
++    project(suite, name, "answer", actual.getBytes(UTF_8))
++
++  def finished(suite: String): Unit =
++    history.values.filter(_.suite == suite).toVector.sortBy(_.url).foreach { site =>
++      val _ = checkpoint(site, "FINAL", "", "", Array.emptyByteArray)
++    }

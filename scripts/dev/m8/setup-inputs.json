@@ -1,0 +1,68 @@
+[
+  {
+    "suite": "DataOracleSuite",
+    "database_suffix": "_work_test",
+    "path": "/api/bundle",
+    "occurrence": 2,
+    "source": "DataOracleSuite.editBoth",
+    "operations": [
+      {"owner":"library","collection":"work","operation":"source-findings","citekey":"zzalpha2001_storm","claims":["the storm god of Hatti is Tarhunna of Arinna","Hattusa burned around 1180 BC","a third claim, work's"],"summary":"edited at work"},
+      {"owner":"library","collection":"home","operation":"source-summary","citekey":"zzalpha2001_storm","summary":"edited at home"},
+      {"owner":"library","collection":"work","operation":"source-rename","citekey":"zzbeta2005_kingdom","to":"zzbeta2005_hittites"},
+      {"owner":"research","collection":"work","operation":"article-put","slug":"zz_storm","title":"Storm gods","kind":"concept","body":"Intro [[zzalpha2001_storm]].\n\nMiddle part, at work.\n\nEnd."},
+      {"owner":"research","collection":"home","operation":"article-put","slug":"zz_storm","title":"Storm gods","kind":"concept","body":"Intro [[zzalpha2001_storm]].\n\nMiddle part, at home.\n\nEnd."},
+      {"owner":"research","collection":"work","operation":"article-put","slug":"zz_kingdom","title":"Kingdoms","kind":"culture","body":"One (work) [[zzbeta2005_kingdom]].\n\nTwo."},
+      {"owner":"research","collection":"home","operation":"article-put","slug":"zz_kingdom","title":"Kingdoms","kind":"culture","body":"One [[zzbeta2005_kingdom]].\n\nTwo (home)."},
+      {"owner":"catalogue","collection":"work","operation":"event-delete","id":"zz_event_gone"},
+      {"owner":"automation","collection":"work","operation":"goal-delete","slug":"zz_goal_gone"},
+      {"owner":"library","collection":"work","operation":"source-create","citekey":"zzdelta2020_new","title":"A New Book","year":2020,"claims":["new at work"],"template":"DataOracleSuite.src"},
+      {"owner":"automation","collection":"work","operation":"queue-add","list":"tasks","text":"a task work added","topic":"oracle"}
+    ]
+  },
+  {
+    "suite":"LibraryOracleSuite","database_suffix":"_xchecks_test","path":"/api/lint","occurrence":1,
+    "source":"LibraryOracleSuite.craftChecks",
+    "operations":[
+      {"owner":"library","operation":"fixture-digest","citekeys":["zxg2007_doia","zxh2008_doib"],"sha256":"aa00000000000000000000000000000000000000000000000000000000000000"},
+      {"owner":"library","operation":"fixture-remove-chunks","citekey":"zxi2009_stale"}
+    ]
+  },
+  {
+    "suite":"CatalogueOracleSuite","step":"home: place both","source":"CatalogueOracleSuite.diverge",
+    "operations":[
+      {"owner":"catalogue","operation":"place-site-type","id":"zz_hill","siteType":"Q15661340"},
+      {"owner":"catalogue","operation":"place-site-type","id":"zz_mound","siteType":"Q839954"}
+    ]
+  },
+  {
+    "suite":"CatalogueOracleSuite","step":"home: event tremor","source":"CatalogueOracleSuite.diverge",
+    "operations":[
+      {"owner":"catalogue","operation":"period-create","id":"zz_age","label":"The Zz age","from":-1500,"to":-1002,"region":"Zzland","dataset":"local"},
+      {"owner":"catalogue","operation":"period-create","id":"zz_dusk_h","label":"The Zz dusk","from":-1200,"to":-1002,"region":"Zzland","dataset":"local"}
+    ]
+  },
+  {
+    "suite":"CatalogueOracleSuite","step":"cat: place renamed","source":"CatalogueOracleSuite.diverge",
+    "operations":[{"owner":"catalogue","operation":"place-site-type","id":"zz_hill","siteType":"Q839954"}]
+  },
+  {
+    "suite":"CatalogueOracleSuite","step":"cat: event quake","source":"CatalogueOracleSuite.diverge",
+    "operations":[
+      {"owner":"catalogue","operation":"period-create","id":"zz_age","label":"The Zz era","from":-1600,"to":-1002,"region":"Zzland","dataset":"local"},
+      {"owner":"catalogue","operation":"period-create","id":"zz_dusk_c","label":"The Zz dusk","from":-1200,"to":-1002,"region":"Zzland","dataset":"local"}
+    ]
+  },
+  {
+    "suite":"MediaOracleSuite","step":"event","source":"MediaOracleSuite.craft",
+    "operations":[
+      {"owner":"library","operation":"source-license","citekey":"zqfig2001_tell","license":"CC-BY-4.0"},
+      {"owner":"library","operation":"source-identifier","citekey":"zqbook1999_ships","scheme":"isbn","value":"9780000000002"},
+      {"owner":"library","operation":"source-calibre-id","citekey":"zqbook1999_ships","calibreId":"5"}
+    ]
+  },
+  {
+    "suite":"MediaOracleSuite","database_suffix":"_xsrc_test","path":"/api/bundle","occurrence":2,
+    "source":"MediaOracleSuite.diverge",
+    "operations":[{"owner":"library","operation":"source-touch","citekey":"zqfig2001_tell"}]
+  }
+]
