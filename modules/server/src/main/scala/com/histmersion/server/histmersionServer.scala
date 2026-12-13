@@ -293,6 +293,8 @@ import scala.jdk.CollectionConverters.*
                     coreLimits <- CoreBudgetBoot.limits(graph)
                     verdicts <- Composition.verdictSettings(graph)
                     recheckSettings <- Composition.recheckSettings(graph)
+                    recheckSchedule <- Composition.recheckSchedule(graph)
+                    decisionModes <- Composition.decisionModes(graph)
                     sweepSettings <- Composition.sweepSettings(graph)
                     candidateLimits <- Composition.candidateLimits(graph)
                     acquirePolicy <- Composition.acquirePolicy(graph)
@@ -306,6 +308,8 @@ import scala.jdk.CollectionConverters.*
                     coreLimits,
                     verdicts,
                     recheckSettings,
+                    recheckSchedule,
+                    decisionModes,
                     sweepSettings,
                     candidateLimits,
                     acquirePolicy,
@@ -325,6 +329,8 @@ import scala.jdk.CollectionConverters.*
                           coreLimits,
                           verdicts,
                           recheckSettings,
+                          recheckSchedule,
+                          decisionModes,
                           sweepSettings,
                           candidateLimits,
                           acquirePolicy,
@@ -539,6 +545,11 @@ import scala.jdk.CollectionConverters.*
                               fetchSettings
                             )
                             val composition = Composition(
+                              openWork = domain.automation.subjects.OpenWorkService(
+                                opened.transactor,
+                                domain.automation.subjects.PostgresOpenWorkRepository()
+                              ),
+                              decisionModes = decisionModes,
                               settings = settings,
                               access = access,
                               roles = roles,
@@ -724,6 +735,7 @@ import scala.jdk.CollectionConverters.*
                               pluginHttp = summon[Http],
                               pluginGuard = Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
                               upstreamQuotas = quotas,
+                              coreLimits = coreLimits,
                               upstreamBudgets = budgets,
                               worklist = worklist,
                               candidates = CandidateService(opened.transactor, PostgresCandidateRepository(), clock),
@@ -734,6 +746,7 @@ import scala.jdk.CollectionConverters.*
                                 def current: Option[Attempt.Generation] = Some(fetching.generation)
                               ,
                               recheckSettings = recheckSettings,
+                              recheckSchedule = recheckSchedule,
                               sweepSettings = sweepSettings,
                               searching = HttpCandidates(
                                 summon[Http],
@@ -802,7 +815,7 @@ import scala.jdk.CollectionConverters.*
                                     )
                                     Scope.every(java.time.Duration.ofSeconds(1))(
                                       composition.authorizer
-                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.drain())
+                                        .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
                                         .flatMap(identity)
                                         .left
                                         .foreach(problems =>

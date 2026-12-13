@@ -12,6 +12,26 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresSubjectRepository extends Subject.Repository:
+  def allowance(now: Autopilot.Time)(using ReadTx): Either[Problems, Autopilot.Facts] =
+    for
+      switches <- sql"""SELECT enabled, drain_since IS NOT NULL FROM agent_autopilot ORDER BY id"""
+        .query[(Autopilot.Enabled, Autopilot.Draining)]
+        .rows
+      backlog <- sql"""SELECT count(*)::int FROM manager_items
+        WHERE kind = ${Item.Kind("oa-ingest")} AND status = ${Item.Status.Pending.wire}""".query[Autopilot.Count].rows
+      ingested <- sql"""SELECT count(*)::int FROM manager_events
+        WHERE kind = ${Item.Kind("ingested")} AND at >= ${Autopilot.Time.dayStart(now)}""".query[Autopilot.Count].rows
+      switch <- switches.headOption.toRight(
+        NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("agent_autopilot"), Schema.Column("id")))
+      )
+      pending <- backlog.headOption.toRight(
+        NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("manager_items"), Schema.Column("id")))
+      )
+      spent <- ingested.headOption.toRight(
+        NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("manager_events"), Schema.Column("id")))
+      )
+    yield Autopilot.Facts(Autopilot.Switch(switch._1, switch._2), backlog = pending, ingested = spent)
+
   def goal(slug: Goal.Slug)(using ReadTx): Either[Problems, Option[Goal]] =
     sql"""SELECT slug, title, status FROM goals WHERE slug = $slug ORDER BY slug COLLATE "C""""
       .query[(Goal.Slug, Goal.Title, Goal.Status.Wire)]

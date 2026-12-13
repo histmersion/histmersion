@@ -7,11 +7,12 @@ On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
 `GET /api/acquire/candidates/watches?goal=…`. Reads require `library.read`; writes
 require `library.write`. Recheck bodies accept `dryRun`, `all`, `id`, `limit` and
 `by`; sweep bodies require `goal` and accept `dryRun`.
-`GET /api/research/state?kind=acquisition` and
-`GET /api/research/state/acquisitions/{id}` read stored acquisition evidence.
-Full research state answers 503 until decisions, tasks and paused runs are available.
-Rechecks are legal-only. Automatic manager passes and restart resumption are not
-available on this branch.
+`GET /api/research/state` combines open approvals, acquisitions, tasks and paused
+runs. Filter by `kind`, `goal` or `who`; totals count both actors before `who` is
+applied. `GET /api/research/state/acquisitions/{id}` reads stored acquisition evidence.
+Rechecks are legal-only. Enabled manager passes respect the interval, persistent
+drain and shared autopilot allowance. Queued and running recheck jobs resume after
+a restart, skipping items checked since the job began.
 
 On `next`, library reads require `library.read`. `GET /api/sources` accepts the search
 filter (`q`, repeated `tag`, `author`, `place`, `topic`, `status`, publication years,

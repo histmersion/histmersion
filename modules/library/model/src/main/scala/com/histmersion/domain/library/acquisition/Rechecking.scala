@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.acquisition
 
+import domain.automation.subjects.{Autopilot, SubjectService}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -15,7 +16,7 @@ import util.runtime.{Live, Serial}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.Clock
+import java.time.{Clock, Duration}
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -29,31 +30,134 @@ final class Rechecking(
     jobs: JobService,
     clock: Clock,
     verdicts: Live[Verdict.Settings],
-    settings: Live[Recheck.Settings]
+    settings: Live[Recheck.Settings],
+    schedule: Live[Recheck.Schedule],
+    subjects: SubjectService
 ) extends SharedCapability:
   private val serial = Serial()
   private val pending = AtomicReference(Option.empty[Rechecking.Pending])
+  private val lastPass = AtomicReference(Option.empty[Worklist.Time])
+
+  def inspect()(using Granted.LibraryRead): Either[Problems, Recheck.Inspection] =
+    val now = Worklist.Time.of(clock)
+    for
+      items <- worklist.list(Worklist.Scope.All)
+      histories <- attempts.of(items.map(_.id))
+      facts <- AcquisitionFacts(sources, worklist, attempts).open()
+      automation <- subjects.allowance(Autopilot.Time.lift.carried(now))
+    yield
+      val history = histories.values.toVector.flatten
+      val tried = Recheck.triedToday(history, now)
+      val fetched = Recheck.fetchedToday(history, now)
+      val shared = Recheck.shared(automation, schedule.current, fetched)
+      val cap = shared.fold(settings.current.perPass)(room =>
+        Recheck.Count.shared(
+          own = settings.current.perPass,
+          left = room.left,
+          cap = room.cap,
+          backlog = room.backlog,
+          fetched = room.fetched,
+          percent = schedule.current.share
+        )
+      )
+      val plan = Recheck.plan(
+        facts,
+        Recheck.Asked(Recheck.Mode.DryRun, Recheck.Scope.Due, None, None),
+        fetching.generation,
+        verdicts.current,
+        Recheck.Settings(perPass = cap, perDay = settings.current.perDay, kept = settings.current.kept),
+        tried,
+        now
+      )
+      val week = history.filter(a => Worklist.Time.due(Worklist.Time.plus(now, Duration.ofDays(-7L)), a.attemptedAt))
+      val next = if plan.due == Recheck.Count(0) then
+        facts
+          .flatMap(_.attempts.headOption)
+          .filter(_.generation == fetching.generation)
+          .map(a =>
+            Worklist.Time.plus(a.attemptedAt, if a.failed then verdicts.current.retry else verdicts.current.every)
+          )
+          .minOption
+      else lastPass.get().map(Worklist.Time.plus(_, schedule.current.every))
+      Recheck.Inspection(
+        plan,
+        triedToday = tried,
+        fetchedToday = fetched,
+        closedWeek =
+          Recheck.Count.of(week.filter(_.outcome match { case Attempt.Outcome.Closed(_) => true; case _ => false })),
+        fetchedWeek =
+          Recheck.Count.of(week.filter(_.outcome match { case Attempt.Outcome.Fetched(_) => true; case _ => false })),
+        next = next,
+        draining = automation.switch.draining,
+        job = pending.get().map(_.job)
+      )
 
   private def planned(asked: Recheck.Asked)(using Granted.LibraryWrite): Either[Problems, Recheck.Plan] =
     for
       all <- worklist.list(Worklist.Scope.All)
       histories <- attempts.of(all.map(_.id))
       facts <- AcquisitionFacts(sources, worklist, attempts).open()
-    yield Recheck.plan(
-      facts,
-      asked,
-      fetching.generation,
-      verdicts.current,
-      settings.current,
-      Recheck.triedToday(histories.values.toVector.flatten, Worklist.Time.of(clock)),
-      Worklist.Time.of(clock)
-    )
+      automation <- subjects.allowance(Autopilot.Time.lift.carried(Worklist.Time.of(clock)))
+    yield
+      val shared = Recheck.shared(
+        automation,
+        schedule.current,
+        Recheck.fetchedToday(histories.values.toVector.flatten, Worklist.Time.of(clock))
+      )
+      val capped = shared.fold(asked.limit.getOrElse(settings.current.perPass))(room =>
+        Recheck.Count.shared(
+          own = asked.limit.getOrElse(settings.current.perPass),
+          left = room.left,
+          cap = room.cap,
+          backlog = room.backlog,
+          fetched = room.fetched,
+          percent = schedule.current.share
+        )
+      )
+      Recheck.plan(
+        facts,
+        Recheck.Asked(asked.mode, asked.scope, asked.item, Some(capped)),
+        fetching.generation,
+        verdicts.current,
+        Recheck.Settings(perPass = capped, perDay = settings.current.perDay, kept = settings.current.kept),
+        Recheck.triedToday(histories.values.toVector.flatten, Worklist.Time.of(clock)),
+        Worklist.Time.of(clock)
+      )
+
+  def tick()(using Granted.LibraryWrite): Either[Problems, Unit] = serial {
+    val now = Worklist.Time.of(clock)
+    val current = schedule.current
+    for
+      automation <- subjects.allowance(Autopilot.Time.lift.carried(now))
+      _ <-
+        if automation.switch.draining == Autopilot.Draining(literal = true) then Right(())
+        else if pending.get().isDefined then drain()
+        else if current.enabled == Autopilot.Enabled(literal = true) && current.managers == Autopilot
+            .Enabled(literal = true) &&
+          lastPass.get().forall(last => Worklist.Time.due(Worklist.Time.plus(last, current.every), now))
+        then
+          lastPass.set(Some(now))
+          val asked = Recheck.Asked(Recheck.Mode.Apply, Recheck.Scope.Due, None, None)
+          planned(asked).flatMap(plan => perform(asked, plan, Rechecking.creator, None)).map(_ => ())
+        else Right(())
+    yield ()
+  }
 
   def run(asked: Recheck.Asked, creator: Creator, detail: Recheck.Count -> Job.Detail)(using
       Granted.LibraryWrite
   ): Either[Problems, Recheck.Report] = serial {
     for
-      _ <- Either.cond(pending.get().isEmpty, (), NonEmptyVector.one(Rechecking.Problem.Busy))
+      _ <- Either.cond(
+        asked.mode == Recheck.Mode.DryRun || pending.get().isEmpty,
+        (),
+        NonEmptyVector.one(Rechecking.Problem.Busy)
+      )
+      automation <- subjects.allowance(Autopilot.Time.lift.carried(Worklist.Time.of(clock)))
+      _ <- Either.cond(
+        asked.mode == Recheck.Mode.DryRun || automation.switch.draining == Autopilot.Draining(literal = false),
+        (),
+        NonEmptyVector.one(Rechecking.Problem.Draining)
+      )
       plan <- planned(asked)
       report <-
         if asked.mode == Recheck.Mode.DryRun then
@@ -71,7 +175,16 @@ final class Rechecking(
               Some(detail(if asked.scope == Recheck.Scope.All then Recheck.Count(0) else plan.allowance))
             )
             .map { job =>
-              pending.set(Some(Rechecking.Pending(job, asked, creator)))
+              pending.set(
+                Some(
+                  Rechecking.Pending(
+                    job,
+                    asked,
+                    creator,
+                    Recheck.Checkpoint(asked.scope, plan.allowance, Worklist.Time.of(clock))
+                  )
+                )
+              )
               Rechecking.empty(asked, plan, Vector.empty, Some(job))
             }
         else perform(asked, plan, creator, None)
@@ -79,31 +192,82 @@ final class Rechecking(
   }
 
   def drain()(using Granted.LibraryWrite): Either[Problems, Unit] = serial {
-    pending.getAndSet(None) match
+    pending.get() match
       case None       => Right(())
       case Some(work) =>
         for
-          _ <- jobs.transition(work.job.id, expected = Stage.Queued, to = Stage.Running)
-          _ <- planned(work.asked).flatMap(plan =>
-            perform(work.asked, plan, work.creator, Some(Rechecking.Note.job(work.job.id)))
+          current <- jobs.find(work.job.id)
+          _ <-
+            if Stage.same(one = current.stage, other = Stage.Queued) then
+              jobs.transition(work.job.id, expected = Stage.Queued, to = Stage.Running).map(_ => ())
+            else Right(())
+          _ <- resumed(work).flatMap(resume =>
+            perform(work.asked, resume.plan, work.creator, Some(Rechecking.Note.job(work.job.id)))
+              .map(report => Rechecking.Completed(report, resume.before))
           ) match
-            case Right(result)  => jobs.done(work.job.id, Rechecking.Progress.of(result))
-            case Left(problems) =>
-              jobs.failed(
-                work.job.id,
-                Job.Progress("acquisition recheck failed"),
-                problems.map(problem =>
-                  Job.Entry(
-                    Job.Entry.Group("acquisition"),
-                    Job.Entry.Case("RecheckFailed"),
-                    Job.Entry.Text.lift.carried(Rechecking.Note.error(problem))
+            case Right(completed) =>
+              jobs
+                .done(work.job.id, Rechecking.Progress.of(completed.report, completed.before))
+                .map(_ => pending.set(None))
+            case Left(problems) if Rechecking.drained(problems) => Right(())
+            case Left(problems)                                 =>
+              jobs
+                .failed(
+                  work.job.id,
+                  Job.Progress("acquisition recheck failed"),
+                  problems.map(problem =>
+                    Job.Entry(
+                      Job.Entry.Group("acquisition"),
+                      Job.Entry.Case("RecheckFailed"),
+                      Job.Entry.Text.lift.carried(Rechecking.Note.error(problem))
+                    )
                   )
                 )
-              )
+                .map(_ => pending.set(None))
         yield ()
   }
 
-  def recover(): Either[Problems, Job.Count] = jobs.interrupted(Job.Kind("acquire_recheck"))
+  private def resumed(
+      work: Rechecking.Pending
+  )(using Granted.LibraryWrite): Either[Problems, Rechecking.Resume] =
+    for
+      all <- worklist.list(Worklist.Scope.All)
+      histories <- attempts.of(all.map(_.id))
+      facts <- AcquisitionFacts(sources, worklist, attempts).open()
+    yield
+      val since = histories.values.toVector.flatten.filter(a => Worklist.Time.due(work.checkpoint.since, a.attemptedAt))
+      val settingsNow = settings.current
+      val left =
+        Recheck.Count.remaining(cap = work.checkpoint.upTo, spent = Recheck.triedToday(since, work.checkpoint.since))
+      Rechecking.Resume(
+        Recheck.plan(
+          Recheck.remaining(facts, work.checkpoint),
+          Recheck.Asked(work.asked.mode, work.asked.scope, None, Some(left)),
+          fetching.generation,
+          verdicts.current,
+          Recheck.Settings(perPass = left, perDay = left, kept = settingsNow.kept),
+          Recheck.Count(0),
+          Worklist.Time.of(clock)
+        ),
+        since
+      )
+
+  def recover(read: Job.Detail -> Either[Problems, Recheck.Checkpoint]): Either[Problems, Job.Count] = serial {
+    for
+      unfinished <- jobs.pending(Job.Kind("acquire_recheck"))
+      _ <- Either.cond(unfinished.size <= 1, (), NonEmptyVector.one(Rechecking.Problem.Busy))
+      restored <- unfinished.headOption.fold[Either[Problems, Option[Rechecking.Pending]]](Right(None)) { job =>
+        job.detail.toRight(NonEmptyVector.one(Rechecking.Problem.Unreadable)).flatMap(read).map { checkpoint =>
+          Some(
+            Rechecking
+              .Pending(job, Recheck.Asked(Recheck.Mode.Apply, checkpoint.scope, None, None), job.creator, checkpoint)
+          )
+        }
+      }
+    yield
+      pending.set(restored)
+      if restored.isDefined then Job.Count(1) else Job.Count(0)
+  }
 
   private def perform(asked: Recheck.Asked, plan: Recheck.Plan, creator: Creator, job: Option[Worklist.Job])(using
       Granted.LibraryWrite
@@ -113,6 +277,12 @@ final class Rechecking(
       .foldLeft[Either[Problems, Vector[(Recheck.Result, Recheck.Row)]]](Right(Vector.empty)) { (before, fact) =>
         for
           rows <- before
+          automation <- subjects.allowance(Autopilot.Time.lift.carried(Worklist.Time.of(clock)))
+          _ <- Either.cond(
+            automation.switch.draining == Autopilot.Draining(literal = false),
+            (),
+            NonEmptyVector.one(Rechecking.Problem.Draining)
+          )
           row <- checked(fact, creator, job)
         yield rows :+ row
       }
@@ -225,10 +395,25 @@ final class Rechecking(
           }
 
 object Rechecking:
-  final private case class Pending(job: Job, asked: Recheck.Asked, creator: Creator)
+  final private case class Resume(plan: Recheck.Plan, before: Vector[Attempt])
+  final private case class Completed(report: Recheck.Report, before: Vector[Attempt])
+  private def drained(problems: Problems): Boolean = problems.toVector match
+    case Vector(Problem.Draining) => true
+    case _                        => false
+  private def creator: Creator = Creator.Automated(
+    Creator.Part.Unrecorded,
+    Creator.Part.Known(Creator.Workflow("acquire-recheck")),
+    Creator.Part.Known(Creator.Agent.Code),
+    Creator.Part.Known(Creator.Surface.Internal)
+  )
+  final private case class Pending(job: Job, asked: Recheck.Asked, creator: Creator, checkpoint: Recheck.Checkpoint)
   enum Problem extends KernelProblem derives CanEqual:
     case Busy
-    def outcome: Outcome = Outcome.Conflict
+    case Unreadable
+    case Draining
+    def outcome: Outcome = this match
+      case Busy | Draining => Outcome.Conflict
+      case Unreadable      => Outcome.Unavailable
 
   private def empty(
       asked: Recheck.Asked,
@@ -273,8 +458,32 @@ object Rechecking:
       Recheck.Row.Detail.lift.carried(text)
 
   private object Progress extends Newtype[String, Pure]:
-    def of(report: Recheck.Report): Job.Progress =
+    def of(report: Recheck.Report, before: Vector[Attempt]): Job.Progress =
+      val priorTries = Recheck.Count.of(before.filter(_.outcome match
+        case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) => true
+        case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _)                        => false))
+      val tried = Recheck.Count.sum(Vector(Recheck.Count.of(report.plan.trying), priorTries))
+      val closed = Recheck.Count.sum(
+        Vector(
+          report.closed,
+          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Closed(_) => true; case _ => false }))
+        )
+      )
+      val fetched = Recheck.Count.sum(
+        Vector(
+          report.fetched,
+          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Fetched(_) => true; case _ => false }))
+        )
+      )
+      val noCopy =
+        Recheck.Count.sum(Vector(report.noCopy, Recheck.Count.of(before.filter(_.outcome == Attempt.Outcome.NoCopy))))
+      val failed = Recheck.Count.sum(
+        Vector(
+          report.failed,
+          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Failed(_) => true; case _ => false }))
+        )
+      )
       val text: T = carry(
-        s"${report.plan.trying.size}/${report.plan.trying.size} items · ${report.closed} closed · ${report.fetched} fetched · ${report.noCopy} no legal copy · ${report.failed} failed"
+        s"${tried.toString}/${tried.toString} items · ${closed.toString} closed · ${fetched.toString} fetched · ${noCopy.toString} no legal copy · ${failed.toString} failed"
       )
       Job.Progress.lift.carried(text)

@@ -181,7 +181,10 @@ object Sweeping:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(goal: Worklist.Goal)
-    def outcome: Outcome = Outcome.NotFound
+    case GoalRequired
+    def outcome: Outcome = this match
+      case Missing(_)   => Outcome.NotFound
+      case GoalRequired => Outcome.Usage
 
   final private case class Found(work: Work, by: Candidate.FoundBy)
   private object Found:

@@ -15,6 +15,7 @@ import domain.library.acquisition.{
   DiscoveryWording,
   Identifier,
   Scholarly,
+  Sweeping,
   Worklist
 }
 import domain.library.citations.Edge
@@ -61,11 +62,17 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case problem: Worklist.Problem           => ServerAnswers.worklist(problem)
-    case asked: Identifier.Problem           => DiscoveryWording.identifier(asked)
-    case asked: Discovery.Problem            => DiscoveryWording.discovery(asked)
-    case upstream: Scholarly.Problem         => DiscoveryWording.scholarly(upstream)
-    case acquiring: Acquiring.Problem        => AcquireWording.problem(acquiring)
+    case problem: Worklist.Problem     => ServerAnswers.worklist(problem)
+    case asked: Identifier.Problem     => DiscoveryWording.identifier(asked)
+    case asked: Discovery.Problem      => DiscoveryWording.discovery(asked)
+    case upstream: Scholarly.Problem   => DiscoveryWording.scholarly(upstream)
+    case acquiring: Acquiring.Problem  => AcquireWording.problem(acquiring)
+    case Sweeping.Problem.GoalRequired =>
+      ServerAnswers.entry(
+        WireProblem.Group("candidates"),
+        WireProblem.Case("GoalRequired"),
+        WireProblem.Text("goal is required")
+      )
     case owner: Personal.Problem             => ServerAnswers.owner(owner)
     case target: Target.Problem              => ServerAnswers.target(target)
     case missing: Bookmark.Problem           => ServerAnswers.bookmark(missing)

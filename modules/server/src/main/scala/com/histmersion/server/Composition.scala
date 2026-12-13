@@ -30,6 +30,7 @@ import config.library.{
   AcquisitionConfig,
   CandidateLimitsConfig,
   CandidateSweepConfig,
+  OpenWorkConfig,
   RecheckConfig
 }
 import config.personal.PersonalConfig
@@ -38,7 +39,7 @@ import config.research.ResearchConfig
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
-import domain.automation.subjects.SubjectService
+import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.catalogue.data.CatalogueData
 import domain.catalogue.gazetteer.{CatalogueJobs, Gazetteer, GazetteerControllers, GazetteerService}
 import domain.catalogue.gazetteer.handlers.GazetteerHandlers
@@ -64,10 +65,12 @@ import domain.library.acquisition.{
   BrowserAcquiring,
   CandidateService,
   ChainFetching,
+  CoreQuota,
   Discovery,
   DiscoveryControllers,
   DiscoveryRoutes,
   Fetching,
+  OpenWorkControllers,
   Recheck,
   RecheckControllers,
   Rechecking,
@@ -150,7 +153,7 @@ import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
 import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
-import util.settings.instance.{InstanceControllers, InstanceHandlers}
+import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
 import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
@@ -184,6 +187,8 @@ final class Composition(
     val articles: ArticleService,
     val ledgers: LedgerService,
     val subjects: SubjectService,
+    val openWork: OpenWorkService,
+    val decisionModes: Live[Set[Approval.Kind]],
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
@@ -224,6 +229,7 @@ final class Composition(
     val pluginHttp: Http^,
     val pluginGuard: Guarded,
     val upstreamQuotas: UpstreamQuotaService,
+    val coreLimits: Live[CoreQuota.Limits],
     val upstreamBudgets: UpstreamBudget.Lender,
     val worklist: WorklistService,
     val candidates: CandidateService,
@@ -232,6 +238,7 @@ final class Composition(
     val verdictSettings: Live[Verdict.Settings],
     val acquisitionGeneration: Live[Option[Attempt.Generation]],
     val recheckSettings: Live[Recheck.Settings],
+    val recheckSchedule: Live[Recheck.Schedule],
     val sweepSettings: Live[Sweeping.Settings],
     val searching: Searching,
     val candidateLimits: Live[CandidateService.Limits],
@@ -249,7 +256,7 @@ final class Composition(
     for
       _ <- recoverKinds(jobKinds.entries.toList)
       count <- ingestQueue.recover()
-      _ <- rechecking.recover()
+      _ <- recheckControllers.recover()
     yield
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
       converterSupervisor.start()
@@ -379,7 +386,24 @@ final class Composition(
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
   lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
   lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
-  lazy val instanceControllers: InstanceControllers = DI.wire[InstanceControllers]
+  lazy val acquisitionAbout: AcquisitionAbout =
+    AcquisitionAbout(rechecking, upstreamQuotas, coreLimits, recheckSettings, recheckSchedule, verdictSettings)
+  lazy val inspections: InstanceInspections = new InstanceInspections:
+    def read: Either[Problems, About.Inspections] = authorizer
+      .lend(operations.grant.Grant.LibraryRead, domain.kernel.principal.Principal.Local)(acquisitionAbout.inspect())
+      .flatten
+  lazy val instanceControllers: InstanceControllers = InstanceControllers(
+    info,
+    build,
+    schema,
+    authorizer,
+    jobs,
+    settings,
+    page,
+    listing,
+    requirements,
+    inspections
+  )
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val coverage: CoverageService =
@@ -504,7 +528,8 @@ final class Composition(
     verdictSettings,
     acquisitionGeneration,
     candidateLimits,
-    AcquisitionFacts(sources, worklist, attempts)
+    AcquisitionFacts(sources, worklist, attempts),
+    OpenWorkControllers(openWork, decisionModes)
   )
   lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
   lazy val rechecking: Rechecking = Rechecking(
@@ -516,7 +541,9 @@ final class Composition(
     jobs,
     acquisitionClock,
     verdictSettings,
-    recheckSettings
+    recheckSettings,
+    recheckSchedule,
+    subjects
   )
   lazy val recheckControllers: RecheckControllers =
     RecheckControllers(rechecking, acquisitionClock, JobsControllers.info)
@@ -785,6 +812,43 @@ object Composition:
           .map(_.settings)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def decisionModes(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Set[Approval.Kind]]] =
+    graph
+      .node[Set[Approval.Kind]](
+        Plan.Name("research.decisions"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.approvals"))
+      )(building =>
+        OpenWorkConfig
+          .read(building.config.resolved)
+          .map(_.automatic)
+          .left
+          .map(_ =>
+            NonEmptyVector.one(
+              Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))
+            )
+          )
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def recheckSchedule(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Recheck.Schedule]] =
+    graph
+      .node[Recheck.Schedule](
+        Plan.Name("acquire.schedule"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.acquire.recheck"), Plan.Key("histmersion.agents"))
+      )(building =>
+        RecheckConfig
+          .schedule(building.config.resolved)
+          .left
+          .map(_ =>
+            NonEmptyVector.one(
+              Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))
+            )
+          )
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, SubjectService, SubjectState}
+import domain.automation.subjects.{AgentRun, Approval, Autopilot, Goal, Item, Subject, SubjectService, SubjectState}
 import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*
@@ -14,6 +14,28 @@ abstract class SubjectServiceContract extends FunSuite:
   import SubjectServiceContract.*
 
   protected def withService[A](state: SubjectState)(use: SubjectService => A): A
+
+  test("the recheck allowance reads the persistent switch, drain, pending legal backlog and UTC ingest count"):
+    val state = SubjectState.empty
+      .modify(_.autopilot)
+      .setTo(Autopilot.Switch(Autopilot.Enabled(literal = true), Autopilot.Draining(literal = true)))
+      .modify(_.items)
+      .setTo(
+        Vector(enriching.modify(_.kind).setTo(Item.Kind("oa-ingest")).modify(_.status).setTo(Item.Status.Pending), tied)
+      )
+      .modify(_.ingested)
+      .setTo(
+        Vector(
+          Autopilot.Time.lift.carried(at("2026-12-13T00:00:00Z")),
+          Autopilot.Time.lift.carried(at("2026-12-12T23:59:59Z"))
+        )
+      )
+    withService(state) { service =>
+      assertEquals(
+        service.allowance(Autopilot.Time.lift.carried(at("2026-12-13T10:00:00Z"))),
+        Right(Autopilot.Facts(state.autopilot, backlog = Autopilot.Count(1), ingested = Autopilot.Count(1)))
+      )
+    }
 
   test("a goal and its candidate-search links read back in total Unicode order under linguistic collations"):
     val goal = Goal(Goal.Slug("zqa-goal"), Goal.Title("Synthetic goal"), Goal.Status.Planned)
@@ -172,6 +194,8 @@ object SubjectServiceContract:
       Goal.Link(Goal.Slug("Zeta"), Goal.Link.Kind.Source, harbour),
       Goal.Link(Goal.Slug("zz-gone"), Goal.Link.Kind.Article, harbour)
     ),
+    autopilot = Autopilot.Switch.off,
+    ingested = Vector.empty,
     approvals = Vector(
       filtering,
       publishing,

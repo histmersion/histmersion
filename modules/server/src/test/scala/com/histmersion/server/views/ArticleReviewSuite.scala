@@ -112,6 +112,8 @@ final class ArticleReviewSuite extends FunSuite:
   )
 
   private def subjects: SubjectState = SubjectState(
+    autopilot = domain.automation.subjects.Autopilot.Switch.off,
+    ingested = Vector.empty,
     items = Vector(
       Item(
         id = Item.Id(1L),

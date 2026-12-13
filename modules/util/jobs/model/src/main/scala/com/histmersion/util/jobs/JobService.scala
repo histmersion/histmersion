@@ -31,6 +31,7 @@ trait JobService:
   def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job]
   def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job]
   def interrupted(kind: Job.Kind): Either[Problems, Job.Count]
+  def pending(kind: Job.Kind): Either[Problems, Vector[Job]]
   def counts: Either[Problems, Job.Counts]
 
 object JobService:
@@ -140,6 +141,8 @@ object JobService:
         }
       )
 
+    def pending(kind: Job.Kind): Either[Problems, Vector[Job]] = transactor.write(repository.unfinished(kind))
+
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
   final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
@@ -206,6 +209,9 @@ object JobService:
         }
       )
       Right(Job.Count.total(before.values.toVector.filter(_.unfinished(kind)).map(_ => Job.Count(1))))
+
+    def pending(kind: Job.Kind): Either[Problems, Vector[Job]] =
+      Right(state.get().values.toVector.filter(_.unfinished(kind)).sortBy(_.id.toString))
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))

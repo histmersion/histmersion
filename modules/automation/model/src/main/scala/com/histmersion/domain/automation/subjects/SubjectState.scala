@@ -1,4 +1,5 @@
-package com.histmersion.domain.automation.subjects
+package com.histmersion
+package domain.automation.subjects
 
 final case class SubjectState(
     items: Vector[Item],
@@ -6,7 +7,9 @@ final case class SubjectState(
     runs: Vector[AgentRun],
     goals: Vector[Goal],
     links: Vector[Goal.Link],
-    approvals: Vector[Approval]
+    approvals: Vector[Approval],
+    autopilot: Autopilot.Switch,
+    ingested: Vector[Autopilot.Time]
 ):
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Vector[Item] =
     items.filter(item => item.manager == manager && item.kind == kind && targets.contains(item.target))
@@ -32,5 +35,7 @@ object SubjectState:
       runs = Vector.empty,
       goals = Vector.empty,
       links = Vector.empty,
-      approvals = Vector.empty
+      approvals = Vector.empty,
+      autopilot = Autopilot.Switch.off,
+      ingested = Vector.empty
     )

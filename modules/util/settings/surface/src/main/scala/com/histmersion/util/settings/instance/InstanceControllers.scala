@@ -1,16 +1,20 @@
-package com.histmersion.util.settings.instance
+package com.histmersion
+package util.settings.instance
 
-import com.histmersion.api.kernel.operation.{Command, Operation}
-import com.histmersion.api.settings.Field
-import com.histmersion.api.settings.instance.{About, Health, Info, Session, UiConfig}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.operations.grant.Authorizer
-import com.histmersion.util.database.Schema
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.settings.{Page, SettingsSource}
+import api.kernel.operation.{Command, Operation}
+import api.settings.Field
+import api.settings.instance.{About, Health, Info, Session, UiConfig}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import operations.grant.Authorizer
+import util.database.Schema
+import util.jobs.{Job, JobService}
+import util.settings.{Page, SettingsSource}
+
 import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
+
+import scala.caps.SharedCapability
 
 final class InstanceControllers(
     info: Info,
@@ -21,8 +25,9 @@ final class InstanceControllers(
     settings: SettingsSource,
     ui: UiConfig,
     listing: Command.Listing,
-    requirements: Operation.Requirements
-):
+    requirements: Operation.Requirements,
+    inspections: InstanceInspections = InstanceInspections.none
+) extends SharedCapability:
   def version: Info = info
 
   def commands(using grant: Granted.InstanceRead): Command.Listing =
@@ -46,13 +51,18 @@ final class InstanceControllers(
 
   def about: About =
     val counted = jobs.counts
+    val inspected = inspections.read
+    val acquisition = inspected.getOrElse(About.Inspections.none)
     About(
       name = info.name,
       build = build,
       health = health,
       jobs = InstanceControllers.jobs(counted.getOrElse(Job.Counts.none)),
-      problems = counted.left.toOption.map(_ => About.Problem("the jobs could not be counted")).toVector,
-      configFile = InstanceControllers.configFile(settings.file)
+      problems = counted.left.toOption.map(_ => About.Problem("the jobs could not be counted")).toVector ++
+        inspected.left.toOption.map(_ => About.Problem("the acquisition status could not be read")).toVector,
+      configFile = InstanceControllers.configFile(settings.file),
+      acquireRecheck = acquisition.recheck,
+      upstreams = acquisition.upstreams
     )
 
   def config(using grant: Granted.InstanceRead): UiConfig =

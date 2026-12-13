@@ -32,7 +32,7 @@ import sttp.client4.{basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.time.{Duration, Instant, LocalDate}
+import java.time.{Clock, Duration, Instant, LocalDate}
 import java.util.{Random, UUID}
 import java.util.concurrent.atomic.AtomicReference
 
@@ -122,6 +122,22 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
     }
     .mkString("\n")
 
+  private def queueMarkdown(text: String): String = markdown(text).linesIterator
+    .map(line => if line.startsWith("  - _checked ") then "  - _typed rationale_" else line)
+    .mkString("\n")
+
+  private def about(client: SyncBackend, port: Int, block: String, key: String): Unit =
+    val (status, body) = sent(client, port, "GET", "/api/about", "")
+    assertEquals(status, 200)
+    val actual = field(readFromString[Json](body), key).getOrElse(fail(key))
+    val expected = readFromString[Json](blocks(block).drop(4))
+    def dates(json: Json): Json = json match
+      case Json.Str(value)  => Json.fromString(value.replaceAll("\\d{4}-\\d{2}-\\d{2}T[0-9:.]+Z", "TS"))
+      case Json.Obj(fields) => Json.obj(fields.fields.map((name, value) => name -> dates(value))*)
+      case Json.Arr(values) => Json.Arr(values.map(dates))
+      case other            => other
+    assertEquals(dates(projected(actual)), dates(projected(expected)), block)
+
   test("the acquire and candidate workflow replays the unchanged oracle on Postgres without live upstreams"):
     TestDatabase.scratch("a4_workflow", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("a4-workflow-replay")) { database =>
@@ -175,7 +191,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
             )
         val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
         val composition = TestComposition(
-          fixture.reference,
+          fixture.reference + "\nhistmersion.acquire.core { daily-tokens = 6, search-daily-tokens = 2 }",
           Vector(loopback),
           TestComposition.owner,
           subjects = SubjectService(database.transactor, PostgresSubjectRepository()),
@@ -187,7 +203,8 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
           assessments =
             Some(AssessmentService(database.transactor, PostgresAssessmentRepository(), TestComposition.clock)),
           candidateSearching = searching,
-          candidateStore = Some(candidates)
+          candidateStore = Some(candidates),
+          quotaStore = Some(quotas)
         ).serving(
           sources,
           FindingService(database.transactor, PostgresFindingRepository(), sources),
@@ -235,15 +252,16 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
         ) match
           case Fetching.Fetched.Missing(answers) => answers
           case Fetching.Fetched.Found(_)         => fail("the refusing fixture must not have a copy")
-        val _ = BrowserAcquiring(worklist, attempts, fetching, TestComposition.clock)
-          .offer(
-            gold,
-            Work.Doi("10.5555/zq.gold"),
-            Citekey("zqgold2022_gold"),
-            goldAnswers,
-            Creator.Unattributed(Creator.Surface.Rest)
-          )
-          .getOrElse(fail("browser item"))
+        val _ =
+          BrowserAcquiring(worklist, attempts, fetching, Clock.offset(TestComposition.clock, Duration.ofMinutes(-1)))
+            .offer(
+              gold,
+              Work.Doi("10.5555/zq.gold"),
+              Citekey("zqgold2022_gold"),
+              goldAnswers,
+              Creator.Unattributed(Creator.Surface.Rest)
+            )
+            .getOrElse(fail("browser item"))
         val ledger = worklist
           .add(
             Worklist.Added(
@@ -356,6 +374,11 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
             val (exportStatus, exported) = sent(client, binding.port, "GET", "/api/queue/acquire/export", "")
             assertEquals(exportStatus, 200)
             assertEquals(exported.trim, blocks("acquire export").drop(4).trim)
+            about(client, binding.port, "about: the re-check", "acquireRecheck")
+            assertEquals(
+              queueMarkdown(tool(client, binding.port, "acquire_list", """{"all":true}""")),
+              queueMarkdown(blocks("mcp queue acquire"))
+            )
             val _ =
               compared(client, binding.port, "candidates (none yet)", "GET", "/api/acquire/candidates?goal=zqa-goal")
             val _ = compared(
@@ -424,6 +447,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
               "/api/acquire/candidates/sweep",
               """{"goal":"zqa-goal"}"""
             )
+            about(client, binding.port, "about: the upstream quotas", "upstreams")
             val watches = candidates.watches(Worklist.Goal("zqa-goal")).getOrElse(fail("watches"))
             assertEquals(watches.size, 6)
             assert(watches.filterNot(_.key.index == Candidate.Index("core")).forall(_.watermark.isDefined))
@@ -451,6 +475,10 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
               blocks("mcp candidates mark").trim
             )
             val why = tool(client, binding.port, "acquire_why", """{"id":6}""")
+            assertEquals(
+              tool(client, binding.port, "candidates_sweep", """{"body":{}}"""),
+              blocks("mcp candidates sweep (no goal)").trim.stripPrefix("_").stripSuffix("_")
+            )
             assert(why.contains("Acquisition #6"))
             assert(why.contains("no copy"))
           finally client.close()

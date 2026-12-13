@@ -6,7 +6,7 @@ import kernel.boundary.text.Show.shown
 
 object AcquisitionMarkdown:
   def of[I, O](declared: AcquisitionOperations[I, O], answer: O): Markdown = declared match
-    case AcquisitionOperations.List       => Markdown.lines(answer.items.map(item => s"- ${line(item)}"))
+    case AcquisitionOperations.List       => Markdown.lines(worklistLines(answer))
     case AcquisitionOperations.Add        => Markdown.lines(Vector(s"added: ${line(answer)}"))
     case AcquisitionOperations.Edit       => Markdown.lines(Vector(s"changed: ${line(answer)}"))
     case AcquisitionOperations.Remove     => Markdown.lines(Vector(s"removed: ${line(answer)}"))
@@ -23,8 +23,12 @@ object AcquisitionMarkdown:
         Vector(
           s"### Research state: ${answer.totals.owner.shown} wait for you · ${answer.totals.agents.shown} the agents will handle"
         ) ++
-          answer.items.map { case Research.Item.Acquisition(item, text, judged, _, tries, _, _) =>
-            s"- acquisition #${item.shown}: ${text.shown} — ${verdict(judged)} · ${tries.shown} tries"
+          answer.items.map {
+            case Research.Item.Decision(approval, _)     => s"- decision #${approval.id.shown}: ${approval.kind.shown}"
+            case Research.Item.Task(item, text, _, _, _) => s"- task #${item.shown}: ${text.shown}"
+            case Research.Item.PausedRun(run, pipeline, _, _, _) => s"- run ${run.shown} (${pipeline.shown}) paused"
+            case Research.Item.Acquisition(item, text, judged, _, tries, _, _) =>
+              s"- acquisition #${item.shown}: ${text.shown} — ${verdict(judged)} · ${tries.shown} tries"
           }
       )
     case AcquisitionOperations.Why =>
@@ -37,6 +41,18 @@ object AcquisitionMarkdown:
               )
           )
       )
+
+  private def worklistLines(list: Worklist.Listed): Vector[String] =
+    val topics = list.items.map(_.topic).distinct
+    Vector(s"### ${list.list.shown} (${list.items.size} item(s))") ++ topics.flatMap { topic =>
+      Vector("", s"**${topic.fold("(no topic)")(_.shown)}**") ++
+        list.items.filter(_.topic == topic).flatMap { item =>
+          val box = if item.status == Worklist.Status("done") then "[x]" else "[ ]"
+          val row =
+            s"- $box ${item.text.shown}" + item.reason.fold("")(why => s" — _${why.shown}_") + s"  `#${item.id.shown}`"
+          Vector(row) ++ list.checks.find(_.item == item.id).map(check => s"  - _${check.reason.shown}_")
+        }
+    }
 
   private def line(item: Worklist): String =
     val box = if item.status == Worklist.Status("done") then "[x]" else "[ ]"

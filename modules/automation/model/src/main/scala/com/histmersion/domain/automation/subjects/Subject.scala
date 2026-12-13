@@ -11,6 +11,7 @@ type Subject = Subject.T
 
 object Subject extends Newtype[String, Pure]:
   private[subjects] trait Repository:
+    def allowance(now: Autopilot.Time)(using ReadTx): Either[Problems, Autopilot.Facts]
     def goal(slug: Goal.Slug)(using ReadTx): Either[Problems, Option[Goal]]
     def links(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[Goal.Link]]
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject])(using

@@ -115,7 +115,8 @@ final case class TestComposition(
     acquireItems: Option[WorklistService] = None,
     acquireAttempts: Option[AttemptService] = None,
     candidateSearching: Searching = Searching.Known(Map.empty, Map.empty),
-    candidateStore: Option[CandidateService] = None
+    candidateStore: Option[CandidateService] = None,
+    quotaStore: Option[UpstreamQuotaService] = None
 ):
   val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
 
@@ -329,6 +330,8 @@ final case class TestComposition(
       AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
     )
     Composition(
+      openWork = domain.automation.subjects.OpenWorkService
+        .InMemory(AtomicReference(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
       access = Access(
         trusted = trusted,
@@ -433,8 +436,19 @@ final case class TestComposition(
       plugins = plugins,
       pluginHttp = outbound,
       pluginGuard = Guarded(java.time.Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
-      upstreamQuotas =
-        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock),
+      upstreamQuotas = quotaStore.getOrElse(
+        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock)
+      ),
+      coreLimits = Live.fixed(
+        config.library.CoreBudgetConfig
+          .settings(bundledLayers)
+          .fold(error => throw IllegalArgumentException(error.toString), _.limits)
+      ),
+      decisionModes = Live.fixed(
+        config.library.OpenWorkConfig
+          .read(bundledLayers)
+          .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
+      ),
       upstreamBudgets = UpstreamBudget.Lender.withheld,
       worklist = worklist,
       candidates = candidateStore.getOrElse(
@@ -455,6 +469,11 @@ final case class TestComposition(
       ,
       recheckSettings =
         Live.fixed(Recheck.Settings(perPass = Recheck.Count(3), perDay = Recheck.Count(40), kept = Attempt.Kept(20))),
+      recheckSchedule = Live.fixed(
+        config.library.RecheckConfig
+          .schedule(bundledLayers)
+          .fold(error => throw IllegalArgumentException(error.toString), identity)
+      ),
       sweepSettings = Live.fixed(
         CandidateSweepConfig
           .read(bundledLayers)

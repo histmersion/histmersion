@@ -1,12 +1,29 @@
-package com.histmersion.config.library
+package com.histmersion
+package config.library
 
-import com.histmersion.domain.library.acquisition.Verdict
-import com.histmersion.domain.kernel.paging.Paging
-import java.time.Duration
+import domain.automation.subjects.Approval
+import domain.kernel.paging.Paging
+import domain.library.acquisition.Verdict
+
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
+import java.time.Duration
+
 final class AcquisitionConfigSuite extends FunSuite:
+  test("research decisions follow checked and auto settings, with manual approvals waiting for a person"):
+    val root = ConfigFactory.parseString(
+      "histmersion.agents.approvals { article-plan = auto, goal-plan = checked, article-publish = manual }"
+    )
+    val modes = OpenWorkConfig.read(root).getOrElse(fail("modes")).automatic
+    assertEquals(
+      modes,
+      Set(
+        Approval.Kind("article-plan"),
+        Approval.Kind("goal-plan")
+      )
+    )
+
   test("research verdict intervals read the existing recheck settings"):
     val root = ConfigFactory.parseString(
       "histmersion.acquire.recheck { every-days = 7, retry-hours = 6, give-up-checks = 5, give-up-days = 14 }"

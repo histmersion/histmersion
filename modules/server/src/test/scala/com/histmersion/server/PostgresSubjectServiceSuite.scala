@@ -1,19 +1,15 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.automation.subjects.{AgentRun, Autopilot, Goal, PostgresSubjectRepository, SubjectService, SubjectState}
+import domain.kernel.database.WriteTx
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Database, DatabaseProblem, Instance, Schema, TestDatabase}
+import util.database.Sql.written
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.automation.subjects.{
-  AgentRun,
-  Goal,
-  PostgresSubjectRepository,
-  SubjectService,
-  SubjectState
-}
-import com.histmersion.domain.kernel.database.WriteTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Database, DatabaseProblem, Instance, Schema, TestDatabase}
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresSubjectServiceSuite extends SubjectServiceContract:
   import SubjectServiceContract.*
@@ -49,6 +45,14 @@ final class PostgresSubjectServiceSuite extends SubjectServiceContract:
       val _ = sql"""INSERT INTO approvals (id, kind, proposal, state, subject, creator)
                     VALUES (${approval.id}, ${approval.kind}, '{}'::jsonb, ${approval.state}, ${approval.subject},
                             $unknown::jsonb)""".update.written
+    }
+    val draining = if state.autopilot.draining == Autopilot.Draining(literal = true) then
+      Some(Autopilot.Time.lift.carried(at("2026-12-13T10:00:00Z")))
+    else None
+    val _ = sql"UPDATE agent_autopilot SET enabled = ${state.autopilot.enabled}, drain_since = $draining".update.written
+    state.ingested.zipWithIndex.foreach { (time, index) =>
+      val _ = sql"""INSERT INTO manager_events (id, manager_id, at, kind, text)
+        VALUES (${index + 1}, 'synthetic', $time, 'ingested', 'synthetic ingest')""".update.written
     }
     Right(())
 

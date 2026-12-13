@@ -24,8 +24,9 @@ their JSON request under `--body`; marking an item done is
 Preview a legal recheck with `histmersion acquire recheck --body '{"dryRun":true}'`.
 Candidates use `candidates list`, `candidates sweep --body '{"goal":"my-goal"}'`,
 `candidates mark --body '{"ids":[1],"state":"seen"}'` and `candidates watches --goal my-goal`.
-Research acquisition state is `histmersion state --kind acquisition`; full research
-state is unavailable on this branch. All commands support `--json`.
+`histmersion state` combines open approvals, acquisitions, tasks and paused runs;
+use `--kind acquisition` for acquisition evidence alone, or filter by `--who` and
+`--goal`. All commands support `--json`.
 
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`

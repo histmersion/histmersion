@@ -7,6 +7,7 @@ import domain.kernel.problem.Problems
 import java.util.concurrent.atomic.AtomicReference
 
 trait SubjectService:
+  def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts]
   def goal(slug: Goal.Slug): Either[Problems, Option[Goal]]
   def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]]
   def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]]
@@ -20,6 +21,7 @@ object SubjectService:
     Implementation(transactor = transactor, repository = repository)
 
   final private class Implementation(transactor: Transactor, repository: Subject.Repository) extends SubjectService:
+    def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts] = transactor.read(repository.allowance(now))
     def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] = transactor.read(repository.goal(slug))
     def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] = transactor.read(repository.links(slug))
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]] =
@@ -40,6 +42,9 @@ object SubjectService:
       else transactor.read(repository.waiting(kinds, subjects)).map(Approval.waiting)
 
   final class InMemory(state: AtomicReference[SubjectState]) extends SubjectService:
+    def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts] =
+      val current = state.get()
+      Right(Autopilot.facts(current.autopilot, current.items, current.ingested, now))
     def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] = Right(state.get().goals.find(_.slug == slug))
     def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] = Right(
       state.get().links.filter(_.goal == slug).distinct.sorted(using Goal.Link.listed)

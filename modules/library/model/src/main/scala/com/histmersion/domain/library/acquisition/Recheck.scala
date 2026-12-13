@@ -1,11 +1,14 @@
 package com.histmersion
 package domain.library.acquisition
 
+import domain.automation.subjects.Autopilot
 import domain.library.Citekey
 import kernel.Newtype
 import util.jobs.Job
 
 import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.Duration
 
 object Recheck:
   enum Mode derives CanEqual:
@@ -22,6 +25,71 @@ object Recheck:
       carry(unwrap(perPass).max(0).min((unwrap(perDay) - unwrap(tried)).max(0)))
     def first[A](count: Count, values: Vector[A]): Vector[A] = values.take(unwrap(count).max(0))
     private[acquisition] def many(count: Count): Boolean = unwrap(count) > 1
+    def remaining(cap: Count, spent: Count): Count = carry((unwrap(cap) - unwrap(spent)).max(0))
+    def shared(own: Count, left: Count, cap: Count, backlog: Count, fetched: Count, percent: Percent): Count =
+      val share = unwrap(cap).max(0).toLong * Percent.bounded(percent) / 100L
+      carry(
+        unwrap(own)
+          .max(0)
+          .min((unwrap(left) - unwrap(backlog).max(0)).max(0))
+          .min((share - unwrap(fetched).max(0)).max(0L).toInt)
+      )
+
+  type Percent = Percent.T
+  object Percent extends Newtype[Int, Pure]:
+    private[Recheck] def bounded(percent: Percent): Int = unwrap(percent).max(0).min(100)
+
+  final case class Shared(left: Count, cap: Count, backlog: Count, fetched: Count)
+  final case class Schedule(
+      enabled: Autopilot.Enabled,
+      managers: Autopilot.Enabled,
+      every: Duration,
+      share: Percent,
+      ingestCap: Autopilot.Count,
+      backlogShare: Autopilot.Share,
+      ingestCeiling: Autopilot.Count
+  )
+
+  def shared(facts: Autopilot.Facts, schedule: Schedule, fetched: Count): Option[Shared] =
+    val cap = Autopilot.Count.cap(
+      base = schedule.ingestCap,
+      backlog = facts.backlog,
+      share = schedule.backlogShare,
+      ceiling = schedule.ingestCeiling
+    )
+    val limit = Count.lift.carried(cap)
+    Option.when(facts.switch.enabled == Autopilot.Enabled(literal = true) && limit != Count(0))(
+      Shared(
+        left = Count
+          .remaining(cap = Count.remaining(cap = limit, spent = Count.lift.carried(facts.ingested)), spent = fetched),
+        cap = limit,
+        backlog = Count.lift.carried(facts.backlog),
+        fetched = fetched
+      )
+    )
+
+  def fetchedToday(attempts: Vector[Attempt], now: Worklist.Time): Count =
+    Count.of(
+      attempts.filter(a =>
+        Worklist.Time.due(Worklist.Time.dayStart(now), a.attemptedAt) && (a.outcome match
+          case Attempt.Outcome.Fetched(_) => true
+          case _                          => false)
+      )
+    )
+  final case class Checkpoint(scope: Scope, upTo: Count, since: Worklist.Time)
+  final case class Inspection(
+      plan: Plan,
+      triedToday: Count,
+      fetchedToday: Count,
+      closedWeek: Count,
+      fetchedWeek: Count,
+      next: Option[Worklist.Time],
+      draining: Autopilot.Draining,
+      job: Option[Job]
+  )
+
+  def remaining(facts: Vector[Fact], checkpoint: Checkpoint): Vector[Fact] =
+    facts.filterNot(_.attempts.headOption.exists(a => Worklist.Time.due(checkpoint.since, a.attemptedAt)))
 
   final case class Settings(perPass: Count, perDay: Count, kept: Attempt.Kept)
   final case class Asked(mode: Mode, scope: Scope, item: Option[Worklist.Id], limit: Option[Count])

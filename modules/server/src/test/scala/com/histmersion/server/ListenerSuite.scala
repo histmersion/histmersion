@@ -148,7 +148,13 @@ final class ListenerSuite extends FunSuite:
         """"licence":"AGPL-3.0-or-later","sourceUrl":"https://github.com/histmersion/histmersion"},""" +
         """"health":{"status":"ok","db":"ok","schemaVersion":"116","converter":null,"warnings":[]},""" +
         """"jobs":{"queued":0,"running":0,"done":0,"failed":0,"paused":0,"cancelled":0},"problems":[],""" +
-        """"configFile":{"path":null,"loaded":false,"unknownKeys":[]}}"""
+        """"configFile":{"path":null,"loaded":false,"unknownKeys":[]},""" +
+        """"acquireRecheck":{"closedWeek":0,"due":0,"enabled":true,"everyDays":7,"fetchedToday":0,""" +
+        """"fetchedWeek":0,"job":null,"nextPass":null,"note":"it runs on the managers' tick, which is not running on this server",""" +
+        """"perDay":40,"triedToday":0,"withDoi":0},""" +
+        """"upstreams":[{"blockedUntil":null,"blockedWhy":null,"dailyTokens":900,"day":"2026-12-05","lookupTokens":0,""" +
+        """"observedAt":null,"perMinute":20,"rateLimit":null,"rateRemaining":null,"searchDailyTokens":600,""" +
+        """"searchTokens":0,"upstream":"core"}]}"""
     )
 
   test("the web page's configuration answers the bundled UI settings, no key needed from a trusted network"):

@@ -7,6 +7,7 @@ import api.library.acquisition.{
   Research as WireResearch,
   Worklist as WireWorklist
 }
+import domain.automation.subjects.{OpenWork, OpenWorkService}
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Outcome
@@ -60,7 +61,11 @@ final class AcquisitionHandlersSuite extends FunSuite:
         ),
         Live.fixed(generation),
         Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
-        AcquisitionFacts(sources, worklist, attempts)
+        AcquisitionFacts(sources, worklist, attempts),
+        OpenWorkControllers(
+          OpenWorkService.InMemory(AtomicReference(OpenWork.Snapshot.empty)),
+          Live.fixed(Set.empty)
+        )
       ),
       Authorizer(policy)
     )
@@ -157,12 +162,25 @@ final class AcquisitionHandlersSuite extends FunSuite:
       service.answer(AcquisitionOperations.State, (None, None, Some(WireResearch.Kind("acquisition"))), Principal.Local)
     assertEquals(result.left.toOption.map(_.toVector.map(_.outcome)), Some(Vector(Outcome.Unavailable)))
 
-  test("an unfiltered or non-acquisition state cannot succeed with a partial projection"):
+  test("decision, task and run reads do not depend on acquisition providers being connected"):
+    val service = handlers(both, None)
+    Vector("decision", "task", "run").foreach { value =>
+      val kind = value match
+        case "decision" => WireResearch.Kind("decision")
+        case "task"     => WireResearch.Kind("task")
+        case _          => WireResearch.Kind("run")
+      assertEquals(
+        service.answer(AcquisitionOperations.State, (None, None, Some(kind)), Principal.Local).map(_.items),
+        Right(Vector.empty)
+      )
+    }
+
+  test("an empty complete research state and every kind return empty totals"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))
     Vector(None, Some(WireResearch.Kind("decision")), Some(WireResearch.Kind("task")), Some(WireResearch.Kind("run")))
       .foreach { kind =>
         val result = service.answer(AcquisitionOperations.State, (None, None, kind), Principal.Local)
-        assertEquals(result.left.toOption.map(_.toVector), Some(Vector(Worklist.Problem.IncompleteState)))
+        assertEquals(result.map(_.items), Right(Vector.empty))
       }
 
   test("candidate list normalizes a blank goal and a negative offset"):

@@ -43,9 +43,12 @@ object JobDetail:
     type UpTo = UpTo.T
     object UpTo extends Newtype[Long, Pure]:
       def counted(count: Count): UpTo = carry(Count.widened(count))
+      def count(value: UpTo): Option[Count] =
+        Option.when(unwrap(value) >= 0L && unwrap(value) <= Int.MaxValue.toLong)(Count.narrowed(unwrap(value)))
       type Count = Count.T
       object Count extends Newtype[Int, Pure]:
         private[UpTo] def widened(count: Count): Long = unwrap(count).toLong
+        private[UpTo] def narrowed(value: Long): Count = carry(value.toInt)
     type Since = Since.T
     object Since extends Newtype[String, Pure]
     type By = By.T

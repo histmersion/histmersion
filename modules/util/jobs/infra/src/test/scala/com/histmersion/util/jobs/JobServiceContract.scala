@@ -14,7 +14,8 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
-import java.util.Random
+import java.util.{Random, UUID}
+import java.util.concurrent.atomic.AtomicInteger
 
 abstract class JobServiceContract extends FunSuite:
   protected def withService[A](clock: Clock, ids: IdSource)(use: JobService => A): A
@@ -235,11 +236,52 @@ abstract class JobServiceContract extends FunSuite:
       )
     }
 
+  test("pending jobs retain their details and total id order, excluding terminal jobs and other kinds"):
+    service { jobs =>
+      val queued = created(jobs)
+      val running = walked(jobs, Stage.Running)
+      val _ = walked(jobs, Stage.Done)
+      val _ = jobs.create(Job.Kind("other"), scheduler, None).getOrElse(fail("other"))
+      val detail = Job.Detail("{\"recheck\":{\"all\":true}}")
+      val detailed = jobs.detail(queued.id, detail).getOrElse(fail("detail"))
+      val expected = Vector(detailed, running).sortBy(_.id.toString)
+      def details(all: Vector[Job]): Vector[Option[Json]] =
+        all.map(_.detail.map(document => readFromString[Json](document.toString)))
+      assertEquals(jobs.pending(ocr).map(_.map(_.id)), Right(expected.map(_.id)))
+      assertEquals(jobs.pending(ocr).map(details), Right(details(expected)))
+      assertEquals(jobs.pending(Job.Kind("absent")), Right(Vector.empty))
+    }
+
   test("ids are distinct per job"):
     service { jobs =>
       val ids = Vector.fill(5)(created(jobs).id)
       assertEquals(ids.distinct.size, 5)
       assert(ids.forall(id => Id.isVersion7(id)))
+    }
+
+  test("pending job order follows canonical UUID text across signed halves on both stores"):
+    val values = Vector(
+      "80000000-0000-7000-8000-000000000000",
+      "00000000-0000-7000-8000-000000000000",
+      "ffffffff-ffff-7fff-bfff-ffffffffffff",
+      "7fffffff-ffff-7fff-bfff-ffffffffffff"
+    ).map(UUID.fromString)
+    val index = AtomicInteger(0)
+    val ids = new IdSource:
+      def next[E](): Id[E] = Id.of[E](values(index.getAndIncrement()))
+    withService(clock, ids) { jobs =>
+      val _ = Vector.fill(4)(created(jobs))
+      assertEquals(
+        jobs.pending(ocr).map(_.map(_.id.toString)),
+        Right(
+          Vector(
+            "00000000-0000-7000-8000-000000000000",
+            "7fffffff-ffff-7fff-bfff-ffffffffffff",
+            "80000000-0000-7000-8000-000000000000",
+            "ffffffff-ffff-7fff-bfff-ffffffffffff"
+          )
+        )
+      )
     }
 
   test("cooperative stops preserve progress and cancellation records its reason on both stores"):

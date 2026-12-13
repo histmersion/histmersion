@@ -303,7 +303,7 @@ final class BasemapControllersSuite extends FunSuite:
   ) extends JobService:
     val attempts = AtomicInteger(0)
     private val unreadable = AtomicInteger(0)
-    export delegate.{counts, create, detail, interrupted, progress}
+    export delegate.{counts, create, detail, interrupted, pending, progress}
 
     private def disconnected: Problems =
       NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("temporary ending failure"), None)))

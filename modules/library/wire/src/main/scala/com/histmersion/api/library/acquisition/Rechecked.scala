@@ -6,7 +6,7 @@ import api.kernel.WireConfig.given
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
@@ -52,6 +52,10 @@ object Rechecked:
   final case class Detail(recheck: JobDetail.RecheckJob) derives KindlingsJsonValueCodec
   type Document = Document.T
   object Document extends Newtype[String, Pure]:
+    def read(document: Document): Option[Detail] =
+      try Some(readFromString[Detail](unwrap(document)))
+      catch case _: JsonReaderException => None
+
     def of(detail: Detail): Document = carry(
       writeToString(
         JobDetail(

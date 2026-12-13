@@ -45,6 +45,14 @@ final class OpenApiContractSuite extends FunSuite:
     val found = OpenApiComparison(master = master, next = document).differences(compared)
     assertEquals(found.filter(_.startsWith("schema Error")).filterNot(notYet.contains), errorOutcome)
 
+  test("the frozen master excerpt omits the two acquisition inspection definitions that next supplies"):
+    val before = master
+    val after = document
+    Vector("RecheckStatus" -> "Recheck", "UpstreamQuota" -> "Upstream").foreach { (oldName, newName) =>
+      assertEquals(OpenApiComparison.at(before, "components", "schemas", oldName), None)
+      assert(OpenApiComparison.at(after, "components", "schemas", newName).isDefined)
+    }
+
 object OpenApiContractSuite:
   private def usage(text: EndpointOutput[?]): EndpointOutput[?] =
     val description = text.traverseOutputs { case body: EndpointIO.Body[?, ?] => body.info.description.toVector }
@@ -114,7 +122,7 @@ object OpenApiContractSuite:
 
   def intended: Vector[String] =
     errorOutcome ++ session ++ statedFields ++ enumerations ++ titles ++ bookmarks ++ notes ++ reading ++ library ++
-      formatting ++ query ++ periods ++ places ++ placeWrites ++
+      formatting ++ query ++ periods ++ places ++ placeWrites ++ inspectionExcerpt ++
       Vector(
         "/api/events/catalogues: only next serves it",
         "/api/article-slugs: only next serves it",
@@ -428,8 +436,6 @@ object OpenApiContractSuite:
   )
 
   def aboutParts: Vector[String] = Vector(
-    "schema About.properties: only master has acquireRecheck = " +
-      """{"anyOf":[{"$ref":"#/components/schemas/RecheckStatus"},{"type":"null"}]}""",
     "schema About.properties: only master has agentLease = " +
       """{"anyOf":[{"$ref":"#/components/schemas/AgentLeaseInfo"},{"type":"null"}]}""",
     "schema About.properties: only master has counts = " +
@@ -439,9 +445,12 @@ object OpenApiContractSuite:
     "schema About.properties: only master has lastBackupAgeSeconds = " +
       """{"type":["integer","null"],"format":"int64"}""",
     """schema About.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}""",
-    """schema About.properties: only master has storage = {"$ref":"#/components/schemas/Report"}""",
-    "schema About.properties: only master has upstreams = " +
-      """{"type":"array","items":{"$ref":"#/components/schemas/UpstreamQuota"}}"""
+    """schema About.properties: only master has storage = {"$ref":"#/components/schemas/Report"}"""
+  )
+
+  def inspectionExcerpt: Vector[String] = Vector(
+    "schema RecheckStatus (next: Recheck): a schema is missing",
+    "schema UpstreamQuota (next: Upstream): a schema is missing"
   )
 
   def errorOutcome: Vector[String] = Vector(
@@ -462,7 +471,7 @@ object OpenApiContractSuite:
     "schema Write.required: only next lists literalConsent, reload",
     "schema Written.required: only next lists changed, unchanged, version, created, restart, warnings, restartable",
     "schema ReloadReport.required: only next lists applied, restartOnly, rebuilt, plugins, draining, errors, warnings",
-    "schema About.required: only next lists problems, configFile",
+    "schema About.required: only next lists problems, configFile, upstreams",
     "schema BuildStamp (next: Build).required: only next lists dirty",
     """schema ConfigFileInfo (next: ConfigFile): only next has required = ["loaded","unknownKeys"]""",
     "schema JobCounts (next: Jobs): only next has required = " +

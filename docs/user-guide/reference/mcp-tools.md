@@ -6,8 +6,9 @@ It requires `catalogue.read` and uses the same operation as `GET /api/events/cat
 
 On `next`, acquisition reads are `acquire_list`, `acquire_export`, `candidates`,
 `candidate_watches`, `research_state` and `acquire_why` (`id`). They require
-`library.read`. `research_state` currently requires `kind: "acquisition"`; the full
-state is unavailable. Writes require `library.write`: `acquire_add`, `acquire_edit`,
+`library.read`. `research_state` combines open approvals, acquisitions, tasks and
+paused runs, with optional `kind`, `goal` and `who` filters. Writes require
+`library.write`: `acquire_add`, `acquire_edit`,
 `acquire_remove`, `acquire_recheck`, `candidates_mark` and `candidates_sweep`.
 JSON write requests are under `body`; for example,
 `candidates_sweep` takes `{"body":{"goal":"my-goal","dryRun":true}}`.

@@ -25,6 +25,6 @@ final case class Swept(
 object Swept:
   type Reason = Reason.T
   object Reason extends Newtype[String, Pure]
-  final case class Asked(goal: Worklist.Goal, dryRun: Option[Rechecked.DryRun])
+  final case class Asked(goal: Option[Worklist.Goal], dryRun: Option[Rechecked.DryRun])
       derives KindlingsJsonValueCodec,
         KindlingsSchema

@@ -186,5 +186,7 @@ object ReviewWorld:
     links = Vector(Goal.Link(Goal.Slug("zzrev-goal"), Goal.Link.Kind.Article, Subject("zzrev-running"))),
     approvals = Vector(
       Approval(Approval.Id(1L), Review.Waiting.Filter.kind, Subject("zzrev-running"), Approval.State.open)
-    )
+    ),
+    autopilot = SubjectState.empty.autopilot,
+    ingested = Vector.empty
   )

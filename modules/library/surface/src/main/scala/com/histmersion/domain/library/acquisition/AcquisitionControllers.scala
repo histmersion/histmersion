@@ -22,7 +22,8 @@ final class AcquisitionControllers(
     verdictSettings: Live[Verdict.Settings],
     generation: Live[Option[Attempt.Generation]],
     candidateLimits: Live[CandidateService.Limits],
-    facts: AcquisitionFacts
+    facts: AcquisitionFacts,
+    otherWork: OpenWorkControllers
 ):
   import AcquisitionControllers.*
 
@@ -159,46 +160,51 @@ final class AcquisitionControllers(
         (),
         unknown(Worklist.Field.Kind)
       )
-      _ <- Either.cond(
-        kind.contains(WireResearch.Kind("acquisition")),
-        (),
-        NonEmptyVector.one(Worklist.Problem.IncompleteState)
-      )
-      currentGeneration <- generation.current.toRight(NonEmptyVector.one(Worklist.Problem.Unavailable))
-      open <- facts.open()
+      judged <-
+        if kind.exists(_ != WireResearch.Kind("acquisition")) then Right(Vector.empty[Judged])
+        else acquisitionState(goal, now)
+      other <-
+        if kind.contains(WireResearch.Kind("acquisition")) then Right(Vector.empty)
+        else otherWork.read(now, goal, kind)
     yield
-      val judged = open
-        .filter(fact => goal.forall(g => fact.item.goal.contains(Worklist.Goal.lift.carried(g))))
-        .map { fact =>
-          (
-            fact.item,
-            fact.attempts,
-            fact.verdict(currentGeneration, verdictSettings.current, now)
-          )
-        }
-        .filter(_ => kind.forall(_ == WireResearch.Kind("acquisition")))
+      val acquisitions = judged.map { judged =>
+        val item = judged.item
+        val history = judged.history
+        val verdict = judged.verdict
+        WireResearch.Item.Acquisition(
+          WireWorklist.Id.lift.carried(item.id),
+          WireWorklist.Text.lift.carried(item.text),
+          wireVerdict(verdict),
+          history.headOption.map(a => WireWorklist.At.lift.carried(a.attemptedAt)),
+          WireWorklist.Tries.lift.carried(Attempt.Tries.of(history)),
+          Some(creation(item.creator)),
+          item.goal.map(WireWorklist.Goal.lift.carried(_))
+        ) -> verdict.actor
+      }
+      val combined = other.collect { case pair @ (WireResearch.Item.Decision(_, _), _) => pair } ++ acquisitions ++
+        other.filter { case (WireResearch.Item.Decision(_, _), _) => false; case _ => true }
       val totals = WireResearch.Totals(
-        count(judged.filter(_._3.actor == Worklist.Actor.Person)),
-        count(judged.filter(_._3.actor == Worklist.Actor.Agents))
+        count(combined.filter(_._2 == Worklist.Actor.Person)),
+        count(combined.filter(_._2 == Worklist.Actor.Agents))
       )
-      val selected = judged.filter((_, _, verdict) =>
-        who.forall(w => (w == WireResearch.Who("owner")) == (verdict.actor == Worklist.Actor.Person))
+      val selected = combined.filter((_, actor) =>
+        who.forall(w => (w == WireResearch.Who("owner")) == (actor == Worklist.Actor.Person))
       )
       WireResearch.State(
         totals,
-        selected.map((item, history, verdict) =>
-          WireResearch.Item.Acquisition(
-            WireWorklist.Id.lift.carried(item.id),
-            WireWorklist.Text.lift.carried(item.text),
-            wireVerdict(verdict),
-            history.headOption.map(a => WireWorklist.At.lift.carried(a.attemptedAt)),
-            WireWorklist.Tries.lift.carried(Attempt.Tries.of(history)),
-            Some(creation(item.creator)),
-            item.goal.map(WireWorklist.Goal.lift.carried(_))
-          )
-        ),
+        selected.map(_._1),
         WireWorklist.At.lift.carried(now)
       )
+
+  private def acquisitionState(goal: Option[WireWorklist.Goal], now: Worklist.Time)(using
+      Granted.LibraryRead
+  ): Either[Problems, Vector[Judged]] =
+    for
+      currentGeneration <- generation.current.toRight(NonEmptyVector.one(Worklist.Problem.Unavailable))
+      open <- facts.open()
+    yield open
+      .filter(fact => goal.forall(g => fact.item.goal.contains(Worklist.Goal.lift.carried(g))))
+      .map(fact => Judged(fact.item, fact.attempts, fact.verdict(currentGeneration, verdictSettings.current, now)))
 
   def why(id: WireWorklist.Id)(using Granted.LibraryRead): Either[Problems, WireResearch.History] =
     for
@@ -222,6 +228,7 @@ final class AcquisitionControllers(
       )
 
 object AcquisitionControllers:
+  final private case class Judged(item: Worklist.Item, history: Vector[Attempt], verdict: Verdict)
   def watch(watch: Candidate.Watch): WireCandidate.Watch = WireCandidate.Watch(
     goal = WireWorklist.Goal.lift.carried(watch.key.goal),
     kind = WireCandidate.Kind.lift.carried(watch.key.kind.wire),
@@ -286,7 +293,7 @@ object AcquisitionControllers:
         provider = None,
         model = None
       )
-  private def creation(by: Creator): WireWorklist.Creation = by match
+  private[acquisition] def creation(by: Creator): WireWorklist.Creation = by match
     case Creator.Manual(via) =>
       WireWorklist.Creation(
         kind = WireWorklist.Label("manual"),

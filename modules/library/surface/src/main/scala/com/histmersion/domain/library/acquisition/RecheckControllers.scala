@@ -7,6 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import util.jobs.Job
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -16,6 +17,18 @@ import java.time.Clock
 import scala.caps.SharedCapability
 
 final class RecheckControllers(rechecking: Rechecking, clock: Clock, info: Job -> JobInfo) extends SharedCapability:
+  def recover(): Either[Problems, Job.Count] = rechecking.recover { document =>
+    (for
+      detail <- Rechecked.Document.read(Rechecked.Document.lift.carried(document))
+      count <- JobDetail.RecheckJob.UpTo.count(detail.recheck.upTo)
+      since <- Worklist.Time.parsed(Worklist.Time.Written.lift.carried(detail.recheck.since))
+    yield Recheck.Checkpoint(
+      if detail.recheck.all == JobDetail.RecheckJob.All(literal = true) then Recheck.Scope.All else Recheck.Scope.Due,
+      Recheck.Count.lift.carried(count),
+      since
+    )).toRight(NonEmptyVector.one(Rechecking.Problem.Unreadable))
+  }
+
   def run(input: Rechecked.Asked)(using Granted.LibraryWrite): Either[Problems, Rechecked] =
     val asked = Recheck.Asked(
       mode =

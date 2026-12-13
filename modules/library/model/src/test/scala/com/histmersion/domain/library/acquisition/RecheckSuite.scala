@@ -147,5 +147,71 @@ final class RecheckSuite extends FunSuite:
     assertEquals(selected.open, Recheck.Count(1))
     assertEquals(selected.allowance, Recheck.Count(1))
 
+  test("the shared allowance reserves the backlog and subtracts today's fetched copies from the share"):
+    assertEquals(
+      Recheck.Count.shared(
+        Recheck.Count(3),
+        Recheck.Count(20),
+        Recheck.Count(20),
+        Recheck.Count(0),
+        Recheck.Count(0),
+        Recheck.Percent(20)
+      ),
+      Recheck.Count(3)
+    )
+    assertEquals(
+      Recheck.Count.shared(
+        Recheck.Count(9),
+        Recheck.Count(19),
+        Recheck.Count(20),
+        Recheck.Count(2),
+        Recheck.Count(1),
+        Recheck.Percent(20)
+      ),
+      Recheck.Count(3)
+    )
+    assertEquals(
+      Recheck.Count.shared(
+        Recheck.Count(9),
+        Recheck.Count(3),
+        Recheck.Count(20),
+        Recheck.Count(2),
+        Recheck.Count(0),
+        Recheck.Percent(20)
+      ),
+      Recheck.Count(1)
+    )
+    assertEquals(
+      Recheck.Count.shared(
+        Recheck.Count(9),
+        Recheck.Count(3),
+        Recheck.Count(20),
+        Recheck.Count(4),
+        Recheck.Count(0),
+        Recheck.Percent(20)
+      ),
+      Recheck.Count(0)
+    )
+    assertEquals(
+      Recheck.Count.shared(
+        Recheck.Count(9),
+        Recheck.Count(20),
+        Recheck.Count(20),
+        Recheck.Count(0),
+        Recheck.Count(4),
+        Recheck.Percent(20)
+      ),
+      Recheck.Count(0)
+    )
+
+  test("a resumed job skips checks at and after its original start, even with a new generation"):
+    val checkpoint = Recheck.Checkpoint(Recheck.Scope.All, Recheck.Count(0), now)
+    val untouched = fact(1, Vector.empty)
+    val before = fact(2, Vector(attempt("2026-12-13T09:59:59Z", Attempt.Outcome.NoCopy)))
+    val during = fact(3, Vector(attempt("2026-12-13T10:00:00Z", Attempt.Outcome.NoCopy)))
+    val after = fact(4, Vector(attempt("2026-12-14T10:00:00Z", Attempt.Outcome.NoCopy)))
+    assertEquals(Recheck.remaining(Vector(after, untouched, during, before), checkpoint), Vector(untouched, before))
+    assertEquals(Recheck.Count.remaining(Recheck.Count(3), Recheck.Count(5)), Recheck.Count(0))
+
   private object Count extends Newtype[Int, Pure]:
     def of(value: Int): T = carry(value)

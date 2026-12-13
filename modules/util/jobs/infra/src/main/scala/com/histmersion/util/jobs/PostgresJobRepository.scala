@@ -1,19 +1,21 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{DatabaseProblem, Schema}
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.jobs.stored.{JobRow, JobTable, StoredEntry, StoredStage}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.jobs.stored.{JobRow, JobTable, StoredEntry, StoredStage}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
-import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterjson.Json
 
 final class PostgresJobRepository extends Job.Repository:
   private def columns: Frag = JobRow.selected
@@ -33,7 +35,7 @@ final class PostgresJobRepository extends Job.Repository:
     sql"$columns WHERE id = $job::text FOR UPDATE".query[JobRow].rows.flatMap(decoded)
 
   def unfinished(kind: Job.Kind)(using WriteTx): Either[Problems, Vector[Job]] =
-    sql"$columns WHERE kind = $kind AND status IN ('queued', 'running') ORDER BY id FOR UPDATE"
+    sql"$columns WHERE kind = $kind AND status IN ('queued', 'running') ORDER BY id COLLATE \"C\" FOR UPDATE"
       .query[JobRow]
       .rows
       .flatMap { rows =>

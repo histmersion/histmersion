@@ -15,6 +15,8 @@ import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
+import scala.util.Try
+
 object Worklist:
   type Id = Id.T
   object Id extends Newtype[Int, Pure]:
@@ -68,6 +70,11 @@ object Worklist:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    def parsed(text: Written): Option[Time] =
+      Try(Instant.parse(Written.text(text))).toOption.map(at => carry(at.truncatedTo(ChronoUnit.MICROS)))
+    type Written = Written.T
+    object Written extends Newtype[String, Pure]:
+      private[Time] def text(value: Written): String = unwrap(value)
 
     private[acquisition] def plus(at: Time, duration: Duration): Time = carry(unwrap(at).plus(duration))
     private[acquisition] def due(at: Time, now: Time): Boolean = !unwrap(at).isAfter(unwrap(now))

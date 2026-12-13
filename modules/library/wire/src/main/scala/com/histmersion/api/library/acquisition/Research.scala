@@ -24,6 +24,10 @@ object Research:
   object Url extends Newtype[String, Pure]
   type Licence = Licence.T
   object Licence extends Newtype[String, Pure]
+  type ApprovalId = ApprovalId.T
+  object ApprovalId extends Newtype[Long, Pure]
+  enum Actor derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    case Owner, Agents
 
   final case class Totals(owner: Candidate.Count, agents: Candidate.Count)
       derives KindlingsJsonValueCodec,
@@ -33,6 +37,7 @@ object Research:
         KindlingsSchema
 
   enum Item derives KindlingsJsonValueCodec, KindlingsSchema:
+    case Decision(approval: Approval, actor: Actor)
     case Acquisition(
         item: Worklist.Id,
         text: Worklist.Text,
@@ -42,6 +47,185 @@ object Research:
         creator: Option[Worklist.Creation],
         goal: Option[Worklist.Goal]
     )
+    case Task(
+        item: Worklist.Id,
+        text: Worklist.Text,
+        actor: Actor,
+        creator: Option[Worklist.Creation],
+        goal: Option[Worklist.Goal]
+    )
+    case PausedRun(
+        run: Worklist.Job,
+        pipeline: Worklist.Label,
+        cause: Option[Problem],
+        resumes: Option[Worklist.At],
+        actor: Actor
+    )
+
+  final case class Approval(
+      id: ApprovalId,
+      runId: Option[Worklist.Job],
+      kind: Kind,
+      citekey: Worklist.Label,
+      status: Option[Worklist.Label],
+      current: Option[Worklist.Label],
+      edgeKind: Option[Worklist.Label],
+      target: Option[Worklist.Label],
+      evidence: Worklist.Text,
+      quote: Option[Worklist.Text],
+      state: Worklist.Status,
+      note: Option[Worklist.Text],
+      result: Option[Worklist.Text],
+      createdAt: Worklist.At,
+      decidedAt: Option[Worklist.At],
+      subject: Option[Worklist.Label],
+      plan: Option[Plan],
+      article: Option[Draft],
+      filter: Option[FilterProposal],
+      articles: Option[ArticlePlan],
+      hintEffect: Option[Hint],
+      creator: Option[Worklist.Creation]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Plan(
+      goal: Worklist.Goal,
+      rationale: Worklist.Text,
+      subGoals: Vector[SubGoal],
+      queries: Vector[Worklist.Text],
+      works: Vector[Work],
+      dropped: Vector[Worklist.Text]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class SubGoal(
+      slug: Worklist.Goal,
+      title: Worklist.Text,
+      notes: Option[Worklist.Text],
+      tags: Vector[Worklist.Label]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Work(
+      doi: Candidate.Doi,
+      title: Option[Candidate.Title],
+      year: Option[Candidate.Count],
+      authors: Vector[Candidate.Author],
+      citekey: Option[Worklist.Label],
+      inCorpus: Candidate.OpenAccess,
+      isOa: Candidate.OpenAccess,
+      why: Worklist.Text
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Selection(
+      query: Option[Worklist.Text],
+      topics: Vector[Worklist.Label],
+      tags: Vector[Worklist.Label],
+      status: Vector[Worklist.Label],
+      places: Vector[Worklist.Label],
+      authors: Vector[Worklist.Label],
+      from: Option[Candidate.Count],
+      to: Option[Candidate.Count],
+      extraQueries: Vector[Worklist.Text]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class FilterProposal(
+      slug: Worklist.Label,
+      filter: Selection,
+      rationale: Worklist.Text,
+      total: Candidate.Count,
+      cited: Candidate.Count,
+      citedIn: Candidate.Count,
+      missed: Vector[Worklist.Label],
+      sample: Vector[Worklist.Label]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class ProposedArticle(
+      slug: Worklist.Label,
+      title: Worklist.Text,
+      kind: Worklist.Label,
+      filter: Selection,
+      why: Worklist.Text,
+      hits: Candidate.Count,
+      overlap: Ratio,
+      overlapWith: Option[Worklist.Label]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  type Ratio = Ratio.T
+  object Ratio extends Newtype[Double, Pure]
+  final case class ArticlePlan(
+      goal: Worklist.Goal,
+      rationale: Worklist.Text,
+      articles: Vector[ProposedArticle],
+      dropped: Vector[Problem]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Reason(citekey: Worklist.Label, reason: Worklist.Text)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Draft(
+      slug: Worklist.Label,
+      mode: Worklist.Label,
+      title: Worklist.Text,
+      kind: Worklist.Label,
+      text: Worklist.Text,
+      summary: Option[Worklist.Text],
+      section: Option[Worklist.Text],
+      cited: Vector[Worklist.Label],
+      notUsed: Vector[Worklist.Label],
+      problems: Vector[Worklist.Text],
+      filter: Worklist.Text,
+      reasons: Vector[Reason]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Hint(
+      managerId: Worklist.Label,
+      hint: ApprovalId,
+      text: Worklist.Text,
+      effect: Effect,
+      by: Worklist.Label,
+      why: Worklist.Text
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+  final case class Effect(
+      action: Worklist.Label,
+      targets: Vector[Worklist.Label],
+      tag: Option[Worklist.Label],
+      topic: Option[Worklist.Label],
+      goal: Option[Worklist.Goal],
+      until: Option[Worklist.Label],
+      untilSource: Option[Worklist.Label],
+      priority: Option[Candidate.Count],
+      config: Option[Configuration]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Model(role: Worklist.Label, model: Worklist.Label) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Configuration(
+      maxRuns: Option[Candidate.Count],
+      maxOpen: Option[Candidate.Count],
+      rounds: Option[Candidate.Count],
+      maxRunsPerArticle: Option[Candidate.Count],
+      noProgressRuns: Option[Candidate.Count],
+      reopenLimit: Option[Candidate.Count],
+      cooldownMinutes: Option[Candidate.Count],
+      lowWater: Option[Candidate.Count],
+      refillBatch: Option[Candidate.Count],
+      maxFailures: Option[Candidate.Count],
+      budgetUsd: Option[Ratio],
+      includeTags: Option[Vector[Worklist.Label]],
+      includeGoal: Option[Worklist.Goal],
+      models: Option[Vector[Model]],
+      staleAfterDays: Option[Candidate.Count],
+      inferFilter: Option[Candidate.OpenAccess],
+      minSources: Option[Candidate.Count],
+      maxArticles: Option[Candidate.Count],
+      sweeps: Option[Vector[Worklist.Label]],
+      autoIngest: Option[Candidate.OpenAccess],
+      autoIngestPerDay: Option[Candidate.Count],
+      dailyUsd: Option[Ratio],
+      autoApprove: Option[Candidate.OpenAccess],
+      extendMinNew: Option[Candidate.Count]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   enum Verdict derives KindlingsJsonValueCodec, KindlingsSchema:
     case Unchecked(due: Worklist.At)
