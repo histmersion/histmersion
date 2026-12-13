@@ -16,10 +16,10 @@ revision and limitations. CI means the required `next` workflow checks.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
-| **S1** records, pure rules and rights | partial kernel step; stopped at format-boundary prerequisite (§7) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | not started; blocked on S1 and the same prerequisite (§7) | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
+| **S2** assets and picture reads/writes | not started; blocked on completing S1 (§8) | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
-| **S4** IIIF/image boundary | not started; boundary prerequisite required | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
+| **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
 | **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
@@ -231,3 +231,240 @@ The kernel step was committed with `git commit -S`; its commit object contains a
 `git verify-commit` could not finish because the sandbox denied GPG access to its trust database (`Operation not
 permitted`). The requested escalation failed with `Rejected("approval request failed")`. Signature presence is
 established; local cryptographic verification is not claimed.
+
+## 8. Continuation after #517: typed-map derivation stop (2026-12-13)
+
+This section preserves the evidence from the unsplit continuation. Section 9 records the subsequent scope
+decision, committed subset and verification after the blocked drafts were set aside.
+
+`git rebase next-base` completed on `m7-s1`. Git dropped the already-applied planning commit `8c714a51d`;
+the kernel step is now `000aef820`, above `next-base` at `3e23bbf55`. No WIP commit was present. The approved
+`rasterWriters` includes `media`; this continuation makes no enforcement edit. No branch was pushed or stashed,
+and `m7-s2` has not been created because S1 is incomplete.
+
+The working changes add the following S1 pieces:
+
+- `ImageHeader` in `boundary-raster` measures PNG, GIF and JPEG headers without requiring pixel decode. The
+  media-infra `FigureHeader` adapter passes those dimensions into `NewFigure.File`. The figure test retains
+  master's 24-byte, 40 × 30 PNG case, MIME/empty/byte-cap filtering and ordered safe names.
+- Media records cover source/provider origins, figure bytes, optional rights fields, asset kinds, displayed-picture
+  roles/targets and shared immutable `MediaState`. Pure functions implement safe names, SHA-256, first-surviving
+  hash/name deduplication, one-to-one rename/delete reconciliation and code-point name ordering.
+- `MediaRecord`/`MediaMatch` express conservative geography, ambiguity, museum/map dates and finer-geography
+  precedence over broad external ids. Catalogue's `Geocode.Key.ofLabel` exposes its existing whole-name key,
+  so media does not implement a second normalizer. Periods use the kernel's existing refusal of year zero.
+- The host licence reader and stated-rights adapter use kernel rules. The SPI addition is deliberately generation
+  16 with a new surface record; generations 1–15 are untouched. `Licence.AllowList.from` supplies runtime CSV
+  construction, including an empty policy. No plugin registry, provider HTTP call or paid provider was added.
+- Media-config declares master's media settings/defaults and both policy key families, with master's limit
+  clamping. The config tests cover default/narrow collection policies, overrides, bounds and mistyped values.
+  These settings and their tests are **blocked drafts**, not a working config reader.
+- `oracle/media/licences.txt` was copied from pinned master
+  `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`; its SHA-256 is still
+  `9f3e596fe221b1180bbaa8b3d0237beb1f5f900f19634d68b0847a0c039a0a7b`.
+  `MediaLicencesOracleSuite` is a comparison-only draft covering all seven sections: classification, URLs,
+  parse/first-known, allowlists, both config key families, stated attributions and host statements. It contains
+  no update path. Its execution is blocked by media-config compilation, so full licence equivalence is unproved.
+
+### Upstream issue draft for the owner
+
+**Title: Derive sconfig map readers using the available key reader**
+
+Kindlings 0.4.1's `ConfigReader` cannot derive the typed per-collection policy map. The repository already
+provides a scalar reader for `Asset.Provider` through `NewtypeConfig.given`; that does not make the collection
+rule accept it as a map key. Reproduce in this worktree with:
+
+```sh
+sbt --client "media-config/compile"
+```
+
+The failed declaration is `MediaConfig.Collections.perCollection`:
+
+```scala
+final case class Collections(
+    licences: Licence.AllowList,
+    perCollection: Map[Asset.Provider, Licence.AllowList]
+) derives ConfigReader
+```
+
+The compiler reports:
+
+```text
+The type scala.collection.immutable.Map[
+  com.histmersion.domain.media.assets.Asset.Provider.T,
+  com.histmersion.domain.kernel.rights.Licence.AllowList.T
+] was not handled by any reader derivation rule
+The rule handle as collection or map when possible was not applicable,
+for the following reasons: Map key type
+com.histmersion.domain.media.assets.Asset.Provider.T is not String
+(media-config / Compile / compileIncremental) Compilation failed
+```
+
+The desired upstream change is to derive map keys using their available `ConfigReader`, preserving their
+refusals and the offending key's config path. Upstream tests should include a Pure string newtype, a constrained
+string key with a refusal, an empty map and unchanged `Map[String, A]` behavior. Reader/writer round trips should
+agree for valid keyed maps. No hand-written map reader, wrapper, raw-key substitution, new library or suppression
+has been added here to bridge this gap.
+
+The [libraries skill](../../.agents/skills/libraries/SKILL.md) explicitly says “A gap is fixed upstream, never
+worked around (draft the issue for the owner).” [The dependency policy](../design/dependencies.md#1-the-rule)
+also requires the upstream fix. Consuming a fixed version would change the Kindlings pin in
+`project/enforcement/Versions.scala`; this task forbids enforcement edits. The owner needs to supply that
+prerequisite after the upstream fix is published. This draft has not been posted to another repository.
+
+Neither S1 nor S2 is accepted. Row/codec laws, complete source-figure ingest integration, asset service twins,
+storage, operations, total SQL order and the two-twin collation case, binary route digests, restored-copy writes
+and live-density measurements remain unproved. No oracle step is marked `same` or `intended` by this continuation.
+
+### Continuation verification
+
+The following command exited 0 on the final Scala sources for this continuation; the test summaries report
+271 cases across 46 suites, 0 failed and 0 ignored. These are unit/structure/host checks, not a restored-data run.
+The media wire, JS wire and surface commands have no media suites yet; their successful exit proves no media
+surface behavior.
+
+```sh
+sbt --client "media-model/testOnly *; media-infra/testOnly *; boundary-raster/testOnly *; domain-kernel/testOnly *; catalogue-model/testOnly *; architecture/testOnly *; media-wire/testOnly *; media-wire-js/testOnly *; media-surface/testOnly *; util-plugins-host/testOnly *; plugin-api/testOnly *"
+```
+
+| project/check | observed result |
+|---|---|
+| media-model | 13 cases across 4 suites, all passed |
+| media-infra | `FiguresSuite`, 1 case passed, including the 24-byte header through the boundary |
+| boundary-raster | 97 cases across 6 suites, all passed |
+| domain-kernel | 40 cases across 9 suites, all passed |
+| catalogue-model | 18 cases across 4 suites, all passed |
+| architecture | 12 cases across 5 suites, all passed, including the approved media raster edge |
+| util-plugins-host | 74 cases across 11 suites, all passed, including the generation-16 surface checks |
+| plugin-api | 16 cases across 6 suites, all passed |
+| root `Test/compile` | exited 1 after the aggregate compile; `media-config / Compile / compileIncremental` failed on the typed-map derivation above |
+| `server/testOnly *` | exited 1 at the same media-config compile failure; no server suite or licence-oracle comparison ran |
+| `media-config/testOnly *` | exited 1 at the same derivation failure, before the settings tests could compile or run |
+| `bash scripts/enforcement/format-check.sh` | passed both the unparseable-source canary and all tracked sources |
+| `scala-cli tools/refactor/ImportConventions.scala -- --check` on the changed Scala files | 34 inspected; 0 require changes |
+| `git diff --cached --check` | passed |
+| SPI surface record | generation 16 recorded with `scripts/dev/plugin-api-snapshot.py`; comparison with 15 adds licence-read and rights signatures only |
+| oracle answer hash | pinned `licences.txt` SHA-256 unchanged; no answer was re-recorded |
+
+No database or live provider was used by these checks. The tagless clone still logs
+`fatal: No names found, cannot describe anything.` on sbt loading, without failing this command. No Metals MCP
+tool was exposed for this continuation; the compiler evidence above came from sbt. Early E-ARG, E-PRIMITIVE,
+E-FOLD, capture-checking, year-zero fixture and formatting diagnostics were corrected in the new code without
+changing rules. The typed-map derivation failure remains unresolved.
+
+The three failed gates were invoked separately, so a failed earlier command did not prevent the later attempts:
+
+```sh
+sbt --client "Test/compile"
+sbt --client "server/testOnly *"
+sbt --client "media-config/testOnly *"
+```
+
+Local logs are `target/m7-s1-independent.log`, `target/m7-s1-root-compile.log`,
+`target/m7-s1-server-tests.log` and `target/m7-s1-config-tests.log`. They are build output, not committed
+evidence or captured answers. Server database-suite execution, including the converter gate discussed in §7,
+is still unproved. No test database, provider, restored backup or oracle-update mode was used.
+
+### Proposed coherent commits
+
+No new commit has been made by this continuation. The working changes are grouped as follows; the two blocked
+draft groups are not ready to commit as a completed slice.
+
+| proposed subject | files |
+|---|---|
+| `Measure figure headers in the raster boundary` | `modules/boundary-raster/`'s new `ImageHeader.scala` and `ImageHeaderSuite.scala` |
+| `Model media figures and conservative matching decisions` | all new `modules/media/model/` files; `modules/media/infra/`'s `FigureHeader.scala` and `FiguresSuite.scala`; catalogue's `Geocode.scala`; kernel rights' `Licence.scala` runtime allowlist constructor |
+| `Add host licence reads and the unchanged media licence oracle` | plugin-api's `Licence.scala`, `LicenceReader.scala`, `MediaRights.scala`, `Plugin.scala` and new `spi/16/plugin-api-api.txt`; util-plugins' `HostLicences.scala`; server's `MediaLicencesOracleSuite.scala` and pinned `oracle/media/licences.txt`; oracle test execution remains blocked |
+| `Read media settings with typed collection licence policies` | the three new `modules/media/config/` files: `reference.conf`, `MediaConfig.scala`, `MediaConfigSuite.scala`; blocked on upstream derivation |
+| `Record the M7 continuation evidence and Kindlings blocker` | this `rewrite/m7/acceptance.md` update |
+
+## 9. Commit the config-independent subset (2026-12-13)
+
+The coordinator narrowed scope without changing a rule: commit the work that compiles independently of media
+config, and wait for an upstream Kindlings release for the typed policy map. No WIP commit was present and no
+history reset was needed. The Kindlings pin, enforcement rules and generations 1–15 remain unchanged. No
+hand-written reader, raw-key substitution or other derivation workaround was introduced. Nothing was pushed.
+
+| commit | subject | files |
+|---|---|---|
+| `8785f307b` | Measure figure headers in the raster boundary | `modules/boundary-raster/`: `ImageHeader.scala`, `ImageHeaderSuite.scala` |
+| `d22a8beb1` | Model media figures and conservative matching decisions | all 20 new files under `modules/media/model/`; `modules/media/infra/`: `FigureHeader.scala`, `FiguresSuite.scala`; catalogue `Geocode.scala`; kernel rights `Licence.scala` |
+| `8c17f696a` | Add host licence reads | `modules/plugin-api/`: `Licence.scala`, `LicenceReader.scala`, `MediaRights.scala`, `Plugin.scala`, `spi/16/plugin-api-api.txt`; `modules/util/plugins/infra/`: `HostLicences.scala` |
+| this record | Record the M7 continuation evidence and Kindlings blocker | `rewrite/m7/acceptance.md` |
+
+All three implementation commits were made with `git commit -S`; their commit objects contain PGP signatures.
+Independent verification encountered `gpg: Fatal: can't open` the local trust database, followed by
+`Operation not permitted`. Retrying `git verify-commit` with escalation returned
+`Rejected("approval request failed")`. Signature presence is established; independent cryptographic verification
+is not claimed.
+
+### Files waiting for the release
+
+Before restoring their clone paths to committed HEAD, all five drafts were copied byte-for-byte into the
+lane's external notes directory `m7-blocked-config/`, preserving the following repository-relative paths.
+Its README lists every target and the blocker; each copy was compared with its original. These files were all
+new additions, so restoring HEAD removes them from the clone and the committed branch.
+
+| saved file and restoration target | reason it waits |
+|---|---|
+| `modules/media/config/src/main/resources/reference.conf` | defaults travel with their blocked typed reader |
+| `modules/media/config/src/main/scala/com/histmersion/config/media/MediaConfig.scala` | Kindlings 0.4.1 rejects the typed `perCollection` map (§8) |
+| `modules/media/config/src/test/scala/com/histmersion/config/media/MediaConfigSuite.scala` | settings and policy tests require that reader |
+| `modules/server/src/test/scala/com/histmersion/server/MediaLicencesOracleSuite.scala` | the full comparison requires default/configured media policies |
+| `modules/server/src/test/resources/oracle/media/licences.txt` | unchanged pinned answer retained with its comparison suite |
+
+The saved answer retains SHA-256 `9f3e596fe221b1180bbaa8b3d0237beb1f5f900f19634d68b0847a0c039a0a7b`.
+No oracle was re-recorded. The generation-16 surface record compared with generation 15 adds 111 lines of
+licence-read and media-rights signatures and removes none. This is a new SPI generation, not a change to an
+earlier generation's contract.
+
+The upstream error remains exactly the typed-map failure recorded in §8: `Map key type
+com.histmersion.domain.media.assets.Asset.Provider.T is not String`. The owner prerequisite is a published
+Kindlings fix and a separately authorized pin update; the lane makes no rule-change request. Full licence
+oracle parity, config decoding and S1 acceptance remain unproved. S2 remains blocked on completing S1.
+
+### Verification of the committed subset
+
+The implementation tree at `8c17f696a` passed root `Test/compile` after removing the five blocked drafts.
+Only this acceptance record changed afterward. The exact commands were:
+
+```sh
+sbt --client "Test/compile"
+sbt --client "media-model/testOnly *; media-infra/testOnly *; media-config/testOnly *; media-wire/testOnly *; media-wire-js/testOnly *; media-surface/testOnly *; boundary-raster/testOnly *; plugin-api/testOnly *; architecture/testOnly *; util-plugins-host/testOnly *; domain-kernel/testOnly *; catalogue-model/testOnly *; server/testOnly *"
+bash scripts/enforcement/format-check.sh
+```
+
+For the test run, the lane started its own foreground sbt server with
+`HISTMERSION_TEST_CONVERTER=true`, `HISTMERSION_TEST_CONVERTER_DIR` pointing to
+`target/m7-s1-converter`, and `PYTHONDONTWRITEBYTECODE=1`, then sent the test commands through the client.
+That scratch fixture uses this clone's unchanged `converter/app.py` and the already-installed converter
+environment. The test database URL was `jdbc:postgresql://127.0.0.1:55473/histmersion_test`; all database suites
+used `_test` scratch names. No provider, restored backup or oracle-update mode was used.
+
+| project/check | observed result |
+|---|---|
+| root `Test/compile` | passed, exit 0 |
+| media-model | 13 cases across 4 suites, all passed |
+| media-infra | 1 case in `FiguresSuite`, passed |
+| media-config, media-wire, media-wire-js, media-surface | exited 0; no suites remain in these projects, so no settings/wire/surface behavior is proved |
+| boundary-raster | 97 cases across 6 suites, all passed |
+| plugin-api | 16 cases across 6 suites, all passed |
+| architecture | 12 cases across 5 suites, all passed |
+| util-plugins-host | 74 cases across 11 suites, all passed |
+| domain-kernel | 40 cases across 9 suites, all passed |
+| catalogue-model | 18 cases across 4 suites, all passed |
+| server | 704 cases across 74 suites, all passed; `RealConverterDbSuite` ran and passed its 1 case |
+| format check | passed the unparseable-source canary and every tracked source |
+| import-conventions check | 31 changed Scala files inspected; 0 require changes |
+| diff whitespace check | passed |
+
+The combined `testOnly *` command exited 0: 975 cases across 120 suites, 0 failed and 0 ignored. The empty
+media projects above reported no suites; the remaining summaries reported `cached 0`. The real converter
+database gate that remained unproved in §7 was enabled and passed in this run. This does not execute the
+set-aside media licence oracle or establish S1 acceptance. The lane's sbt server was shut down afterward;
+the existing shared test cluster was left running.
+
+The tagless clone still prints `fatal: No names found, cannot describe anything.` during sbt loading; it does
+not fail the build. No Metals MCP tool was exposed; no Scala source correction or symbol lookup was required
+for this split. Local build logs are `target/m7-s1-scoped-root-compile.log`, `target/m7-s1-scoped-tests.log`,
+`target/m7-s1-scoped-format.log` and `target/m7-s1-scoped-imports.log`.
