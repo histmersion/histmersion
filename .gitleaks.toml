@@ -23,32 +23,15 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "A renamed source's old and new citekeys in a test oracle are names, not keys"
+description = "A synthetic test citekey (z, letters, a four-digit year, _ and a word) or a UUID in a test, an oracle, a dev script or the plan is a name or an id, not a key"
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
-  '''^modules/server/src/test/resources/oracle/research/links\.txt$''',
-  '''^scripts/dev/research-oracle-fixture\.patch$''',
-  '''^rewrite/m5/acceptance\.md$''',
+  '''(^|/)src/test/''',
+  '''^scripts/dev/''',
+  '''^rewrite/''',
 ]
 regexTarget = "match"
-regexes = ['''(?i)^(new|old)citekey"?\s*:\s*"?zrdelta201[01]_survey["`]?$''']
-
-[[allowlists]]
-description = "The events tests' synthetic source citekey is a name, not a key"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = [
-  '''^modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite\.scala$''',
-  '''^modules/catalogue/infra/src/test/scala/com/histmersion/domain/catalogue/events/EventServiceContract\.scala$''',
+regexes = [
+  '''(?i)^[a-z]*key"?\s*(?::|==)\s*"?(?:z[a-z]+[0-9]{4}_[a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["`]?$''',
 ]
-regexTarget = "match"
-regexes = ['''^(?:citekey"\s*:\s*|key\s*==\s*)"zzvolc2004_ash"$''']
-
-[[allowlists]]
-description = "The structured log test's synthetic event key is an id, not a key"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = ['''^modules/util/log/infra/src/test/scala/com/histmersion/util/log/stored/StoredEventSuite\.scala$''']
-regexTarget = "match"
-regexes = ['''^key"\s*:\s*"01a20a68-abc5-77ec-9ba4-617a94ad0fb3"$''']
