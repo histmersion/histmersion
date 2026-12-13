@@ -6,7 +6,7 @@ import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
-import config.data.DataConfig
+import config.data.{BackupsConfig, DataConfig}
 import config.database.DatabaseConfig
 import config.http.HttpConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig, OcrConfig}
@@ -393,6 +393,13 @@ import scala.jdk.CollectionConverters.*
                     eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor, clock))
                     mapTiles <- MapTilesComponents.live(graph, opened.transactor)
                     imageSettings <- Composition.imageSettings(graph)
+                    backupSettings <- BackupWiring.nodes(
+                      graph,
+                      runtime.map(local =>
+                        BackupsConfig
+                          .Defaults(directory = local.data / Key("backups"), tools = local.home / Key("pg/bin"))
+                      )
+                    )
                   yield (
                     listLimit,
                     noteLength,
@@ -410,7 +417,8 @@ import scala.jdk.CollectionConverters.*
                     fetchSettings,
                     eventComponents,
                     mapTiles,
-                    imageSettings
+                    imageSettings,
+                    backupSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -434,7 +442,8 @@ import scala.jdk.CollectionConverters.*
                           fetchSettings,
                           eventComponents,
                           mapTiles,
-                          imageSettings
+                          imageSettings,
+                          backupSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -678,6 +687,7 @@ import scala.jdk.CollectionConverters.*
                               filter = PostgresEventSourceFilter()
                             )
                             val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                            val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val composition = Composition(
                               assetLinks = AssetLinkService(
                                 transactor = opened.transactor,
@@ -734,6 +744,7 @@ import scala.jdk.CollectionConverters.*
                               schema = schema,
                               jobs = jobs,
                               credits = Credits(dataConf.credits.map(_.defined)),
+                              backups = backups,
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
                                 Vector(StorageReports.Target(Location.Basemap, basemapRoot)),

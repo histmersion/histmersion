@@ -77,7 +77,7 @@ final class BackupControllers(
         WireBackup.Elapsed.lift.carried(result.duration),
         Some(WireBackup.Bytes.lift.carried(result.bytes)),
         Some(WireBackup.Digest.lift.carried(result.sha256)),
-        None,
+        NonEmptyVector.from(result.pruningProblems.flatMap(_.toVector)).map(_.map(answers.wire)),
         pruned = result.pruned.map(WireBackup.File.lift.carried(_))
       )
     case Backup.Status.Failed(file, duration, problems) =>

@@ -33,3 +33,28 @@ final class BackupsConfigSuite extends FunSuite:
     assertEquals(settings.waitForRequest, Duration.ZERO)
     assertEquals(settings.drain, Duration.ZERO)
     assertEquals(settings.keep, read.keep)
+
+  test("the bundled layout relocates only the default backup directory and an unspecified tool directory"):
+    val config = ConfigFactory.parseString("""histmersion.backups {
+      dir = "backups"
+      pg-bin-dir = ""
+      timeout-seconds = 30
+      request-wait-seconds = 0
+      keep = 2
+      restore-drain-seconds = 1
+    }""")
+    val defaults = BackupsConfig.Defaults(directory = Root("data/backups"), tools = Root("install/pg/bin"))
+    val read = BackupsConfig.read(config).fold(error => fail(error.toString), identity)
+    assertEquals(read.configured(Some(defaults)).directory, defaults.directory)
+    assertEquals(read.configured(Some(defaults)).tools, defaults.tools)
+    val changed = BackupsConfig
+      .read(
+        ConfigFactory
+          .parseString("""histmersion.backups {
+      dir = "chosen-backups"
+      pg-bin-dir = "chosen-tools"
+    }""").withFallback(config)
+      )
+      .fold(error => fail(error.toString), identity)
+    assertEquals(changed.configured(Some(defaults)).directory, Root("chosen-backups"))
+    assertEquals(changed.configured(Some(defaults)).tools, Root("chosen-tools"))

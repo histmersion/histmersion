@@ -111,6 +111,10 @@ object OpenApiContractSuite:
       "/api/sources/{citekey}/articles",
       "/api/resolve/{id}",
       "/api/data/credits",
+      "/api/backup",
+      "/api/backup/status",
+      "/api/backups",
+      "/api/backups/{file}",
       "/api/data/storage",
       "/api/jobs/{id}/pause",
       "/api/jobs/{id}/resume",
@@ -129,6 +133,10 @@ object OpenApiContractSuite:
         "/api/sources/{citekey}/articles: only next serves it",
         "/api/resolve/{id}: only next serves it",
         "/api/data/credits: only next serves it",
+        "/api/backup: only next serves it",
+        "/api/backup/status: only next serves it",
+        "/api/backups: only next serves it",
+        "/api/backups/{file}: only next serves it",
         "/api/data/storage: only next serves it"
       ) ++ basemap ++ jobControls
 

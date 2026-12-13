@@ -110,6 +110,7 @@ import util.basemap.{
   StorageBasemapStore,
   TerrainSampler
 }
+import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
 import util.data.credits.Credits
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.Schema
@@ -126,7 +127,7 @@ import util.plugins.Grants
 import util.plugins.PluginSet
 import util.plugins.ProviderCalled
 import util.plugins.guard.Guarded
-import util.runtime.{Graph, Live}
+import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import util.storage.{Content, Files, Key, Location, Root}
 
@@ -163,7 +164,8 @@ final case class TestComposition(
     livePageSize: Option[Live[Paging.Size]] = None,
     runtimeGraph: Option[Graph[Layers, Http^{}]] = None,
     runtimeSettings: Option[LayeredSettings] = None,
-    tileService: Option[MapTileService] = None
+    tileService: Option[MapTileService] = None,
+    backupWiring: Option[BackupWiring^] = None
 ):
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
@@ -451,6 +453,9 @@ final case class TestComposition(
     val assessed = assessments.getOrElse(
       AssessmentService.InMemory(transactions.cell(AssessmentService.State.empty), sources, TestComposition.clock)
     )
+    val backups: BackupWiring^ = backupWiring match
+      case Some(found) => found
+      case None        => TestComposition.backups
     Composition(
       assetLinks = storedAssetLinks.getOrElse(
         AssetLinkService.InMemory(
@@ -579,6 +584,7 @@ final case class TestComposition(
       basemap = basemap,
       basemapSite = basemapSite,
       credits = Credits(creditConfig.credits.map(_.defined)),
+      backups = backups,
       storageReports = FileStorageReports(
         Composition.dataRegistry,
         dataRoots,
@@ -699,6 +705,32 @@ object TestComposition:
     val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
     MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
 
+  def backups: BackupWiring^ =
+    val archives = StoredArchives(
+      Files.inMemory(Location.Backups),
+      new StoredArchives.Dump:
+        def write(reservation: Files.Reservation^): Either[Problems, Unit] =
+          reservation.write(Content.utf8("PGDMP test archive"))
+      ,
+      clock,
+      Files.Count(1024L)
+    )
+    val service = BackupService.InMemory(archives)
+    BackupWiring(
+      service,
+      BackupJobs(service, clock),
+      Live.fixed(
+        Backup.Settings(
+          directory = Root("temporary-backups"),
+          tools = Root("tools"),
+          timeout = Duration.ofSeconds(30),
+          waitForRequest = Duration.ZERO,
+          keep = Backup.Keep(2),
+          drain = Duration.ofSeconds(1)
+        )
+      ),
+      Live.fixed(StreamResponse.ChunkSize(1024))
+    )
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
   def searching: Search.Limits = Search.Limits(

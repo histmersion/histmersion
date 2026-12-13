@@ -15,5 +15,7 @@ final class RootSuite extends FunSuite:
     val separator = File.pathSeparator
     assertEquals(Root.searchPath(None), Vector.empty)
     assertEquals(Root.searchPath(Some("")), Vector.empty)
-    assertEquals(Root.searchPath(Some(s"first${separator}${separator}second${separator}")),
-      Vector(Root("first"), Root("second")))
+    assertEquals(
+      Root.searchPath(Some(s"first$separator${separator}second$separator")),
+      Vector(Root("first"), Root("second"))
+    )

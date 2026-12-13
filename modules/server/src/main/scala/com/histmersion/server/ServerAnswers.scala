@@ -46,6 +46,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import operations.registry.{Answers, RequestedCreator, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
+import util.data.backup.{Backup, BackupControllers, LiveArchives, StoredArchives}
 import util.database.{DatabaseProblem, Statement}
 import util.jobs.{Job, JobsAnswers}
 import util.log.{LogAnswers, LogProblem}
@@ -66,7 +67,32 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(input, failure) => ServerAnswers.undecodable(input, failure)
+    case Undecodable(input, failure)        => ServerAnswers.undecodable(input, failure)
+    case refused: Backup.Refused            => ServerAnswers.backup(refused)
+    case BackupControllers.Problem.NoBackup =>
+      ServerAnswers.entry(
+        WireProblem.Group("backup"),
+        WireProblem.Case("NoBackup"),
+        WireProblem.Text("no backup has run since the server started")
+      )
+    case LiveArchives.Refused.ToolMissing =>
+      ServerAnswers.entry(
+        WireProblem.Group("backup"),
+        WireProblem.Case("ToolMissing"),
+        WireProblem.Text("pg_dump was not found in the configured tool directory or search path")
+      )
+    case LiveArchives.Refused.Timeout =>
+      ServerAnswers.entry(
+        WireProblem.Group("backup"),
+        WireProblem.Case("Timeout"),
+        WireProblem.Text("the backup deadline must be positive")
+      )
+    case StoredArchives.Failed(_, _) =>
+      ServerAnswers.entry(
+        WireProblem.Group("backup"),
+        WireProblem.Case("ToolFailed"),
+        WireProblem.Text("pg_dump failed; no archive was published or pruned")
+      )
     case access: Access.Problem      => ServerAnswers.access(access)
     case setting: Setting.Problem    => ServerAnswers.setting(setting)
     case write: Write.Problem        => ServerAnswers.write(write)
@@ -175,6 +201,19 @@ final class ServerAnswers extends Answers:
       )
 
 object ServerAnswers:
+  private def backup(problem: Backup.Refused): WireProblem =
+    val (name, message) = problem match
+      case Backup.Refused.Busy        => (WireProblem.Case("Busy"), WireProblem.Text("a backup is still running"))
+      case Backup.Refused.Interrupted =>
+        (WireProblem.Case("Interrupted"), WireProblem.Text("the backup was interrupted"))
+      case Backup.Refused.InvalidFile =>
+        (WireProblem.Case("InvalidFile"), WireProblem.Text("the archive filename is invalid"))
+      case Backup.Refused.Missing(_) =>
+        (WireProblem.Case("Missing"), WireProblem.Text("the backup archive was not found"))
+      case Backup.Refused.InvalidArchive(_) =>
+        (WireProblem.Case("InvalidArchive"), WireProblem.Text("the backup archive is invalid"))
+    entry(WireProblem.Group("backup"), name, message)
+
   private def text(raw: String): WireProblem.Text =
     summon[Codec[String, WireProblem.Text, CodecFormat.TextPlain]].decode(raw) match
       case DecodeResult.Value(found) => found

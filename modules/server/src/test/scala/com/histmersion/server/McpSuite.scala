@@ -102,6 +102,9 @@ final class McpSuite extends FunSuite:
         "job_resume",
         "job_cancel",
         "data_credits",
+        "backup",
+        "backup_status",
+        "backups",
         "data_storage",
         "get_source",
         "passages",
@@ -231,6 +234,8 @@ final class McpSuite extends FunSuite:
         "event_catalogues",
         "job",
         "data_credits",
+        "backup_status",
+        "backups",
         "data_storage",
         "log"
       )

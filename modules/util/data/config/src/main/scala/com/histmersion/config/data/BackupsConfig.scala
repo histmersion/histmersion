@@ -4,6 +4,7 @@ package config.data
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import util.data.backup.Backup
+import util.process.Run
 import util.storage.Root
 
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
@@ -22,9 +23,11 @@ final case class BackupsConfig(
     keep: Backup.Keep,
     restoreDrainSeconds: BackupsConfig.RestoreDrainSeconds
 ) derives ConfigReader:
-  def settings: Backup.Settings = Backup.Settings(
-    directory = dir,
-    tools = pgBinDir,
+  def settings: Backup.Settings = configured(None)
+
+  def configured(defaults: Option[BackupsConfig.Defaults]): Backup.Settings = Backup.Settings(
+    directory = defaults.filter(_ => dir == Root("backups")).fold(dir)(_.directory),
+    tools = pgBinDir.specified.orElse(defaults.map(_.tools)).getOrElse(pgBinDir),
     timeout = timeoutSeconds.period,
     waitForRequest = requestWaitSeconds.period,
     keep = keep,
@@ -32,6 +35,10 @@ final case class BackupsConfig(
   )
 
 object BackupsConfig:
+  final case class Defaults(directory: Root, tools: Root)
+  def output: Run.Output = Run.Output(8192)
+  def grace: Run.Grace = Run.Grace(10000L)
+
   type TimeoutSeconds = TimeoutSeconds.T
   object TimeoutSeconds extends Newtype[Int, Pure]:
     extension (seconds: TimeoutSeconds) def period: Duration = Duration.ofSeconds(max(1, unwrap(seconds)).toLong)

@@ -14,6 +14,7 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+import sttp.tapir.Schema.annotations.encodedName
 
 import java.time.{Duration, Instant}
 
@@ -30,16 +31,19 @@ object Backup:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]
 
+  @encodedName("BackupState")
   enum State derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("running") case Running
     @named("done") case Done
     @named("failed") case Failed
 
+  @encodedName("BackupInfo")
   final case class Info(file: File, bytes: Bytes, createdAt: Time)
       derives CanEqual,
         KindlingsJsonValueCodec,
         KindlingsSchema
 
+  @encodedName("BackupStatus")
   final case class Status(
       file: File,
       state: State,
@@ -89,4 +93,6 @@ object Backup:
         val pruning = Option.when(details.nonEmpty && status.pruned.nonEmpty)(
           s"- **pruned** (older than the newest kept): ${status.pruned.map(_.shown).mkString(", ")}"
         )
-        Markdown.lines(heading ++ details ++ pruning)
+        val warnings =
+          status.problems.toVector.flatMap(_.toVector).map(problem => s"- **warning:** ${problem.text.shown}")
+        Markdown.lines(heading ++ details ++ pruning ++ warnings)

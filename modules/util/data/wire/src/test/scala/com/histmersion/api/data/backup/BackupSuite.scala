@@ -73,6 +73,12 @@ final class BackupSuite extends FunSuite:
     )
     assert(Backup.progress(unknown).shown.endsWith("**error:** unknown"))
 
+  test("a completed archive retains and renders pruning failures"):
+    val done = readFromString[Backup.Status](
+      """{"file":"fixture.dump","state":"done","durationMs":0,"bytes":5,"sha256":"digest","problems":[{"group":"backup","case":"Interrupted","text":"pruning interrupted"}],"pruned":[]}"""
+    )
+    assert(Backup.progress(done).shown.endsWith("- **warning:** pruning interrupted"))
+
   test("one catalogue declares the four permissions and immutable download metadata"):
     assertEquals(BackupOperations.operations.size, 4)
     assertEquals(

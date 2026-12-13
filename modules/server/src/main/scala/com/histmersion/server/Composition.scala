@@ -9,6 +9,7 @@ import api.catalogue.gazetteer.GazetteerOperations
 import api.catalogue.maptiles.MapTilesOperations
 import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
+import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
@@ -186,6 +187,8 @@ import server.views.{
 }
 import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
+import util.data.backup.BackupControllers
+import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
 import util.data.registry.Registry as DataRegistry
@@ -264,6 +267,7 @@ final class Composition(
     val basemapSite: BasemapService.Site,
     val credits: Credits,
     val storageReports: StorageReports,
+    val backups: BackupWiring^,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
@@ -330,6 +334,7 @@ final class Composition(
       Logger.root.info(s"OCR recovery: $count unfinished job(s) marked failed")
       log.writer.run()
       converterSupervisor.start()
+      val _ = Scope.fork(backups.jobs.run())
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run())
       }
@@ -419,6 +424,7 @@ final class Composition(
       registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
+      registry.commands[BackupOperations](BackupOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[SearchOperations](SearchOperations) ++
@@ -448,6 +454,7 @@ final class Composition(
       EventCataloguesOperations.requirements ++
       JobsOperations.requirements ++
       CreditOperations.requirements ++
+      BackupOperations.requirements ++
       StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
@@ -577,6 +584,9 @@ final class Composition(
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
   lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
+  lazy val backupControllers: BackupControllers =
+    BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
+  lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
   lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val runner: CatalogueJobs = new CatalogueJobs(
@@ -727,6 +737,7 @@ final class Composition(
       registry.documented[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
+      registry.documented[BackupOperations](BackupOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
@@ -761,6 +772,7 @@ final class Composition(
       registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
       registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
       registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
+      registry.rest[BackupOperations](BackupOperations, backupHandlers) ++
       registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
       registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
       registry.rest[SearchOperations](SearchOperations, searchHandlers) ++
@@ -799,6 +811,7 @@ final class Composition(
         .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
+      registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
