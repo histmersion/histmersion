@@ -1,4 +1,5 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
 import munit.FunSuite
 import sttp.model.{Header, StatusCode}
@@ -66,6 +67,22 @@ final class OutputSuite extends FunSuite:
       exchange = Exchange.get(Input.empty, Output.body(stringBody))
     )
     assertEquals(Answer.of(operation, 200, "Όλυμπος 托罗斯"), Answer.Answered("Όλυμπος 托罗斯"))
+  }
+
+  test("a streamed output carries immutable metadata through output mappings and fixed fields") {
+    val output = Output
+      .body(stringBody)
+      .streamed(name =>
+        Output.Download("application/octet-stream", s"attachment; filename=\"$name\"", Output.Download.Bytes(3L))
+      )
+      .map(name => Vector(name))(_.head)
+      .precededBy(Output.empty)
+      .followedBy(Output.empty)
+    val metadata = output.download.getOrElse(fail("no download description"))(Vector("archive.dump"))
+    assertEquals(metadata.contentType, "application/octet-stream")
+    assertEquals(metadata.disposition, "attachment; filename=\"archive.dump\"")
+    assertEquals(metadata.bytes, Output.Download.Bytes(3L))
+    assertEquals(Output.empty.download, None)
   }
 
   test("six query components retain order and round-trip through their typed input") {

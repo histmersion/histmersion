@@ -1,10 +1,14 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
 
-import com.histmersion.domain.kernel.database.ReadTx
+import domain.kernel.database.ReadTx
+
+import ox.{fork as forked, inScopeRunner, supervised as structured, InScopeRunner, Ox}
+
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.{Condition, ReentrantLock}
-import ox.{fork as forked, supervised as structured, Ox}
+
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.util.NotGiven
@@ -12,11 +16,18 @@ import scala.util.NotGiven
 final class Scope private[runtime] (ox: Ox) extends SharedCapability:
   private[runtime] def started[A](body: => A): Fork[A]^{this} = Fork(forked(body)(using ox))
 
+  private[runtime] def dispatcher(): Scope.Dispatcher^ = Scope.Dispatcher(inScopeRunner()(using ox))
+
   def lending[A](library: Ox ?-> A): A = library(using ox)
 
   def lendingWith[A](resource: SharedCapability)(library: (Ox ?-> A)^{resource}): A = library(using ox)
 
 object Scope:
+  final private[runtime] class Dispatcher(runner: InScopeRunner) extends SharedCapability:
+    def submit(body: => Unit): Unit = runner.async {
+      val _ = forked(body)
+    }
+
   def sleep(period: Duration): Unit =
     val waiting = ReentrantLock()
     val elapsed = waiting.newCondition()

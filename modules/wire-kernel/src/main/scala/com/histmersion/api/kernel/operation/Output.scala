@@ -1,21 +1,47 @@
-package com.histmersion.api.kernel.operation
+package com.histmersion
+package api.kernel.operation
 
-import java.nio.ByteBuffer
-import java.nio.charset.StandardCharsets
+import kernel.Newtype
+
+import io.github.iltotore.iron.constraint.any.Pure
 import sttp.model.{Header, StatusCode}
 import sttp.tapir.{byteArrayBody, emptyOutput, statusCode, DecodeResult, EndpointIO, EndpointOutput}
 
-final class Output[O] private (val endpoint: EndpointOutput[O], val read: Output.Reply -> DecodeResult[O]):
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
+
+final class Output[O] private (
+    val endpoint: EndpointOutput[O],
+    val read: Output.Reply -> DecodeResult[O],
+    val download: Option[O -> Output.Download] = None
+):
+  def streamed(metadata: O -> Output.Download): Output[O] = Output(endpoint, read, Some(metadata))
+
   def map[P](decode: O -> P)(encode: P -> O): Output[P] =
-    Output(endpoint.map(decode)(encode), reply => read(reply).map(decode))
+    Output(
+      endpoint.map(decode)(encode),
+      reply => read(reply).map(decode),
+      download.map(meta => value => meta(encode(value)))
+    )
 
   def precededBy(first: Output[Unit]): Output[O] =
-    Output(first.endpoint.and(endpoint), reply => first.read(reply).flatMap(_ => read(reply)))
+    Output(first.endpoint.and(endpoint), reply => first.read(reply).flatMap(_ => read(reply)), download)
 
   def followedBy(last: Output[Unit]): Output[O] =
-    Output(endpoint.and(last.endpoint), reply => read(reply).flatMap(value => last.read(reply).map(_ => value)))
+    Output(
+      endpoint.and(last.endpoint),
+      reply => read(reply).flatMap(value => last.read(reply).map(_ => value)),
+      download
+    )
 
 object Output:
+  final case class Download(contentType: String, disposition: String, bytes: Download.Bytes)
+
+  object Download:
+    type Bytes = Bytes.T
+    object Bytes extends Newtype[Long, Pure]:
+      def of(count: Long): Bytes = carry(count)
+
   final case class Reply(status: StatusCode, headers: Vector[Header], body: Vector[Byte]):
     def text: String = new String(body.toArray, StandardCharsets.UTF_8)
 

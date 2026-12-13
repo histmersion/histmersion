@@ -1,27 +1,42 @@
 package com.histmersion
 package operations.registry
 
-import api.kernel.operation.{Catalogue, Command, Operation, Surface}
+import api.kernel.operation.{Catalogue, Command, Operation, Output, Surface}
 import api.kernel.problem.Error
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
 import operations.grant.Authorizer
+import util.nonempty.NonEmptyVector
+import util.runtime.Response
 
+import sttp.model.Header
 import sttp.model.StatusCode
 import sttp.shared.Identity
-import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
+import sttp.tapir.{extractFromRequest, headers, inputStreamRangeBody, statusCode, AnyEndpoint, InputStreamRange}
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
 
 final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]^): Vector[ServerEndpoint[Any, Identity]] =
+    rest(catalogue, handlers, Response.Transport.unavailable)
+
+  def rest[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^,
+      transport: Response.Transport^
+  ): Vector[ServerEndpoint[Any, Identity]] =
     catalogue.operations.collect:
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
-        served(catalogue, handlers, declared)
+        served(catalogue, handlers, declared, transport)
 
   def documented[Op[_, _]](catalogue: Catalogue[Op]): Vector[AnyEndpoint] =
     catalogue.operations.collect:
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
-        catalogue.operation(declared).endpoint
+        val operation = catalogue.operation(declared)
+        if operation.exchange.output.download.nonEmpty then
+          operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
+        else operation.endpoint
 
   def commands[Op[_, _]](catalogue: Catalogue[Op]): Vector[Command] =
     catalogue.operations.collect:
@@ -42,15 +57,48 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
     Mcp(authentication, authorizer, answers, InProcess(rest, decodeFailures), decodeFailures, limits)
       .endpoint(tools, about)
 
-  def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
-    DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
-      val (status, error) = answers.error(Undecodable.of(context))
-      val response = if refused.code == StatusCode.PayloadTooLarge.code then refused else status
-      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (response, headers, error))
-    }
-  }
+  private def streamed[Op[_, _], I, O](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^,
+      declared: Op[I, O],
+      metadata: O -> Output.Download,
+      transport: Response.Transport^
+  ): ServerEndpoint[Any, Identity] =
+    catalogue
+      .operation(declared)
+      .endpoint
+      .copy(output = headers.and(inputStreamRangeBody))
+      .securityIn(extractFromRequest(request => request))
+      .handleSecurity(request => authentication.principal(request).left.map(answers.error))
+      .handle((principal: Principal) =>
+        (input: I) =>
+          handlers
+            .answer(declared, input, principal)
+            .flatMap { answer =>
+              val download = metadata(answer)
+              Response.Size.lift
+                .parsed(download.bytes)
+                .left
+                .map(_ => NonEmptyVector.one(Response.Refused.SizeMismatch))
+                .map { size =>
+                  val producer = new Response.Producer:
+                    def produce(response: Response^): Either[Problems, Unit] =
+                      handlers.stream(declared, input, principal, response)
+                  (
+                    List(
+                      Header("Content-Type", download.contentType),
+                      Header("Content-Disposition", download.disposition),
+                      Header("Transfer-Encoding", "chunked")
+                    ),
+                    InputStreamRange(() => transport.input(producer, handlers.streamChunkSize, Some(size)))
+                  )
+                }
+            }
+            .left
+            .map(answers.error)
+      )
 
-  private def served[Op[_, _], I, O](
+  private def ordinary[Op[_, _], I, O](
       catalogue: Catalogue[Op],
       handlers: Handlers[Op]^,
       declared: Op[I, O]
@@ -67,6 +115,24 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
           .map(principal => Caller(principal, Calling.surface(request)))
       )
       .handle((caller: Caller) => (input: I) => handlers.answerFrom(declared, input, caller).left.map(answers.error))
+
+  def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
+    DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
+      val (status, error) = answers.error(Undecodable.of(context))
+      val response = if refused.code == StatusCode.PayloadTooLarge.code then refused else status
+      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (response, headers, error))
+    }
+  }
+
+  private def served[Op[_, _], I, O](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^,
+      declared: Op[I, O],
+      transport: Response.Transport^
+  ): ServerEndpoint[Any, Identity] =
+    catalogue.operation(declared).exchange.output.download match
+      case Some(metadata) => streamed(catalogue, handlers, declared, metadata, transport)
+      case None           => ordinary(catalogue, handlers, declared)
 
 object Registry:
   private def offers[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O], surface: Surface): Boolean =

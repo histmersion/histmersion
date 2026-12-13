@@ -753,3 +753,54 @@ resolve. The six local commits, including this evidence update, are signed.
 All backup files used temporary directories. Database checks used only local port-55473 scratch databases ending
 `_test`. The live database, the owner's backup directory and install were not targets. No slice completion is
 claimed by these checks.
+
+## 12. Runtime response bracket (2026-12-13)
+
+The owner approved the response bracket proposed in §11. PR #527's one edge commit was fetched from
+`enf-operations-runtime` and cherry-picked as `636c3a7829`. It gives operations access to util-runtime-model and
+pins that dependency in OperationsEdgesSuite. No other enforcement change accompanies this step.
+
+[`Response`](../../modules/util/runtime/model/src/main/scala/com/histmersion/util/runtime/Response.scala) lends a
+capture-tracked writer; the producer cannot close it. The runtime closes it on completion, refusal, exception
+and cancellation. Its lazy transport adapter holds at most the configured pipe plus a pending bounded chunk,
+starts no producer before consumption, interrupts and joins the producer on cancellation, and refuses later
+reads or writes. It checks the exact declared byte count, including empty bodies, and reports a short, oversized
+or failed body as a stream failure rather than successful EOF. Both capture and separation checking remain on.
+The transport borrows its owning Scope. Scope's private dispatcher uses Ox's InScopeRunner for callbacks from
+Netty's threads and starts the producer as a supervised child; ending the scope also stops an unclosed producer.
+
+[`Output`](../../modules/wire-kernel/src/main/scala/com/histmersion/api/kernel/operation/Output.scala) carries only
+immutable download metadata. Mapping an output or adjoining fixed fields preserves its streaming description.
+[`Registry`](../../modules/operations/src/main/scala/com/histmersion/operations/registry/Registry.scala) interprets
+that description as a chunked body, with its content type and attachment disposition. The separately invoked
+producer writes into the lent response; a source never becomes the operation's output type. Refusals before
+streaming retain the ordinary JSON error response. OpenAPI describes the binary body. The transport fixture
+declares REST and CLI, with the explicit reason that binary downloads use HTTP; it offers no MCP binary tool.
+The backup operations and CLI file workflow are not registered by this primitive-only step.
+
+ResponseSuite covers nine cases: bounded writes, closure on success/refusal/exception, refusal of later writes,
+lazy/exact delivery, failed EOF, cancellation/backpressure/no later reads, cancellation before consumption, and
+exact-size/empty-body handling, plus termination with the owning scope. StreamedResponseSuite checks real port-0
+HTTP delivery, headers and framing,
+JSON refusal before opening a source, client disconnect and producer failure aborting the body. The failure case
+intentionally produces Netty's `Error when streaming HTTP response` diagnostic. OutputSuite's metadata case passes
+on both JVM and Scala.js. No master answer or surface snapshot was re-recorded.
+
+The complete gate command was:
+
+```text
+scalafmtAll; util-runtime-model/compile; operations/compile; Test/compile; util-runtime-model/testOnly *; util-runtime-infra/testOnly *; operations/testOnly *; util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; util-database-model/testOnly *; util-database-infra/testOnly *; util-database-config/testOnly *; util-process-model/testOnly *; util-process-launcher/testOnly *; util-process-infra/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+On the scoped implementation it passed root Test/compile and **126 suites / 946 cases**, zero
+failed/ignored/cached suites. Tests ran through `sbt --server -batch`
+with the test URL fixed to local port 55473 and `histmersion_test`, the converter enabled in this clone, and
+PostgreSQL client tools on PATH. The runtime part was cleaned and recompiled after a stale compile result was
+identified; fresh runtime tests passed. The full run includes 82 server suites / 741 cases.
+`bash scripts/enforcement/format-check.sh` and the import audit passed. The import tool changed only the
+package/import declarations in Handlers, Registry, Scope, Output and OutputSuite.
+The strict documentation build passed with no issues.
+
+The proposed coherent commit is `Lend streamed responses through a runtime-owned bracket`: runtime Response, Scope
+and ResponseSuite; wire Output and OutputSuite; operations Handlers and Registry; server StreamedResponseSuite; and
+this evidence update. This resolves the transport prerequisite in §11; it does not accept S2 or S3.
