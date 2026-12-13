@@ -10,15 +10,24 @@ import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import util.nonempty.NonEmptyVector
 
 final class ImportControllers(articles: ArticleService, writing: WritingService, notes: Article.Note.Format):
+  private def read(asked: Import): Either[Problems, Article.Note.Read] =
+    notes
+      .read(
+        Article.Note.Text.lift.carried(asked.text),
+        asked.slug.map(Slug.Asked.lift.carried(_)).getOrElse(Slug.Asked("")),
+        asked.kind.map(Article.Kind.Word.lift.carried(_)).getOrElse(Article.Kind.Word("concept"))
+      )
+      .flatMap(_.toRight[Problems](NonEmptyVector.one(ImportControllers.Problem.Frontmatter)))
+
+  def placement(asked: Import): Either[Problems, Import.Placement] =
+    for
+      parsed <- read(asked)
+      slug <- Slug.parsed(parsed.slug).left.map(PutControllers.refused)
+    yield Import.Placement(WireSlug.lift.carried(slug), WireArticle.Kind.lift.carried(parsed.put.kind))
+
   def imported(asked: Import)(using Granted.ResearchWrite): Either[Problems, Import.Result] =
     for
-      parsed <- notes
-        .read(
-          Article.Note.Text.lift.carried(asked.text),
-          asked.slug.map(Slug.Asked.lift.carried(_)).getOrElse(Slug.Asked("")),
-          asked.kind.map(Article.Kind.Word.lift.carried(_)).getOrElse(Article.Kind.Word("concept"))
-        )
-        .flatMap(_.toRight[Problems](NonEmptyVector.one(ImportControllers.Problem.Frontmatter)))
+      parsed <- read(asked)
       slug <- Slug.parsed(parsed.slug).left.map(PutControllers.refused)
       current <- articles.canonical(slug)
       _ <- Either.cond(current == slug, (), NonEmptyVector.one(ImportControllers.Problem.OldSlug(slug, current)))

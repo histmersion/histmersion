@@ -1,6 +1,8 @@
 package com.histmersion
 package server.views
 
+import api.kernel.operation.Command
+import api.research.articles.ArticleOperations
 import domain.research.articles.{ArticleService, ResearchState}
 import kernel.boundary.json.NewtypeJson.given
 import server.TestComposition
@@ -17,6 +19,43 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.util.concurrent.atomic.AtomicReference
 
 final class ArticleExportSuite extends FunSuite:
+  test("the live command catalogue includes the operations required by the file projections"):
+    served(TestComposition.owner, AtomicReference(ResearchState.empty)) { send =>
+      val (status, body) = send(Method.GET, "/api/commands", "")
+      assertEquals(status, 200)
+      val listing = readFromString[Command.Listing](body)
+      Vector(
+        ArticleOperations.command(ArticleOperations.Slugs),
+        ArticleOperations.command(ArticleOperations.GetArticle),
+        ArticleOperations.command(ArticleOperations.LintArticle),
+        ArticleOperations.command(ArticleOperations.ImportArticle),
+        ArticleOperations.command(ArticleOperations.NotePlacement)
+      ).foreach(command => assert(listing.commands.exists(_.words == command.words)))
+      val exported = listing.commands
+        .find(_.words == ArticleOperations.words(ArticleOperations.ExportArticle))
+        .getOrElse(fail("no export"))
+      assertEquals(exported.projection, ArticleOperations.projection(ArticleOperations.ExportArticle))
+    }
+
+  test("note placement reads the server-parsed slug and kind without writing or changing import answers"):
+    val state = AtomicReference(ResearchState.empty)
+    served(TestComposition.owner, state) { send =>
+      val note = "---\nslug: >-\n  zr_projection\ntype: 'myth'\n---\n\n## Overview\n\nA note.\n"
+      val basic =
+        """{"text":TEXT,"slug":"filename","kind":"concept","force":true}""".replace("TEXT", writeToString(note))
+      val ordinary = send(Method.POST, "/api/articles/import", basic)
+      assertEquals(ordinary._1, 200, ordinary._2)
+      assertEquals(readFromString(ordinary._2)(using JsonCodec.jsonValueCodec).asObject.flatMap(_("placement")), None)
+      val before = state.get()
+      val projected = send(Method.POST, "/api/articles/note-placement", basic)
+      assertEquals(projected._1, 200, projected._2)
+      val placement =
+        readFromString(projected._2)(using JsonCodec.jsonValueCodec).asObject.getOrElse(fail(projected._2))
+      assertEquals(placement("slug").flatMap(_.asString), Some("zr_projection"))
+      assertEquals(placement("kind").flatMap(_.asString), Some("myth"))
+      assertEquals(state.get(), before)
+    }
+
   private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
       work: ((Method, String, String) => (Int, String)) -> A
   ): A =

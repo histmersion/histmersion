@@ -84,6 +84,11 @@ dropped. Complete note periods containing a year outside the historical-year typ
 The result contains `imported`, `failed`, `edgesResolved` and `skipped`. Unknown keys are refused.
 The operation has no MCP projection.
 
+`POST /api/articles/note-placement` accepts the same note input and requires `research.write`.
+It returns `{slug, kind}` from the shared note reader without writing. The CLI uses this
+read-only projection after an explicit put to ask for formatting under the frontmatter slug.
+It has no MCP projection and does not change ordinary import answers.
+
 On `next`, `GET /api/articles/{slug}/versions` (MCP `article_versions`, CLI `article versions
 <slug>`) requires `research.read` and lists the text an article's writes replaced, newest first
 (the time it was archived, then the later id), at most `limits.article-versions` (20): each
@@ -290,6 +295,7 @@ with its own status until it is retired; a refused settings change (`settings_re
 | `DELETE` | `/api/articles/{slug}` | — | drops the article and its links |
 | `GET` | `/api/articles/{slug}/export` | — | the note as text (`wiki/<kind>/<slug>.md`): the filter and reasons in the frontmatter, the generated sections after the body between markers an import drops |
 | `POST` | `/api/articles/import` | `{text, slug?, kind?, mtime?, force?}` | import ONE article note from raw text (host-side `seed`) |
+| `POST` | `/api/articles/note-placement` | `{text, slug?, kind?, mtime?, force?, strict?}` | read a note's slug and kind without writing |
 | `GET` | `/api/article-slugs` | — | every slug, sorted |
 | `GET` | `/api/lint` | `rule`* (repeatable) | `LintReport{rules[{rule, description, count, items[{citekey, detail}]}]}`; unknown rule → 400 |
 | `POST` | `/api/lint/fix` | `rule`* (repeatable) | the safe repairs (resolve short edge targets, reindex stale chunks), bounded per call — loop while `remaining > 0`; a named gazetteer rule applies its repair too (`place-imported-point-area` bounded per call as well — loop while `pointAreasRemaining > 0`) |

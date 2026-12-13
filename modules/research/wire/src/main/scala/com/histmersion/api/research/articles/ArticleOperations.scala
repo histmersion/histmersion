@@ -11,6 +11,7 @@ import api.kernel.operation.{
   Operation,
   Output,
   Permission,
+  Projection,
   Rationale,
   Rendered,
   Requires,
@@ -23,17 +24,138 @@ import api.library.findings.Finding
 import api.library.formatting.{FormatMarkdown, FormatReport}
 import api.library.search.Search
 import api.research.articles.Article.Import
+import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.{path, query, stringBodyUtf8AnyFormat, Codec, CodecFormat}
 
 sealed trait ArticleOperations[I, O]
 
 object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleOperations]:
+  private def name(text: String): Command.Parameter.Name = Command.Parameter.Name.lift.carried(ProjectionText.of(text))
+
+  private def field(option: String, path: String, encoding: Projection.Encoding): Projection.Field =
+    Projection.Field(name(option), path.split('.').toVector.map(name), encoding)
+
+  private def note: Projection.Note = Projection.Note(
+    kinds = Vector("concept", "myth", "culture", "region", "timeline", "report", "index").map(name),
+    skip = Vector(name("sources")),
+    noun = name("article"),
+    input = Projection.Note.Input(
+      text = name("text"),
+      slug = name("slug"),
+      kind = name("kind"),
+      mtime = name("mtime"),
+      force = name("force"),
+      strict = name("strict")
+    ),
+    result = Projection.Note.Result(
+      imported = name("imported"),
+      skipped = name("skipped"),
+      failed = name("failed"),
+      slug = Vector(name("slug"))
+    )
+  )
+
+  override def projection[I, O](declared: ArticleOperations[I, O]): Option[Projection] = declared match
+    case PutArticle =>
+      Some(
+        Projection(
+          argument = Some(name("file.md")),
+          switches = Vector(name("strict")),
+          fields = Vector(field("kind", "kind", Projection.Encoding.Text)),
+          files = Some(
+            Projection.Files.Import(
+              words(ImportArticle),
+              note,
+              Projection.Mode.Single,
+              words(LintArticle),
+              Some(Projection.Lookup(words(NotePlacement), Vector.empty, Vector(name("slug"))))
+            )
+          )
+        )
+      )
+    case ImportArticle =>
+      Some(
+        Projection(
+          argument = Some(name("dir")),
+          switches = Vector(name("force")),
+          files =
+            Some(Projection.Files.Import(words(ImportArticle), note, Projection.Mode.Directory, Vector.empty, None))
+        )
+      )
+    case ExportArticle =>
+      Some(
+        Projection(
+          argument = Some(name("dir")),
+          files = Some(
+            Projection.Files.Export(
+              words(Slugs),
+              Projection.Lookup(
+                words(GetArticle),
+                Vector(Projection.Value(name("brief"), Command.Segment.Text("true"))),
+                Vector(name("article"), name("kind"))
+              ),
+              note
+            )
+          )
+        )
+      )
+    case PatchArticle =>
+      Some(
+        Projection(
+          baseline = Some(name("json")),
+          switches = Vector(name("strict"), name("clear-filter")),
+          fields = Vector(
+            field("title", "title", Projection.Encoding.Text),
+            field("summary", "summary", Projection.Encoding.Text),
+            field("kind", "kind", Projection.Encoding.Text),
+            field("body-file", "body", Projection.Encoding.TextFile),
+            field("append-file", "append", Projection.Encoding.TextFile),
+            field("tags-add", "tags.add", Projection.Encoding.Csv),
+            field("tags-remove", "tags.remove", Projection.Encoding.Csv),
+            field("tags-replace", "tags.replace", Projection.Encoding.Csv),
+            field("regions", "regions", Projection.Encoding.Csv),
+            field("period", "period", Projection.Encoding.Span),
+            field("if-updated-at", "ifUpdatedAt", Projection.Encoding.Text),
+            field("filter-query", "filter.query", Projection.Encoding.Trimmed),
+            field("filter-topics", "filter.topics", Projection.Encoding.Csv),
+            field("filter-tags", "filter.tags", Projection.Encoding.Csv),
+            field("filter-status", "filter.status", Projection.Encoding.Csv),
+            field("filter-places", "filter.places", Projection.Encoding.Csv),
+            field("filter-period", "filter", Projection.Encoding.Range),
+            field("extra-query", "filter.extraQueries", Projection.Encoding.Repeated),
+            field("reason", "reasons", Projection.Encoding.Reason),
+            field("critique-reason", "critiqueReasons", Projection.Encoding.Pair)
+          ),
+          groups =
+            Vector(Projection.Group(name("tags"), None), Projection.Group(name("filter"), Some(name("clear-filter"))))
+        )
+      )
+    case CheckDraft =>
+      Some(
+        Projection(
+          alternatives = Vector(Vector(name("edits-file"), name("body-file"))),
+          fields = Vector(
+            field("edits-file", "edits", Projection.Encoding.JsonArrayFile),
+            field("body-file", "body", Projection.Encoding.BodyFile),
+            field("kind", "kind", Projection.Encoding.Text)
+          )
+        )
+      )
+    case Slugs | SourceArticles | ListArticles | GetArticle | CoverageOf | LintArticle | FixArticleFormat |
+        ArticleVersions | ArticleVersion | RenameArticle | DeleteArticle | ArticleReview | NotePlacement =>
+      None
+
+  private type ProjectionText = ProjectionText.T
+  private object ProjectionText extends Newtype[String, Pure]:
+    private[ArticleOperations] def of(text: String): ProjectionText = carry(text)
+
   case object Slugs extends ArticleOperations[Unit, Vector[Slug]] with Requires[Permission.ResearchRead]
   case object SourceArticles extends ArticleOperations[Citekey, Vector[Backlink]] with Requires[Permission.ResearchRead]
   case object ListArticles extends ArticleOperations[Listing.Asked, Listing] with Requires[Permission.ResearchRead]
@@ -43,6 +165,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
   case object ExportArticle extends ArticleOperations[Slug, Markdown] with Requires[Permission.ResearchRead]
   case object ImportArticle extends ArticleOperations[Import, Import.Result] with Requires[Permission.ResearchWrite]
+  case object NotePlacement extends ArticleOperations[Import, Import.Placement] with Requires[Permission.ResearchWrite]
   case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
   case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
   case object PutArticle
@@ -72,6 +195,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case GetArticle    => Vector(Command.Word("article"), Command.Word("get"))
     case ExportArticle => Vector(Command.Word("article"), Command.Word("export"))
     case ImportArticle => Vector(Command.Word("article"), Command.Word("import"))
+    case NotePlacement => Vector(Command.Word("article"), Command.Word("note"), Command.Word("placement"))
     case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
     case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
     case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
@@ -88,6 +212,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case CoverageOf       => Coverage.markdown(answer)
     case ExportArticle    => answer
     case ImportArticle    => Import.Result.markdown(answer)
+    case NotePlacement    => Markdown.lines(Vector(s"${answer.kind.shown}/${answer.slug.shown}.md"))
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
     case PutArticle       => Article.Shown.markdown(answer)
@@ -121,6 +246,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val check: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CheckDraft)
     val exported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ExportArticle)
     val imported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ImportArticle)
+    val placement: Catalogue.Declared[ArticleOperations, ?, ?] = declare(NotePlacement)
     Vector(
       slugs,
       citing,
@@ -133,6 +259,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       check,
       exported,
       imported,
+      placement,
       coverage,
       review,
       versions,
@@ -280,7 +407,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "checks code runs on a review fixer's answer."
         )
       )
-    case Slugs | SourceArticles | LintArticle | FixArticleFormat | ImportArticle => None
+    case Slugs | SourceArticles | LintArticle | FixArticleFormat | ImportArticle | NotePlacement => None
 
   private def listing: Input[Listing.Asked] =
     Input
@@ -364,6 +491,19 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   private def versionsShape: KindlingsSchema[Vector[Article.Version]] = summon[KindlingsSchema[Vector[Article.Version]]]
 
   def operation[I, O](declared: ArticleOperations[I, O]): Operation[I, O] = declared match
+    case NotePlacement =>
+      Operation(
+        id = Operation.Id("article_note_placement"),
+        summary = Operation.Summary("read a note's slug and kind through the shared note reader without writing"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("the CLI follows a note import without parsing YAML on the client")
+        ),
+        exchange = Exchange.post(
+          Input.body(Operation.json[Import]).at("api", "articles", "note-placement"),
+          Output.body(Operation.json[Import.Placement])
+        )
+      )
     case ImportArticle =>
       Operation(
         id = Operation.Id("import_article"),
@@ -394,8 +534,10 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       Operation(
         id = Operation.Id("article_slugs"),
         summary = Operation.Summary("every article slug in byte order"),
-        surfaces =
-          Surfaces.Only(NonEmptyVector.one(Surface.Rest), Rationale("the wiki's completion list is a REST read")),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("the completion list also supplies the CLI's directory export")
+        ),
         exchange = Exchange.get(
           Input.empty.at("api", "article-slugs"),
           Output.body(Operation.json[Vector[Slug]](using listed, shape))

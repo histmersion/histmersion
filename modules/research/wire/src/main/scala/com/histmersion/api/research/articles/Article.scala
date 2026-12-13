@@ -346,6 +346,8 @@ object Article:
       type Force = Force.T
       object Force extends Newtype[Boolean, Pure]
 
+      final case class Placement(slug: Slug, kind: Kind) derives KindlingsJsonValueCodec, KindlingsSchema
+
       final case class Result(
           imported: Result.Count,
           failed: Vector[Result.Failure],

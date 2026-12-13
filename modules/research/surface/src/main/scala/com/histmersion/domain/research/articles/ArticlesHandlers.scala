@@ -39,6 +39,8 @@ final class ArticlesHandlers(
         authorizer.lend(Grant.ResearchRead, principal)(exports.exported(input)).flatten
       case ArticleOperations.ImportArticle =>
         authorizer.lend(Grant.ResearchWrite, principal)(imports.imported(input)).flatten
+      case ArticleOperations.NotePlacement =>
+        authorizer.lend(Grant.ResearchWrite, principal)(imports.placement(input)).flatten
       case ArticleOperations.LintArticle =>
         authorizer.lend(Grant.ResearchRead, principal)(formatting.lint(input)).flatten
       case ArticleOperations.FixArticleFormat =>

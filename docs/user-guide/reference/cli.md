@@ -1,10 +1,21 @@
 # Command line (CLI)
 
-On `next`, `histmersion article import --body '<json>'` imports one note using
-`POST /api/articles/import`; the JSON contains `text` and optional `slug`, `kind`,
-`mtime`, `force` and `strict`. Add `--json` for the count result. The directory import/export,
-single-file put, patch file/flag merging and draft-file commands in the master reference
-below await R15b's shared descriptor-driven file-projection dependency.
+On `next`, `histmersion article put file.md` deliberately imports one note with force,
+then reports its formatting. `--kind` supplies a fallback and `--strict` refuses formatting
+errors. `article import dir` visits sorted top-level and one-level child `.md` files,
+skipping `sources`; filenames and directory kinds supply fallbacks, while frontmatter wins.
+Import sends file mtimes and respects newer stored articles unless `--force` is given.
+Individual failures are reported while the remaining files continue. `article export dir`
+writes every note verbatim to `<dir>/<kind>/<slug>.md`; a partial export fails the command.
+
+`article patch slug --json '<patch>'` supplies a baseline; named flags and body/append
+files override their parts. Tag and filter flags replace those groups. `--reason`,
+`--critique-reason` and `--extra-query` are repeatable. `--clear-filter` conflicts with
+filter flags. `article check slug` takes exactly one of `--edits-file edits.json` and
+`--body-file draft.md`, with optional `--kind`; the latter drops frontmatter and preserves
+the draft body. Use `--json` for raw HTTP output; on patch, it takes the baseline JSON,
+so prefix the command with `--json` to select raw output. All file operations
+run on the client through the server's command descriptors and require the same HTTP permissions.
 
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
@@ -109,6 +120,8 @@ hand.
 | `histmersion merge ledger [--uid <string>] [--merge <string>] [--limit <integer>] [--json]` | The merge ledger: which record of another collection each record here came from (one record with --uid, one merge with --merge) |
 | `histmersion article list [--kind <string>] [--tag <string>]... [--author <string>]... [--place <string>]... [--topic <string>]... [--status <string>]... [--year-from <integer>] [--year-to <integer>] [--from <integer>] [--to <integer>] [--bbox <string>] [--sort <string>] [--limit <integer>] [--offset <integer>] [--title <string>] [--goal <string>] [--json] [<query>]` | List/search compiled articles (the filter flags select the sources they cite) |
 | `histmersion article get [--parts <string>] [--json] <slug>` | Show one article (parts: body,summary,coverage,cited,backlinks — default all) |
+| `histmersion article slugs [--json]` | On `next`, list every article slug for completion and directory export. |
+| `histmersion article note placement --body '<json>' [--json]` | On `next`, read a note's slug and kind through the shared server reader without writing. |
 | `histmersion article put [--kind <string>] [--strict] [--json] <file.md>` | Send ONE article note file (frontmatter + body) as a full create/replace |
 | `histmersion article patch [--json <string>] [--title <string>] [--summary <string>] [--kind <string>] [--body-file <string>] [--append-file <string>] [--tags-add <string>] [--tags-remove <string>] [--tags-replace <string>] [--regions <string>] [--period <string>] [--if-updated-at <string>] [--strict] [--filter-query <string>] [--filter-topics <string>] [--filter-tags <string>] [--filter-status <string>] [--filter-places <string>] [--filter-period <string>] [--extra-query <string>]... [--clear-filter] [--reason <string>]... [--critique-reason <string>]... <slug>` | Extend or correct one article — only the parts you pass change |
 | `histmersion article lint [--fix] [--json] <slug>` | Formatting problems of one article's body and summary (--fix applies the wording-safe repairs) |
@@ -116,7 +129,7 @@ hand.
 | `histmersion article coverage [--json] <slug>` | The article's filter against the corpus: sources cited, not used (with reasons), statuses, edges, drift, the critique checklist (disagreements checked), and the generated sections |
 | `histmersion article review [--json] <slug>` | The article's review state (unreviewed, queued, in review, passed, majors open, stopped), the goals linking it, and every review finding by run and round with what became of it |
 | `histmersion article delete [--json] <slug>` | Remove one article (its links go with it) |
-| `histmersion article export [--json] <slug>` | On `next`, print one article's Markdown note, including frontmatter and generated coverage; an old slug exports its current article. |
+| `histmersion article export [--json] <dir>` | Write every article's Markdown note, including frontmatter and generated coverage, to &lt;dir&gt;/&lt;kind&gt;/&lt;slug&gt;.md. |
 | `histmersion article import [--force] [--json] <dir>` | Import &lt;dir&gt;/&lt;kind&gt;/*.md (and any *.md in &lt;dir&gt; itself) |
 | `histmersion article versions [--json] <slug>` | Show the edit history of one article |
 | `histmersion article version [--json] <slug> <id>` | Show one historical version's full body |
