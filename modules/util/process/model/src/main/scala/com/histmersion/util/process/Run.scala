@@ -1,8 +1,11 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.kernel.Newtype
+import kernel.{Newtype, Refusal}
+
 import io.github.iltotore.iron.constraint.any.Not
 import io.github.iltotore.iron.constraint.numeric.{Negative, Positive}
+
 import java.time.Duration
 
 object Run:
@@ -10,6 +13,7 @@ object Run:
 
   type Time = Time.T
   object Time extends Newtype[Long, Positive]:
+    def from(period: Duration): Either[Refusal[Time], Time] = refine(period.toMillis)
     extension (time: Time) def period: Duration = Duration.ofMillis(unwrap(time))
 
   type Output = Output.T
