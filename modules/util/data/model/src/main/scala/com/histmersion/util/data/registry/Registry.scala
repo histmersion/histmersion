@@ -1,7 +1,7 @@
 package com.histmersion
 package util.data.registry
 
-import util.data.backup.BackupShare
+import util.data.backup.Backup
 import util.data.checks.Rule
 import util.data.diagnostics.Figure
 import util.data.exchange.{Entry, Kind, MergeRule}
@@ -26,7 +26,7 @@ final case class Registry private (contributions: Vector[Contribution]) derives 
 
   def at(location: Location): Option[Contribution.Store] = stores.find(_._2.location == location).map(_._2)
 
-  def backups: Vector[(Contribution.Owner, BackupShare)] = contributions.map(value => value.owner -> value.backup)
+  def backups: Vector[(Contribution.Owner, Backup.Share)] = contributions.map(value => value.owner -> value.backup)
 
   def carried: Vector[(Contribution.Owner, Entry)] =
     contributions.flatMap(value => value.carried.map(entry => value.owner -> entry))

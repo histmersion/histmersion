@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.library.data
 
-import util.data.backup.BackupShare
+import util.data.backup.Backup
 import util.data.checks.Rule
 import util.data.diagnostics.Figure
 import util.data.exchange.Entry
@@ -61,9 +61,9 @@ object LibraryProtocol:
       OwnedTable(Schema.Table("acquire_attempts")),
       OwnedTable(Schema.Table("upstream_quota"))
     ),
-    backup = BackupShare(
+    backup = Backup.Share(
       Vector.empty,
-      Vector(BackupShare.Guarded(Schema.Table("sources"), Figure.Noun("source"))),
+      Vector(Backup.Share.Guarded(Schema.Table("sources"), Figure.Noun("source"))),
       Vector.empty
     ),
     carried = Vector(

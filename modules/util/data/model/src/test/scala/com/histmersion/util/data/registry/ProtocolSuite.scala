@@ -1,7 +1,7 @@
 package com.histmersion
 package util.data.registry
 
-import util.data.backup.BackupShare
+import util.data.backup.Backup
 import util.data.checks.Rule
 import util.data.diagnostics.Figure
 import util.data.exchange.{Entry, Kind, MergeRule}
@@ -17,9 +17,9 @@ final class ProtocolSuite extends FunSuite:
     owner = Contribution.Owner("library"),
     stores = Vector.empty,
     tables = Vector(OwnedTable(Schema.Table("sources"))),
-    backup = BackupShare(
+    backup = Backup.Share(
       stores = Vector.empty,
-      guarded = Vector(BackupShare.Guarded(table = Schema.Table("sources"), noun = Figure.Noun("source"))),
+      guarded = Vector(Backup.Share.Guarded(table = Schema.Table("sources"), noun = Figure.Noun("source"))),
       rowsLeftOut = Vector.empty
     ),
     carried = Vector(

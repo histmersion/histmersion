@@ -2,7 +2,7 @@ package com.histmersion
 package util.data.registry
 
 import kernel.Newtype
-import util.data.backup.BackupShare
+import util.data.backup.Backup
 import util.data.checks.Rule
 import util.data.diagnostics.Figure
 import util.data.exchange.{Entry, MergeRule}
@@ -16,7 +16,7 @@ final case class Contribution(
     owner: Contribution.Owner,
     stores: Vector[Contribution.Store],
     tables: Vector[OwnedTable] = Vector.empty,
-    backup: BackupShare = BackupShare.none,
+    backup: Backup.Share = Backup.Share.none,
     carried: Vector[Entry] = Vector.empty,
     mergeRules: Vector[MergeRule] = Vector.empty,
     mirror: Vector[Export] = Vector.empty,
