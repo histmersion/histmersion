@@ -122,7 +122,7 @@ final private[assets] class AssetRepo extends Asset.Repository:
        bytes = ${Binary.lift.carried(asset.figure.bytes)}, sha256 = ${asset.figure.sha256},
        width = ${asset.figure.width}, height = ${asset.figure.height}, kind = ${asset.kind.map(AssetRow.word)},
        caption = ${asset.caption}, license = ${asset.rights.statement}, license_url = ${asset.rights.url},
-       author = ${asset.rights.author}, credit = ${asset.rights.credit}, period = coalesce($period::int8range, period),
+       author = ${asset.rights.author}, credit = ${asset.rights.credit}, period = $period::int8range,
        geom = ${located(asset.geometry)},
        thumb = ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, thumb_mime = ${asset.thumbnail.map(_.mime)},
        thumb_width = ${asset.thumbnail.flatMap(_.width)}, thumb_height = ${asset.thumbnail.flatMap(_.height)},

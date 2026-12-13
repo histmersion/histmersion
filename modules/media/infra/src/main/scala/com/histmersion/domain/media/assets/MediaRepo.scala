@@ -6,7 +6,7 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
-import domain.media.assets.stored.{AssetRow, DisplayedRow, PictureRow}
+import domain.media.assets.stored.{AssetRow, DisplayedRow, PictureRow, SourceRow}
 import kernel.Like
 import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.NewtypeDb.given
@@ -18,6 +18,19 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.{sql, Frag}
 
 final private[assets] class MediaRepo extends ReadService.Repository:
+  def figures(source: Asset.Source)(using ReadTx): Either[Problems, Vector[Asset.Description]] =
+    sql"${SourceRow.selected} WHERE citekey = $source ORDER BY name COLLATE \"C\", uid"
+      .query[SourceRow.Columns]
+      .rows
+      .flatMap(SourceRow.decoded)
+
+  def detail(source: Asset.Source, name: Name)(using ReadTx): Either[Problems, Option[Asset.Description]] =
+    sql"${SourceRow.selected} WHERE citekey = $source AND name = $name ORDER BY uid"
+      .query[SourceRow.Columns]
+      .rows
+      .flatMap(SourceRow.decoded)
+      .map(_.headOption)
+
   private def filtered(provider: Option[MediaItem.Facet.Key], licence: Option[MediaItem.Facet.Key]): Frag =
     sql"""($provider::text IS NULL OR ($provider::text = 'source' AND a.provider IS NULL) OR a.provider = $provider::text)
       AND ($licence::text IS NULL OR ($licence::text = 'none' AND coalesce(btrim(a.license), '') = '')

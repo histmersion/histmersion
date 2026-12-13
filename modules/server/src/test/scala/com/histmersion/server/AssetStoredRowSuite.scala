@@ -199,7 +199,11 @@ final class AssetStoredRowSuite extends FunSuite:
         val emptyState =
           AtomicReference(LibraryState.empty.modify(_.media.assets).setTo(Map(emptyGeometry.uid -> emptyGeometry)))
         val emptyTwin = ReadService.InMemory(emptyState, Source.Media(), Like.Folding.Ascii)
-        assert(ReadStore(database.transactor).geo(MediaItem.GeoQuery.all, Paging.Size(20)).isLeft)
+        assert(
+          ReadStore(database.transactor, PostgresSourceFacts(PostgresSourceRepository()))
+            .geo(MediaItem.GeoQuery.all, Paging.Size(20))
+            .isLeft
+        )
         assert(emptyTwin.geo(MediaItem.GeoQuery.all, Paging.Size(20)).isLeft)
         val source = AssetServiceContract.source
         val by = StoredCreator.written(AssetServiceContract.creator)

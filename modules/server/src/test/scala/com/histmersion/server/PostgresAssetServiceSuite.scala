@@ -80,7 +80,7 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
               PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
             displays =
               DisplayStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
-            reads = ReadStore(database.transactor)
+            reads = ReadStore(database.transactor, facts)
           )
         )
       }

@@ -11,6 +11,8 @@ import util.nonempty.NonEmptyVector
 import java.util.concurrent.atomic.AtomicReference
 
 trait ReadService:
+  def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]]
+  def detail(source: Asset.Source, name: Name): Either[Problems, Asset.Description]
   def list(query: MediaItem.Query, paging: Paging): Either[Problems, Paging.Paged[MediaItem]]
   def show(uid: Id[Asset]): Either[Problems, MediaItem]
   def facets: Either[Problems, MediaItem.Facets]
@@ -18,19 +20,50 @@ trait ReadService:
 
 object ReadService:
   trait Repository:
+    def figures(source: Asset.Source)(using ReadTx): Either[Problems, Vector[Asset.Description]]
+    def detail(source: Asset.Source, name: Name)(using ReadTx): Either[Problems, Option[Asset.Description]]
     def list(query: MediaItem.Query, paging: Paging)(using ReadTx): Either[Problems, Paging.Paged[MediaItem]]
     def show(uid: Id[Asset])(using ReadTx): Either[Problems, Option[MediaItem]]
     def facets(using ReadTx): Either[Problems, MediaItem.Facets]
     def geo(query: MediaItem.GeoQuery, limit: Paging.Size)(using ReadTx): Either[Problems, Vector[MediaItem.Geo]]
 
-  def apply(transactor: Transactor, repository: Repository): ReadService = Implementation(transactor, repository)
+  def apply(transactor: Transactor, repository: Repository, sources: SourceFacts): ReadService =
+    Implementation(transactor, repository, sources)
 
   private def missing(uid: Id[Asset]): Problems = NonEmptyVector.one(Asset.Problem.Missing(uid))
+
+  private def absent(source: Asset.Source): Either[Problems, Asset.Source] => Either[Problems, Option[Asset.Source]] =
+    _.fold(
+      problems =>
+        problems.toVector match
+          case Vector(Asset.Problem.MissingSource(key)) if key == source => Right(None)
+          case _                                                         => Left(problems),
+      source => Right(Some(source))
+    )
 
   private def bounds(query: MediaItem.GeoQuery): Either[Problems, Unit] =
     Asset.Period.from(start = query.from, end = query.to).left.map(NonEmptyVector.one(_)).map(_ => ())
 
-  final private class Implementation(transactor: Transactor, repository: Repository) extends ReadService:
+  final private class Implementation(transactor: Transactor, repository: Repository, sources: SourceFacts)
+      extends ReadService:
+    def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]] =
+      transactor.read {
+        absent(source)(sources.current(source)).flatMap {
+          case Some(key) => repository.figures(key)
+          case None      => Right(Vector.empty)
+        }
+      }
+
+    def detail(source: Asset.Source, name: Name): Either[Problems, Asset.Description] =
+      transactor.read {
+        absent(source)(sources.current(source))
+          .flatMap {
+            case Some(key) => repository.detail(key, name)
+            case None      => Right(None)
+          }
+          .flatMap(_.toRight(NonEmptyVector.one(Asset.Problem.MissingFigure(source, name))))
+      }
+
     def list(query: MediaItem.Query, paging: Paging): Either[Problems, Paging.Paged[MediaItem]] =
       transactor.read(repository.list(query, paging))
 
@@ -44,6 +77,19 @@ object ReadService:
 
   final class InMemory[S](state: AtomicReference[S], memory: AssetService.Memory[S], folding: Like.Folding)
       extends ReadService:
+    def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]] =
+      val current = state.get()
+      absent(source)(memory.current(current, source)).map { key =>
+        val assets = memory.media(current).assets.values.toVector.filter(asset => key.exists(asset.origin.belongsTo))
+        val byName = assets.map(asset => asset.figure.name -> Asset.Description.of(asset)).toMap
+        Name.ordered(assets.map(_.figure.name)).flatMap(byName.get)
+      }
+
+    def detail(source: Asset.Source, name: Name): Either[Problems, Asset.Description] =
+      figures(source).flatMap(
+        _.find(_.name == name).toRight(NonEmptyVector.one(Asset.Problem.MissingFigure(source, name)))
+      )
+
     def list(query: MediaItem.Query, paging: Paging): Either[Problems, Paging.Paged[MediaItem]] =
       val current = memory.media(state.get())
       Right(

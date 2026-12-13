@@ -73,19 +73,23 @@ object AssetService:
     if asset.revision != patch.revision then Left(missing(Asset.Problem.Conflict(asset.uid)))
     else
       val bounds = if patch.start.isEmpty && patch.end.isEmpty then Right(asset.period)
-      else Asset.Period.from(start = patch.start.orElse(asset.period.start), end = patch.end.orElse(asset.period.end))
+      else
+        Asset.Period.from(
+          start = patch.start.getOrElse(asset.period.start),
+          end = patch.end.getOrElse(asset.period.end)
+        )
       bounds.left
         .map(missing)
         .map(period =>
           asset
             .modify(_.kind)
-            .using(previous => patch.kind.orElse(previous))
+            .using(previous => patch.kind.getOrElse(previous))
             .modify(_.caption)
-            .using(previous => patch.caption.orElse(previous))
+            .using(previous => patch.caption.getOrElse(previous))
             .modify(_.rights.statement)
-            .using(previous => patch.statement.orElse(previous))
+            .using(previous => patch.statement.getOrElse(previous))
             .modify(_.geometry)
-            .using(previous => patch.geometry.orElse(previous))
+            .using(previous => patch.geometry.getOrElse(previous))
             .modify(_.period)
             .setTo(period)
             .modify(_.revision)

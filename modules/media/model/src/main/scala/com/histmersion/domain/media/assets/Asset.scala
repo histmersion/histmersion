@@ -103,6 +103,43 @@ object Asset:
 
   final case class Known(uid: Id[Asset], revision: Revision[Asset], rights: Rights)
 
+  final case class Description(
+      uid: Id[Asset],
+      revision: Revision[Asset],
+      name: Name,
+      mime: Mime,
+      size: Bytes.Size,
+      sha256: Bytes.Digest,
+      width: Option[NewFigure.Width],
+      height: Option[NewFigure.Height],
+      kind: Option[Kind],
+      caption: Option[Caption],
+      statement: Option[Licence.Statement],
+      period: Period,
+      point: Option[Place.Point],
+      creator: Creator,
+      created: Option[Time]
+  )
+
+  object Description:
+    private[media] def of(asset: Asset): Description = Description(
+      uid = asset.uid,
+      revision = asset.revision,
+      name = asset.figure.name,
+      mime = asset.figure.mime,
+      size = Bytes.size(asset.figure.bytes),
+      sha256 = asset.figure.sha256,
+      width = asset.figure.width,
+      height = asset.figure.height,
+      kind = asset.kind,
+      caption = asset.caption,
+      statement = asset.rights.statement,
+      period = asset.period,
+      point = asset.geometry.flatMap(_.position),
+      creator = asset.provenance.creator,
+      created = asset.provenance.created
+    )
+
   final case class Saved(asset: Asset, change: Saved.Change)
 
   object Saved:
@@ -111,12 +148,12 @@ object Asset:
 
   final case class Patch(
       revision: Revision[Asset],
-      kind: Option[Kind],
-      caption: Option[Caption],
-      statement: Option[Licence.Statement],
-      geometry: Option[Geometry],
-      start: Option[Year],
-      end: Option[Year]
+      kind: Option[Option[Kind]],
+      caption: Option[Option[Caption]],
+      statement: Option[Option[Licence.Statement]],
+      geometry: Option[Option[Geometry]],
+      start: Option[Option[Year]],
+      end: Option[Option[Year]]
   )
 
   trait Repository:

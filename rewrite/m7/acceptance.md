@@ -773,3 +773,20 @@ architecture and server: 1,726 cases across 251 suites, 0 failed and 0 ignored. 
 databases used port 55473 and `_test` names, and both format checks passed. The log is
 `target/m7-shared-write-policy-final.log`, exit 0. The run includes the source-metadata and media-wire work
 described in the following sections; it is not S2 surface or equivalence acceptance.
+
+## 18. Source metadata and explicit field clearing
+
+`ReadService.figures` and `detail` project source figure metadata, hashes, inclusive dates, point-on-surface
+coordinates and creation provenance without selecting bytea payloads. `SourceRow` assembles sixteen columns
+explicitly and refuses malformed kind, period, point or creator data without a partial result. Canonical source
+facts are read through the library port. A missing source returns an empty metadata list, matching master's
+REST read; detail remains not found. The original MCP tool differs on an unknown source, so its shared-surface
+policy still requires the pending explicit decision before equivalence can be claimed.
+
+`Asset.Patch` now represents omission, clearing and replacement with nested options. Both twins retain an
+omitted field, clear an explicitly absent value, preserve the other date bound, and reject stale revisions.
+The repository writes the complete period value assembled by the service, allowing a deliberate clear to
+restore SQL NULL while an omitted patch preserves an existing stated-open range. Identity, original bytes,
+creation provenance and source-touch behavior are retained. The shared contract now has twenty-three cases
+on each twin under both C and ICU, including full metadata reads and explicit clearing. The complete validation
+in §17 passed these cases and the new stored-metadata laws. Wire/surface registration is still unfinished.

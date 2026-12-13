@@ -114,12 +114,12 @@ abstract class AssetServiceContract extends FunSuite:
       assert(world.assets.patch(source, figureA.name, patch(original), creator).isLeft)
       val inverted = Asset.Patch(
         revision = end.revision,
-        kind = Some(Asset.Kind.Map),
-        caption = Some(Asset.Caption("Refused description")),
-        statement = Some(Licence.Statement("CC-BY-4.0")),
-        geometry = Some(geometry(lat = Place.Lat(2.0), lon = Place.Lon(1.0))),
+        kind = Some(Some(Asset.Kind.Map)),
+        caption = Some(Some(Asset.Caption("Refused description"))),
+        statement = Some(Some(Licence.Statement("CC-BY-4.0"))),
+        geometry = Some(Some(geometry(lat = Place.Lat(2.0), lon = Place.Lon(1.0)))),
         start = None,
-        end = Some(Year(-1700L))
+        end = Some(Some(Year(-1700L)))
       )
       assert(world.assets.patch(source, figureA.name, inverted, creator).isLeft)
       val unchanged = loaded(world.assets.detail(source, figureA.name))
@@ -606,6 +606,110 @@ abstract class AssetServiceContract extends FunSuite:
       )
     }
 
+  test("patches distinguish omitted fields from explicit clearing and retain identity, bytes and source time"):
+    admitted() { world =>
+      val input = figure(Name("clear.png"), 9)
+      val _ = loaded(world.assets.addFigures(source, Vector(input), creator))
+      val original = loaded(world.assets.detail(source, input.name))
+      val touched = loaded(world.sources.get(key)).updated
+      val populated = loaded(
+        world.assets.patch(
+          source,
+          input.name,
+          patch(original, start = Some(Year(-1600L)), end = Some(Year(-1200L)))
+            .modify(_.geometry)
+            .setTo(Some(Some(geometry(lat = Place.Lat(40.0), lon = Place.Lon(34.5))))),
+          creator
+        )
+      )
+      val keep = Asset.Patch(
+        revision = populated.revision,
+        kind = None,
+        caption = None,
+        statement = None,
+        geometry = None,
+        start = None,
+        end = None
+      )
+      val kept = loaded(world.assets.patch(source, input.name, keep, creator))
+      assertEquals(kept.kind, populated.kind)
+      assertEquals(kept.caption, populated.caption)
+      assertEquals(kept.rights, populated.rights)
+      assertEquals(kept.period, populated.period)
+      assertEquals(kept.geometry, populated.geometry)
+      val partial = loaded(
+        world.assets.patch(
+          source,
+          input.name,
+          keep.modify(_.revision).setTo(kept.revision).modify(_.start).setTo(Some(None)),
+          creator
+        )
+      )
+      assertEquals(partial.period.start, None)
+      assertEquals(partial.period.end, Some(Year(-1200L)))
+      val clear = Asset.Patch(
+        revision = partial.revision,
+        kind = Some(None),
+        caption = Some(None),
+        statement = Some(None),
+        geometry = Some(None),
+        start = Some(None),
+        end = Some(None)
+      )
+      val cleared = loaded(world.assets.patch(source, input.name, clear, creator))
+      assertEquals(cleared.kind, None)
+      assertEquals(cleared.caption, None)
+      assertEquals(cleared.rights.statement, None)
+      assertEquals(cleared.geometry, None)
+      assertEquals(cleared.period, Asset.Period.open)
+      assertEquals(cleared.uid, original.uid)
+      assertEquals(cleared.figure, original.figure)
+      assertEquals(cleared.provenance.creator, original.provenance.creator)
+      assertEquals(cleared.provenance.created, original.provenance.created)
+      assertEquals(loaded(world.sources.get(key)).updated, touched)
+      assert(world.assets.patch(source, input.name, clear, creator).isLeft)
+      assertEquals(loaded(world.assets.detail(source, input.name)), cleared)
+    }
+
+  test("source metadata reads retain hashes, dates and provenance and return an empty missing-source list"):
+    admitted() { world =>
+      assertEquals(loaded(world.reads.figures(Asset.Source("zqnone1900_x"))), Vector.empty)
+      assert(world.reads.detail(Asset.Source("zqnone1900_x"), Name("missing.png")).isLeft)
+      val a = figure(Name("a.png"), 1)
+      val b = figure(Name("b.png"), 2)
+      val _ = loaded(world.assets.addFigures(source, Vector(b, a), creator))
+      val original = loaded(world.assets.detail(source, a.name))
+      val updated = loaded(
+        world.assets.patch(
+          source,
+          a.name,
+          patch(original, start = Some(Year(-1600L)), end = Some(Year(-1200L)))
+            .modify(_.geometry)
+            .setTo(Some(Some(geometry(lat = Place.Lat(40.0), lon = Place.Lon(34.5))))),
+          creator
+        )
+      )
+      val all = loaded(world.reads.figures(source))
+      assertEquals(all.map(_.name), Vector(a.name, b.name))
+      val detail = loaded(world.reads.detail(source, a.name))
+      assertEquals(all.head, detail)
+      assertEquals(detail.uid, updated.uid)
+      assertEquals(detail.revision, updated.revision)
+      assertEquals(detail.mime, updated.figure.mime)
+      assertEquals(detail.size, Bytes.size(updated.figure.bytes))
+      assertEquals(detail.sha256, updated.figure.sha256)
+      assertEquals(detail.width, updated.figure.width)
+      assertEquals(detail.height, updated.figure.height)
+      assertEquals(detail.kind, updated.kind)
+      assertEquals(detail.caption, updated.caption)
+      assertEquals(detail.statement, updated.rights.statement)
+      assertEquals(detail.period, updated.period)
+      assertEquals(detail.point, updated.geometry.flatMap(_.position))
+      assertEquals(detail.creator, updated.provenance.creator)
+      assertEquals(detail.created, updated.provenance.created)
+      assert(world.reads.detail(source, Name("missing.png")).isLeft)
+    }
+
 object AssetServiceContract:
   final class Race(val pictures: PictureService, val authority: Granted.MediaWrite) extends SharedCapability
   final class SelectionRace(val displays: DisplayService, val authority: Granted.MediaWrite) extends SharedCapability
@@ -670,12 +774,12 @@ object AssetServiceContract:
   def patch(asset: Asset, start: Option[Year] = None, end: Option[Year] = None): Asset.Patch =
     Asset.Patch(
       revision = asset.revision,
-      kind = Some(Asset.Kind.Plan),
-      caption = Some(Asset.Caption("A plan")),
-      statement = Some(Licence.Statement("CC0-1.0")),
+      kind = Some(Some(Asset.Kind.Plan)),
+      caption = Some(Some(Asset.Caption("A plan"))),
+      statement = Some(Some(Licence.Statement("CC0-1.0"))),
       geometry = None,
-      start = start,
-      end = end
+      start = start.map(Some(_)),
+      end = end.map(Some(_))
     )
 
   def written: Put = Put(
