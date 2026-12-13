@@ -16,7 +16,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** fixtures and replay ledger | compact scenario replay inputs implemented; local validation below; CI not run | 22 immutable answers, 1,894 ledger sections, nine original master tests, 763 paired requests/responses, six small base inputs and 24 final-state digests; §7.1 supersedes checkpoint storage in §7 |
-| **S1** contribution protocol | partial; stopped at prohibited test-fixture enforcement prerequisite; §8 | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
+| **S1** contribution protocol | partial; fixture prerequisite resolved, registration gates and ownership ledger exercised; §8–§9 | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
 | **S2** backups | not started | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; backup section and matching archived contents |
 | **S3** restore/maintenance | M1 database/gate prerequisites only | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | not started | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
@@ -474,3 +474,73 @@ all eleven generated-output checks, `CopyM8Oracles.py --check` and git whitespac
 build reports no issues; all 21 local acceptance-file links resolve. No required CI or restored-live-density run
 is claimed. Tests used only the isolated port-55473 test targets and their own scratch databases; the live
 database and ports 5432/55573 were not touched. Nothing was pushed.
+
+## 9. S1 resumed protocol checks (2026-12-13)
+
+PR #523's single commit `7410806c56` was fetched from the owner's checkout and cherry-picked onto `m8-s1` as
+`94e48dc587`. It adds the media/data infra test-database registrations in `PartExtras.scala`. No other enforcement
+file or immutable capture changed. There was no WIP commit at the branch tip to replace.
+
+The previously blocked PostgreSQL collation suite now compiles and executes. Its first run exposed a truncated
+quoted SQL identifier (`COLLATE "C`), which is corrected. Both contracts use an ICU-collated database on the test
+cluster: punctuation, case, accents, private-use and supplementary Unicode agree with the code-point comparator;
+stage/rank precedence and the unique final entry-name key agree with `Registry.importSteps` under three input
+orders. The live database is not a target.
+
+[`OwnerComposition`](../../modules/server/src/main/scala/com/histmersion/server/data/OwnerComposition.scala)
+defines eleven mandatory component positions in master's order and retains each component's snapshot/change/state
+types. `OwnerPort.registered` refuses duplicate, unknown, missing and misordered owner identities, and both
+`DataService` constructors require its checked result. The populated library contract runs on both twins and
+checks the negative full-composition path with the real library port. Registry validation also rejects a
+table-backed cache that claims another owner's table; tests cover the previously unexercised duplicate record,
+merge-rule, mirror, figure and import-step cases.
+
+This is a typed composition boundary, **not an instantiated all-owner production composition**. Library reindex
+remains the only populated concrete owner port exercised here. No empty adapter was supplied for another owner,
+and the all-owner/cross-owner-trigger execution contract remains unestablished. S1 is therefore still partial;
+passing compilation and registration checks do not establish its complete acceptance. No behavior difference or
+new enforcement exception was accepted.
+
+[`M8Ownership.py`](../../tools/refactor/M8Ownership.py) and its five tests generate the supporting
+[`ownership.jsonl`](../../modules/server/src/test/resources/oracle/m8/ownership.jsonl) index: every one of the 358
+original lines in `registries/data.txt`, `alias-tables.txt`, `job-kinds.txt` and `data-tree.txt` has its original
+line hash, owner, binding and available ownership check. Jobs storage belongs to util.jobs while the producer is
+recorded separately. File ownership retains settings/log mechanisms and both library stores: acquisition scratch
+is `Spool`, whereas master's `converter.spool-dir` is the persistent `IngestOriginals` store. It is not generic
+temporary scratch. Unknown files/registrations and foreign alias tables fail generation. The four-case
+`DataOwnershipSuite` verifies complete coverage/hashes and resolves table, record and store ownership against the
+production registry. The index deliberately grants no operation replay credit, and S0's ledger remains unchanged.
+
+### Commits and verification
+
+| commit | files and purpose |
+|---|---|
+| `94e48dc587` — Give media and data infra their test databases | the authorized PR #523 prerequisite, only `project/enforcement/PartExtras.scala` |
+| `3e00f82b7f` — Generate a line-by-line M8 ownership ledger | `tools/refactor/M8Ownership.py` and its five-case test, committed before generated output |
+| `da0b2b21ca` — Reject foreign table caches and duplicate protocol declarations | util-data `Registry.scala` and `ProtocolSuite.scala` |
+| `cc9f92eb9b` — Check contribution order against PostgreSQL C collation | util-data-infra `CollationSuite.scala` |
+| `e6a1244cad` — Require complete typed owner registration for data services | util-data `OwnerPort.scala`/`DataService.scala`, server `OwnerComposition.scala`, and the three shared/twin data-service contract files |
+| Record the M8 ownership evidence and resumed checks | generated `ownership.jsonl`, server `DataOwnershipSuite.scala` and this acceptance update |
+
+The complete required task argument is:
+
+```text
+Test/compile; domain-kernel/testOnly *; util-database-infra/testOnly *; util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; automation-model/testOnly *; catalogue-model/testOnly *; media-model/testOnly *; library-model/testOnly *; library-infra/testOnly *; research-model/testOnly *; personal-model/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+It runs through `sbt --server -batch` so the database/converter environment reaches sbt:
+`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`,
+`HISTMERSION_TEST_CONVERTER=true`, and `HISTMERSION_TEST_CONVERTER_DIR` pointing to the checkout's converter.
+The first complete run passed root `Test/compile` and 189 suites / 1,431 cases, without failures, skips or cached
+test results. A subsequent root compile and focused protocol run passed the four additional ownership cases.
+The final complete run passed root `Test/compile` and 190 suites / 1,435 cases: zero failures, errors, skips or
+cached test results. Server ran 80 suites / 733 cases, including all four ownership cases, both populated data
+twins and the real converter. The final format check passed both its negative canary and tracked-source check.
+
+The ten generator tests, `M8Ownership.py --check`, all 22 immutable answers via `CopyM8Oracles.py --check`, and git
+whitespace checking pass. `ImportConventions.scala --check` inspected all ten Scala files changed during this
+resumption with zero package/import changes required. `scripts/enforcement/format-check.sh` passed its negative
+canary and tracked-source check. The strict documentation build reported no issues. All new commits contain PGP
+signatures. Local signature verification could not read the sandbox-protected GPG trust database
+(`Operation not permitted`); the escalation request returned `approval request failed`. No oracle was re-recorded,
+no external message was posted, and nothing was pushed.
