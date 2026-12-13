@@ -48,7 +48,7 @@ class ContributionsTest(unittest.TestCase):
 
     def test_log_rows_and_blob_capabilities_are_explicit(self):
         self.assertIn('Schema.Table("log_counts")', self.rendered("util.log")[1])
-        self.assertIn("backup = BackupShare(Vector.empty, Vector.empty", self.rendered("util.log")[1])
+        self.assertIn("backup = Backup.Share(Vector.empty, Vector.empty", self.rendered("util.log")[1])
         self.assertIn("Entry.Blob.Body, Entry.Blob.Original", self.rendered("library")[1])
         self.assertIn("Entry.Blob.Asset", self.rendered("media")[1])
         self.assertIn("MergeRule.Projection.Prefix(MergeRule.Length(60))", self.rendered("automation")[1])

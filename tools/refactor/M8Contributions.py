@@ -102,8 +102,8 @@ def render(owner, rows, reports):
             if values != ["stores= guarded="]:
                 if values != ["stores= guarded=sources:source"]:
                     raise ValueError(f"unknown backup: {row}")
-                imports.update(("util.data.backup.BackupShare", "util.data.diagnostics.Figure"))
-                guarded = ['BackupShare.Guarded(Schema.Table("sources"), Figure.Noun("source"))']
+                imports.update(("util.data.backup.Backup", "util.data.diagnostics.Figure"))
+                guarded = ['Backup.Share.Guarded(Schema.Table("sources"), Figure.Noun("source"))']
         elif kind == "carried":
             imports.add("util.data.exchange.Entry")
             entry, record, table, steps = values
@@ -186,10 +186,10 @@ def render(owner, rows, reports):
         fields.append("stores = " + vector(stores))
     fields.append("tables = " + vector(tables))
     if guarded:
-        fields.append("backup = BackupShare(Vector.empty, " + vector(guarded) + ", Vector.empty)")
+        fields.append("backup = Backup.Share(\n      Vector.empty,\n      " + vector(guarded) + ",\n      Vector.empty\n    )")
     if owner == "util.log":
-        imports.add("util.data.backup.BackupShare")
-        fields.append("backup = BackupShare(Vector.empty, Vector.empty, " + vector([
+        imports.add("util.data.backup.Backup")
+        fields.append("backup = Backup.Share(Vector.empty, Vector.empty, " + vector([
             f"Schema.Table({quoted(table)})" for table in ("log_events", "log_writes", "log_counts")
         ]) + ")")
     for field, values in (("carried", carried), ("mergeRules", merges), ("mirror", mirrors),
