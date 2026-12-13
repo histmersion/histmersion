@@ -932,23 +932,80 @@ The lane commits contain PGP signatures. Local `git verify-commit` could not ope
 permitted`); the escalation request returned `approval request failed`. Signature verification remains a local
 validation limitation, not a passed check.
 
-## R15b: blocked on the shared CLI file-projection dependency
-
-No R15b file commands were added. `api.kernel.operation.Command` describes only an HTTP method/path, captures,
-query parameters and body kind. `cli.kernel.Invocation` binds those inputs and `Shell` sends one request. Neither
-has file-projection descriptors, directory traversal/aggregation or multi-request continuation. `PeriodsFiles` is
-a periods-specific argument adapter, not the generic platform dependency required by the R15b row. Copying that
-pattern or master's per-command HTTP/file implementation would bypass the generated CLI.
-
-The R15b row explicitly requires the platform dependency to land first. This task forbids pushing or touching
-another branch, so that prerequisite cannot be landed here. The next dependency needs descriptor-driven file
-inputs, traversal/export plans, response-driven follow-up and partial-failure reporting, with storage supplied by
-the CLI's existing `util.storage` edge. R15b can then declare its projections without research model/infra imports.
-No CLI help compatibility or fixture-tree round-trip claim is made for R15b.
-
-Commit boundaries:
+R15a commit boundaries:
 
 | subject | files |
 |---|---|
 | Expose typed nested mappings through the YAML reader | boundary-yaml's `Document.scala`, `Yaml.scala`, `DocumentSuite.scala`; their package/import declarations use the existing `ImportConventions` rule |
 | Import article notes through the shared YAML boundary | research model's `Article.scala`, `ArticleNoteSuite.scala`; infra's `articles/stored/Yaml.scala`, `articles/stored/YamlSuite.scala`, `WritingServiceContract.scala`; wire's `Article.scala`, `ArticleOperations.scala`; surface's `ImportControllers.scala`, `ArticlesHandlers.scala`; server's `Composition.scala`, `ServerAnswers.scala`, `ResearchOracleReplaySuite.scala`, `views/ArticleExportSuite.scala`; CLI's `rendering/ArticleExportSuite.scala`; the four ledger status cells; CLI/REST reference pages; `rewrite/migration.md` and this acceptance file |
+
+## R15b: CLI note/file projections (met)
+
+Branch `m5-r15b`, 2026-12-13. This task authorizes building the previously missing platform dependency in this
+clone before the article declarations. The generic dependency is the first proposed commit; article projections
+follow it. There was no WIP commit to replace. Nothing is pushed or merged, and no enforcement file changes.
+
+`Catalogue.projection` supplies serializable file/field descriptors in `Command.Listing`. The CLI kernel interprets
+them through `Invocation`, `Fields`, `FileProjection` and `Shell`. File access is injected; `ProjectionFiles` supplies
+the existing `util.storage` edge from the CLI part. No new dependency edge, database access, research model/infra
+import, handwritten JSON codec or client YAML reader is introduced. Request member names, result member names,
+lookup paths, skipped directories and kind vocabulary come from descriptors. `ProjectionSuite` exercises a separate
+document command with different payload/result names and arbitrary nested file fields.
+
+| behaviour | evidence |
+|---|---|
+| explicit put forces one note import with mtime, optional kind and strict, then asks for formatting by the resolved slug | `ArticleFilesSuite`; HTTP `ArticleExportSuite` checks the read-only note-placement operation using a folded YAML slug and quoted type; the shared server reader supplies the metadata without writing, with ordinary import answers unchanged |
+| export gets all slugs and writes exact response bytes to kind/slug paths | `ArticleFilesSuite` checks empty output creation and continuation after a failed export; the descriptor uses the existing brief article read for placement, without parsing YAML on the client; the live catalogue test checks all dependency commands are offered |
+| import visits sorted shallow `.md` paths, skips case-insensitive sources directories, sends filename/directory fallbacks, mtime and force | `ArticleFilesSuite`: top-level index, plural kind folders, uppercase extension and deeper descendants excluded, missing file/directory, safe versus explicit force, mixed imported/skipped/failed responses and continued progress |
+| JSON baseline, file and flag precedence, group replacement and repeatable arguments | `ArticlePatchesSuite`: body/append files override JSON verbatim, tags and filter flags replace their whole groups, signed periods and CSV values, clear-filter conflict, repeated extra queries, appended coverage/critique reasons including removals, wiki keys and all three arrow spellings (`>`, `->`, `→`), strict retained in the HTTP query, malformed JSON and missing files; JSON output is distinct from patch's valued JSON baseline |
+| check draft files preserve the body and do not write | `ArticlePatchesSuite`: a JSON edit list, exactly-one-file gate, malformed edits, body frontmatter removal, BOM/CRLF and plain drafts; the operation remains R11's dry-run HTTP operation |
+| generic storage and wire projections | `ProjectionSuite`, existing kernel invocation/shell suites, and the CLI boundary's long-newtype law; all filesystem mutations are within temporary directories |
+
+The five fixtures under CLI test resources `notes/` are byte-identical copies of the five existing mirror-note
+answers in `oracle/research/links.txt`, with only the answer status prefix excluded. A byte comparison checked each
+copy. The CLI fixture-tree test exports them to their exact master paths, compares each file, imports that tree,
+and checks every payload and filename fallback in traversal order. R14's restored-checkpoint tests separately
+prove the server renderer against those same captures; R15a proves the shared import reader and writes. This is
+client file-projection evidence, not a claim that M8's mirror/exchange runner executed. No oracle answer, capture,
+checkpoint or ledger cell is edited or re-recorded.
+
+Master's CLI sources were read at `origin/master` (`411ba5c21`): `ArticleCli`, `ArticlePatches`, `ArticleArgs`,
+`Articles.kindOfDir` and `FileFormat`. Unknown directory names remain open kind fallbacks, with a final plural
+`s` removed unless already a known kind. Bulk import reports per-file failures and still finishes successfully,
+as master; a partial export refuses the command. An explicit put preserves an HTTP failure's exit outcome.
+The affected help lines expose file positions, switches and patch/check options through the descriptor.
+The existing generated-help presentation and wire-body extensions follow the D5 output policy, recorded in
+`migration.md` §6; there is no new data-format or write-policy decision for the owner.
+
+Validation on 2026-12-13: root `Test/compile` passed. CLI: seven suites, 49 tests; CLI kernel: two suites, 14 tests;
+CLI boundary: one suite, six tests. Every research part (`model`, `infra`, `wire`, `wire-js`, `config`, `surface`,
+`verified`): 55 suites, 361 tests. Architecture: four suites, nine tests. Full `server/testOnly *`: 66 suites,
+683 executed tests passing, including all 452 research oracle cases; the existing `RealConverterDbSuite` case
+remains ignored. Total: 135 suite executions, 1,122 passing tests, zero failures, one existing ignored case.
+After the final Unicode-arrow parser adjustment, root `Test/compile`, CLI, CLI kernel and architecture
+`testOnly *` passed again. The final format check, the package/import audit of all 21 touched Scala files and
+`git diff --check` passed.
+
+Database suites used only port 55473 and scratch names ending `_test`; HTTP servers bound port 0. Infra and
+server ran sequentially; server used R13's transient one-fork-per-suite grouping and one-at-a-time fork limit.
+The lockfile's 39 npm packages were installed with a cache under `target/`. The build used `sbt --server -batch`
+for the database environment, which the thin client drops. No test was re-recorded.
+
+Earlier validation caught OpenAPI component-name collisions (`Field` and `Note`), fixed with supported schema
+annotations on the new descriptor types, without changing contract expectations. The new HTTP tests initially
+used the researcher's read-only role and answered 403; they now use the owner fixture without changing grants.
+An attempted optional placement member changed an ordinary oracle answer by adding `placement: null`.
+The attempted type-local JSON configuration failed with
+`[E-SCHEMA] a second JsoniterConfig: codecs and schemas share the one in wire-kernel`.
+Both changes were removed. The final design keeps import's count result unchanged and exposes note placement as
+a separate read-only action through the same parser. An in-progress edit also tripped the format gate while a
+combined build advanced to its next task; the final frozen-source checks passed. No enforcement edit or blocker
+remains, and no new owner decision is needed for R15b.
+
+Commit boundaries:
+
+| subject | files |
+|---|---|
+| Add descriptor-driven CLI file projections | wire-kernel `Projection.scala`, `Command.scala`, `Catalogue.scala`; cli-kernel `FileAccess.scala`, `Fields.scala`, `FileProjection.scala`, `Invocation.scala`, `Shell.scala`, `InvocationSuite.scala`; CLI `ProjectionFiles.scala`, `histmersionCli.scala`, `files/ProjectionSuite.scala`; boundary-cli `NewtypeCli.scala`, `NewtypeCliLawSuite.scala` |
+| Project article files through the shared CLI runtime | research-wire `Article.scala`, `ArticleOperations.scala`; research-surface `ImportControllers.scala`, `ArticlesHandlers.scala`; CLI `files/ArticleFilesSuite.scala`, `files/ArticlePatchesSuite.scala` and the five `notes/` fixtures; server `views/ArticleExportSuite.scala`; CLI/REST reference pages and `rewrite/migration.md` |
+| Record R15b CLI file projection acceptance | this file |
