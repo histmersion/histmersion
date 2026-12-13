@@ -16,6 +16,15 @@ object Schema:
     def excludedRows(table: Table): PgTarget.Argument =
       PgTarget.Argument.of(s"--exclude-table-data=public.${unwrap(table)}")
 
+    private[database] def vacuum(table: Table, analyze: Analyze): String =
+      val qualified = "public.\"" + unwrap(table).replace("\"", "\"\"") + "\""
+      analyze match
+        case Analyze.Refresh => s"VACUUM (ANALYZE) $qualified"
+        case Analyze.Keep    => s"VACUUM $qualified"
+
+  enum Analyze derives CanEqual:
+    case Refresh, Keep
+
   type Column = Column.T
   object Column extends Newtype[String, Pure]:
     private[database] def written(text: String): Column = carry(text)

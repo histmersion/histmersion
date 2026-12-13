@@ -12,13 +12,17 @@ enum DatabaseProblem extends Problem derives CanEqual:
   case WritesInFlight(outstanding: Writes.Outstanding)
   case SchemaBehind(found: Schema.Version, required: Schema.Version)
   case Unreadable(table: Schema.Table, column: Schema.Column)
+  case UnregisteredMaintenanceTable(table: Schema.Table)
+  case MissingMaintenanceTable(table: Schema.Table)
 
   def outcome: Outcome = this match
-    case Unreachable(_, _)          => Outcome.Unreachable
-    case Disconnected(_)            => Outcome.Unavailable
-    case QueryRoleUnavailable(_, _) => Outcome.Unavailable
-    case Held(_)                    => Outcome.Conflict
-    case Quiescing                  => Outcome.Unavailable
-    case WritesInFlight(_)          => Outcome.Conflict
-    case SchemaBehind(_, _)         => Outcome.Unavailable
-    case Unreadable(_, _)           => Outcome.Fault
+    case Unreachable(_, _)               => Outcome.Unreachable
+    case Disconnected(_)                 => Outcome.Unavailable
+    case QueryRoleUnavailable(_, _)      => Outcome.Unavailable
+    case Held(_)                         => Outcome.Conflict
+    case Quiescing                       => Outcome.Unavailable
+    case WritesInFlight(_)               => Outcome.Conflict
+    case SchemaBehind(_, _)              => Outcome.Unavailable
+    case Unreadable(_, _)                => Outcome.Fault
+    case UnregisteredMaintenanceTable(_) => Outcome.Refused
+    case MissingMaintenanceTable(_)      => Outcome.NotFound

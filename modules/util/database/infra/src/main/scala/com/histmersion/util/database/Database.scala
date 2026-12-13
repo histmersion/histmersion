@@ -32,6 +32,7 @@ final class Database private (
   private val key: Instance.Key = settings.instance
 
   val transactor: Transactor & SharedTransactor = PostgresTransactor(pool, Some(gate), observer, transactions)
+  val maintenance: Database.Maintenance = Database.Maintenance(pool, gate)
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
     gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer, transactions)))
@@ -58,6 +59,33 @@ final class Database private (
       )
 
 object Database:
+  final class Maintenance private[database] (pool: DataSource, gate: WriteGate):
+    def vacuum(table: Schema.Table, registered: Set[Schema.Table], analyze: Schema.Analyze): Either[Problems, Unit] =
+      if !registered.contains(table) then Left(NonEmptyVector.one(DatabaseProblem.UnregisteredMaintenanceTable(table)))
+      else
+        gate.admit {
+          try
+            val exists = connect(pool) {
+              sql"SELECT EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = $table)"
+                .query[Boolean]
+                .run()
+                .headOption
+                .contains(true)
+            }
+            if !exists then Left(NonEmptyVector.one(DatabaseProblem.MissingMaintenanceTable(table)))
+            else
+              val connection = pool.getConnection()
+              try
+                connection.setAutoCommit(true)
+                val statement = connection.createStatement()
+                try
+                  val _ = statement.execute(Schema.Table.vacuum(table, analyze))
+                  Right(())
+                finally statement.close()
+              finally connection.close()
+          catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+        }.flatten
+
   def open[A](
       settings: DatabaseSettings,
       application: Instance.Holder,
