@@ -152,7 +152,7 @@ object Architecture {
 
   val yamlWriters: Seq[String] = Seq("library", "research")
 
-  val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue")
+  val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue", "media")
 
   private val modelLibraries = Seq(L.iron, L.optics, L.parser)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)

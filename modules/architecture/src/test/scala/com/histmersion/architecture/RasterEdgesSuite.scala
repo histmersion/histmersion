@@ -4,7 +4,7 @@ import munit.FunSuite
 import scala.io.Source
 
 final class RasterEdgesSuite extends FunSuite:
-  test("only the basemap and catalogue infra encode binary formats through the raster boundary"):
+  test("only the basemap, catalogue and media infra encode binary formats through the raster boundary"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val encoders = try
       source
@@ -16,4 +16,4 @@ final class RasterEdgesSuite extends FunSuite:
         }
         .toSet
     finally source.close()
-    assertEquals(encoders, Set("util-basemap-infra", "catalogue-infra"))
+    assertEquals(encoders, Set("util-basemap-infra", "catalogue-infra", "media-infra"))
