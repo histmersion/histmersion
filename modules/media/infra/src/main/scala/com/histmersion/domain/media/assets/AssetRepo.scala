@@ -4,10 +4,12 @@ package domain.media.assets
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.problem.Problems
+import domain.kernel.rights.{Attribution, Licence}
 import domain.media.assets.stored.AssetRow
 import kernel.boundary.db.Binary
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
@@ -41,6 +43,39 @@ final private[assets] class AssetRepo extends Asset.Repository:
   private def saved(uid: Id[Asset])(using ReadTx): Either[Problems, Asset] =
     find(uid).flatMap(_.toRight(NonEmptyVector.one(Asset.Problem.Missing(uid))))
 
+  def provider(provider: Asset.Provider, key: Asset.Key)(using ReadTx): Either[Problems, Option[Asset]] =
+    sql"${AssetRow.selected} WHERE provider = $provider AND provider_key = $key ORDER BY uid"
+      .query[AssetRow.Columns]
+      .rows
+      .map(_.map(AssetRow.fromTuple))
+      .flatMap(AssetRow.decoded)
+      .map(_.headOption)
+
+  def known(provider: Asset.Provider, keys: Vector[Asset.Key])(using
+      ReadTx
+  ): Either[Problems, Map[Asset.Key, Asset.Known]] =
+    if keys.isEmpty then Right(Map.empty)
+    else
+      sql"""SELECT provider_key, uid, (extract(epoch FROM updated_at) * 1000000)::bigint,
+                   license, license_url, author, credit FROM assets
+             WHERE provider = $provider AND provider_key = ANY($keys::text[]) ORDER BY uid"""
+        .query[
+          (
+              Asset.Key,
+              Id[Asset],
+              Revision[Asset],
+              (Option[Licence.Statement], Option[Licence.Url], Option[Attribution.Author], Option[Attribution.Credit])
+          )
+        ]
+        .rows
+        .map(_.map { (key, uid, revision, rights) =>
+          key -> Asset.Known(
+            uid,
+            revision,
+            Rights(statement = rights._1, url = rights._2, author = rights._3, credit = rights._4)
+          )
+        }.toMap)
+
   def insert(asset: Asset)(using WriteTx): Either[Problems, Asset] =
     val (source, provider, key, page, original) = asset.origin match
       case Asset.Origin.Source(source)                          => (Some(source), None, None, None, None)
@@ -60,11 +95,14 @@ final private[assets] class AssetRepo extends Asset.Repository:
         ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, ${asset.thumbnail.map(_.mime)},
         ${asset.thumbnail.flatMap(_.width)}, ${asset.thumbnail.flatMap(_.height)}, ${asset.retrieved},
         ${StoredCreator.written(asset.provenance.creator)}::jsonb, ${asset.provenance.created},
-        ${asset.provenance.updated}, ${asset.provenance.origin})""".update.written
+        ${asset.provenance.updated}, ${asset.provenance.origin}) ON CONFLICT DO NOTHING""".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
 
   def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset] =
     val period = AssetRow.range(asset.period)
+    val (page, original) = asset.origin match
+      case Asset.Origin.Provider(_, _, page, original) => page -> original
+      case Asset.Origin.Source(_)                      => None -> None
     val count = sql"""UPDATE assets SET name = ${asset.figure.name}, mime = ${asset.figure.mime},
        bytes = ${Binary.lift.carried(asset.figure.bytes)}, sha256 = ${asset.figure.sha256},
        width = ${asset.figure.width}, height = ${asset.figure.height}, kind = ${asset.kind.map(AssetRow.word)},
@@ -73,7 +111,9 @@ final private[assets] class AssetRepo extends Asset.Repository:
        geom = ST_GeomFromText(${asset.geometry}, 4326),
        thumb = ${asset.thumbnail.map(f => Binary.lift.carried(f.bytes))}, thumb_mime = ${asset.thumbnail.map(_.mime)},
        thumb_width = ${asset.thumbnail.flatMap(_.width)}, thumb_height = ${asset.thumbnail.flatMap(_.height)},
-       retrieved_at = ${asset.retrieved}
+       retrieved_at = ${asset.retrieved},
+       source_url = CASE WHEN provider IS NOT NULL THEN $page ELSE source_url END,
+       original_url = CASE WHEN provider IS NOT NULL THEN $original ELSE original_url END
        WHERE uid = ${asset.uid} AND (extract(epoch FROM updated_at) * 1000000)::bigint = $expected""".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
 

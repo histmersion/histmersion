@@ -17,7 +17,7 @@ revision and limitations. CI means the required `next` workflow checks.
 |---|---|---|
 | **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | source-figure storage implemented locally (§12); remaining picture operations, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S2** assets and picture reads/writes | source-figure and provider storage implemented locally (§12–13); displayed links, picture queries, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -640,3 +640,40 @@ is `target/m7-source-figure-validation.log`. Both format gates and the import au
 files passed. An earlier root compile correctly failed E-FORMAT on the new SQL interpolation; the file was
 formatted and the complete validation was rerun successfully. The tagless-clone load diagnostic remains
 unchanged and the final build process exited 0.
+
+## 13. Provider storage and catalogue target facts
+
+`PictureService` and both twins store provider pictures under their provider/key identity. Refreshes require
+the expected revision, preserve creation provenance, retain an existing kind and first location, and update the
+rendition, thumbnail, rights and source URLs. Rights-only refresh retains bytes even for revoked rights; a
+thumbnail setter retains the original figure. File reads return the immutable figure, and thumbnail reads use
+the stored thumbnail or master's source/Calibre/Open Library fallback. Missing targets refuse the whole write.
+Known-provider reads fetch metadata and revisions without loading binary columns. Insert races return a
+conflict rather than leaking a unique-constraint exception.
+
+The media-owned target-facts port is implemented by `CatalogueTargetFacts` over catalogue's `PictureSite.Repository`.
+`PostgresPictureSites` owns the place/event SQL: clipped place points, an event's own geometry or its place's,
+and the event's outer span. It shares the media transaction without a cross-area join or nested transaction.
+Fully open target periods remain undated; covers do not inherit source geography or dates. The catalogue
+integration law uses the real land-clipping trigger and checks event fallback/override, open dates, missing
+targets and unreadable stored ranges.
+
+The shared asset contract now has ten cases on each twin, including populated provider refreshes, revoked
+rights, thumbnail/file fallbacks and two scoped competing refreshes from the same revision. Exactly one refresh
+commits and the other answers a conflict. The scoped test explicitly lends its authority through the runtime
+resource API; no capture conversion or concurrency exemption was introduced. Target/role vocabulary and
+target-fixture laws run in media-model. No enforcement, migration, dependency pin or oracle answer changed.
+
+A period retains whether it was unspecified or explicitly stated. The stored-row laws and restored-state
+regression distinguish SQL NULL from `(,)`: a provider refresh can fill the former and preserves the latter,
+matching master's coalesce behavior. Metadata-only source patches also retain the stated range and preserve
+existing source/original URL columns, which provider updates may change. The representation changes no schema
+or wire record.
+
+Final provider validation passed root `Test/compile` and uncached `testOnly *` for boundary-db, every media
+and library JVM part, their wire JS twins, catalogue-model, catalogue-infra, architecture and server. The real
+converter test was enabled and every database suite used port 55473 with `_test` names. Both format gates
+passed, as did the import audit of all 19 changed Scala files. The final process exited 0; its log is
+`target/m7-provider-validation.log`. Initial primitive-visibility, exhaustive-match and scoped-authority errors
+were fixed in code, and the land-clipping fixture was corrected to exercise the real trigger. No capture error
+remains in the codec or its application callers.

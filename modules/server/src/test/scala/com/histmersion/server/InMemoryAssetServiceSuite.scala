@@ -5,7 +5,7 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
-import domain.media.assets.{Asset, AssetService}
+import domain.media.assets.{Asset, AssetService, PictureService, TargetFacts}
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
@@ -17,6 +17,11 @@ final class InMemoryAssetServiceSuite extends AssetServiceContract:
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
     val state = AtomicReference(LibraryState.empty)
     val library = Source.Media()
+    val site = AssetService.Site(
+      clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
+      ids = Ids(TestComposition.clock, Random(71)),
+      origin = TestComposition.origin
+    )
     val memory = new AssetService.Memory[LibraryState]:
       def media(state: LibraryState): MediaState = library.media(state)
       def updated(state: LibraryState, media: MediaState): LibraryState = library.updated(state, media)
@@ -42,11 +47,9 @@ final class InMemoryAssetServiceSuite extends AssetServiceContract:
         assets = AssetService.InMemory(
           state,
           memory,
-          AssetService.Site(
-            clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-            ids = Ids(TestComposition.clock, Random(71)),
-            origin = TestComposition.origin
-          )
-        )
+          site
+        ),
+        pictures =
+          PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site)
       )
     )

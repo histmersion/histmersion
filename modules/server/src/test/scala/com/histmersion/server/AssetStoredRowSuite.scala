@@ -3,24 +3,41 @@ package server
 
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
 import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
-import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository}
-import domain.media.assets.{Asset, AssetService, AssetStore, Bytes, Mime, Name, NewFigure, Rights}
+import domain.library.LibraryState
+import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository, Source}
+import domain.media.assets.{
+  Asset,
+  AssetService,
+  AssetStore,
+  Bytes,
+  Mime,
+  Name,
+  NewFigure,
+  PictureService,
+  PictureStore,
+  Rights,
+  TargetFacts
+}
 import kernel.boundary.db.Binary
 import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Instance, TestDatabase}
-import util.database.Sql.written
+import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.{Ids, Origin}
 
 import com.augustnagro.magnum.sql
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
+import java.util.concurrent.atomic.AtomicReference
 
 final class AssetStoredRowSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:00:00Z"), ZoneOffset.UTC)
@@ -77,10 +94,12 @@ final class AssetStoredRowSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("asset-row-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("migration"))
         val expected = asset
+        val site = AssetService.Site(clock, Ids(clock, Random(77)), expected.provenance.origin)
+        val sources = PostgresSourceFacts(PostgresSourceRepository())
         val service = AssetStore(
           database.transactor,
-          PostgresSourceFacts(PostgresSourceRepository()),
-          AssetService.Site(clock, Ids(clock, Random(77)), expected.provenance.origin)
+          sources,
+          site
         )
         val owner = Asset.Provider("zq-provider")
         val key = Asset.Key("zq-picture")
@@ -103,6 +122,58 @@ final class AssetStoredRowSuite extends FunSuite:
         assertEquals(written, Right(1))
         val saved = service.show(expected.uid).fold(p => fail(p.toString), identity)
         assertEquals(saved, expected)
+        val _ = database.transactor.write(
+          Right(sql"UPDATE assets SET period = '(,)'::int8range WHERE uid = ${saved.uid}".update.written)
+        )
+        val open = service.show(saved.uid).fold(p => fail(p.toString), identity)
+        val input = AssetServiceContract.provider(owner, key, 2)
+        val restored = AtomicReference(LibraryState.empty.modify(_.media.assets).setTo(Map(open.uid -> open)))
+        val memory = PictureService.InMemory(
+          restored,
+          Source.Media(),
+          TargetFacts.Known[LibraryState](AssetServiceContract.locations),
+          site
+        )
+        val pictures =
+          PictureStore(database.transactor, sources, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
+        given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+        val refreshed = pictures
+          .save(input, AssetServiceContract.place, Some(open.revision), AssetServiceContract.creator)
+          .fold(p => fail(p.toString), _.asset)
+        val mirrored = memory
+          .save(input, AssetServiceContract.place, Some(open.revision), AssetServiceContract.creator)
+          .fold(p => fail(p.toString), _.asset)
+        assertEquals(refreshed.period, open.period)
+        assertEquals(mirrored.period, open.period)
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT period::text FROM assets WHERE uid = ${saved.uid} ORDER BY uid".query[String].rows
+          ),
+          Right(Vector("(,)"))
+        )
+        val source = AssetServiceContract.source
+        val by = StoredCreator.written(AssetServiceContract.creator)
+        val seeded = database.transactor.write(
+          Right(
+            sql"INSERT INTO sources (citekey, title, creator) VALUES ($source, 'Synthetic source', $by::jsonb)".update.written +
+              sql"""UPDATE assets SET citekey = $source, provider = NULL, provider_key = NULL,
+                source_url = $page, original_url = $original WHERE uid = ${saved.uid}""".update.written
+          )
+        )
+        assertEquals(seeded, Right(2))
+        val sourceAsset = service.show(saved.uid).fold(p => fail(p.toString), identity)
+        val patched = service
+          .patch(source, sourceAsset.figure.name, AssetServiceContract.patch(sourceAsset), AssetServiceContract.creator)
+          .fold(p => fail(p.toString), identity)
+        assertEquals(patched.period, sourceAsset.period)
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT source_url, original_url FROM assets WHERE uid = ${saved.uid} ORDER BY uid"
+              .query[(Asset.Url, Asset.Url)]
+              .rows
+          ),
+          Right(Vector(page -> original))
+        )
         val _ = database.transactor.write(
           Right(sql"UPDATE assets SET sha256 = 'wrong' WHERE uid = ${saved.uid}".update.written)
         )

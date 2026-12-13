@@ -71,6 +71,14 @@ object Asset:
 
   final case class Provenance(creator: Creator, created: Option[Time], updated: Time, origin: Id[InstanceOrigin])
 
+  final case class Known(uid: Id[Asset], revision: Revision[Asset], rights: Rights)
+
+  final case class Saved(asset: Asset, change: Saved.Change)
+
+  object Saved:
+    enum Change derives CanEqual:
+      case Inserted, Updated
+
   final case class Patch(
       revision: Revision[Asset],
       kind: Option[Kind],
@@ -85,29 +93,47 @@ object Asset:
     def figures(source: Source)(using ReadTx): Either[Problems, Vector[Asset]]
     def find(uid: Id[Asset])(using ReadTx): Either[Problems, Option[Asset]]
     def named(source: Source, name: Name)(using ReadTx): Either[Problems, Option[Asset]]
+    def provider(provider: Provider, key: Key)(using ReadTx): Either[Problems, Option[Asset]]
+    def known(provider: Provider, keys: Vector[Key])(using ReadTx): Either[Problems, Map[Key, Known]]
     def insert(asset: Asset)(using WriteTx): Either[Problems, Asset]
     def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
     def remove(asset: Asset)(using WriteTx): Either[Problems, Unit]
 
   def revision(at: Time): Revision[Asset] = Revision.lift.carried(Time.serial(at))
 
-  final case class Period private (start: Option[Year], end: Option[Year]) derives CanEqual
+  final case class Period private (
+      start: Option[Year],
+      end: Option[Year],
+      private[media] val definition: Period.Definition
+  ) derives CanEqual
 
   object Period:
+    enum Definition derives CanEqual:
+      case Unspecified, Stated
+
     def from(start: Option[Year], end: Option[Year]): Either[Problem, Period] =
       if start.exists(a => end.exists(a.follows)) then Left(Problem.InvertedPeriod)
-      else Right(new Period(start, end))
+      else
+        Right(
+          new Period(start, end, if start.isDefined || end.isDefined then Definition.Stated else Definition.Unspecified)
+        )
 
-    def open: Period = new Period(None, None)
+    private[media] def stated(start: Option[Year], end: Option[Year]): Either[Problem, Period] =
+      from(start = start, end = end).map(period => new Period(period.start, period.end, Definition.Stated))
+
+    def open: Period = new Period(None, None, Definition.Unspecified)
 
   enum Problem extends KernelProblem derives CanEqual:
     case InvertedPeriod
     case Missing(uid: Id[Asset])
     case MissingFigure(source: Source, name: Name)
     case MissingSource(source: Source)
+    case MissingTarget(target: PictureTarget)
+    case MissingThumbnail(uid: Id[Asset])
     case Conflict(uid: Id[Asset])
 
     def outcome: Outcome = this match
-      case InvertedPeriod                                      => Outcome.Usage
-      case Missing(_) | MissingFigure(_, _) | MissingSource(_) => Outcome.NotFound
-      case Conflict(_)                                         => Outcome.Conflict
+      case InvertedPeriod                                                                               => Outcome.Usage
+      case Missing(_) | MissingFigure(_, _) | MissingSource(_) | MissingTarget(_) | MissingThumbnail(_) =>
+        Outcome.NotFound
+      case Conflict(_) => Outcome.Conflict

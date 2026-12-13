@@ -124,3 +124,11 @@ final class AssetRowSuite extends FunSuite:
     assertEquals(AssetRow.range(Asset.Period.open), None)
     val period = Asset.Period.from(start = None, end = Some(Year(-1L))).getOrElse(fail("period"))
     assertEquals(AssetRow.range(period), Some("(,0)"))
+
+  test("an explicitly open stored range remains distinct from an unspecified period"):
+    val explicit = row.modify(_.period).setTo(Some("(,)")).asset.fold(column => fail(column.toString), identity).period
+    val unspecified = row.modify(_.period).setTo(None).asset.fold(column => fail(column.toString), identity).period
+    assertEquals(explicit.start, unspecified.start)
+    assertEquals(explicit.end, unspecified.end)
+    assertEquals(AssetRow.range(explicit), Some("(,)"))
+    assertEquals(AssetRow.range(unspecified), None)

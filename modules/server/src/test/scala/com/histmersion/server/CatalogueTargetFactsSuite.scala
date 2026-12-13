@@ -1,0 +1,91 @@
+package com.histmersion
+package server
+
+import domain.catalogue.places.{Place, PostgresPictureSites}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.time.Year
+import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository}
+import domain.media.assets.{Asset, AssetService, CatalogueTargetFacts, PictureStore, PictureTarget}
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.identity.Ids
+
+import com.augustnagro.magnum.sql
+import munit.FunSuite
+
+import java.util.Random
+
+final class CatalogueTargetFactsSuite extends FunSuite:
+  test("pictures inherit clipped place points and event dates/points through catalogue-owned queries"):
+    TestDatabase.scratch("media_target_facts") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("media-target-facts")) { database =>
+        val _ = database.migrate().getOrElse(fail("migration"))
+        val creator = StoredCreator.written(Creator.Unknown(None))
+        val kind = Place.Kind("polity")
+        val seeded = database.transactor.write(
+          Right(
+            sql"""INSERT INTO land (geom) VALUES (ST_GeomFromText('POLYGON((0 0,0 2,2 2,2 0,0 0))',4326))""".update.written +
+              sql"""INSERT INTO places (id, label, kind, geom, period, creator)
+                VALUES ('zq_place', 'Synthetic place', $kind,
+                  ST_GeomFromText('POLYGON((0 0,0 4,4 4,4 0,0 0))',4326),
+                  '[-1600,-1199)'::int8range, $creator::jsonb)""".update.written +
+              sql"""INSERT INTO places (id, label, kind, geom, creator)
+                VALUES ('zq_open', 'Undated place', $kind, ST_GeomFromText('POINT(5 5)',4326), $creator::jsonb)""".update.written +
+              sql"""INSERT INTO events (id, label, place_id, not_before, not_after, creator)
+                VALUES ('zq_event', 'Synthetic event', 'zq_place', -1400, -1300, $creator::jsonb)""".update.written
+          )
+        )
+        assertEquals(seeded, Right(4))
+        val facts = CatalogueTargetFacts(PostgresPictureSites())
+        val place =
+          database.transactor.read(facts.current(AssetServiceContract.place)).fold(p => fail(p.toString), identity)
+        assertEquals(place.geometry, Some(Asset.Geometry("POINT(1 1)")))
+        assertEquals(place.period.start, Some(Year(-1600L)))
+        assertEquals(place.period.end, Some(Year(-1200L)))
+        val event =
+          database.transactor.read(facts.current(AssetServiceContract.event)).fold(p => fail(p.toString), identity)
+        assertEquals(event.geometry, Some(Asset.Geometry("POINT(2 2)")))
+        assertEquals(event.period.start, Some(Year(-1400L)))
+        assertEquals(event.period.end, Some(Year(-1300L)))
+        val _ = database.transactor.write(
+          Right(sql"UPDATE events SET geom = ST_GeomFromText('POINT(3 3)',4326) WHERE id = 'zq_event'".update.written)
+        )
+        assertEquals(
+          database.transactor.read(facts.current(AssetServiceContract.event)).map(_.geometry),
+          Right(Some(Asset.Geometry("POINT(3 3)")))
+        )
+        val open = PictureTarget.Place(PictureTarget.Id("zq_open"))
+        assertEquals(database.transactor.read(facts.current(open)).map(_.period), Right(Asset.Period.open))
+        val pictures = PictureStore(
+          database.transactor,
+          PostgresSourceFacts(PostgresSourceRepository()),
+          facts,
+          AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), TestComposition.origin)
+        )
+        given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+        val saved = pictures
+          .save(
+            AssetServiceContract.provider(Asset.Provider("zq-provider"), Asset.Key("undated"), 1),
+            open,
+            None,
+            AssetServiceContract.creator
+          )
+          .fold(p => fail(p.toString), _.asset)
+        assertEquals(saved.geometry, Some(Asset.Geometry("POINT(5 5)")))
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT period IS NULL FROM assets WHERE uid = ${saved.uid} ORDER BY uid".query[Boolean].rows
+          ),
+          Right(Vector(true))
+        )
+        assert(database.transactor.read(facts.current(PictureTarget.Event(PictureTarget.Id("zq_missing")))).isLeft)
+        val _ = database.transactor.write(
+          Right(sql"UPDATE places SET period = 'empty'::int8range WHERE id = 'zq_place'".update.written)
+        )
+        assert(database.transactor.read(facts.current(AssetServiceContract.place)).isLeft)
+      }
+    }

@@ -58,7 +58,7 @@ final private[assets] case class AssetRow(
       span <- period.fold[Either[Schema.Column, Asset.Period]](Right(Asset.Period.open))(text =>
         PeriodDb
           .bounds(text)
-          .flatMap((start, end) => Asset.Period.from(start = start, end = end).toOption)
+          .flatMap((start, end) => Asset.Period.stated(start = start, end = end).toOption)
           .toRight(Schema.Column("period"))
       )
       classified <- kind.fold[Either[Schema.Column, Option[Asset.Kind]]](Right(None))(word =>
@@ -150,7 +150,9 @@ private[assets] object AssetRow:
   def word(kind: Asset.Kind): String = kind.toString.toLowerCase(Locale.ROOT)
 
   def range(period: Asset.Period): Option[String] =
-    Option.unless(period == Asset.Period.open)(PeriodDb.text(start = period.start, end = period.end))
+    period.definition match
+      case Asset.Period.Definition.Unspecified => None
+      case Asset.Period.Definition.Stated      => Some(PeriodDb.text(start = period.start, end = period.end))
 
   def selected: Frag =
     sql"""SELECT uid, (extract(epoch FROM updated_at) * 1000000)::bigint,

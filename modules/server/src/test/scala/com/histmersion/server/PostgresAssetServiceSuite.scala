@@ -11,7 +11,7 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{Asset, AssetService, AssetStore, SourceFacts}
+import domain.media.assets.{Asset, AssetService, AssetStore, PictureStore, SourceFacts, TargetFacts}
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 import util.nonempty.NonEmptyVector
@@ -29,6 +29,11 @@ final class PostgresAssetServiceSuite extends AssetServiceContract:
           .fold(problems => fail(problems.toString), _.id)
         val repository = PostgresSourceRepository()
         val library = PostgresSourceFacts(repository)
+        val site = AssetService.Site(
+          clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
+          ids = Ids(TestComposition.clock, Random(71)),
+          origin = here
+        )
         val facts = new SourceFacts:
           def current(source: Asset.Source)(using ReadTx): Either[Problems, Asset.Source] = library.current(source)
           def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
@@ -54,12 +59,10 @@ final class PostgresAssetServiceSuite extends AssetServiceContract:
             assets = AssetStore(
               database.transactor,
               facts,
-              AssetService.Site(
-                clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-                ids = Ids(TestComposition.clock, Random(71)),
-                origin = here
-              )
-            )
+              site
+            ),
+            pictures =
+              PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
           )
         )
       }

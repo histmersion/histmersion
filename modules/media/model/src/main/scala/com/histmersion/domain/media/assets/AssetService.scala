@@ -72,9 +72,9 @@ object AssetService:
   private def patched(asset: Asset, patch: Asset.Patch, at: Asset.Time): Either[Problems, Asset] =
     if asset.revision != patch.revision then Left(missing(Asset.Problem.Conflict(asset.uid)))
     else
-      Asset.Period
-        .from(start = patch.start.orElse(asset.period.start), end = patch.end.orElse(asset.period.end))
-        .left
+      val bounds = if patch.start.isEmpty && patch.end.isEmpty then Right(asset.period)
+      else Asset.Period.from(start = patch.start.orElse(asset.period.start), end = patch.end.orElse(asset.period.end))
+      bounds.left
         .map(missing)
         .map(period =>
           asset
