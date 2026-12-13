@@ -1,8 +1,10 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.log.{Recording, Retention}
-import com.histmersion.util.storage.Root
+import kernel.boundary.config.NewtypeConfig.given
+import util.log.{Recording, Retention}
+import util.storage.Root
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 

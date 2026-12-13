@@ -1,12 +1,15 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
+
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql
+import util.database.Sql.streamed
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql
-import com.histmersion.util.database.Sql.streamed
+
 import scala.annotation.tailrec
 
 final class LogTables:

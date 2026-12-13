@@ -1,27 +1,21 @@
-package com.histmersion.server.logging
+package com.histmersion
+package server.logging
+
+import domain.kernel.creator.Creator
+import domain.kernel.entity.{Id, IdSource}
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, Sql, TestDatabase}
+import util.database.Sql.{rows, written}
+import util.jobs.{Job, JobService, PostgresJobRepository}
+import util.log.{Event, JournalFiles, LogService, PostgresEventRepository, Query, Trace, TracedTransactor, Tracing}
+import util.log.stored.{EventRow, LogTables}
+import util.storage.{Files, Location}
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.{Instance, Sql, TestDatabase}
-import com.histmersion.util.jobs.{Job, JobService, PostgresJobRepository}
-import com.histmersion.util.log.{
-  Event,
-  JournalFiles,
-  LogService,
-  PostgresEventRepository,
-  Query,
-  Trace,
-  TracedTransactor,
-  Tracing
-}
-import com.histmersion.util.log.stored.{EventRow, LogTables}
-import com.histmersion.util.storage.{Files, Location}
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.SplittableRandom
-import munit.FunSuite
 
 final class LogTablesDbSuite extends FunSuite:
   private val start = Instant.parse("2026-11-20T12:00:00.123456Z")

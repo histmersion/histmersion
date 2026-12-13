@@ -1,14 +1,16 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.{DatabaseProblem, Schema}
+import util.database.Sql.{rows, written}
+import util.log.stored.{CountRow, StagedRow, StoredEvent, StoredKind}
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.log.stored.{CountRow, StagedRow, StoredEvent, StoredKind}
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresEventRepository extends Event.Repository:
   def page(query: Query)(using ReadTx): Either[Problems, Vector[Event]] =

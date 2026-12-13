@@ -1,7 +1,9 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
+
+import util.log.Event
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.util.log.Event
 
 final case class CountRow(minute: Event.At, table: Event.Table, op: String, count: Event.Count):
   def tally: Option[Event.Tally] =

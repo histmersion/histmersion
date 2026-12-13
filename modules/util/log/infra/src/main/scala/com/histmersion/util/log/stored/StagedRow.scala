@@ -1,8 +1,10 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
+
+import domain.kernel.entity.Id
+import util.log.{Event, Trace}
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.util.log.{Event, Trace}
 
 final case class StagedRow(
     seq: Long,

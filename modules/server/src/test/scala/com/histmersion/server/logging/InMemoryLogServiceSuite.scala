@@ -1,7 +1,9 @@
-package com.histmersion.server.logging
+package com.histmersion
+package server.logging
 
-import com.histmersion.domain.kernel.entity.IdSource
-import com.histmersion.util.log.{Event, LogService}
+import domain.kernel.entity.IdSource
+import util.log.{Event, LogService}
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 

@@ -1,12 +1,16 @@
-package com.histmersion.server.logging
+package com.histmersion
+package server.logging
 
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.util.log.{Event, JournalFiles, LogProblem, LogService, Query, Retention, Trace}
-import com.histmersion.util.log.Event.Page
-import com.histmersion.util.storage.{Files, Location}
+import domain.kernel.entity.{Id, IdSource}
+import util.log.{Event, JournalFiles, LogProblem, LogService, Query, Retention, Trace}
+import util.log.Event.Page
+import util.storage.{Files, Location}
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.SplittableRandom
-import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 abstract class LogServiceContract extends FunSuite:

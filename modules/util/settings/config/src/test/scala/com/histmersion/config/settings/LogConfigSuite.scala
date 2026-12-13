@@ -1,7 +1,9 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.log.{Event, Recording, Retention}
-import com.histmersion.util.storage.Root
+import util.log.{Event, Recording, Retention}
+import util.storage.Root
+
 import munit.FunSuite
 
 final class LogConfigSuite extends FunSuite:

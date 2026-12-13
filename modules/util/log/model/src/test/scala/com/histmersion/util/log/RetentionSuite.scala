@@ -1,8 +1,11 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
 
-import com.histmersion.util.storage.Root
-import java.time.Instant
+import util.storage.Root
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class RetentionSuite extends FunSuite:
   private val retention =

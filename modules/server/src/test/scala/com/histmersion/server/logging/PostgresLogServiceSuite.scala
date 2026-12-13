@@ -1,14 +1,17 @@
-package com.histmersion.server.logging
+package com.histmersion
+package server.logging
+
+import domain.kernel.database.Transactor
+import domain.kernel.entity.IdSource
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
+import util.log.{Event, LogService, PostgresEventRepository}
+import util.log.stored.StoredChange
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.IdSource
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.log.{Event, LogService, PostgresEventRepository}
-import com.histmersion.util.log.stored.StoredChange
+
 import java.time.Clock
 
 final class PostgresLogServiceSuite extends LogServiceContract:

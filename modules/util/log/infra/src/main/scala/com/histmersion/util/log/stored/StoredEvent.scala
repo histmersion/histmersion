@@ -1,9 +1,11 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
+
+import domain.kernel.entity.Id
+import kernel.boundary.json.NewtypeJson.given
+import util.log.{Event, Trace}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.log.{Event, Trace}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec

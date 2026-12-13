@@ -1,6 +1,8 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
 
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
+import domain.kernel.entity.{Id, IdSource}
+
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.SplittableRandom
 import java.util.concurrent.atomic.AtomicReference

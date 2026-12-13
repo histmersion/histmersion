@@ -1,12 +1,16 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
 
-import com.histmersion.domain.kernel.entity.IdSource
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.log.Event.Page
-import com.histmersion.util.storage.{Files, Location, Root}
+import domain.kernel.entity.IdSource
+import domain.kernel.problem.Problems
+import util.log.Event.Page
+import util.storage.{Files, Location, Root}
+
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 final class LogWriterSuite extends FunSuite:

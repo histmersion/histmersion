@@ -1,6 +1,8 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
 
-import com.histmersion.util.log.Event
+import util.log.Event
+
 import java.util.Locale
 
 enum StoredChange(val change: Event.Change):

@@ -1,10 +1,13 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.util.log.{Event, Trace}
+import domain.kernel.entity.Id
+import util.log.{Event, Trace}
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
-import munit.FunSuite
 
 final class LogTablesSuite extends FunSuite:
   private val event = Event(

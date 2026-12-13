@@ -122,7 +122,15 @@ import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
 import util.jobs.{JobService, PostgresJobRepository}
-import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresEventRepository as PostgresLogEventRepository, TracedTransactor, Tracing}
+import util.log.{
+  JournalFiles,
+  LogInbox,
+  LogService,
+  LogWriter,
+  PostgresEventRepository as PostgresLogEventRepository,
+  TracedTransactor,
+  Tracing
+}
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.ProviderCalled

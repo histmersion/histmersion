@@ -1,10 +1,13 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.util.log.Event.Page
+import domain.kernel.entity.Id
+import util.log.Event.Page
+
+import munit.FunSuite
+
 import java.time.Instant
 import java.util.UUID
-import munit.FunSuite
 
 final class QuerySuite extends FunSuite:
   private val events = Events(Instant.parse("2026-11-20T09:15:02Z"), seed = 2L)

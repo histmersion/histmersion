@@ -1,6 +1,7 @@
-package com.histmersion.util.log.stored
+package com.histmersion
+package util.log.stored
 
-import com.histmersion.util.log.Event
+import util.log.Event
 
 enum StoredActor(val actor: Event.Actor):
   case Client extends StoredActor(Event.Actor.Client)

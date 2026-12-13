@@ -1,7 +1,9 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
+
+import munit.FunSuite
 
 import java.time.Instant
-import munit.FunSuite
 
 final class EventSuite extends FunSuite:
   private val events = Events(Instant.parse("2026-11-20T09:15:02.123456789Z"), seed = 1L)

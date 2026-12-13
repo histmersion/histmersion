@@ -1,9 +1,12 @@
-package com.histmersion.util.log
+package com.histmersion
+package util.log
 
-import com.histmersion.util.log.Event.Page
-import com.histmersion.util.storage.{Content, Files, Key, Location}
-import java.time.{Duration, Instant}
+import util.log.Event.Page
+import util.storage.{Content, Files, Key, Location}
+
 import munit.FunSuite
+
+import java.time.{Duration, Instant}
 
 final class JournalFilesSuite extends FunSuite:
   private def everything(limit: Query.Limit, store: Query.Store): Query =
