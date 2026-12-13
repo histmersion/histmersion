@@ -915,3 +915,28 @@ tests passed. A live tiny-database probe succeeded: changing the clone's value f
 at 1; both probe databases were then removed. The full second baseline will use that native independent
 copy of the restored state, rather than a second archive replay, and will record size and space measurements.
 This establishes neither read/write equivalence nor latency acceptance yet.
+
+## 28. Independent restored baselines and complete media fingerprints
+
+The native independent copy to `histmersion_m7_s3_next_test` succeeded in 0.545 seconds, with a logical size
+of 18,945,201,855 bytes and 25,259,323,392 bytes free afterward. The method was one complete archive restore
+followed by PostgreSQL's native `CLONE FILE_COPY`, not two archive replays. Both copies use port 55473 and
+retain the version-109 schema. Neither application had written to them when these baselines were measured.
+
+`scripts/dev/media-restored-fingerprint.py` reads every column of the four owned tables in primary-key order.
+It includes original and thumbnail lengths and SHA-256 digests, distinguishes NULL from empty bytes and retains
+all metadata in the row digest. Connections are read-only; only counts, schema and aggregate digests are emitted.
+Both baselines matched, including the counts and byte totals in §27:
+
+| table | rows | aggregate SHA-256 |
+|---|---:|---|
+| assets | 26,217 | `fd6191386f4fe2f97ac976e2da53a7119e3cbeea9d997dc8f38fdf3584c92c65` |
+| media_links | 4,827 | `111e02046d18a1d7e0bdd28e946911565d54ba38392f856736aff2b5024159da` |
+| asset_links | 0 | `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855` |
+| media_checks | 60,800 | `2aada3eeb6f23570aa7cb751a3590c9468468ec8781c0b5fc96a202a8d30811f` |
+
+Fingerprinting took 9.213 and 9.068 seconds. The synthetic integration check passed primary-key ordering,
+same-length byte-change detection, NULL/empty distinction and restoring the original state; its own database
+was removed afterward. Four restore-guard tests passed, including refusal of names PostgreSQL would truncate.
+No private rows or payloads were exported. Baseline equality establishes the starting state only; HTTP
+equivalence, mutations, cross-reading and density timings remain outstanding.

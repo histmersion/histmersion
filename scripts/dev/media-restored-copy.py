@@ -11,7 +11,7 @@ import time
 
 
 def checked_name(name):
-    if not re.fullmatch(r"[a-z][a-z0-9_]*_test", name):
+    if len(name) > 63 or not re.fullmatch(r"[a-z][a-z0-9_]*_test", name):
         raise ValueError("a media copy needs a lowercase database name ending in _test")
     return name
 

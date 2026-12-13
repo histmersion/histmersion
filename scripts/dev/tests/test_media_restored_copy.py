@@ -12,7 +12,7 @@ class MediaRestoredCopy(unittest.TestCase):
         self.tool = runpy.run_path(str(self.root / "scripts/dev/media-restored-copy.py"))
 
     def test_refuse_production_names_and_sql_fragments(self):
-        for name in ("histmersion", "postgres", "example", "Mixed_test", "example_test_extra", "a_test'; DROP DATABASE histmersion; --"):
+        for name in ("histmersion", "postgres", "example", "Mixed_test", "example_test_extra", "a" * 64 + "_test", "a_test'; DROP DATABASE histmersion; --"):
             with self.assertRaises(ValueError):
                 self.tool["checked_name"](name)
         self.assertEqual(self.tool["checked_name"]("histmersion_m7_s3_master_test"), "histmersion_m7_s3_master_test")
