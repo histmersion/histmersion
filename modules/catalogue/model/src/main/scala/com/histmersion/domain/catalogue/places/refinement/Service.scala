@@ -65,7 +65,7 @@ object Service:
       )
 
     def setTypes(results: Vector[SiteType.Result])(using Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = state.updateAndGet((snapshot: CatalogueState) =>
+      val _ = CatalogueState.updated(state)((snapshot: CatalogueState) =>
         snapshot
           .modify(_.places)
           .using { places =>
