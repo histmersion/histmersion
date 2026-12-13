@@ -105,7 +105,8 @@ object Flags {
     "-Wwrong-arrow",
     "-Xcheck-macros",
     "-Wconf:id=E165:e",
-    "-Wconf:id=E235:e"
+    "-Wconf:id=E235:e",
+    "-Wconf:msg=^Missing symbol position \\(defaulting to position 0\\)\\x3a method _[1-9][0-9]*(\\nThis is a compiler bug\\. Please report it\\.)?$:s"
   )
 
   val explicitNulls: Seq[String] = Seq("-Yexplicit-nulls")
