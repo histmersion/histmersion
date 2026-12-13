@@ -835,3 +835,18 @@ request and response bodies, statuses, headers and original body hashes are reta
 root uses the documented replay placeholder. This is supporting HTTP evidence, not the complete S0 executable
 ledger: direct controller/provider traces, supplementary binary requests, sequence write replay and the
 restored-density evidence remain outstanding.
+
+## 23. JSON boundary byte decoding and canonical identities
+
+The JSON boundary decodes basic base64 into immutable bytes and retains a typed decoder refusal. It accepts
+padded/unpadded input and outer whitespace, preserves an empty value, and refuses invalid characters and MIME
+whitespace. A separate canonical UUID parser preserves master's 404 behavior for malformed picture references
+while accepting uppercase hex and outer whitespace. Both sets of laws passed on JVM and Scala.js. No codec,
+schema, flag, dependency pin or enforcement rule was replaced or relaxed.
+
+The surface validation passed root `Test/compile` and uncached boundary-json on both platforms, boundary-db,
+every media/library JVM part and their JS wire twins, architecture and server. The first architecture run found
+a duplicate `Wording` name; the committed rename tool changed the new object to `MediaWording`, and the rerun
+passed root compilation, media-surface, architecture and all 82 server suites. Across the completed checks,
+1,573 cases in 210 suite executions passed with no ignored tests. Logs are `target/m7-media-surfaces-acceptance.log`
+and `target/m7-media-surfaces-acceptance-final.log`. Later Markdown usability laws are checked separately below.
