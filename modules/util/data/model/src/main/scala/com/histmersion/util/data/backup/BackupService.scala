@@ -46,16 +46,26 @@ object BackupService:
     def run(): Either[Problems, Backup.Result] =
       if !used.compareAndSet(false, true) then Left(NonEmptyVector.one(Backup.Refused.Busy))
       else
-        val result = prepared.run()
-        current.set(
-          Some(
-            result.fold(
-              problems => Backup.Status.Failed(prepared.file, prepared.elapsed, problems),
-              Backup.Status.Done(_)
+        var completed = false
+        try
+          val result = prepared.run()
+          current.set(
+            Some(
+              result.fold(
+                problems => Backup.Status.Failed(prepared.file, prepared.elapsed, problems),
+                Backup.Status.Done(_)
+              )
             )
           )
-        )
-        result
+          completed = true
+          result
+        finally
+          if !completed then
+            current.set(
+              Some(
+                Backup.Status.Failed(prepared.file, prepared.elapsed, NonEmptyVector.one(Backup.Refused.Interrupted))
+              )
+            )
 
   final class InMemory(archives: Backup.Archives) extends BackupService:
     private val service = Implementation(archives)

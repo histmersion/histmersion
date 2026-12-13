@@ -1,6 +1,7 @@
 package com.histmersion
 package util.data.backup
 
+import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.{Newtype, Refusal}
 import util.data.diagnostics.Figure
@@ -19,6 +20,10 @@ import scala.caps.SharedCapability
 import scala.util.Try
 
 object Backup:
+  trait Activity extends SharedCapability:
+    def start(now: Time, keep: Keep, waitForRequest: Duration)(using Granted.SettingsWrite): Either[Problems, Status]
+    def status()(using Granted.SettingsRead): Option[Status]
+
   final case class Settings(
       directory: Root,
       tools: Root,
@@ -123,11 +128,13 @@ object Backup:
 
   enum Refused extends Problem derives CanEqual:
     case Busy
+    case Interrupted
     case InvalidFile
     case Missing(file: File)
     case InvalidArchive(file: File)
     def outcome: Outcome = this match
       case Busy              => Outcome.Conflict
+      case Interrupted       => Outcome.Unavailable
       case InvalidFile       => Outcome.Usage
       case Missing(_)        => Outcome.NotFound
       case InvalidArchive(_) => Outcome.Refused
