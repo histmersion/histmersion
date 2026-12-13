@@ -1,5 +1,12 @@
 # Configuration
 
+On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
+`histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
+retained for each newly discovered candidate. Override them with
+`HISTMERSION_ACQUIRE_CANDIDATES_STORED_AUTHORS` and
+`HISTMERSION_ACQUIRE_CANDIDATES_ABSTRACT_CHARS`. Changes apply to subsequent sweeps after
+configuration reload; they do not rewrite stored candidates.
+
 On the `next` server, `histmersion.data.credits` is the ordered list returned by
 `histmersion data credits`, `GET /api/data/credits` and MCP `data_credits`. Each entry has
 `name`, `used-for`, `licence`, nullable `licence-url`, `credit`, `url` and Boolean `on-map`.
