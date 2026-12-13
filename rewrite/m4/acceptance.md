@@ -378,7 +378,7 @@ Both source-service twins cover metadata received from a CLI, including proposal
 and re-import preservation. Server handler tests exercise the helpers with an empty plugin set and verify
 anonymous and lending refusals before writes. Final branch-wide validation is recorded below.
 
-SPI generation 13 adds file names, advertised formats and byte sizes, explicit lending-only access, guarded
+SPI generation 15 adds file names, advertised formats and byte sizes, explicit lending-only access, guarded
 metadata previews and batch updates. `Text.bytes` copies immutable input in the existing reviewed in-memory SPI value facility;
 no new trust annotation or host authority is introduced. Generation 12's signature record is unchanged.
 Calibre's previews use its conservative metadata rules and never write. Author cleanup preserves the given name
