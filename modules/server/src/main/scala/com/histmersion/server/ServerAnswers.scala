@@ -15,7 +15,7 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Target}
-import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft}
+import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
 import domain.research.articles.review.Ledger
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -74,17 +74,31 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Strict"),
         WireProblem.Text.lift.carried(FormatWording.refused(refused))
       )
-    case noted: SourceNote.Problem                  => ServerAnswers.note(noted)
-    case patched: Patch.Problem                     => ServerAnswers.patched(patched)
-    case linked: Edge.Problem                       => ServerAnswers.edge(linked)
-    case renamed: Rename.Problem                    => ServerAnswers.renamed(renamed)
-    case deletion: Deletion.Problem                 => ServerAnswers.deleted(deletion)
-    case found: Passages.Problem                    => ServerAnswers.passages(found)
-    case upload: Ingest.Problem                     => IngestWording.problem(upload)
-    case stored: Originals.Problem                  => IngestWording.original(stored)
-    case request: IngestControllers.Problem         => IngestWording.request(request)
-    case asked: LibraryControllers.Problem          => ServerAnswers.library(asked)
-    case asked: ArticlesControllers.Problem         => ServerAnswers.research(asked)
+    case noted: SourceNote.Problem             => ServerAnswers.note(noted)
+    case patched: Patch.Problem                => ServerAnswers.patched(patched)
+    case linked: Edge.Problem                  => ServerAnswers.edge(linked)
+    case renamed: Rename.Problem               => ServerAnswers.renamed(renamed)
+    case deletion: Deletion.Problem            => ServerAnswers.deleted(deletion)
+    case found: Passages.Problem               => ServerAnswers.passages(found)
+    case upload: Ingest.Problem                => IngestWording.problem(upload)
+    case stored: Originals.Problem             => IngestWording.original(stored)
+    case request: IngestControllers.Problem    => IngestWording.request(request)
+    case asked: LibraryControllers.Problem     => ServerAnswers.library(asked)
+    case asked: ArticlesControllers.Problem    => ServerAnswers.research(asked)
+    case ImportControllers.Problem.Frontmatter =>
+      ServerAnswers.entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("Frontmatter"),
+        WireProblem.Text("no YAML frontmatter in the note")
+      )
+    case ImportControllers.Problem.OldSlug(slug, current) =>
+      ServerAnswers.entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("OldSlug"),
+        ServerAnswers.text(
+          s"'${slug.shown}' was renamed to '${current.shown}' — import the note under '${current.shown}' instead"
+        )
+      )
     case missing: Article.Problem                   => ServerAnswers.article(missing)
     case covered: Coverage.Problem                  => ServerAnswers.coverage(covered)
     case unreadable: Ledger.Problem                 => ServerAnswers.ledger(unreadable)
@@ -347,6 +361,12 @@ object ServerAnswers:
           s"kind: '${word.shown}' is not an article kind (e.g. " +
             s"${Article.Kind.known.map(Article.Kind.word(_).shown).mkString(", ")})"
         )
+      )
+    case Article.Problem.InvalidNoteYear =>
+      entry(
+        WireProblem.Group("article"),
+        WireProblem.Case("InvalidNoteYear"),
+        WireProblem.Text("the note's period must use historical years, never zero")
       )
     case Article.Problem.HalfPeriod =>
       entry(

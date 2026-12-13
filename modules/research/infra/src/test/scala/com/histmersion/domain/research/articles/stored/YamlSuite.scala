@@ -2,7 +2,7 @@ package com.histmersion
 package domain.research.articles.stored
 
 import domain.kernel.time.Year
-import domain.research.articles.{Article, ResearchFixture}
+import domain.research.articles.{Article, ResearchFixture, Slug}
 import kernel.Newtype
 
 import hearth.kindlings.optics.syntax.*
@@ -42,6 +42,81 @@ final class YamlSuite extends FunSuite:
   )
 
   private def text(note: Article.Note): String = Written.of(Written.lift.carried(Yaml().written(note)))
+
+  private def read(text: Article.Note.Text): Article.Note.Read =
+    Yaml()
+      .read(text, Slug.Asked("fallback"), Article.Kind.Word("myth"))
+      .getOrElse(fail("invalid note"))
+      .getOrElse(fail("no note"))
+
+  test("BOM and CRLF, frontmatter precedence, legacy dimensions, scalar lists and inverted periods"):
+    val parsed = read(
+      Article.Note.Text(
+        "﻿---\r\nslug: Front\r\ntype: report\r\nkind: concept\r\nquestion: Why?\r\ntopics: [tin, walls]\r\ntags: tin, gates\r\ncultures: bronze\r\nregions: north, south\r\nperiod_start: -100\r\nperiod_end: -200\r\n---\r\n\r\n# Heading\r\n\r\nProse.\r\n"
+      )
+    )
+    assertEquals(
+      Slug.parsed(parsed.slug).toOption,
+      Some(Slug("front"))
+    )
+    val put = Article.Put.of(parsed.put, Article.Rationale.Chars(500)).getOrElse(fail("invalid put"))
+    assertEquals(put.title, Article.Title("Heading"))
+    assertEquals(put.kind, Article.Kind.Report)
+    assertEquals(put.summary, Some(Article.Summary("Why?")))
+    assertEquals(put.tags, Vector("tin", "gates", "walls", "bronze").map(Written.tag))
+    assertEquals(put.regions, Vector(Article.Region("north"), Article.Region("south")))
+    assertEquals(put.period.map(p => (p.start, p.end)), Some((Year(-200L), Year(-100L))))
+
+  test("fallbacks, inferred title and summary, malformed filters and generated blocks follow master"):
+    val parsed = read(
+      Article.Note.Text(
+        "---\nfilter: {status: [invented]}\n---\n\n# Heading\n\nProse.\n\n<!-- generated from the article's filter: edits here are not kept -->\n\nGenerated.\n<!-- end of generated sections -->\n"
+      )
+    )
+    assertEquals(parsed.slug, Slug.Asked("fallback"))
+    assertEquals(parsed.put.kind, Article.Kind.Word("myth"))
+    assertEquals(parsed.put.title, Article.Title("Heading"))
+    assertEquals(parsed.put.summary, Some(Article.Summary("Prose.")))
+    assertEquals(parsed.put.body, Article.Body("# Heading\n\nProse."))
+    assertEquals(parsed.put.filter, None)
+    assertEquals(Yaml().read(Article.Note.Text("# No frontmatter"), parsed.slug, parsed.put.kind), Right(None))
+
+  test("export and parse preserve the whole note including nested filters and reasons"):
+    val parsed = read(Yaml().written(Article.Note(article, None)))
+    assertEquals(parsed.put.title, article.title)
+    assertEquals(parsed.put.body, article.body)
+    assertEquals(parsed.put.summary, article.summary)
+    assertEquals(parsed.put.tags, article.tags)
+    assertEquals(parsed.put.regions, article.regions)
+    assertEquals(parsed.put.filter, article.filter.flatMap(value => Article.Filter.normalised(value).toOption.flatten))
+    assertEquals(parsed.put.reasons.map(_.text).toSet, article.reasons.values.toSet)
+
+  test("an invalid historical note year is refused rather than silently dropping the period"):
+    val parsed = Yaml().read(
+      Article.Note.Text("---\nperiod_start: 0\nperiod_end: 200\n---\n"),
+      Slug.Asked("zero"),
+      Article.Kind.Word("concept")
+    )
+    assertEquals(parsed.left.map(_.toVector), Left(Vector(Article.Problem.InvalidNoteYear)))
+
+  test("scalar and list frontmatter keep the heading and fallback fields as master does"):
+    Vector(
+      Article.Note.Text("---\na scalar\n---\n\n# T\n\nProse."),
+      Article.Note.Text("---\n- a\n- b\n---\n\n# T\n\nProse.")
+    ).foreach { text =>
+      val parsed = read(text)
+      assertEquals(parsed.slug, Slug.Asked("fallback"))
+      assertEquals(parsed.put.kind, Article.Kind.Word("myth"))
+      assertEquals(parsed.put.title, Article.Title("T"))
+      assertEquals(parsed.put.summary, Some(Article.Summary("Prose.")))
+    }
+
+  test("numeric dimensions are not scalar lists and an invalid filter year drops the whole filter"):
+    val parsed =
+      read(Article.Note.Text("---\ntags: 123\nregions: false\nfilter: {query: walls, from: 0}\n---\n\nProse."))
+    assertEquals(parsed.put.tags, Vector.empty)
+    assertEquals(parsed.put.regions, Vector.empty)
+    assertEquals(parsed.put.filter, None)
 
   test("the note preserves master's field order, YAML quoting, all filter fields and sorted reasons"):
     assertNoDiff(
@@ -160,3 +235,4 @@ final class YamlSuite extends FunSuite:
 object YamlSuite:
   private object Written extends Newtype[String, Pure]:
     def of(text: T): String = unwrap(text)
+    def tag(text: String): Article.Tag = Article.Tag.lift.carried(carry(text))

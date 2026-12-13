@@ -11,6 +11,7 @@ import domain.kernel.time.{Period, Year}
 import domain.library.Citekey
 import domain.library.formatting.Format
 import domain.library.search.Search
+import domain.research.articles.stored.Yaml
 import util.identity.{Ids, Origin, Record}
 import util.nonempty.NonEmptyVector
 
@@ -28,6 +29,21 @@ abstract class WritingServiceContract extends FunSuite:
   protected def withServices[A](research: ResearchState)(use: (ArticleService, WritingService.Site) => A): A
 
   protected def writing(site: WritingService.Site): WritingService
+
+  test("export then parse then put preserves the article and atomically saves its replaced version on both twins"):
+    withServices(ResearchState.empty) { (articles, made) =>
+      val first = written(made, Slug("zr_roundtrip"), fresh, WritingService.Gate.Lenient).getOrElse(fail("first put"))
+      val parsed = Yaml()
+        .read(Yaml().written(Article.Note(first, None)), Slug.Asked("fallback"), Article.Kind.Word("myth"))
+        .getOrElse(fail("invalid note"))
+        .getOrElse(fail("parse"))
+      assertEquals(Slug.parsed(parsed.slug).toOption, Some(first.slug))
+      val imported = written(made, first.slug, parsed.put, WritingService.Gate.Lenient).getOrElse(fail("second put"))
+      assertEquals(imported.modify(_.updated).setTo(first.updated), first)
+      assertEquals(history(articles, first.slug).map(_.map(_.body)), Right(Vector(first.body)))
+      assertEquals(history(articles, first.slug).map(_.map(_.summary)), Right(Vector(first.summary)))
+      assertEquals(articles.load(first.slug), Right(Some(imported)))
+    }
 
   protected def site(articles: ArticleService): WritingService.Site = WritingServiceContract.over(articles)
 

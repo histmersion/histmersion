@@ -84,6 +84,7 @@ import domain.research.articles.{
   FormattingControllers,
   FormattingService,
   GetControllers,
+  ImportControllers,
   ListControllers,
   ListingService,
   PatchControllers,
@@ -372,6 +373,7 @@ final class Composition(
   lazy val patchControllers: PatchControllers = PatchControllers(articlesControllers, articleWriting, putControllers)
   lazy val versionsControllers: VersionsControllers = VersionsControllers(articles, research.articleVersions)
   lazy val articleExports: ExportControllers = ExportControllers(articles, coverage, Yaml())
+  lazy val articleImports: ImportControllers = ImportControllers(articles, articleWriting, Yaml())
   lazy val renameControllers: RenameControllers = RenameControllers(articleWriting)
   lazy val deleteControllers: DeleteControllers = DeleteControllers(articleWriting)
   lazy val reviews: ReviewService = ReviewService(ReviewService.Site(articles, ledgers, subjects))

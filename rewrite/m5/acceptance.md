@@ -869,3 +869,86 @@ Commit boundaries (paths below name files, not oracle re-records):
 | Allow research note rendering through the YAML boundary | `project/enforcement/Architecture.scala`; architecture's `YamlEdgesSuite.scala` |
 | Render article notes through the shared YAML boundary | research model's `Article.scala`, `ArticleNoteSuite.scala`; infra's `articles/stored/Yaml.scala`, `articles/stored/YamlSuite.scala`, `ArticleServiceContract.scala`; wire's `Coverage.scala`, `CoverageMarkdownSuite.scala`; the package/import declarations of `YamlEdgesSuite.scala` |
 | Expose article note export across REST, MCP and CLI | research surface's `ExportControllers.scala`, `ArticlesHandlers.scala`; wire's `ArticleOperations.scala`; server's `Composition.scala`, `McpSuite.scala`, `McpContractSuite.scala`, `ResearchOracleReplaySuite.scala`, `views/ArticleExportSuite.scala`; CLI's `CatalogueRendering.scala`, `rendering/ArticleExportSuite.scala`; `oracle/research/ledger.tsv`; the CLI/MCP/REST reference pages; `rewrite/migration.md` and this acceptance file |
+
+## R15a: note import implementation; corpus and migration decisions outstanding
+
+Branch `m5-r15`, stacked on R14. The existing infra dependency admits the reading as well as the writing half of
+`boundary-yaml`; no enforcement file changed. The shared `Document` now exposes nested mappings and sorted typed
+entries. Research's existing `articles.stored.Yaml` implements the reading half of `Article.Note.Format` through
+that API, without another YAML parser or written casts.
+
+| behaviour | evidence |
+|---|---|
+| frontmatter slug/type precede filename/kind fallbacks; `type` precedes `kind`; title comes from the first nonblank line's heading or the normalized slug; summary/question/lede precedence; legacy topics and cultures join tags | `YamlSuite`, `ArticleNoteSuite`; BOM/CRLF, scalar and list roots, scalar/list dimensions and inverted valid periods |
+| absent/broken frontmatter is refused; malformed coverage filters are dropped; generated sections are stripped before writing | boundary `DocumentSuite`, research `YamlSuite`, HTTP `ArticleExportSuite` |
+| only an mtime strictly older than the stored row skips; force bypasses that skip; old slugs are refused even with force; strict refuses formatting errors, while a stale note skips before the strict gate | pure `ArticleNoteSuite` mtime cases; HTTP `ArticleExportSuite` force/strict combinations, old-slug refusal, rollback and permission cases; the captured stale/forced imports run against Postgres |
+| replacement, links and the old body/summary use R6's `WritingService.put` and atomic article service | `WritingServiceContract` export→parse→put law on both twins, including one archived version and stable article metadata; captured import row comparisons |
+| one operation declaration supplies POST `/api/articles/import`, research-write authorization and the generated CLI's raw JSON-body command; no MCP import tool | `ArticlesHandlers`, composition, HTTP contract, CLI `rendering/ArticleExportSuite`; CLI and REST reference pages |
+
+`ResearchOracleReplaySuite` executes the four existing import captures, restoring the state before each request.
+It compares the three successful answers byte-for-byte after the existing answer layout normalization, verifies
+that a stale import and missing-frontmatter refusal leave every research row unchanged, and compares successful
+articles, links and version text with the next captured master state. As with R6/R7, generated identity/time and
+creator metadata of a new row/version are outside that cross-run content projection; the twin contract separately
+checks preservation of an existing article's identity, creator and creation time. No capture is regenerated.
+
+Only the four ledger statuses move: three `same`, and missing frontmatter `intended` under the already accepted
+`migration.md` §6 wire-Error policy (same 400 and sentence, next's outcome/problem shape). Request metadata and
+all copied answers/checkpoints remain unchanged. The dedicated import replay supplies the write evidence for
+these entries, whose ledger request columns were deliberately left empty. The resulting ledger has 121 `same`,
+34 `intended` and 272 `notYet` entries.
+
+R15a is not closed. No restored article corpus is available in this checkout; its actual article count has not
+been measured. The plan's 1,315 is an inventory baseline, not a result of this lane. Export→parse→put over that
+whole corpus and master reading next-imported real notes/rows remain unrun. The available crafted checkpoints
+and two-twin laws do not replace that evidence. The owner was asked for the backup or port-55473 scratch-database
+location. Two §6 proposals remain undecided: refusing complete periods that violate the existing historical-year
+type, and using R6's existing summary/reason validation and canonicalization for imports. Neither proposal moves
+an oracle step to `intended`.
+
+Validation on 2026-12-13: root `Test/compile` passed. Every research part (`model`, `infra`, `wire`, `wire-js`,
+`config`, `surface`, `verified`), CLI and architecture has passing `testOnly *` evidence: 63 suites and 396 tests,
+zero failures or ignored tests, counting the latest runs of the updated suites. The final model/infra/CLI rerun
+includes the later mtime, scalar/list-root, invalid-filter-year and import-rendering cases. Boundary YAML's two
+suites passed all eight tests. The full `server/testOnly *` passed 65 suites and 673 tests total (672 passed;
+the existing `RealConverterDbSuite` case ignored). All 452 `ResearchOracleReplaySuite` tests passed. After the
+last reader and unknown-key test changes, both `ArticleExportSuite` and `ResearchOracleReplaySuite` passed again:
+456 tests, none ignored. The unknown-key test sends an otherwise valid note and requires the key to be named.
+
+Infra ran with transient `Test / parallelExecution := false`. Server used the R13 per-suite fork grouping and
+one-at-a-time `Tags.ForkedTestGroup` restriction, without changing repository settings. Databases used only port
+55473 and scratch names ending `_test`; HTTP servers bound port 0. `npm ci --cache target/npm-cache --ignore-scripts`
+installed the existing lockfile's 39 packages for the JavaScript checks. The final format check, the package/import
+audit of all 17 touched Scala files and `git diff --check` passed. The existing `ImportConventions` rule changed
+the three boundary files' declarations and the import ordering in research's YAML reader and import controller.
+
+Earlier test errors were corrected: the strict test initially used an unresolved link (a warning), and now uses
+a broken wikilink (an error); the first row comparison included generated version metadata and now uses the
+existing R6/R7 content projection with separate preservation laws. The initial transient sbt setting omitted
+`LocalProject` around a hyphenated project id and failed with `Not found: research`; the corrected setting and
+all required selections passed. No oracle was re-recorded to address a failure.
+
+The lane commits contain PGP signatures. Local `git verify-commit` could not open `trustdb.gpg` (`Operation not
+permitted`); the escalation request returned `approval request failed`. Signature verification remains a local
+validation limitation, not a passed check.
+
+## R15b: blocked on the shared CLI file-projection dependency
+
+No R15b file commands were added. `api.kernel.operation.Command` describes only an HTTP method/path, captures,
+query parameters and body kind. `cli.kernel.Invocation` binds those inputs and `Shell` sends one request. Neither
+has file-projection descriptors, directory traversal/aggregation or multi-request continuation. `PeriodsFiles` is
+a periods-specific argument adapter, not the generic platform dependency required by the R15b row. Copying that
+pattern or master's per-command HTTP/file implementation would bypass the generated CLI.
+
+The R15b row explicitly requires the platform dependency to land first. This task forbids pushing or touching
+another branch, so that prerequisite cannot be landed here. The next dependency needs descriptor-driven file
+inputs, traversal/export plans, response-driven follow-up and partial-failure reporting, with storage supplied by
+the CLI's existing `util.storage` edge. R15b can then declare its projections without research model/infra imports.
+No CLI help compatibility or fixture-tree round-trip claim is made for R15b.
+
+Commit boundaries:
+
+| subject | files |
+|---|---|
+| Expose typed nested mappings through the YAML reader | boundary-yaml's `Document.scala`, `Yaml.scala`, `DocumentSuite.scala`; their package/import declarations use the existing `ImportConventions` rule |
+| Import article notes through the shared YAML boundary | research model's `Article.scala`, `ArticleNoteSuite.scala`; infra's `articles/stored/Yaml.scala`, `articles/stored/YamlSuite.scala`, `WritingServiceContract.scala`; wire's `Article.scala`, `ArticleOperations.scala`; surface's `ImportControllers.scala`, `ArticlesHandlers.scala`; server's `Composition.scala`, `ServerAnswers.scala`, `ResearchOracleReplaySuite.scala`, `views/ArticleExportSuite.scala`; CLI's `rendering/ArticleExportSuite.scala`; the four ledger status cells; CLI/REST reference pages; `rewrite/migration.md` and this acceptance file |

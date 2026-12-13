@@ -1,5 +1,11 @@
 # Command line (CLI)
 
+On `next`, `histmersion article import --body '<json>'` imports one note using
+`POST /api/articles/import`; the JSON contains `text` and optional `slug`, `kind`,
+`mtime`, `force` and `strict`. Add `--json` for the count result. The directory import/export,
+single-file put, patch file/flag merging and draft-file commands in the master reference
+below await R15b's shared descriptor-driven file-projection dependency.
+
 On `next`, `histmersion lint source --citekey <key>` reports formatting issues in
 a source's summary and notes. `histmersion fix source format --citekey <key>`
 applies safe repairs and reports what remains. Both support `--json`. Source

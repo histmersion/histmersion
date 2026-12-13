@@ -321,10 +321,52 @@ object Article:
 
     def markdown(deleted: Deleted): Markdown = Markdown.lines(Vector(s"deleted ${deleted.slug.shown}"))
 
-  export Asked.{Patch, Put, Rename}
+  export Asked.{Import, Patch, Put, Rename}
 
   object Asked:
     import api.kernel.WireConfig.Strict.given
+
+    final case class Import(
+        text: Import.Text,
+        slug: Option[Slug],
+        kind: Option[Kind],
+        mtime: Option[Import.Mtime],
+        force: Option[Import.Force],
+        strict: Option[Strict]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    object Import:
+      type Text = Text.T
+      object Text extends Newtype[String, Pure]
+
+      type Mtime = Mtime.T
+      object Mtime extends Newtype[Long, Pure]
+
+      type Force = Force.T
+      object Force extends Newtype[Boolean, Pure]
+
+      final case class Result(
+          imported: Result.Count,
+          failed: Vector[Result.Failure],
+          edgesResolved: Result.Count,
+          skipped: Vector[Slug]
+      ) derives KindlingsJsonValueCodec,
+            KindlingsSchema
+
+      object Result:
+        type Count = Count.T
+        object Count extends Newtype[Int, Pure]
+
+        type Failure = Failure.T
+        object Failure extends Newtype[String, Pure]
+
+        def markdown(result: Result): Markdown =
+          Markdown.lines(
+            Vector(
+              s"Imported: ${result.imported.shown}; skipped: ${result.skipped.size.toString}; failed: ${result.failed.size.toString}"
+            )
+          )
 
     final case class Rename(to: Slug) derives KindlingsJsonValueCodec, KindlingsSchema
 

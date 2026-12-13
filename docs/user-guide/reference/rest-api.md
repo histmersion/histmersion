@@ -73,6 +73,17 @@ preserves the filter, including `extra_queries`, and reasons sorted by citekey. 
 current article under its current slug; an unknown article is 404 (`article`, `Missing`). Reading an
 export changes no article or version.
 
+`POST /api/articles/import` requires `research.write`. Send `text` (a Markdown note), optional
+`slug` and `kind` fallbacks, optional `mtime` in epoch milliseconds, and optional `force` and
+`strict` booleans. Frontmatter wins over fallbacks; `type` wins over `kind`, `question` supplies
+an absent summary, and legacy `topics` and `cultures` join the tags. Missing frontmatter is
+400. Old slugs are refused with 400. Unless forced, an article newer than the note's mtime is
+skipped before the formatting gate. A write uses the same atomic replacement as PUT, with
+generated blocks removed. Inverted note period bounds are swapped; an invalid filter is
+dropped. Complete note periods containing a year outside the historical-year type are refused.
+The result contains `imported`, `failed`, `edgesResolved` and `skipped`. Unknown keys are refused.
+The operation has no MCP projection.
+
 On `next`, `GET /api/articles/{slug}/versions` (MCP `article_versions`, CLI `article versions
 <slug>`) requires `research.read` and lists the text an article's writes replaced, newest first
 (the time it was archived, then the later id), at most `limits.article-versions` (20): each

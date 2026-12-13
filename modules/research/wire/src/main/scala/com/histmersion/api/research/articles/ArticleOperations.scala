@@ -22,6 +22,7 @@ import api.library.Citekey
 import api.library.findings.Finding
 import api.library.formatting.{FormatMarkdown, FormatReport}
 import api.library.search.Search
+import api.research.articles.Article.Import
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
@@ -41,6 +42,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       with Requires[Permission.ResearchRead]
   case object CoverageOf extends ArticleOperations[Slug, Coverage] with Requires[Permission.ResearchRead]
   case object ExportArticle extends ArticleOperations[Slug, Markdown] with Requires[Permission.ResearchRead]
+  case object ImportArticle extends ArticleOperations[Import, Import.Result] with Requires[Permission.ResearchWrite]
   case object LintArticle extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchRead]
   case object FixArticleFormat extends ArticleOperations[Slug, FormatReport] with Requires[Permission.ResearchWrite]
   case object PutArticle
@@ -69,6 +71,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case ListArticles  => Vector(Command.Word("article"), Command.Word("list"))
     case GetArticle    => Vector(Command.Word("article"), Command.Word("get"))
     case ExportArticle => Vector(Command.Word("article"), Command.Word("export"))
+    case ImportArticle => Vector(Command.Word("article"), Command.Word("import"))
     case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
     case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
     case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
@@ -84,6 +87,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case GetArticle       => Article.Shown.markdown(answer, asked._3)
     case CoverageOf       => Coverage.markdown(answer)
     case ExportArticle    => answer
+    case ImportArticle    => Import.Result.markdown(answer)
     case LintArticle      => FormatMarkdown.report(answer)
     case FixArticleFormat => FormatMarkdown.report(answer)
     case PutArticle       => Article.Shown.markdown(answer)
@@ -116,6 +120,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     val review: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ArticleReview)
     val check: Catalogue.Declared[ArticleOperations, ?, ?] = declare(CheckDraft)
     val exported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ExportArticle)
+    val imported: Catalogue.Declared[ArticleOperations, ?, ?] = declare(ImportArticle)
     Vector(
       slugs,
       citing,
@@ -127,6 +132,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       delete,
       check,
       exported,
+      imported,
       coverage,
       review,
       versions,
@@ -274,7 +280,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             "checks code runs on a review fixer's answer."
         )
       )
-    case Slugs | SourceArticles | LintArticle | FixArticleFormat => None
+    case Slugs | SourceArticles | LintArticle | FixArticleFormat | ImportArticle => None
 
   private def listing: Input[Listing.Asked] =
     Input
@@ -358,6 +364,19 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
   private def versionsShape: KindlingsSchema[Vector[Article.Version]] = summon[KindlingsSchema[Vector[Article.Version]]]
 
   def operation[I, O](declared: ArticleOperations[I, O]): Operation[I, O] = declared match
+    case ImportArticle =>
+      Operation(
+        id = Operation.Id("import_article"),
+        summary = Operation.Summary("import one article note; skip a newer stored article unless force is true"),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale("note imports serve the client file commands and seed; master exposes no MCP import tool")
+        ),
+        exchange = Exchange.post(
+          Input.body(Operation.json[Import]).at("api", "articles", "import"),
+          Output.body(Operation.json[Import.Result])
+        )
+      )
     case ExportArticle =>
       Operation(
         id = Operation.Id("export_article"),

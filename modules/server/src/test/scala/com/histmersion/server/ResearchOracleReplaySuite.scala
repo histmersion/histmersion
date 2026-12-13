@@ -365,6 +365,9 @@ final class ResearchOracleReplaySuite extends FunSuite:
   private def corpusChecked(entry: ResearchOracle.Entry): Boolean =
     entry.block.file == "lint" && entry.owner == "R13"
 
+  private def noteImportChecked(entry: ResearchOracle.Entry): Boolean =
+    entry.block.file == "articles" && entry.owner == "R15a"
+
   ResearchOracle.ledger.foreach { entry =>
     test(s"${entry.status} ${entry.owner}: ${entry.block.file}:${entry.block.line} ${entry.block.heading}"):
       assert(entry.owner.nonEmpty)
@@ -373,9 +376,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
       entry.status match
         case "notYet" => assert(entry.owner.nonEmpty)
         case "same"   =>
-          assert(entry.method.nonEmpty || corpusChecked(entry), "a fixture never proves its prerequisite write")
+          assert(
+            entry.method.nonEmpty || corpusChecked(entry) || noteImportChecked(entry),
+            "a fixture never proves its prerequisite write"
+          )
         case "intended" =>
-          assert(entry.method.nonEmpty, "a fixture never proves its prerequisite write")
+          assert(entry.method.nonEmpty || noteImportChecked(entry), "a fixture never proves its prerequisite write")
           assert(
             refusal(entry) || problemShaped(entry),
             s"${entry.block.heading}: only a refusal's body or a 200 answer's problem shape differs, by migration.md §6"
@@ -440,6 +446,39 @@ final class ResearchOracleReplaySuite extends FunSuite:
         val (status, body, _) = request(client, port, "GET", path, "")
         assertEquals(status, 200)
         assertNoDiff(s"200 $body", note.body, slug)
+      }
+    }
+
+  test("R15a replays all four captured note imports and compares the resulting articles, links and history"):
+    val captures = checkedCaptures
+    val selected = tables(captures)
+    val imports = ResearchOracle.ledger.filter(_.owner == "R15a")
+    assertEquals(imports.size, 4)
+    withServer("r15a_imports") { (connection, port, client) =>
+      imports.foreach { entry =>
+        val index = captures.indexWhere(c => c.database == "art" && c.step == entry.block.heading.stripPrefix("== "))
+        assert(index >= 0, entry.block.heading)
+        val capture = captures(index)
+        restore(connection, capture, selected)
+        val before = researchRows(connection)
+        val (status, body, _) = request(client, port, capture.method, capture.path, capture.body)
+        val names = OracleAnswer(OracleAnswer.names(ResearchOracle.resource("names-articles.tsv")))
+        if status == 400 then
+          assertEquals(status.toString, entry.block.body.take(3))
+          assert(body.contains("no YAML frontmatter in the note"), body)
+          assertEquals(researchRows(connection), before)
+        else
+          assertNoDiff(names.of(status, body), entry.block.body)
+          if capture.step.startsWith("import a note: stale") then assertEquals(researchRows(connection), before)
+          val slug = if entry.block.heading.endsWith("a new article") then "zr_imported" else "zr_kings"
+          val mine = writtenRows(connection, slug).take(1) ++ patchedRows(connection, slug).drop(1)
+          val after = captures.drop(index + 1).find(_.database == "art").getOrElse(fail("no after state"))
+          restore(connection, after, selected)
+          assertEquals(
+            mine,
+            writtenRows(connection, slug).take(1) ++ patchedRows(connection, slug).drop(1),
+            entry.block.heading
+          )
       }
     }
 

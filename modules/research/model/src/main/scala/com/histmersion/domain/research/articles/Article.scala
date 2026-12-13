@@ -53,6 +53,18 @@ object Article:
 
     trait Format:
       def written(note: Note): Text
+      def read(text: Text, slug: Slug.Asked, kind: Kind.Word): Either[Problems, Option[Read]]
+
+    final case class Read(slug: Slug.Asked, put: Put.Asked)
+
+    type Mtime = Mtime.T
+    object Mtime extends Newtype[Long, Pure]:
+      extension (mtime: Mtime)
+        def compared(time: Time): Freshness =
+          if unwrap(mtime) < Time.millis(time) then Freshness.Stale else Freshness.Fresh
+
+    enum Freshness derives CanEqual:
+      case Fresh, Stale
 
   type Title = Title.T
   object Title extends Newtype[String, Pure]:
@@ -113,6 +125,14 @@ object Article:
                 Right(carry(lines.take(at).mkString("\n").stripTrailing + "\n\n" + added + tail))
 
       private[articles] def blank: Boolean = unwrap(body).trim.isEmpty
+
+      def title: Option[Title] =
+        unwrap(body).linesIterator
+          .map(_.trim)
+          .find(_.nonEmpty)
+          .filter(_.startsWith("# "))
+          .map(line => Title.lift.carried(carry(line.drop(2).trim)))
+          .flatMap(Title.kept)
 
       def wordCount: Version.WordCount =
         val text = unwrap(body).dropWhile(_ == ' ').reverse.dropWhile(_ == ' ').reverse
@@ -338,6 +358,8 @@ object Article:
 
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
+    private[articles] def millis(time: Time): Long = unwrap(time).toEpochMilli
+
     def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
 
     def following(previous: Time, clock: Clock): Time =
@@ -909,6 +931,7 @@ object Article:
     case Untitled
     case Unkind(word: Kind.Word)
     case HalfPeriod
+    case InvalidNoteYear
     case StandIn(summary: Summary)
     case Unnamed(name: Put.Reason.Name)
     case Overlong(citekey: Citekey, length: Rationale.Chars, most: Rationale.Chars)
@@ -924,11 +947,11 @@ object Article:
     case Aliased(slug: Slug, other: Slug)
 
     def outcome: Outcome = this match
-      case Missing(_) | Sectionless(_) | Unversioned(_, _)                    => Outcome.NotFound
-      case Stale(_, _) | Taken(_) | Aliased(_, _)                             => Outcome.Conflict
-      case Untitled | Unkind(_) | HalfPeriod | StandIn(_) | Unnamed(_)        => Outcome.Usage
-      case Overlong(_, _, _) | UnknownStatus(_) | Inverted(_, _) | Unanchored => Outcome.Usage
-      case Unsourced(_) | OverlongCritique(_, _, _, _) | Undisputed(_, _)     => Outcome.Usage
+      case Missing(_) | Sectionless(_) | Unversioned(_, _)                               => Outcome.NotFound
+      case Stale(_, _) | Taken(_) | Aliased(_, _)                                        => Outcome.Conflict
+      case Untitled | Unkind(_) | HalfPeriod | InvalidNoteYear | StandIn(_) | Unnamed(_) => Outcome.Usage
+      case Overlong(_, _, _) | UnknownStatus(_) | Inverted(_, _) | Unanchored            => Outcome.Usage
+      case Unsourced(_) | OverlongCritique(_, _, _, _) | Undisputed(_, _)                => Outcome.Usage
 
   private[articles] trait Repository:
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]

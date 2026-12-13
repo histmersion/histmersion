@@ -117,10 +117,10 @@ articles	5654	== backlinks of zrnone2000_x	step	R1	R1-library-SourceService+R1-P
 articles	5669	== resolve zr_walls	step	R1	R1-library-SourceService+R1-Postgres-twin+server-views+R0-pinned-master-HTTP-replay	same	GET	/api/resolve/zr_walls	before named request
 articles	5678	== resolve zralpha1990_walls	step	R1	R1-library-SourceService+R1-Postgres-twin+server-views+R0-pinned-master-HTTP-replay	same	GET	/api/resolve/zralpha1990_walls	before named request
 articles	5694	== resolve zr_nothing	step	R1	R1-library-SourceService+R1-Postgres-twin+server-views+R0-pinned-master-HTTP-replay	same	GET	/api/resolve/zr_nothing	before named request
-articles	5700	== import a note: stale (an mtime older than the row)	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
-articles	5710	== import a note: forced	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
-articles	5719	== import a note: new, no frontmatter	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
-articles	5739	== import a note: a new article	step	R15a	R6+R14+M4-W5	notYet			scenario prerequisite
+articles	5700	== import a note: stale (an mtime older than the row)	step	R15a	R6+R14+M4-W5	same			scenario prerequisite
+articles	5710	== import a note: forced	step	R15a	R6+R14+M4-W5	same			scenario prerequisite
+articles	5719	== import a note: new, no frontmatter	step	R15a	R6+R14+M4-W5	intended			scenario prerequisite
+articles	5739	== import a note: a new article	step	R15a	R6+R14+M4-W5	same			scenario prerequisite
 articles	5748	== rows before the renames	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
 articles	5749	## articles 8 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
 articles	5758	## article_versions 19 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint

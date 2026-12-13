@@ -2,11 +2,12 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
+import kernel.boundary.json.NewtypeJson.given
 import server.TestComposition
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend}
@@ -124,4 +125,48 @@ final class ArticleExportSuite extends FunSuite:
       val (status, body) = send(Method.POST, "/mcp", tool("zr_tidy"))
       assertEquals(status, 200)
       assert(body.contains("\"code\":-32601") && body.contains("Unknown tool: export_article"), body)
+    }
+
+  test("note imports respect stale, force, strict and old-slug rules and preserve state on refusal"):
+    val state = AtomicReference(ResearchState.empty)
+    served(TestComposition.owner, state) { send =>
+      assertEquals(send(Method.PUT, "/api/articles/zr_tidy", tidy)._1, 200)
+      val note = send(Method.GET, "/api/articles/zr_tidy/export", "")._2
+      val before = state.get()
+      def imported(text: String, force: Boolean, strict: Boolean): (Int, String) =
+        send(
+          Method.POST,
+          "/api/articles/import",
+          s"""{"text":${writeToString(text)},"mtime":0,"force":$force,"strict":$strict}"""
+        )
+      val stale = imported(note, force = false, strict = true)
+      assertEquals(stale._1, 200, stale._2)
+      assert(stale._2.contains("\"imported\":0") && stale._2.contains("zr_tidy"), stale._2)
+      assertEquals(state.get(), before)
+      assertEquals(imported(note, force = true, strict = true)._1, 200)
+      assertEquals(state.get().versions.size, before.versions.size + 1)
+      val malformed = note.replace("Tidy words here.", "A broken [[zr_missing] link.")
+      val written = state.get()
+      val refused = imported(malformed, force = true, strict = true)
+      assertEquals(refused._1, 400, refused._2)
+      assertEquals(state.get(), written)
+      assertEquals(imported(malformed, force = false, strict = true)._1, 200)
+      assertEquals(state.get(), written)
+      assertEquals(imported(malformed, force = true, strict = false)._1, 200)
+      assertEquals(send(Method.POST, "/api/articles/zr_tidy/rename", """{"to":"zr_final"}""")._1, 200)
+      val renamed = state.get()
+      assertEquals(imported(note, force = true, strict = false)._1, 400)
+      assertEquals(state.get(), renamed)
+      assertEquals(send(Method.POST, "/api/articles/import", """{"text":"prose"}""")._1, 400)
+      val unknown = send(
+        Method.POST,
+        "/api/articles/import",
+        """{"text":"---\nslug: zr_extra\n---\n\nValid prose.","surprise":true}"""
+      )
+      assertEquals(unknown._1, 400, unknown._2)
+      assert(unknown._2.contains("surprise"), unknown._2)
+      assertEquals(state.get(), renamed)
+    }
+    served(TestComposition.researcher, state) { send =>
+      assertEquals(send(Method.POST, "/api/articles/import", """{"text":"---\nslug: refused\n---\n"}""")._1, 403)
     }
