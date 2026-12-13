@@ -1,7 +1,8 @@
-package com.histmersion.util.process
+package com.histmersion
+package util.process
 
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Problem, Problems}
+import util.nonempty.NonEmptyVector
 
 final class LaunchingProcessesSuite extends ProcessesContractSuite("launching"):
   private def roomy: Run.Limits =
@@ -52,3 +53,12 @@ final class LaunchingProcessesSuite extends ProcessesContractSuite("launching"):
   test("a tool exiting within its limits reports all its output, up to the limit itself"):
     val exact = Run.Limits(time = Run.Time(10000L), output = Run.Output(5), grace = Run.Grace(1000L))
     assertEquals(shell(Argument("printf 12345"), exact).map(_.output.text), Right("12345"))
+
+  test("bounded commands receive an environment without putting credentials in arguments"):
+    val result = processes.session(Tool("sh")) {
+      summon[ProcessSession].run(
+        Vector(Argument("-c"), Argument("printf '%s' \"$HISTMERSION_PROCESS_TEST\"")),
+        Map(Service.Name("HISTMERSION_PROCESS_TEST") -> Service.Value("credential fixture"))
+      )
+    }
+    assertEquals(result.map(_.output.text), Right("credential fixture"))

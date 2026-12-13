@@ -9,6 +9,70 @@ import munit.FunSuite
 abstract class FilesContractSuite(twin: String) extends FunSuite:
   def files(): Files
 
+  test(s"$twin: a reserved archive publishes once without replacing an existing file"):
+    val store = files()
+    val key = Key("archive.dump")
+    val pending = Key("archive.dump.part")
+    assertEquals(
+      store.reserve(key = key, pending = pending) {
+        assert(!store.exists(key))
+        assert(store.exists(pending))
+        assert(store.reserve(key = key, pending = pending)(Right(())).isLeft)
+        val reservation = summon[Files.Reservation]
+        for
+          _ <- reservation.write(Content.utf8("PGDMP fixture"))
+          _ <- reservation.publish()
+        yield ()
+      },
+      Right(())
+    )
+    assertEquals(store.read(key).map(_.text), Right("PGDMP fixture"))
+    assert(!store.exists(pending))
+    assert(store.reserve(key = key, pending = pending)(Right(())).isLeft)
+
+  test(s"$twin: a failed reservation removes its partial file and never publishes"):
+    val store = files()
+    val key = Key("failed.dump")
+    val pending = Key("failed.dump.part")
+    val refused: Either[Problems, Unit] =
+      Left(NonEmptyVector.one(StorageProblem.Missing(store.location, Key("missing"))))
+    assertEquals(
+      store.reserve(key = key, pending = pending) {
+        summon[Files.Reservation].write(Content.utf8("partial")).flatMap(_ => refused)
+      },
+      refused
+    )
+    assert(!store.exists(key))
+    assert(!store.exists(pending))
+
+  test(s"$twin: publication refuses a target created after reservation"):
+    val store = files()
+    val key = Key("raced.dump")
+    val pending = Key("raced.dump.part")
+    assert(
+      store
+        .reserve(key = key, pending = pending) {
+          val reservation = summon[Files.Reservation]
+          for
+            _ <- reservation.write(Content.utf8("new"))
+            _ <- store.write(key, Content.utf8("winner"))
+            _ <- reservation.publish()
+          yield ()
+        }
+        .isLeft
+    )
+    assertEquals(store.read(key).map(_.text), Right("winner"))
+    assert(!store.exists(pending))
+
+  test(s"$twin: SHA-256 covers more than one bounded read"):
+    val store = files()
+    val key = Key("digest")
+    assertEquals(store.write(key, Content.utf8("a" * 100000)), Right(()))
+    assertEquals(
+      store.sha256(key, Files.Count(65536L)),
+      Right(Files.Digest("6d1cf22d7cc09b085dfc25ee1a1f3ae0265804c607bc2074ad253bcc82fd81ee"))
+    )
+
   private def problemOf[A](result: Either[Problems, A]): Option[StorageProblem] =
     result.left.toOption.map(_.head).collect { case problem: StorageProblem => problem }
 

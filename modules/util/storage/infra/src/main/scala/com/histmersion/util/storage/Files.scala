@@ -13,6 +13,7 @@ import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
 import java.nio.file.attribute.{BasicFileAttributes, FileTime}
+import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
 
@@ -40,9 +41,68 @@ sealed trait Files extends Io:
   def list(prefix: Key): Either[Problems, Vector[Key]]
   def delete(key: Key): Either[Problems, Unit]
   def move(from: Key, to: Key): Either[Problems, Unit]
+  def reserve[A](key: Key, pending: Key)(work: Files.Reservation^ ?=> Either[Problems, A]): Either[Problems, A]
   def temporary[A](work: Files^ ?=> A): Either[Problems, A]
+  def chunks(key: Key, chunk: Files.Count): Either[Problems, Files.Chunks^] =
+    stat(key) match
+      case Left(problems)    => Left(problems)
+      case Right(None)       => Left(NonEmptyVector.one(StorageProblem.Missing(location, key)))
+      case Right(Some(stat)) =>
+        if Files.Count.rawOf(chunk) <= 0L then Left(NonEmptyVector.one(StorageProblem.InvalidRange(location, key)))
+        else Right(Files.Reading(this, key, stat, chunk))
+
+  def sha256(key: Key, chunk: Files.Count): Either[Problems, Files.Digest] =
+    if Files.Count.rawOf(chunk) <= 0L then Left(NonEmptyVector.one(StorageProblem.InvalidRange(location, key)))
+    else
+      stat(key).flatMap {
+        case None         => Left(NonEmptyVector.one(StorageProblem.Missing(location, key)))
+        case Some(before) =>
+          val hash = MessageDigest.getInstance("SHA-256")
+          var offset = 0L
+          var result: Either[Problems, Unit] = Right(())
+          val length = Files.Count.rawOf(before.size)
+          while offset < length && result.isRight do
+            val count = math.min(Files.Count.rawOf(chunk), length - offset)
+            result = readRange(key, Files.Offset.of(offset), Files.Count.of(count)).map { chunk =>
+              hash.update(Array.from(chunk.toBytes))
+              offset += count
+            }
+          result.flatMap { _ =>
+            stat(key).flatMap {
+              case Some(after) if after.version == before.version => Right(Files.Digest.of(hash.digest()))
+              case _ => Left(NonEmptyVector.one(StorageProblem.InvalidRange(location, key)))
+            }
+          }
+      }
 
 object Files:
+  final private class Reading(files: Files, key: Key, before: Stat, chunk: Count) extends Chunks:
+    private val offset = AtomicLong(0L)
+    def next(): Either[Problems, Option[Content]] =
+      val at = offset.get()
+      val length = Count.rawOf(before.size)
+      files.stat(key).flatMap {
+        case Some(after) if after.version == before.version =>
+          if at >= length then Right(None)
+          else
+            val count = math.min(Count.rawOf(chunk), length - at)
+            files.readRange(key, Offset.of(at), Count.of(count)).flatMap { bytes =>
+              if offset.compareAndSet(at, at + count) then Right(Some(bytes))
+              else Left(NonEmptyVector.one(StorageProblem.InvalidRange(files.location, key)))
+            }
+        case _ => Left(NonEmptyVector.one(StorageProblem.InvalidRange(files.location, key)))
+      }
+
+  type Digest = Digest.T
+  object Digest extends Newtype[String, Pure]:
+    private[storage] def of(bytes: Array[Byte]): Digest = carry(
+      bytes.iterator.map(byte => f"${byte & 0xff}%02x").mkString
+    )
+  trait Reservation extends Io:
+    def path: Root
+    def write(content: Content): Either[Problems, Unit]
+    def publish(): Either[Problems, Unit]
+
   trait Writer extends SharedCapability:
     def append(content: Content): Either[Problems, Unit]
 
@@ -57,10 +117,12 @@ object Files:
   type Modified = Modified.T
   object Modified extends Newtype[Long, Pure]:
     private[storage] def of(raw: Long): Modified = carry(raw)
+    def instant(modified: Modified): Instant = Instant.ofEpochMilli(unwrap(modified))
 
   type Offset = Offset.T
   object Offset extends Newtype[Long, Pure]:
     private[storage] def rawOf(offset: Offset): Long = unwrap(offset)
+    private[storage] def of(raw: Long): Offset = carry(raw)
 
   type Count = Count.T
   object Count extends Newtype[Long, Pure]:
@@ -298,6 +360,24 @@ object Files:
       try Right(work(using Mounted(location, directory)))
       finally erase(directory)
 
+    def reserve[A](key: Key, pending: Key)(work: Reservation^ ?=> Either[Problems, A]): Either[Problems, A] =
+      guarded(key):
+        guarded(pending):
+          if key == pending || exists(key) || exists(pending) then refused(StorageProblem.NotAFile(location, key))
+          else
+            val _ = Disk.createDirectories(at(pending).getParent)
+            val staged = Disk.createFile(at(pending))
+            val reservation = new Reservation:
+              def path: Root = Root.of(staged.toString)
+              def write(content: Content): Either[Problems, Unit] = Mounted.this.write(pending, content)
+              def publish(): Either[Problems, Unit] = guarded(key):
+                guarded(pending):
+                  val _ = Disk.createLink(at(key), staged)
+                  Right(())
+            try work(using reservation)
+            finally
+              val _ = Disk.deleteIfExists(staged)
+
   final private class Remembered(
       val location: Location,
       entries: AtomicReference[Map[Key, Entry]],
@@ -444,3 +524,25 @@ object Files:
           try Right(work(using Remembered(location, entries, counter, full)))
           finally
             val _ = entries.updateAndGet(_.filterNot((entry, _) => entry.within(full)))
+
+    def reserve[A](key: Key, pending: Key)(work: Reservation^ ?=> Either[Problems, A]): Either[Problems, A] =
+      val before = entries.get()
+      if key == pending || exists(key) || exists(pending) ||
+        !entries.compareAndSet(before, before.updated(at(pending), Entry(Content.utf8(""), counter.incrementAndGet())))
+      then refused(StorageProblem.NotAFile(location, key))
+      else
+        val reservation = new Reservation:
+          def path: Root = Remembered.this.path(pending)
+          def write(content: Content): Either[Problems, Unit] = Remembered.this.write(pending, content)
+          def publish(): Either[Problems, Unit] =
+            val current = entries.get()
+            current.get(at(pending)) match
+              case None          => refused(StorageProblem.Missing(location, pending))
+              case Some(content) =>
+                if current.keysIterator
+                    .exists(_.within(at(key))) || !entries.compareAndSet(current, current.updated(at(key), content))
+                then refused(StorageProblem.NotAFile(location, key))
+                else Right(())
+        try work(using reservation)
+        finally
+          val _ = entries.updateAndGet(_ - at(pending))

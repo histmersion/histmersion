@@ -16,19 +16,27 @@ import scala.jdk.CollectionConverters.*
 sealed trait ProcessSession extends Io:
   def tool: Tool
   def run(arguments: Vector[Argument]): Either[Problems, Ran]
+  def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran]
 
 object ProcessSession:
   final private[process] class Launching(val tool: Tool, bounds: Option[Run.Limits]) extends ProcessSession:
     private val live = AtomicReference(List.empty[Process])
 
     def run(arguments: Vector[Argument]): Either[Problems, Ran] =
+      run(arguments, Map.empty)
+
+    def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran] =
       for
         limits <- bounds.toRight(NonEmptyVector.one(ProcessProblem.Unbounded(tool)))
-        ran <- launched(arguments, limits)
+        ran <- launched(arguments, environment, limits)
       yield ran
 
-    private def launched(arguments: Vector[Argument], limits: Run.Limits): Either[Problems, Ran] =
-      started(arguments).flatMap { process =>
+    private def launched(
+        arguments: Vector[Argument],
+        environment: Map[Service.Name, Service.Value],
+        limits: Run.Limits
+    ): Either[Problems, Ran] =
+      started(arguments, environment).flatMap { process =>
         try
           process.getOutputStream.close()
           ProcessSession.bounded(tool, process, limits)
@@ -37,10 +45,17 @@ object ProcessSession:
           val _ = live.updateAndGet(_.filterNot(_ eq process))
       }
 
-    private def started(arguments: Vector[Argument]): Either[Problems, Process] =
+    private def started(
+        arguments: Vector[Argument],
+        environment: Map[Service.Name, Service.Value]
+    ): Either[Problems, Process] =
       try
         val command = (tool.text +: arguments.map(_.text)).asJava
-        val process = ProcessBuilder(command).redirectErrorStream(true).start()
+        val builder = ProcessBuilder(command).redirectErrorStream(true)
+        environment.foreach((name, value) =>
+          val _ = builder.environment().put(name.text, value.text)
+        )
+        val process = builder.start()
         val _ = live.updateAndGet(process :: _)
         Right(process)
       catch case Faults.Caught(fault) => Left(NonEmptyVector.one(ProcessProblem.NotStarted(tool, fault)))
@@ -75,3 +90,6 @@ object ProcessSession:
   final private[process] class Scripted(val tool: Tool, answer: (Tool, Vector[Argument]) -> Either[Problems, Ran])
       extends ProcessSession:
     def run(arguments: Vector[Argument]): Either[Problems, Ran] = answer(tool, arguments)
+    def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran] =
+      val _ = environment
+      answer(tool, arguments)

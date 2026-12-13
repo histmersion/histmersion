@@ -3,10 +3,22 @@ package kernel.boundary.db
 
 import kernel.{Newtype, Secret}
 
+import io.github.iltotore.iron.constraint.any.Pure
+
 import java.sql.Connection
 import java.util.Properties
 
 object JdbcSource:
+  def environment[N, V, L, P](userKey: N, passwordKey: N, login: L, password: Secret[P])(using
+      loginText: Newtype.Lift[L, String, ?],
+      passwordText: Newtype.Lift[P, String, ?],
+      value: Newtype.Lift[V, String, Pure]
+  ): Map[N, V] =
+    Map(
+      userKey -> value.carry(loginText.raw(login)),
+      passwordKey -> value.carry(passwordText.raw(password.reveal(using Secret.Use())))
+    )
+
   def pool[U, L, P, N, S](url: U, login: L, password: Secret[P], application: N, size: S)(using
       urlText: Newtype.Lift[U, String, ?],
       loginText: Newtype.Lift[L, String, ?],

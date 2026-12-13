@@ -22,6 +22,7 @@ object DatabaseSettings:
   type Url = Url.T
   object Url extends Newtype[String, Pure]:
     private[database] def written(text: String): Url = carry(text)
+    private[database] def text(url: Url): String = unwrap(url)
 
   type Login = Login.T
   object Login extends Newtype[String, Pure]:

@@ -13,6 +13,8 @@ object Schema:
   type Table = Table.T
   object Table extends Newtype[String, Pure]:
     private[database] def written(text: String): Table = carry(text)
+    def excludedRows(table: Table): PgTarget.Argument =
+      PgTarget.Argument.of(s"--exclude-table-data=public.${unwrap(table)}")
 
   type Column = Column.T
   object Column extends Newtype[String, Pure]:
