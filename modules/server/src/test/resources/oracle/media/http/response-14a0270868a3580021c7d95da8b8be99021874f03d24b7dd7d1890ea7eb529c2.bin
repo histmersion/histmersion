@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unreadable","data":{"typeName":"Iiif.Region","raw":"pct:10,10,50,50","examples":["full","10,20,300,400"],"at":[]},"text":"'pct:10,10,50,50' is not an IIIF region (e.g. full, 10,20,300,400)"}],"code":null}

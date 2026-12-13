@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unreadable","data":{"typeName":"Iiif.Size","raw":"full","examples":["max","300,",",200","300,200","!300,200"],"at":[]},"text":"'full' is not an IIIF size (e.g. max, 300,, ,200, 300,200, !300,200)"}],"code":null}

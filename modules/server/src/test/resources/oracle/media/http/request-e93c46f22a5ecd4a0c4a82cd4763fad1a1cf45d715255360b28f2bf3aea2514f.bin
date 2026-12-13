@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"patch_asset","arguments":{"citekey":"zqfig2001_tell","name":"fig-b.png","caption":"A tiny sherd","kind":"figure"}}}

@@ -1,0 +1,1 @@
+{"jsonrpc":2,"id":1,"method":"tools/call","params":{"name":"asset_links","arguments":{"citekey":"zqfig2001_tell","asset":"fig-b.png","relation":"depicts","targetType":"place","targetId":"zq_cove"}}}

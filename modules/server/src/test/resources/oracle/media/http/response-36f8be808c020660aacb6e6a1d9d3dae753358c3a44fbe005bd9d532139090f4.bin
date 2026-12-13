@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Inverted","data":{"start":-1400,"end":-1500,"at":["asset 'zqfig2001_tell/fig-c.jpg'"]},"text":"asset 'zqfig2001_tell/fig-c.jpg': the period would start (1400 BCE) after it ends (1500 BCE)"}],"code":"invalid"}

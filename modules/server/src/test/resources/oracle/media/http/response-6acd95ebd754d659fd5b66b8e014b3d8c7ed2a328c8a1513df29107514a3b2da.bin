@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"content":[{"type":"text","text":"_No asset 'zqfig2001_tell/nope.png'_"}],"structuredContent":{"problems":[{"group":"Unclassified","case":"Unclassified","data":{"text":"No asset 'zqfig2001_tell/nope.png'"},"text":"No asset 'zqfig2001_tell/nope.png'"}],"code":"not_found"},"isError":true}}

@@ -825,3 +825,13 @@ inventory, hashes and lengths. The verifier rejects unlisted files and paths out
 Three Python tests passed for tampering, unlisted data and path traversal. A read-only check of capture run 3
 confirmed four passing original scenarios and 343 supporting artifacts. Installation is a separate generated-data
 step; this tool does not classify the full oracle ledger or establish replay equivalence.
+
+## 22. Retained generated HTTP checkpoints
+
+The verified run-3 artifacts are installed under `oracle/media/http`: 209 HTTP exchanges and 343 supporting
+files totaling 14,907,761 bytes, plus their provenance manifest. Installation and a full digest/inventory check
+passed. The original five answer files remain unchanged. The retained SQL was generated before each request;
+request and response bodies, statuses, headers and original body hashes are retained. The isolated temporary
+root uses the documented replay placeholder. This is supporting HTTP evidence, not the complete S0 executable
+ledger: direct controller/provider traces, supplementary binary requests, sequence write replay and the
+restored-density evidence remain outstanding.

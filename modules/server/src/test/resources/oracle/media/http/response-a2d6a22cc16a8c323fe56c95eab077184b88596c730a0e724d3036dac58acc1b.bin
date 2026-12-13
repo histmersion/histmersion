@@ -1,0 +1,1 @@
+{"problems":[{"group":"Invalid","case":"Unreadable","data":{"typeName":"Iiif.Format","raw":"tiff","examples":["jpg","png"],"at":[]},"text":"'tiff' is not an IIIF format (e.g. jpg, png)"}],"code":null}
