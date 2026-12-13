@@ -343,7 +343,9 @@ database contracts on the scratch cluster. The repository format check passed. T
 plugin file guard's refusal of symlinks and the converter directory capability's containment checks.
 Both CLI and server native builds and self-checks passed on the same implementation.
 
-## 6. S7 local evidence (2026-12-12)
+## 6. S7 and S8 evidence
+
+### S7 local evidence (2026-12-12)
 
 The first-party AWMC, ChronOntology and Cliopatria gazetteers and GVP, NOAA and Wikidata event catalogues
 register through their own manifests. Their suites replay master's public dataset answers or explicitly crafted
@@ -389,7 +391,7 @@ attribution follow the other place writes. The existing proposed 200 `{pending, 
 in `migration.md` §6 for review. Master's oracle answer files were not re-recorded. Full aggregate and native
 image builds were not run for S7.
 
-## 6. S8 review and remaining proof
+### S8 review and remaining proof
 
 
 The 2026-12-10 integration preserves the library composition and migrates all six event
