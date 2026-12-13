@@ -10,11 +10,18 @@ object NestBackupShare:
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val imported = tree.collect {
-      case Importer(Term.Select(Term.Select(Term.Name("util"), Term.Name("data")), Term.Name("backup")), List(Importee.Name(name)))
-          if name.value == "BackupShare" => name.pos
+      case Importer(
+            Term.Select(Term.Select(Term.Name("util"), Term.Name("data")), Term.Name("backup")),
+            List(Importee.Name(name))
+          ) if name.value == "BackupShare" =>
+        name.pos
     }.toSet
-    tree.collect { case name: Name if name.value == "BackupShare" => name.pos }
-      .distinct.sortBy(_.start).reverse.foldLeft(source) { (text, position) =>
+    tree
+      .collect { case name: Name if name.value == "BackupShare" => name.pos }
+      .distinct
+      .sortBy(_.start)
+      .reverse
+      .foldLeft(source) { (text, position) =>
         val replacement = if imported(position) then "Backup" else "Backup.Share"
         text.substring(0, position.start) + replacement + text.substring(position.end)
       }
@@ -34,4 +41,5 @@ object NestBackupShare:
         val after = rewritten(before)
         if before != after then
           val _ = Files.writeString(path, after, UTF_8)
+          println(s"nested backup share references in $file")
       }
