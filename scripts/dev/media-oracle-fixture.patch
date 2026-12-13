@@ -1,0 +1,30 @@
+diff --git a/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala b/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala
+index 3937a25909..a1702fdcd5 100644
+--- a/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala
++++ b/modules/server/src/test/scala/com/histmersion/server/MediaOracleSuite.scala
+@@ -352,7 +352,24 @@ class MediaOracleSuite extends DbSuite:
+           system = FixedClock.system
+         )
+         .start()
+-      try body(s"http://127.0.0.1:${b.port}")
++      try
++        val backend = s"http://127.0.0.1:${b.port}"
++        sys.env.get("HISTMERSION_MEDIA_CAPTURE") match
++          case None => body(backend)
++          case Some(script) =>
++            val process = new ProcessBuilder(
++              "python3", script, "--serve", backend,
++              scratch.urlOf(s"histmersion_s9o_${name}_test").value, name
++            ).redirectError(ProcessBuilder.Redirect.INHERIT).start()
++            val reader = process.inputReader(UTF_8)
++            try
++              val address = Option(reader.readLine()).getOrElse(fail("the media capture proxy did not start"))
++              assert(address.startsWith("http://127.0.0.1:"))
++              body(address)
++            finally
++              reader.close()
++              process.destroy()
++              val _ = process.waitFor()
+       finally b.stop()
+     }
+ 

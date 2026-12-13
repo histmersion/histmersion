@@ -800,3 +800,18 @@ remaining bytes of a received buffer into an immutable value and copies again wh
 buffer. Laws cover defensive copying, empty buffers, strict input rejection and patch round trips on JVM
 and Scala.js. The complete validation in §17 includes these laws and architecture checks. These records
 are not yet registered endpoints; surface and oracle acceptance remain outstanding.
+
+## 20. Reproducible master HTTP checkpoint capture
+
+`scripts/dev/media-oracle-capture.py --run DIRECTORY` applies the committed test-only fixture patch to the
+pinned detached master checkout and runs the original suite with comparisons enabled. It refuses unrelated
+checkout changes and existing capture output, isolates configuration and temporary paths, and permits only
+loopback port-55473 test databases. Each HTTP exchange retains a pre-request generated SQL checkpoint,
+request and response body hashes, status and headers. Secret headers are hidden; isolated temporary paths
+use a replay placeholder. Artifact verification rejects changed bytes and unbound local paths.
+
+The runner validation exited 0: all four original scenarios passed, all five answer files matched the pinned
+master, and all 209 HTTP exchanges and artifact digests verified. Supporting output is in
+`target/m7-media-capture-run3`; it is not committed as a completed replay corpus. Direct controller calls,
+provider fixture traces, the complete executable ledger, supplementary correct binary URLs and replay against
+next are still required by S0/S2. This evidence does not establish restored-copy density or cross-reading.
