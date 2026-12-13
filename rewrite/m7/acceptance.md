@@ -883,3 +883,18 @@ have not yet been replayed against next, and restored-copy cross-reading and den
 The source metadata list service/controller is implemented, but its shared operation is held for that policy.
 S3 has not begun. Current nightly backups were subsequently located through the deployment notes; their
 archive and capacity checks precede any isolated port-55473 restoration.
+
+## 26. Identified restored-copy source and resource guard
+
+The newest available archive is `histmersion-20261213T025359Z.dump`, 8,516,865,210 bytes, SHA-256
+`e7bb95afe1becbc71a9eebfe0396e7c3cdadf1ef9afe92b0503e362832ea7aaa`. Its custom-format TOC records
+PostgreSQL 18.6 and 1,098 entries; database creation specifies UTF-8 with libc C collation. The seven retained
+migration-history rows end at version 109. A read-only streamed data extraction counted 19,880,311,091 SQL
+bytes without retaining private rows. The initial local disk check showed 42 GiB available.
+
+`scripts/dev/media-restored-copy.py` fixes all connections to loopback port 55473, permits only `_test` names,
+refuses an existing database, restores in one transaction and checks disk headroom throughout. It terminates
+only its own restore process and removes only a database it created if restoration fails. Diagnostics are
+retained as a byte count and hash rather than private row text. Three tests passed for unsafe names,
+exhausted/disabled headroom and preserving a pre-existing database. Copies are restored and measured one at
+a time; this source inspection is not evidence that a restored copy or the density comparisons have passed.
