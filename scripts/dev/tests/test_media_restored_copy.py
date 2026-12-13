@@ -24,6 +24,13 @@ class MediaRestoredCopy(unittest.TestCase):
                     self.tool["available"](self.root, reserve)
             self.assertEqual(self.tool["available"](self.root, 99), 100)
 
+    def test_cloning_refuses_production_sources_and_identical_names(self):
+        with patch("subprocess.check_output") as query:
+            for source, target in (("histmersion", "copy_test"), ("source_test", "histmersion"), ("same_test", "same_test")):
+                with self.assertRaises(ValueError):
+                    self.tool["cloned"](self.root, source, target, 10)
+            query.assert_not_called()
+
     def test_existing_database_is_never_created_over_or_dropped(self):
         (self.root / "target").mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=self.root / "target") as temporary:

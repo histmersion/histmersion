@@ -898,3 +898,20 @@ only its own restore process and removes only a database it created if restorati
 retained as a byte count and hash rather than private row text. Three tests passed for unsafe names,
 exhausted/disabled headroom and preserving a pre-existing database. Copies are restored and measured one at
 a time; this source inspection is not evidence that a restored copy or the density comparisons have passed.
+
+## 27. First restored copy and independent native-copy support
+
+The guarded restoration of that archive to `histmersion_m7_s3_master_test` succeeded in 807.073 seconds with
+no diagnostic output. Logical database size was 18,942,138,047 bytes; measured free space afterward was
+25,412,452,352 bytes. It contains 26,217 assets: 22,891 source figures and 3,326 provider pictures, with
+6,049,428,592 original-byte and 172,391,484 thumbnail-byte totals. Counts are 4,827 media links, zero semantic
+asset links and 60,800 checks. Asset period bounds at year zero and empty asset geometries both counted zero.
+Only aggregate metadata was retained; private rows were not exported.
+
+A second full physical restore would not retain the 10 GiB reserve. PostgreSQL 18 offers
+[`file_copy_method=clone` with `CREATE DATABASE ... STRATEGY=FILE_COPY`](https://www.postgresql.org/docs/18/runtime-config-resource.html#GUC-FILE-COPY-METHOD).
+The helper now exposes this as an explicit test-to-test copy, using a connection-local option. Four guard
+tests passed. A live tiny-database probe succeeded: changing the clone's value from 1 to 2 left its source
+at 1; both probe databases were then removed. The full second baseline will use that native independent
+copy of the restored state, rather than a second archive replay, and will record size and space measurements.
+This establishes neither read/write equivalence nor latency acceptance yet.
