@@ -65,6 +65,9 @@ final class Shell(
           FileProjection(
             files,
             new FileProjection.Exchange:
+              private val started = transport.now
+              def expired: Boolean = transport.expired(started)
+              def attempts: Int = transport.attempts
               def send(invocation: Invocation): Either[FileProjection.Failure, Transport.Answer] =
                 sent(invocation).left
                   .map(unreachable =>
@@ -88,6 +91,26 @@ final class Shell(
                       )
                   }
               def show(invocation: Invocation): Exit = shown(invocation)
+              def pause(failures: Int): Unit = transport.pause(failures)
+              def render(invocation: Invocation, answer: Transport.Answer): Exit = rendered(invocation, answer)
+              def download(invocation: Invocation, path: String): Either[FileProjection.Failure, Unit] =
+                var rejection = Option.empty[Transport.Rejected]
+                files
+                  .binary(path)(sink =>
+                    transport
+                      .download(Transport.Request(invocation.command.method, invocation.url(server), None, key), sink)
+                      .left
+                      .map { refused =>
+                        rejection = Some(refused)
+                        refused.reason
+                      }
+                  )
+                  .left
+                  .map(sentence =>
+                    rejection.fold(FileProjection.Failure(sentence, Exit.Usage))(refused =>
+                      FileProjection.Failure(refused.reason, refused.exit)
+                    )
+                  )
           ).run(invocation, listing) match
             case Right(exit)   => exit
             case Left(problem) =>
@@ -131,6 +154,12 @@ final class Shell(
       transport.send(
         Transport.Request(method = Command.Method.Get, url = server.addPath(path), body = None, key = key)
       )
+    private def rendered(invocation: Invocation, answer: Transport.Answer): Exit =
+      val rendered =
+        if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then None
+        else rendering.markdown(invocation, answer.status, answer.body)
+      console.line(rendered.fold(answer.body)(_.spelled))
+      Exit.Done
 
     private def failed(answer: Transport.Answer, output: Invocation.Output = Invocation.Output.Plain): Exit =
       Shell.decoded[Error](answer.body) match
@@ -222,7 +251,9 @@ object Shell:
         .map(name => s"[--${name.spelled}]") ++
         projection.fields.map(field => s"[--${field.option.spelled} <value>]") ++
         projection.baseline.map(name => s"[--${name.spelled} <json>]").toVector ++
-        Option.when(projection.baseline.isEmpty)("[--json]").toVector
+        Option.when(projection.baseline.isEmpty)("[--json]").toVector ++
+        projection.transfer.map(transfer => s"[--${transfer.output.spelled} <file>]").toVector ++
+        projection.transfer.flatMap(_.directory).map(name => s"[--${name.spelled} <directory>]").toVector
     }
     val body = if command.projection.exists(_.files.isDefined) then Vector.empty
     else

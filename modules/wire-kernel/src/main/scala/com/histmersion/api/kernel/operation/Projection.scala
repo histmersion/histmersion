@@ -15,11 +15,32 @@ final case class Projection(
     groups: Vector[Projection.Group] = Vector.empty,
     baseline: Option[Command.Parameter.Name] = None,
     alternatives: Vector[Vector[Command.Parameter.Name]] = Vector.empty,
-    files: Option[Projection.Files] = None
+    files: Option[Projection.Files] = None,
+    transfer: Option[Projection.Transfer] = None
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object Projection:
+  final case class Transfer(
+      output: Command.Parameter.Name,
+      download: Vector[Command.Word],
+      file: Vector[Command.Parameter.Name],
+      follow: Option[Follow],
+      directory: Option[Command.Parameter.Name] = None
+  ) derives CanEqual,
+        KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  final case class Follow(
+      command: Vector[Command.Word],
+      state: Vector[Command.Parameter.Name],
+      running: Command.Segment.Text,
+      done: Command.Segment.Text,
+      problems: Vector[Command.Parameter.Name]
+  ) derives CanEqual,
+        KindlingsJsonValueCodec,
+        KindlingsSchema
+
   @encodedName("CliProjectionField")
   final case class Field(option: Command.Parameter.Name, path: Vector[Command.Parameter.Name], encoding: Encoding)
       derives KindlingsJsonValueCodec,

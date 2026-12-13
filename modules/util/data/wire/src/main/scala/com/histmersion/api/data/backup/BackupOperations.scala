@@ -11,6 +11,7 @@ import api.kernel.operation.{
   Operation,
   Output,
   Permission,
+  Projection,
   Rationale,
   Rendered,
   Requires,
@@ -45,6 +46,44 @@ object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOper
     case Status   => Vector(Command.Word("backup"), Command.Word("status"))
     case List     => Vector(Command.Word("backups"))
     case Download => Vector(Command.Word("backups"), Command.Word("download"))
+
+  override def projection[I, O](declared: BackupOperations[I, O]): Option[Projection] = declared match
+    case Create =>
+      Some(
+        Projection(transfer =
+          Some(
+            Projection.Transfer(
+              Command.Parameter.Name("output"),
+              words(Download),
+              Vector(Command.Parameter.Name("file")),
+              Some(
+                Projection.Follow(
+                  words(Status),
+                  Vector(Command.Parameter.Name("state")),
+                  Command.Segment.Text("running"),
+                  Command.Segment.Text("done"),
+                  Vector(Command.Parameter.Name("problems"))
+                )
+              ),
+              directory = Some(Command.Parameter.Name("download"))
+            )
+          )
+        )
+      )
+    case Download =>
+      Some(
+        Projection(transfer =
+          Some(
+            Projection.Transfer(
+              Command.Parameter.Name("output"),
+              Vector.empty,
+              Vector.empty,
+              None
+            )
+          )
+        )
+      )
+    case Status | List => None
 
   def markdown[I, O](declared: BackupOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Create   => Backup.progress(answer)

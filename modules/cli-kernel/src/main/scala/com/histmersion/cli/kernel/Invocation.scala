@@ -18,7 +18,12 @@ final case class Invocation(
   def asked: Asked = Asked(captures = captures, parameters = query, body = body)
 
   def url(server: Uri): Uri =
-    server.addPath(Invocation.filled(command.path.toList, captures.toList, Vector.empty)).addParams(query*)
+    val sent = query.filterNot(pair =>
+      command.projection
+        .flatMap(_.transfer)
+        .exists(transfer => transfer.output.spelled == pair._1 || transfer.directory.exists(_.spelled == pair._1))
+    )
+    server.addPath(Invocation.filled(command.path.toList, captures.toList, Vector.empty)).addParams(sent*)
 
 object Invocation:
   enum Output derives CanEqual:
@@ -63,7 +68,9 @@ object Invocation:
         command.path.filter(_.role == Command.Segment.Role.Capture).map(_.text.spelled)
       )
     val optionNames = command.parameters.map(_.name.spelled).toSet ++ switches ++
-      command.projection.toVector.flatMap(_.fields).map(_.option.spelled) ++ baseline + "body"
+      command.projection.toVector.flatMap(_.fields).map(_.option.spelled) ++ baseline ++
+      command.projection.flatMap(_.transfer).map(_.output.spelled) ++
+      command.projection.flatMap(_.transfer).flatMap(_.directory).map(_.spelled) + "body"
     val missingCaptures = captureNames.drop(read.positional.size).map(Problem.MissingArgument(_))
     val extra = read.positional.drop(captureNames.size).map(Problem.ExtraArgument(_))
     val unknown = read.options.map(_._1).filterNot(optionNames.contains).distinct.map(Problem.UnknownOption(_))

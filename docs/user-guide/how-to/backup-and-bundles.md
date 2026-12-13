@@ -40,13 +40,19 @@ archives stay.
 ```bash
 histmersion backup                      # dump on the server; prints file, size, sha256, duration
 histmersion backup --download .         # …and stream a copy into the current directory
+histmersion backup status               # inspect the most recent backup
 histmersion backups                     # what is on the server, newest first
+histmersion backups download histmersion-20260825T145112Z.dump --output saved.dump
 ```
 
 Names are `histmersion-<UTC timestamp>.dump` (e.g. `histmersion-20260825T145112Z.dump`), so they sort
 chronologically. The dump is written to a `.part` file and moved into place only on success, so a
 listing never shows a half-written archive. `backup` is also an **MCP tool** — an agent can save the
 state before a bulk reseed. There is deliberately no `restore` MCP tool: it destroys data.
+
+The CLI follows a running backup until it completes or `cli.follow-timeout-seconds` expires. A timeout
+leaves the server working and exits with outcome unknown; `backup status` shows how it ends. Local
+downloads preserve existing files and publish their `.part` file only after the stream completes.
 
 ### Restoring
 
@@ -86,7 +92,8 @@ Delete `Histmersion.old` once the restored corpus looks right.
 
 | method | path | body | returns |
 |---|---|---|---|
-| `POST` | `/api/backup` | — | `BackupResult{file, bytes, sha256, durationMs}` |
+| `POST` | `/api/backup` | — | backup status: running, done or failed, with file and completion details |
+| `GET` | `/api/backup/status` | — | most recent backup status |
 | `GET` | `/api/backups` | — | `[BackupInfo{file, bytes, createdAt}]`, newest first |
 | `GET` | `/api/backups/{file}` | — | the archive itself, streamed |
 | `POST` | `/api/maintenance/vacuum` | `VacuumRequest{analyze, tables[]}` | `JobInfo` of a `vacuum` job (follow it with `GET /api/jobs/{id}`); `tables` empty = `maintenance.vacuum-tables` |

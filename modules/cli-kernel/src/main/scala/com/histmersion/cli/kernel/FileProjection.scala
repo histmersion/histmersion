@@ -11,7 +11,12 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
 import java.util.Locale
 
-final class FileProjection(files: FileAccess, exchange: FileProjection.Exchange)(using console: Console):
+final class FileProjection(
+    files: FileAccess,
+    exchange: FileProjection.Exchange
+)(using
+    console: Console
+):
   private def local[A](result: Either[String, A]): Either[FileProjection.Failure, A] =
     result.left.map(sentence => FileProjection.Failure(sentence, Exit.Usage))
 
@@ -19,6 +24,11 @@ final class FileProjection(files: FileAccess, exchange: FileProjection.Exchange)
     Fields.decoded(text).left.map(sentence => FileProjection.Failure(sentence, Exit.Fault))
 
   def run(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
+    invocation.command.projection.flatMap(_.transfer) match
+      case Some(transfer) => TransferProjection(exchange).run(invocation, listing, transfer)
+      case None           => notes(invocation, listing)
+
+  private def notes(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
     invocation.command.projection.flatMap(_.files) match
       case None => local(Fields.projected(invocation, files)).map(exchange.show)
       case Some(Projection.Files.Import(target, note, mode, follow, identity)) =>
@@ -203,6 +213,6 @@ final class FileProjection(files: FileAccess, exchange: FileProjection.Exchange)
 object FileProjection:
   final case class Failure(sentence: String, exit: Exit)
 
-  trait Exchange:
+  trait Exchange extends TransferProjection.Exchange:
     def send(invocation: Invocation): Either[Failure, Transport.Answer]
     def show(invocation: Invocation): Exit

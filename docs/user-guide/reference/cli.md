@@ -146,8 +146,10 @@ The table below describes the `master` CLI. It is **generated** from that CLI's
 | `histmersion rename [--json] <old> <new>` | Give a source a new citekey — findings, links in articles/notes and every table follow. The old citekey stays an alias: every read and every write that names it (put, patch, delete, rename, a reference) goes to the record under its new citekey, and the answer names the new citekey. |
 | `histmersion delete [--apply] [--json] <citekey>` | Delete a source with its findings, edges, figures and stored original — a dry run unless --apply; refused while an article cites it; Calibre is never touched |
 | `histmersion export [--sources-dir <string>] [--articles-dir <string>] [--meta-dir <string>] [--no-meta] [--json] <dir> [<citekey>...]` | Write sources to &lt;dir&gt;/sources/, articles to &lt;dir&gt;/&lt;kind&gt;/, bookkeeping to &lt;dir&gt;/meta/ — the seed layout |
-| `histmersion backup [--download <string>] [--json]` | Take a pg_dump backup of the server's database (optionally copy it here) |
+| `histmersion backup [--download <directory> \| --output <file>] [--json]` | Take a pg_dump backup, follow it to completion, and optionally copy it here |
+| `histmersion backup status [--json]` | Inspect the server's most recent backup |
 | `histmersion backups [--json]` | List the backups on the server, newest first |
+| `histmersion backups download <file> --output <local-file>` | Stream a listed server archive into a new local file |
 | `histmersion restore [--force] [--yes] [--json] <file>` | Restore a server-side backup (pg_restore --clean); refuses a non-empty database without --force |
 | `histmersion maintenance vacuum [--analyze] [--table <string>]... [--no-wait] [--json]` | VACUUM the tables a re-seed rewrites (or --table …) as a server job, outside any transaction; --analyze also refreshes planner statistics |
 | `histmersion bundle export [--since <string>] [--json] <file.hmx>` | Write the whole database (or, with --since, what changed after a moment, deletions included) to a portable .hmx bundle |

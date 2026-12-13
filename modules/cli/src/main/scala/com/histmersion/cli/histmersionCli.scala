@@ -5,15 +5,17 @@ import kernel.boundary.config.NewtypeConfig.given
 package cli {
 
   import cli.kernel.{Exit, Shell, Transport}
+  import config.settings.CliConfig
   import util.console.Console
   import util.plugins.guard.PluginLog
+  import util.runtime.Scope
   import util.storage.Root
 
   import hearth.kindlings.optics.syntax.*
   import hearth.kindlings.sconfigderivation.ConfigReader
   import org.ekrich.config.ConfigValueFactory
 
-  import java.time.Clock
+  import java.time.{Clock, Duration}
 
   import scala.jdk.CollectionConverters.*
 
@@ -41,7 +43,17 @@ package cli {
             console.problem(sentence)
             Exit.Usage
           case Right(rest) =>
-            Transport.live(transport =>
+            Transport.live(
+              ready.layers.resolved.getInt("histmersion.http.stream-chunk-bytes"),
+              Transport.Following(
+                timeout = Duration.ofSeconds(ready.layers.resolved.getLong("histmersion.cli.follow-timeout-seconds")),
+                poll = CliConfig.backupPoll,
+                maximumBackoff = CliConfig.maximumBackoff,
+                attempts = CliConfig.retryAttempts
+              ),
+              Clock.systemUTC(),
+              period => Scope.sleep(period)
+            )(transport =>
               val chosen = options.modify(_.rest).setTo(rest)
               if chosen.selfCheck == Shell.Asked.Yes then Shell.selfCheck
               else if CollectionCommands.local(rest) then

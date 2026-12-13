@@ -70,6 +70,10 @@ final class CliConfigSuite extends FunSuite:
       Right(Cli(serverUrl = Cli.ServerUrl("http://localhost:8000"), tokenFile = Cli.TokenFile("")))
     )
 
+  test("a nonpositive follow deadline is refused while the existing reference remains valid"):
+    assert(read(Some("histmersion.cli.follow-timeout-seconds = 0"), Map.empty).isLeft)
+    assert(read(Some("histmersion.cli.follow-timeout-seconds = -1"), Map.empty).isLeft)
+
   test("the user's file names the server and the token file"):
     val written = """histmersion.cli { server-url = "http://10.0.0.2:8000", token-file = "/keys/histmersion" }"""
     assertEquals(

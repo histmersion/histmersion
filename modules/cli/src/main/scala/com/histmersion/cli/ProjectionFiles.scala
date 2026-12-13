@@ -6,6 +6,8 @@ import kernel.boundary.cli.NewtypeCli.{number, spelled}
 package cli {
 
   import cli.kernel.FileAccess
+  import domain.kernel.problem.{Outcome, Problem}
+  import util.nonempty.NonEmptyVector
   import util.storage.{Content, Files, Key, Location, Root}
 
   import io.github.iltotore.iron.constraint.any.Pure
@@ -13,6 +15,29 @@ package cli {
   import java.util.Locale
 
   final class ProjectionFiles extends FileAccess:
+    override def binary(path: String)(download: FileAccess.Binary^ => Either[String, Unit]): Either[String, Unit] =
+      val cut = path.lastIndexOf('/')
+      val parent = if cut < 0 then "." else if cut == 0 then "/" else path.take(cut)
+      val name = path.drop(cut + 1)
+      for
+        files <- mounted(parent, create = false)
+        key <- parsed(name)
+        pending <- parsed(name + ".part")
+        _ <- files
+          .reserve(key, pending) {
+            val reservation = summon[Files.Reservation]
+            for
+              _ <- download(
+                new FileAccess.Binary:
+                  def write(bytes: Vector[Byte]): Either[String, Unit] =
+                    files.append(pending, Content.ofVector(bytes)).left.map(_ => s"cannot write: $path")
+              ).left.map(_ => NonEmptyVector.one(ProjectionFiles.DownloadFailed))
+              _ <- reservation.publish()
+            yield ()
+          }
+          .left
+          .map(_ => s"cannot complete download: $path")
+      yield ()
     def prepare(directory: String): Either[String, Unit] = mounted(directory, create = true).map(_ => ())
 
     def read(path: String): Either[String, FileAccess.Note] =
@@ -76,6 +101,9 @@ package cli {
       Key.lift.parsed(ProjectionFiles.Raw.of(text)).left.map(_ => s"invalid file path: $text")
 
   object ProjectionFiles:
+    private case object DownloadFailed extends Problem:
+      def outcome: Outcome = Outcome.Fault
+
     private type Raw = Raw.T
     private object Raw extends Newtype[String, Pure]:
       def of(text: String): Raw = carry(text)

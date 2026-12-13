@@ -7,6 +7,8 @@ import util.settings.Cli
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import org.ekrich.config.Config
 
+import java.time.Duration
+
 final case class CliConfig(
     serverUrl: Cli.ServerUrl,
     tokenFile: Cli.TokenFile,
@@ -26,6 +28,10 @@ final case class CliConfig(
     )
 
 object CliConfig:
+  def backupPoll: Duration = Duration.ofSeconds(5L)
+  def maximumBackoff: Duration = Duration.ofSeconds(30L)
+  def retryAttempts: Int = 5
+
   final case class Block(cli: CliConfig) derives ConfigReader
 
   final case class Root(histmersion: Block) derives ConfigReader

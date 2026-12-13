@@ -2,12 +2,18 @@ package com.histmersion
 package cli.kernel
 
 trait FileAccess:
+  def binary(path: String)(produce: FileAccess.Binary^ => Either[String, Unit]): Either[String, Unit] =
+    val _ = produce
+    Left(s"binary file access unavailable: $path")
   def prepare(directory: String): Either[String, Unit]
   def read(path: String): Either[String, FileAccess.Note]
   def notes(directory: String, skip: Set[String]): Either[String, Vector[String]]
   def write(directory: String, relative: String, text: String): Either[String, Unit]
 
 object FileAccess:
+  trait Binary:
+    def write(bytes: Vector[Byte]): Either[String, Unit]
+
   final case class Note(text: String, modified: Long, name: String, parent: String)
 
   def unavailable: FileAccess = new FileAccess:
