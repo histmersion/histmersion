@@ -17,8 +17,8 @@ the named proof on the landed head; local evidence retains revision/limitations.
 |---|---|---|
 | **S0** fixtures and replay ledger | compact scenario replay inputs implemented; local validation below; CI not run | 22 immutable answers, 1,894 ledger sections, nine original master tests, 763 paired requests/responses, six small base inputs and 24 final-state digests; §7.1 supersedes checkpoint storage in §7 |
 | **S1** contribution protocol | implemented for the clarified mandatory-binding/dispatch scope; local checks §10; CI not run | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership; concrete owner behaviours remain in S5, S10 and S11 |
-| **S2** backups | not started | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; backup section and matching archived contents |
-| **S3** restore/maintenance | M1 database/gate prerequisites only | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
+| **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
+| **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | not started | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
 | **S5a** library contribution | M4 handoff; inspect landed services before use | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
 | **S5b** catalogue contribution | copied data/exchange answers present | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
@@ -889,3 +889,95 @@ does not execute. The earlier primitive-only commit's server coverage remains §
 gate for this uncommitted draft. Separate storage-model checks passed two suites / five cases.
 `bash scripts/enforcement/format-check.sh` passed its negative canary and all tracked sources, and the strict docs
 build passed with no issues. The complete commands and intermediate diagnostics remain local under `target/`.
+
+## 14. Owner warning decision, completed S2 and S3 mechanisms (2026-12-14)
+
+The owner's 2026-12-13 decision supersedes §13's upstream-release prerequisite. The missing synthetic symbol
+position diagnostic is harmless and is suppressed locally. Enforcement branch `enf-wconf-position`, based on
+`next-base`, contains one signed commit, `aa25547e1`, changing only `project/enforcement/Flags.scala`.
+Its complete-message filter matches numbered tuple accessors, including the compiler-bug suffix when present.
+Restricting it to `_1` exposed the same diagnostic for `_2`; the numeric suffix therefore covers that synthetic
+accessor family. The message's colon uses the regex escape `\x3a`, avoiding `-Wconf`'s rule separator. All other
+warnings remain fatal. No dependency, compiler plugin, architecture entry, canary or owner file changed.
+
+There is no separately pinned flag snapshot: M-FLAGS checks the generated common definition at build load.
+Accordingly no new test/canary was added for this flag. The isolated enforcement branch passed root
+`Test/compile`, all five architecture suites, all four enforcement-canary suites (**153 cases**), all eight
+build canaries and `scripts/enforcement/format-check.sh`. Its worktree is retained at
+`.claude/worktrees/enf-wconf-position`; nothing was pushed. The identical flag change is `858a68d687` on `m8-s2`.
+
+The three staged groups are committed as `16712565f5` (`Add scoped backup job execution`), `db714b6862`
+(`Resolve backup archives from live settings`) and `c801e035b7` (`Declare backup operations and streamed downloads`).
+Their file boundaries are the table in §13. All task commits contain signatures. Local cryptographic verification
+could not access GPG's trust database (`Operation not permitted`); this did not prevent signing or the build gates.
+
+### S2 production behavior
+
+Production Composition now registers create/status/list/download, their permission requirements, CLI descriptors,
+OpenAPI and MCP projections, and starts BackupJobs in its owning scope. Binary downloads retain their explicit MCP
+exclusion. The settings graph reloads all six backup values and HTTP chunk bounds. Bundled defaults relocate the
+default backup directory into the runtime data directory and use the bundled PostgreSQL tools when no tool
+directory was specified; explicit directories remain effective. New work reads the current settings, while prepared
+work and opened downloads retain their archive view. Completed backups retain every pruning problem at the wire
+boundary and render those problems as warnings. BackupInfo/BackupStatus/BackupState have stable OpenAPI names.
+
+The CLI follows the descriptor's status operation without resubmitting backup creation. The existing positive
+`cli.follow-timeout-seconds` bounds following; polling uses five seconds, exponential backoff capped at thirty
+seconds and at most five consecutive failed polls. A deadline exits unknown and names the status command.
+`backup --download <directory>` preserves master's workflow; `--output <file>` and
+`backups download <file> --output <local-file>` support explicit destinations. Downloads use bounded binary chunks,
+preserve refusal outcomes, refuse an existing destination, and publish a reserved file only after complete delivery.
+
+BackupOracleSuite runs three real custom-format dumps and pruning through the production settings/worker/controller
+composition and reproduces the unchanged complete `# backups` section of `data/backup.txt`. Its additional checks
+retain the actual PGDMP header, SHA-256, archive ordering and downloaded-byte digest. BackupWiringSuite exercises
+reload, every pruning problem's mapping, registered surfaces and real port-0 HTTP binary delivery and headers.
+The CLI cases cover binary bytes, following, transient retry, deadlines, replaced/failed jobs, the directory option,
+partial cleanup and existing-file preservation. The immutable master answer and frozen master REST/MCP excerpts
+were not re-recorded. The ordinary contract expectations now include backup tools, reader permissions and routes;
+the frozen excerpt predates these data operations.
+
+### S3 mechanism proof and acceptance boundary
+
+StoredRestore preflights a confined custom archive, checks `pg_restore --list`, records its digest, rechecks that
+digest before destructive execution, and refuses reuse of a prepared restore. Mounted and memory files share the
+preflight/change/reuse/tool-failure contract. Database.Maintenance vacuums one registered, existing public table at a
+time in autocommit, quotes the whole identifier and takes the write gate. Real tests prove successful ANALYZE/plain
+vacuum, unregistered/absent refusals, refusal while quiescing and admission after reopening.
+
+The real restore proof uses separate `util_database_m8_restore_source_test` and
+`util_database_m8_restore_copy_test` databases. The migrated source contains a synthetic source with Unicode text
+and author arrays, a binary/JSON/null/identity probe, the adopted schema's seeded rows and a structured-log event.
+TestDatabase.contents compares every application table and sequence, excluding extension-owned tables and the
+three declared structured-log tables. The restored copy is equal both before and after migration validation at
+schema 116; each excluded log table is independently empty. No later captured state or final-state digest was
+injected. This is a lossless synthetic-copy proof, not a live-density or complete M8 scenario replay.
+
+S3's production restore orchestration and its lifecycle/surface acceptance remain the scope already specified by
+[plan.md](plan.md): this mechanism proof does not establish worker fencing, pool/lock/reconciliation behavior or
+the restore/vacuum/reindex workflows. No S3 completion, new behavior exception or milestone acceptance is claimed.
+
+### Verification and commit boundaries
+
+The final source tree passed root `Test/compile` and `testOnly *` for util-runtime-model/infra, operations, every
+util-data part (wire on JVM and JS), util-database-model/infra/config, util-process-model/launcher/infra, cli,
+architecture and server. Extra checks covered cli-kernel, wire-kernel on JVM/JS, util-storage-model and
+util-settings-config. The run includes a targeted backup/MCP/OpenAPI pass followed by the complete gates:
+**199 suite executions / 1,266 cases**, counting JVM/JS and the targeted rerun, zero failed/ignored/cached suites.
+The complete server pass is **84 suites / 745 cases**. Formatting, written package/import auditing and the strict
+documentation build passed. Earlier compile/fixture/contract failures were corrected; no test was skipped.
+
+All sbt gates used the server with the test URL fixed to `127.0.0.1:55473/histmersion_test`, PostgreSQL client tools
+on PATH and the existing converter test fixture enabled. All database fixtures were local `*_test` databases on
+55473; all new archive/download files used temporary directories. The live database, other database ports, the
+owner's backup folder and installed application were not test targets. CI and full S3 acceptance were not run.
+
+| commit | subject | files in the coherent step |
+|---|---|---|
+| `15715c2656` | `Compose backup operations with reloadable production settings` | data config BackupsConfig/BackupsConfigSuite; server BackupWiring, Composition, ServerAnswers, histmersionServer, TestComposition, BackupOracleSuite, BackupWiringSuite, McpSuite, McpContractSuite and OpenApiContractSuite; BackupControllers; wire Backup/BackupSuite; Root/RootSuite import formatting |
+| `fbcad7dad` | `Follow backup jobs and stream CLI downloads` | wire-kernel Projection; BackupOperations; cli-kernel FileAccess, FileProjection, Invocation, Shell, Transport, TransferProjection and TransportSuite; CLI CatalogueRendering, ProjectionFiles, histmersionCli and BackupCommandSuite; CliConfig/CliConfigSuite; backup how-to and CLI reference |
+| `8153dadde` | `Prepare confined restores and prove lossless database copies` | data model Restore; infra StoredRestore/StoredRestoreSuite; database test helper TestDatabase.contents |
+| `cfc07c157` | `Run registered vacuum tables outside transactions` | Database.Maintenance, DatabaseProblem, Schema.Table.vacuum; VacuumStatementSuite and DatabaseMaintenanceSuite |
+
+No additional owner decision or enforcement change is requested by these completed steps. The existing M8 plan
+and acceptance requirements remain in force.
