@@ -8,9 +8,9 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
 
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 abstract class EventLinkServiceContract extends FunSuite:
   protected def withSeeded[A](use: EventLinkService => A): A

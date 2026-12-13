@@ -1,7 +1,10 @@
-package com.histmersion.domain.library
+package com.histmersion
+package domain.library
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.string.Match
+
 import java.util.regex.Pattern
 
 type Citekey = Citekey.T

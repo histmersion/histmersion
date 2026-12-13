@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.evidence.stored.AttestationRow
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.stored.AttestationRow
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}

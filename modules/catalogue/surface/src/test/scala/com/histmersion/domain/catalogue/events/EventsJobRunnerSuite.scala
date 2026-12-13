@@ -3,8 +3,8 @@ package domain.catalogue.events
 
 import api.jobs.JobDetail
 import api.kernel.problem.Problem as WireProblem
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.evidence.{EventLinkService, EventMatcher}
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id

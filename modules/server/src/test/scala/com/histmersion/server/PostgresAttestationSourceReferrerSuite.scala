@@ -17,16 +17,15 @@ import domain.library.sources.{
   SourceService
 }
 import kernel.boundary.db.NewtypeDb.given
+import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
-import util.database.{Database, Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 
 import com.augustnagro.magnum.sql
+import munit.FunSuite
 
 import java.util.Random
-
-import munit.FunSuite
 
 final class PostgresAttestationSourceReferrerSuite extends FunSuite:
   private def application: Instance.Holder = Instance.Holder("attestation_source_referrer_suite")

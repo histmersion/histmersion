@@ -1,15 +1,15 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperations}
 import api.catalogue.events.Event as WireEvent
+import api.catalogue.evidence.{Attestation as WireAttestation, EvidenceOperations}
 import domain.catalogue.events.{Event, EventsControllers, EventService}
 import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import util.nonempty.NonEmptyVector
 import util.identity.Ids
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import munit.FunSuite

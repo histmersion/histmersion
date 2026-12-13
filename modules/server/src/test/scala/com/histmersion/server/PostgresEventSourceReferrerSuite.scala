@@ -2,16 +2,15 @@ package com.histmersion
 package server
 
 import domain.catalogue.events.PostgresEventSourceReferences
-import domain.library.sources.{Deletion, EventSourceReferrer, PostgresSourceRepository, Rename, Source}
 import domain.kernel.creator.Creator
 import domain.library.Citekey
+import domain.library.sources.{Deletion, EventSourceReferrer, PostgresSourceRepository, Rename, Source}
 import kernel.boundary.db.NewtypeDb.given
+import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
-import util.database.{Database, Instance, TestDatabase}
 
 import com.augustnagro.magnum.sql
-
 import munit.FunSuite
 
 final class PostgresEventSourceReferrerSuite extends FunSuite:

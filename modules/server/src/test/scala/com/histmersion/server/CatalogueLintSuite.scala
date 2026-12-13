@@ -1,16 +1,19 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.catalogue.events.{EventsControllers, GeometryCodec}
+import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import kernel.boundary.text.Show.shown
+import util.database.{Instance, TestDatabase}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.domain.catalogue.events.{EventsControllers, GeometryCodec}
-import com.histmersion.domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.database.{Instance, TestDatabase}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
-import java.sql.DriverManager
 import munit.FunSuite
+
+import java.sql.DriverManager
 
 final class CatalogueLintSuite extends FunSuite:
   import CatalogueLintSuite.*

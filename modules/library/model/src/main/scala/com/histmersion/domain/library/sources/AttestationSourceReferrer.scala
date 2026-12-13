@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.library.sources
 
-import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.Attestation
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems

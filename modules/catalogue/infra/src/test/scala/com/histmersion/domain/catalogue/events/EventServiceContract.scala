@@ -2,7 +2,6 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.evidence.Attestation
-
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.ReadTx

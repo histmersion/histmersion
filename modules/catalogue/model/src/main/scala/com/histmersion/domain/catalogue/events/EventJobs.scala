@@ -25,8 +25,8 @@ final class EventJobs(
     settings: Live[EventJobs.Settings],
     clock: Clock
 ):
-  import EventJobs.*
   import EventImportService.{Count, Part}
+  import EventJobs.*
 
   def known(provider: Event.Catalogue): Either[Problems, Event.CatalogueInfo] =
     val configured = settings.current.catalogues

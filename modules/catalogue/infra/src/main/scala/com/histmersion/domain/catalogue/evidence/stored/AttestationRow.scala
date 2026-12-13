@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence.stored
 
-import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.Attestation
 import domain.kernel.problem.Problems
 import util.database.{DatabaseProblem, Schema}
 import util.nonempty.NonEmptyVector

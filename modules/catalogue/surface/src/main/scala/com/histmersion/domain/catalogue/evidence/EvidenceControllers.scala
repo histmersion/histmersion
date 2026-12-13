@@ -1,13 +1,13 @@
 package com.histmersion
 package domain.catalogue.evidence
 
+import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.catalogue.evidence.{
   Attestation as WireAttestation,
   EventLinks as WireEventLinks,
   EvidenceOperations,
   PatchBody
 }
-import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.events.{Event, EventsControllers}
 import domain.catalogue.gazetteer.RawText

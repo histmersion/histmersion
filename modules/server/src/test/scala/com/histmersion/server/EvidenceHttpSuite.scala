@@ -1,8 +1,8 @@
 package com.histmersion
 package server
 
-import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.CatalogueState
 import domain.kernel.time.Year
 import util.runtime.Scope

@@ -1,11 +1,12 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.catalogue.events.{Event, EventService}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.sources.{Source, SourceService}
-import com.histmersion.domain.research.articles.ArticleService
-import com.histmersion.server.views.{ArticleReadable, ArticleReferable}
-import com.histmersion.util.identity.{Readable, Readables, RecordService, Referable, Referables}
+import domain.catalogue.events.{Event, EventService}
+import domain.kernel.problem.Problems
+import domain.library.sources.{Source, SourceService}
+import domain.research.articles.ArticleService
+import server.views.{ArticleReadable, ArticleReferable}
+import util.identity.{Readable, Readables, RecordService, Referable, Referables}
 
 final case class PersonalOwners(referables: Referables, readables: Readables)
 

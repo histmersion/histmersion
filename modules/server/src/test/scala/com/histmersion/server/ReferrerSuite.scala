@@ -1,20 +1,18 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.{
-  ArticleMentions,
-  Body,
-  Deletion,
-  PostgresSourceRepository,
-  Put,
-  Source,
-  SourceService
-}
-import com.histmersion.domain.personal.{
+import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import domain.library.Citekey
+import domain.library.citations.{CitationService, PostgresEdgeRepository}
+import domain.library.formatting.MarkdownParser
+import domain.library.search.PostgresEventSourceFilter
+import domain.library.sources.{ArticleMentions, Body, Deletion, PostgresSourceRepository, Put, Source, SourceService}
+import domain.personal.{
   BookmarkService,
   Personal,
   PostgresBookmarkRepository,
@@ -23,11 +21,7 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
-import com.histmersion.domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
-import com.histmersion.domain.library.citations.{CitationService, PostgresEdgeRepository}
-import com.histmersion.domain.library.search.PostgresEventSourceFilter
-import com.histmersion.domain.library.formatting.MarkdownParser
-import com.histmersion.domain.research.articles.{
+import domain.research.articles.{
   Article,
   ArticleService,
   FormattingService,
@@ -36,10 +30,10 @@ import com.histmersion.domain.research.articles.{
   Slug,
   WritingService
 }
-import com.histmersion.kernel.Words
-import com.histmersion.server.views.ArticleTitles
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.identity.{
+import kernel.Words
+import server.views.ArticleTitles
+import util.database.{Database, Instance, TestDatabase}
+import util.identity.{
   Ids,
   Origin,
   OriginService,
@@ -49,9 +43,11 @@ import com.histmersion.util.identity.{
   Referable,
   Reference
 }
-import com.histmersion.domain.kernel.entity.Id
-import java.util.Random
+
 import munit.FunSuite
+
+import java.util.Random
+
 import scala.concurrent.duration.Duration
 
 final class ReferrerSuite extends FunSuite:

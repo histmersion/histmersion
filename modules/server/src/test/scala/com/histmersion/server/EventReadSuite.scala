@@ -3,8 +3,8 @@ package server
 
 import config.catalogue.EventsConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
-import domain.catalogue.evidence.Attestation
 import domain.catalogue.events.{Event, EventService, GeometryCodec}
+import domain.catalogue.evidence.Attestation
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService, PostgresPlaceScopeRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.database.Transactor

@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.library.sources
 
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.passages.Passage
 import domain.kernel.database.ReadTx
 import domain.kernel.problem.Problems
 import domain.library.Citekey

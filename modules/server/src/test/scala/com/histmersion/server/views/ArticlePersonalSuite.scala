@@ -1,9 +1,12 @@
-package com.histmersion.server.views
+package com.histmersion
+package server.views
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.personal.{
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import domain.personal.{
   Bookmark,
   BookmarkService,
   Listed,
@@ -14,27 +17,17 @@ import com.histmersion.domain.personal.{
   ReadMark,
   Target
 }
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.research.articles.{Article, ArticleService, ResearchState, Slug, WritingService}
-import com.histmersion.kernel.Words
-import com.histmersion.server.{PersonalOwners, TestComposition}
-import com.histmersion.util.identity.{
-  Ids,
-  Origin,
-  Readable,
-  Readables,
-  Record,
-  RecordService,
-  Referable,
-  Referables,
-  Reference
-}
+import domain.research.articles.{Article, ArticleService, ResearchState, Slug, WritingService}
+import kernel.Words
+import server.{PersonalOwners, TestComposition}
+import util.identity.{Ids, Origin, Readable, Readables, Record, RecordService, Referable, Referables, Reference}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class ArticlePersonalSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)

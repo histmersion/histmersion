@@ -3,6 +3,7 @@ package api.jobs
 
 import api.kernel.WireConfig.given
 import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 

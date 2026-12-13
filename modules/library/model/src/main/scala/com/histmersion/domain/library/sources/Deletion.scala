@@ -1,16 +1,19 @@
-package com.histmersion.domain.library.sources
+package com.histmersion
+package domain.library.sources
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import scala.caps.SharedCapability
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.ingest.Originals
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
-import com.histmersion.domain.library.ingest.Originals
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
+
+import scala.caps.SharedCapability
 
 final case class Deletion(
     source: Source,

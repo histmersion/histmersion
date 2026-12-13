@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.events.{Event, EventService}
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.database.ReadTx
 import domain.kernel.problem.Problems

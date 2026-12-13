@@ -1,8 +1,8 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.stored.CandidatePassageJson
 import domain.catalogue.events.{Event, EventService, PostgresEventRepository}
+import domain.catalogue.stored.CandidatePassageJson
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
