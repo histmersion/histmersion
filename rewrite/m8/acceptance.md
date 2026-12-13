@@ -804,3 +804,88 @@ The strict documentation build passed with no issues.
 The proposed coherent commit is `Lend streamed responses through a runtime-owned bracket`: runtime Response, Scope
 and ResponseSuite; wire Output and OutputSuite; operations Handlers and Registry; server StreamedResponseSuite; and
 this evidence update. This resolves the transport prerequisite in §11; it does not accept S2 or S3.
+
+## 13. Backup operation work and macro prerequisite (2026-12-13)
+
+The response bracket is committed as `25383ef794`; §12 records its full passing gates. The following S2 work is
+uncommitted and is not slice acceptance. No backup operation is registered in production Composition yet, and
+the generic CLI file/follow workflow, production settings graph, reference snapshots and compact-input backup
+replay remain outstanding. S3 restore, maintenance and lossless restored-copy proof have not run.
+
+`Backup.Activity` separates background admission/status from the archive service. `BackupJobs` serialises
+admission, joins requests to an existing running backup and waits only for the configured request allowance.
+It uses the runtime's one-completion `Signal` rather than exposing a Java future in data infrastructure.
+Interruption records failure in both service and worker views; temporary file reservations remove the partial
+archive. BackupJobsSuite's four cases pass on mounted and memory storage twins.
+
+`LiveArchives` reads the current backup directory and tool/timeout settings for new work. A prepared backup and
+an opened download keep their original archive view. List/download use an existing directory; listing an absent
+directory returns an empty list without creating it. Explicit tool directories take precedence over the injected
+search roots, and a missing executable refuses preparation before creating the backup directory. Process output
+and stop-grace bounds are injected but not wired to production configuration yet. LiveArchivesSuite proves
+read-side non-creation, missing-tool refusal and directory reload with an already opened download. It uses only
+a temporary tree and the local port-55473 `util_database_m8_backup_reload_test` scratch database.
+
+RunSuite proves duration-to-process-deadline conversion refuses zero/submillisecond/negative deadlines.
+RootSuite proves blank versus specified directory selection. SignalSuite's two cases prove nonblocking pending
+reads and first-completion persistence. These targeted runs passed with zero ignored or cached suites.
+
+The draft wire catalogue declares create/status/list/download with settings-write/read permissions, immutable
+download metadata and an explicit MCP exclusion for binary downloads. The surface streams through the runtime
+writer and stops fetching chunks after a write refusal. It cannot compile its model-to-wire Info conversion:
+
+```text
+BackupControllers.scala:95:94
+private def info(found: Backup.Info): WireBackup.Info = found.transformInto[WireBackup.Info]
+Missing symbol position (defaulting to position 0): method _1
+This is a compiler bug. Please report it.
+No warnings can be incurred under -Werror
+```
+
+The same failure reproduces using Scala CLI, Chimney 2.1.2 and Scala 3.10.2-RC2 without the Histmersion compiler
+plugin. A minimal pair of plain String/Long case classes also fails when the source class is compiled into a jar
+in a prior invocation; compiling both classes together passes. Capture checking, separation checking,
+`-Xcheck-macros`, explicit nulls, future source mode, `-Wall`, safe initialisation and `-Werror` remain enabled.
+A macro diagnostic identifies the offending `_1` as `Flags.Method | Flags.Synthetic` on the compiled case class.
+
+An isolated copy of Hearth 0.4.6 was built with `sortMethodsBy`'s declared-method branch changed from
+`u.isDeclared` to `u.isDeclared && !u.isSynthetic`. Its documented natural-name branch then handles synthetic
+methods without asking for missing source positions. Both the minimal two-compilation probe and the actual
+backup model/wire conversion compile with that artifact and all the checking flags unchanged. This is diagnostic
+evidence for an upstream fix, not a local replacement dependency: no product classpath, compiler option or
+dependency pin was changed. The upstream method-ordering regressions and full upstream build remain required.
+The draft issue, patch and probe logs are local build artifacts under `target/`; nothing was posted or published.
+
+The owner has been asked directly for permission to submit that prepared upstream fix and import a released fix
+in a separate enforcement-only dependency-pin commit. The task currently permits only #527's edge change under
+enforcement, so no additional enforcement edit is made while that question is pending. No manual replacement
+conversion, warning suppression, library override or changed oracle is retained.
+
+Proposed commit boundaries once their required gates pass:
+
+| subject | files |
+|---|---|
+| `Add scoped backup job execution` | runtime Signal/SignalSuite; data model Backup/BackupService; infra BackupJobs/BackupJobsSuite |
+| `Resolve backup archives from live settings` | storage Root/RootSuite; process Run/RunSuite; data infra LiveArchives/LiveArchivesSuite |
+| `Declare backup operations and streamed downloads` | wire Backup/BackupOperations/BackupSuite; surface BackupControllers and handlers/BackupHandlers; this ledger |
+
+The import tool mechanically changed only Run and Root's package/import declarations. No master answer or
+surface snapshot was re-recorded, no production configuration was loaded, and nothing was pushed.
+
+### Verification of the draft
+
+Root `Test/compile` was attempted after `scalafmtAll` with the safe test URL, converter fixture and PostgreSQL
+client tools enabled. It failed at the exact Info conversion above; unrelated root projects continued compiling,
+and the final task result remained failure. The gates ran through `sbt --server -batch` with the environment supplied.
+
+The passing runs cover **50 suites / 219 cases**, zero failed/ignored/cached suites: util-runtime-model/infra,
+operations, util-data-model/infra/wire/wire-js/config/verified, util-database-model/infra/config,
+util-process-model/launcher/infra and architecture. Parts without suites were still requested. This includes
+the real pg_dump/directory/digest and timeout checks, four worker twin cases, directory-reload case and the three
+new backup wire cases on both JVM and Scala.js.
+
+The requested `util-data-surface/testOnly *` stops at the macro warning, and the following `server/testOnly *`
+does not execute. The earlier primitive-only commit's server coverage remains §12; it is not a passing server
+gate for this uncommitted draft. Separate storage-model checks passed two suites / five cases.
+`bash scripts/enforcement/format-check.sh` passed its negative canary and all tracked sources, and the strict docs
+build passed with no issues. The complete commands and intermediate diagnostics remain local under `target/`.
