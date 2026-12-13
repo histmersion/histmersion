@@ -589,3 +589,167 @@ heads above, S0 adds 756 objects / **1.06 MiB** packed over `next-base`; S1 adds
 packed over S0; S1 cumulatively adds 1,102 objects / **1.15 MiB** packed over `next-base`. Each measurement has
 zero loose objects, one pack, no garbage and no prune-packable objects. This evidence-only update is additional
 documentation. The working clone still retains its original objects and reflogs; no pruning was performed.
+
+## 11. S2 backend groundwork and binary-response stop (2026-12-13)
+
+**S2 is not complete. S3 has not started.** This work adds independently exercised backup mechanisms and the
+service backend; it does not accept either slice or change any S0 replay-ledger entry to `same`.
+
+### Retained implementation
+
+[`Backup`](../../modules/util/data/model/src/main/scala/com/histmersion/util/data/backup/Backup.scala) owns safe archive
+names, UTC timestamps, numeric collision suffixes, retention and total listing order. Retention uses the timestamp,
+numeric suffix and unique filename, including old numeric spellings and suffixes larger than an integer. A
+nonpositive keep value retains every archive, matching master's effective behavior. The former `BackupShare` is
+now `Backup.Share`; the fixture-tested namespace tool and the S1 contribution generator reproduce its references.
+
+[`BackupService`](../../modules/util/data/model/src/main/scala/com/histmersion/util/data/backup/BackupService.scala)
+has private `Implementation` and public `InMemory` twins. Admission is atomic, prepared work runs once, and status
+distinguishes running, done and failed. Both twins execute the same archive contract over mounted temporary storage
+and memory storage. The backend offers bounded download chunks, rather than loading an entire archive.
+
+[`StoredArchives`](../../modules/util/data/infra/src/main/scala/com/histmersion/util/data/backup/StoredArchives.scala)
+reserves a staging name, checks the custom-format signature, calculates size and SHA-256, publishes without
+replacing a winning file, then prunes. Failed, malformed and timed-out dumps remove staging and preserve earlier
+archives. Pruning problems are retained separately in the successful domain result; a published archive is not
+reported as a failed dump because cleanup failed. Database tool targets belong to `util.database`; bounded
+authenticated process execution belongs to `util.process`. Credentials are converted to process environment values
+at the existing secret boundary and are not command arguments. No process or filesystem operation runs in a
+database transaction.
+
+[`BackupsConfig`](../../modules/util/data/config/src/main/scala/com/histmersion/config/data/BackupsConfig.scala)
+decodes the existing six settings and converts them to a model settings record. Its tests retain master's timeout
+minimum of one second and nonnegative request-wait/drain clamps. No default, environment key or settings snapshot
+was changed. Production composition and reload wiring are still outstanding.
+
+The shared test-database helper now rejects nonlocal hosts, every port except 55473, names without `_test`, and
+query, fragment and user-info overrides before connecting. Its negative-target tests only parse strings; they do
+not connect to the refused ports or hosts.
+
+### Exact transport blocker and remaining scope
+
+An attempted registry declaration of the binary download used a capture-tracked chunk source:
+
+```scala
+case object Download
+    extends BackupOperations[Backup.File, Output.Parts^]
+    with Requires[Permission.SettingsRead]
+```
+
+`sbt --server -batch 'util-data-surface/compile'` reached `util-data-wire / Compile / compileIncremental` and failed:
+
+```text
+Type variable O of trait BackupOperations cannot be instantiated to
+com.histmersion.api.kernel.operation.Output.Parts^ since
+that type captures the root capability `any`.
+Recursion limit exceeded.
+Maybe there is an illegal cyclic reference?
+```
+
+The existing catalogue carries one fixed, ordinary output type through wire descriptions, handlers and projections.
+It cannot carry this root-capturing response. This is evidence that the scoped binary-response primitive is missing;
+it is not evidence that capture checking should be relaxed. The attempted wire/surface declarations and transport
+prototype were removed, leaving no unbound or buffered download endpoint in the product.
+
+The recommended prerequisite is scoped binary-response interpretation at the registry/runtime boundary, keeping
+wire records immutable and the source within its permitted lifetime. Any required architecture-edge change must
+be reviewed as an enforcement-only prerequisite; this task authorizes no such edit. The owner needs to settle that
+boundary before this transport design resumes. No suppression, untracked capability holder, whole-dump buffering,
+special endpoint outside the registry, enforcement edit or oracle re-record was retained.
+
+This stop follows [AGENTS.md](../../AGENTS.md): "When a rule blocks a design you believe is right, stop and ask the
+owner" and "never route around it." The
+[concurrency and resources skill](../../.agents/skills/concurrency-and-resources/SKILL.md) also requires:
+"Resources are lent in brackets, never returned." A candidate prerequisite is a runtime-owned response bracket
+and an `operations` → `util-runtime-model` dependency; that edge is absent from the current architecture table.
+Its implementation and integrity impact need review before use. No rule relaxation is proposed or presumed.
+
+A temporary standalone Scala 3.10.2-RC2 probe, with capture and separation checking enabled, independently reproduced
+the first error with these declarations, without the backup implementation or any project plugin:
+
+```scala
+import scala.caps.SharedCapability
+
+trait Parts extends SharedCapability
+sealed trait Attempt[I, O]
+case object Download extends Attempt[Unit, Parts^]
+```
+
+`scala-cli compile --server=false` refused it with `Type variable O of trait Attempt cannot be instantiated to
+Parts^ since that type captures the root capability any`. The negative probe is not part of product sources or
+an enforcement canary.
+
+Outstanding S2 work is the background worker and request-wait integration, production configuration/composition,
+REST/MCP/CLI projections and binary file workflow, permissions and generated surface snapshots, and compact-input
+M8 operation replay. The real dump fixture is a newly migrated scratch schema, not the compact data scenario or a
+restored copy at live density. `pg_restore -l` only inspects the archive directory. No database restore, restored
+row comparison, maintenance fence, vacuum or reindex was run or accepted. Every S3 acceptance line remains open.
+
+### Commit boundaries
+
+| subject | files |
+|---|---|
+| `98f7992ef2` — Add the backup share namespace refactoring tool | `tools/refactor/NestBackupShare.scala` and its input/expected fixtures |
+| `ff30cdbc85` — Generate backup shares in the backup namespace | `tools/refactor/M8Contributions.py` and its existing generator test |
+| `87d1c040ab` — Report backup share namespace rewrites | the namespace tool's per-file reporting and formatting |
+| `168d077003` — Add safe database-tool and archive storage mechanisms | `JdbcSource.scala`; util-database target/schema/settings and test-target checks; bounded util-process environment overload and test; util-storage reservations, chunk reads, digest and shared storage contract |
+| `09bb3bf51c` — Add the backup service backend and shared contracts | util-data backup model/infra/config and tests; the namespace migration in contribution/registry/protocol sources, library `LibraryProtocol` and server `LogProtocol` |
+| Record the S2 transport blocker and backend evidence | this acceptance update |
+
+### Verification
+
+At code head `09bb3bf51c`, the complete task argument was:
+
+```text
+scalafmtAll; Test/compile; util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; util-database-model/testOnly *; util-database-infra/testOnly *; util-database-config/testOnly *; util-process-model/testOnly *; util-process-launcher/testOnly *; util-process-infra/testOnly *; util-storage-infra/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+It ran through `sbt --server -batch` with
+`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`,
+`HISTMERSION_TEST_CONVERTER=true`, the clone-local converter directory supplied through
+`HISTMERSION_TEST_CONVERTER_DIR`, and PostgreSQL client tools on `PATH`. No absolute machine path is retained here.
+Root `Test/compile` passed. All data, database, process, storage and architecture tests passed. The first server
+run passed 80 suites but failed `RealConverterDbSuite` at line 127 with
+`Left(NonEmptyVector(Missing(Logs,converter.log)))`: this clone had no converter `.venv` and could not launch the
+sidecar. `uv sync --frozen --no-dev --offline --project converter` installed its 33 locked core packages locally
+from cache, without a lockfile change. A second `Test/compile; server/testOnly *` run passed root compilation and
+all 81 server suites, including the real converter.
+
+| part | suites | cases |
+|---|---:|---:|
+| util-data-model | 3 | 17 |
+| util-data-infra | 3 | 10 |
+| util-data-wire / wire-js | 2 / 2 | 6 / 6 |
+| util-data-config | 1 | 1 |
+| util-database-model | 2 | 9 |
+| util-database-infra | 9 | 47 |
+| util-database-config | 1 | 4 |
+| util-process-infra | 3 | 18 |
+| util-storage-infra | 4 | 55 |
+| architecture | 5 | 12 |
+| server | 81 | 737 |
+
+Together the passing runs cover **116 suites / 922 cases**, with zero ignored/skipped cases or cached test results.
+The requested data surface/verified and process model/launcher parts contain no suites. The backup-specific real
+tool case checks `PGDMP`, exact size/digest, readable `pg_restore -l` output and retained log schemas with their
+`TABLE DATA` entries excluded. The timeout case asserts the exact `ProcessProblem.TimedOut` outcome and unchanged
+prior bytes. These are backend checks, not S2 oracle replay or S3 restore evidence.
+
+`bash scripts/enforcement/format-check.sh` passed its negative canary and all tracked sources after formatting the
+new tool. All 34 refactoring-tool tests pass, as do the namespace tool's fixture/idempotence check, all eleven
+generated contribution comparisons, the 358-line ownership-index check and all 22 immutable master answers.
+The final import audit inspected all 24 changed/new Scala sources with zero package/import changes required.
+The existing import tool mechanically corrected the database helper, process suite and new process-test imports;
+the namespace tool changed only its five declared reference sites. Git whitespace checking and the strict docs
+build passed. No oracle or surface snapshot was re-recorded.
+
+Metals 2 was attempted with Bloop and sbt BSP. Its generated `project/metals.sbt` was rejected with
+`[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`; import produced no usable build
+targets. All generated `metals.sbt` helpers were removed. Compiler diagnostics above came from sbt. No enforcement
+path changed relative to the starting S1 head, no external message was posted, and nothing was pushed.
+A fresh `sbt --server -batch 'Test/compile'` after that cleanup also passed. All 31 local links in this ledger
+resolve. The six local commits, including this evidence update, are signed.
+
+All backup files used temporary directories. Database checks used only local port-55473 scratch databases ending
+`_test`. The live database, the owner's backup directory and install were not targets. No slice completion is
+claimed by these checks.
