@@ -1,15 +1,20 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.gazetteer.Gazetteer.{Rank, YearLong}
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
+import domain.catalogue.gazetteer.Gazetteer.{Rank, YearLong}
+import domain.catalogue.places.Place
+import domain.kernel.time.Year
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 
 object Geocode:
   type Key = Key.T
   object Key extends Newtype[String, Pure]:
+    def ofLabel(label: Place.Label): Key = Geocode.key(Place.Label.rawOf(label))
+
     private[gazetteer] def lifted(raw: String): Key = carry(raw)
     private[gazetteer] def rawOf(value: Key.T): String = unwrap(value)
 

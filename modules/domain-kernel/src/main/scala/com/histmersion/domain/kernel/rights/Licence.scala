@@ -26,6 +26,8 @@ object Licence:
 
   type AllowList = AllowList.T
   object AllowList extends Newtype[String, Pure]:
+    def from(csv: String): AllowList = carry(csv)
+
     def families(csv: AllowList): Set[Family] =
       unwrap(csv)
         .split(",")
