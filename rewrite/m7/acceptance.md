@@ -758,3 +758,18 @@ exited 0. No enforcement, migration, suppression or dependency pin changed. No o
 These are internal services; S2 still requires wire/surface registration, authorization, reference pages and
 the original oracle read/write comparisons. Restored-copy density and cross-reading have not been established.
 The pinned-master capture prerequisites are being recovered separately. S2 is not complete and S3 has not begun.
+
+## 17. Strict write inputs preserve omission on encoding
+
+The shared `WireConfig.Strict` now omits an absent outer `None` when encoding a write input, while retaining
+`Some(None)` as an explicit JSON null. This completes the existing M4 null-clearing policy: a client can decode
+and re-encode a patch without turning every omitted field into a clear. Unknown fields are still refused.
+`PatchCodecSuite` proves all three states and strict rejection on JVM and Scala.js. Configuration stays in
+wire-kernel; no local codec configuration, hand-written codec, rule exception or enforcement edit was added.
+
+Validation passed root `Test/compile` and uncached `testOnly *` for wire-kernel and its JS twin, boundary-db,
+every media and library JVM part and their JS wire twins, catalogue/research/personal wire on both platforms,
+architecture and server: 1,726 cases across 251 suites, 0 failed and 0 ignored. The converter was enabled,
+databases used port 55473 and `_test` names, and both format checks passed. The log is
+`target/m7-shared-write-policy-final.log`, exit 0. The run includes the source-metadata and media-wire work
+described in the following sections; it is not S2 surface or equivalence acceptance.

@@ -208,7 +208,9 @@ strings the codec writes. **As built (M4 W1, owner decision 2026-12-05):** a wri
 and its parts) is decoded strictly: its records live in files of their own (`api.library.sources.Put`, `Patch`, exported
 from `object Source`) that import only `WireConfig.Strict.given` — the same settings and schema, with unknown fields
 refused and `withSkipNestedOptionValues`, so a field that `null` may clear is `Option[Option[A]]` (absent `None`, `null`
-`Some(None)`, a value `Some(Some(a))`) and no code meets a Java null (E-NULL). Kindlings derives a codec for `A | Null`
+`Some(None)`, a value `Some(Some(a))`) and no code meets a Java null (E-NULL). Encoding a strict write input omits
+an absent outer `None` (`withTransientNone`) and retains an explicit clear as `null`; `PatchCodecSuite` proves a
+client round trip never turns omission into clearing. Kindlings derives a codec for `A | Null`
 but no schema for it. The codec's refusal names only the key; the parse boundary (`Undecodable`, through
 `boundary-json`'s `Undeclared`, which walks the body against the input's schema) turns it into master's sentence:
 `unknown key 'k' (one of: …)`, the path of a nested object first, and where a misplaced key belongs. `Html` is a case class with a private constructor, built by `html"…"` (literal parts are
