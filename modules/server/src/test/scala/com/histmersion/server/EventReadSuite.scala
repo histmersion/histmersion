@@ -313,6 +313,7 @@ final class EventReadSuite extends FunSuite:
             reference,
             Vector(loopback),
             TestComposition.owner,
+            plugins = TestComposition.bundledPlugins,
             liveEvents = Some(events),
             livePageSize = Some(pageSize),
             runtimeGraph = Some(graph),
@@ -399,7 +400,8 @@ final class EventReadSuite extends FunSuite:
             val beforeOutline = array(field(get("/api/events/geo"), "events"))
               .find(row => text(field(row, "id")) == "review_war")
               .map(row => field(row, "outline"))
-            assert(array(get("/api/events/catalogues")).nonEmpty)
+            val catalogues = array(get("/api/events/catalogues"))
+            assert(catalogues.nonEmpty)
             def reloadConfig(changed: String): Unit =
               summon[Codec[String, Page.File.Text, CodecFormat.TextPlain]].decode(changed) match
                 case DecodeResult.Value(value) => written.set(Some(value))
@@ -434,7 +436,7 @@ final class EventReadSuite extends FunSuite:
             val lead = array(field(get("/api/events/leads?title=Review%20eruption&limit=10"), "leads")).headOption
               .getOrElse(fail("eruption lead"))
             assertEquals(writeToString(field(lead, "findingsNear")), "0")
-            assertEquals(array(get("/api/events/catalogues")), Vector.empty)
+            assertEquals(array(get("/api/events/catalogues")), catalogues)
             assertEquals(array(field(get("/api/events"), "events")).size, 1)
             assertEquals(array(field(get("/api/events?limit=2147483647"), "events")).size, 2)
             assertEquals(array(field(get("/api/events/leads?limit=2147483647"), "leads")).size, 2)

@@ -7,6 +7,7 @@ import api.settings.instance.{About, Info}
 import config.catalogue.EventsConfig
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
+import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
 import config.storage.StorageConfig
@@ -610,6 +611,18 @@ object TestComposition:
       seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
       download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
       collections = Vector.empty
+    )
+
+  def bundledPlugins: Live[PluginSet] =
+    val layers = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problem => throw AssertionError(problem.toString), identity)
+    val settings = PluginHostConfig
+      .settings(layers.resolved)
+      .fold(problem => throw AssertionError(problem.toString), identity)
+    Live.fixed(
+      PluginBoot(getClass.getClassLoader, settings, Map.empty, clock)
+        .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using offline)
     )
 
   def bundledEvents: EventsConfig =

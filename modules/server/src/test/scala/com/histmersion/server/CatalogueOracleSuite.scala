@@ -399,7 +399,7 @@ final class CatalogueOracleSuite extends FunSuite:
           )
         )
       val composition =
-        TestComposition(reference, Vector(loopback), TestComposition.owner)
+        TestComposition(reference, Vector(loopback), TestComposition.owner, plugins = TestComposition.bundledPlugins)
           .composition(
             places,
             TestComposition.placesLimits,
