@@ -49,6 +49,22 @@ final class DatabaseSuite extends FunSuite:
       assertEquals(database.transactor.read(sql"SELECT 41 + 1".query[Int].rows), Right(Vector(42)))
     }
 
+  test("a detached snapshot uses repeatable read without changing the pool's ordinary transaction mode"):
+    withDatabase { database =>
+      val inside = database.transactor.snapshot(
+        sql"SELECT current_setting('transaction_isolation'), current_setting('transaction_read_only')"
+          .query[(String, String)]
+          .rows
+      )
+      assertEquals(inside, Right(Vector(("repeatable read", "on"))))
+      val after = database.transactor.read(
+        sql"SELECT current_setting('transaction_isolation'), current_setting('transaction_read_only')"
+          .query[(String, String)]
+          .rows
+      )
+      assertEquals(after, Right(Vector(("read committed", "on"))))
+    }
+
   test("a write that answers Right commits"):
     withDatabase { database =>
       assertEquals(database.transactor.write(Right(sql"INSERT INTO probe VALUES (1)".update.written)), Right(1))
