@@ -1,116 +1,54 @@
-# M4 A4: acquire worklist draft, lane 2, 2026-12-06
+# M4 A4: acquire worklist status, 2026-12-13
 
-Status: incomplete and blocked. This is not A4 acceptance evidence and is not ready to enqueue.
-The worktree is `m3-search`, branch `m4-acquire-worklist`, based on `ef7753295` / PR #402.
-Git remains read-only. The coordinator owns commits, checks and PRs.
+Branch `m4-a4`, based on A2 commit `f1c9dbe54`. **Not ready to enqueue.**
+The acceptance evidence is [acceptance.md §6](acceptance.md#6-a4-acquire-worklist-and-candidates-2026-12-13).
+The old draft's missing fetch host, manual recheck and candidate sweep are now implemented. Complete
+research state and all oracle blocks are not proven, so this is not a completed A4 slice.
 
-## Implemented in this draft
+## Implemented
 
-- The library's acquire-only `queue_items` service, Postgres repository and in-memory twin: add, list, find,
-  edit/done/reopen, remove and Markdown export. SQL reads and writes constrain `list = acquire`; an id from a
-  different list is absent. Edits lock the row; completion preserves its first timestamp and reopening clears it.
-- Candidates: normalized DOI per goal, upsert with preserved metadata/id/state/creator/first-seen, merged provenance,
-  fill-only abstract and sticky open access; list, counts, pagination and mark. Watch persistence retains the last
-  watermark on failure, clears an error on success, and preserves every stored problem in a non-empty vector.
-- Retained acquisition attempts: typed outcomes, triggers, provider answers, OA/script facts and legacy checks;
-  Postgres retention ordered by `at DESC, id DESC`, with an in-memory twin. Stored problem `data` remains structured
-  and round-trips through its own stored shape, including nested objects/arrays and numeric values. Malformed stored
-  rows return `DatabaseProblem.Unreadable`, without a fallback attempt or creator.
-- Pure research verdicts from current-generation attempts: unchecked, converting, retrying, stuck, manual download,
-  lending, no-free-copy and no-identifier. The new config reader uses the existing recheck settings and a reloadable
-  node. Candidate pagination reads `limits.search` (20) and `limits.max-page` (500) through a second reloadable node,
-  with the kernel paging type retaining its 1000 upper bound. The controller accepts a supplied current generation; the production composition explicitly withholds it.
-- One ten-operation catalogue for REST, MCP and CLI, wire records and Markdown, library read/write grants and
-  server/CLI composition. Reads accept a read or write grant; writes require the write grant. The controller/handler
-  authorization tests pass. Production research state/history answer 503 until the fetch-generation host is wired;
-  a generation is never invented from the installed plugin names.
-- Shared contract sources on both twins for each of the three services; they pass on the in-memory twins and on
-  Postgres (the Kindlings optic defect below was avoided by a rename).
+- Acquire-only worklist add, edit/done/reopen, remove, list and Markdown export. Other lists' ids remain absent.
+- Manual legal recheck: dry run, forced single id, due ordering and caps, uncapped `all`, jobs and retained attempts.
+  A held original closes immediately; fetched originals close only after successful conversion. Importing an
+  original closes open items naming its DOI. The worker records the closing job.
+- Candidate sweep from goal queries, directly linked sources and articles' cited sources, with OpenAlex citing
+  and first/last author watches. OpenAlex, Crossref, Europe PMC, arXiv and CORE read through scripted/HTTP ports.
+  Candidates exclude held/queued DOIs and retractions, merge richer metadata and provenance, preserve decision
+  state, and retain failed watches' watermarks. Dry runs store nothing. CORE shares the persisted host budget
+  and reads its secret through the `oa-core` plugin credential.
+- Current-generation acquisition state/history, including corpus/original matching, on REST, MCP and CLI.
+  `research_state` requires `kind=acquisition`. Unfiltered, decision, task and run requests answer 503
+  `IncompleteState`; they cannot report a successful partial state. MCP `acquire_why` reads actual attempts.
+- Postgres/InMemory ordering aligned with explicit total SQL order and collation-sensitive contract cases.
+  Typed `JobDetail.recheck`, one registry entry per operation, and user-reference/migration updates.
 
-## Not implemented or not proven
+## Acceptance still fails
 
-1. W1/W2/W6a-dependent work: corpus/original matching, source patches, source/edge/linked-article watch planning,
-   fetch-and-ingest recheck, ingest-driven closure and the corresponding jobs. No library-write substitute was added.
-2. Candidate sweep: there is no goal service, candidate search-index host/registration SPI, citation-alert adapter,
-   or article/source planning service on this branch. Existing plugins offer fetchers and collections, not candidate
-   searches. No direct edge to an upstream part was added. The sweep endpoint/command/tool is not advertised.
-3. Current fetch generation: no acquisition host on this branch supplies it. The research controller can be exercised
-   with an explicit fixture generation; the production composition passes `Live.fixed(None)` and returns Unavailable.
-   The complete research state's decisions, tasks and runs, and goal annotations on queue lists, need their owning
-   services (M9). A fixture generation exposes the acquisition projection only; it is not the full research state.
-4. Recheck, including dry run, and the about-page recheck projection are absent. They are not successful no-ops.
-5. The full acquire oracle has not replayed. Its unchanged master answer file is copied into server test resources.
-   The replay suite exercises the first ten queue writes, naming creator-surface/error-wire differences, and names
-   all 28 remaining steps as blocked. Candidate list/mark behavior has contract test sources, and export/mark Markdown has passing wire tests; the oracle's later
-   versions of these steps need the upstream/ingest/goal state established by earlier blocked steps.
-6. The HTTP replay suite replays the first ten oracle steps (queue add/done/remove) and passes; the 28 remaining
-   steps are named as blocked. No restored-copy run was performed. No CI, native-image or live upstream check is
-   claimed.
+The final restored-copy comparison returns **`454 reads; 445 differences`**, exit 1. Acquisition state and its
+owner/agents filters match. All 450 histories match after excluding only the shared wire `Problem.data` gap,
+but that secondary check does not change the strict failure. Full state remains 503 instead of master's 760
+items, because decisions, tasks and paused runs are not connected. The complete result, hashes, restored tables,
+database cleanup and test counts are in acceptance.md §6.
 
-## Kindlings optics 0.4.1: the `at` field (decision: renamed)
+The `Problem.data` gap is the already recorded Kindlings #415, with 0.4.1 pinned in
+`project/enforcement/Versions.scala`. A dependency-pin change is outside the task's permitted enforcement edits.
+No hand-written schema or suppression was introduced. The attempted wire defaults failed with
+`[E-DEFAULT] RecheckJob has a default argument: a wire or stored record states every field` and were removed.
+Every job now states its fields; G64's schema-requiredness difference is checked and recorded in migration.md §6.
 
-The domain member `Attempt.at` was parsed as the indexed optic marker:
+The replay proves 31 blocks of the unchanged 38-block acquire oracle. Three goal writes are synthetic master
+prerequisites, not next endpoint proofs. Four blocks remain unproven: About's recheck and upstream-quota parts,
+MCP queue listing, and MCP sweep without a goal. Manual-job restart resumption, scheduled manager passes and
+the shared autopilot allowance are absent. These are acceptance gaps, not intended differences or exemptions.
 
-```text
-`modify`: `.at`/`.index`/`.atOrElse` is not supported on
-[com.histmersion.domain.library.acquisition.Attempt] — it must be a Seq, Map or Option.
-```
+## Commit grouping
 
-This occurs at `VerdictSuite.scala`'s old-attempt fixture and twice in `AttemptServiceContract.scala` (the outcome
-round-trip and retention fixtures). Inspection of the pinned source confirms marker recognition by method name.
-Coordinator decision (2026-12-06): the domain field is renamed `attemptedAt`, and only that field. The wire record
-(`api.library.acquisition.Research.Attempt.at`), the JSON name and the `acquire_attempts.at` column are unchanged;
-`AttemptRow` and the controllers map between them. The minimal reproducer
-(`case class Attempt(at: Time)` + `value.modify(_.at).setTo(next)`) may still be taken upstream.
+| commit | files and purpose |
+|---|---|
+| `d375dae4e` — Add a syntax tool for the acquisition search port rename | `tools/refactor/RenameAcquisitionSearch.scala` and `tools/refactor/acquisition-search-fixture/{input,expected}.scala`; fixture and idempotence proof for the port name |
+| `98b8cb1d4` — Add a syntax tool for the recheck job schema name | `tools/refactor/RenameJobRecheck.scala` and `tools/refactor/job-recheck-fixture/{input,expected}.scala`; owner/qualified-reference rename, leaving the domain planner and strings alone |
+| `b1ffb1422` — Add legal rechecks and deterministic candidate sweeps | all A4 module changes: automation subject/goal reads; library acquisition, ingest, config, wire and surface code/tests; server composition, adapters, replay fixtures and contract tests; `util/jobs/wire` typed recheck detail; `util/settings/config/reference.conf`; `docs/user-guide/reference/{cli,mcp-tools,rest-api}.md`, `docs/research-new-source-search.md`, and `rewrite/migration.md` |
+| Record acquisition replay and restored-copy evidence | `rewrite/m4/{acceptance,a4-worklist}.md`, `scripts/dev/{acquire-read-equivalence.py,test_acquire_read_equivalence.py,acquire-oracle-prerequisites.py,write-equivalence.sh}`; strict private-data-free comparison and isolated prerequisite capture |
 
-## Proposed wire differences for owner review
-
-These are proposals, not accepted changes:
-
-- Creation records preserve stored creators, but a newly added item uses the registry's current M2 convention:
-  `Manual(Unrecorded)`. The REST/MCP/CLI handler API does not lend a transport-origin context. Master recorded
-  `surface = rest` for a REST add and accepted `createdBy` / `via`. This draft has not ported that input provenance.
-- `acquire done` uses the queue edit request, including `status`; `acquire rm`/export/list use the common catalogue.
-  The MCP tool ids are `acquire_list`, `acquire_add`, `acquire_edit`, `acquire_remove`, `acquire_export`, `candidates`,
-  `candidates_mark`, `candidate_watches`, `research_state`, `acquire_why`. Body inputs are under `body`, as in M2.
-- Watch `lastError` is a non-empty vector of wire problems when present, preserving all stored entries; master
-  collapsed them to one problem. Wire problems follow the already recorded `Problem.data` gap (#415), whereas the
-  stored problem data is retained. The existing outcome-based wire Error convention is unchanged.
-- No date strings are fabricated: new wire timestamps are typed instants. These schema details need a dedicated A4
-  OpenAPI/MCP comparison against a current master excerpt; the frozen M2 excerpt contains no acquisition tools.
-
-## Coordinator verification after the upstream fix
-
-Configure the sbt server's environment for the existing cluster on **55473**, database names ending `_test`:
-`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`, user `histmersion`.
-The thin client does not transfer its caller's environment. This session could use approved `sbt --client` calls,
-but the approval tool rejected the environment-configured launch with `Rejected("approval request failed")`.
-Do not change test sources or generators to bypass that configuration.
-
-Run:
-
-```sh
-sbt --client "library-model/compile; library-model/test; library-infra/compile; library-infra/test; library-wire/compile; library-wire/test; library-config/compile; library-config/test; library-surface/compile; library-surface/test; server/compile; server/test; cli/compile; cli/test; architecture/testOnly *"
-bash scripts/enforcement/format-check.sh
-```
-
-The three new Postgres suites use `TestDatabase.scratch` with `a4_worklist`, `a4_candidates` and `a4_attempts`;
-those helpers create only `util_database_<suite>_test` databases on the configured cluster. The candidate contract
-inserts only two synthetic goal prerequisites. No test DB was created during this session.
-
-For research read equivalence, first connect the actual generation host and other research-state ports. Follow
-`plan.md` §4 and `migration.md`: restore two scratch copies on 55473 named
-`histmersion_l2acq_master_test` and `histmersion_l2acq_next_test`; start isolated master/next servers on loopback
-18476/18477, recorded upstreams only. Export the open acquire ids on the master copy:
-
-```sh
-psql -h 127.0.0.1 -p 55473 -U histmersion -d histmersion_l2acq_master_test -Atc "SELECT id FROM queue_items WHERE list = 'acquire' AND status = 'open' ORDER BY id" > target/a4-open-ids.txt
-python3 scripts/dev/acquire-read-equivalence.py --ids-file target/a4-open-ids.txt --output target/a4-read-equivalence
-```
-
-Optional authentication is read from `HISTMERSION_MASTER_TOKEN` / `HISTMERSION_NEXT_TOKEN`, never printed.
-The script compares the full state, acquisition-filtered state, owner/agents filters and each open item's history.
-It normalizes only the report's current `at` and an Unchecked due time proven to lie within that request's time
-window; stored timestamps and attempt evidence remain compared. Every mismatch, including a 503, makes it exit 1.
-It writes both normalized responses and per-endpoint diffs. The copy run is the coordinator's; this script was only
-syntax-checked and its help invoked here. Record actual acceptance separately after resolving every difference.
+Every commit is local to `m4-a4`; none is pushed. The three implementation/tool commits carry OpenPGP
+signatures. No WIP commit was present to replace. No enforcement or oracle answer file changed.

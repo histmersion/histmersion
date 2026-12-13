@@ -68,6 +68,7 @@ next)
   home="$scratch/next-home"
   mkdir -p "$home/config"
   exec env -i HOME="$home" PATH=/usr/bin:/bin TMPDIR="$home" "${isolated[@]}" HISTMERSION_CONFIG_DIR="$home/config" \
+    HISTMERSION_RUNTIME=false HISTMERSION_INIT_AUTO=false HISTMERSION_AGENTS_ENABLED=false \
     HISTMERSION_SPOOL_DIR="$home/originals" HISTMERSION_ACQUIRE_SPOOL_DIR="$home/acquired" HISTMERSION_DB_URL="$url/$next_db" HISTMERSION_DB_USER=histmersion HISTMERSION_DB_PASS= \
     HISTMERSION_PORT="$next_port" HISTMERSION_BIND=127.0.0.1 HISTMERSION_DB_INSTANCE_LOCK_SERVER="$next_port" \
     "$java" -cp "$(paste -sd: - < "$classes")" com.histmersion.server.histmersionServer

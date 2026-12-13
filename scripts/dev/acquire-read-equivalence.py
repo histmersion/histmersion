@@ -2,6 +2,7 @@
 import argparse
 import datetime as dt
 import difflib
+import hashlib
 import json
 import os
 import pathlib
@@ -53,12 +54,39 @@ def read(base, endpoint, token):
     return status, canonical(value, start, end)
 
 
+def summary(endpoint, before, after):
+    def without_problem_data(value):
+        if isinstance(value, list):
+            return [without_problem_data(item) for item in value]
+        if isinstance(value, dict):
+            problem = {'group', 'case', 'text'}.issubset(value)
+            return {key: without_problem_data(item) for key, item in value.items()
+                    if not (problem and key == 'data')}
+        return value
+
+    def side(response):
+        status, body = response
+        encoded = json.dumps(body, ensure_ascii=False, sort_keys=True).encode()
+        result = {'status': status, 'sha256': hashlib.sha256(encoded).hexdigest()}
+        if isinstance(body, dict) and 'totals' in body:
+            result['totals'] = body['totals']
+            result['items'] = len(body.get('items', []))
+        if isinstance(body, dict) and 'attempts' in body:
+            result['attempts'] = len(body['attempts'])
+        return result
+    return {'endpoint': endpoint, 'same': before == after,
+            'sameWithoutProblemData': (before[0], without_problem_data(before[1])) ==
+                                      (after[0], without_problem_data(after[1])),
+            'master': side(before), 'next': side(after)}
+
+
 def main():
     parser = argparse.ArgumentParser(description='Compare acquisition research reads on two isolated scratch-copy servers.')
     parser.add_argument('--master-url', default='http://127.0.0.1:18476')
     parser.add_argument('--next-url', default='http://127.0.0.1:18477')
     parser.add_argument('--ids-file', type=pathlib.Path, required=True)
     parser.add_argument('--output', type=pathlib.Path, required=True)
+    parser.add_argument('--summary-only', action='store_true')
     args = parser.parse_args()
     ids = [int(line.strip()) for line in args.ids_file.read_text().splitlines() if line.strip()]
     if any(item <= 0 for item in ids):
@@ -73,9 +101,15 @@ def main():
                  '/api/research/state?kind=acquisition&who=agents']
     endpoints += ['/api/research/state/acquisitions/' + str(item) for item in sorted(set(ids))]
     failed = 0
+    results = []
     for number, endpoint in enumerate(endpoints):
         before = read(args.master_url, endpoint, os.environ.get('HISTMERSION_MASTER_TOKEN'))
         after = read(args.next_url, endpoint, os.environ.get('HISTMERSION_NEXT_TOKEN'))
+        results.append(summary(endpoint, before, after))
+        if args.summary_only:
+            failed += before != after
+            print(('SAME ' if before == after else 'DIFFERENT ') + endpoint)
+            continue
         texts = [json.dumps({'status': status, 'body': body}, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
                  for status, body in (before, after)]
         for side, text in zip(('master', 'next'), texts):
@@ -88,6 +122,7 @@ def main():
             print('DIFFERENT ' + endpoint)
         else:
             print('SAME ' + endpoint)
+    (args.output / 'summary.json').write_text(json.dumps(results, indent=2, sort_keys=True) + '\n')
     print(str(len(endpoints)) + ' reads; ' + str(failed) + ' differences')
     return 1 if failed else 0
 
