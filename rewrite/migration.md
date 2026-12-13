@@ -241,6 +241,20 @@ docs the cut-over commit updates. The first candidates, all from planned items t
 | A4 candidate-watch `lastError`, when present, is a non-empty vector of wire problems instead of master's single collapsed problem. Watch failures and sweep notes use typed acquisition reasons; check rationale uses A2's typed fetch reasons. Every stored problem and its structured data remains retained; the shared wire `Problem.data` gap (#415) remains visible in strict copy comparisons | REST, MCP, CLI | keep every stored problem; SPI failures stay at the plugin boundary; no hand-written JSON schema | proposed (A4, 2026-12-13); owner review required |
 | A4's typed `JobDetail.recheck` has master's `RecheckJob` schema name and int64 `upTo`. Its `upTo`, `since` and `by` are required instead of defaulting on a missing field; every newly written job states them | REST, MCP, CLI | G64 and E-DEFAULT: a wire record states every field. `OpenApiContractSuite.statedFields` checks this difference; the former opaque-string differences are removed | proposed (A4, 2026-12-13); owner review required |
 | A4 candidate search reads CORE's key through the `oa-core` plugin's `api-key` credential reference and shares the persisted lookup/search budget. It does not read the legacy `acquire.core.api-key` value | upstream requests | credentials go through the plugin host; no plaintext key captured in candidate settings | proposed (A4, 2026-12-13); owner review required |
+
+A4 completion (2026-12-13) connects complete research state, About's recheck/quota projections and legal
+scheduled rechecks with shared allowance and restart checkpoints. These close implementation gaps, with no
+new intended difference. All 35 replayable acquire oracle blocks pass without re-recording; the three goal
+writes remain synthetic master prerequisites. Restored-copy full state now answers 200 with the same 760
+items and 206/554 actor totals. All 454 reads match after the existing diagnostic removal of `Problem.data`,
+while strict comparison still exits 1 (`454 reads; 445 differences`). This includes paused-run causes as
+well as histories; it is the same shared wire limitation, not a new exemption. Kindlings #415 is closed
+upstream, but the pin stays 0.4.1 until a release is adopted in the appropriate lane.
+
+About now includes `acquireRecheck` and `upstreams`. Its derived schema requires `upstreams` under G64.
+The frozen M2 OpenAPI excerpt refers to `RecheckStatus` and `UpstreamQuota` without including their
+definitions. `OpenApiContractSuite` states that excerpt boundary and asserts that next supplies both
+definitions; the acquire oracle checks their response fields. The excerpt and oracle answers stay unchanged.
 | A1: master's MCP `discover` (one of `query`, `doi`, `wikipediaUrl`) and `assess` (one of `id`, `updateRetractions`, `retractionsStatus`) are one tool per operation on next: `discover` (`q`, `notInDb`, `since`, `sort`, `limit`), `work_meta` (`id`), `wikirefs` (`url`), `assess` (`body`: `id`, `apply`, `forceStatus`), `retractions`, `update_retractions`; `refs` and `followups` take their request under `body`. CLI adds `assess retractions`. The Markdown each answers is master's | MCP, CLI | one implementation per operation, one registry entry each (G72) | proposed (A1, 2026-12-12); owner review required |
 | A1: the Retraction Watch refresh is asked by `POST /api/acquire/retractions` and run by the server's one-second ticker (`Retraction.Mirror.drain`), not on a thread the request starts; the answer and the status read are master's | REST, MCP, CLI | threads only in `util.runtime`; no fork outlives its scope | proposed (A1, 2026-12-12) |
 | A1: Semantic Scholar is asked without master's `x-api-key` header (`acquire.semantic-scholar.api-key` is not read yet) | upstream requests | a key is a secret; it waits for a secret reference through the plugin host | proposed, incomplete (A1, 2026-12-12) |

@@ -65,7 +65,7 @@ compile and test scope rather than CI's complete root `testOnly *` run; no datab
 | A1 acquisition reads and assessment | landed on the `m4-a1` branch (2026-12-12); `licence.txt`'s fill-licences lines not built | `library-model`: `Identifier` (DOI, arXiv, citekey-shaped name), `Work` (the proposed citekey, folded and legacy; `Found.marked` by DOI then citekey), `Deposited.resolved` (a deposited reference by DOI, proposed citekey, one prefix), `Followup` (master's cue classification, ranking, `since`), `Assessment` (verdict, recommendation, status decision with `Force`), `Retraction` (the export's CSV, its `Mirror`: asked, run by the server's ticker, failure kept), `Wikirefs`, the `Scholarly` port, `Discovery` (search, meta, wikirefs, references and follow-ups with `Apply` through W1's patch and W2's edges, assess recording and applying a status), `AssessmentService` (`assessments`, `retraction_watch`) on both twins; `SourceService.holdingDois` on both twins. `library-infra`: `HttpScholarly` over `util.http` (OpenAlex, Crossref fallback with Unpaywall, Semantic Scholar with OpenAlex fallback, Wikipedia, the Retraction Watch export), `PostgresAssessmentRepository`, `StoredNotices`. `library-wire`/`library-surface`: `DiscoveryOperations` (`discover`, `work_meta`, `wikirefs`, `refs`, `followups`, `assess`, `retractions`, `update_retractions` on REST, MCP and CLI), master's Markdown, `DiscoveryWording`. `library-config`: `DiscoveryConfig`. Tests: `WorkSuite` 5, `RulesSuite` 7, `HttpScholarlySuite` 4, `AssessmentServiceContract` 2 on both twins, `SourceServiceContract` +1 on both twins, `DiscoveryConfigSuite` 2, `DiscoveryMarkdownSuite` 2, `DiscoveryHandlersSuite` 3. Oracle: `discovery.txt` (copied unchanged from master) replayed by `DiscoveryReplaySuite` over HTTP on a scratch database with master's fake upstreams scripted in-process (no network): 26 steps answer master's answer, the 5 puts without `illustration`/`creator`/`uid` (as `written.txt`), 7 refusals master's status, 2 MCP steps elsewhere (master's multi-argument tools, `../migration.md` §6), and every step asks the upstreams exactly as master asked them; afterwards `edges` holds the one `cites` edge `--apply` wrote and `assessments` 4 rows. Upstream quotas: the CORE budget (`UpstreamQuotaService`) was already on `next`; A1 calls no metered upstream. Not built: `POST /api/media/fill-licences` (`licence.txt`, needs A2's ingest of a licensed copy), Semantic Scholar's key (§6) |
 | A2 ingest by identifier | implemented on `m4-a2` (2026-12-12); verification below | `Acquiring` reuses A1's `Discovery`, `Identifier.parse` and proposed citekeys. `ChainFetching` uses the hot plugin generation, configured order followed by other registrations, one memo and the shared CORE lender. Fetched bytes go to W6's `Ingest.Queue`, whose worker stores the original, body and chunks. Existing originals are kept unless refetched; metadata-only sources retain the drop-in instructions; reference edges, assessment and a copy's licence are stored. REST `POST /api/acquire/ingest`, MCP `ingest_doi` (`body`, legal-only even if the legacy agent switch is on), generated CLI `ingest --body …`, typed refusals and Markdown are wired in production. ADR 0038's per-fetcher miss logging is shared by every caller. `SourceServiceContract` runs licence recording on both twins; `AcquiringSuite` and `ChainFetchingSuite` cover the domain and adapter. `IdentifierIngestReplaySuite` uses first-party plugins, scripted HTTP, Postgres under an ICU collation, W6's worker and master's unchanged `ingest.txt`; §5 names the compared fields and differences. The media licence fill still needs M7's assets service, not another fetch operation. |
 | A3 collections | partly landed (the stack under #428) | the collection kind in the SPI and testkit; `plugins/calibre` (calibredb through granted roots and bounded tools; `CalibreKitSuite`); its settings in the settings contract. Not on `next`: `/api/collections/*`, `/api/acquire/archive/*`, `/api/acquire/calibre/*`, archive.org's collection, `oracle/acquisition/collections.txt` |
-| A4 the acquire worklist and candidates | implemented in part on `m4-a4` (2026-12-13); not accepted: §6 | acquire add, edit/done, remove, list, export and legal recheck; candidate sweeps, marks, states and watch watermarks; current fetch generation, acquisition state/history and MCP `acquire_why`. Worklist, candidate, attempt and goal-read services use Postgres and InMemory twins. `AcquireWorkflowReplaySuite` exercises 31 unchanged oracle blocks; three goal prerequisites come from a synthetic master fixture. Four blocks remain unproven. Restored-copy acquisition state matches; strict history and complete state do not. Full state explicitly refuses a partial projection. §6 records coverage, differences and required checks. |
+| A4 the acquire worklist and candidates | implementation gaps closed on `m4-a4` (2026-12-13); shared wire limitation remains: §6 | acquire mutations, legal manual/scheduled rechecks and restart resumption; candidate sweeps, marks and watches; full research state and acquisition history on all three surfaces. Postgres/InMemory twins share contracts and total ordering. All 35 replayable acquire blocks pass unchanged; three goal writes are synthetic master prerequisites. All 454 restored-copy reads match except the recorded `Problem.data` omission; strict comparison still fails. §6 records evidence and required checks. |
 
 
 Not yet in W1: `createdBy`/`via` (M9). Findings, edges and the body arrived with W2; `strict` with W4b. Until W2 a put keeps a source's stored findings and edges, where master replaced them.
@@ -212,9 +212,9 @@ was re-recorded. The captured oracle retains its original Markdown line-break wh
 
 ## 6. A4: acquire worklist and candidates (2026-12-13)
 
-A4 is **not accepted**. The acquisition workflow is implemented and its exercised oracle blocks pass, but
-the complete research-state equivalence and four oracle blocks are not proven. The missing work is not an
-intended compatibility difference or permission to enqueue this slice.
+The A4 completion implements full research state, all four remaining replayable oracle blocks, scheduled
+shared-allowance passes and restart resumption. Strict restored-copy equivalence still fails solely on the
+recorded shared wire `Problem.data` omission. The Kindlings pin remains 0.4.1; no exemption was added.
 
 `AcquireWorkflowReplaySuite` uses `oracle/acquisition/acquire.txt` unchanged from `origin/master`, blob
 `2a7f964fd46e680e2316a363628ae6c691856b78`. It binds HTTP on port 0 and uses a scratch `*_test` database on
@@ -223,18 +223,18 @@ reads use Postgres. Originals and jobs use W6's in-memory fixtures, with a stub 
 response is scripted in process. CORE starts with six spent lookup tokens; sweeps and rechecks send no CORE
 request and no request to the registered unauthorised probe.
 
-The 31 exercised blocks are the ten queue writes; acquire list; dry recheck; dry recheck by id; the all-items
+The 35 exercised blocks are the ten queue writes; acquire list; dry recheck; dry recheck by id; the all-items
 recheck job; nothing-due recheck; list with checks; export; empty candidates; dry/apply/missing-goal sweeps;
 candidate list and paging; mark seen and invalid mark; seen and invalid-state lists; repeated sweep; MCP
-candidates, dry sweep and mark. Queued recheck and conversion jobs must finish successfully; conversion
+candidates, dry sweep and mark; About's recheck and upstream quotas; MCP queue listing; and MCP sweep without
+a goal. Queued recheck and conversion jobs must finish successfully; conversion
 closes the linked item and matching DOI items. Successful watches advance their watermarks, and CORE's unread
 watch retains its watermark. The replay also calls MCP `acquire_why` against the resulting attempt history.
 
 The three goal-write blocks are prerequisites, supplied by `acquisition/goal-prerequisites.sql`, generated
 with `scripts/dev/acquire-oracle-prerequisites.py` against an isolated native master and containing only the
-synthetic goal and links. They are not claimed as next endpoint replays. The four unproven blocks are
-`about: the re-check`, `about: the upstream quotas`, `mcp queue acquire` and `mcp candidates sweep (no goal)`.
-About's acquisition projections and the remaining complete research-state projections are absent.
+synthetic goal and links. They are not claimed as next endpoint replays. No replayable acquire block remains
+unproven. About reads live settings, retained attempts and the persisted shared CORE quota.
 
 The oracle comparisons normalize timestamps, UUIDs and dates. Named projections are the registry's manual
 creator surface, typed check rationale, vector watch errors, typed sweep notes, and the inherited nullable
@@ -252,16 +252,22 @@ tests cover first DOI, original versus metadata-only holders, retry boundaries, 
 never-checked ordering, id ties, uncapped closure, daily caps, forced single-id checks and UTC day counts.
 `HttpCandidatesSuite` covers arXiv metadata/entities/lookback, CORE configuration/budget refusal without HTTP,
 and forwarding Retry-After to the shared budget. Candidate settings include live storage limits for authors
-and abstract length. Manual recheck recovery currently marks interrupted jobs failed; manager scheduling,
-shared autopilot allowance and restart resumption are not implemented. This is a remaining A4 acceptance gap.
+and abstract length. Scheduled passes respect live switches, interval, UTC caps, shared allowance, watcher
+backlog reserve and persistent drain. A running job survives draining and runner reconstruction; stored
+detail and attempts resume its remaining work exactly once and preserve cumulative progress. The two
+management tests use injected clocks and scripted legal-only fetches. Job pending reads and autopilot
+allowance facts have shared Postgres/InMemory contracts. Open research work has its own twin contract,
+including timestamp/id ties and C-collation Unicode ordering; structured approval projections cover every
+proposal family and automatic-approval settings.
 
 ### Restored-copy reads
 
 The newest dump selected on 2026-12-13 was `histmersion-20261212T025347Z.dump`. Full schema, schema history
-and `instance` were restored into `histmersion_m4a4_read_master_test` and `histmersion_m4a4_read_next_test`
+and `instance` were restored into `histmersion_m4a4finish_master_test` and `histmersion_m4a4finish_next_test`
 on **55473**. The restored data slice was `sources`, `source_identifiers`, `source_aliases`, `queue_items`,
 `acquire_attempts`, `acquire_checks`, `goals`, `goal_links`, `approvals`, `jobs`, `candidate_watches`,
-`source_candidates` and `upstream_quota`. Original/media files were not needed for these reads. The copy held
+`source_candidates`, `upstream_quota`, `agent_managers`, `agent_autopilot`, `manager_items` and `manager_events`.
+The source slice also included findings, edges and chunks. Original/media files were not needed. The copy held
 1,378 sources, 450 open acquisitions, 105 open tasks, 201 open approvals and four paused runs.
 
 The installed native master ran on loopback 18476 and next's JVM server on 18477, each against its own copy,
@@ -270,17 +276,21 @@ URL overrides pointed at loopback port 9. `scripts/dev/acquire-read-equivalence.
 acquisition state, owner/agents filters and each open item's history. Bodies were compared in memory; only
 endpoint ids, statuses, totals, attempt counts and SHA-256 digests were saved under `target/`. No source text,
 private note, response body or database dump was committed. Both servers were stopped and both read copies
-were dropped afterwards; the temporary master prerequisite copy had already been dropped. A database-name
-query confirmed that all three scratch copies were absent. No live database or port 5432/55573 was used.
+were dropped afterwards. A database-name query confirmed that both completion copies were absent. The prior
+prerequisite/read copies had already been dropped. No live database or port 5432/55573 was used.
 
 Final strict result: **`454 reads; 445 differences`**, exit 1. The three acquisition-state reads match exactly
 after the request-time normalization. All 450 histories answer 200 and retain the same 1,529 attempt entries;
 six histories match strictly, and 444 differ only in the shared wire `Problem.data` omission. The secondary
-`sameWithoutProblemData` check matches **453/454** reads, including **450/450** histories. It does not change
-the strict comparison or its failed exit code. The sole remaining projected mismatch is full research state:
-master answers 200 with 760 items (206 owner, 554 agents), whereas next answers 503 `IncompleteState` because
-decisions, tasks and paused runs are not connected. Returning a successful 450-item partial state is refused
-and covered by a controller test.
+`sameWithoutProblemData` check matches **454/454** reads, including **450/450** histories and full state. It
+does not change the strict comparison or its failed exit code. Both full states answer 200 with 760 items
+(206 owner, 554 agents); their only difference is the same shared problem envelope on paused-run causes.
+Nine additional actor/kind/absent-goal filter reads match after the same diagnostic projection. Decision and
+task reads match strictly, as does the full agents filter. No response body or projection exemption was added.
+
+Full state's canonical SHA-256 is `70678f7fa6ef3b77eef2e447cead98b0f6898a39201e68d471feac82bb28306c`
+on master and `c619e881c2b81efac9a7501460826eae598f1176189b590c481e54100c6431d9` on next. The strict
+digest difference retains the known missing `Problem.data` fields.
 
 The acquisition state's canonical SHA-256 is
 `1966680848dbafe9673a3db3650e5f2871109cc18df7d17b44dadd0461bc817b` on both copies. Its owner filter has one
@@ -299,21 +309,24 @@ The final root `Test/compile` and actual `testOnly *` runs all returned success:
 
 | project | tests | failures | ignored |
 |---|---:|---:|---:|
-| library-model | 153 | 0 | 0 |
+| library-model | 155 | 0 | 0 |
 | library-infra | 275 | 0 | 0 |
-| library-config | 20 | 0 | 0 |
+| library-config | 21 | 0 | 0 |
 | library-wire | 40 | 0 | 0 |
 | library-wire-js | 40 | 0 | 0 |
-| library-surface | 79 | 0 | 0 |
+| library-surface | 80 | 0 | 0 |
 | library-verified | 12 | 0 | 0 |
 | cli | 25 | 0 | 0 |
-| server | 646 | 0 | 1 |
+| server | 660 | 0 | 1 |
 | architecture | 7 | 0 | 0 |
+| automation-model | 1 | 0 | 0 |
+| util-jobs-infra | 47 | 0 | 0 |
+| util-settings-surface | 17 | 0 | 0 |
 
 The server ignore is the existing opt-in `RealConverterDbSuite`. The root compile's optional DOM-runner
-initialization printed `Error: Cannot find module 'jsdom'`; compilation still returned success. The attempt
-to install the pinned dependency failed with npm cache `EACCES`; escalation was rejected with
-`Rejected("approval request failed")`. DOM tests are not claimed. The required library JS tests passed.
+initialization printed `Error: Cannot find module 'jsdom'`; compilation still returned success. DOM tests are
+not claimed. The required library JS tests passed. The first root compile exhausted the 4 GB sbt heap
+(`java.lang.OutOfMemoryError: Java heap space`); restarting the server with an 8 GB heap resolved it.
 
 `bash scripts/enforcement/format-check.sh` passed, including the rejecting canary. The package/import audit
 passed for the touched module sources. The Python read-equivalence tests passed three cases, including
@@ -321,3 +334,9 @@ request-time bounds, private-data-free summaries and a projection that cannot hi
 Both syntax refactor tools passed fixture and idempotence checks and were committed separately from their
 results. No enforcement file or oracle/contract answer file changed. The contract test edits add two tool
 declarations, replace the recheck opaque schema with its typed shape, and state G64's required fields.
+
+The completion updates `ListenerSuite`'s inline About expectation only by adding `acquireRecheck` and
+`upstreams`. `OpenApiContractSuite` removes their old unimplemented-property rows, states G64's required
+`upstreams`, and explicitly checks that the unchanged frozen M2 excerpt lacks the two inspection schema
+definitions while next supplies them. The 35-block acquire replay checks their response fields; no frozen
+answer was edited or re-recorded.
