@@ -16,7 +16,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | slice | state | evidence required before met |
 |---|---|---|
 | **S0** fixtures and replay ledger | compact scenario replay inputs implemented; local validation below; CI not run | 22 immutable answers, 1,894 ledger sections, nine original master tests, 763 paired requests/responses, six small base inputs and 24 final-state digests; §7.1 supersedes checkpoint storage in §7 |
-| **S1** contribution protocol | existing store/cache foundation only | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
+| **S1** contribution protocol | partial; stopped at prohibited test-fixture enforcement prerequisite; §8 | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership |
 | **S2** backups | not started | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; backup section and matching archived contents |
 | **S3** restore/maintenance | M1 database/gate prerequisites only | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | not started | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
@@ -347,3 +347,130 @@ tracked-source check. The package/import audit covers the five new Scala sources
 recorded after rebasing S1 onto these replacement S0 commits.
 Both copy tools' `--check` modes and git whitespace checking passed. Required CI, native M8 smoke, production
 data operations, restored-live-density measurements and the later slices' contracts/proofs remain unclaimed.
+
+## 8. S1 partial local implementation and stop (2026-12-13)
+
+S1 was branched from the completed S0 tip `6352e36a6a4a4c023f5c55d2c63887b9b930dfb0`.
+Code head at the stop is `bc82849b22`; no enforcement file or immutable answer changed. This is **not S1
+acceptance**. The brief explicitly requires stopping when an enforcement prerequisite is needed.
+
+### Implemented and exercised scope
+
+[`M8Contributions.py`](../../tools/refactor/M8Contributions.py) generates pure owner declarations from the
+unchanged pinned registry answer. Its five tests cover owner order, secondary entries/ranks, lower-owner
+composition placement, check/fix ordering, log exclusions, blob capabilities and refusal of an unknown registry
+family. Its `--check` mode compares all eleven formatted outputs; explicit scalafmt stdout mode also checks
+already-formatted short declarations.
+
+`Composition.dataRegistry` aggregates eleven owners, 93 adopted tables, 26 carried entries and all twelve record
+kinds. `DataContributionsSuite` compares the original owner/table/store/backup/entry/stage/rank/merge/mirror/cache/
+task/check rows and both lint-order rows without changing the answer. It checks all five alias-table owners,
+source body/original and asset blob declarations, the guarded source count, log row exclusions and figure nouns.
+The schema check follows creates **and drops** in migration order; counting historical creates alone incorrectly
+included the replaced `acquire_checks` table. Registry validation retains duplicate owner/store/cache rejection
+and now rejects table/entry/record/rule/mirror/check/task/figure conflicts, foreign table references and invalid
+import steps. The model tests exercise the owner/store/cache foundation, table/entry/check/task conflicts,
+foreign references, missing/canonical record metadata and empty steps.
+
+`OwnerPort` keeps snapshot, change and owner-state types through composition. `DataService` has a private
+Postgres implementation over `Transactor` and a public memory twin over one immutable `DataState` atomic
+reference. A successful memory batch publishes once; a failed batch does not publish. Reads require SettingsRead;
+writes require SettingsWrite and Creator. The new read-only `Transactor.snapshot` uses repeatable read and
+retains the no-nesting/read-versus-write capability distinction. Database tests confirm its actual isolation and
+the pool's ordinary mode afterward.
+
+The first real owner port is library reindex: owner-controlled row locks, detached source/body/scan/alias reads,
+canonical alias dispatch and source-chunk writes. One three-case contract runs on both twins, seeded by actual
+SourceService put/rename operations. It checks preservation of source rows, aliases, creator and scan data;
+changed chunk output; refusal after an earlier database write with rollback; and stale inputs after an owning
+service write. The memory fixture publishes owning-service changes into the same DataState.
+
+These are protocol and registration foundations. They do not prove the full executable contribution bundle,
+all-owner detached/write adapters, cross-owner trigger publication or the no-empty-adapter gate. The complete
+alias/data-tree/job-kind ownership execution ledger and remaining S1 dispatch contracts are not established.
+No ledger entry was promoted to `same` on the strength of metadata, and the original S1 requirements remain
+unmet.
+
+### Exact blocker and required prerequisite
+
+`sbt --client "util-data-infra/testOnly *"` and root `sbt --client "Test/compile"` fail compiling the committed
+[`CollationSuite.scala`](../../modules/util/data/infra/src/test/scala/com/histmersion/util/data/registry/CollationSuite.scala):
+
+```text
+[E008] value TestDatabase is not a member of com.histmersion.util.database
+[E006] Not found: TestDatabase
+(util-data-infra / Test / compileIncremental) Compilation failed
+```
+
+The test compares PostgreSQL `COLLATE "C"` with the memory code-point comparator for punctuation, case, accents,
+BMP/private-use and supplementary Unicode under three input permutations. It has not executed. The pure memory
+ordering case passes, which does not establish database parity.
+
+[`PartExtras.scala`](../../project/enforcement/PartExtras.scala) registers the shared database test products and
+target resource generator for existing database-owning parts, but has no `util-data-infra` entry. The concrete
+prerequisite is an enforcement-only change adding this part's existing-standard fixture wiring:
+
+```scala
+case "util-data-infra" => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+```
+
+The task authorizes no enforcement edits, so none was made. No copied database fixture, ad-hoc test connection,
+skipped contract, extra classpath injection or enforcement bypass was introduced. The lane needs this narrow
+prerequisite authorized and implemented through the enforcement workflow before S1 resumes; no rule loosening or
+new library is proposed. No external issue or comment was posted.
+
+### Local commit boundaries
+
+| commit | files and purpose |
+|---|---|
+| `f2ae1dfaef` — Generate typed contribution declarations from the master registry | `tools/refactor/M8Contributions.py` and its five-case test file; committed before outputs |
+| `2443168c9d` — Extend the data registry across every master contribution | util-data pure protocol records and registry, six domain protocol declarations, data's own declaration, four lower-owner composition declarations, server aggregation/Composition and model/server registration suites |
+| `7e936ba0bc` — Print unchanged declarations when checking contribution output | generator's explicit scalafmt stdout flag; all eleven outputs checked |
+| `a426bff898` — Add repeatable-read transactions for detached snapshots | domain-kernel Transactor and its compile-time suite; util-database PostgresTransactor and DatabaseSuite |
+| `10ed8a2dd4` — Coordinate typed owner snapshots and atomic data writes | util-data OwnerPort/DataService; library ReindexPort/ReindexLocks; shared server contract and two twin suite files |
+| `bc82849b22` — Add the PostgreSQL contribution collation contract | failing util-data-infra ordering contract retained with its exact fixture-wiring blocker |
+
+### Checks at the stop
+
+Root `Test/compile` was run twice. The first run additionally found the kernel's compile-time transaction probe
+needed the new abstract snapshot method; that probe was updated and exercised. The final root run fails only
+`util-data-infra / Test / compileIncremental` with the two missing-TestDatabase errors above. The asset-comment
+gate passes. `util-data-infra/testOnly *` fails at the same compilation boundary and executes no collation case.
+
+The following available checks passed with `sbt --server -batch`, explicit
+`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`,
+`HISTMERSION_TEST_CONVERTER=true` and the clone's converter directory through
+`HISTMERSION_TEST_CONVERTER_DIR`. This separate command excludes the already-failing util-data-infra task so
+the other checks can execute; it does not replace the required root/infra gates.
+
+```text
+domain-kernel/testOnly *; util-database-infra/testOnly *; util-data-model/testOnly *; util-data-wire/testOnly *; util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *; util-data-verified/testOnly *; automation-model/testOnly *; catalogue-model/testOnly *; media-model/testOnly *; library-model/testOnly *; library-infra/testOnly *; research-model/testOnly *; personal-model/testOnly *; architecture/testOnly *; server/testOnly *
+```
+
+| part | suites | cases |
+|---|---:|---:|
+| domain-kernel | 7 | 30 |
+| util-database-infra | 8 | 45 |
+| util-data-model | 2 | 9 |
+| util-data-wire / wire-js | 2 / 2 | 6 / 6 |
+| automation-model | 1 | 1 |
+| catalogue-model | 4 | 18 |
+| library-model | 26 | 162 |
+| library-infra | 35 | 299 |
+| research-model | 13 | 94 |
+| personal-model | 4 | 15 |
+| architecture | 5 | 12 |
+| server | 79 | 727 |
+
+All 188 suites and 1,424 cases passed with zero failures, errors or skips and no cached test results. The listed
+util-data surface/config/verified parts and media-model had no suites. The server run includes the real converter,
+the S0 capture-integrity suites and both new data-service twins. These results establish neither S1 completion
+nor the unexecuted PostgreSQL collation contract.
+
+`bash scripts/enforcement/format-check.sh` passed its negative canary and all tracked sources.
+`ImportConventions.scala --check` inspected all 39 changed/new Scala files with zero remaining changes, after its
+existing mechanical rewrite corrected the three touched legacy transaction files. The generator's five tests,
+all eleven generated-output checks, `CopyM8Oracles.py --check` and git whitespace checks pass. The strict docs
+build reports no issues; all 21 local acceptance-file links resolve. No required CI or restored-live-density run
+is claimed. Tests used only the isolated port-55473 test targets and their own scratch databases; the live
+database and ports 5432/55573 were not touched. Nothing was pushed.
