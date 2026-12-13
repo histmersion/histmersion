@@ -3,7 +3,7 @@ package util.log
 
 import domain.kernel.entity.{Id, IdSource}
 import kernel.Newtype
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import io.github.iltotore.iron.constraint.any.Pure
 

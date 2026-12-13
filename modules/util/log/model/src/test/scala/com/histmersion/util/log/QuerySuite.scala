@@ -2,8 +2,8 @@ package com.histmersion
 package util.log
 
 import domain.kernel.entity.Id
-import util.log.Log.Event
-import util.log.Log.Event.Page
+import util.log.LogService.Event
+import util.log.LogService.Event.Page
 
 import munit.FunSuite
 

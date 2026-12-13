@@ -2,7 +2,7 @@ package com.histmersion
 package config.settings
 
 import util.log.{Recording, Retention}
-import util.log.Log.Event
+import util.log.LogService.Event
 import util.storage.Root
 
 import munit.FunSuite

@@ -8,7 +8,7 @@ import kernel.boundary.db.TextArrayDb.given
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
 import util.log.{LogService, PostgresLogRepository}
-import util.log.Log.Event
+import util.log.LogService.Event
 import util.log.stored.StoredChange
 
 import com.augustnagro.magnum.sql

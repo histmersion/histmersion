@@ -3,7 +3,7 @@ package server.logging
 
 import domain.kernel.entity.IdSource
 import util.log.LogService
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference

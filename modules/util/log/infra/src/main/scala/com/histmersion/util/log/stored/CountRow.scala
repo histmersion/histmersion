@@ -1,7 +1,7 @@
 package com.histmersion
 package util.log.stored
 
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import com.augustnagro.magnum.{sql, Frag}
 

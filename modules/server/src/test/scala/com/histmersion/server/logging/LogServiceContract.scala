@@ -3,8 +3,8 @@ package server.logging
 
 import domain.kernel.entity.{Id, IdSource}
 import util.log.{JournalFiles, LogProblem, LogService, Query, Retention, Trace}
-import util.log.Log.Event
-import util.log.Log.Event.Page
+import util.log.LogService.Event
+import util.log.LogService.Event.Page
 import util.storage.{Files, Location}
 
 import munit.FunSuite

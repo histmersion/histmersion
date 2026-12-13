@@ -7,7 +7,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
-import util.log.Log.Event
+import util.log.LogService.Event
 import util.log.stored.{CountRow, StagedRow, StoredEvent, StoredKind}
 import util.nonempty.NonEmptyVector
 

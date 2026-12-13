@@ -7,8 +7,8 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Problem, Problems}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
-import util.log.Log.Event
-import util.log.Log.Event.Page
+import util.log.LogService.Event
+import util.log.LogService.Event.Page
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure

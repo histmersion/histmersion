@@ -4,7 +4,7 @@ package util.log.stored
 import domain.kernel.entity.Id
 import kernel.boundary.json.NewtypeJson.given
 import util.log.Trace
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}

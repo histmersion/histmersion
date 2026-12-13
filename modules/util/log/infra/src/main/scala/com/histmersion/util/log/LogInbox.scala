@@ -2,7 +2,7 @@ package com.histmersion
 package util.log
 
 import domain.kernel.entity.IdSource
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import java.time.Clock
 import java.util.concurrent.ArrayBlockingQueue

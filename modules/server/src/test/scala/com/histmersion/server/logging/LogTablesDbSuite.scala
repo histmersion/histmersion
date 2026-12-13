@@ -8,7 +8,7 @@ import util.database.{Instance, Sql, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.jobs.{Job, JobService, PostgresJobRepository}
 import util.log.{JournalFiles, LogService, PostgresLogRepository, Query, Trace, TracedTransactor, Tracing}
-import util.log.Log.Event
+import util.log.LogService.Event
 import util.log.stored.{LogTables, StoredEvent}
 import util.storage.{Files, Location}
 

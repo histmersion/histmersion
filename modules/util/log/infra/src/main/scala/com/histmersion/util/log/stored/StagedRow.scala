@@ -3,7 +3,7 @@ package util.log.stored
 
 import domain.kernel.entity.Id
 import util.log.Trace
-import util.log.Log.Event
+import util.log.LogService.Event
 
 import com.augustnagro.magnum.{sql, Frag}
 
