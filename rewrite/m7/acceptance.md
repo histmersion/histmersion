@@ -15,7 +15,7 @@ revision and limitations. CI means the required `next` workflow checks.
 
 | slice | state | evidence required before met |
 |---|---|---|
-| **S0** oracle fixture and harness | not started | unchanged five answers/hash manifest; pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
+| **S0** oracle fixture and harness | unchanged five answers and hash manifest installed locally (§15); capture and replay unfinished | pinned-master passing suite; capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | source-figure, provider and displayed-picture storage implemented locally (§12–14); picture queries, surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
@@ -705,3 +705,14 @@ The real converter test was enabled; no database suite skipped and all scratch d
 `_test` names. Both format gates and the import audit of all 20 changed Scala files passed. The final process
 exited 0; its log is `target/m7-display-validation.log`. Initial test-only Java null assertions were replaced by
 non-null UUID constructors without changing a rule or flag.
+
+## 15. Original media answers and provenance
+
+The five original answer files are installed unchanged under server's `oracle/media` test resources.
+`scripts/dev/media-oracle-answers.py --verify` compares every byte with pinned master
+`4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` and checks the inventory, byte counts and SHA-256 manifest.
+`--install` refuses to overwrite a different answer. No scenario was re-recorded or normalized anew.
+
+This establishes the original answers' provenance only. It does not establish a passing master execution,
+request captures, generated checkpoints, replay ledger, next comparisons or restored-density measurements.
+Those remain S0/S2 requirements. The existing original 404 binary routes and 400 IIIF answers remain intact.
