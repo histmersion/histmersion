@@ -224,7 +224,7 @@ def main():
         path, text = render(owner, rows, reports)
         target = args.root / path
         if args.check:
-            formatted = subprocess.check_output(["scalafmt", "--stdin", "--assume-filename", path], input=text.encode())
+            formatted = subprocess.check_output(["scalafmt", "--stdin", "--stdout", "--assume-filename", path], input=text.encode())
             if target.read_bytes() != formatted:
                 raise ValueError(f"generated contribution differs: {path}")
         else:
