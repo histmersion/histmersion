@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import selectors
 import signal
@@ -37,6 +38,8 @@ def serve(side, database):
     process = None
     digest = hashlib.sha256()
     diagnostic_bytes = 0
+    compiler_errors = []
+    ready = False
     try:
         with tempfile.TemporaryDirectory(prefix="hm-m7-restored-", dir="/tmp") as directory:
             temporary = Path(directory)
@@ -81,13 +84,19 @@ def serve(side, database):
                         lines = pending.split(b"\n")
                         pending = lines.pop()
                         for line in lines:
-                            marker = b"M7_MEDIA_PORT "
-                            if marker in line:
-                                port = int(line.split(marker, 1)[1])
+                            plain = re.sub(rb"\x1b\[[0-9;]*m", b"", line)
+                            marker = re.fullmatch(rb"(?:\[info\] )?M7_MEDIA_PORT (\d+)\r?", plain)
+                            if not ready and plain.startswith(b"[error]") and len(compiler_errors) < 100:
+                                compiler_errors.append(plain.decode("utf-8", errors="replace"))
+                            if marker:
+                                port = int(marker.group(1))
+                                ready = True
                                 print(json.dumps({"side": side, "database": database, "http_port": port}), flush=True)
             code = process.wait(timeout=30)
             print(json.dumps({"side": side, "exit_code": code, "diagnostic_bytes": diagnostic_bytes, "diagnostic_sha256": digest.hexdigest()}), flush=True)
             if code:
+                if not ready:
+                    print(json.dumps({"startup_errors": compiler_errors}), flush=True)
                 raise RuntimeError("the isolated media server failed; private diagnostics were not retained")
     finally:
         if process is not None:
