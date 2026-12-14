@@ -1,0 +1,13 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+object StateFixture:
+  def records(state: ResearchState): ArticleService =
+    val kept = AtomicReference(state)
+    val _ = kept.get
+    ArticleService.InMemory(kept)
+  def service(research: ResearchState): ArticleService = served(AtomicReference(research))
+  def jobs: JobService =
+    val jobState = AtomicReference(Map.empty[Id[Job], Job])
+    JobService.InMemory(jobState)

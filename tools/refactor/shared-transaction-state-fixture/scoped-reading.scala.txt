@@ -1,0 +1,9 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+
+object Port:
+  private class Implementation(transactor: Transactor):
+    def missing: Either[Problems, Unit] = transactor.readOnly(Left(problem))
+  final class InMemory(state: SharedState[State]):
+    def missing: Either[Problems, Unit] = state.joined(Left(problem))

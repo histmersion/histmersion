@@ -1,0 +1,9 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemory(state: AtomicReference[CatalogueState]):
+  def put(next: CatalogueState): Either[Problems, CatalogueState] =
+    if next == state.get() then return Left(problem)
+    state.set(next)
+    Right(next)

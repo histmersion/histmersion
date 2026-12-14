@@ -1,0 +1,10 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemory(state: AtomicReference[CatalogueState]):
+  def current: Either[Problems, CatalogueState] =
+    val initial = state.get()
+    def loop(): Either[Problems, CatalogueState] = Right(initial)
+    state.set(initial)
+    loop()

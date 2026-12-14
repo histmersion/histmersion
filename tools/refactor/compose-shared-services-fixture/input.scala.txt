@@ -1,0 +1,7 @@
+package sample
+
+import sample.Database
+
+object Composition:
+  def identity(database: Database) = IdentityStore(database.transactor, Records())
+  def targets(database: Database) = CatalogueTargetFacts(PictureSites())

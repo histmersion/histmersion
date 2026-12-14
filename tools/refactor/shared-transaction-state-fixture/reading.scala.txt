@@ -1,0 +1,8 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+
+final class InMemory(state: SharedState[CatalogueState]):
+  def read: Either[Problems, CatalogueState] = state.joined {
+    Left(problem)
+  }

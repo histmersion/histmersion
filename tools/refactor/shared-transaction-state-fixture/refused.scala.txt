@@ -1,0 +1,9 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+object Port:
+  private class Implementation(transactor: Transactor):
+    def put: Either[Problems, CatalogueState] = transactor.write(Left(problem))
+  final class InMemory(state: AtomicReference[CatalogueState]):
+    def put: Either[Problems, CatalogueState] = Left(problem)

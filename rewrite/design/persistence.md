@@ -66,6 +66,10 @@ transaction capability, so it can call services through their ordinary APIs.
 Returning a transaction or a closure retaining one remains a capture error.
 
 The binding belongs to one database and one opening thread. A nested atomic block
+uses the composition's `PostgresTransactor.Context`; `Database` shares that context
+with its maintenance transactor. A composition opening several database handles
+passes the same context to them, so crossing to another connection pool is refused.
+Independent compositions have independent carriers. A nested atomic block
 joins it; joined service calls neither commit nor acquire another maintenance
 permit. A read may join a write scope. A write in a read-only scope is refused,
 without upgrading it. A different database is refused rather than silently
@@ -87,6 +91,9 @@ all enlisted cells together; a failure drops them all. A common lock covers read
 standalone updates and atomic publication, so observers cannot see a partially
 published scope and concurrent writers cannot lose updates. Read-only and nesting
 have the same semantics as PostgreSQL. Ordinary calls retain immediate publication.
+An in-memory operation that opens an explicit atomic or read-only scope in its SQL
+twin opens the same scope on its state cell. Ordinary write joins retain their
+standalone behaviour until an orchestrator explicitly opens a shared scope.
 
 Repositories remain confined to their feature. Cross-feature operations call the
 other feature's service within the shared scope. Event-link confirmation retains

@@ -1,0 +1,6 @@
+package sample
+
+import sample.AssetStore
+
+object Composition:
+  def asset(tx: Transactor, facts: SourceFacts, site: Site) = AssetStore(tx, facts, site)

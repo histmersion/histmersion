@@ -1,0 +1,9 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+
+object Port:
+  private class Implementation(transactor: Transactor):
+    def put: Either[Problems, Unit] = transactor.atomically(Right(()))
+  final class InMemory(state: SharedState[State]):
+    def put: Either[Problems, Unit] = state.joined(Right(()))

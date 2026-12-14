@@ -26,14 +26,15 @@ final class Database private (
     gate: WriteGate,
     settings: DatabaseSettings,
     application: Instance.Holder,
-    observer: Sql.Observer
+    observer: Sql.Observer,
+    transactions: PostgresTransactor.Context
 ):
   private val key: Instance.Key = settings.instance
 
-  val transactor: Transactor = PostgresTransactor(pool, Some(gate), observer)
+  val transactor: Transactor & SharedTransactor = PostgresTransactor(pool, Some(gate), observer, transactions)
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
-    gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer)))
+    gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer, transactions)))
 
   def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool).flatMap { version =>
     try
@@ -60,7 +61,8 @@ object Database:
   def open[A](
       settings: DatabaseSettings,
       application: Instance.Holder,
-      observer: Sql.Observer = Sql.Observer.none
+      observer: Sql.Observer = Sql.Observer.none,
+      transactions: PostgresTransactor.Context = PostgresTransactor.Context()
   )(use: Database => A): Either[Problems, A] =
     def pooled(size: DatabaseSettings.PoolSize): Either[Problems, HikariDataSource] =
       try
@@ -79,7 +81,8 @@ object Database:
                 gate = WriteGate(),
                 settings = settings,
                 application = application,
-                observer = observer
+                observer = observer,
+                transactions = transactions
               )
             )
           finally session.close()

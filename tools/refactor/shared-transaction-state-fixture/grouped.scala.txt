@@ -1,0 +1,8 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+
+final class InMemory(state: SharedState[CatalogueState]):
+  private val count = AtomicLong(0)
+  def current: CatalogueState = state.get()

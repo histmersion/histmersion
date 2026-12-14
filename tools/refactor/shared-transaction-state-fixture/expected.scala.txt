@@ -1,0 +1,14 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemory(state: SharedState[CatalogueState]):
+  private val settings = AtomicReference(Settings())
+  def current: CatalogueState = state.get()
+  def put(next: CatalogueState): Either[Problems, CatalogueState] =
+    state.joined {
+      state.set(next);
+      Right(state.get())
+    }
+  def replace(before: CatalogueState, after: CatalogueState): Boolean = state.compareAndSet(before = before, after = after)

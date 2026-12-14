@@ -7,26 +7,78 @@ import domain.kernel.problem.Problems
 import com.augustnagro.magnum.{DbTx, Transactor as Magnum}
 
 import java.sql.Connection
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
 
 import scala.util.NotGiven
-import scala.util.control.NoStackTrace
+import scala.util.control.{NonFatal, NoStackTrace}
 
 final class PostgresTransactor private[database] (
     pool: DataSource,
     gate: Option[WriteGate],
-    observer: Sql.Observer = Sql.Observer.none
-) extends Transactor:
+    observer: Sql.Observer = Sql.Observer.none,
+    context: PostgresTransactor.Context = PostgresTransactor.Context()
+) extends Transactor,
+      SharedTransactor:
   private val reads = Magnum(pool, (connection: Connection) => connection.setReadOnly(true))
   private val writes = Magnum(pool)
+  private val current = context.current
 
   def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    reads.transact(work(using Connected.Read(summon[DbTx], observer)))
+    if current.isBound then
+      val scope = current.get()
+      scope.check(pool)
+      work(using Connected.Read(scope.connection, observer))
+    else reads.transact(work(using Connected.Read(summon[DbTx], observer)))
 
   def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
-    gate match
-      case Some(writesGate) => writesGate.admit(committed(work)).flatten
-      case None             => committed(work)
+    if current.isBound then
+      val scope = current.get()
+      scope.check(pool)
+      if scope.mode == PostgresTransactor.Mode.ReadOnly then
+        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+      scope.joined(work(using Connected.Write(scope.connection, observer)))
+    else admitted(committed(work))
+
+  def atomically[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
+    shared(PostgresTransactor.Mode.Write)(work)
+
+  def readOnly[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
+    shared(PostgresTransactor.Mode.ReadOnly)(work)
+
+  private def admitted[A](work: => Either[Problems, A]): Either[Problems, A] = gate match
+    case Some(writesGate) => writesGate.admit(work).flatten
+    case None             => work
+
+  private def shared[A](mode: PostgresTransactor.Mode)(work: => Either[Problems, A]): Either[Problems, A] =
+    if current.isBound then
+      val scope = current.get()
+      scope.check(pool)
+      if mode == PostgresTransactor.Mode.Write && scope.mode == PostgresTransactor.Mode.ReadOnly then
+        throw IllegalStateException("a shared read-only transaction cannot be upgraded")
+      scope.joined(work)
+    else
+      def opened: Either[Problems, A] =
+        try
+          val driver = if mode == PostgresTransactor.Mode.ReadOnly then reads else writes
+          driver.transact {
+            val scope = PostgresTransactor.Scope(summon[DbTx], mode, pool)
+            scope.owner.lock()
+            try
+              ScopedValue
+                .where(current, scope)
+                .call(() =>
+                  val answer = scope.joined(work)
+                  scope.exception.get().foreach(error => throw error)
+                  scope.failure.get() match
+                    case Some(problems) => throw PostgresTransactor.RolledBack(problems)
+                    case None           => answer
+                )
+            finally scope.owner.unlock()
+          }
+        catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
+      if mode == PostgresTransactor.Mode.Write then admitted(opened) else opened
 
   private def committed[A](work: WriteTx ?=> Either[Problems, A]): Either[Problems, A] =
     try
@@ -38,4 +90,35 @@ final class PostgresTransactor private[database] (
     catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
 
 object PostgresTransactor:
+  final class Context:
+    private[database] val current = ScopedValue.newInstance[Scope]()
+
+  private[database] enum Mode derives CanEqual:
+    case ReadOnly, Write
+
+  final private[database] class Scope(val connection: DbTx, val mode: Mode, pool: DataSource):
+    val owner = ReentrantLock()
+    val failure = AtomicReference(Option.empty[Problems])
+    val exception = AtomicReference(Option.empty[Throwable])
+
+    def check(requested: DataSource): Unit =
+      if !owner.isHeldByCurrentThread then
+        throw IllegalStateException("a shared transaction belongs to its opening thread")
+      if requested ne pool then throw IllegalStateException("a shared transaction belongs to its opening database")
+
+    def joined[A](work: => Either[Problems, A]): Either[Problems, A] =
+      try
+        val answer = work
+        answer.left.foreach(problems =>
+          val _ = failure.compareAndSet(None, Some(problems))
+        )
+        answer
+      catch
+        case error: InterruptedException =>
+          val _ = exception.compareAndSet(None, Some(error))
+          throw error
+        case NonFatal(error) =>
+          val _ = exception.compareAndSet(None, Some(error))
+          throw error
+
   final private class RolledBack(val problems: Problems) extends RuntimeException, NoStackTrace

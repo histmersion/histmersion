@@ -1,0 +1,15 @@
+package sample
+
+import com.histmersion.util.database.SharedState
+
+object Port:
+  private class Implementation(transactor: Transactor, repository: Repository):
+    def displayed: Either[Problems, Unit] = transactor.readOnly(repository.displayed())
+    def sourcePicture: Either[Problems, Unit] = transactor.read(repository.displayed())
+    def save: Either[Problems, Unit] = transactor.atomically(transactor.write(repository.save()))
+    def known: Either[Problems, Unit] = transactor.read(repository.save())
+  final class InMemory(state: SharedState[State]):
+    def displayed: Either[Problems, Unit] = Right(())
+    def sourcePicture: Either[Problems, Unit] = Right(())
+    def save: Either[Problems, Unit] = Right(())
+    def known: Either[Problems, Unit] = Right(())

@@ -1,0 +1,9 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+final class InMemory(state: AtomicReference[CatalogueState]):
+  def put(next: CatalogueState): Either[Problems, CatalogueState] =
+    val _ = state.getAndSet(next)
+    (state.get(), next) match
+      case (before, _) => Right(before)

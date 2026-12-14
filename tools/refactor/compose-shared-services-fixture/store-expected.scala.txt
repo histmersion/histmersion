@@ -1,0 +1,8 @@
+package sample
+
+import com.histmersion.domain.media.assets.AssetService
+import com.histmersion.domain.media.assets.AssetRepo
+
+
+object Composition:
+  def asset(tx: Transactor, facts: SourceFacts, site: Site) = AssetService(transactor = tx, sources = facts, site = site, repository = AssetRepo())

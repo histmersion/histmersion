@@ -1,0 +1,10 @@
+package sample
+
+import com.histmersion.domain.media.assets.IdentityService
+import com.histmersion.util.identity.RecordService
+import com.histmersion.domain.catalogue.places.PictureSiteService
+import sample.Database
+
+object Composition:
+  def identity(database: Database) = IdentityService(database.transactor, IdentityStore(), RecordService(database.transactor, Records()))
+  def targets(database: Database) = CatalogueTargetFacts(PictureSiteService(database.transactor, PictureSites()))

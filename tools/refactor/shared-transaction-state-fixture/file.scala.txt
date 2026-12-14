@@ -1,0 +1,9 @@
+package sample
+
+import java.util.concurrent.atomic.AtomicReference
+
+object FileFixture:
+  def opened: (SettingsFile, AtomicReference[Option[Page.File.Text]]) =
+    val file = AtomicReference(Option.empty[Page.File.Text])
+    (SettingsFile.InMemory(file), file)
+  def text(file: AtomicReference[Option[Page.File.Text]]): Option[Page.File.Text] = file.get
