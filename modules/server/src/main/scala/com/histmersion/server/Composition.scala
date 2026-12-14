@@ -140,6 +140,7 @@ import domain.media.assets.{
 }
 import domain.media.assets.IiifControllers.Handlers as IiifHandlers
 import domain.media.covers.{
+  CoverCandidates,
   CoverChoice,
   CoverControllers,
   CoverFiles,
@@ -311,6 +312,7 @@ final class Composition(
     val illustrationRules: Live[FigurePick.Rules],
     val illustrationThumbnails: NewFigure.Thumbnails^,
     val covers: CoverService,
+    val coverCandidates: CoverCandidates,
     val coverFiles: CoverService.Files^,
     val openLibrary: OpenLibraryService,
     val openLibrarySettings: Live[OpenLibraryConfig],

@@ -93,6 +93,7 @@ import domain.library.sources.{
   EventSourceReferrer,
   LibraryLinkAliases,
   MediaReferrer,
+  PostgresCoverSources,
   PostgresFigureSources,
   PostgresPassageSource,
   PostgresSourceFacts,
@@ -108,7 +109,7 @@ import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, Bytes, DisplayedRepo, DisplayService, NewFigure, ProviderAsset}
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
-import domain.media.covers.{CoverFiles, CoverService, OpenLibraryService}
+import domain.media.covers.{CoverCandidateStore, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.imports.ImportStore
 import domain.media.links.AssetLinkRepo
@@ -799,6 +800,7 @@ import scala.jdk.CollectionConverters.*
                                 ImportStore(opened.transactor, clock)
                               ),
                               openLibrarySettings = openLibrarySettings,
+                              coverCandidates = CoverCandidateStore(opened.transactor, PostgresCoverSources()),
                               figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
                               illustrations = IllustrationService(
                                 opened.transactor,

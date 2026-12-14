@@ -86,7 +86,7 @@ import domain.media.assets.{
   ReadService,
   TargetFacts
 }
-import domain.media.covers.{CoverFiles, CoverService, OpenLibraryService}
+import domain.media.covers.{CoverCandidates, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.ImportService
 import domain.media.links.{AssetLinkService, LinkAliases}
@@ -373,6 +373,7 @@ final case class TestComposition(
       storedFigureLicences: Option[FigureService] = None,
       storedIllustrations: Option[IllustrationService] = None,
       storedCovers: Option[CoverService] = None,
+      storedCoverCandidates: Option[CoverCandidates] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
       storedMedia: Option[ReadService] = None,
@@ -479,6 +480,7 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
+      coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
       openLibrary = OpenLibraryService.InMemory(
         transactions,
         AssetService.InMemory(library, Source.Media(), mediaSite),
