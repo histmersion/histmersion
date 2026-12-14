@@ -7,23 +7,54 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.media.assets.{Asset, PictureTarget}
 import domain.media.imports.{ImportCheck, ImportService, ImportTarget, MediaRecord}
+import util.database.SharedTransactor
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 abstract class ImportServiceContract extends FunSuite:
-  protected def withService[A](use: ImportService => A): A
+  protected def withService[A](use: (ImportService, SharedTransactor) => A): A
 
   private val provider = Asset.Provider("commons")
   private val creator = Creator.unrecorded
 
   private def admitted[A](use: ImportService => Granted.MediaWrite ?=> A): A =
-    withService { service =>
+    withService { (service, _) =>
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       use(service)
     }
 
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
+
+  test("checkpoints join an ambient write and roll back with its other operations"):
+    withService { (service, transactions) =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      val target = PictureTarget.Event(PictureTarget.Id("atomic"))
+      val refusal = NonEmptyVector.one(ImportTarget.Problem.Missing(target))
+      val refused = transactions.atomically {
+        service.checked(provider, target, ImportCheck.Count.of(Vector.empty), None, creator).flatMap { _ =>
+          assertEquals(loaded(service.checks(provider)).map(_.target), Vector(target))
+          Left(refusal)
+        }
+      }
+      assertEquals(refused, Left(refusal))
+      assertEquals(service.checks(provider), Right(Vector.empty))
+      loaded(transactions.atomically {
+        service.checked(provider, target, ImportCheck.Count.of(Vector.empty), None, creator)
+      })
+      assertEquals(loaded(service.checks(provider)).map(_.target), Vector(target))
+    }
+
+  test("a shared read-only scope refuses checkpoint writes without publishing them"):
+    withService { (service, transactions) =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      val target = PictureTarget.Event(PictureTarget.Id("read-only"))
+      val _ = intercept[IllegalStateException] {
+        transactions.readOnly(service.checked(provider, target, ImportCheck.Count.of(Vector.empty), None, creator))
+      }
+      assertEquals(service.checks(provider), Right(Vector.empty))
+    }
 
   private def candidate(target: PictureTarget, qid: Option[ImportCheck.Qid]): ImportTarget = ImportTarget(
     target,
