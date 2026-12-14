@@ -12,9 +12,11 @@ import tempfile
 import time
 
 
-def serve(side, database):
+def serve(side, database, runs=1):
     if side not in ("master", "next"):
         raise ValueError("a media comparison serves only master or next")
+    if runs not in range(1, 4) or side == "master" and runs != 1:
+        raise ValueError("use one to three fresh next processes or one master process")
     root = Path(__file__).resolve().parents[2]
     checked = runpy.run_path(str(Path(__file__).with_name("media-restored-copy.py")))["checked_name"]
     database = checked(database)
@@ -40,6 +42,9 @@ def serve(side, database):
     diagnostic_bytes = 0
     compiler_errors = []
     ready = False
+    child_pid = None
+    started_pids = []
+    started_ports = []
     try:
         with tempfile.TemporaryDirectory(prefix="hm-m7-restored-", dir="/tmp") as directory:
             temporary = Path(directory)
@@ -65,7 +70,8 @@ def serve(side, database):
                 "HISTMERSION_SHUTDOWN_GRACE": "0",
                 "JAVA_TOOL_OPTIONS": environment.get("JAVA_TOOL_OPTIONS", "") + f" -Djava.awt.headless=true -Djava.io.tmpdir={temporary}",
             })
-            process = subprocess.Popen(["sbt", "--server", "-batch", f"server/Test/runMain com.histmersion.server.MediaRestoredMain {database}" if side == "next" else "server/Test/runMain com.histmersion.server.MediaRestoredMain"], cwd=tree, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
+            command = f"server/Test/runMain com.histmersion.server.mediaRestoredServer {database}" if side == "next" else "server/Test/runMain com.histmersion.server.MediaRestoredMain"
+            process = subprocess.Popen(["sbt", "--server", "-batch", "; ".join([command] * runs)], cwd=tree, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             started = time.monotonic()
             with selectors.DefaultSelector() as selector:
                 selector.register(process.stdout, selectors.EVENT_READ)
@@ -85,19 +91,29 @@ def serve(side, database):
                         pending = lines.pop()
                         for line in lines:
                             plain = re.sub(rb"\x1b\[[0-9;]*m", b"", line)
-                            marker = re.fullmatch(rb"(?:\[info\] )?M7_MEDIA_PORT (\d+)\r?", plain)
+                            marker = re.fullmatch(rb".*\bM7_MEDIA_PORT (\d+)\r?", plain)
+                            pid_marker = re.fullmatch(rb".*\bM7_MEDIA_PID (\d+)\r?", plain)
+                            if pid_marker:
+                                child_pid = int(pid_marker.group(1))
                             if not ready and plain.startswith(b"[error]") and len(compiler_errors) < 100:
                                 compiler_errors.append(plain.decode("utf-8", errors="replace"))
                             if marker:
                                 port = int(marker.group(1))
+                                if side == "next" and (child_pid is None or child_pid in started_pids):
+                                    raise ValueError("each next sample must announce a distinct fresh JVM")
+                                started_pids.append(child_pid)
+                                started_ports.append(port)
                                 ready = True
-                                print(json.dumps({"side": side, "database": database, "http_port": port}), flush=True)
+                                print(json.dumps({"side": side, "database": database, "http_port": port, "pid": child_pid, "run": len(started_ports), "http_readiness_checked": side == "next"}), flush=True)
+                                child_pid = None
             code = process.wait(timeout=30)
-            print(json.dumps({"side": side, "exit_code": code, "diagnostic_bytes": diagnostic_bytes, "diagnostic_sha256": digest.hexdigest()}), flush=True)
+            print(json.dumps({"side": side, "exit_code": code, "runs": len(started_ports), "pids": started_pids, "diagnostic_bytes": diagnostic_bytes, "diagnostic_sha256": digest.hexdigest()}), flush=True)
             if code:
                 if not ready:
                     print(json.dumps({"startup_errors": compiler_errors}), flush=True)
                 raise RuntimeError("the isolated media server failed; private diagnostics were not retained")
+            if len(started_ports) != runs:
+                raise RuntimeError("the requested number of fresh server samples did not run")
     finally:
         if process is not None:
             if process.poll() is None:
@@ -116,5 +132,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--side", choices=("master", "next"), required=True)
     parser.add_argument("--database", required=True)
+    parser.add_argument("--runs", type=int, default=1)
     args = parser.parse_args()
-    serve(args.side, args.database)
+    serve(args.side, args.database, args.runs)
