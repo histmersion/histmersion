@@ -1,7 +1,7 @@
 package com.histmersion
 package util.data.backup
 
-import util.database.{Instance, Schema, TestDatabase}
+import util.database.{Instance, PgTarget, Schema, TestDatabase}
 import util.process.{Argument, ExitCode, Processes, Ran, Run, Tool}
 import util.storage.{Content, Files, Key, Location}
 
@@ -41,7 +41,8 @@ final class StoredRestoreSuite extends FunSuite:
         val fresh = restore.prepare(file).fold(problems => fail(problems.toString), identity)
         assert(fresh.run().isRight)
         assert(calls.last.contains(Argument("55473")))
-        assert(calls.last.contains(Argument("util_database_m8_restore_contract_test")))
+        val target = PgTarget.from(settings.url).fold(problems => fail(problems.toString), identity)
+        assert(target.arguments.map(Argument.lift.carried(_)).forall(calls.last.contains))
         assert(calls.last.contains(Argument("--exit-on-error")))
         assertEquals(fresh.run().left.toOption.map(_.head), Some(Restore.Refused.Reused))
         val failed = StoredRestore(
