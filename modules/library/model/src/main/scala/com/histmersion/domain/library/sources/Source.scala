@@ -14,6 +14,7 @@ import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService}
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
+import util.data.exchange.Fingerprint
 import util.data.maintenance.Maintenance
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import util.nonempty.NonEmptyVector
@@ -52,12 +53,256 @@ final case class Source(
     updated: Source.Time,
     creator: Creator,
     origin: Id[Origin]
-)
+):
+  def folded(right: Source, citekey: Citekey, decisions: Map[Source.Field, Source.Choice]): Source =
+    import Source.{Choice, Field}
+    def pick[A](field: Field, automatic: => A, left: => A, offered: => A): A = decisions.get(field) match
+      case Some(Choice.Right) => offered
+      case Some(Choice.Left)  => left
+      case _                  => automatic
+    def prose(
+        field: Field,
+        left: Option[Fingerprint.Text],
+        offered: Option[Fingerprint.Text]
+    ): Option[Fingerprint.Text] =
+      (left.flatMap(Fingerprint.Text.present), offered.flatMap(Fingerprint.Text.present)) match
+        case (Some(a), Some(b)) if a != b =>
+          decisions.get(field) match
+            case Some(Choice.Right)  => Some(b)
+            case Some(Choice.Concat) => Some(Fingerprint.Text.concatenated(left = a, right = b))
+            case _                   => Some(a)
+        case (a, b) => a.orElse(b)
+    val span = (period, right.period) match
+      case (Some(a), Some(b)) if a != b =>
+        decisions.get(Field.Period) match
+          case Some(Choice.Right) => Some(b)
+          case Some(Choice.Hull)  =>
+            Some(
+              Period
+                .from(
+                  start = if a.start.follows(b.start) then b.start else a.start,
+                  end = if a.end.follows(b.end) then a.end else b.end
+                )
+                .fold(problems => throw IllegalStateException(problems.toString), identity)
+            )
+          case _ => Some(a)
+      case (a, b) => a.orElse(b)
+    val standing =
+      if status == right.status || right.status == Source.Status.Unassessed then status
+      else if status == Source.Status.Unassessed then right.status
+      else pick(Field.Status, automatic = status, left = status, offered = right.status)
+    val publication = (
+      venue.map(Fingerprint.Text.lift.carried(_)).flatMap(Fingerprint.Text.present),
+      right.venue.map(Fingerprint.Text.lift.carried(_)).flatMap(Fingerprint.Text.present)
+    ) match
+      case (Some(a), Some(b)) if Fingerprint.of(a) == Fingerprint.of(b) =>
+        Some(Fingerprint.Text.richer(left = a, right = b))
+      case (a, b) => a.orElse(b)
+    this
+      .modify(_.citekey)
+      .setTo(citekey)
+      .modify(_.title)
+      .setTo(
+        pick(
+          Field.Title,
+          automatic = Source.Title.lift.carried(
+            Fingerprint.Text.richer(
+              left = Fingerprint.Text.lift.carried(title),
+              right = Fingerprint.Text.lift.carried(right.title)
+            )
+          ),
+          left = title,
+          offered = right.title
+        )
+      )
+      .modify(_.authors)
+      .setTo(
+        pick(
+          Field.Authors,
+          automatic = Fingerprint.Text
+            .authors(
+              left = authors.map(Fingerprint.Text.lift.carried(_)),
+              right = right.authors.map(Fingerprint.Text.lift.carried(_))
+            )
+            .map(Source.Author.lift.carried(_)),
+          left = authors,
+          offered = right.authors
+        )
+      )
+      .modify(_.doi)
+      .setTo(
+        pick(
+          Field.Doi,
+          automatic = doi.orElse(right.doi),
+          left = doi.orElse(right.doi),
+          offered = right.doi.orElse(doi)
+        )
+      )
+      .modify(_.year)
+      .setTo(
+        pick(
+          Field.Year,
+          automatic = year.orElse(right.year),
+          left = year.orElse(right.year),
+          offered = right.year.orElse(year)
+        )
+      )
+      .modify(_.venue)
+      .setTo(publication.map(Source.Venue.lift.carried(_)))
+      .modify(_.status)
+      .setTo(standing)
+      .modify(_.topics)
+      .setTo(
+        Fingerprint.Text
+          .names(
+            left = topics.map(Fingerprint.Text.lift.carried(_)),
+            right = right.topics.map(Fingerprint.Text.lift.carried(_))
+          )
+          .map(Source.Topic.lift.carried(_))
+      )
+      .modify(_.regions)
+      .setTo(
+        Fingerprint.Text
+          .names(
+            left = regions.map(Fingerprint.Text.lift.carried(_)),
+            right = right.regions.map(Fingerprint.Text.lift.carried(_))
+          )
+          .map(Source.Region.lift.carried(_))
+      )
+      .modify(_.tags)
+      .setTo(
+        Fingerprint.Text
+          .tags(
+            left = tags.map(Fingerprint.Text.lift.carried(_)),
+            right = right.tags.map(Fingerprint.Text.lift.carried(_))
+          )
+          .map(Source.Tag.lift.carried(_))
+      )
+      .modify(_.period)
+      .setTo(span)
+      .modify(_.summary)
+      .setTo(
+        prose(
+          Field.Summary,
+          left = summary.map(Fingerprint.Text.lift.carried(_)),
+          offered = right.summary.map(Fingerprint.Text.lift.carried(_))
+        ).map(Source.Summary.lift.carried(_))
+      )
+      .modify(_.notes)
+      .setTo(
+        prose(
+          Field.Notes,
+          left = notes.map(Fingerprint.Text.lift.carried(_)),
+          offered = right.notes.map(Fingerprint.Text.lift.carried(_))
+        ).map(Source.Notes.lift.carried(_))
+      )
+      .modify(_.provenance)
+      .setTo(provenance.orElse(right.provenance))
+      .modify(_.sha256)
+      .setTo(if decisions.get(Field.Body).contains(Choice.Right) then right.sha256.orElse(sha256)
+      else sha256.orElse(right.sha256))
+      .modify(_.citedBy)
+      .setTo((citedBy.toVector ++ right.citedBy).maxOption)
+      .modify(_.influential)
+      .setTo((influential.toVector ++ right.influential).maxOption)
+      .modify(_.added)
+      .setTo(if summon[Ordering[Source.Added]].lt(right.added, added) then right.added else added)
+
+  def differing(right: Source): Set[Source.Field] =
+    import Source.Field
+    def prose(left: Option[Fingerprint.Text], offered: Option[Fingerprint.Text]): Boolean =
+      left.flatMap(Fingerprint.Text.present).zip(offered.flatMap(Fingerprint.Text.present)).exists(_ != _)
+    val sameDoi = doi.flatMap(_.normalized).exists(key => right.doi.flatMap(_.normalized).contains(key))
+    Vector(
+      Option.when(doi.flatMap(_.normalized).zip(right.doi.flatMap(_.normalized)).exists(_ != _))(Field.Doi),
+      Option
+        .when(year.zip(right.year).exists((a, b) => a != b && !(sameDoi && a.elapsedSince(b).abs == 1L)))(Field.Year),
+      Option.when(
+        status != right.status && status != Source.Status.Unassessed && right.status != Source.Status.Unassessed
+      )(Field.Status),
+      Option.when(
+        prose(
+          left = summary.map(Fingerprint.Text.lift.carried(_)),
+          offered = right.summary.map(Fingerprint.Text.lift.carried(_))
+        )
+      )(Field.Summary),
+      Option.when(
+        prose(
+          left = notes.map(Fingerprint.Text.lift.carried(_)),
+          offered = right.notes.map(Fingerprint.Text.lift.carried(_))
+        )
+      )(Field.Notes),
+      Option.when(period.zip(right.period).exists(_ != _))(Field.Period)
+    ).flatten.toSet
+
+  def evidence(
+      right: Source,
+      isbns: Vector[Source.Isbn],
+      offeredIsbns: Vector[Source.Isbn],
+      aliases: Set[Citekey],
+      offeredAliases: Set[Citekey]
+  ): Source.Evidence =
+    val keys = Set(
+      Option
+        .when(doi.flatMap(_.normalized).exists(key => right.doi.flatMap(_.normalized).contains(key)))(Source.Key.Doi),
+      Option.when(
+        sha256
+          .flatMap(Source.Sha256.normalized)
+          .exists(key => right.sha256.flatMap(Source.Sha256.normalized).contains(key))
+      )(Source.Key.Original),
+      Option.when(
+        isbns.flatMap(Source.Isbn.isbn13).toSet.intersect(offeredIsbns.flatMap(Source.Isbn.isbn13).toSet).nonEmpty
+      )(Source.Key.Isbn)
+    ).flatten
+    val titleKey = Fingerprint.of(Fingerprint.Text.lift.carried(title))
+    val offeredTitleKey = Fingerprint.of(Fingerprint.Text.lift.carried(right.title))
+    Source.Evidence(
+      keys,
+      Set(
+        Option.when(titleKey.nonEmpty && titleKey == offeredTitleKey)(Source.Clue.TitleFingerprint),
+        Option.when(
+          (aliases.intersect(offeredAliases + right.citekey) ++ offeredAliases.intersect(aliases + citekey)).nonEmpty
+        )(Source.Clue.Alias)
+      ).flatten
+    )
 
 object Source:
+  enum Key derives CanEqual:
+    case Doi, Original, Isbn
+
+  enum Clue derives CanEqual:
+    case TitleFingerprint, Alias
+
+  final case class Evidence(strong: Set[Key], clues: Set[Clue])
+
+  enum Field derives CanEqual:
+    case Title, Authors, Doi, Year, Status, Summary, Notes, Period, Body
+
+  enum Choice derives CanEqual:
+    case Left, Right, Concat, Hull
+
   type Title = Title.T
   object Title extends Newtype[String, Pure]:
     extension (title: Title) private[sources] def plain: String = unwrap(title)
+
+    def renameSuggestion(title: Title, citekey: Citekey, taken: Set[Citekey]): Option[Citekey] =
+      val key = Citekey.rawOf(citekey)
+      val suffix = key.dropWhile(_ != '_').drop(1)
+      val text = Fingerprint.Text.lift.carried(title)
+      val significant = Fingerprint.Text.significant(text)
+      val words = Fingerprint.Text
+        .tokens(text)
+        .filter(significant)
+        .map(word => unwrap(lift.carried(word)).filter(character => character.isLetterOrDigit && character < 128))
+        .filter(word => word.nonEmpty && !suffix.contains(word))
+      words.headOption
+        .flatMap(word => Citekey.from(key + word))
+        .filterNot(taken)
+        .orElse(
+          ('b' to 'z').iterator
+            .flatMap(letter => Citekey.from(key + letter.toString))
+            .find(candidate => !taken(candidate))
+        )
 
   type Author = Author.T
   object Author extends Newtype[String, Pure]
@@ -137,7 +382,10 @@ object Source:
         Some(unwrap(calibre).trim).filter(text => text.nonEmpty && text.forall(_.isDigit)).map(carry)
 
   type Sha256 = Sha256.T
-  object Sha256 extends Newtype[String, Pure]
+  object Sha256 extends Newtype[String, Pure]:
+    def normalized(hash: Sha256): Option[Sha256] =
+      val value = unwrap(hash).trim.toLowerCase(Locale.ROOT)
+      Option.when(value.nonEmpty)(carry(value))
 
   type Licence = Licence.T
   object Licence extends Newtype[String, Pure]:

@@ -10,15 +10,18 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Period
 import domain.library.Citekey
 import kernel.Newtype
+import util.data.exchange.{Fingerprint, Span}
 import util.identity.{Origin, Record}
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.github.iltotore.iron.constraint.numeric.{Greater, Interval}
 
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 import scala.annotation.tailrec
+import scala.math.{atan2, cos, pow, sin, sqrt, toRadians}
 
 final case class Finding(
     id: Finding.Id,
@@ -36,9 +39,153 @@ final case class Finding(
     created: Option[Finding.Time],
     updated: Finding.Time,
     origin: Id[Origin]
-)
+):
+  def samePlace(other: Finding, within: Finding.Kilometres): Finding.Threshold =
+    val points = point
+      .zip(other.point)
+      .map((a, b) => Finding.Kilometres.between(left = a, right = b).within(within) == Finding.Threshold.Met)
+    val regions = region
+      .map(Fingerprint.Text.lift.carried(_))
+      .flatMap(Fingerprint.Text.present)
+      .zip(other.region.map(Fingerprint.Text.lift.carried(_)).flatMap(Fingerprint.Text.present))
+      .map((a, b) => Fingerprint.of(a) == Fingerprint.of(b))
+    if points.orElse(regions).forall(identity) || points.contains(true) || regions.contains(true) then
+      Finding.Threshold.Met
+    else Finding.Threshold.Missed
+
+  def folded(right: Finding): Finding =
+    val span = period
+      .zip(right.period)
+      .map { (a, b) =>
+        if b.end.signed - b.start.signed < a.end.signed - a.start.signed then b else a
+      }
+      .orElse(period)
+      .orElse(right.period)
+    val cautious = confidence
+      .zip(right.confidence)
+      .map { (a, b) =>
+        if b.ordinal > a.ordinal then b else a
+      }
+      .orElse(confidence)
+      .orElse(right.confidence)
+    this
+      .modify(_.region)
+      .setTo(
+        region
+          .map(Fingerprint.Text.lift.carried(_))
+          .flatMap(Fingerprint.Text.present)
+          .orElse(right.region.map(Fingerprint.Text.lift.carried(_)).flatMap(Fingerprint.Text.present))
+          .map(Finding.Region.lift.carried(_))
+      )
+      .modify(_.point)
+      .setTo(point.orElse(right.point))
+      .modify(_.period)
+      .setTo(span)
+      .modify(_.periodName)
+      .setTo(if span == period then periodName.orElse(right.periodName) else right.periodName.orElse(periodName))
+      .modify(_.tags)
+      .setTo(
+        Fingerprint.Text
+          .tags(
+            left = tags.map(Fingerprint.Text.lift.carried(_)),
+            right = right.tags.map(Fingerprint.Text.lift.carried(_))
+          )
+          .map(Finding.Tag.lift.carried(_))
+      )
+      .modify(_.confidence)
+      .setTo(cautious)
+      .modify(_.significance)
+      .setTo(significance.orElse(right.significance))
 
 object Finding:
+  enum Threshold derives CanEqual:
+    case Met, Missed
+
+  enum Match:
+    case Same(right: Finding, left: Finding)
+    case Near(right: Finding, left: Finding, jaccard: Similarity)
+    case Unmatched(right: Finding)
+
+  type Similarity = Similarity.T
+  object Similarity extends Newtype[Double, Interval.Closed[0.0, 1.0]]:
+    def of(left: Set[Fingerprint.Text], right: Set[Fingerprint.Text]): Similarity =
+      val union = left.union(right)
+      refine(if union.isEmpty then 0.0 else left.intersect(right).size.toDouble / union.size.toDouble)
+        .fold(refusal => throw IllegalStateException(refusal.toString), identity)
+    extension (value: Similarity)
+      def atLeast(limit: Similarity): Threshold =
+        if unwrap(value) >= unwrap(limit) then Threshold.Met else Threshold.Missed
+    def descending: Ordering[Similarity] = Ordering.by[Similarity, Double](unwrap).reverse
+
+  type Kilometres = Kilometres.T
+  object Kilometres extends Newtype[Double, Pure]:
+    def between(left: LatLon, right: LatLon): Kilometres =
+      val a = toRadians(unwrap(lift.carried(left.latitude)))
+      val b = toRadians(unwrap(lift.carried(right.latitude)))
+      val longitude = toRadians(unwrap(lift.carried(right.longitude)) - unwrap(lift.carried(left.longitude)))
+      val square =
+        pow(sin((b - a) / 2.0), 2.0) + cos(a) * cos(b) * pow(sin(longitude / 2.0), 2.0)
+      val bounded = square.max(0.0).min(1.0)
+      carry(6371.0 * 2.0 * atan2(sqrt(bounded), sqrt(1.0 - bounded)))
+    extension (value: Kilometres)
+      def within(limit: Kilometres): Threshold =
+        if unwrap(value) <= unwrap(limit) then Threshold.Met else Threshold.Missed
+
+  def matches(left: Vector[Finding], right: Vector[Finding], within: Kilometres, near: Similarity): Vector[Match] =
+    def ordered(values: Vector[Finding]): Vector[Finding] = values.sortWith { (a, b) =>
+      val label = summon[Ordering[Id]].compare(a.id, b.id)
+      label < 0 || (label == 0 && a.uid.precedes(b.uid))
+    }
+    val locals = ordered(left)
+    val incoming = ordered(right)
+    def words(finding: Finding): Set[Fingerprint.Text] =
+      Fingerprint.Text.significant(Fingerprint.Text.lift.carried(finding.claim))
+    def overlap(a: Finding, b: Finding): Boolean =
+      a.period.zip(b.period).forall((x, y) => Span.of(x).overlaps(Span.of(y)) == Span.Overlap.Yes)
+    @tailrec def pairSame(
+        rest: List[Finding],
+        found: Map[Entity[Record], Finding],
+        taken: Set[Entity[Record]]
+    ): (Map[Entity[Record], Finding], Set[Entity[Record]]) = rest match
+      case Nil             => (found, taken)
+      case offered :: tail =>
+        locals.find(kept =>
+          !taken(kept.uid) && words(offered).nonEmpty && words(kept) == words(offered) &&
+            overlap(a = kept, b = offered) && kept.samePlace(offered, within) == Threshold.Met
+        ) match
+          case Some(kept) => pairSame(tail, found.updated(offered.uid, kept), taken + kept.uid)
+          case None       => pairSame(tail, found, taken)
+    val same = pairSame(incoming.toList, Map.empty, Set.empty)
+    @tailrec def pairNear(
+        rest: List[Finding],
+        found: Map[Entity[Record], (Finding, Similarity)],
+        taken: Set[Entity[Record]]
+    ): Map[Entity[Record], (Finding, Similarity)] = rest match
+      case Nil             => found
+      case offered :: tail =>
+        val selected = locals
+          .filterNot(value => taken(value.uid))
+          .filter(kept => kept.period.nonEmpty && offered.period.nonEmpty && overlap(a = kept, b = offered))
+          .map(kept => kept -> Similarity.of(left = words(kept), right = words(offered)))
+          .filter((_, score) => score.atLeast(near) == Threshold.Met)
+          .sortBy((kept, score) => (score, kept.id))(using
+            Ordering.Tuple2(using Similarity.descending, summon[Ordering[Id]])
+          )
+          .headOption
+        selected match
+          case Some((kept, score)) => pairNear(tail, found.updated(offered.uid, (kept, score)), taken + kept.uid)
+          case None                => pairNear(tail, found, taken)
+    val close = pairNear(incoming.filterNot(value => same._1.contains(value.uid)).toList, Map.empty, same._2)
+    incoming.map(offered =>
+      same._1
+        .get(offered.uid)
+        .map(kept => Match.Same(right = offered, left = kept))
+        .orElse(
+          close.get(offered.uid).map((kept, score) => Match.Near(right = offered, left = kept, jaccard = score))
+        )
+        .getOrElse(Match.Unmatched(offered))
+    )
+
   type Id = Id.T
   object Id extends Newtype[String, Pure]:
     private[findings] def at(citekey: Citekey, ordinal: Int): Id = carry(s"$citekey#$ordinal")
@@ -49,10 +196,26 @@ object Finding:
       val text = unwrap(id)
       Option.when(text.contains('#'))(text.takeWhile(_ != '#')).flatMap(Citekey.from)
 
+    def following(citekey: Citekey, taken: Set[Id], count: Count): Vector[Id] =
+      val prefix = s"$citekey#"
+      val greatest = taken.toVector
+        .map(unwrap)
+        .filter(_.startsWith(prefix))
+        .map(_.drop(prefix.length))
+        .filter(value => value.nonEmpty && value.forall(character => character >= '0' && character <= '9'))
+        .map(BigInt(_))
+        .maxOption
+        .getOrElse(BigInt(0))
+      Vector.tabulate(Count.number(count))(index => carry(prefix + (greatest + index + 1).toString))
+
     extension (id: Id)
       def renamed(from: Citekey, to: Citekey): Option[Id] =
         val prefix = s"$from#"
         Option.when(unwrap(id).startsWith(prefix))(carry(s"$to#${unwrap(id).drop(prefix.length)}"))
+
+  type Count = Count.T
+  object Count extends Newtype[Int, Greater[-1]]:
+    private[findings] def number(count: Count): Int = unwrap(count)
 
   type Prefix = Prefix.T
   object Prefix extends Newtype[String, Pure]:

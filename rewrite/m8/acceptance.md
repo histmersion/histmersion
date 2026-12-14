@@ -1470,3 +1470,17 @@ including their JS wire parts, all seven architecture suites and all 115 server 
 correction, root `Test/compile` and the four library contribution cases passed again. The tracked format check
 and package/import audit of all 18 changed Scala files passed. Logs are local build artifacts in
 `target/m8-s5-required.log`, `target/m8-s5-root-final.log`, `target/m8-s5-format.log` and `target/m8-s5-imports.log`.
+## 26. Canonical library merge decisions (2026-12-14)
+
+Source field folds and finding matching/folds now operate on the existing `Source` and `Finding` models.
+Source evidence exposes normalized DOI, original-digest and ISBN matches, title fingerprints and old-citekey
+evidence. Typed rename suggestions exclude taken live labels and aliases. Source folds retain local identity,
+creator, origin and revision time, select richer metadata, union tags/names, apply explicit prose/status/period
+choices and select the original belonging to the chosen body side. Finding matching pairs exact claims before
+near claims, one to one, with time/place gates and deterministic label order. Finding folds retain local claim
+and provenance, use narrower dates and cautious confidence, and allocate following numeric finding labels.
+
+`library-infra/testOnly *SourceFoldSuite *FindingFoldSuite` passed five pure cases. All seven architecture
+suites passed, including E-CONCEPT. This closes these owner decision primitives, not the S6 matching-score
+pipeline, planning, import/apply or a final-row ledger section. No second domain entity model, enforcement
+change or re-recorded oracle answer was introduced.
