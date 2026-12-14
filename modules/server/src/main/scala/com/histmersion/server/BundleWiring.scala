@@ -11,14 +11,14 @@ import domain.catalogue.places.{PlaceExchange, PostgresPlaceExchange}
 import domain.kernel.database.Transactor
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
+import domain.library.Citekey
 import domain.library.acquisition.AssessmentService
 import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
 import domain.library.exchange.LibraryExchange
-import domain.library.Citekey
 import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
-import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import domain.library.sources.SourceService
+import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import util.data.exchange.{
   Bundle,
   BundleEncoding,

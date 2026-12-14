@@ -21,7 +21,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
 | **S5a** library contribution | owner export and decision scope audited in §32; registered canonical exports, compact whole/since equality and populated evidence handoff on both twins | S6/S8/S9 retain import-dependent home mutations, planning, apply and final-row execution; no complete exchange-scenario acceptance |
-| **S5b** catalogue contribution | canonical period reader/decision seam on both twins; §29; catalogue binding and compact replay absent | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
+| **S5b** catalogue contribution | registered four-kind and seven-auxiliary contribution; canonical owner decisions, twin contracts and compact whole/since replay; §34 | S6/S7 execute all three planning rounds; S8/S9 imports/apply/ledger/final rows remain pending |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
 | **S5e** goals/worklists/identity | later engine work is no prerequisite for data preservation | existing Goal/QueueItem/aliases/tombstones and follow-up services, twin contracts and original reports/rows; no empty M9 placeholder |
@@ -1626,3 +1626,54 @@ unimplemented. The existing catalogue `MissingBinding` refusal remains. `next-ba
 `2aed3bef33f026db7047567d293f826aabc86296`; its #543 API is `util.database.SharedTransactor.atomically`,
 with a by-name body and ambient service participation. No rebase or duplicate transaction implementation was
 performed. Subsequent catalogue composition must use that landed API.
+
+## 34. Complete the S5b owner contribution (2026-12-14)
+
+The owner supplied the binary geometry boundary required by §33 in a separate prerequisite. The catalogue's
+GeoJSON adapter uses that boundary's EWKB codec; the format constants remain there. The shared transaction
+scope follows the landed `SharedTransactor.atomically` API. No further enforcement change was needed.
+
+The catalogue now supplies all four record kinds and seven auxiliary entries through the util-data contribution
+port. Production composition registers its reader, so catalogue export no longer refuses `MissingBinding`.
+Cross-feature source/finding identities, bodies and candidate inputs come through owner service ports.
+
+| Assignment | Executable evidence | Boundary |
+|---|---|---|
+| Place/Period/Event/Attestation identity, origin, creator and update metadata | `PlaceExchangeSuite`, `PeriodExchangeSuite`, `EventExchangeSuite`, `CatalogueContributionSuite`, both twins | Real owner writes; canonical records with Chimney archive projections |
+| Historical ranges and geometries | Same contracts; `CatalogueDecisionSuite`, `EwkbLawSuite` | Null differs from an open range; exact EWKB revisions and geometry identity; Unicode ordering |
+| Place/event aliases, site types, event catalogue, corrections, candidates and checks | Shared `CatalogueContributionSuite` | Independent strict cutoffs, retained rejected candidates, renamed references, provider re-import conflicts, structured PostgreSQL correction text |
+| Place/event matching and field choices | `CatalogueDecisionSuite` | Normalized labels, supplied spatial evidence, overlapping dates/place gates, keyed child unions and local identity retention; S6 gathers/ranks candidates |
+| Period field choices | `PeriodDecisionSuite` | Canonical historical periods and retained local identity; S6 composes questions |
+| Attestation identity and anchors | `CatalogueDecisionSuite`, `BodyAnchorSuite`, `LibraryEvidenceContributionSuite` | Localized target/quote identity, quote re-anchoring and explicit clearing of positions; S6/S9 compose decisions and follow-ups |
+| Spatial containment and derived event links | `GazetteerHierarchySuite`, shared compact replay | Owner services rebuild relations/candidates, including overrides and library findings; no final-answer row seeding |
+| Initial whole, changed whole and since archives | `CatalogueReplaySuite`, both twins, compact requests 533/562/563 | All eleven ordered catalogue entries; exact revisions, captured identities and provenance |
+
+The replay executes the original exporter setup inputs at requests 489–532 and its later divergent mutations
+at 547–561. Non-catalogue media operations and read-only job-status polls do not populate catalogue state.
+Original LPF, PeriodO and event-provider inputs pass through the catalogue owners; source writes pass through
+the library owner. Attestation creation uses the captured creation-clock input separately from the advancing
+mutation clock. REST creator provenance follows the original exporter. Comparison uses the unchanged compact
+archives in their recorded order, preserving revision hashes and captured record/reference identities.
+Only the existing permitted volatile timestamp normalization applies; identities map to themselves.
+
+This closes S5b's owner projection/decision boundary. It does not complete the immutable replay ledger's pending
+scenario sections. `catalogue/data.txt` import/plan and `catalogue/exchange.txt` planning rounds 1, 2 and 3,
+resolution readback, applied/list/show/ledger, home rows and incremental import into the copy retain their
+S6/S7/S8/S9 assignments. No master answer, capture, ledger classification or oracle difference was re-recorded.
+
+Final local validation used the pinned GraalVM JDK 25 from `.sdkmanrc`. Root `Test/compile` passed, followed by
+`testOnly *` for boundary-geometry, every util-data/library/catalogue part (including JVM/JS wire and verified
+parts), architecture and server. The matrix recorded 318 suite runs and 2,266 cases, with zero failed or ignored;
+this includes the quota suite's standalone run in addition to its full library-infra run. Both quota runs passed
+with the existing 30-second timeout. Library-infra's complete run used serial suite scheduling, without changing
+any source timeout or build file. All eight architecture suites and all 119 server suites passed; the real
+converter integration ran from a temporary project directory and passed. Test databases used port 55473 and
+names ending `_test`.
+
+After the final written-import tidy and explicit provider-conflict assertions, root `Test/compile` passed again,
+and the complete server rerun passed 119 suites / 984 cases, with zero failed or ignored. Catalogue replay still
+passed both twins and all three archive boundaries. `scripts/enforcement/format-check.sh` passed, including its
+parse-error canary; the import audit checked all 44 changed Scala files with zero mismatches; `git diff --check`
+passed. Logs are `target/m8-s5b-final-gates.log`, `target/m8-s5b-final-recheck.log`,
+`target/m8-s5b-final-format.log` and `target/m8-s5b-final-imports.log`. No further owner decision or enforcement
+change is required for S5b. The work remains on `pr-m8-s5`, in signed local commits, without a push.
