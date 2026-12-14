@@ -1,14 +1,17 @@
-package com.histmersion.util.plugins.guard
+package com.histmersion
+package util.plugins.guard
 
-import com.histmersion.domain.kernel.problem.Fault
-import com.histmersion.kernel.Secret
-import com.histmersion.plugin.api.{Credential, Http, Plugin, SecretVault}
-import com.histmersion.util.http.{Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.plugins.{Grants, Keyring, PluginSet}
-import com.histmersion.util.storage.Content
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.problem.Fault
+import kernel.Secret
+import plugin.api.{Credential, Http, Plugin, SecretVault}
+import util.http.{Address, Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
+import util.plugins.{Grants, Keyring, PluginSet}
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class GrantedHttpSuite extends FunSuite:
   private val grants = Grants(
@@ -23,6 +26,40 @@ final class GrantedHttpSuite extends FunSuite:
     Http.Header.Name("Authorization"),
     Http.Header.Value.Hidden(Credential(Credential.Setting("api-key")))
   )
+
+  test("bounded rendition reads use the pinned downloader and reject oversized bodies"):
+    val sent = AtomicReference(Vector.empty[Request])
+    val outbound = Outbound.scripted(
+      request => fail(s"unbounded request: ${request.url}"),
+      _ => Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)))),
+      (request, _, _) =>
+        val _ = sent.updateAndGet(_ :+ request)
+        Right(Response(Status(200), Vector.empty, Content.utf8("1234")))
+    )
+    val url = Http.Url("https://api.zq.example/image")
+    assert(GrantedHttp(grants, keyring, outbound, Some(Response.Largest(4L))).get(url, Vector.empty).isRight)
+    assert(GrantedHttp(grants, keyring, outbound, Some(Response.Largest(3L))).get(url, Vector.empty).isLeft)
+    assertEquals(sent.get().size, 2)
+
+  test("bounded redirects check grants at every hop and never download an ungranted URL"):
+    val sent = AtomicReference(Vector.empty[Request])
+    val outbound = Outbound.scripted(
+      request => fail(s"unbounded request: ${request.url}"),
+      _ => Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)))),
+      (request, _, _) =>
+        val _ = sent.updateAndGet(_ :+ request)
+        Right(
+          Response(
+            Status(302),
+            Vector(Header(Header.Name("Location"), Header.Value("https://outside.example/image"))),
+            Content.utf8("")
+          )
+        )
+    )
+    val answer = GrantedHttp(grants, keyring, outbound, Some(Response.Largest(4L)))
+      .get(Http.Url("https://api.zq.example/image"), Vector.empty)
+    assertEquals(answer, Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)))
+    assertEquals(sent.get().size, 1)
 
   private def keyring: Keyring =
     val settled = Keyring(plugin)

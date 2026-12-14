@@ -143,6 +143,10 @@ final class MediaHostSuite extends FunSuite:
     assertEquals(call.complete(item, client), Right(item))
     assertEquals(call.completeAll(Vector(item), client).map(_.items.keySet), Right(Set(item.key)))
     assertEquals(
+      call.download(Http.Url("https://unused.example/image"), client).left.map(_.head.outcome),
+      Left(Outcome.Unreachable)
+    )
+    assertEquals(
       journal.all.map(_.operation),
       Vector(
         ProviderCalled.Media.Describe,
@@ -151,7 +155,8 @@ final class MediaHostSuite extends FunSuite:
         ProviderCalled.Media.SearchEvent,
         ProviderCalled.Media.SearchTargets,
         ProviderCalled.Media.Complete,
-        ProviderCalled.Media.CompleteAll
+        ProviderCalled.Media.CompleteAll,
+        ProviderCalled.Media.Download
       ).map(ProviderCalled.Operation.media)
     )
     assertEquals(

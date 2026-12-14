@@ -20,4 +20,8 @@ object Mime extends Newtype[String, Pure]:
       case _              => "application/octet-stream"
   )
 
-  private[assets] def image(mime: Mime): Boolean = unwrap(mime).startsWith("image/")
+  private[media] def image(mime: Mime): Boolean = unwrap(mime).startsWith("image/")
+
+  private[media] def contentType(mime: Mime): Mime = carry(
+    unwrap(mime).takeWhile(_ != ';').trim.toLowerCase(Locale.ROOT)
+  )
