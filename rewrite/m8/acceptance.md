@@ -1298,3 +1298,103 @@ The first three commits are `ccbf0f59d7`, `14c2cbee8d` and `359b238c11`, created
 GPG signature headers. Independent `git verify-commit` could not open GPG's trust database (`Operation not
 permitted`); the escalation request returned `approval request failed`. Signature verification is not established
 by this environment. No push, branch switch, stash, enforcement edit or master-answer re-record was performed.
+
+## 21. S5 prerequisite audit and S4 mapping draft (2026-12-14)
+
+This records the earlier draft attempt. The prerequisite and mapping results below supersede its open status.
+
+The `m8-s5` clone starts at `9515d06422793dd4c8e61f37a21ff28a32e063a6`, with a clean worktree and no WIP
+commit. It does not contain landed prerequisite #532, `3de18706331f51075d6e852edc0cd916fdcb9b00` (`Allow
+Chimney in model, infra and config parts`). The local `next-base` contains that commit. This branch's
+`Architecture.scala` still provides Chimney only to surface parts. No enforcement file was edited, and no
+prerequisite commit was integrated while clarification of the task's no-enforcement-edits constraint was pending.
+
+The uncommitted `stored/StoredManifest.scala` draft replaces both directions of the explicit manifest mapping
+with `transformInto`, letting Chimney derive the nested instance, file, blob and reference mappings. The unused
+hand-written reference conversion is removed. No custom `Transformer` is introduced. This is a draft awaiting
+the prerequisite and compilation, not a completed S4 mapping commit or S5 implementation.
+
+`sbt --client "Test/compile"` failed in util-data-infra with this diagnostic at `StoredManifest.scala:11`:
+
+```text
+[E008] Not Found Error
+import io.scalaland.chimney.dsl.*
+value scalaland is not a member of io
+(util-data-infra / Compile / compileIncremental) Compilation failed
+```
+
+The initial `sbt --client "util-data-infra/compile"` was blocked during build startup by a Metals-generated
+`project/metals.sbt`: `[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`.
+That generated file was removed. Metals 2.0.0-RC1 was attempted; its stale BSP command initially referenced a
+removed sbt installation, and its `compile-file` calls returned `Compilation cancelled.` No successful Metals
+diagnostic or compilation is claimed. The ignored BSP launcher was updated to the installed sbt command.
+
+`bash scripts/enforcement/format-check.sh` passed both the negative canary and tracked-source check;
+`git diff --check` passed. The required util-data, library, catalogue, architecture and server `testOnly *`
+gates have not run. No database or production directory was used, no master answer was changed, and no commit
+or push was made. S5a/S5b owner readers, decoders, planning rules, twin contracts and compact replay execution
+remain outstanding. Their existing acceptance rows remain unchanged.
+
+Proposed mapping commit, once the prerequisite and all required gates pass: `Derive bundle manifest mappings
+with Chimney`, containing `StoredManifest.scala` and the updated evidence in this document. The prerequisite
+integration decision is outstanding; no new rule or upstream-library change has been proposed.
+
+## 22. Landed Chimney prerequisite and bundle mappings (2026-12-14)
+
+The owner's explicitly requested `git cherry-pick 3de1870633` succeeded on `m8-s5`, producing signed commit
+`ef5e1cec6c`. It contains exactly the landed prerequisite's two files, `project/enforcement/Architecture.scala`
+and `rewrite/design/modules.md`. No additional enforcement edit was made. There was no WIP commit at the tip.
+
+`StoredManifest.scala` now derives both directions, including nested instance, file, blob and reference records,
+with Chimney. `StoredBundles.scala` derives file/blob-to-tar-header, tar-header-to-file and manifest-to-metadata
+projections. Computed paths, measured lengths and digests remain explicit inputs to the derived mappings. No
+custom `Transformer` was needed. `BundleEncodingSuite.scala` exercises populated instance labels, since clocks,
+file records, blob totals and reference fields in the manifest round trip, including an absent reference digest.
+
+Root `sbt --client "Test/compile"` passed. The following `testOnly *` commands were run through one sbt client
+with the test URL fixed to local port 55473 and `histmersion_test`, the converter enabled, its directory supplied
+through `HISTMERSION_TEST_CONVERTER_DIR`, and existing PostgreSQL tools on `PATH`:
+
+```text
+util-data-model/testOnly *; util-data-infra/testOnly *; util-data-wire/testOnly *;
+util-data-wire-js/testOnly *; util-data-surface/testOnly *; util-data-config/testOnly *;
+library-model/testOnly *; library-infra/testOnly *; library-wire/testOnly *;
+library-wire-js/testOnly *; library-surface/testOnly *; library-config/testOnly *;
+catalogue-model/testOnly *; catalogue-infra/testOnly *; catalogue-wire/testOnly *;
+catalogue-wire-js/testOnly *; catalogue-surface/testOnly *; catalogue-config/testOnly *;
+architecture/testOnly *; server/testOnly *
+```
+
+All **237 suites / 1,737 cases** passed, with zero failures or ignored tests. After the last two additional record
+projections, fresh root `Test/compile`, `util-data-infra/compile` and `util-data-infra/testOnly *` passed again
+(13 suites, zero failures or ignored tests). `bash scripts/enforcement/format-check.sh` passed its negative
+canary and tracked-source check.
+`ImportConventions.scala --check` inspected the three changed Scala files: zero required changes.
+`git diff --check` passed. No oracle answer was re-recorded.
+
+The initial build startup again found an ignored, generated `project/metals.sbt` and refused it with
+`[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`. Removing only that generated
+file restored the build. The prior local Metals endpoint was unavailable, and its escalation returned
+`approval request failed`; no successful Metals diagnostic is claimed. sbt compilation supplies the compiler
+evidence above. An attempted pinned PostgreSQL installation was blocked by the global cache's sandbox boundary;
+no installation was needed once the existing tools and running port-55473 test cluster were located.
+
+### S5 owner handoff on this stack
+
+S5a/S5b are not implemented or accepted by this mapping change. The stack still starts from
+`3e23bbf55a464d437abbd38139346c40257e6809`, and does not contain M6's event/evidence owner services. For example,
+`git cat-file -e HEAD:modules/catalogue/model/src/main/scala/com/histmersion/domain/catalogue/events/EventService.scala`
+reports:
+
+```text
+fatal: path 'modules/catalogue/model/src/main/scala/com/histmersion/domain/catalogue/events/EventService.scala' does not exist in 'HEAD'
+```
+
+The analogous paths for `evidence/AttestationService.scala` and `evidence/EventLinkService.scala` are absent too.
+They exist in `next-base`, including the event model/read work starting at `37f9ead1b7`, the evidence model at
+`21002321c2`, its infra/twins at `9def5fdf63`, event writes/import at `b2ce48bdc1` and their subsequent fixes.
+The catalogue-owned source-reference handoff is in `65be0a20de`. S5b's catalogue replay needs these owners to
+execute its setup mutations, and S5a's cross-owner reference/re-anchor checks need the populated owner ports.
+This task explicitly singled out the Chimney prerequisite for cherry-picking; no other prerequisite integration,
+branch change, duplicate catalogue owner implementation, push or stash was performed. The required M6 handoff
+needs integration into the stack before those parts can be compiled and exercised through their actual services.
