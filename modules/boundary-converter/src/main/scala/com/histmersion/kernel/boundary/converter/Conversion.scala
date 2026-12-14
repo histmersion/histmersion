@@ -1,15 +1,22 @@
-package com.histmersion.kernel.boundary.converter
+package com.histmersion
+package kernel.boundary.converter
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.http.{Client, Status, Url}
-import com.histmersion.util.storage.Content
+import domain.kernel.problem.{Outcome, Problem as KernelProblem}
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import util.http.{Client, Status, Url}
+import util.storage.Content
+
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
+
 import scala.math.{max, min}
 
 object Conversion:
   final case class Upload(filename: Filename, content: Content, quality: Quality)
+  final case class Thumbnail(mime: Image.Mime, base64: Image.Base64, width: Image.Dimension, height: Image.Dimension)
+      derives KindlingsJsonValueCodec
   enum Quality derives CanEqual:
     case Fast, High
 

@@ -1,11 +1,14 @@
-package com.histmersion.kernel.boundary.converter
+package com.histmersion
+package kernel.boundary.converter
 
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import java.time.Instant
-import com.histmersion.util.http.{Client, Http, Method, Request, Response, Status, Url}
-import com.histmersion.util.storage.Content
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.{Id, IdSource}
+import util.http.{Client, Http, Method, Request, Response, Status, Url}
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicReference
 
 final class ConverterHttpSuite extends FunSuite:
   private def ids: IdSource = new IdSource:
@@ -115,3 +118,32 @@ final class ConverterHttpSuite extends FunSuite:
       Right(response(Status(200), "{\"status\":\"ok\"}"))
     }
     assertEquals(ConverterHttp(http, settings, ids).health, Right(()))
+
+  test("thumbnails send the original and configured size without inspecting a document"):
+    val http = Http.scripted { request =>
+      assertEquals(request.url, Url("http://converter.test/thumbnail"))
+      assertEquals(request.timeout, Some(Client.Seconds(60L)))
+      assertEquals(request.protocol, Client.Protocol.Http1)
+      val body = request.body.getOrElse(fail("no upload")).text
+      assert(body.contains("%PDF-fixture"))
+      assert(body.contains("name=\"max_px\"\r\n\r\n330"), body)
+      assert(!body.contains("force_quality"), body)
+      Right(response(Status(200), """{"mime":"image/png","base64":"AA==","width":12,"height":7}"""))
+    }
+    assertEquals(
+      ConverterHttp(http, settings, ids).thumbnail(upload, Conversion.Pixels(330), Client.Seconds(60L)),
+      Right(
+        Conversion.Thumbnail(
+          Conversion.Image.Mime("image/png"),
+          Conversion.Image.Base64("AA=="),
+          width = Conversion.Image.Dimension(12),
+          height = Conversion.Image.Dimension(7)
+        )
+      )
+    )
+
+  test("thumbnail refusals and malformed responses remain typed converter problems"):
+    Vector(Status(422), Status(200)).foreach { status =>
+      val client = ConverterHttp(Http.scripted(_ => Right(response(status, "broken"))), settings, ids)
+      assert(client.thumbnail(upload, Conversion.Pixels(330), Client.Seconds(60L)).isLeft)
+    }

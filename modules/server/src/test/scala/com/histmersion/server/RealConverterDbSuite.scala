@@ -12,7 +12,9 @@ import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Upload, Worker}
 import domain.library.sources.{Body, Source}
 import domain.library.stored.StoredIngest
+import domain.media.assets.{Bytes as ImageBytes, FigureHeader, Mime, Name, NewFigure}
 import kernel.Newtype
+import kernel.boundary.converter.Conversion
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.rows
@@ -30,8 +32,11 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.time.Duration
 import java.util.Random
+import javax.imageio.ImageIO
 
 import scala.caps.SharedCapability
 import scala.collection.immutable.ArraySeq
@@ -127,6 +132,32 @@ final class RealConverterDbSuite extends FunSuite:
               attempts += 1
               Scope.sleep(Duration.ofMillis(50L))
             assert(running.converter.health.isRight, running.logs.read(Key("converter.log")).map(_.text).toString)
+            val image = BufferedImage(48, 24, BufferedImage.TYPE_INT_RGB)
+            val encoded = ByteArrayOutputStream()
+            assert(ImageIO.write(image, "png", encoded))
+            val picture = NewFigure(
+              Name("fixture.png"),
+              Mime("image/png"),
+              ImageBytes.from(encoded.toByteArray.toVector),
+              None,
+              None
+            )
+            val thumbnails = running.converter.thumbnails(Conversion.Pixels(16), Client.Seconds(60L))
+            val thumbnail = thumbnails.thumbnail(picture).fold(problems => fail(problems.toString), identity)
+            assertEquals(thumbnail.name, picture.name)
+            assertEquals(thumbnail.mime, Mime("image/jpeg"))
+            assertEquals(thumbnail.width, Some(NewFigure.Width(16)))
+            assertEquals(thumbnail.height, Some(NewFigure.Height(8)))
+            val measured = FigureHeader.file(thumbnail.name, thumbnail.bytes)
+            assertEquals(measured.width, thumbnail.width)
+            assertEquals(measured.height, thumbnail.height)
+            assert(
+              thumbnails
+                .thumbnail(
+                  NewFigure(Name("bad.png"), Mime("image/png"), ImageBytes.from(Vector[Byte](1, 2)), None, None)
+                )
+                .isLeft
+            )
             val originals = StoredOriginals(
               originals = Files.inMemory(Location.IngestOriginals),
               acquired = Files.inMemory(Location.Spool)

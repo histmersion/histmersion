@@ -22,6 +22,10 @@ object Mime extends Newtype[String, Pure]:
 
   private[media] def image(mime: Mime): Boolean = unwrap(mime).startsWith("image/")
 
+  def imageType(mime: Mime): Option[Mime] =
+    val normal = contentType(mime)
+    Option.when(image(normal))(normal)
+
   private[media] def contentType(mime: Mime): Mime = carry(
     unwrap(mime).takeWhile(_ != ';').trim.toLowerCase(Locale.ROOT)
   )
