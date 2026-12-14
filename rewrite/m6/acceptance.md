@@ -3,7 +3,7 @@
 The M6 row of `../roadmap.md` (the catalogue: places, periods, events, attestations, map tiles; the gazetteer and
 event-catalogue plugins), slice by slice: the evidence that it holds on `next`, what is in flight, and what is
 missing and why. "CI" is the `next` workflow. This audit starts at `next-base`
-`53b52608cc`. Sections 1 and 11 describe the current state; sections 4–10 retain
+`53b52608cc`. Sections 1 and 12 describe the current state; sections 4–11 retain
 dated checkpoints, including failures subsequently resolved. M6 is **not accepted**.
 
 ## 1. The slice state
@@ -13,22 +13,22 @@ dated checkpoints, including failures subsequently resolved. M6 is **not accepte
 | periods (seed, PeriodO) | met (#386–#399) | `PostgresPeriodServiceSuite`/`InMemoryPeriodServiceSuite` on both twins, `PeriodsOracleSuite` (server) replaying `periods.txt` |
 | **S1** the oracle fixture and harness | met (#407; `fixture.sql` re-captured with `source_chunks`, #482) | `CatalogueOracleSuite`, `PeriodsOracleSuite` (server) — the recorded lines replay end to end |
 | **S2** places: model, store, reads | met (#408–#413) | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
-| **S3** the hand-curated writes | landed (#423, #429, #431, #436); production override rematerialisation implemented locally, database proof blocked (§11) | Historical `PlacesControllersSuite` 16/16 and the captured write replay remain recorded below. The closure continuation rematerialises the edited place in its write transaction and adds an exclusion/reset regression; the PostgreSQL suite cannot connect to 55473. No new override parity result is claimed. |
-| **S4** the gazetteer | landed (#437, #438, #446, #448); site-type handoff landed in #503; configured pruning wired locally (§11) | The config/domain Chimney transformer, custom words, normalization and empty-set disabling pass three pure regressions. Both production consumers receive the configured set. Historical twin/trigger and captured gazetteer evidence remains below; the database rerun is blocked by 55473. |
+| **S3** the hand-curated writes | met locally; landed (#423, #429, #431, #436), both override twins and full-copy proof pass | PostgreSQL rematerialises only the edited place in its write transaction; InMemory recomputes named/point/polygon links from retained finding facts. The shared contract passes 16 cases on each twin; PostgreSQL also passes the shared-name placeholder regression. Full-copy override and reset return exact matching 200 responses after the existing listener timeout is applied (§12). |
+| **S4** the gazetteer | met locally; landed (#437, #438, #446, #448), site-type handoff in #503, configured pruning in `b61bd15b88` | Both production consumers receive the configured set. The Chimney conversion, custom words, normalization and empty-set disabling pass their regressions. Both gazetteer twins, trigger/land cases and captured gazetteer replay pass in the final isolated run (§12). |
 | **S5 / S5b** the basemap | met: S5 (1/7–3/7) in #451–#453, the rest of S5 and S5b in #461, merged 2026-12-11 with its required checks | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6** the plugin kinds and upstreams | met: #460, merged 2026-12-11 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
-| **S7** the first-party plugins | landed in #503, 2026-12-13 | All six plugins have manifest grants and replay suites (10 gazetteer and 15 event/refinement tests). SPI 13 supplies in-memory ZIP decoding; SPI 14 adds a staged, guarded site-type refiner. Host suites prove discovery, generation retention, targeted reloads, both HTTP listings, idempotent fetch jobs, imported parent relations and real refinement jobs with dry runs, refresh and limits. Gazetteer contracts pass 15 in-memory and 16 Postgres cases; refinement contracts pass three cases on each twin, including finding and media placements. E-PLUGINSCAN refuses `java.io.File` in both plugin parts and the external fixture. S7's landing did not wire persistent event imports; the local closure continuation supplies the production adapter, with database proof still open (§11). |
+| **S7** the first-party plugins | met locally; landed in #503, production event adapter in `e2f19c74a6` | All plugin, host, SPI and testkit suites pass. Real contributions run under manifest grants, pacing, record validation and Chimney mappings. Full-copy GVP and Wikidata completed reports and stored name enrichment match master. Refinement's job response remains an owner proposal, separately listed in §12. |
 | **S8** events: model, store, reads | met; landed in #504, 2026-12-13 | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the 2026-12-12 restored-copy proof: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check"). This is historical evidence, not a run on the 2026-12-14 backup. |
-| **S9** events writes/import | landed in #504; production adapter wired locally; **capture and restored-copy write proofs remain open** | `RegisteredCatalogues` uses the real contributions, manifest grants, pacing, validation and Chimney mappings. The eleven in-memory import cases, four runner cases and three adapter/name cases pass. Both import/patch captures are actively selected by the replay, but remain `NotYet` until their answers are verified. The PostgreSQL replay and restored-copy proof cannot connect to 55473 (§11). |
+| **S9** events writes/import | met locally; landed in #504, production adapter and replay corrections committed | Both original import/patch captures replay as `Same`; fixture and answer bytes are unchanged. The full-copy run matches completed GVP/Wikidata imports, the stored event-id mapping, the successful 200/200 patch and ordered enriched names. Job-start 200 versus master's 202 remains an owner proposal (§12). |
 | **S10** attestations, leads, passages | met; landed in #504, 2026-12-13 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; catalogue-owned source references with contracts on both twins; `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines. §6 records the evidence-surface differences. |
-| **S11** tiles | landed in #512, 2026-12-13; **cold latency and live-copy ordering proof remain open** | Historical captured replay proves 106 exact successes, 76 individually checked ordering-only differences and three refusals (§9). The live runner now invokes that same Scala/InMemory proof for each differing payload pair. The newest-backup attempt passes the disk guard but cannot connect to 55473; no new latency, cause or live ordering result is claimed (§11). |
+| **S11** tiles | landed in #512; **cold latency remains open** | The captured replay passes 106 exact successes, 76 individually checked ordering differences and three refusals. The newest-backup full run checks 726 requests and proves all 258 sites / 83 events byte differences individually against the InMemory order, with zero field/status/ETag/conditional differences and passing invalidation probes. Sites first p95/max remain 142.29/2,188.59 ms; events max is 199.39 ms (§12). No latency waiver is claimed. |
 
 The roadmap's three gates are audited individually in §10. `map.txt`'s twenty
 feed/aggregate reads and four tools replay; its sites/events tile responses are
 classified individually. Its 91 media tile lines remain M7's. Both full lint
 answers and bundle/exchange work remain M8's; the catalogue-owned lint rows have
-their own replay. The two event import/patch captures remain unverified M6 gates, not an
-unlanded S7 dependency. Passing historical p95 measurements do not close the cold
+their own replay. The two event import/patch captures now pass; the remaining
+technical gates are recorded in §12. Passing historical p95 measurements do not close the cold
 interactive target or the live runner's separate byte gate.
 
 ## 2. Deferred items
@@ -1402,3 +1402,256 @@ Shared files below are split by the named hunks, not duplicated between commits.
 | `Rematerialise findings after place overrides` | `modules/catalogue/infra/.../gazetteer/PostgresGazetteerRepository.scala`; `.../places/{PlaceWriteQueries,PostgresPlaceRepository,PostgresPlaceServiceSuite}.scala`; `.../places/refinement/PostgresServiceSuite.scala`; `.../maptiles/PostgresMapTileServiceSuite.scala`; `PlacesConfig.scala`'s tolerance-transformer hunk; `histmersionServer.scala` and `CatalogueOracleSuite.scala`'s repository-constructor hunks |
 | `Check live tile permutations against the InMemory twin` | `scripts/dev/{events-read-equivalence,test-events-read-equivalence,tiles-read-equivalence,test-tiles-read-equivalence}.py`; `modules/server/src/test/scala/com/histmersion/server/liveTileOrder.scala` |
 | `Record M6 integration and blocked copy proofs` | `rewrite/m6/acceptance.md`, `rewrite/STATUS.md` |
+
+## 12. Restored test cluster continuation (2026-12-14)
+
+This checkpoint supersedes §11's connection failures and uncommitted-work
+status. All database work uses the existing shared cluster on 55473, user
+`histmersion`, and owned scratch databases ending `_test`. No cluster was
+created. No live database, 5432 or 55573 was used. Work remains local to
+`close-m6`; nothing was pushed.
+
+### Integration commits
+
+The five commits proposed in §11 were made with the file/hunk ownership in
+that table, in order:
+
+| Commit | Subject |
+|---|---|
+| `e2f19c74a6` | Wire registered event catalogue imports |
+| `b61bd15b88` | Honor configured point-area pruning |
+| `b45879b54e` | Rematerialise findings after place overrides |
+| `82f93d841f` | Check live tile permutations against the InMemory twin |
+| `e98c6292cc` | Record M6 integration and blocked copy proofs |
+
+The continuation also records these coherent follow-ups:
+
+| Commit / subject | Files / purpose |
+|---|---|
+| `fdedafb91a`, `fe3172dce8`, `b39f05e5fb`: checked placement-set refactoring | `tools/refactor/placement-sets.py`, with seven fixtures; mechanical changes are separated from their application |
+| `d8b25729b4`: Rematerialise InMemory findings after place overrides | `FindingPlaces.scala`, `FindingPlacesSuite.scala`, `InMemoryPlaceRepository.scala`, `CatalogueState.scala`, `Event.scala`, the shared `PlaceServiceContract` and the callers/fixtures receiving explicit geometry decoding and tolerance |
+| `4cf2f7d665`: Avoid repeated site-property decoding in cold tile reads | `PlaceSql.scala`, `SiteTypesSql.scala`, `SiteTypesSqlSuite.scala` |
+| `9bf9db0416`: Replay event imports with the original fixture chronology | `EventsControllers.scala`, `EventsJobRunner.scala`, `EventsJobRunnerSuite.scala`, `CatalogueOracle.scala`, `CatalogueOracleSuite.scala` |
+| `75362284c6`: Verify clustered tile order on restored test copies | `CapturedTileOrder.scala`, `GridTileOrder.scala`, `GridTileOrderSuite.scala`, `liveTileOrder.scala`; the event/tile copy runners and their tests |
+| `af0d413d75`: Limit override assignment candidates to the edited places | `PostgresGazetteerRepository.scala`; apply master's early filters before placeholder coverage and explicit-name resolution |
+| `b2d35f0c24`: Compare catalogue writes on restored scratch databases | `scripts/dev/{catalogue-copy-equivalence,test-catalogue-copy-equivalence}.py`; server test entry points `CopyCatalogue.scala` / `copyCatalogueServer.scala`; synthetic `events/copy-names.json` |
+| `fc0033b760`: Resolve repeated finding names once per period | `PostgresGazetteerRepository.scala`, `PostgresPlaceServiceSuite.scala`; reuse geocoder answers within one rematerialisation while retaining every finding link |
+| `f9c501fa92`: Follow the stored catalogue id when patching imported events | `scripts/dev/catalogue-copy-equivalence.py`; compare the provider-record mapping and patch its actual stored event |
+| `3e6019d014`: Apply the configured request timeout to the HTTP listener | `histmersionServer.scala`, `CopyCatalogue.scala`; apply the existing request budget to Netty's request and idle timeouts |
+| Record restored-copy proofs and remaining cold-read blocker | `rewrite/m6/acceptance.md`, `rewrite/STATUS.md`; final evidence, cleanup and separate owner proposals |
+
+### S9 capture replay and InMemory overrides
+
+The original import-plus-patch answers now replay successfully. The fixture
+stores findings written after master's overrides; the replay restores those
+unchanged original INSERT statements immediately before the recorded places
+rebuild, rather than exposing future findings to earlier overrides. The
+fixture and answer files themselves remain unchanged. The two S9 ledger rows
+move from `NotYet` to `Same`: 191 `Same`, nine `Intended`, three `NotYet` and
+94 `Written` top-level blocks, still 297 in total. The remaining `NotYet`
+blocks are the two complete M8 lint answers and M7's media tile block.
+Imports use the real catalogue title as their
+job subject, including the dry-run suffix. The replay supplies both required
+wire booleans explicitly. No comparison normalization was widened.
+
+InMemory now retains finding facts and a set of finding/place links, so one
+finding can belong to multiple places. Override and reset recompute the edited
+place's named, point and polygon assignments from those facts and the supplied
+geometry codec/tolerance. Other place links survive. The pure cases check
+geometry, time exclusion, reset and duplicate-link handling; the shared named
+override regression passes on both twins (16 cases each). This is evidence for
+these assignment paths, not a claim that every placeholder/geocoder case is
+exhaustively covered. The broader `Gone.unlocated` proposal remains separate.
+
+### Newest-backup profiling
+
+The newest available dump is `histmersion-20261214T025418Z.dump`. A full restore
+has 1,818,744 places, 17,841,486 place names, 4,247 events, 16,877 findings and
+1,850,560 finding/place links in each copy. Its three densest z6 site buckets
+contain 60,717, 54,802 and 46,526 rows. The 40 GB free-space guard remains in
+force. Restores omit production ACLs because the fresh test cluster does not
+have the production query role. Template cloning happens only after the first
+scratch restore and ANALYZE finish, before either server starts.
+
+The first full run (`target/close-m6/resumed-tiles.json`) compared 726 requests,
+three warm reads and weak conditionals. It found no semantic, field, status,
+ETag, stability or conditional differences. Raw SHA differences were 258 sites
+and 83 events; the then item-only checker proved 185 and refused 156 clustered
+cases. Both changed-cell invalidation probes passed. Next sites first-read
+p95/max were 126.902/2,150.604 ms; warm p95/max were 2.769/5.358 ms.
+
+The separate SQL profile (`target/close-m6/profile-tiles.json`) retained full
+site density, omitting unused name data. Database-scoped `auto_explain` settings
+applied only to the two owned copies. A 2,107.993 ms next plan spent 2,009.217 ms
+in its 114,184-row site index scan, with 85,151 shared hits and 31,916 shared
+reads. A typed 1,293.354 ms plan read 88,339 site rows and executed 17 empty
+JSON-array function scans 91,236 times each. PostgreSQL reports JIT unavailable.
+These are block counts, not measured I/O times. SQL accounts for most of the
+HTTP outlier; JVM encoding costs have not been independently timed.
+
+The cold-read change guards absent site-type property shapes before decoding
+them and simplifies the time predicate to avoid repeated modern-property
+decoding for dated rows. Ten null, missing, malformed-shape and populated SQL
+projections match the pure decoder. The grid proof separately validates each
+actual cluster key, coordinate and position, then invokes InMemory
+`GridCell.merge`; metadata, dictionary multiplicities and complete feature
+multisets must still match. Three crafted cases check mixed singleton/cluster
+order and refusal of changed geometry, wrong coordinates and multiplicity.
+
+The post-change sites profile (`target/close-m6/postfix-tiles.json`) checked
+360 requests with three warm reads and weak conditionals. All 258 raw byte
+differences now receive an individual grid/InMemory proof. There are no
+semantic, field, status, ETag, stability or conditional differences; both
+changed-cell probes pass. Both scratch copies and their files were dropped,
+and the cleanup query found no leftovers.
+
+| Sites profile | Next first p50 / p95 / max ms | Next warm p95 / max ms |
+|---|---:|---:|
+| Before property guards | 3.73 / 154.38 / 2,234.25 | 3.06 / 8.17 |
+| After property guards | 3.92 / 138.23 / 2,251.04 | 2.66 / 4.61 |
+
+The first-read p95 improves in this comparison, but the maximum does not.
+The post-change slowest SQL plan still takes 2,151.079 ms with 31,677 shared
+reads. These measurements do **not** close the cold-read target. The runner
+still exits 1 with `budget_failures: ["tiles-sites:first"]`; SQL scanning and
+property access remain a technical blocker, not an owner waiver. No builds
+ran during either profiling measurement.
+
+The final full run (`target/close-m6/final-full-tiles.json`, log
+`final-full-tiles.log`) restores all 17,841,486 name rows and the complete
+catalogue corpus above. It checks all **726 requests**, three warm reads and
+weak conditionals. All **258 sites and 83 events** raw byte differences are
+individually proved ordering permutations; the other 385 responses are byte
+identical. No semantic, decoded-field, status, ETag, stability or conditional
+difference remains. Both changed-cell invalidation probes pass. Both owned
+copies and scratch files are dropped and the cleanup query is empty. No build
+or other restore runs during the measurements.
+
+| Endpoint | Next first p50 / p95 / max ms | Next warm p95 / max ms |
+|---|---:|---:|
+| sites tiles | 3.69 / 142.29 / 2,188.59 | 2.69 / 4.58 |
+| events tiles | 2.80 / 25.66 / 199.39 | 13.12 / 16.68 |
+| findings feed | 43.38 / 52.54 / 52.54 | 4.67 / 4.67 |
+| events geo feed | 8.97 / 12.26 / 12.26 | 4.99 / 4.99 |
+
+The strict payload proof gate is now met. **The latency gate is not:** the
+runner exits 1 with `budget_failures: ["tiles-sites:first"]`. Sites miss the
+100 ms first-read p95 check, and both tile layers have first-read maxima over
+100 ms. The property guards and time-predicate change do not solve the broad
+cold SQL scan. M6 remains unaccepted for this technical reason; the remaining
+owner proposals below do not waive it.
+
+### Restored-copy write harness
+
+`scripts/dev/catalogue-copy-equivalence.py` restores the full catalogue into
+two owned scratch databases on 55473, starts master's installed native server
+and next's real catalogue adapter/import and PostgreSQL place services, and
+uses the captured GVP/Wikidata answers through loopback/scripted upstreams.
+Next's unrelated services use the test composition. It compares completed
+GVP and Wikidata import reports, a patch of the imported event, ordered stored
+Wikidata names/aliases, and period override/reset answers. The only value
+normalization is declared creation/update/fetch/retrieval timestamps and UUID
+values; other strings, numbers, arrays, missing fields and nulls remain exact.
+Job-start status is recorded separately. Non-JSON HTTP errors retain their
+status and body, unsuccessful answers fail the check, and partial evidence
+is checkpointed so a later failure cannot leave a stale successful report.
+
+The first full write attempt reached the imports, patch and names, then
+next's override returned 503:
+
+```text
+Closing connection with 503: no response produced within the request timeout of 20 seconds
+```
+
+The earlier harness then raised `json.decoder.JSONDecodeError: Expecting
+value: line 1 column 1 (char 0)` while reading that empty response. Both copies
+were cleaned up. The correction filters assignment candidates to the edited
+places before expensive coverage and name resolution, matching master's
+behavior. The empty-database harness smoke passed four checks but is not
+counted as restored-copy evidence. Its synthetic name-response fixture is
+`events/copy-names.json`; no original capture or snapshot was re-recorded.
+
+The next full run (`target/close-m6/copy-writes-full.json`) confirmed matching
+GVP and Wikidata completed reports and two ordered, enriched Wikidata name rows
+on each copy. It also exposed the harness's wrong empty-fixture patch id:
+the restored GVP record maps to the existing `thera_eruption`, not
+`gvp_13879`; both old patch requests returned 404 and the check correctly
+failed. The override still returned master 200 / next 503, followed by master
+200 / next 404 on reset after next's cancelled transaction. Both copies were
+dropped and the cleanup query was empty.
+
+The further correction resolves each distinct finding name/period once per
+kind hint during rematerialisation, then projects the answer back to every
+original finding, as master does. The cache is local to that repository call.
+A PostgreSQL regression retains both placeholder links sharing one resolved
+name and period; all 17 place cases pass. The copy harness now reads and
+compares the unique stored catalogue mapping before patching its event, and
+requires successful HTTP status as well as an exact normalized answer.
+
+The corrected mapping run (`target/close-m6/copy-writes-fixed.json`) passes
+both imports, the stored event-id comparison, the successful 200/200 patch and
+the ordered enriched names. Override/reset still return 200/503 and 200/404;
+cleanup again succeeds. This exposed a separate listener integration gap:
+master applies `server.request-timeout-seconds` to both Netty request and idle
+timeouts, while next declared the same setting but left Netty at its 20-second
+default. The production and copy listeners now apply the existing configured
+budget (reference default 1,800 seconds). No configuration default or test
+timeout was increased. A long override can therefore finish its transaction
+under the same HTTP budget as master.
+
+The final full write run (`target/close-m6/copy-writes-listener.json`, log
+`copy-writes-listener.log`) completes with **seven matching checks**: GVP and
+Wikidata import reports, the stored event-id mapping, the successful imported
+event patch, ordered enriched Wikidata names, period override and reset.
+Every HTTP write returns 200 on both copies and no compared field differs.
+Both sides store two enriched Wikidata name rows, including the expected
+alias. Master 202 / next 200 job starts remain separately reported. The report
+has `smoke: false`, `completed: true`, `equal: true`. Both full copies and
+scratch files were dropped and the cleanup query found no leftovers.
+
+### Final Scala and tool validation
+
+Root `Test/compile` and uncached `testOnly *` pass for every requested project:
+all six `catalogue-*`, all eight first-party `plugins-*`, all seven
+`util-plugins-*`, `plugin-api`, `plugin-testkit`, `server` and `architecture`.
+The final isolated run contains **197 suites, 1,461 cases, zero failed and zero ignored**.
+The real converter is explicitly enabled and its database test executes.
+The log is `target/close-m6/final-isolated-required.log`. Earlier all-green runs
+had 196 suites / 1,457 cases and 197 suites / 1,460 cases; the final run adds
+the three grid-proof cases and the shared-name placeholder regression.
+The 217 connection failures in §11 are fully superseded.
+
+A later rerun overlapped the full restore's index builds and hit four existing
+30-second case timeouts, in `PostgresGeometrySuite`,
+`PostgresAttestationSourceReferencesSuite`, `PostgresEventImportServiceSuite`
+and `PostgresEventServiceSuite`:
+
+```text
+java.util.concurrent.TimeoutException: test timed out after 30 seconds
+```
+
+That run stopped at catalogue infra (`target/close-m6/final-all-after-resolution.log`).
+All four cases pass in the final isolated full run. No test timeout or
+enforcement rule was changed.
+
+All 40 Python/refactoring cases pass: 19 tile-runner, nine event-runner, five
+write-comparison and seven placement-refactoring fixtures. The package/import
+audit inspects all 46 changed module Scala sources and reports zero changes
+needed (`target/close-m6/imports-listener-final.log`). The format canary and complete
+tracked-source check pass (`target/close-m6/format-listener-final.log`), as does
+`git diff --check`. The original catalogue fixture, answers and snapshots have
+an empty diff against `next-base`. Only the two authorized enforcement files
+named in §11 differ; no additional enforcement or owner-protected file was changed.
+
+### Owner decisions
+
+- The existing M6 proposals in `migration.md` §6 still require acceptance or
+  veto. In particular, refinement's 200 `{pending,job,applied}` versus master's
+  202 job response is a proposal, not accepted behavior.
+- Import job-start status is also reported separately from completed-job
+  equivalence: master returns 202 and next 200 under the existing job-envelope
+  proposal. Successful completed imports do not decide that proposal.
+- The broader place removal/merge `Gone.unlocated` proposal is not closed by
+  the override fix. No latency waiver or acceptance of unproved tile changes
+  is requested. The two authorized enforcement policy decisions remain the
+  cherry-picks recorded in §11; no additional enforcement file was changed.
