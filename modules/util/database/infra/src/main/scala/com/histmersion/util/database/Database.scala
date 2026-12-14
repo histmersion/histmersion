@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
 
+import scala.caps.SharedCapability
 import scala.util.Using
 import scala.util.control.NonFatal
 
@@ -37,6 +38,9 @@ final class Database private (
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
     gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer, transactions)))
 
+  def exclusively[A](patience: Duration)(work: Database.Quiet ?=> A): Either[Problems, A] =
+    gate.quiesce(patience)(work(using Database.Quiet(this, PostgresTransactor(pool, None, observer))))
+
   def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool).flatMap { version =>
     try
       pool.getHikariPoolMXBean.softEvictConnections()
@@ -47,7 +51,41 @@ final class Database private (
 
   private[database] def dataSource: DataSource = pool
 
-  def queryAccess[A](use: QueryAccess => A): A = QueryAccess.opened(pool, settings, application)(use)
+  def queryAccess[A](use: QueryAccess => A): A = QueryAccess.opened(pool, settings, application, gate)(use)
+
+  def worker(): Either[Problems, WriteGate.Lease] = gate.admit(gate.lease())
+
+  def restored(
+      access: QueryAccess
+  )(using quiet: Database.Quiet, held: Database.Held): Either[Problems, Schema.Version] =
+    if !quiet.belongs(this) then Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+    else
+      try
+        pool.getHikariPoolMXBean.softEvictConnections()
+        for
+          version <- migrate()
+          _ <- restoredSettings()
+          _ <- access.restored()
+          _ <- held.check()
+        yield version
+      finally pool.getHikariPoolMXBean.softEvictConnections()
+
+  private def restoredSettings(): Either[Problems, Unit] =
+    try
+      connect(pool) {
+        val commands = Vector(
+          sql"SELECT format('ALTER DATABASE %I SET random_page_cost = 1.1', current_database())",
+          sql"SELECT format('ALTER DATABASE %I SET plan_cache_mode = force_custom_plan', current_database())"
+        )
+        commands.foreach(_.query[String].run().foreach { text =>
+          val statement = summon[DbCon].connection.createStatement()
+          try
+            val _ = statement.execute(text)
+          finally statement.close()
+        })
+      }
+      Right(())
+    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
 
   def holding[A](work: Database.Held ?=> A): Either[Problems, A] =
     val held = Database.Held(session, key)
@@ -59,6 +97,9 @@ final class Database private (
       )
 
 object Database:
+  final class Quiet private[Database] (database: Database, val transactor: Transactor) extends SharedCapability:
+    private[database] def belongs(other: Database): Boolean = database eq other
+
   final class Maintenance private[database] (pool: DataSource, gate: WriteGate):
     def vacuum(table: Schema.Table, registered: Set[Schema.Table], analyze: Schema.Analyze): Either[Problems, Unit] =
       if !registered.contains(table) then Left(NonEmptyVector.one(DatabaseProblem.UnregisteredMaintenanceTable(table)))

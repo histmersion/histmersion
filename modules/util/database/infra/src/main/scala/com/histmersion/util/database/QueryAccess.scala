@@ -12,18 +12,42 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.{connect, sql, DbCon}
 import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 
+import java.util.concurrent.atomic.AtomicReference
 import javax.sql.DataSource
 
-final class QueryAccess private (source: DataSource, val role: QueryAccess.Role, limits: Statement.Limits)
-    extends Statement.Reader:
+final class QueryAccess private (
+    source: DataSource,
+    initial: QueryAccess.Role,
+    limits: Statement.Limits,
+    gate: WriteGate,
+    application: DataSource,
+    settings: DatabaseSettings.Query
+) extends Statement.Reader:
+  private val current = AtomicReference(initial)
   private val statements: ReadOnlyStatements = ReadOnlyStatements(source, limits)
 
-  def run(statement: Statement): Either[Problems, Statement.Result] = role match
+  def role: QueryAccess.Role = current.get()
+
+  private[database] def restored(): Either[Problems, Unit] =
+    QueryAccess.evict(source)
+    val result = QueryAccess.provisioned(application, settings)
+    val _ = current.updateAndGet {
+      case QueryAccess.Role.Dedicated(_) => QueryAccess.Role.Dedicated(result.left.toOption)
+      case unavailable                   => unavailable
+    }
+    QueryAccess.evict(source)
+    result
+
+  def run(statement: Statement): Either[Problems, Statement.Result] = gate.admit(allowed(statement)).flatten
+
+  private def allowed(statement: Statement): Either[Problems, Statement.Result] = role match
     case QueryAccess.Role.Dedicated(None)           => statements.run(statement)
     case QueryAccess.Role.Dedicated(Some(problems)) => Left(problems)
     case QueryAccess.Role.Application(problems)     => Left(problems)
 
-  def relations(): Either[Problems, Vector[Schema.Relation]] = role match
+  def relations(): Either[Problems, Vector[Schema.Relation]] = gate.admit(allowedRelations()).flatten
+
+  private def allowedRelations(): Either[Problems, Vector[Schema.Relation]] = role match
     case QueryAccess.Role.Dedicated(None)           => readableRelations()
     case QueryAccess.Role.Dedicated(Some(problems)) => Left(problems)
     case QueryAccess.Role.Application(problems)     => Left(problems)
@@ -38,7 +62,7 @@ final class QueryAccess private (source: DataSource, val role: QueryAccess.Role,
                WHERE t.table_schema = 'public'
                  AND t.table_name NOT IN ('spatial_ref_sys', 'geometry_columns', 'geography_columns',
                                           'flyway_schema_history')
-               ORDER BY t.table_name, c.ordinal_position"""
+               ORDER BY t.table_name COLLATE "C", c.ordinal_position"""
           .query[ColumnRow.Tuple]
           .rows
           .map(_.map(ColumnRow.fromTuple))
@@ -53,14 +77,39 @@ object QueryAccess:
   private[database] def opened[A](
       application: DataSource,
       settings: DatabaseSettings,
-      holder: Instance.Holder
+      holder: Instance.Holder,
+      gate: WriteGate
   )(use: QueryAccess => A): A =
     val provisioning = provisioned(application, settings.query)
     reached(settings, holder) match
       case Right(pool) =>
-        try use(QueryAccess(pool, Role.Dedicated(provisioning.left.toOption), settings.query.limits))
+        try
+          use(
+            QueryAccess(
+              source = pool,
+              initial = Role.Dedicated(provisioning.left.toOption),
+              limits = settings.query.limits,
+              gate = gate,
+              application = application,
+              settings = settings.query
+            )
+          )
         finally pool.close()
-      case Left(refused) => use(QueryAccess(application, Role.Application(refused), settings.query.limits))
+      case Left(refused) =>
+        use(
+          QueryAccess(
+            source = application,
+            initial = Role.Application(refused),
+            limits = settings.query.limits,
+            gate = gate,
+            application = application,
+            settings = settings.query
+          )
+        )
+
+  private def evict(source: DataSource): Unit = source match
+    case pool: HikariDataSource => pool.getHikariPoolMXBean.softEvictConnections()
+    case _                      => ()
 
   private def reached(settings: DatabaseSettings, holder: Instance.Holder): Either[Problems, HikariDataSource] =
     try

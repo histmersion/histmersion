@@ -36,7 +36,7 @@ final class PostgresTransactor private[database] (
       val scope = current.get()
       scope.check(pool)
       work(using Connected.Read(scope.connection, observer))
-    else reads.transact(work(using Connected.Read(summon[DbTx], observer)))
+    else fenced(reads.transact(work(using Connected.Read(summon[DbTx], observer))))
 
   def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     if current.isBound then
@@ -84,10 +84,14 @@ final class PostgresTransactor private[database] (
             finally scope.owner.unlock()
           }
         catch case rolledBack: PostgresTransactor.RolledBack => Left(rolledBack.problems)
-      if mode == PostgresTransactor.Mode.Write then admitted(opened) else opened
+      admitted(opened)
 
   def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    snapshots.transact(work(using Connected.Read(summon[DbTx], observer)))
+    fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
+
+  private def fenced[A](work: => A): A = gate match
+    case None        => work
+    case Some(guard) => guard.admit(work).fold(problems => throw PostgresTransactor.Refused(problems), identity)
 
   private def committed[A](work: WriteTx ?=> Either[Problems, A]): Either[Problems, A] =
     try
@@ -129,5 +133,7 @@ object PostgresTransactor:
         case NonFatal(error) =>
           val _ = exception.compareAndSet(None, Some(error))
           throw error
+
+  final class Refused(val problems: Problems) extends RuntimeException, NoStackTrace
 
   final private class RolledBack(val problems: Problems) extends RuntimeException, NoStackTrace

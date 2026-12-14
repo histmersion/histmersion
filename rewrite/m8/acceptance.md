@@ -981,3 +981,54 @@ owner's backup folder and installed application were not test targets. CI and fu
 
 No additional owner decision or enforcement change is requested by these completed steps. The existing M8 plan
 and acceptance requirements remain in force.
+
+## 15. S3 database admission and restored-pool prerequisites (2026-12-14)
+
+This step extends the database mechanisms from §14; it does not complete S3 or S4. The maintenance service,
+production worker lifecycle and public workflows still have the acceptance boundary stated in the plan.
+
+Application reads, repeatable-read snapshots and dedicated read-only queries now take the same admission gate
+as writes. An exclusive operation waits for all admitted work before fencing queued worker leases. A failed drain
+retains the epoch; a completed drain retires it even if the exclusive work fails. Admission reopens in a `finally`
+that also covers failure while waiting, including an overflowing deadline. Worker lease acquisition refuses while
+the gate is closed. These leases are a database primitive; this step does not claim that production workers are
+bound to them yet.
+
+Database.exclusively lends a private-constructor Quiet capability. Database.restored requires that capability and
+the existing held instance lock, evicts application connections, runs the adopted migration chain, reapplies
+master's database settings, reprovisions the dedicated read-only role, evicts its connections and checks the lock.
+Read-only relation discovery uses `COLLATE "C"` with column ordinal as the final key. A scratch ICU-collated database
+tests punctuation, case, accents, private-use and supplementary Unicode table names, preserves column order, and
+repeats the assertions after pool renewal. Query-role fixtures use separate temporary roles to avoid cross-suite
+catalogue updates; their databases and roles are removed by their owning brackets.
+
+The focused database checks cover stale leases, failed-drain epoch preservation, exception reopening, refusal of
+application/read-only reads while exclusive, new-table grants after renewal, schema 116, effective database
+settings, lock retention and read/write admission afterward. The unchanged StoredRestoreSuite also passes its
+lossless row-and-sequence comparison on separate source/copy `*_test` databases and its excluded-log assertions.
+Master reference remains `411ba5c21f77bb722d9e4423279904fb4d9ef256`; maintenance controllers, WriteGate, Db settings
+and read-only-pool behavior were read with `git show`, without copying Scala implementations.
+
+Root `Test/compile` passed. `testOnly *` passed for util-data-model/infra/wire/wire-js/surface/config/verified,
+util-database-model/infra/config, util-process-model/launcher/infra, operations, cli, architecture and server:
+**140 suite executions / 1,003 cases**, zero failed/ignored/cached suites. The server portion is **84 suites /
+745 cases**, including the enabled converter fixture. A mistakenly requested `util-data-verified-check/testOnly *`
+is not a project test target and stopped the first command after the passing data suites; the remaining named
+gates ran in a second command. The new lease-admission guard then received root compilation and the focused
+WriteGateSuite/DatabaseMaintenanceSuite rerun. No answer or snapshot was re-recorded.
+
+All sbt runs used the server with the database URL fixed to `127.0.0.1:55473/histmersion_test`; database fixtures
+reject other ports and names. Archive, converter and other file fixtures used temporary directories. The live
+database, owner's backup directory and deployed install were not targets. The format script passed its negative
+canary and tracked-source check; written import auditing covered all eight changed Scala files. Its rewrite
+mechanically changed only Database and WriteGateSuite package/import declarations. Existing sbt/tool deprecation
+and JVM Unsafe warnings were reported without changing flags or dependencies.
+
+Metals 2 symbol/source lookup works through its MCP server. Its sbt build attachment generated a redundant
+`project/metals.sbt`, rejected by `[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`.
+The alternative connection had no build targets and returned `Compilation cancelled.` The generated files were
+removed, temporary connection configuration was removed and the prior local index/cache restored. The explicitly
+requested sbt compile/test commands supplied validation; no enforcement file, plugin pin or warning filter changed.
+
+The coherent prerequisite commit is `Fence database access and renew restored pools`: Database, PostgresTransactor,
+QueryAccess, WriteGate, DatabaseProblem, DatabaseMaintenanceSuite, WriteGateSuite, TestDatabase and this ledger.

@@ -1,8 +1,11 @@
-package com.histmersion.util.database
+package com.histmersion
+package util.database
 
-import com.histmersion.domain.kernel.problem.Problems
-import java.time.Duration
+import domain.kernel.problem.Problems
+
 import munit.FunSuite
+
+import java.time.Duration
 
 final class WriteGateSuite extends FunSuite:
   private def refusals[A](result: Either[Problems, A]): Vector[DatabaseProblem] =
@@ -34,3 +37,34 @@ final class WriteGateSuite extends FunSuite:
     val gate = WriteGate()
     val _ = intercept[IllegalStateException](gate.admit(throw IllegalStateException("the write failed")))
     assertEquals(gate.quiesce(Duration.ZERO)(4), Right(4))
+
+  test("a successful exclusive operation fences queued leases and admits new work"):
+    val gate = WriteGate()
+    val queued = gate.lease()
+    assertEquals(gate.quiesce(Duration.ZERO)(5), Right(5))
+    assertEquals(refusals(queued(6)), Vector(DatabaseProblem.Fenced))
+    assertEquals(gate.lease()(7), Right(7))
+
+  test("a refused drain preserves the queued epoch"):
+    val gate = WriteGate()
+    val queued = gate.lease()
+    assertEquals(
+      gate.admit(gate.quiesce(Duration.ZERO)(8)).map(refusals),
+      Right(Vector(DatabaseProblem.WritesInFlight(Writes.Outstanding.counted(1))))
+    )
+    assertEquals(queued(9), Right(9))
+
+  test("a failed exclusive operation reopens admission and still fences the old epoch"):
+    val gate = WriteGate()
+    val queued = gate.lease()
+    val _ = intercept[IllegalStateException](gate.quiesce(Duration.ZERO)(throw IllegalStateException("restore failed")))
+    assert(gate.open)
+    assertEquals(refusals(queued(10)), Vector(DatabaseProblem.Fenced))
+    assertEquals(gate.admit(11), Right(11))
+
+  test("a drain that throws before completion reopens admission without fencing"):
+    val gate = WriteGate()
+    val queued = gate.lease()
+    val _ = intercept[ArithmeticException](gate.quiesce(Duration.ofSeconds(Long.MaxValue))(12))
+    assert(gate.open)
+    assertEquals(queued(13), Right(13))

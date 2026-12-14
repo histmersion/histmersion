@@ -9,6 +9,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
   case QueryRoleUnavailable(login: DatabaseSettings.Login, fault: Fault)
   case Held(holder: Instance.Holder)
   case Quiescing
+  case Fenced
   case WritesInFlight(outstanding: Writes.Outstanding)
   case SchemaBehind(found: Schema.Version, required: Schema.Version)
   case Unreadable(table: Schema.Table, column: Schema.Column)
@@ -21,6 +22,7 @@ enum DatabaseProblem extends Problem derives CanEqual:
     case QueryRoleUnavailable(_, _)      => Outcome.Unavailable
     case Held(_)                         => Outcome.Conflict
     case Quiescing                       => Outcome.Unavailable
+    case Fenced                          => Outcome.Conflict
     case WritesInFlight(_)               => Outcome.Conflict
     case SchemaBehind(_, _)              => Outcome.Unavailable
     case Unreadable(_, _)                => Outcome.Fault

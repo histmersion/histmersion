@@ -1,6 +1,9 @@
 package com.histmersion
 package util.database
 
+import util.database.Sql.{rows, written}
+
+import com.augustnagro.magnum.sql
 import munit.FunSuite
 
 import java.time.Duration
@@ -32,5 +35,88 @@ final class DatabaseMaintenanceSuite extends FunSuite:
           Right(Some(DatabaseProblem.Quiescing))
         )
         assertEquals(database.maintenance.vacuum(sources, registered, Schema.Analyze.Keep), Right(()))
+      }
+    }
+
+  test("maintenance fences queued workers, closes reads, renews pools and leaves the database usable"):
+    TestDatabase.scratchQuery("m8_fence") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("m8-fence")) { database =>
+        assert(database.migrate().isRight)
+        database.queryAccess { access =>
+          database
+            .holding {
+              val queued = database.worker().fold(problems => fail(problems.toString), identity)
+              val maintenance = database.exclusively(Duration.ZERO) {
+                val quiet = summon[Database.Quiet].transactor
+                val refused = intercept[PostgresTransactor.Refused](database.transactor.read(1))
+                assertEquals(refused.problems.head, DatabaseProblem.Quiescing)
+                assertEquals(database.worker().left.toOption.map(_.head), Some(DatabaseProblem.Quiescing))
+                val query =
+                  Statement.single(Statement.Asked("SELECT 1")).fold(problems => fail(problems.toString), identity)
+                assertEquals(access.run(query).left.toOption.map(_.head), Some(DatabaseProblem.Quiescing))
+                assertEquals(access.relations().left.toOption.map(_.head), Some(DatabaseProblem.Quiescing))
+                assert(quiet.write(Right(sql"CREATE TABLE renewed (n integer)".update.written)).isRight)
+                database.restored(access)
+              }
+              assertEquals(maintenance, Right(Right(Schema.Version("116"))))
+              assertEquals(queued(1).left.toOption.map(_.head), Some(DatabaseProblem.Fenced))
+              assertEquals(database.worker().flatMap(_(2)), Right(2))
+              assertEquals(
+                database.transactor.write(Right(sql"INSERT INTO renewed VALUES (3)".update.written)),
+                Right(1)
+              )
+              assertEquals(
+                database.transactor.read(sql"SELECT n FROM renewed ORDER BY n".query[Int].rows),
+                Right(Vector(3))
+              )
+              val query = Statement
+                .single(Statement.Asked("SELECT n FROM renewed ORDER BY n"))
+                .fold(problems => fail(problems.toString), identity)
+              assert(access.run(query).isRight)
+              val settings = database.transactor.read(
+                sql"SELECT current_setting('random_page_cost'), current_setting('plan_cache_mode')"
+                  .query[(String, String)]
+                  .rows
+              )
+              assertEquals(settings, Right(Vector(("1.1", "force_custom_plan"))))
+              assert(summon[Database.Held].check().isRight)
+            }
+            .fold(problems => fail(problems.toString), identity)
+        }
+      }
+    }
+
+  test("read-only pool renewal preserves code-point table order under a linguistic collation"):
+    TestDatabase.scratchQuery("m8_pool_order", TestDatabase.Collation.Linguistic) { settings =>
+      TestDatabase.opened(settings, Instance.Holder("m8-pool-order")) { database =>
+        assert(database.migrate().isRight)
+        assert(
+          database.transactor
+            .write(Right(sql"""CREATE TABLE "!" (b integer, a text);
+          CREATE TABLE "Z" (b integer, a text); CREATE TABLE "a" (b integer, a text);
+          CREATE TABLE "é" (b integer, a text); CREATE TABLE "" (b integer, a text);
+          CREATE TABLE "𐐀" (b integer, a text)""".update.written))
+            .isRight
+        )
+        database.queryAccess { access =>
+          val expected = Vector("!", "Z", "a", "é", "", "𐐀").map(Schema.Table.written)
+          def ordered(): Unit =
+            val relations = access.relations().fold(problems => fail(problems.toString), identity)
+            val selected = relations.filter(relation => expected.contains(relation.name))
+            assertEquals(selected.map(_.name), expected)
+            selected.foreach(relation =>
+              assertEquals(relation.fields.map(_.name), Vector(Schema.Column("b"), Schema.Column("a")))
+            )
+          ordered()
+          database
+            .holding {
+              assertEquals(
+                database.exclusively(Duration.ZERO)(database.restored(access)),
+                Right(Right(Schema.Version("116")))
+              )
+            }
+            .fold(problems => fail(problems.toString), identity)
+          ordered()
+        }
       }
     }

@@ -121,7 +121,7 @@ object TestDatabase:
       )
     finally connection.close()
 
-  def scratchQuery[A](suite: String)(use: DatabaseSettings => A): A =
+  def scratchQuery[A](suite: String, collation: Collation = Collation.Cluster)(use: DatabaseSettings => A): A =
     val login = s"histmersion_query_${scratchName(suite).stripPrefix("util_database_").stripSuffix("_test")}"
     val connection = DriverManager.getConnection(adminUrl, setting("login"), "")
     try
@@ -138,7 +138,7 @@ object TestDatabase:
       password = queryRole.password,
       limits = queryRole.limits
     )
-    try scratch(suite, query)(use)
+    try scratch(suite, query, collation)(use)
     finally execute(s"DROP ROLE IF EXISTS $login")
 
   enum Collation derives CanEqual:
