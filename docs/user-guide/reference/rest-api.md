@@ -1,5 +1,16 @@
 # REST API
 
+IIIF source-figure reads require `media.read`. `GET /iiif/{citekey}/{name}/info.json` reports Image API 3
+dimensions and an id based on `server.public-url`. Image requests use
+`/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}`: regions are `full`, the legacy `square` alias,
+or `x,y,width,height`; sizes are `max`, `^max`, `width,`, `,height`, `width,height`, and `!width,height`.
+Percentage regions, the legacy size `full` and nonzero rotations return 400. Filenames are `default.jpg`, `default.jpeg` or
+`default.png`; JPEG composites transparency onto white. Both routes emit `Access-Control-Allow-Origin: *`;
+image responses retain `Cache-Control: public, max-age=31536000, immutable`.
+The strictly positive `media.image.*` budgets bound input bytes, decoded pixels, resized pixels and
+encoded bytes; a corrupt image or an exceeded budget returns 400. These budgets and the public URL are
+rebuilt on reload.
+
 On `next`, `GET /api/asset-links` requires `media.read`. Its optional filters are `citekey`, `asset`
 (the figure filename), `target_type` and `target_id`. Blank filename and target filters are ignored; a blank or
 padded `citekey` returns an empty page. Results are ordered by numeric

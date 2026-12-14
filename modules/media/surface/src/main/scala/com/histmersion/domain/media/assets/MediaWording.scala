@@ -9,7 +9,34 @@ import kernel.boundary.text.Show.shown
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.util.Locale
+
 object MediaWording:
+  def iiif(problem: Iiif.Problem): WireProblem = problem match
+    case Iiif.Problem.Region   => entry(WireProblem.Case("Region"), Line.of("Invalid IIIF region"))
+    case Iiif.Problem.Size     => entry(WireProblem.Case("Size"), Line.of("Invalid IIIF size"))
+    case Iiif.Problem.Format   => entry(WireProblem.Case("Format"), Line.of("Invalid IIIF format"))
+    case Iiif.Problem.Rotation => entry(WireProblem.Case("Rotation"), Line.of("Only zero IIIF rotation is supported"))
+    case Iiif.Problem.Outside  => entry(WireProblem.Case("Outside"), Line.of("The IIIF region lies outside the image"))
+    case Iiif.Problem.Budget   =>
+      entry(WireProblem.Case("Budget"), Line.of("The IIIF image exceeds the configured image budget"))
+    case Iiif.Problem.Corrupt  => entry(WireProblem.Case("Corrupt"), Line.of("The image cannot be decoded"))
+    case Iiif.Problem.Encoding => entry(WireProblem.Case("Encoding"), Line.of("The image cannot be encoded"))
+
+  def iiifRequest(problem: IiifControllers.Problem): WireProblem = problem match
+    case IiifControllers.Problem.NoAsset(source, name) =>
+      entry(WireProblem.Case("NoAsset"), Line.of(s"no asset name '${source.shown}/${name.shown}'"))
+    case IiifControllers.Problem.Invalid(reason, input) =>
+      val text = reason match
+        case Iiif.Problem.Region => s"'${input.shown}' is not an IIIF region (e.g. full, 10,20,300,400)"
+        case Iiif.Problem.Size   => s"'${input.shown}' is not an IIIF size (e.g. max, 300,, ,200, 300,200, !300,200)"
+        case Iiif.Problem.Format =>
+          s"'${input.shown.stripPrefix("default.").trim.toLowerCase(Locale.ROOT)}' is not an IIIF format (e.g. jpg, png)"
+        case Iiif.Problem.Rotation => s"'${input.shown}' is not an IIIF rotation (choose from 0)"
+        case Iiif.Problem.Outside | Iiif.Problem.Budget | Iiif.Problem.Corrupt | Iiif.Problem.Encoding =>
+          s"Invalid IIIF image request '${input.shown}'"
+      entry(WireProblem.Case("Unreadable"), Line.of(text))
+
   def link(problem: AssetLink.Problem): WireProblem = problem match
     case AssetLink.Problem.Missing(number) =>
       entry(WireProblem.Case("MissingLink"), Line.of(s"No asset link #${number.shown}"))

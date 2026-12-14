@@ -1,7 +1,7 @@
 package com.histmersion
 package config.media
 
-import domain.media.assets.Bytes
+import domain.media.assets.{Bytes, Iiif}
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 
@@ -14,7 +14,8 @@ final case class MediaConfig(
     maxLimit: MediaConfig.Limit,
     displayPx: MediaConfig.Pixels,
     thumbPx: MediaConfig.Pixels,
-    maxBytes: Bytes.Limit
+    maxBytes: Bytes.Limit,
+    image: Iiif.Budget
 ) derives ConfigReader:
   def limit(asked: Option[MediaConfig.Limit]): MediaConfig.Limit =
     MediaConfig.Limit.bound(asked, fallback = defaultLimit, maximum = maxLimit)

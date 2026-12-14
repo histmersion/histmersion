@@ -390,6 +390,7 @@ import scala.jdk.CollectionConverters.*
                     fetchSettings <- Composition.fetchSettings(graph)
                     eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor, clock))
                     mapTiles <- MapTilesComponents.live(graph, opened.transactor)
+                    imageSettings <- Composition.imageSettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -406,7 +407,8 @@ import scala.jdk.CollectionConverters.*
                     acquirePolicy,
                     fetchSettings,
                     eventComponents,
-                    mapTiles
+                    mapTiles,
+                    imageSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -429,7 +431,8 @@ import scala.jdk.CollectionConverters.*
                           acquirePolicy,
                           fetchSettings,
                           eventComponents,
-                          mapTiles
+                          mapTiles,
+                          imageSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -701,6 +704,7 @@ import scala.jdk.CollectionConverters.*
                                 mediaSite
                               ),
                               pictureLimits = PictureControllers.Limits.of(library.maxPage),
+                              imageSettings = imageSettings,
                               openWork = domain.automation.subjects.OpenWorkService(
                                 opened.transactor,
                                 domain.automation.subjects.PostgresOpenWorkRepository()
