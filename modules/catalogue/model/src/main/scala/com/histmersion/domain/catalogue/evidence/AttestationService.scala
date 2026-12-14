@@ -9,6 +9,7 @@ import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.data.exchange.Carried
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
@@ -187,7 +188,8 @@ object AttestationService:
 
   final class InMemory(
       state: SharedState[CatalogueState],
-      lookup: Option[Sources] = None
+      lookup: Option[Sources] = None,
+      exchange: Option[Carried.Site] = None
   ) extends AttestationService:
     private def catalogue: CatalogueState = state.get()
 
@@ -291,7 +293,15 @@ object AttestationService:
                 ctsUrn = att.ctsUrn,
                 note = att.note
               )
-              appended(s, id, created)
+              val added = appended(s, id, created)
+              exchange.fold(added) { site =>
+                val mark = site.fresh(creator)
+                added
+                  .modify(_.attestationMarks)
+                  .using(_.updated(created.id, mark))
+                  .modify(_.attestationCreated)
+                  .using(_.updated(created.id, mark.updated))
+              }
             }
             Right(after.attestations.last)
         }
@@ -327,7 +337,11 @@ object AttestationService:
             .setTo(edit.ctsUrn.orElse(found.ctsUrn))
             .modify(_.note)
             .setTo(edit.note.orElse(found.note))
-          val _ = CatalogueState.updated(state)(s => replaced(s, id, patched))
+          val _ = CatalogueState.updated(state) { s =>
+            replaced(s, id, patched)
+              .modify(_.attestationMarks)
+              .using(marks => marks.get(id).fold(marks)(mark => marks.updated(id, exchange.fold(mark)(_.touched(mark)))))
+          }
           patched
         }
       }

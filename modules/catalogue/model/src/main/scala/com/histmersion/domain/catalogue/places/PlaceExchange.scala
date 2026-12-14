@@ -18,6 +18,7 @@ trait PlaceExchange:
 object PlaceExchange:
   final case class Recorded(
       place: Place,
+      period: Option[Place.Period],
       names: Vector[Place.Name],
       relations: Vector[Place.Relation],
       links: Vector[Place.Link],
@@ -55,6 +56,7 @@ object PlaceExchange:
           .map { (place, mark) =>
             Recorded(
               place,
+              current.placePeriods.getOrElse(place.id, Some(place.period)),
               current.names
                 .filter(name => name.placeId == place.id && name.importSource == Place.Name.ImportSource("")),
               current.relations.filter(_.childId == place.id),

@@ -9,6 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.exchange.Carried
 import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
@@ -408,7 +409,8 @@ object GazetteerService:
     ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
-  final class InMemory(state: SharedState[CatalogueState], site: Site) extends GazetteerService:
+  final class InMemory(state: SharedState[CatalogueState], site: Site, exchange: Option[Carried.Site] = None)
+      extends GazetteerService:
     def sources(files: Gazetteer.Files)(using grant: Granted.CatalogueRead): Either[Problems, Vector[SourceInfo]] =
       GazetteerSources.list(files, Vector.empty)
 
@@ -506,7 +508,33 @@ object GazetteerService:
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.ImportResult] =
       state.joined {
-        Right(GazetteerImport.inMemoryText(state, kind, dataset, records))
+        val result = GazetteerImport.inMemoryText(state, kind, dataset, records)
+        val _ = CatalogueState.updated(state)(current =>
+          current
+            .modify(_.placePeriods)
+            .using(periods =>
+              records
+                .filter(record => current.places.contains(record.placeId))
+                .foldLeft(periods)((kept, record) => kept.updated(record.placeId, Some(record.span)))
+            )
+        )
+        if dataset == Dataset.Local then
+          val _ = CatalogueState.updated(state) { current =>
+            current
+              .modify(_.placeMarks)
+              .using(marks =>
+                exchange.fold(marks)(site =>
+                  records
+                    .map(_.placeId)
+                    .distinct
+                    .filter(current.places.contains)
+                    .foldLeft(marks)((kept, id) =>
+                      kept.updated(id, kept.get(id).fold(site.fresh(creator))(site.touched))
+                    )
+                )
+              )
+          }
+        Right(result)
       }
 
     def rebuild(toleranceKm: ToleranceKm)(using

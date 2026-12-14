@@ -8,13 +8,14 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Carried
 import util.database.Schema
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresAttestationRepository extends AttestationService.Repository:
+final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None) extends AttestationService.Repository:
   private val cols =
     sql"a.id, a.citekey, a.target_type, a.target_id, a.quote, a.prefix, a.suffix, a.char_start, a.char_end, a.chunk_ord, a.page, a.canvas, a.xywh, a.cts_urn, a.note"
 
@@ -72,15 +73,19 @@ final class PostgresAttestationRepository extends AttestationService.Repository:
 
   def create(att: Attestation)(using WriteTx, Creator): Either[Problems, Attestation] =
     val creator = summon[Creator]
+    val mark = exchange.map(_.fresh(creator))
     for
       id <-
         sql"""INSERT INTO attestations (citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end,
-                chunk_ord, page, canvas, xywh, cts_urn, note, creator)
+                chunk_ord, page, canvas, xywh, cts_urn, note, creator, uid, origin, created_at, updated_at)
               VALUES (${att.citekey}, ${att.targetType.wire}, ${att.targetId},
                 ${att.quote}, ${att.prefix}, ${att.suffix}, ${att.charStart}, ${att.charEnd}, ${att.chunkOrd},
                 ${att.page}, ${att.canvas}, ${att.xywh}, ${att.ctsUrn}, ${att.note}, ${StoredCreator.written(
             creator
-          )}::jsonb)
+          )}::jsonb, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
+                coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
+                coalesce(${mark.map(_.updated)}::timestamptz, now()),
+                coalesce(${mark.map(_.updated)}::timestamptz, now()))
               RETURNING $returningCols"""
           .query[AttestationRow.Tuple]
           .rows

@@ -8,6 +8,7 @@ import domain.kernel.entity.{Id as EntityId, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
@@ -305,7 +306,8 @@ object EventImportService:
       geometry: Event.Geometry.Codec,
       clock: Clock,
       ids: IdSource,
-      catalogues: Vector[Event.CatalogueInfo]
+      catalogues: Vector[Event.CatalogueInfo],
+      exchange: Option[Carried.Site] = None
   ) extends EventImportService:
     def stored(using grant: Granted.CatalogueRead): Either[Problems, Vector[EventMerge.Stored]] = {
       val s = state.get()
@@ -389,6 +391,12 @@ object EventImportService:
           .using(_.updated(group.eventId, event))
           .modify(_.eventUids)
           .using(_.updated(group.eventId, uid))
+          .modify(_.eventMarks)
+          .using(marks =>
+            exchange.fold(marks)(site =>
+              marks.updated(group.eventId, Carried.Mark(uid, site.origin, Bundle.Time.now(site.clock), creator))
+            )
+          )
       EventService.settled(added, group.eventId)
 
     private def refreshed(
@@ -406,6 +414,10 @@ object EventImportService:
           val after = s
             .modify(_.corrections)
             .using(_.map(c => checked.find(_.id == c.id).getOrElse(c)))
+            .modify(_.correctionTimes)
+            .using(times =>
+              checked.foldLeft(times)((kept, correction) => kept.updated(correction.id, Bundle.Time.now(clock)))
+            )
             .modify(_.events)
             .using(
               _.updatedWith(group.eventId)(
@@ -472,6 +484,8 @@ object EventImportService:
           .filter((_: Event.Id, found: Vector[Event.CatalogueRef]) => found.nonEmpty)
       s.modify(_.catalogueRecords)
         .setTo(records.updated(id, records.getOrElse(id, Vector.empty) :+ record))
+        .modify(_.catalogueTimes)
+        .using(_.updated(record.key, Bundle.Time.now(clock)))
         .modify(_.catalogueRefs)
         .setTo(references.updated(id, references.getOrElse(id, Vector.empty) :+ reference))
 

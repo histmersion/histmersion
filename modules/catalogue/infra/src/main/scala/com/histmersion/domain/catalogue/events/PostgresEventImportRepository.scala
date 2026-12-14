@@ -8,6 +8,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Carried
 import kernel.boundary.db.TextArrayDb.given
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -16,7 +17,8 @@ import com.augustnagro.magnum.sql
 
 import scala.annotation.tailrec
 
-final class PostgresEventImportRepository(events: PostgresEventRepository) extends EventImportService.Repository:
+final class PostgresEventImportRepository(events: PostgresEventRepository, exchange: Option[Carried.Site] = None)
+    extends EventImportService.Repository:
   private val anchor =
     sql"(SELECT CASE WHEN GeometryType(g) = 'POINT' THEN g ELSE ST_PointOnSurface(g) END FROM (SELECT coalesce(e.geom, ep.geom) AS g) x)"
 
@@ -80,10 +82,11 @@ final class PostgresEventImportRepository(events: PostgresEventRepository) exten
       at: Event.CreatedAt
   )(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
+    val mark = exchange.map(_.fresh(creator))
     val _ =
       sql"""INSERT INTO events (id, label, kind, not_before, begin_by, end_from, not_after, historicity, geom,
                                 description, wikidata, names, catalogue, central, plus_minus, dating_method, creator,
-                                created_at)
+                                created_at, uid, origin, updated_at)
             VALUES ($id, ${record.label}, ${EventTaxonomy.canonical(record.kind)},
                     ${record.timeSpan.notBefore}, ${record.timeSpan.beginBy},
                     ${record.timeSpan.endFrom}, ${record.timeSpan.notAfter}, ${record.historicity},
@@ -91,7 +94,9 @@ final class PostgresEventImportRepository(events: PostgresEventRepository) exten
                          ELSE ST_SetSRID(ST_MakePoint(${record.lon}::float8, ${record.lat}::float8), 4326) END,
                     ${record.description}, $wikidata, $names::text[], ${record.provider}, ${record.central},
                     ${record.plusMinus}, ${record.datingMethod}, ${StoredCreator.written(creator)}::jsonb,
-                    $at::timestamptz)""".update.written
+                    $at::timestamptz, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
+                    coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
+                    coalesce(${mark.map(_.updated)}::timestamptz, now()))""".update.written
     Right(())
 
   def refresh(

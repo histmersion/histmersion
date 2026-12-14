@@ -8,6 +8,7 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.exchange.Carried
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.Reference
@@ -17,7 +18,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
-final class PostgresGazetteerRepository extends GazetteerService.Repository:
+final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) extends GazetteerService.Repository:
 
   private def count(n: Int): Gazetteer.Count = Gazetteer.Count.lifted(n.toLong)
 
@@ -531,7 +532,10 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
     if rows.isEmpty then Right(())
     else
       val doc = Json.fromValues(rows.map { (r, id) =>
+        val mark = exchange.filter(_ => dataset == GazetteerService.Dataset.Local).map(_.fresh(creator))
         Json.obj(
+          "uid" -> txt(mark.map(_.uid.toString)),
+          "origin" -> txt(mark.map(_.origin.toString)),
           "id" -> Json.fromString(Place.Id.rawOf(id)),
           "label" -> Json.fromString(Gazetteer.GazRecord.Label.rawOf(r.label)),
           "kind" -> Json.fromString(Gazetteer.GazRecord.Kind.rawOf(r.kind)),
@@ -548,14 +552,16 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
         )
       })
       val ds = GazetteerService.Dataset.Wire.rawOf(GazetteerService.Dataset.wireOf(dataset))
-      val _ = sql"""INSERT INTO places (id, label, kind, geom, period, source, properties, dataset, creator, created_at)
+      val _ =
+        sql"""INSERT INTO places (id, label, kind, geom, period, source, properties, dataset, creator, created_at, uid, origin)
             SELECT d.id, d.label, d.kind,
                    CASE WHEN d.gjson IS NOT NULL THEN ST_SetSRID(ST_GeomFromGeoJSON(d.gjson), 4326)
                         WHEN d.gwkt IS NOT NULL THEN ST_GeomFromText(d.gwkt, 4326) END,
                    ${range(lo = sql"d.lo", hi = sql"d.hi")}, d.source, d.props::jsonb, $ds,
-                   ${StoredCreator.written(creator)}::jsonb, now()
+                   ${StoredCreator.written(creator)}::jsonb, now(), coalesce(d.uid::uuid, uuidv7()),
+                   coalesce(d.origin::uuid, histmersion_instance_id())
             FROM jsonb_to_recordset(${jsonText(doc)}::jsonb)
-              AS d(id text, label text, kind text, gjson text, gwkt text, lo bigint, hi bigint, source text, props text)
+              AS d(id text, label text, kind text, gjson text, gwkt text, lo bigint, hi bigint, source text, props text, uid text, origin text)
             ON CONFLICT (id) DO UPDATE SET
               label = EXCLUDED.label, kind = EXCLUDED.kind, geom = EXCLUDED.geom,
               period = EXCLUDED.period, source = EXCLUDED.source,
