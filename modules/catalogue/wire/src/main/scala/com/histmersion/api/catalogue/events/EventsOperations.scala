@@ -185,8 +185,6 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
     summon[KindlingsJsonValueCodec[Event.CandidatesRequest]]
   private def candidatesShape: KindlingsSchema[Event.CandidatesRequest] =
     summon[KindlingsSchema[Event.CandidatesRequest]]
-  private def jobCodec: JsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
-  private def jobShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]
 
   private[catalogue] def listInputs: Input[ListInput] =
     Input
@@ -410,7 +408,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
         surfaces = writable,
         exchange = Exchange.post(
           Input.body(Operation.json[Event.ImportRequest](using importCodec, importShape)).at("api", "events", "import"),
-          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+          JobInfo.started
         )
       )
     case Rederive =>
@@ -428,7 +426,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
               "events",
               "rederive"
             ),
-          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+          JobInfo.started
         )
       )
     case Candidates =>
@@ -446,7 +444,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
               "events",
               "candidates"
             ),
-          Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
+          JobInfo.started
         )
       )
 

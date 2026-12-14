@@ -98,24 +98,24 @@ final class CataloguePluginsHostSuite extends FunSuite:
       .answer(PlacesOperations.SiteTypesRefine, refinementRequest(), Principal.Local)
       .toOption
       .get
-    assertEquals(started.pending.shown, "1")
-    assertEquals(started.applied.shown, "true")
+    assertEquals(started.kind.shown, "site-types")
+    assertEquals(started.status.shown, "queued")
     assertEquals(state.get().places(place.id).siteTypeAsked, Place.Asked.Never)
     composition.refinement.drain()
     assertEquals(state.get().places(place.id).siteType.map(_.shown), Some("sanctuary"))
     assertEquals(
-      composition.jobs.findWritten(Job.Written.lift.carried(started.job.get)).toOption.map(_.creator),
+      composition.jobs.findWritten(Job.Written.lift.carried(started.id)).toOption.map(_.creator),
       Some(Creator.Manual(Creator.Part.Unrecorded))
     )
     assertEquals(
-      composition.jobs.findWritten(Job.Written.lift.carried(started.job.get)).toOption.map(_.stage),
+      composition.jobs.findWritten(Job.Written.lift.carried(started.id)).toOption.map(_.stage),
       Some(Stage.Done)
     )
     val repeated = composition.placesHandlers
       .answer(PlacesOperations.SiteTypesRefine, refinementRequest(), Principal.Local)
       .toOption
       .get
-    assertEquals(repeated.pending.shown, "0")
+    assertEquals(repeated.status.shown, "queued")
     composition.refinement.drain()
     assertEquals(requests.get().size, 1)
 
@@ -130,8 +130,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       )
       .toOption
       .get
-    assertEquals(dry.pending.shown, "1")
-    assertEquals(dry.applied.shown, "false")
+    assertEquals(dry.status.shown, "queued")
     composition.refinement.drain()
     assertEquals(requests.get().size, 1)
     val refresh = composition.placesHandlers
@@ -147,7 +146,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       .get
     composition.refinement.drain()
     assertEquals(
-      composition.jobs.findWritten(Job.Written.lift.carried(refresh.job.get)).toOption.map(_.stage),
+      composition.jobs.findWritten(Job.Written.lift.carried(refresh.id)).toOption.map(_.stage),
       Some(Stage.Done)
     )
     assertEquals(requests.get().size, 2)
@@ -174,7 +173,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       .get
     composition.refinement.drain()
     assertEquals(
-      composition.jobs.findWritten(Job.Written.lift.carried(started.job.get)).toOption.map(_.stage),
+      composition.jobs.findWritten(Job.Written.lift.carried(started.id)).toOption.map(_.stage),
       Some(Stage.Failed)
     )
     assertEquals(service.pending().toOption.get.size, 1)
@@ -215,7 +214,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       )
       .toOption
       .get
-    assertEquals(started.pending.shown, "2")
+    assertEquals(started.status.shown, "queued")
     composition.refinement.drain()
     assertEquals(service.pending().toOption.get.map(_.item.shown), Vector("Q2"))
     assertEquals(requests.get().size, 1)
@@ -264,6 +263,35 @@ final class CataloguePluginsHostSuite extends FunSuite:
       finally backend.close()
     }
     assertEquals(requests.get(), Vector.empty)
+
+  test("refinement starts over HTTP with master's accepted job envelope"):
+    val http = TestComposition.offline
+    val plugins = Live.fixed(generation(http))
+    val loopback = Access.Written("127.0.0.0/8").network.get
+    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner, plugins = plugins).composition
+    Scope.supervisedWith(composition) {
+      val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
+      val binding = summon[Scope].lendingWith(composition)(server.addEndpoints(composition.endpoints.toList).start())
+      val backend = DefaultSyncBackend()
+      try
+        Vector(false, true).foreach { dryRun =>
+          val response = basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/api/site-types/refine")
+            .contentType("application/json")
+            .body(s"""{"dryRun":$dryRun,"refresh":false,"limit":null}""")
+            .send(backend)
+          assertEquals(response.code.code, 202)
+          val body = Json.parse(response.body.fold(identity, identity)).toOption.get.asObject.get
+          assertEquals(body("kind").flatMap(_.asString), Some("site-types"))
+          assertEquals(body("status").flatMap(_.asString), Some("queued"))
+          assert(body("id").flatMap(_.asString).exists(_.nonEmpty))
+          assertEquals(body("pending"), None)
+          val about = body("detail").flatMap(_.asObject).flatMap(_("about")).flatMap(_.asString)
+          val suffix = if dryRun then " (dry run)" else ""
+          assertEquals(about, Some(s"site types of the Wikidata sites on the map$suffix"))
+        }
+      finally backend.close()
+    }
 
   test("a discovered gazetteer fetch uses its grants and guard, imports stably and can run dry"):
     val response = Content.utf8(

@@ -97,7 +97,7 @@ class Copies(tiles.Tiles):
 
     def import_report(self, side, body):
         started = self.request(side, '/api/events/import', body)
-        if started['status'] != (202 if side == 'master' else 200):
+        if started['status'] != 202:
             raise RuntimeError(side + ' import refused: ' + json.dumps(started))
         self.start_codes.append(dict(side=side, provider=body['provider'], status=started['status']))
         if side == 'next':

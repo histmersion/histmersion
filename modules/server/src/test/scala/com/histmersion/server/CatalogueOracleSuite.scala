@@ -989,7 +989,7 @@ final class CatalogueOracleSuite extends FunSuite:
                     .body(requestBody)
                     .send(backend)
               val completed = if step.header == "events import gvp" then
-                assertEquals(answer.code.code, 200, answer.body.toString)
+                assertEquals(answer.code.code, 202, answer.body.toString)
                 drainEvents()
                 val id = parsed(answer.body.fold(identity, identity)).asObject.flatMap(_("id")).flatMap(_.asString).get
                 basicRequest.get(Uri.parse(s"http://127.0.0.1:${binding.port}/api/jobs/$id").toOption.get).send(backend)

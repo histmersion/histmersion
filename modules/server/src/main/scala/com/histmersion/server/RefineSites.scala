@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.jobs.JobDetail
 import config.plugins.PluginsConfig
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerService}
 import domain.catalogue.places.refinement.{Service, SiteType}
@@ -20,6 +21,8 @@ import util.plugins.{Keyring, PluginSet}
 import util.plugins.guard.{GrantedHttp, Guarded}
 import util.runtime.Live
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import org.ekrich.config.ConfigFactory
 
@@ -37,24 +40,20 @@ final class RefineSites(
 ) extends SiteType.Runner:
   private val pending = ConcurrentLinkedQueue[RefineSites.Work]()
 
-  def start(request: SiteType.Request)(using granted: Granted.CatalogueWrite): Either[Problems, SiteType.Started] =
+  def start(request: SiteType.Request)(using granted: Granted.CatalogueWrite): Either[Problems, Job] =
     for
       _ <- Either.cond(
         plugins.current.refiners.exists(_.id == Registry.Id("wikidata")),
         (),
         NonEmptyVector.one(SiteType.Problem.Unavailable)
       )
-      awaiting <- sites.pending(request.refresh)
       creator = granted.principal match
         case Principal.Person(_) | Principal.Local => Creator.Manual(Creator.Part.Unrecorded)
         case Principal.Anonymous                   => Creator.Unattributed(Creator.Surface.Internal)
-      created <- jobs.create(Job.Kind("site-types"), creator, None)
+      created <- jobs.create(Job.Kind("site-types"), creator, Some(RefineSites.detail(request)))
     yield
       val _ = pending.add(RefineSites.Work(created.id, request))
-      SiteType.Started(
-        SiteType.Count.pending(awaiting),
-        Some(created.id)
-      )
+      created
 
   @tailrec final def drain()(using Granted.CatalogueWrite): Unit =
     Option(pending.poll()) match
@@ -132,8 +131,31 @@ final class RefineSites(
     yield RefineSites.Summary.asked(total)
 
 object RefineSites:
+  private def detail(request: SiteType.Request): Job.Detail =
+    val detail = JobDetail(
+      about = Some(JobDetail.About.lift.carried(Summary.subject(request))),
+      basemap = None,
+      eventImport = None,
+      eventRederive = None,
+      events = None,
+      init = None,
+      media = None,
+      planHash = None,
+      recheck = None,
+      skippedPeriodCount = JobDetail.SkippedCount(0),
+      skippedPeriods = Vector.empty,
+      vacuum = None
+    )
+    Job.Detail.lift.carried(Summary.json(detail))
+
   final private case class Work(job: Id[Job], request: SiteType.Request)
   type Summary = Summary.T
   object Summary extends Newtype[String, Pure]:
+    def subject(request: SiteType.Request): Summary =
+      val suffix = if request.apply == SiteType.Apply.DryRun then " (dry run)" else ""
+      carry(s"site types of the Wikidata sites on the map$suffix")
+
+    def json(detail: JobDetail): Summary =
+      carry(writeToString(detail)(using summon[KindlingsJsonValueCodec[JobDetail]]))
     def asked(count: Int): Summary = carry(s"$count site(s) asked")
     def wouldAsk(count: Int): Summary = carry(s"$count Wikidata site(s) on the map would be asked about")

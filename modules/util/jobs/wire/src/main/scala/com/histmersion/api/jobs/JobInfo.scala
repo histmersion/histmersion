@@ -2,6 +2,7 @@ package com.histmersion
 package api.jobs
 
 import api.kernel.WireConfig.given
+import api.kernel.operation.{Operation, Output}
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
@@ -14,6 +15,8 @@ import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+import sttp.model.StatusCode
+import sttp.tapir.statusCode
 
 import scala.util.Try
 
@@ -34,6 +37,9 @@ final case class JobInfo(
       CanEqual
 
 object JobInfo:
+  def started: Output[JobInfo] =
+    Output.body(Operation.json[JobInfo]).precededBy(Output.fixedStatus(statusCode(StatusCode.Accepted)))
+
   type Subject = Subject.T
   object Subject extends Newtype[String, Pure]:
     def of(job: JobInfo): Option[Subject] =

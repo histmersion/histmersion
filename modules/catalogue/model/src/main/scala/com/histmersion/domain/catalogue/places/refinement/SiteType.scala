@@ -2,7 +2,6 @@ package com.histmersion
 package domain.catalogue.places.refinement
 
 import domain.catalogue.places.Place
-import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
@@ -167,15 +166,8 @@ object SiteType:
       private[catalogue] def rawOf(value: Wire): String = unwrap(value)
     def parse(value: Wire): Either[Problem, Kind] = values.find(_.wire == value).toRight(Problem.UnknownKind)
 
-  type Count = Count.T
-  object Count extends Newtype[Int, Pure]:
-    private[catalogue] def lifted(raw: Int): Count = carry(raw)
-    private[catalogue] def rawOf(value: Count.T): Int = unwrap(value)
-    def pending(sites: Vector[Pending]): Count = carry(sites.size)
-
   final case class Pending(id: Place.Id, item: Item, imported: Option[Item])
   final case class Result(id: Place.Id, kind: Option[Kind])
-  final case class Started(pending: Count, job: Option[Id[Job]])
 
   enum Apply derives CanEqual:
     case Apply, DryRun
@@ -188,11 +180,11 @@ object SiteType:
   final case class Request(apply: Apply, refresh: Refresh, limit: Option[Limit])
 
   trait Runner extends SharedCapability:
-    def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Started]
+    def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Job]
 
   object Runner:
     def unavailable: Runner = new Runner:
-      def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Started] =
+      def start(request: Request)(using Granted.CatalogueWrite): Either[Problems, Job] =
         Left(NonEmptyVector.one(Problem.Unavailable))
 
   enum Problem extends KernelProblem derives CanEqual:

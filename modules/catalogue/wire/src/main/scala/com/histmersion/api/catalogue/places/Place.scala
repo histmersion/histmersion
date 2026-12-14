@@ -152,11 +152,6 @@ object Place:
     private[places] def lifted(raw: Boolean): Reset = carry(raw)
     private[places] def rawOf(value: Reset.T): Boolean = unwrap(value)
 
-  type Applied = Applied.T
-  object Applied extends Newtype[Boolean, Pure]:
-    private[places] def lifted(raw: Boolean): Applied = carry(raw)
-    private[places] def rawOf(value: Applied.T): Boolean = unwrap(value)
-
   type PeriodText = PeriodText.T
   object PeriodText extends Newtype[String, Pure]:
     private[places] def lifted(raw: String): PeriodText = carry(raw)
@@ -249,13 +244,6 @@ object Place:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
-  final case class SiteTypesRefineResult(
-      pending: Count,
-      job: Option[JobId],
-      applied: Applied
-  ) derives KindlingsJsonValueCodec,
-        KindlingsSchema
-
   final case class RefineBody(
       dryRun: Option[RefineBody.DryRun],
       refresh: Option[RefineBody.Refresh],
@@ -270,9 +258,6 @@ object Place:
     object Refresh extends Newtype[Boolean, Pure]
     type Limit = Limit.T
     object Limit extends Newtype[Int, Pure]
-
-  type JobId = JobId.T
-  object JobId extends Newtype[String, Pure]
 
   type Contested = Contested.T
   object Contested extends Newtype[Boolean, Pure]:

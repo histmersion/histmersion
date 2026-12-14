@@ -310,8 +310,6 @@ object OpenApiContractSuite:
   )
 
   def placeWrites: Vector[String] = Vector(
-    """/api/site-types/refine.post.responses: only master has 202 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/JobInfo"}}}}""",
-    """/api/site-types/refine.post.responses: only next has 200 = {"description":"","content":{"application/json":{"schema":{"$ref":"#/components/schemas/SiteTypesRefineResult"}}}}""",
     """schema Request4 (next: RefineBody).properties.dryRun.type: master boolean, next ["boolean","null"]""",
     """schema Request4 (next: RefineBody).properties.refresh.type: master boolean, next ["boolean","null"]""",
     """schema Request4 (next: RefineBody).properties: only master has createdBy = {"anyOf":[{"$ref":"#/components/schemas/By"},{"type":"null"}]}""",

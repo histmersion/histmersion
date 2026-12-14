@@ -35,6 +35,12 @@ cache header.
 Picture facets retain the `allowed` flag, and retrieval timestamps are emitted at whole-second precision.
 Unknown `/api/…` routes return a JSON 404 problem, including the legacy incorrect picture binary prefix.
 
+On `next`, `POST /api/site-types/refine`, `POST /api/events/import`,
+`POST /api/events/rederive` and `POST /api/events/candidates` answer **202 Accepted**
+with `JobInfo`, as on master. Read `/api/jobs/{id}` for progress and completion.
+Refinement accepts `dryRun`, `refresh` and `limit`; its job subject identifies a
+dry run. These operations require `catalogue.write`.
+
 On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
 `PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
 `POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,

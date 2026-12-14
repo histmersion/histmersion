@@ -1,6 +1,7 @@
 package com.histmersion
 package api.catalogue.places
 
+import api.jobs.JobInfo
 import api.kernel.Markdown
 import api.kernel.WireConfig.given
 import api.kernel.operation.{
@@ -80,7 +81,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
       extends PlacesOperations[(Place.Id, Place.RenameBody), Place.Renamed]
       with Requires[Permission.CatalogueWrite]
   case object SiteTypesRefine
-      extends PlacesOperations[Place.RefineBody, Place.SiteTypesRefineResult]
+      extends PlacesOperations[Place.RefineBody, JobInfo]
       with Requires[Permission.CatalogueWrite]
 
   override def words[I, O](declared: PlacesOperations[I, O]): Vector[Command.Word] = declared match
@@ -191,9 +192,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
     case SiteTypesRefine =>
       Markdown.lines(
         Vector(
-          if Place.Applied.rawOf(answer.applied) then
-            s"queued refinement for ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
-          else s"queued a dry run for ${answer.pending.shown} site type(s) (job ${answer.job.fold("-")(_.shown)})"
+          s"${answer.id.shown}: ${answer.kind.shown} ${answer.status.shown}"
         )
       )
 
@@ -471,7 +470,7 @@ object PlacesOperations extends Catalogue[PlacesOperations], Rendered[PlacesOper
         surfaces = writable,
         exchange = Exchange.post(
           Input.body(Operation.json[Place.RefineBody]).at("api", "site-types", "refine"),
-          Output.body(Operation.json[Place.SiteTypesRefineResult])
+          JobInfo.started
         )
       )
 

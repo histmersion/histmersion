@@ -2,17 +2,17 @@ package com.histmersion
 package domain.catalogue.places
 
 import api.catalogue.places.{Place as WirePlace, PlacesOperations}
+import api.jobs.JobInfo
 import api.kernel.time.Year as WireYear
+import domain.catalogue.events.EventsControllers
 import domain.catalogue.places.refinement.SiteType
 import domain.kernel.creator.Creator
-import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
-import util.jobs.Job
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -219,7 +219,7 @@ final class PlacesControllers(
 
   def refineSiteTypes(body: WirePlace.RefineBody)(using
       granted: Granted.CatalogueWrite
-  ): Either[Problems, WirePlace.SiteTypesRefineResult] =
+  ): Either[Problems, JobInfo] =
     val apply = if body.dryRun.exists(_.shown == "true") then SiteType.Apply.DryRun else SiteType.Apply.Apply
     for started <- refinement.start(
         SiteType.Request(
@@ -228,18 +228,9 @@ final class PlacesControllers(
           limit = body.limit.flatMap(limit => SiteType.Limit.lift.parsed(limit).toOption)
         )
       )
-    yield WirePlace.SiteTypesRefineResult(
-      pending = WirePlace.Count.lift.carried(started.pending),
-      job = started.job.map(id => WirePlace.JobId.lift.carried(JobText.of(id))),
-      applied =
-        if apply == SiteType.Apply.Apply then WirePlace.Applied(literal = true) else WirePlace.Applied(literal = false)
-    )
+    yield EventsControllers.wireJob(started)
 
 object PlacesControllers:
-  type JobText = JobText.T
-  object JobText extends Newtype[String, Pure]:
-    def of(id: Id[Job]): JobText = carry(id.shown)
-
   final case class Limits(
       search: Limits.Search,
       children: Limits.Children,
