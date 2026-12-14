@@ -3099,3 +3099,155 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `0c11d48f47` — `Acquire local covers through the guarded Calibre collection` | server `server/CalibreCover.scala`; server test `server/AssetServiceContract.scala` |
 | `c5ed793886` — `Explain stale illustration selections at the server boundary` | server `server/ServerAnswers.scala`; server test `server/IllustrationCompositionSuite.scala` |
 | `Record the S8 illustration and Calibre bridge evidence` | this acceptance record |
+
+## 64. S8 Open Library acquisition and live assembly (2026-12-15)
+
+The incoming clean head was `3b96b52023` on `m7-s7`, newer than the head in the continuation brief.
+No WIP commit was present. This continuation adds Open Library acquisition, its HTTP adapter and production
+service assembly. S7 and S8 remain incomplete. No executable-ledger status, original answer or captured
+artifact was changed; these contracts do not establish original sequence replay or restored-copy equivalence.
+
+`OpenLibraryService` uses `AssetService`, `PictureService`, `DisplayService` and `ImportService` in the same
+ambient shared transaction. Its public memory twin uses the same decisions over the owning service twins.
+Identifier selection prefers the first usable ISBN, then normalized OCLC. Preview checks the source but
+performs no HTTP calls or writes. Apply snapshots the existing provider revision before downloading,
+rechecks source admission in the write bracket, and publishes bytes, cover selection and checkpoint together.
+Missing covers and upstream failures retain an existing selection and record a zero-result checkpoint.
+A changed provider revision refuses stale publication. Surrounding transaction failure or a refused checkpoint
+rolls back the picture, display link and checkpoint. A successful refresh preserves picture identity
+and an existing illustration. Covers retain local-only credit, blank licence, no geometry and an open period.
+
+Seven added cases in the populated `AssetServiceContract` run over PostgreSQL and memory, including the
+existing second folding/collation variants. They cover preview and unusable identifiers, acquisition and
+refresh, missing/failed covers, enclosing rollback, concurrent refresh, OCLC fallback and checkpoint refusal.
+The pure URL/identity case retains master's ISBN/OCLC request paths, size letters, page URLs, provider keys,
+filenames and the stored original URL without `default=false`.
+
+`CoverFiles.Remote` supplies the Open Library download port, retaining original and provider-thumbnail bytes,
+header dimensions, normalized MIME and master's JPEG fallback for a missing or blank content type.
+A refused or empty thumbnail leaves the original available. Empty original responses are not mislabeled
+oversized. The derivable figure projection uses Chimney. Four adapter cases exercise these decisions and
+upstream/byte-boundary refusals without live provider traffic.
+
+`MediaHttp` resolves and pins each download and redirect, bounds response bytes, applies the request timeout,
+and retains a per-host pacing gate across calls. Its policy is read once per request; reload replaces a
+host's pacing gate when its interval changes. Retry decisions preserve master's 429/502/503/504 set,
+exponential waits, numeric and RFC HTTP-date Retry-After handling, retry count and maximum wait.
+Network failures are not retried. Four tests use scripted HTTP, a fixed clock and an injected wait port;
+no test sleeps. They also prove that bounded requests never fall back to the unbounded send path.
+This client is assembled for Open Library; it is not the still-unfinished S7 provider retry assembly.
+
+`Composition` and `histmersionServer` assemble the acquisition service over the database owners and retain
+the remote adapter across requests. The internal `acquireCover` entry takes explicit source identifiers.
+The `media.open-library` graph node rebuilds both URLs, both rendition sizes, pacing, byte cap, timeout,
+retry count, wait cap and redirect cap together. A malformed reload retains the prior complete policy.
+Defaults preserve master's endpoint, size, interval, timeout and retry values; the redirect budget is now
+explicitly configurable, defaulting to 32. Both sizes gain environment overrides. The configuration
+reference and the composition/reload regressions accompany the assembly. The shared HTTP transport still
+owns its User-Agent; the remaining media-specific identity/settings audit is not claimed complete.
+
+The central bundled `reference.conf` now also declares these settings. This closes the missing central
+thumbnail-timeout declaration and the six central illustration environment substitutions from earlier steps;
+the new regression loads the same bundled reference as the server. `SettingsContractSuite` enumerates exactly
+the two added keys and compares the eight changed environment-variable fields while retaining every other
+field of the original settings capture. The additions and overrides are proposed in migration §6; no original
+settings snapshot was re-recorded. The two inline HOCON descriptions are functional settings-page metadata
+consumed by `ReferenceDocs`, alongside the existing setting descriptions.
+
+### Unchanged upstream holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing captured errors, not newly rerun reproducers. The
+[libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never worked
+around.” No parser substitute, handwritten settings reader, raw-key substitution, dependency-pin change,
+compiler-option change or enforcement edit was introduced.
+
+S7 still requires production provider-policy/pacing/retry assembly, import worker scheduling and job-kind
+registration, registration of its existing HTTP/MCP/CLI declarations and 202 acknowledgement in the production
+catalogue, the positional import/apply/follow action, original import execution/final-row replay, and
+restored-copy writes and latency. Its earlier catalogue snapshots, standalone surfaces and report rendering
+remain implemented; this continuation does not convert those proofs into production registration evidence.
+
+S8 still requires batched cover/illustration candidates, covers-run/job surfaces and Calibre-first/fallback
+orchestration, converted-figure discovery/publication and the ingest/re-OCR/source-note round trip. The new
+Open Library service and adapter need their original covers/imports sequence execution and stored-row
+comparisons through those flows. Restored-copy write and latency proofs remain required. Bounded HTTP aborts
+currently retain a typed download failure instead of master's fully buffered oversized-cover diagnostic;
+that report classification/wording must be reconciled before covers-run equivalence is accepted.
+These independent implementation and proof requirements remain unfinished, beyond either library hold.
+
+### Verification
+
+The broad sweep passed all seventeen tasks: root `Test/compile`, a focused server gate, uncached
+`testOnly *` for all six media parts and all six catalogue parts, util-settings-config, architecture and
+the complete server suite. It executed **1,928 cases in 255 suite executions, zero failures and zero
+ignored tests** (`target/m7-s8-openlibrary-gates2.log`). This includes the focused gate's 101 cases; the
+required complete tasks plus util-settings-config account for 1,827 cases in 251 suite executions.
+
+After the final configuration projections were changed to Chimney and the bundled-default assertions were
+strengthened, root test compilation, all media-config tests and the entire server suite passed again:
+**1,151 cases in 133 suite executions, zero failures and zero ignores**
+(`target/m7-s8-openlibrary-affected-final.log`). No production source changed afterward. The other media
+parts, all catalogue parts, central settings and architecture were unchanged by those final edits.
+
+| check | result / local evidence |
+|---|---|
+| root `Test/compile` | passed in the broad gate, the bundled-default check and the final affected gate |
+| six media `testOnly *` tasks | 131 cases in 38 suite executions passed; broad gate; the ten media-config cases passed again in the final affected gate |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed; broad gate |
+| util-settings-config `testOnly *` | 66 cases in eleven suite executions passed, including the exact settings metadata contract; broad gate |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed; broad gate |
+| server `testOnly *` | 1,141 cases in 129 suites passed twice, including all four 49-case asset-service variants, both original cover/licence replay suites and the enabled real converter |
+| final bundled-default assertions | two cases passed; `target/m7-s8-openlibrary-defaults-final.log`; included again in the final full server run |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-openlibrary-format-final4.log` |
+| package/import declarations | 21 changed Scala files inspected; none require changes; `target/m7-s8-openlibrary-imports-final2.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+The first broad server run failed 257 cases because the central reference did not yet declare
+`max-redirects` (`KeyNotFound: Key not found: 'max-redirects'. (at histmersion.media)`), and because an
+added rollback test incorrectly assumed cover selection touches the source. The central declaration and
+the remaining central settings omissions were fixed, and the test now injects a checkpoint refusal after
+the checkpoint write, proving rollback of all three owning services. The corrected full sweep and final
+affected sweep above have no failures. Earlier compilation caught fixture API mistakes, qualified imports,
+named arguments, wildcard matches and capability lifetime annotations; all were corrected under the
+unchanged compiler rules. The infrastructure adapter is grouped as `CoverFiles.Remote`.
+
+An initial thin-client build disconnected during server compilation; subsequent foreground sbt servers
+completed. An initial standalone formatter used the shell's older JDK and failed with
+`UnsupportedClassVersionError` (class version 67.0, runtime maximum 66.0). Formatting then completed with
+the same cached GraalVM Community Java 25.0.5.1 used for the successful builds. Stopping that failed idle
+formatter was refused with `operation not permitted`; the escalation returned
+`Rejected("approval request failed")` without a stated reason. No alternative route was used to stop it.
+The untagged clone still prints `fatal: No names found, cannot describe anything.` during successful loading.
+
+All database fixtures used scoped names ending `_test` on loopback port 55473. HTTP fixtures used loopback
+servers or scripted transport; the actual converter used its existing temporary project directory and
+headless AWT, with offline model access. No live provider request, paid provider, schema change, oracle
+re-recording, dependency-pin change, enforcement edit, push, merge, reset, stash, other-branch change or
+Metals session was used. Source commits use `git commit -S` and contain `gpgsig` headers. The final settings
+projection and regression changes were folded into this continuation's own unpushed assembly commit.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `30e3db9b9f` — `Acquire Open Library covers through the owning media services` | media-model `domain/media/covers/{OpenLibrary,OpenLibraryService}.scala` and test `OpenLibrarySuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
+| `695a35ac27` — `Fetch Open Library cover renditions with bounded media HTTP` | media-model `domain/media/assets/Bytes.scala`, `domain/media/imports/MediaRequests.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/covers/CoverFiles.scala`, `domain/media/imports/MediaHttp.scala` and tests `domain/media/covers/RemoteCoverSuite.scala`, `domain/media/imports/MediaHttpSuite.scala` |
+| `a5447ecf66` — `Assemble Open Library covers and reload their settings` | media-config `reference.conf`, `config/media/OpenLibraryConfig.scala` and test `OpenLibraryConfigSuite.scala`; util-settings-config `reference.conf` and test `config/settings/SettingsContractSuite.scala`; server `server/{Composition,histmersionServer}.scala`; server tests `server/{TestComposition,OpenLibraryCompositionSuite,OpenLibraryReloadingSuite}.scala`; `docs/user-guide/reference/configuration.md`; `rewrite/migration.md` |
+| `Record Open Library acquisition checks and remaining M7 work` | this acceptance record |
