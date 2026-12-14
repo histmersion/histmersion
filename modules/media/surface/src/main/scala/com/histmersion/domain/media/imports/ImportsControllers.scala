@@ -150,7 +150,7 @@ final class ImportsControllers(
             .snapshot(prepared.request.query)
             .flatMap(snapshot => imports.targets(snapshot.candidates, prepared.request.query))
             .map(_ => ())
-      started <- runner.start(prepared.request)
+      started <- runner.start(prepared.request, MediaJobs(imports, providers, targets))
     yield present(started)
 
 object ImportsControllers:
