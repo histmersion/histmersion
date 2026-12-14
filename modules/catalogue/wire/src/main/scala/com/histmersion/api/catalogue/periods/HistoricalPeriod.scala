@@ -56,10 +56,7 @@ object HistoricalPeriod:
   type Region = Region.T
   object Region extends Newtype[String, Pure]
 
-  final case class Span(start: Option[Year], end: Option[Year]) derives KindlingsJsonValueCodec, KindlingsSchema
-
-  object Span:
-    def apply(start: Year, end: Year): Span = new Span(Some(start), Some(end))
+  final case class Span(start: Year, end: Year) derives KindlingsJsonValueCodec, KindlingsSchema
 
   final case class Detail(
       period: HistoricalPeriod,
@@ -76,7 +73,7 @@ object HistoricalPeriod:
           Some(s"### ${period.label.shown} `${period.id.shown}`"),
           Some(""),
           Some(
-            s"- **years:** ${years(period.period)} (signed: `${period.period.start.fold("")(_.shown)}` to `${period.period.end.fold("")(_.shown)}`, BCE negative)"
+            s"- **years:** ${years(period.period)} (signed: `${period.period.start.shown}` to `${period.period.end.shown}`, BCE negative)"
           ),
           period.region.map(region => s"- **region:** ${region.shown}"),
           period.authority.map(authority => s"- **authority:** ${authority.shown}"),
@@ -194,6 +191,4 @@ object HistoricalPeriod:
     else s"$number CE"
 
   private def years(span: Span): String =
-    span.start.zip(span.end) match
-      case Some((start, end)) if start == end => year(start)
-      case _                                  => s"${span.start.fold("")(year)}–${span.end.fold("")(year)}"
+    if span.start == span.end then year(span.start) else s"${year(span.start)}–${year(span.end)}"

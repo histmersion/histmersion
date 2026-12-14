@@ -80,6 +80,7 @@ object HistoricalPeriod:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(id: Id)
+    case Unbounded(id: Id)
     case Orphaned(id: Id, parent: Id)
     case UnknownSource
     case UnreadableJson(detail: Malformed)
@@ -89,6 +90,7 @@ object HistoricalPeriod:
 
     def outcome: Outcome = this match
       case Missing(_)         => Outcome.NotFound
+      case Unbounded(_)       => Outcome.Refused
       case Orphaned(_, _)     => Outcome.Usage
       case UnknownSource      => Outcome.Usage
       case UnreadableJson(_)  => Outcome.Usage

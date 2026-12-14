@@ -1125,6 +1125,12 @@ object ServerAnswers:
       )
 
   private def cataloguePeriod(problem: HistoricalPeriod.Problem): WireProblem = problem match
+    case HistoricalPeriod.Problem.Unbounded(id) =>
+      entry(
+        WireProblem.Group("period"),
+        WireProblem.Case("Unbounded"),
+        ServerAnswers.text(s"period `${id.shown}` has open bounds that the finite period API cannot represent")
+      )
     case HistoricalPeriod.Problem.Missing(id) =>
       entry(
         WireProblem.Group("period"),
