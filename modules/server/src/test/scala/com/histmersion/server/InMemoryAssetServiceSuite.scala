@@ -7,7 +7,7 @@ import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
 import domain.media.covers.CoverService
-import domain.media.figures.FigureService
+import domain.media.figures.{FigureService, IllustrationService}
 import kernel.Like
 import util.database.SharedMemory
 import util.identity.Ids
@@ -38,31 +38,33 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
       def touched(state: LibraryState, source: Asset.Source, at: Asset.Time): Either[Problems, LibraryState] =
         if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
         else library.touched(state, source, at)
+    val sources = SourceService.InMemory(
+      state,
+      SourceService.Site(
+        clock = TestComposition.clock,
+        passages = TestComposition.passages,
+        fullText = Body.Length(60000),
+        chunk = Body.Length(4000),
+        mentions = ArticleMentions.none,
+        ids = Ids(TestComposition.clock, Random(67)),
+        origin = TestComposition.origin
+      )
+    )
+    val assets = AssetService.InMemory(state, memory, site)
+    val pictures =
+      PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site)
+    val displays =
+      DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations))
     use(
       AssetServiceContract.World(
-        sources = SourceService.InMemory(
-          state,
-          SourceService.Site(
-            clock = TestComposition.clock,
-            passages = TestComposition.passages,
-            fullText = Body.Length(60000),
-            chunk = Body.Length(4000),
-            mentions = ArticleMentions.none,
-            ids = Ids(TestComposition.clock, Random(67)),
-            origin = TestComposition.origin
-          )
-        ),
-        assets = AssetService.InMemory(
-          state,
-          memory,
-          site
-        ),
-        pictures =
-          PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site),
-        displays =
-          DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations)),
+        sources = sources,
+        assets = assets,
+        pictures = pictures,
+        displays = displays,
         reads = ReadService.InMemory(state, memory, folding),
         figures = FigureService.InMemory(state, library, site.clock),
+        illustrations =
+          IllustrationService.InMemory(transactions, assets, pictures, displays, SourceIllustrations(sources)),
         transactions = transactions,
         cover = CoverService.InMemory(
           transactions,

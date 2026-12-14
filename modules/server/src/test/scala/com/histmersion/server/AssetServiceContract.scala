@@ -10,7 +10,7 @@ import domain.kernel.problem.Problems
 import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
 import domain.library.Citekey
-import domain.library.sources.{Put, Source, SourceService}
+import domain.library.sources.{Body, Put, Source, SourceService}
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -30,7 +30,7 @@ import domain.media.assets.{
   TargetFacts
 }
 import domain.media.covers.{CoverFiles, CoverService}
-import domain.media.figures.FigureService
+import domain.media.figures.{FigurePick, FigureService, IllustrationService}
 import kernel.Like
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
@@ -58,6 +58,174 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  private def illustrationRules = FigurePick.Rules(
+    FigurePick.Pixels(160),
+    FigurePick.Area(40000L),
+    FigurePick.Ratio(4.0),
+    FigurePick.References(2),
+    FigurePick.Page(6),
+    FigurePick.Count(5)
+  )
+
+  private def fitting(name: Name, tag: Int): NewFigure =
+    figure(name, tag)
+      .modify(_.width)
+      .setTo(Some(NewFigure.Width(400)))
+      .modify(_.height)
+      .setTo(Some(NewFigure.Height(300)))
+
+  private def selected(selection: IllustrationService.Selection): Asset = selection match
+    case IllustrationService.Selection.Selected(asset) => asset
+    case IllustrationService.Selection.Skipped(_)      => fail("no illustration selected")
+
+  private def unavailable: NewFigure.Thumbnails = new NewFigure.Thumbnails:
+    def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = Left(
+      NonEmptyVector.one(CoverService.Problem.NotImage)
+    )
+
+  test("illustration previews rank converted body references without thumbnail work or writes"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(
+        world.assets
+          .addFigures(source, Vector(fitting(Name("header.png"), 1), fitting(Name("fig-2-0.png"), 2)), creator)
+      )
+      val _ = loaded(
+        world.sources.converted(
+          key,
+          Body.Text("assets/header.png assets/header.png assets/header.png assets/fig-2-0.png"),
+          Source.Sha256("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+          creator
+        )
+      )
+      val thumbnails = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = fail("preview called the converter")
+      val before = figures(world)
+      val picked = selected(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Preview, illustrationRules, creator, thumbnails)
+        )
+      )
+      assertEquals(picked.figure.name, Name("fig-2-0.png"))
+      assertEquals(figures(world), before)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+    }
+
+  test("illustrations select atomically with a thumbnail and retain a cover and existing thumbnails"):
+    admitted() { world =>
+      val service = world
+      val cover = loaded(
+        service.upload(
+          source,
+          Asset.Provider("calibre"),
+          Asset.Key("42"),
+          Bytes.from(Vector[Byte](0xff.toByte, 0xd8.toByte, 1)),
+          creator
+        )
+      )
+      val _ = loaded(
+        world.assets.addFigures(source, Vector(fitting(Name("fig-1-0.png"), 1), figure(Name("old.png"), 2)), creator)
+      )
+      val previous = loaded(world.assets.detail(source, Name("old.png")))
+      val _ = loaded(world.displays.setSourcePicture(source, previous.uid, MediaRole.Illustration, None, creator))
+      val thumbnails = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+          Right(figure.modify(_.bytes).setTo(Bytes.from(Vector[Byte](9, 8, 7))))
+      val stored = selected(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, thumbnails)
+        )
+      )
+      assertEquals(stored.thumbnail.map(_.bytes), Some(Bytes.from(Vector[Byte](9, 8, 7))))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), Some(stored))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(cover))
+      assertEquals(loaded(world.assets.show(previous.uid)), previous)
+      val unexpected = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = fail("existing thumbnail was regenerated")
+      assertEquals(
+        selected(
+          loaded(
+            world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, unexpected)
+          )
+        ),
+        stored
+      )
+    }
+
+  test("a refused illustration thumbnail still selects its original-byte fallback"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
+      val stored = selected(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, unavailable)
+        )
+      )
+      assertEquals(stored.thumbnail, None)
+      assertEquals(loaded(world.pictures.thumbnail(stored.uid)), stored.figure)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), Some(stored))
+    }
+
+  test("illustrations distinguish absent figures and rejected figures without changing the prior choice"):
+    admitted() { world =>
+      assertEquals(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, unavailable)
+        ),
+        IllustrationService.Selection.Skipped(IllustrationService.Reason.NoFigures)
+      )
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("unknown-size.png"), 1)), creator))
+      val previous = loaded(world.assets.detail(source, Name("unknown-size.png")))
+      val _ = loaded(world.displays.setSourcePicture(source, previous.uid, MediaRole.Illustration, None, creator))
+      assertEquals(
+        loaded(
+          world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, unavailable)
+        ),
+        IllustrationService.Selection.Skipped(IllustrationService.Reason.NoFit)
+      )
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), Some(previous))
+    }
+
+  test("a surrounding shared transaction rolls back illustration choice and thumbnail bytes"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
+      val before = figures(world)
+      val thumbnails = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = Right(figure)
+      val result = world.transactions.atomically {
+        world.illustrations
+          .choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, thumbnails)
+          .flatMap(_ => Left(NonEmptyVector.one(Asset.Problem.MissingSource(source))))
+      }
+      assert(result.isLeft)
+      assertEquals(figures(world), before)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+    }
+
+  test("changing the converted body during thumbnail preparation refuses the stale choice"):
+    admitted() { world =>
+      val _ = loaded(
+        world.assets
+          .addFigures(source, Vector(fitting(Name("fig-1-0.png"), 1), fitting(Name("fig-2-0.png"), 2)), creator)
+      )
+      val race = IllustrationRace(world.sources, Granted.LibraryWrite(Principal.Local))
+      val thumbnails = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+          race.sources
+            .converted(
+              key,
+              Body.Text("assets/fig-1-0.png assets/fig-1-0.png assets/fig-1-0.png assets/fig-2-0.png"),
+              Source.Sha256("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+              creator
+            )(using race.library)
+            .map(_ => figure)
+      val before = figures(world)
+      val result =
+        world.illustrations.choose(source, IllustrationService.Mode.Apply, illustrationRules, creator, thumbnails)
+      assertEquals(result.left.toOption.map(_.toVector), Some(Vector(IllustrationService.Problem.Changed(source))))
+      assertEquals(figures(world), before)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+    }
 
   test("Calibre cover uploads preserve local rights, stable identity and original-byte fallback"):
     admitted() { world =>
@@ -917,6 +1085,7 @@ abstract class AssetServiceContract extends FunSuite:
     }
 
 object AssetServiceContract:
+  final class IllustrationRace(val sources: SourceService, val library: Granted.LibraryWrite) extends SharedCapability
   final class Race(val pictures: PictureService, val authority: Granted.MediaWrite) extends SharedCapability
   final class SelectionRace(val displays: DisplayService, val authority: Granted.MediaWrite) extends SharedCapability
 
@@ -927,6 +1096,7 @@ object AssetServiceContract:
       displays: DisplayService,
       reads: ReadService,
       figures: FigureService,
+      illustrations: IllustrationService,
       transactions: SharedTransactor,
       cover: CoverService
   ):

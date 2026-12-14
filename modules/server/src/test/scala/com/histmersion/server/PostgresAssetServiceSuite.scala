@@ -20,7 +20,7 @@ import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, AssetService, SourceFacts, TargetFacts}
 import domain.media.covers.CoverService
-import domain.media.figures.FigureStore
+import domain.media.figures.{FigureStore, IllustrationService}
 import kernel.Like
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -57,41 +57,47 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
             library.touch(source, at).flatMap { _ =>
               if refusing then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source))) else Right(())
             }
+        val sources = SourceService(
+          database.transactor,
+          repository,
+          SourceService.Site(
+            clock = TestComposition.clock,
+            passages = TestComposition.passages,
+            fullText = Body.Length(60000),
+            chunk = Body.Length(4000),
+            mentions = ArticleMentions.none,
+            ids = Ids(TestComposition.clock, Random(67)),
+            origin = here
+          ),
+          Source.Referrer.Registry.none
+        )
+        val assets =
+          AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())
+        val pictures = PictureService(
+          transactor = database.transactor,
+          sources = facts,
+          targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
+          site = site,
+          assets = AssetRepo()
+        )
+        val displays = DisplayService(
+          transactor = database.transactor,
+          sources = facts,
+          targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
+          site = site,
+          assets = AssetRepo(),
+          pictures = DisplayedRepo()
+        )
         use(
           AssetServiceContract.World(
-            sources = SourceService(
-              database.transactor,
-              repository,
-              SourceService.Site(
-                clock = TestComposition.clock,
-                passages = TestComposition.passages,
-                fullText = Body.Length(60000),
-                chunk = Body.Length(4000),
-                mentions = ArticleMentions.none,
-                ids = Ids(TestComposition.clock, Random(67)),
-                origin = here
-              ),
-              Source.Referrer.Registry.none
-            ),
-            assets =
-              AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo()),
-            pictures = PictureService(
-              transactor = database.transactor,
-              sources = facts,
-              targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
-              site = site,
-              assets = AssetRepo()
-            ),
-            displays = DisplayService(
-              transactor = database.transactor,
-              sources = facts,
-              targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
-              site = site,
-              assets = AssetRepo(),
-              pictures = DisplayedRepo()
-            ),
+            sources = sources,
+            assets = assets,
+            pictures = pictures,
+            displays = displays,
             reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo()),
             figures = FigureStore(database.transactor, PostgresFigureSources(), site.clock),
+            illustrations =
+              IllustrationService(database.transactor, assets, pictures, displays, SourceIllustrations(sources)),
             transactions = database.transactor,
             cover = CoverService(
               database.transactor,
