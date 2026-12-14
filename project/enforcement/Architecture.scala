@@ -813,8 +813,8 @@ object Architecture {
       Tool,
       Seq("com.histmersion.architecture"),
       Seq.empty,
-      Seq.empty,
-      Seq(L.scala),
+      Seq(L.arch4sForTests),
+      Seq(L.scala, L.arch4sForTests),
       captureChecked = false
     )
   )
