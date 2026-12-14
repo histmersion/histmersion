@@ -3,6 +3,7 @@ package domain.media.assets
 
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
+import domain.media.covers.CoverService
 import domain.media.links.AssetLink
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -12,6 +13,20 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.util.Locale
 
 object MediaWording:
+  def cover(problem: CoverService.Problem): WireProblem = problem match
+    case CoverService.Problem.Provider =>
+      entry(
+        WireProblem.Case("CoverProvider"),
+        Line.of("a cover is uploaded from calibre only (Open Library's come through `media covers`)")
+      )
+    case CoverService.Problem.MissingKey =>
+      entry(WireProblem.Case("CoverKey"), Line.of("the cover's key (its Calibre id) is missing"))
+    case CoverService.Problem.Empty           => entry(WireProblem.Case("CoverEmpty"), Line.of("the cover is empty"))
+    case CoverService.Problem.Oversized(size) =>
+      entry(WireProblem.Case("CoverOversized"), Line.of(s"the cover is ${size.shown} bytes, more than media.max-bytes"))
+    case CoverService.Problem.NotImage =>
+      entry(WireProblem.Case("CoverNotImage"), Line.of("the cover is not a JPEG, PNG, GIF or WebP image"))
+
   def iiif(problem: Iiif.Problem): WireProblem = problem match
     case Iiif.Problem.Region   => entry(WireProblem.Case("Region"), Line.of("Invalid IIIF region"))
     case Iiif.Problem.Size     => entry(WireProblem.Case("Size"), Line.of("Invalid IIIF size"))

@@ -13,7 +13,16 @@ import domain.media.assets.AssetRepo
 import domain.media.assets.IdentityService
 import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
-import domain.media.assets.{AssetService, CatalogueTargetFacts, IdentityStore, ReadService}
+import domain.media.assets.{
+  AssetService,
+  CatalogueTargetFacts,
+  DisplayedRepo,
+  DisplayService,
+  IdentityStore,
+  NewFigure,
+  ReadService
+}
+import domain.media.covers.CoverService
 import domain.media.figures.FigureStore
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
@@ -45,6 +54,7 @@ object MediaOracleServer:
       extra: Vector[ServerEndpoint[Any, Identity]] = Vector.empty,
       observe: Option[ReadService -> ReadService] = None,
       interceptors: Vector[Interceptor[Identity]] = Vector.empty,
+      thumbnails: Option[NewFigure.Thumbnails^] = None,
       role: Roles.Name = TestComposition.owner
   )(use: (SyncBackend, Int) -> A): A =
     val sources = LibraryOracleServer.stored(database)
@@ -84,6 +94,28 @@ object MediaOracleServer:
       storedAssets =
         Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
       storedFigureLicences = Some(FigureStore(database.transactor, PostgresFigureSources(), clock)),
+      storedCoverThumbnails = thumbnails,
+      storedCovers = Some(
+        CoverService(
+          database.transactor,
+          AssetService(database.transactor, AssetRepo(), facts, site),
+          PictureService(
+            database.transactor,
+            AssetRepo(),
+            facts,
+            CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites())),
+            site
+          ),
+          DisplayService(
+            database.transactor,
+            AssetRepo(),
+            DisplayedRepo(),
+            facts,
+            CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites())),
+            site
+          )
+        )
+      ),
       storedAssetLinks = Some(
         AssetLinkService(
           transactor = database.transactor,

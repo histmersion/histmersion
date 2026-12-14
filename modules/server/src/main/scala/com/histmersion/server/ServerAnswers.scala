@@ -37,6 +37,7 @@ import domain.media.assets.{
   MediaWording,
   PictureControllers
 }
+import domain.media.covers.CoverService
 import domain.media.figures.FigureService
 import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
@@ -63,6 +64,7 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case cover: CoverService.Problem   => MediaWording.cover(cover)
     case FigureService.Problem.Changed =>
       ServerAnswers.entry(
         WireProblem.Group("media"),

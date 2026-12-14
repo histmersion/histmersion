@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.media.pictures.Picture
 import config.library.OcrConfig
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -16,6 +17,7 @@ import domain.media.assets.{Bytes as ImageBytes, FigureHeader, Mime, Name, NewFi
 import kernel.Newtype
 import kernel.boundary.converter.Conversion
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.text.Show.shown
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.rows
 import util.http.{Client, Http, Url}
@@ -28,9 +30,12 @@ import util.runtime.Scope
 import util.storage.{Files, Key, Location, Root}
 
 import com.augustnagro.magnum.sql
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
+import sttp.client4.{asByteArrayAlways, basicRequest}
+import sttp.model.Uri
 
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -241,6 +246,25 @@ final class RealConverterDbSuite extends FunSuite:
                   )
                 )
               )
+            }
+            MediaOracleServer.served(database, thumbnails = Some(thumbnails)) { (client, port) =>
+              val response = basicRequest
+                .put(Uri.unsafeParse(s"http://127.0.0.1:$port/api/media/sources/zqa_realocr/cover?key=17"))
+                .header("Content-Type", "image/jpeg")
+                .body(ImageBytes.vector(picture.bytes).toArray)
+                .send(client)
+              assertEquals(response.code.code, 200)
+              val cover = readFromString[Picture](response.body.merge)
+              val path = cover.thumbUrl.map(_.shown).getOrElse(fail("no stored cover thumbnail URL"))
+              val downloaded = basicRequest
+                .get(Uri.unsafeParse(s"http://127.0.0.1:$port$path"))
+                .response(asByteArrayAlways)
+                .send(client)
+              assertEquals(downloaded.code.code, 200)
+              assertEquals(downloaded.header("Content-Type"), Some("image/jpeg"))
+              val measured = FigureHeader.file(Name("cover.jpg"), ImageBytes.from(downloaded.body.toVector))
+              assertEquals(measured.width, Some(NewFigure.Width(16)))
+              assertEquals(measured.height, Some(NewFigure.Height(8)))
             }
           }
           assert(converter.health.isLeft, "the supervised converter must stop with its scope")

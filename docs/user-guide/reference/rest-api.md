@@ -1,5 +1,15 @@
 # REST API
 
+`PUT /api/media/sources/{citekey}/cover?key=...` requires `media.write` and accepts binary image bytes.
+Its optional `provider` defaults to `calibre`; other providers are refused. The source must already exist.
+JPEG, PNG, GIF and WebP signatures are accepted up to `histmersion.media.max-bytes`. The picture and its
+cover selection commit together, preserving any illustration and the previous cover's original bytes.
+The converter prepares thumbnails before the write transaction; a thumbnail refusal retains the original
+image as the local fallback. `media.max-bytes`, `media.thumb-px` and `media.thumbnail-timeout-seconds`
+(60 seconds by default, `HISTMERSION_MEDIA_THUMBNAIL_TIMEOUT_SECONDS`) are rebuilt on reload.
+The response is a `Picture`. The binary upload remains an HTTP operation; collection-based cover acquisition
+and the `media covers` job flow are still being implemented.
+
 M7 defines import operations awaiting production server registration. `GET /api/media/providers` requires
 `media.read`; `POST /api/media/import` and `/api/media/import/job` require `media.write`. Their JSON input
 accepts `provider`, `dryRun`, `limit`, `place`, `event` and `refresh`, refusing unknown keys and simultaneous
