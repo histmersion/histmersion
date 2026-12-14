@@ -17,14 +17,15 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.time.{Clock, ZoneOffset}
 
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final class EventJobs(
     store: EventImportService,
-    catalogues: EventJobs.Catalogues,
+    catalogues: EventJobs.Catalogues^,
     links: EventLinkService,
     settings: Live[EventJobs.Settings],
     clock: Clock
-):
+) extends SharedCapability:
   import EventImportService.{Count, Part}
   import EventJobs.*
 
@@ -84,6 +85,7 @@ final class EventJobs(
           Right(Outcome.Finished(started.modify(_.failed).using(_ :+ Report.Failure(None, problems))))
         case Right(parts) =>
           val walk = Walk(
+            catalogues = catalogues,
             request = request,
             query = query,
             thresholds = thresholds,
@@ -105,6 +107,7 @@ final class EventJobs(
     yield outcome
 
   final private class Walk(
+      catalogues: Catalogues^,
       request: Request,
       query: Catalogues.Query,
       thresholds: Thresholds,
@@ -116,7 +119,8 @@ final class EventJobs(
       preRun: Set[Event.Id],
       importer: Creator,
       control: Control
-  )(using Granted.CatalogueWrite):
+  )(using Granted.CatalogueWrite)
+      extends SharedCapability:
     private def full(report: Report): Boolean = Count.rawOf(report.kept) >= Limit.rawOf(limit)
 
     private def skipped(part: Part, finished: Set[Part]): Boolean =
@@ -175,7 +179,11 @@ final class EventJobs(
         val kept = passed.take((Limit.rawOf(limit) - Count.rawOf(report.kept)).max(0))
         val skips =
           judged.collect { case (_, Some(skip)) => skip } ++ Vector.fill(passed.size - kept.size)(Skip.OverLimit)
-        val placed = EventMerge.place(kept, at.known, thresholds.tolerance)
+        val named =
+          if request.provider == Event.Catalogue.Wikidata && request.dryRun == DryRun.Apply then
+            catalogues.withNames(kept)
+          else kept
+        val placed = EventMerge.place(named, at.known, thresholds.tolerance)
         val counted = Placements.of(placed, preRun, at.seen)
         val saved: Either[Problems, Option[EventImportService.Saved]] =
           if request.dryRun == DryRun.DryRun then Right(None)
@@ -404,11 +412,12 @@ final class EventJobs(
 object EventJobs:
   import EventImportService.{Count, Part}
 
-  trait Catalogues:
+  trait Catalogues extends SharedCapability:
     def registered(provider: Event.Catalogue): Option[Catalogues.Description]
     def parts(provider: Event.Catalogue, query: Catalogues.Query): Either[Problems, Vector[Part]]
     def read(provider: Event.Catalogue, part: Part, query: Catalogues.Query): Either[Problems, Catalogues.Page]
     def reread(record: Event.CatalogueRecord): Option[Event.CatalogueRecord]
+    def withNames(records: Vector[Event.CatalogueRecord]): Vector[Event.CatalogueRecord] = records
 
   object Catalogues:
     enum EachImport derives CanEqual:

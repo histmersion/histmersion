@@ -33,6 +33,11 @@ object CatalogueOracle:
     try source.mkString
     finally source.close()
 
+  def gvpFixture: String =
+    val source = Source.fromResource("events/gvp.json")
+    try source.mkString
+    finally source.close()
+
   def steps(file: String): Vector[Step] =
     val lines = resource(s"$file.txt").linesIterator.toVector
     val starts = lines.indices.filter(lines(_).startsWith("== "))
@@ -128,9 +133,7 @@ object CatalogueOracle:
         else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
         else if step.header == "events import gvp" || step.header == "event patch imported" then
-          Verdict.NotYet(back =
-            "M6 closure: production catalogue adapter blocked by Hearth's eventId symbol-position warning"
-          )
+          Verdict.NotYet(back = "M6: production adapter wired; import/patch replay and restored-copy proof unverified")
         else if step.header.startsWith("event") then Verdict.Same
         else if step.header.startsWith("attestation") then Verdict.Same
         else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same

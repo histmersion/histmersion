@@ -25,7 +25,7 @@ import java.util.concurrent.locks.ReentrantLock
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
-final class EventsJobRunner(jobs: JobService, work: EventJobs, answers: Answers) extends SharedCapability:
+final class EventsJobRunner(jobs: JobService, work: EventJobs^, answers: Answers) extends SharedCapability:
   import EventsJobRunner.*
 
   private val pending = new ConcurrentLinkedQueue[Pending]()

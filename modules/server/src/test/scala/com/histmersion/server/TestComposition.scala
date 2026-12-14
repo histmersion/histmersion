@@ -225,7 +225,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
+      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue),
       sourcesOverride: Option[SourceService] = None,
       searchOverride: Option[SearchService] = None
   ): Composition^ =
@@ -273,7 +273,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs = TestComposition.eventJobs(catalogue),
+      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue),
       sourcesOverride: Option[SourceService] = None,
       searchOverride: Option[SearchService] = None
   ): Composition^ =
@@ -387,7 +387,7 @@ final case class TestComposition(
       eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
       attestations: AttestationService = TestComposition.attestations(catalogue),
       eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs = TestComposition.eventJobs(catalogue)
+      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue)
   ): Composition^ =
     val layers = Layers
       .of(reference, Layers.UserFile.none, Map.empty)
@@ -797,7 +797,7 @@ object TestComposition:
       settings = Live.fixed(linkSettings)
     )
 
-  def eventJobs(state: AtomicReference[CatalogueState]): EventJobs =
+  def eventJobs(state: AtomicReference[CatalogueState]): EventJobs^ =
     eventJobs(
       EventImportService.InMemory(
         state = state,
@@ -809,10 +809,14 @@ object TestComposition:
       eventLinks(state)
     )
 
-  def eventJobs(store: EventImportService, links: EventLinkService): EventJobs =
+  def eventJobs(
+      store: EventImportService,
+      links: EventLinkService,
+      catalogues: EventJobs.Catalogues^ = EventJobs.Catalogues.unregistered
+  ): EventJobs^ =
     EventJobs(
       store = store,
-      catalogues = EventJobs.Catalogues.unregistered,
+      catalogues = catalogues,
       links = links,
       settings = Live.fixed(
         EventComponents.jobSettings(bundledEvents).fold(problems => throw AssertionError(problems.toString), identity)

@@ -37,10 +37,10 @@ final class EventsJobRunnerSuite extends FunSuite:
   private def whileReading(rig: Rig^, job: Job, action: Job.Control.Action): Unit =
     Scope.supervisedWith(rig) {
       val worker = Scope.fork(rig.drain())
-      assert(rig.scripted.exists(_.gate.arrived), "the first part was never read")
+      assert(rig.arrived, "the first part was never read")
       assertEquals(control(rig, rig.jobs(job.id), action).map(_.stage), Right(Stage.Running))
       assertEquals(stage(rig, job), Stage.Running)
-      rig.scripted.foreach(_.gate.open())
+      rig.release()
       assertEquals(worker.join(), Right(()))
     }
 
@@ -119,8 +119,9 @@ object EventsJobRunnerSuite:
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC)
 
   def scriptedRig(closed: Boolean): Rig^ =
-    val scripted = Scripted(Gate(closed))
-    Rig(AtomicReference(CatalogueState.empty), scripted, Some(scripted))
+    val observed = Observation(Gate(closed))
+    val scripted = Scripted(observed)
+    Rig(AtomicReference(CatalogueState.empty), scripted, Some(observed))
 
   def partA: EventImportService.Part = EventImportService.Part.lifted("years:-2000..-1")
   def partB: EventImportService.Part = EventImportService.Part.lifted("years:0..100")
@@ -189,10 +190,15 @@ object EventsJobRunnerSuite:
 
     def open(): Unit = opened.countDown()
 
-  final class Scripted(val gate: Gate) extends EventJobs.Catalogues:
+  final class Observation(val gate: Gate):
     private val reads: AtomicReference[Vector[EventImportService.Part]] = new AtomicReference(Vector.empty)
 
     def read: Vector[EventImportService.Part] = reads.get()
+    def record(part: EventImportService.Part): Unit =
+      val _ = reads.updateAndGet(_ :+ part)
+      ()
+
+  final class Scripted(observed: Observation) extends EventJobs.Catalogues:
 
     def registered(provider: Event.Catalogue): Option[EventJobs.Catalogues.Description] =
       Some(EventJobs.Catalogues.Description(floor = None, each = EventJobs.Catalogues.EachImport.NewParts))
@@ -207,8 +213,8 @@ object EventsJobRunnerSuite:
         part: EventImportService.Part,
         query: EventJobs.Catalogues.Query
     ): Either[Problems, EventJobs.Catalogues.Page] =
-      val _ = reads.updateAndGet(_ :+ part)
-      if part == partA then gate.arrive()
+      observed.record(part)
+      if part == partA then observed.gate.arrive()
       val records =
         if part == partA then Vector(record("1", -1500L), record("2", -900L)) else Vector(record("3", 50L))
       Right(EventJobs.Catalogues.Page(records = records, refused = Vector.empty, next = None))
@@ -217,9 +223,11 @@ object EventsJobRunnerSuite:
 
   final class Rig(
       state: AtomicReference[CatalogueState],
-      catalogues: EventJobs.Catalogues,
-      val scripted: Option[Scripted]
+      catalogues: EventJobs.Catalogues^,
+      observed: Option[Observation]
   ) extends SharedCapability:
+    def arrived: Boolean = observed.exists(_.gate.arrived)
+    def release(): Unit = observed.foreach(_.gate.open())
     private val jobState: AtomicReference[Map[Id[Job], Job]] = new AtomicReference(Map.empty)
     private val service: JobService = JobService.InMemory(jobState, clock, Ids(clock, Random(5)))
 
@@ -293,4 +301,4 @@ object EventsJobRunnerSuite:
 
     def events: Vector[Event.Id] = state.get().events.keys.toVector.sortBy(Event.Id.rawOf)
 
-    def read: Vector[EventImportService.Part] = scripted.fold(Vector.empty)(_.read)
+    def read: Vector[EventImportService.Part] = observed.fold(Vector.empty)(_.read)

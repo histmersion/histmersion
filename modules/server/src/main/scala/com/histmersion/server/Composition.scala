@@ -249,7 +249,7 @@ final class Composition(
     val eventsLimits: EventsControllers.Limits,
     val attestations: AttestationService,
     val eventLinks: EventLinkService,
-    val eventJobs: EventJobs,
+    val eventJobs: EventJobs^,
     val gazetteer: GazetteerService,
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,

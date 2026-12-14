@@ -5,7 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.basemap.BasemapConfig
-import config.catalogue.{PeriodsConfig, PlacesConfig}
+import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
 import config.data.DataConfig
 import config.database.DatabaseConfig
 import config.http.HttpConfig
@@ -865,7 +865,14 @@ import scala.jdk.CollectionConverters.*
                                   geometry = GeometryCodec(),
                                   clock = clock
                                 ),
-                                catalogues = EventJobs.Catalogues.unregistered,
+                                catalogues = RegisteredCatalogues(
+                                  plugins,
+                                  Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                                  summon[Http],
+                                  clock,
+                                  new Live[EventsConfig.Wikidata]:
+                                    def current: EventsConfig.Wikidata = eventComponents.current.settings.wikidata
+                                ),
                                 links = eventLinksService,
                                 settings = new Live[EventJobs.Settings]:
                                   def current: EventJobs.Settings = eventComponents.current.jobs

@@ -390,7 +390,7 @@ final class EventsControllers(
     )
 
 object EventsControllers:
-  final case class Writes(work: EventJobs, runner: EventsJobRunner) extends SharedCapability
+  final case class Writes(work: EventJobs^, runner: EventsJobRunner) extends SharedCapability
 
   private def dryRunOf(asked: WireEvent.DryRun): EventJobs.DryRun =
     if asked == WireEvent.DryRun(literal = true) then EventJobs.DryRun.DryRun else EventJobs.DryRun.Apply

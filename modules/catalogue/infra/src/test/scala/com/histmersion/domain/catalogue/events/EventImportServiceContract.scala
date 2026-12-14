@@ -125,11 +125,14 @@ abstract class EventImportServiceContract extends FunSuite:
 
   final protected class Scripted(
       catalogue: Map[Event.Catalogue, Vector[(EventImportService.Part, Vector[Event.CatalogueRecord])]],
-      rereading: Event.CatalogueRecord -> Option[Event.CatalogueRecord] = _ => None
+      rereading: Event.CatalogueRecord -> Option[Event.CatalogueRecord] = _ => None,
+      enrich: Boolean = false
   ) extends EventJobs.Catalogues:
     private val reads: AtomicReference[Vector[EventImportService.Part]] = new AtomicReference(Vector.empty)
+    private val enriched: AtomicReference[Vector[Event.CatalogueRecord]] = AtomicReference(Vector.empty)
 
     def read: Vector[EventImportService.Part] = reads.get()
+    def named: Vector[Event.CatalogueRecord] = enriched.get()
 
     def registered(provider: Event.Catalogue): Option[EventJobs.Catalogues.Description] =
       catalogue
@@ -158,6 +161,10 @@ abstract class EventImportServiceContract extends FunSuite:
 
     def reread(record: Event.CatalogueRecord): Option[Event.CatalogueRecord] = rereading(record)
 
+    override def withNames(records: Vector[Event.CatalogueRecord]): Vector[Event.CatalogueRecord] =
+      enriched.set(records)
+      if enrich then records.map(_.modify(_.names).using(_ :+ Event.Names("Enriched alias"))) else records
+
   final protected class Steering(after: Int, halt: Option[EventJobs.Stop]) extends EventJobs.Control:
     private val progressed = new AtomicInteger(0)
     def stop: Option[EventJobs.Stop] = halt.filter(_ => progressed.get() >= after)
@@ -172,7 +179,7 @@ abstract class EventImportServiceContract extends FunSuite:
   ): Map[Event.Catalogue, Vector[(EventImportService.Part, Vector[Event.CatalogueRecord])]] =
     Map(gvpCatalogue -> Vector(partA -> records.take(2), partB -> records.drop(2)))
 
-  protected def jobs(env: Env, catalogues: EventJobs.Catalogues): EventJobs =
+  protected def jobs(env: Env, catalogues: EventJobs.Catalogues^): EventJobs^ =
     EventJobs(
       store = env.store,
       catalogues = catalogues,
@@ -224,12 +231,37 @@ abstract class EventImportServiceContract extends FunSuite:
   private val hieraId = Event.Id("gvp_13880")
   private val thiaId = Event.Id("gvp_13882")
 
+  test("only kept applied Wikidata records are enriched before placement"):
+    Vector(EventJobs.DryRun.DryRun, EventJobs.DryRun.Apply).foreach { mode =>
+      withEnv { env =>
+        given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+        given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+        val extra = minoan
+          .modify(_.providerId)
+          .setTo(Event.CatalogueRecord.ProviderId("Q2"))
+          .modify(_.wikidata)
+          .setTo(Some(Event.Wikidata("Q2")))
+        val catalogue = Scripted(
+          Map(wikidataCatalogue -> Vector(partA -> Vector(minoan, extra))),
+          enrich = true
+        )
+        val asked = request(wikidataCatalogue, limit = Some(1)).modify(_.dryRun).setTo(mode)
+        val report = finished(jobs(env, catalogue).run(asked, free))
+        assertEquals(count(report.kept), 1)
+        assertEquals(catalogue.named, if mode == EventJobs.DryRun.Apply then Vector(minoan) else Vector.empty)
+        if mode == EventJobs.DryRun.Apply then
+          assert(entry(env, ids(env).head).event.names.contains(Event.Names("Enriched alias")))
+        else assertEquals(ids(env), Vector.empty)
+      }
+    }
+
   test("the eruptions of one volcano stay three events and each part is marked once"):
     withEnv { env =>
       given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       val first = Scripted(gvpParts())
       val report = finished(jobs(env, first).run(request(gvpCatalogue), free))
+      assertEquals(first.named, Vector.empty)
       assertEquals((count(report.records), count(report.created), count(report.parts)), (3, 3, 2))
       assertEquals(ids(env), Vector(minoanId, hieraId, thiaId))
       assertEquals(

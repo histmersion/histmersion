@@ -2,6 +2,8 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
+import config.plugins.PluginHostConfig
+import config.settings.Layers
 import domain.catalogue.events.{
   EventImportService,
   EventService,
@@ -52,9 +54,11 @@ import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import util.database.{Database, DatabaseSettings, Instance, TestDatabase}
+import util.http.{Http, Response, Status}
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
-import util.plugins.Grants
+import util.plugins.{Grants, PluginSet, ProviderCalled}
+import util.plugins.guard.Guarded
 import util.runtime.{Live, Scope}
 import util.settings.Access
 import util.storage.{Content, Files, Key, Location, Root}
@@ -73,6 +77,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.sql.{Connection, DriverManager}
+import java.time.Duration
 import java.util.{HexFormat, Random}
 
 import scala.annotation.tailrec
@@ -781,6 +786,11 @@ final class CatalogueOracleSuite extends FunSuite:
         ),
         "event rename" -> ("/api/events/zz_ash/rename", """{"to":"zz_ashfall"}"""),
         "event delete" -> ("/api/events/zz_gone", ""),
+        "events import gvp" -> ("/api/events/import", """{"provider":"gvp","from":-2000,"to":-1000}"""),
+        "event patch imported" -> (
+          "/api/events/gvp_13879",
+          """{"label":"An eruption, named by a person","description":"edited"}"""
+        ),
         "event links recompute" -> ("/api/events/zz_battle/links", """{"recompute":true}"""),
         "event links confirm" -> ("/api/events/zz_battle/links", """{"confirm":["zzhill1990_battle"]}"""),
         "event links ash recompute" -> ("/api/events/zz_ashfall/links", """{"recompute":true}""")
@@ -793,6 +803,7 @@ final class CatalogueOracleSuite extends FunSuite:
         "event gone" -> Method.PUT,
         "event refused" -> Method.PUT,
         "event patch" -> Method.PATCH,
+        "event patch imported" -> Method.PATCH,
         "event delete" -> Method.DELETE
       )
       val refusedCases: Map[String, String] =
@@ -838,6 +849,41 @@ final class CatalogueOracleSuite extends FunSuite:
           attestations = PostgresAttestationRepository(),
           filter = PostgresEventSourceFilter()
         )
+        val outbound = Http.scripted(request =>
+          val url = request.url.shown
+          assert(url.contains("GVP-VOTW"), url)
+          Right(
+            Response(
+              Status(200),
+              Vector.empty,
+              Content.utf8(
+                if url.contains("StartDateYear%3E%3D-2000+") then CatalogueOracle.gvpFixture
+                else """{"type":"FeatureCollection","features":[],"numberMatched":0}"""
+              )
+            )
+          )
+        )
+        val bundled = Source.fromResource("reference.conf")
+        val document = try bundled.mkString
+        finally bundled.close()
+        val layers = Layers
+          .of(
+            document,
+            Layers.UserFile(path = None, text = Some("histmersion.events.gvp.request-interval-ms = 0")),
+            Map.empty
+          )
+          .toOption
+          .get
+        val pluginSettings = PluginHostConfig.settings(layers.resolved).toOption.get
+        val plugins = PluginBoot(getClass.getClassLoader, pluginSettings, Map.empty, TestComposition.clock)
+          .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
+        val catalogues = RegisteredCatalogues(
+          Live.fixed(plugins),
+          Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+          outbound,
+          TestComposition.clock,
+          Live.fixed(TestComposition.bundledEvents.wikidata)
+        )
         val eventJobs = TestComposition.eventJobs(
           EventImportService(
             transactor = database.transactor,
@@ -845,7 +891,8 @@ final class CatalogueOracleSuite extends FunSuite:
             geometry = GeometryCodec(),
             clock = TestComposition.clock
           ),
-          eventLinks
+          eventLinks,
+          catalogues
         )
         val composition =
           TestComposition(reference, Vector(loopback), TestComposition.owner)
@@ -866,6 +913,10 @@ final class CatalogueOracleSuite extends FunSuite:
             )
         def drainJobs(): Unit =
           val _ = composition.authorizer.lend(Grant.CatalogueWrite, Principal.Local)(composition.runner.drain())
+        def drainEvents(): Unit =
+          given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+          given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+          assertEquals(composition.eventsRunner.drain(), Right(()))
         val options = composition.options
         val served = composition.served.toList
         val server = NettySyncServer(options).host("127.0.0.1").port(0)
@@ -922,9 +973,15 @@ final class CatalogueOracleSuite extends FunSuite:
                     .header("Content-Type", "application/json")
                     .body(requestBody)
                     .send(backend)
-              val actual = answer.body.fold(identity, identity)
+              val completed = if step.header == "events import gvp" then
+                assertEquals(answer.code.code, 200, answer.body.toString)
+                drainEvents()
+                val id = parsed(answer.body.fold(identity, identity)).asObject.flatMap(_("id")).flatMap(_.asString).get
+                basicRequest.get(Uri.parse(s"http://127.0.0.1:${binding.port}/api/jobs/$id").toOption.get).send(backend)
+              else answer
+              val actual = completed.body.fold(identity, identity)
               val expectedStatus = step.body.takeWhile(_ != ' ')
-              assertEquals(answer.code.code, expectedStatus.toInt, s"${step.header} answered $actual")
+              assertEquals(completed.code.code, expectedStatus.toInt, s"${step.header} answered $actual")
               val expectedBody = step.body.drop(expectedStatus.length).trim
               if expectedStatus == "400" then
                 val error = parsed(actual).asObject.getOrElse(fail(s"${step.header} did not answer an error: $actual"))
@@ -963,6 +1020,10 @@ final class CatalogueOracleSuite extends FunSuite:
           replay(
             steps = CatalogueOracle.plan.collect {
               case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step
+              case (step, _)
+                  if step.file == "written" &&
+                    Set("events import gvp", "event patch imported").contains(step.header) =>
+                step
             }.toList,
             lastAnswer = "",
             renamedAnswer = ""

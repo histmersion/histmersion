@@ -54,6 +54,15 @@ final class CatalogueCall private[guard] (catalogue: Staged.Contribution[EventCa
         call.guarded(ProviderCalled.Operation.catalogue(ProviderCalled.Catalogue.Reread))(Right(value.reread(stored)))
     )
 
+  def checked(input: CatalogueEvent, present: Year): Either[Problems, CatalogueEvent] =
+    describe.flatMap(description =>
+      call
+        .guarded(ProviderCalled.Operation.catalogue(ProviderCalled.Catalogue.Read))(
+          CatalogueCall.checked(input, present, description.floorYear)
+        )
+        .map(_.record)
+    )
+
   def imported(query: CatalogueQuery, http: Http^, present: Year): CatalogueCall.Report =
     val prepared = for
       description <- describe
