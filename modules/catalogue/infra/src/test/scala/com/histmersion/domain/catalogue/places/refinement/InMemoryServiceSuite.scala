@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.places.refinement
 
+import domain.catalogue.events.GeometryCodec
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{CatalogueState, Place, PlaceService}
 
 import java.util.concurrent.atomic.AtomicReference
@@ -22,7 +24,7 @@ final class InMemoryServiceSuite extends ServiceContract:
     val state = AtomicReference(
       CatalogueState(
         places = places.map(place => place.id -> place).toMap,
-        placements = Map(
+        placements = Set(
           "zz_refine1" -> Place.Id("wikidata_q1"),
           "zz_refine3" -> Place.Id("wikidata_q3"),
           "zz_refine0" -> Place.Id("wikidata_q0")
@@ -30,4 +32,11 @@ final class InMemoryServiceSuite extends ServiceContract:
         mediaSites = Set(Place.Id("wikidata_q5"))
       )
     )
-    use(Service.InMemory(state), PlaceService.InMemory(state))
+    use(
+      Service.InMemory(state),
+      PlaceService.InMemory(
+        state,
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0)
+      )
+    )

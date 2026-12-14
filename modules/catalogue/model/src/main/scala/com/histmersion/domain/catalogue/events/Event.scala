@@ -600,6 +600,7 @@ object Event:
 
     type Km = Km.T
     object Km extends Newtype[Double, Pure]:
+      private[catalogue] def between(from: Place.Point, to: Place.Point): Km = Geodesy.distance(from = from, to = to)
       private[catalogue] def lifted(raw: Double): Km = carry(raw)
       private[catalogue] def rawOf(value: Km): Double = unwrap(value)
 

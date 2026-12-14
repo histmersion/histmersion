@@ -3,6 +3,8 @@ package domain.catalogue.places
 
 import api.catalogue.places.{Place as WirePlace, PlacesOperations}
 import api.kernel.time.Year as WireYear
+import domain.catalogue.events.{Event, EventService}
+import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.{Principal, User}
@@ -29,6 +31,13 @@ final class PlacesControllersSuite extends FunSuite:
 
   private val landId: Place.Id = Place.Id.lifted("zz_land")
   private val hillId: Place.Id = Place.Id.lifted("zz_hill")
+
+  private val pointCodec: Event.Geometry.Codec = new Event.Geometry.Codec:
+    def parse(document: Event.Geometry) = fail("the place controller fixture has no finding geometries")
+    def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) = fail(
+      "the place controller fixture has no outlines"
+    )
+    def point(at: Place.Point) = Event.Geometry.lift.carried(PlaceService.pointGeometry(at))
 
   private def place(id: Place.Id, label: String, kind: String, period: Place.Period): Place =
     Place(
@@ -85,13 +94,17 @@ final class PlacesControllersSuite extends FunSuite:
         overrides = Vector.empty,
         aliases = Map(Place.Alias.Alias.lifted("zz_old_hill") -> hillId),
         removals = Set.empty,
-        placements = Map("zzf1" -> hillId),
+        placements = Set("zzf1" -> hillId),
         types = Vector.empty,
         descriptions = Vector.empty,
         counts = Map.empty
       )
     )
-    PlaceService.InMemory(state)
+    PlaceService.InMemory(
+      state,
+      pointCodec,
+      GazetteerService.ToleranceKm(10.0)
+    )
 
   private def controllers: PlacesControllers =
     PlacesControllers(

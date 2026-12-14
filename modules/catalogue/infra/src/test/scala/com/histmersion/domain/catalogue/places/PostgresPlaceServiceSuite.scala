@@ -2,9 +2,6 @@ package com.histmersion
 package domain.catalogue.places
 
 import domain.catalogue.gazetteer.GazetteerService
-import domain.kernel.creator.Creator
-import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Database, Instance, TestDatabase}
@@ -13,45 +10,6 @@ import util.database.Sql.written
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceServiceSuite extends PlaceServiceContract:
-  test("an override rematerialises named findings in its transaction and reset restores them"):
-    withService { places =>
-      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
-      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
-      given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
-      val changed = places.setOverride(
-        hillId,
-        Place.OverrideEdit.Put(
-          kind = None,
-          period = Some((Some(Year(-2000L)), Some(Year(-1900L)))),
-          reason = Some(Place.Override.Reason("test the new period")),
-          point = None
-        )
-      )
-      assertEquals(
-        changed.map(answer =>
-          (
-            Place.OverrideChanged.Count.rawOf(answer.findingsBefore),
-            Place.OverrideChanged.Count.rawOf(answer.findingsAfter),
-            Place.OverrideChanged.Count.rawOf(answer.unlocated)
-          )
-        ),
-        Right((1, 0, 1))
-      )
-      assertEquals(places.counts(hillId).map(counts => Place.Hit.Findings.rawOf(counts.findings)), Right(0))
-      val reset = places.setOverride(hillId, Place.OverrideEdit.Reset)
-      assertEquals(
-        reset.map(answer =>
-          (
-            Place.OverrideChanged.Count.rawOf(answer.findingsBefore),
-            Place.OverrideChanged.Count.rawOf(answer.findingsAfter),
-            Place.OverrideChanged.Count.rawOf(answer.unlocated)
-          )
-        ),
-        Right((0, 1, 0))
-      )
-      assertEquals(places.counts(hillId).map(counts => Place.Hit.Findings.rawOf(counts.findings)), Right(1))
-    }
-
   private def application: Instance.Holder = Instance.Holder("place-service-suite")
 
   private def seed(database: Database): Unit =

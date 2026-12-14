@@ -513,7 +513,7 @@ object GazetteerImport:
 
   def inMemoryRebuild(state: CatalogueState): Gazetteer.RebuildResult =
     val links = state.placements.size
-    val located = state.placements.keys.size
+    val located = state.placements.map(_._1).size
     Gazetteer.RebuildResult(
       links = Gazetteer.Count.lifted(links.toLong),
       byGeometry = Gazetteer.Count.lifted(links.toLong),

@@ -293,7 +293,7 @@ object MapTileService:
                       val modern = places.modern(p.properties)
                       val isModern = modern == Place.Properties.Modern.Present
                       val byFindings = kept.eventFindings.exists(f =>
-                        kept.placements.get(Event.FindingRef.Id.rawOf(f.id)).contains(p.id) &&
+                        kept.placements.contains(Event.FindingRef.Id.rawOf(f.id) -> p.id) &&
                           (f.period.start.isDefined || f.period.end.isDefined) && f.period.overlaps(window)
                       )
                       val evidence = byEvent || byFindings

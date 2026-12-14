@@ -1,6 +1,10 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.domain.kernel.time.Year
+import domain.catalogue.events.GeometryCodec
+import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.time.Year
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
@@ -18,11 +22,25 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
 
   protected def withService[A](use: PlaceService => A, referrers: Referrers = Referrers.none): A =
     val state = seededState()
-    use(PlaceService.InMemory(state, referrers))
+    use(
+      PlaceService.InMemory(
+        state,
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0),
+        referrers
+      )
+    )
 
   protected def withSourceReferrer[A](use: PlaceService => A): A =
     val state = seededState()
-    use(PlaceService.InMemory(state, Referrers(Vector(Place.SourceReferrer.inMemory(state)))))
+    use(
+      PlaceService.InMemory(
+        state,
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0),
+        Referrers(Vector(Place.SourceReferrer.inMemory(state)))
+      )
+    )
 
   private def seededState(): AtomicReference[CatalogueState] = {
     val landGeom = """{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""
@@ -137,7 +155,15 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
           Place.Alias.Alias.lifted("zz_taken") -> landId
         ),
         removals = Set(goneId),
-        placements = Map("zzf1" -> hillId),
+        placements = Set("zzf1" -> hillId),
+        findings = Vector(
+          FindingPlaces.Finding(
+            FindingPlaces.Finding.Id("zzf1"),
+            Some(Place.Name.Value("Zzhill")),
+            Some(Place.Period(Some(Year(-1300L)), Some(Year(-1290L)))),
+            None
+          )
+        ),
         types = Vector(
           Place.Type(
             placeId = hillId,

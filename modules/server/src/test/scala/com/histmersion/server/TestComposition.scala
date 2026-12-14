@@ -258,7 +258,11 @@ final case class TestComposition(
   private def memory(
       converter: Converter,
       supervisor: ConverterSupervisor = ConverterSupervisor.none,
-      places: PlaceService = PlaceService.InMemory(catalogue),
+      places: PlaceService = PlaceService.InMemory(
+        catalogue,
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0)
+      ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
@@ -372,7 +376,11 @@ final case class TestComposition(
       items: Ingest.Queue.Items = TestComposition.noItems,
       converter: Converter = TestComposition.noConverter,
       supervisor: ConverterSupervisor = ConverterSupervisor.none,
-      places: PlaceService = PlaceService.InMemory(catalogue),
+      places: PlaceService = PlaceService.InMemory(
+        catalogue,
+        GeometryCodec(),
+        GazetteerService.ToleranceKm(10.0)
+      ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
       periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,

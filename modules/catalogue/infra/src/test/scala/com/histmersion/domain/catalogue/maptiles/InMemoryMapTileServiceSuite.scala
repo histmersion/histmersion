@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.maptiles
 
 import domain.catalogue.events.{EventService, GeometryCodec}
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{CatalogueState, Place, PlaceService}
 import domain.catalogue.places.refinement.{Service, SiteType}
 import domain.catalogue.places.stored.SiteTypeDecoder
@@ -43,7 +44,11 @@ final class InMemoryMapTileServiceSuite extends MapTileServiceContract:
           GeometryCodec(),
           SiteTypeDecoder()
         ),
-        PlaceService.InMemory(state),
+        PlaceService.InMemory(
+          state,
+          GeometryCodec(),
+          GazetteerService.ToleranceKm(10.0)
+        ),
         events,
         settings
       )

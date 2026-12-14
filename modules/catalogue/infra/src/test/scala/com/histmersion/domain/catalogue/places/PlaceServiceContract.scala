@@ -1,10 +1,12 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+
 import munit.FunSuite
 
 abstract class PlaceServiceContract extends FunSuite:
@@ -36,6 +38,36 @@ abstract class PlaceServiceContract extends FunSuite:
 
   protected val landPeriod: Place.Period = Place.Period(start = Some(Year(-2000L)), end = Some(Year(-1000L)))
   protected val hillPeriod: Place.Period = Place.Period(start = Some(Year(-1650L)), end = Some(Year(-1180L)))
+
+  test("an override rematerialises named findings and reset restores them"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = web
+      def counts(answer: Place.OverrideChanged): (Int, Int, Int) =
+        (
+          Place.OverrideChanged.Count.rawOf(answer.findingsBefore),
+          Place.OverrideChanged.Count.rawOf(answer.findingsAfter),
+          Place.OverrideChanged.Count.rawOf(answer.unlocated)
+        )
+      assertEquals(
+        places
+          .setOverride(
+            hillId,
+            Place.OverrideEdit.Put(
+              kind = None,
+              period = Some((Some(Year(-2000L)), Some(Year(-1900L)))),
+              reason = Some(reason),
+              point = None
+            )
+          )
+          .map(counts),
+        Right((1, 0, 1))
+      )
+      assertEquals(places.counts(hillId).map(c => Place.Hit.Findings.rawOf(c.findings)), Right(0))
+      assertEquals(places.setOverride(hillId, Place.OverrideEdit.Reset).map(counts), Right((0, 1, 0)))
+      assertEquals(places.counts(hillId).map(c => Place.Hit.Findings.rawOf(c.findings)), Right(1))
+    }
 
   protected def search(
       text: Option[String] = None,

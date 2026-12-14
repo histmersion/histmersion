@@ -80,7 +80,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       importSource = Some(Place.ImportSource("wikidata"))
     )
     val state =
-      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Map("zzrefine" -> place.id)))
+      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
     val composition = TestComposition(
       reference,
       Vector.empty,
@@ -158,7 +158,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
     val place =
       Place(Place.Id("wikidata_q1"), Place.Label("Missing item"), importSource = Some(Place.ImportSource("wikidata")))
     val state =
-      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Map("zzrefine" -> place.id)))
+      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
     val service = RefinementService.InMemory(state)
     val composition = TestComposition(
       reference,
@@ -195,7 +195,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
     val state = AtomicReference(
       CatalogueState(
         places = places.map(place => place.id -> place).toMap,
-        placements = Map("zzrefine1" -> places(0).id, "zzrefine2" -> places(1).id)
+        placements = Set("zzrefine1" -> places(0).id, "zzrefine2" -> places(1).id)
       )
     )
     val service = RefinementService.InMemory(state)

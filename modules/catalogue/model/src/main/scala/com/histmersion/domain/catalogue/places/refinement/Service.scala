@@ -44,7 +44,7 @@ object Service:
             Place.Id.rawOf(place.id).matches("wikidata_q[1-9][0-9]*") &&
             place.importSource.exists(source => Place.ImportSource.rawOf(source) == "wikidata") &&
             (refresh == SiteType.Refresh.Refresh || place.siteTypeAsked == Place.Asked.Never) &&
-            (snapshot.placements.valuesIterator.contains(place.id) || snapshot.mediaSites.contains(place.id))
+            (snapshot.placements.iterator.map(_._2).contains(place.id) || snapshot.mediaSites.contains(place.id))
           }
           .toVector
           .sortBy(place => Place.Id.rawOf(place.id))

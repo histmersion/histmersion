@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.events.Event
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.maptiles.MapTileService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
@@ -261,8 +263,12 @@ object PlaceService:
         )
       }
 
-  final class InMemory(state: AtomicReference[CatalogueState], referrers: Referrers = Referrers.none)
-      extends PlaceService:
+  final class InMemory(
+      state: AtomicReference[CatalogueState],
+      geometry: Event.Geometry.Codec,
+      tolerance: GazetteerService.ToleranceKm,
+      referrers: Referrers = Referrers.none
+  ) extends PlaceService:
     private def current: CatalogueState = state.get()
 
     private def changed(step: CatalogueState => CatalogueState): CatalogueState =
@@ -274,7 +280,7 @@ object PlaceService:
     private def findingsOf(id: Place.Id): Int = current.placements.count((_, placed) => placed == id)
 
     private def linkedFindings(id: Place.Id): Vector[String] =
-      current.placements.filter((_, placed) => placed == id).keys.toVector
+      current.placements.iterator.filter((_, placed) => placed == id).map(_._1).toVector.sorted
 
     private def geometryOf(place: Place): Option[Place.Geometry] =
       current.overrides.find(_.placeId == place.id).flatMap(_.point).orElse(place.geometry)
@@ -487,15 +493,18 @@ object PlaceService:
     def counts(id: Place.Id)(using grant: Granted.CatalogueRead): Either[Problems, Place.Entry.Counts] =
       val resolved = resolveAlias(id)
       Right(
-        current.counts.getOrElse(
-          resolved,
-          Place.Entry.Counts(
-            findings = Place.Hit.Findings.lifted(findingsOf(resolved)),
-            events = Place.Entry.Counts.Events.lifted(0),
-            articles = Place.Entry.Counts.Articles.lifted(0),
-            sources = Place.Entry.Counts.Sources.lifted(0)
+        current.counts
+          .getOrElse(
+            resolved,
+            Place.Entry.Counts(
+              findings = Place.Hit.Findings.lifted(findingsOf(resolved)),
+              events = Place.Entry.Counts.Events.lifted(0),
+              articles = Place.Entry.Counts.Articles.lifted(0),
+              sources = Place.Entry.Counts.Sources.lifted(0)
+            )
           )
-        )
+          .modify(_.findings)
+          .setTo(Place.Hit.Findings.lifted(findingsOf(resolved)))
       )
 
     private def datingText(dating: Place.Summary.Dating): String =
@@ -770,13 +779,28 @@ object PlaceService:
                 case Some(over) =>
                   val _ = changed { (st: CatalogueState) =>
                     val dropped = st.modify(_.overrides).using(_.filterNot(_.placeId == resolved))
-                    syncExtent(
+                    val restored = dropped
+                      .modify(_.places)
+                      .using(
+                        _.updated(
+                          resolved,
+                          place
+                            .modify(_.kind)
+                            .setTo(over.sourceKind)
+                            .modify(_.period)
+                            .setTo(over.sourcePeriod)
+                            .modify(_.geometry)
+                            .setTo(over.sourceGeom.orElse(place.geometry))
+                        )
+                      )
+                    val synced = syncExtent(
                       resolved,
                       over.sourceGeom.orElse(place.geometry),
                       over.sourcePeriod,
                       contestedOf(place),
                       place.source
-                    )(dropped)
+                    )(restored)
+                    FindingPlaces.materialise(synced, resolved, geometry, tolerance)
                   }
                   Right(
                     Place.OverrideChanged(
@@ -788,8 +812,9 @@ object PlaceService:
                       periodBefore = periodOption(over.period.getOrElse(over.sourcePeriod)),
                       periodAfter = periodOption(over.sourcePeriod),
                       findingsBefore = Place.OverrideChanged.Count.lifted(hadFindings.size),
-                      findingsAfter = Place.OverrideChanged.Count.lifted(hadFindings.size),
-                      unlocated = Place.OverrideChanged.Count.lifted(0),
+                      findingsAfter = Place.OverrideChanged.Count.lifted(linkedFindings(resolved).size),
+                      unlocated = Place.OverrideChanged.Count
+                        .lifted(hadFindings.count(f => !current.placements.exists((id, _) => id == f))),
                       latBefore = over.point.flatMap(pointOf).map(_.lat),
                       lonBefore = over.point.flatMap(pointOf).map(_.lon),
                       latAfter = place.geometry.flatMap(pointOf).map(_.lat),
@@ -828,14 +853,21 @@ object PlaceService:
                   .modify(_.point)
                   .using(pt => point.map(p => pointGeometry(p)).orElse(pt))
                 val nextPeriod = next.period.getOrElse(place.period)
+                val beforePoint = geometryOf(place).flatMap(pointOf)
                 val _ = changed { (st: CatalogueState) =>
                   val replaced = st.modify(_.overrides).using(os => os.filterNot(_.placeId == resolved) :+ next)
-                  syncExtent(resolved, next.point.orElse(place.geometry), nextPeriod, contestedOf(place), place.source)(
+                  val synced = syncExtent(
+                    resolved,
+                    next.point.orElse(place.geometry),
+                    nextPeriod,
+                    contestedOf(place),
+                    place.source
+                  )(
                     replaced
                   )
+                  FindingPlaces.materialise(synced, resolved, geometry, tolerance)
                 }
                 val afterFindings = linkedFindings(resolved)
-                val beforePoint = geometryOf(place).flatMap(pointOf)
                 val afterPoint = next.point.orElse(place.geometry).flatMap(pointOf)
                 Right(
                   Place.OverrideChanged(
@@ -848,7 +880,8 @@ object PlaceService:
                     periodAfter = periodOption(nextPeriod),
                     findingsBefore = Place.OverrideChanged.Count.lifted(hadFindings.size),
                     findingsAfter = Place.OverrideChanged.Count.lifted(afterFindings.size),
-                    unlocated = Place.OverrideChanged.Count.lifted(0),
+                    unlocated = Place.OverrideChanged.Count
+                      .lifted(hadFindings.count(f => !current.placements.exists((id, _) => id == f))),
                     latBefore = beforePoint.map(_.lat),
                     lonBefore = beforePoint.map(_.lon),
                     latAfter = afterPoint.map(_.lat),
@@ -898,7 +931,7 @@ object PlaceService:
               .using(_.filterNot(_.placeId == f))
           }
           val after = linkedFindings(i)
-          val unlocated = had.count(finding => !current.placements.contains(finding))
+          val unlocated = had.count(finding => !current.placements.exists((id, _) => id == finding))
           Right(
             Place.Gone(
               placeId = f,
@@ -971,7 +1004,8 @@ object PlaceService:
                 intoLabel = None,
                 findingsBefore = Place.Gone.Count.lifted(had.size),
                 findingsAfter = Place.Gone.Count.lifted(0),
-                unlocated = Place.Gone.Count.lifted(had.count(finding => !current.placements.contains(finding)))
+                unlocated =
+                  Place.Gone.Count.lifted(had.count(finding => !current.placements.exists((id, _) => id == finding)))
               )
             )
 
