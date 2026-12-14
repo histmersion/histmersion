@@ -17,7 +17,7 @@ revision and limitations. CI means the required `next` workflow checks.
 |---|---|---|
 | **S0** oracle fixture and harness | unchanged five answers and a passing pinned-master run recorded locally (§15); capture and replay unfinished | capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
-| **S2** assets and picture reads/writes | storage and metadata reads implemented locally (§12–14, §16); surfaces and comparisons unfinished | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
+| **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
@@ -964,3 +964,236 @@ wire twins, architecture and all 84 server suites: 1,589 cases in 206 suite exec
 `target/m7-media-read-replay-format.log` and `target/m7-media-read-replay-imports.log`.
 This establishes captured reads, not the writes that originally produced their checkpoints. Sequential write
 replay, restored-copy application comparisons, cross-reading and density measurements still precede S2 completion.
+
+## 30. Original source writes replayed in sequence
+
+`MediaOracleWriteSuite` restores only the generated checkpoint before the first source upload, then executes
+the nine original POST/PATCH requests (captures 4–12). It compares their original answers and the generated
+post-sequence checkpoint, preserving array order and every stored field except generated asset identity,
+origin and update time and source touch time. All four refusals compare complete snapshots of the four owned
+tables and sources. Separate checks retain immutable identity, creator and byte fields between writes.
+
+The original inverted-bound refusal requires source, filename and both signed years in the problem; the
+service now carries that information before either twin can mutate state. All four twins assert the rich
+problem and rollback. A missing provider thumbnail retains master's `No picture` sentence, with a surface
+regression test. The focused run passed 99 cases in seven suite executions, without failures or ignores
+(`target/m7-sql-observation-validation3.log`), including the sequential replay, four service twins and two
+boundary/surface checks. This is focused evidence, not a replacement for the complete slice gate.
+
+## 31. Restored source writes and compact creator storage
+
+The first nine-request replay on the real copies matched every HTTP answer and refusal snapshot but failed
+the final-row comparison: `ValueError: final owned rows differ beyond generated probe identities and update
+times`. Redacted column comparison isolated `creator`: master stored only `kind` and `surface`, while next
+also stored four null optional keys. `StoredCreator.column` now translates the shared derived creator JSON
+with PostgreSQL `jsonb_strip_nulls` at the database boundary. The shared JSON codec and its existing null
+policy remain unchanged. All six creator variants round-trip through the compact column test. The focused
+creator/storage/figure run passed 111 cases (`target/m7-creator-storage-validation.log`).
+
+The guarded reset tool verified the identified archive and the three probe payloads before removing only
+those probes from the two copies. It restored the affected source's exact archived touch time and verified
+all four original media fingerprints from §28. Fixture reset used transaction-local replica mode so cleanup
+did not create artificial deletion effects. It does not claim that unrelated audit tables were replayed from
+the archive.
+
+After the fix, the complete restored nine-request write replay passed (`target/m7-restored-write-comparison2.json`):
+three added assets per copy, all original answers equal, all four refusals unchanged, all pre-existing assets
+unchanged and the other three owned tables unchanged. The final normalized asset aggregate matched on both
+copies: `d0aacd7d71d8f38c59ea9ce83f8cc7089c9f2953021b2dc6182431578e84a2ab`. Only the new probes' `uid`, `origin`
+and `updated_at` were excluded; source fields were retained except touch time. No private source keys or
+payloads were exported into the report.
+
+## 32. Restored reads measured with SQL and service counters
+
+The observed fresh-server run compared 101 data-derived read cases with twenty warm samples per case and
+side (`target/m7-restored-read-observed-comparison.json`). It matched 100 answers. The only difference was
+the empty page at offset 999999: master total 0, next total 26217. The precise assertion is recorded as a
+proposed migration difference, not an accepted `intended` oracle result.
+
+The next first list request took 159.467 ms: service 48.878 ms, including three SQL calls totaling 27.608 ms.
+Its twenty warm samples had p50 14.615, p95 19.541 and max 20.008 ms. Facets used two SQL calls and took
+10.917 ms first request; geo used two and took 32.323 ms. All other first requests and all warm samples stayed
+within 100 ms in this run. The first list miss fails the interactive gate; this run does not complete S2.
+Earlier fresh runs also retain their misses rather than being replaced by the faster observed run.
+
+Counters observe application SQL boundary calls, not driver protocol exchanges. They expose no SQL text,
+parameters or database handles, and bracket exceptions as well as successful reads, writes and streams.
+The SQL observer law passed on PostgreSQL. First-request measurements do not evict operating-system caches.
+Attaching JFR to the isolated server failed with `java.io.IOException: Operation not permitted`; the required
+escalation was rejected with `approval request failed`. No recording was made. Ordinary source counters
+provide the measurements above without privileged attachment.
+
+## 33. Cross-reading the written copies
+
+Pinned master read next's written database and next read master's written database, using both application
+versions against the same copy each time. This preserves the stored identities during read comparison.
+The next-written comparison covered 101 cases; the master-written comparison covered 119. The reader samples
+the first four source figures and unions the three known replay probes, so a probe already among the first
+four is measured once. Both directions include the newly written figure metadata, original bytes and
+thumbnail fallback, plus old source URLs and the provider/filter cases. Status, MIME, cache behavior, bytes,
+timestamps and ordered JSON arrays matched apart from the precisely asserted proposed empty-page total.
+
+Reports are `target/m7-cross-read-next-written.json` and `target/m7-cross-read-master-written.json`.
+The latter used a fresh next process and retained its 181.243 ms first-list miss: request-phase counters
+measured 30.169 ms decoding, 69.077 ms handling/encoding and 110.398 ms through body completion. The service
+occupied 48.340 ms, including three SQL calls totaling 21.545 ms. The already-running next process passed
+the 100 ms timing assertion in the former report. These results establish cross-read compatibility, while
+the proposed pagination difference keeps full parity acceptance open.
+
+## 34. HTTP readiness and the first media request
+
+A diagnostic unmatched-root request before publishing the next server's port returned 404 and performed
+zero application SQL and zero media service calls. Its subsequent first media list took 80.171 ms, including
+three SQL calls; twenty warm samples had p50 14.097, p95 17.871 and max 18.933 ms. All 101 cases stayed within
+100 ms, with largest warm sample 24.402 ms (`target/m7-startup-probe-experiment.json`). This is explicitly a
+diagnostic experiment rather than acceptance of a test-only warm-up.
+
+[ADR 0066](../../docs/adr/0066-http-readiness-before-listener-announcement.md) applies HTTP readiness to
+production startup. The server checks its existing health operation through the configured HTTP client before
+announcing the actual bound port; failure stops the binding. The health answer or a configured authentication
+refusal verifies the HTTP security path. The fixture uses the same implementation and asserts that HTTP
+readiness performed no application SQL or media reads. Dynamic listener URIs use the URI constructor with the
+configured host and actual port, including IPv6 authorities. No URL destination or timeout is added in code.
+The original startup misses remain recorded. Fresh-process measurements and the complete required gate
+must validate this production change before S2 can complete.
+
+The restored reader keeps `same: false` for an unaccepted total difference and exits unsuccessfully even when
+its precise proposed-difference assertion and latency checks pass. A regression checks that this proposal
+cannot silently become an accepted oracle result. The restored-tool tests passed 24 cases, including bounded
+fresh-process repetition. Each repeated next process must announce a distinct JVM pid.
+
+## 35. Repeated startup measurements and database-session readiness
+
+The unmatched-404 readiness implementation was measured in three fresh JVMs, with distinct pids checked by
+the launcher. Reports `target/m7-readiness-fresh-{1,2,3}.json` retain first-list times 181.865, 92.180 and
+104.736 ms; the second run also had a 105.172 ms first geo read. All answers still matched apart from the
+proposed total. A single faster diagnostic sample did not establish the budget.
+
+The geo query's fresh-backend plan had no JIT, 67.950 ms total execution and only 4.269 ms inside its plan
+nodes. Calling `postgis_lib_version()` first reduced execution to 2.391 ms, with 2.306 ms in plan nodes.
+[ADR 0067](../../docs/adr/0067-initialize-postgis-in-database-sessions.md) establishes the library when each
+physical application-pool connection is created. Empty databases open before the extension exists; successful
+migration replaces bootstrap connections and borrows an initialized replacement. The separate advisory-lock
+pool retains its ownership. There are no schema, index or global PostgreSQL configuration changes.
+
+The focused PostgreSQL/session/health/oracle run passed 41 cases in five suites, with no failures or ignores
+(`target/m7-session-readiness-validation.log`). It checks empty bootstrap, connection replacement, geometry
+reads and each newly allocated physical session, as well as actual HTTP oracle reads/writes. The earlier full
+required gate passed 1,642 cases in 221 suites, including all 86 server suites, before these session changes
+(`target/m7-s2-final-acceptance2.log`); it must be repeated for the final implementation.
+
+Three subsequent session-ready processes retained all answers in `target/m7-session-fresh-{1,2,3}.json`.
+The first list/geo times were 67.583/28.593, 179.841/49.692 and 64.649/27.167 ms. The first run also retained
+a 192.728 ms warm page at offset 10000; 190.304 ms was within its three SQL calls. Every measured request
+in the third run stayed within 100 ms. Another lane's compilation was observed consuming about 9.7 CPU cores
+during this measurement period; no other process was stopped. These runs retain their misses. Subsequent
+reports record load averages and logical CPU count explicitly.
+
+## 36. Page keys before fetching wide metadata
+
+The deep-page query sorted a projected row of estimated width 554. Its plan reported 277 temporary blocks
+written and 248 read. A materialized page of identifiers reduced the pagination sort's width to 88 with zero
+temporary blocks; the final metadata sort covered only the selected rows. The isolated plan observations took
+17.788 and 28.920 ms respectively under shared-machine load, so they establish spill removal rather than a
+latency improvement by themselves.
+
+`MediaRepo.list` now pages identifiers with the complete existing order before joining the selected assets
+back to their metadata. The final order repeats all keys, including uid. Counts remain a separate exact query
+and display targets remain one batched query. The change reads only media-owned tables and adds no schema
+object, index, result cache or PostgreSQL setting. Contracts, original HTTP comparisons and fresh restored-copy
+timings must validate this shape before S2 completes.
+
+## 37. Repeated first-media and warm budgets after the fixes
+
+`target/m7-keypage-fresh-{1,2,3}.json` records three distinct next JVMs against the next-written copy,
+cross-read by pinned master. Each run covered 101 cases, included all three newly written figures and
+measured twenty warm samples per case and side. All 303 next first requests and 6,060 next warm requests
+stayed within 100 ms. The largest first request was 86.275 ms and the largest warm request was 65.566 ms.
+Only the precise proposed empty-page-total difference remained; it still makes parity acceptance fail.
+
+| operation | first-media samples | cold p50 / p95 / max ms | warm p95 range ms | warm max ms | application SQL calls |
+|---|---:|---|---|---:|---:|
+| list | 3 | 67.547 / 86.275 / 86.275 | 14.686–15.973 | 18.221 | 3 |
+| facets | 3 | 11.669 / 11.943 / 11.943 | 8.152–9.464 | 11.474 | 2 |
+| geo | 3 | 29.033 / 30.140 / 30.140 | 11.989–33.827 | 36.993 | 2 |
+| page at offset 10000 | 3 | 15.140 / 15.401 / 15.401 | 15.075–15.996 | 17.863 | 3 |
+
+Warm p95 ranges summarize the three independent twenty-sample distributions; they are not a pooled percentile.
+The host reported 14 logical CPUs, Darwin/arm64. The one-minute load averages at run starts were 6.413,
+4.292 and 3.159 after the observed heavy compilation had finished. Reports retain first/warm response sizes,
+hashes, SQL/service/HTTP phase measurements and load averages. SQL counts exclude pool lifecycle and driver
+protocol; every measured media request executes its own queries. Cold here means the first request for that
+case after production HTTP and database-session readiness. Operating-system caches were not evicted.
+
+## 38. Source-touch and map-invalidation checkpoints
+
+The sequential write replay now restores all ten generated states around the nine writes and checks the
+stored result after every request, not only the final state. It additionally compares ordered map records
+(only their generated id is excluded), complete tombstones and source-touch occurrence. Refusals retain
+the exact map records and source timestamps as well as all owned media rows.
+
+This found a missing media invalidation on capture 5: skipping persistence for an already-stored figure
+omitted master's map event. Retained figures now go through the ordinary conflict-safe insert attempt;
+zero affected rows is required, so stored identity, bytes, metadata and provenance remain intact. The
+adopted trigger emits the transaction's media invalidation. The next check found that repeating a source
+touch under a fixed clock reused its timestamp. Both source-facts twins now advance it monotonically at
+microsecond precision. [ADR 0069](../../docs/adr/0069-retain-duplicate-figure-write-effects.md) records the
+decision and its checks.
+
+The extended replay and all four service twins plus the stored-row suite passed 98 cases in six suites,
+with no failures or ignores (`target/m7-source-effects-validation3.log`). The shared contract checks a fresh
+source revision on a repeated upload. The guarded real-copy reset again restored all four original media
+fingerprints and the source's exact archived touch time (`target/m7-restored-reset-result2.json`). It retains
+earlier map-event history; the new real-copy replay checks each side's unchanged prior owner records and
+compares newly appended ordered events, rather than claiming that this reset replayed every owner table.
+
+## 39. Restored write replay with owner effects
+
+The final source-writer replay on both real copies passed all nine requests and every refusal
+(`target/m7-restored-write-comparison3.json`). It checks complete prior map records and tombstones remain
+unchanged, compares newly appended map records in order with their weights, and checks whether each source
+touch occurred. Both versions touched the source at captures 4 and 5. Their per-step new map-record counts
+were `2, 2, 0, 0, 1, 1, 1, 0, 0`; each ordered delta matched exactly after excluding only generated map ids.
+All four refused requests preserved the exact owner state as well as media rows and the source.
+
+Each copy gained three assets. All pre-existing assets and the other three owned media tables stayed
+unchanged. The final normalized asset aggregate again matched on both sides:
+`d0aacd7d71d8f38c59ea9ce83f8cc7089c9f2953021b2dc6182431578e84a2ab`. Only new probe `uid`, `origin` and
+`updated_at` were excluded. Existing source fields were retained except touch time; its occurrence is now
+checked separately. Reports contain response sizes/hashes and owner-effect hashes, not private records.
+
+`SourceTimeSuite` adds a deterministic law for a repeated clock, a backward clock and a later offered clock.
+The final import audit passed all 106 changed Scala files, and the complete format gate passed, including
+its required failing canary. The 24 restored-tool tests passed. No protected enforcement path differs from
+the task's starting revision.
+
+## 40. Exact final S2 cross-reads and legacy page totals
+
+The proposed empty-page count correction was not adopted. `PictureControllers` projects an empty domain page
+to master's `total: 0`, retaining the requested offset and absent next page. The service keeps the exact full
+count required by kernel paging. A route regression checks the legacy response, and the proposed migration
+line was removed. The earlier pagination question therefore does not block this task or imply acceptance of
+a behavioral change.
+
+After the final source-write replay, pinned master and next cross-read each written copy:
+
+| written copy | cases | newly written figures included | exact answers | largest first request ms | largest warm request ms |
+|---|---:|---:|---|---:|---:|
+| next | 101 | 3 | all equal | 60.386 | 16.435 |
+| master | 119 | 3 | all equal | 62.498 | 15.803 |
+
+Both runs used a fresh next JVM after production HTTP/database-session readiness, with twenty warm samples
+per case and side. All measured next requests stayed within 100 ms. Status, ordered JSON values, binary bytes,
+timestamps, MIME and cache headers matched; only the required added identity/revision fields and shared error
+envelope were projected. Reports are `target/m7-s2-cross-read-next-final.json` and
+`target/m7-s2-cross-read-master-final.json`; both commands exited successfully. All five original answer files
+remain unchanged. The earlier failing measurements and intermediate proposed count difference remain visible
+above as diagnostic evidence, not final exceptions.
+
+The final required gate passed root `Test/compile` and uncached `testOnly *` for boundary-db, every media and
+library part (including both JS wire twins), architecture and all 86 server suites. The SQL-owner suite was
+also run uncached. Total: 1,647 cases in 223 suite executions, zero failures or ignores
+(`target/m7-s2-finished-gate.log`). The format gate, its failing canary and the 106-file import audit passed
+(`target/m7-s2-finished-format.log`, `target/m7-s2-finished-imports.log`). The 24 restored-tool tests passed.
+No rule, compiler flag, canary, dependency pin or applied migration changed. S2 is complete locally; no push,
+CI result or completion of the other M7 slices is implied.

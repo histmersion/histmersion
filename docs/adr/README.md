@@ -83,3 +83,7 @@ audited and moved here.
 | [0047](0047-host-owned-core-budget.md) | CORE spending is persisted by the host and shared with its callers |
 | [0066](0066-map-tile-predicates-and-layer-inputs.md) | Map tiles keep partial-index predicates fixed and resolve only the layer's inputs |
 | [0067](0067-worktree-scoped-database-fixtures.md) | Scratch database and query-role identities are isolated by worktree and suite |
+| [0066](0066-http-readiness-before-listener-announcement.md) | Verify HTTP readiness before announcing the listener |
+| [0067](0067-initialize-postgis-in-database-sessions.md) | Initialize PostGIS in database sessions |
+| [0068](0068-page-media-keys-before-metadata.md) | Page media identifiers before fetching metadata |
+| [0069](0069-retain-duplicate-figure-write-effects.md) | Retain duplicate figure write effects and source revisions |
