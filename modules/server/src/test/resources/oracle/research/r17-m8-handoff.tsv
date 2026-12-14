@@ -1,0 +1,177 @@
+file	line	heading	kind	slice	status
+lint	560	== lint	step	S11	notYet
+lint	1114	== lint fix (every safe rule)	step	S11	notYet
+lint	1132	== lint after	step	S11	notYet
+exchange	573	# home and inc imported lib	section	S8	notYet
+exchange	1243	# lib, whole	section	S4+S5c	notYet
+exchange	1244	== entities/sources.ndjson	step	S4+S5c	notYet
+exchange	1245	== entities/findings.ndjson	step	S4+S5c	notYet
+exchange	1246	== entities/articles.ndjson (4 lines)	step	S4+S5c	notYet
+exchange	1251	== entities/article-versions.ndjson (2 lines)	step	S4+S5c	notYet
+exchange	1254	== entities/assets.ndjson	step	S4+S5c	notYet
+exchange	1255	== entities/asset-links.ndjson	step	S4+S5c	notYet
+exchange	1256	== entities/attestations.ndjson	step	S4+S5c	notYet
+exchange	1257	== entities/events.ndjson	step	S4+S5c	notYet
+exchange	1258	== entities/goals.ndjson	step	S4+S5c	notYet
+exchange	1259	== entities/queue.ndjson	step	S4+S5c	notYet
+exchange	1260	== entities/places.ndjson	step	S4+S5c	notYet
+exchange	1261	== entities/periods.ndjson	step	S4+S5c	notYet
+exchange	1262	== entities/edges.ndjson	step	S4+S5c	notYet
+exchange	1263	== entities/unresolved-edges.ndjson	step	S4+S5c	notYet
+exchange	1264	== entities/assessments.ndjson	step	S4+S5c	notYet
+exchange	1265	== entities/aliases.ndjson	step	S4+S5c	notYet
+exchange	1266	== entities/article-aliases.ndjson (1 lines)	step	S4+S5c	notYet
+exchange	1268	== entities/event-aliases.ndjson	step	S4+S5c	notYet
+exchange	1269	== entities/goal-aliases.ndjson	step	S4+S5c	notYet
+exchange	1270	== entities/place-aliases.ndjson	step	S4+S5c	notYet
+exchange	1271	== entities/event-catalogue.ndjson	step	S4+S5c	notYet
+exchange	1272	== entities/event-candidates.ndjson	step	S4+S5c	notYet
+exchange	1273	== entities/event-checks.ndjson	step	S4+S5c	notYet
+exchange	1274	== entities/corrections.ndjson	step	S4+S5c	notYet
+exchange	1275	== entities/site-types.ndjson	step	S4+S5c	notYet
+exchange	1276	== entities/tombstones.ndjson	step	S4+S5c	notYet
+exchange	1277	# lib, since the shared history	section	S4+S5c	notYet
+exchange	1278	== entities/sources.ndjson	step	S4+S5c	notYet
+exchange	1279	== entities/findings.ndjson	step	S4+S5c	notYet
+exchange	1280	== entities/articles.ndjson (3 lines)	step	S4+S5c	notYet
+exchange	1284	== entities/article-versions.ndjson (2 lines)	step	S4+S5c	notYet
+exchange	1287	== entities/assets.ndjson	step	S4+S5c	notYet
+exchange	1288	== entities/asset-links.ndjson	step	S4+S5c	notYet
+exchange	1289	== entities/attestations.ndjson	step	S4+S5c	notYet
+exchange	1290	== entities/events.ndjson	step	S4+S5c	notYet
+exchange	1291	== entities/goals.ndjson	step	S4+S5c	notYet
+exchange	1292	== entities/queue.ndjson	step	S4+S5c	notYet
+exchange	1293	== entities/places.ndjson	step	S4+S5c	notYet
+exchange	1294	== entities/periods.ndjson	step	S4+S5c	notYet
+exchange	1295	== entities/edges.ndjson	step	S4+S5c	notYet
+exchange	1296	== entities/unresolved-edges.ndjson	step	S4+S5c	notYet
+exchange	1297	== entities/assessments.ndjson	step	S4+S5c	notYet
+exchange	1298	== entities/aliases.ndjson	step	S4+S5c	notYet
+exchange	1299	== entities/article-aliases.ndjson (1 lines)	step	S4+S5c	notYet
+exchange	1301	== entities/event-aliases.ndjson	step	S4+S5c	notYet
+exchange	1302	== entities/goal-aliases.ndjson	step	S4+S5c	notYet
+exchange	1303	== entities/place-aliases.ndjson	step	S4+S5c	notYet
+exchange	1304	== entities/event-catalogue.ndjson	step	S4+S5c	notYet
+exchange	1305	== entities/event-candidates.ndjson	step	S4+S5c	notYet
+exchange	1306	== entities/event-checks.ndjson	step	S4+S5c	notYet
+exchange	1307	== entities/corrections.ndjson	step	S4+S5c	notYet
+exchange	1308	== entities/site-types.ndjson	step	S4+S5c	notYet
+exchange	1309	== entities/tombstones.ndjson	step	S4+S5c	notYet
+exchange	1310	# the whole bundle imported into an empty collection	section	S8	notYet
+exchange	1366	## articles 4 rows	rows	S8	notYet
+exchange	1371	## article_versions 2 rows	rows	S8	notYet
+exchange	1374	## article_links 7 rows	rows	S8	notYet
+exchange	1382	## article_aliases 1 rows	rows	S8	notYet
+exchange	1384	## article_critique_reasons 0 rows	rows	S8	notYet
+exchange	1385	## review_ledgers 0 rows	rows	S8	notYet
+exchange	1386	## alias_tombstones 0 rows	rows	S8	notYet
+exchange	1387	## tombstones 0 rows	rows	S8	notYet
+exchange	1388	## uid_aliases 0 rows	rows	S8	notYet
+exchange	1389	## sources 5 rows	rows	S8	notYet
+exchange	1395	## source_aliases 0 rows	rows	S8	notYet
+exchange	1396	# the part since imported into inc	section	S8	notYet
+exchange	1441	## articles 4 rows	rows	S8	notYet
+exchange	1446	## article_versions 2 rows	rows	S8	notYet
+exchange	1449	## article_links 7 rows	rows	S8	notYet
+exchange	1457	## article_aliases 0 rows	rows	S8	notYet
+exchange	1458	## article_critique_reasons 0 rows	rows	S8	notYet
+exchange	1459	## review_ledgers 0 rows	rows	S8	notYet
+exchange	1460	## alias_tombstones 0 rows	rows	S8	notYet
+exchange	1461	## tombstones 0 rows	rows	S8	notYet
+exchange	1462	## uid_aliases 0 rows	rows	S8	notYet
+exchange	1463	## sources 5 rows	rows	S8	notYet
+exchange	1469	## source_aliases 0 rows	rows	S8	notYet
+exchange	1470	# home merges lib: the first plan	section	S6+S7	notYet
+exchange	1594	# home merges lib: the plan, every issue answered	section	S6+S7	notYet
+exchange	1718	# home merges lib: applied	section	S9	notYet
+exchange	1805	# home merges lib: merges	section	S7+S9	notYet
+exchange	1836	# home merges lib: the merge	section	S7+S9	notYet
+exchange	1951	# home merges lib: the ledger	section	S7+S9	notYet
+exchange	2080	# home's rows	section	S9	notYet
+exchange	2081	## articles 5 rows	rows	S9	notYet
+exchange	2087	## article_versions 5 rows	rows	S9	notYet
+exchange	2093	## article_links 8 rows	rows	S9	notYet
+exchange	2102	## article_aliases 0 rows	rows	S9	notYet
+exchange	2103	## article_critique_reasons 0 rows	rows	S9	notYet
+exchange	2104	## review_ledgers 0 rows	rows	S9	notYet
+exchange	2105	## alias_tombstones 0 rows	rows	S9	notYet
+exchange	2106	## tombstones 0 rows	rows	S9	notYet
+exchange	2107	## uid_aliases 0 rows	rows	S9	notYet
+exchange	2108	## sources 5 rows	rows	S9	notYet
+exchange	2114	## source_aliases 0 rows	rows	S9	notYet
+exchange	2115	# lib's rows	section	S9	notYet
+exchange	2116	## articles 4 rows	rows	S9	notYet
+exchange	2121	## article_versions 2 rows	rows	S9	notYet
+exchange	2124	## article_links 7 rows	rows	S9	notYet
+exchange	2132	## article_aliases 1 rows	rows	S9	notYet
+exchange	2134	## article_critique_reasons 0 rows	rows	S9	notYet
+exchange	2135	## review_ledgers 0 rows	rows	S9	notYet
+exchange	2136	## alias_tombstones 0 rows	rows	S9	notYet
+exchange	2137	## tombstones 0 rows	rows	S9	notYet
+exchange	2138	## uid_aliases 0 rows	rows	S9	notYet
+exchange	2139	## sources 5 rows	rows	S9	notYet
+exchange	2145	## source_aliases 0 rows	rows	S9	notYet
+links	573	# home imported lib	section	S8	notYet
+links	876	# lib, whole	section	S4+S5c	notYet
+links	877	== entities/sources.ndjson	step	S4+S5c	notYet
+links	878	== entities/findings.ndjson	step	S4+S5c	notYet
+links	879	== entities/articles.ndjson (4 lines)	step	S4+S5c	notYet
+links	884	== entities/article-versions.ndjson (1 lines)	step	S4+S5c	notYet
+links	886	== entities/assets.ndjson	step	S4+S5c	notYet
+links	887	== entities/asset-links.ndjson	step	S4+S5c	notYet
+links	888	== entities/attestations.ndjson	step	S4+S5c	notYet
+links	889	== entities/events.ndjson	step	S4+S5c	notYet
+links	890	== entities/goals.ndjson	step	S4+S5c	notYet
+links	891	== entities/queue.ndjson	step	S4+S5c	notYet
+links	892	== entities/places.ndjson	step	S4+S5c	notYet
+links	893	== entities/periods.ndjson	step	S4+S5c	notYet
+links	894	== entities/edges.ndjson	step	S4+S5c	notYet
+links	895	== entities/unresolved-edges.ndjson	step	S4+S5c	notYet
+links	896	== entities/assessments.ndjson	step	S4+S5c	notYet
+links	897	== entities/aliases.ndjson	step	S4+S5c	notYet
+links	898	== entities/article-aliases.ndjson (0 lines)	step	S4+S5c	notYet
+links	899	== entities/event-aliases.ndjson	step	S4+S5c	notYet
+links	900	== entities/goal-aliases.ndjson	step	S4+S5c	notYet
+links	901	== entities/place-aliases.ndjson	step	S4+S5c	notYet
+links	902	== entities/event-catalogue.ndjson	step	S4+S5c	notYet
+links	903	== entities/event-candidates.ndjson	step	S4+S5c	notYet
+links	904	== entities/event-checks.ndjson	step	S4+S5c	notYet
+links	905	== entities/corrections.ndjson	step	S4+S5c	notYet
+links	906	== entities/site-types.ndjson	step	S4+S5c	notYet
+links	907	== entities/tombstones.ndjson	step	S4+S5c	notYet
+links	908	# home merges lib: the first plan	section	S6+S7	notYet
+links	1057	# home merges lib: the plan, every issue answered	section	S6+S7	notYet
+links	1206	# home merges lib: applied	section	S9	notYet
+links	1292	# home merges lib: merges	section	S7+S9	notYet
+links	1323	# home merges lib: the merge	section	S7+S9	notYet
+links	1438	# home merges lib: the ledger	section	S7+S9	notYet
+links	1567	# home's notes	section	S10	notYet
+links	1568	== the mirror's note of zr_copper	step	S10	notYet
+links	1584	== the mirror's note of zr_harbour	step	S10	notYet
+links	1600	== the mirror's note of zr_kings	step	S10	notYet
+links	1616	== the mirror's note of zr_tin	step	S10	notYet
+links	1636	== the mirror's note of zr_walls	step	S10	notYet
+links	1662	# home's rows	section	S9	notYet
+links	1663	## articles 5 rows	rows	S9	notYet
+links	1669	## article_versions 3 rows	rows	S9	notYet
+links	1673	## article_links 12 rows	rows	S9	notYet
+links	1686	## article_aliases 0 rows	rows	S9	notYet
+links	1687	## article_critique_reasons 0 rows	rows	S9	notYet
+links	1688	## review_ledgers 0 rows	rows	S9	notYet
+links	1689	## alias_tombstones 0 rows	rows	S9	notYet
+links	1690	## tombstones 0 rows	rows	S9	notYet
+links	1691	## uid_aliases 0 rows	rows	S9	notYet
+links	1692	## sources 7 rows	rows	S9	notYet
+links	1700	## source_aliases 1 rows	rows	S9	notYet
+links	1702	# lib's rows	section	S9	notYet
+links	1703	## articles 4 rows	rows	S9	notYet
+links	1708	## article_versions 1 rows	rows	S9	notYet
+links	1710	## article_links 10 rows	rows	S9	notYet
+links	1721	## article_aliases 0 rows	rows	S9	notYet
+links	1722	## article_critique_reasons 0 rows	rows	S9	notYet
+links	1723	## review_ledgers 0 rows	rows	S9	notYet
+links	1724	## alias_tombstones 0 rows	rows	S9	notYet
+links	1725	## tombstones 0 rows	rows	S9	notYet
+links	1726	## uid_aliases 0 rows	rows	S9	notYet
+links	1727	## sources 6 rows	rows	S9	notYet
+links	1734	## source_aliases 1 rows	rows	S9	notYet

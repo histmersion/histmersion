@@ -1,0 +1,97 @@
+file	line	heading	kind	owner	required
+articles	1	== put alpha	step	M4-W1+M4-W2	M4-source-setup-replay
+articles	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	M4-source-setup-replay
+articles	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	M4-source-setup-replay
+articles	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	M4-source-setup-replay
+articles	192	== put eps (to be deleted)	step	M4-W1+M4-W2	M4-source-setup-replay
+articles	238	== put walls (a concept with a filter, extra queries, a reason)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	504	== put harbour (a myth linking walls)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	550	== put index (links both)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	605	== put kings (a timeline citing the superseded source)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	649	== put lost (cites the source to be deleted)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	821	== tool put_article (a culture)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	835	== tool put_article refused (an unknown key)	step	R6	owner-decision:JSON-RPC-refusal
+articles	1700	== tool get_article unknown	step	R2	owner-decision:extended-MCP-refusal
+articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	owner-decision:precondition-status
+articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	owner-decision:precondition-status
+articles	5387	== put messy (formatting to repair)	step	R6	owner-decision:attribution; identity-preservation-proof
+articles	5748	== rows before the renames	step	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5749	## articles 8 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5758	## article_versions 19 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5778	## article_links 13 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5792	## article_aliases 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5793	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5795	## review_ledgers 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5796	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5797	## tombstones 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5798	## uid_aliases 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5799	## sources 5 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	5805	## source_aliases 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6439	== delete eps	step	M4-W3+R9c	source-delete-logEntry-difference-and-full-replay
+articles	6467	== rows after the renames and deletes	step	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6468	## articles 7 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6476	## article_versions 26 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6503	## article_links 12 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6516	## article_aliases 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6518	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6520	## review_ledgers 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6521	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6522	## tombstones 2 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6525	## uid_aliases 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6526	## sources 4 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6531	## source_aliases 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6533	== page article/zr_city_walls	step	R16	owner-decision:article-page-shell
+articles	6554	== page article/zr_city_walls?fragment=true	step	R16	owner-decision:article-page-shell
+articles	6569	== page article/zr_city_walls?fragment=true&q=walls	step	R16	owner-decision:article-page-shell
+articles	6584	== page article/zr_walls?fragment=true	step	R16	owner-decision:article-page-shell
+articles	6599	== page article/zr_index?fragment=true	step	R16	owner-decision:article-page-shell
+articles	6606	== page article/zr_nothing	step	R16	owner-decision:article-page-shell
+articles	6618	# the rows	section	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6619	## articles 7 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6627	## article_versions 26 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6654	## article_links 12 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6667	## article_aliases 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6669	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6671	## review_ledgers 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6672	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6673	## tombstones 2 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6676	## uid_aliases 0 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6677	## sources 4 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+articles	6682	## source_aliases 1 rows	rows	R9a+R9b+R9c	complete-scenario-and-provenance-proof; owner-decision:attribution
+lint	1	== put alpha	step	M4-W1+M4-W2	M4-source-setup-replay
+lint	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	M4-source-setup-replay
+lint	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	M4-source-setup-replay
+lint	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	M4-source-setup-replay
+lint	192	== put eps (to be deleted)	step	M4-W1+M4-W2	M4-source-setup-replay
+lint	238	== put filler	step	R6	owner-decision:attribution; identity-preservation-proof
+lint	283	== put escaped (escaped links, a dangling one)	step	R6	owner-decision:attribution; identity-preservation-proof
+lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	owner-decision:attribution; identity-preservation-proof
+lint	403	== put format (markdown problems)	step	R6	owner-decision:attribution; identity-preservation-proof
+exchange	1	# lib, crafted	section	R6	complete-branch-scenario-proof
+exchange	2	== put alpha	step	M4-W1+M4-W2	M4-source-setup-replay
+exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	M4-source-setup-replay
+exchange	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	M4-source-setup-replay
+exchange	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	M4-source-setup-replay
+exchange	193	== put eps (to be deleted)	step	M4-W1+M4-W2	M4-source-setup-replay
+exchange	239	== put walls	step	R6	owner-decision:attribution; identity-preservation-proof
+exchange	485	== put harbour	step	R6	owner-decision:attribution; identity-preservation-proof
+exchange	529	== put kings	step	R6	owner-decision:attribution; identity-preservation-proof
+exchange	662	# both went on	section	R7+R9a	complete-branch-scenario-proof
+exchange	1100	== lib: rename kings	step	R9a	branch-rename-replay
+exchange	1153	== lib: a new article	step	R6	owner-decision:attribution; identity-preservation-proof
+exchange	1198	== home: a new article	step	R6	owner-decision:attribution; identity-preservation-proof
+links	1	# lib, crafted	section	R6	complete-branch-scenario-proof
+links	2	== put alpha	step	M4-W1+M4-W2	M4-source-setup-replay
+links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	M4-source-setup-replay
+links	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	M4-source-setup-replay
+links	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	M4-source-setup-replay
+links	193	== put eps (to be deleted)	step	M4-W1+M4-W2	M4-source-setup-replay
+links	239	== put walls	step	R6	owner-decision:attribution; identity-preservation-proof
+links	485	== put harbour	step	R6	owner-decision:attribution; identity-preservation-proof
+links	529	== put kings	step	R6	owner-decision:attribution; identity-preservation-proof
+links	618	# both went on	section	R6+R9c	complete-branch-scenario-proof
+links	619	== lib: rename delta (cited by walls' reasons)	step	M4-W3+R9c	branch-source-rename-replay
+links	676	== lib: put zeta	step	M4-W1	M4-source-setup-replay
+links	722	== lib: an article citing zeta and the renamed delta	step	R6	owner-decision:attribution; identity-preservation-proof
+links	776	== home: put another zeta (another work, the same citekey)	step	M4-W1	M4-source-setup-replay
+links	822	== home: an article citing its zeta and delta's old name	step	R6	owner-decision:attribution; identity-preservation-proof

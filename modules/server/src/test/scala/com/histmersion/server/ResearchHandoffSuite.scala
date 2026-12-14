@@ -1,0 +1,46 @@
+package com.histmersion
+package server
+
+import munit.FunSuite
+
+final class ResearchHandoffSuite extends FunSuite:
+  private def rows(name: String): Vector[Vector[String]] =
+    ResearchOracle.resource(name).linesIterator.drop(1).map(_.split("\t", -1).toVector).toVector
+
+  test("R17 names every pending M8 section and receiving slice without granting execution credit"):
+    val handed = rows("r17-m8-handoff.tsv")
+    val expected = ResearchOracle.ledger.filter(_.owner == "M8")
+    assertEquals(handed.size, 176)
+    assertEquals(
+      handed.map(_.take(4)),
+      expected.map(entry => Vector(entry.block.file, entry.block.line.toString, entry.block.heading, entry.kind))
+    )
+    assertEquals(handed.map(_.take(2)).distinct.size, handed.size)
+    val slices = Set("S4", "S5c", "S6", "S7", "S8", "S9", "S10", "S11")
+    handed.foreach { fields =>
+      assertEquals(fields.size, 6)
+      assert(fields(4).split('+').forall(slices))
+      assertEquals(fields(5), "notYet")
+    }
+    assert(expected.forall(_.status == "notYet"))
+
+  test("R17 accounts for every unresolved M5/M4 heading without inventing an owner decision"):
+    val audit = rows("r17-audit.tsv")
+    val expected = ResearchOracle.ledger.filter(entry => entry.owner != "M8" && entry.status == "notYet")
+    assertEquals(audit.size, 96)
+    assertEquals(
+      audit.map(_.take(5)),
+      expected.map(entry =>
+        Vector(entry.block.file, entry.block.line.toString, entry.block.heading, entry.kind, entry.owner)
+      )
+    )
+    assertEquals(audit.map(_.take(2)).distinct.size, audit.size)
+    assertEquals(expected.count(_.owner.startsWith("R")), 72)
+    audit.foreach { fields =>
+      assertEquals(fields.size, 6)
+      assert(fields(5).nonEmpty)
+    }
+    assertEquals(
+      ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
+      Map("same" -> 121, "intended" -> 34, "notYet" -> 272)
+    )
