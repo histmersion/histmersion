@@ -62,3 +62,25 @@ final class LaunchingProcessesSuite extends ProcessesContractSuite("launching"):
       )
     }
     assertEquals(result.map(_.output.text), Right("credential fixture"))
+
+  test("diagnostic capture discards large stdout while retaining bounded stderr"):
+    val small = Run.Limits(time = Run.Time(10000L), output = Run.Output(100), grace = Run.Grace(1000L))
+    val scripted = Processes.launching(Map(Tool("sh") -> small))
+    val arguments = Vector(Argument("-c"), Argument("printf '%0100000d' 0; printf diagnostic >&2"))
+    val diagnostic = scripted.session(Tool("sh")) {
+      summon[ProcessSession].run(arguments, Map.empty, Run.Capture.Diagnostics)
+    }
+    assertEquals(diagnostic.map(_.output.text), Right("diagnostic"))
+    val combined = scripted.session(Tool("sh"))(summon[ProcessSession].run(arguments))
+    assertEquals(combined.left.toOption.map(_.head), Some(ProcessProblem.OutputTooLarge(Tool("sh"), Run.Output(100))))
+
+  test("diagnostic capture still enforces the stderr limit"):
+    val small = Run.Limits(time = Run.Time(10000L), output = Run.Output(100), grace = Run.Grace(1000L))
+    val result = Processes.launching(Map(Tool("sh") -> small)).session(Tool("sh")) {
+      summon[ProcessSession].run(
+        Vector(Argument("-c"), Argument("printf '%0100000d' 0 >&2")),
+        Map.empty,
+        Run.Capture.Diagnostics
+      )
+    }
+    assertEquals(result.left.toOption.map(_.head), Some(ProcessProblem.OutputTooLarge(Tool("sh"), Run.Output(100))))

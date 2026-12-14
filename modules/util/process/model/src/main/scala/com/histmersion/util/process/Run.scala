@@ -9,6 +9,9 @@ import io.github.iltotore.iron.constraint.numeric.{Negative, Positive}
 import java.time.Duration
 
 object Run:
+  enum Capture derives CanEqual:
+    case Combined, Diagnostics
+
   final case class Limits(time: Time, output: Output, grace: Grace) derives CanEqual
 
   type Time = Time.T

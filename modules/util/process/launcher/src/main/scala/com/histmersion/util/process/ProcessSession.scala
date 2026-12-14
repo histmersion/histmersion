@@ -17,6 +17,11 @@ sealed trait ProcessSession extends Io:
   def tool: Tool
   def run(arguments: Vector[Argument]): Either[Problems, Ran]
   def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran]
+  def run(
+      arguments: Vector[Argument],
+      environment: Map[Service.Name, Service.Value],
+      capture: Run.Capture
+  ): Either[Problems, Ran]
 
 object ProcessSession:
   final private[process] class Launching(val tool: Tool, bounds: Option[Run.Limits]) extends ProcessSession:
@@ -26,20 +31,28 @@ object ProcessSession:
       run(arguments, Map.empty)
 
     def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran] =
+      run(arguments, environment, Run.Capture.Combined)
+
+    def run(
+        arguments: Vector[Argument],
+        environment: Map[Service.Name, Service.Value],
+        capture: Run.Capture
+    ): Either[Problems, Ran] =
       for
         limits <- bounds.toRight(NonEmptyVector.one(ProcessProblem.Unbounded(tool)))
-        ran <- launched(arguments, environment, limits)
+        ran <- launched(arguments, environment, limits, capture)
       yield ran
 
     private def launched(
         arguments: Vector[Argument],
         environment: Map[Service.Name, Service.Value],
-        limits: Run.Limits
+        limits: Run.Limits,
+        capture: Run.Capture
     ): Either[Problems, Ran] =
-      started(arguments, environment).flatMap { process =>
+      started(arguments, environment, capture).flatMap { process =>
         try
           process.getOutputStream.close()
-          ProcessSession.bounded(tool, process, limits)
+          ProcessSession.bounded(tool, process, limits, capture)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(ProcessProblem.Failed(tool, fault)))
         finally
           val _ = live.updateAndGet(_.filterNot(_ eq process))
@@ -47,11 +60,17 @@ object ProcessSession:
 
     private def started(
         arguments: Vector[Argument],
-        environment: Map[Service.Name, Service.Value]
+        environment: Map[Service.Name, Service.Value],
+        capture: Run.Capture
     ): Either[Problems, Process] =
       try
         val command = (tool.text +: arguments.map(_.text)).asJava
-        val builder = ProcessBuilder(command).redirectErrorStream(true)
+        val builder = ProcessBuilder(command)
+        capture match
+          case Run.Capture.Combined =>
+            val _ = builder.redirectErrorStream(true)
+          case Run.Capture.Diagnostics =>
+            val _ = builder.redirectOutput(ProcessBuilder.Redirect.DISCARD)
         environment.foreach((name, value) =>
           val _ = builder.environment().put(name.text, value.text)
         )
@@ -64,9 +83,9 @@ object ProcessSession:
       val _ = process.destroyForcibly()
     }
 
-  private def bounded(tool: Tool, process: Process, limits: Run.Limits): Either[Problems, Ran] =
+  private def bounded(tool: Tool, process: Process, limits: Run.Limits, capture: Run.Capture): Either[Problems, Ran] =
     Scope.supervised {
-      val reading = Scope.fork(read(process, limits))
+      val reading = Scope.fork(read(process, limits, capture))
       val finished = process.waitFor(limits.time.period.toNanos, TimeUnit.NANOSECONDS)
       if !finished then stop(process, limits.grace)
       val output = reading.join()
@@ -76,8 +95,11 @@ object ProcessSession:
       else Right(Ran(ExitCode.of(process.exitValue()), output))
     }
 
-  private def read(process: Process, limits: Run.Limits): Content =
-    val output = process.getInputStream.readNBytes(limits.output.bytes + 1)
+  private def read(process: Process, limits: Run.Limits, capture: Run.Capture): Content =
+    val input = capture match
+      case Run.Capture.Combined    => process.getInputStream
+      case Run.Capture.Diagnostics => process.getErrorStream
+    val output = input.readNBytes(limits.output.bytes + 1)
     if limits.output.exceededBy(output.length) then stop(process, limits.grace)
     Content.from(output.iterator)
 
@@ -93,3 +115,11 @@ object ProcessSession:
     def run(arguments: Vector[Argument], environment: Map[Service.Name, Service.Value]): Either[Problems, Ran] =
       val _ = environment
       answer(tool, arguments)
+
+    def run(
+        arguments: Vector[Argument],
+        environment: Map[Service.Name, Service.Value],
+        capture: Run.Capture
+    ): Either[Problems, Ran] =
+      val _ = capture
+      run(arguments, environment)

@@ -1032,3 +1032,22 @@ requested sbt compile/test commands supplied validation; no enforcement file, pl
 
 The coherent prerequisite commit is `Fence database access and renew restored pools`: Database, PostgresTransactor,
 QueryAccess, WriteGate, DatabaseProblem, DatabaseMaintenanceSuite, WriteGateSuite, TestDatabase and this ledger.
+
+## 16. S3 bounded process diagnostics prerequisite (2026-12-14)
+
+Production restore preflight exposed a real limit failure: `pg_restore --list` writes an archive directory larger
+than the configured 8,192-byte diagnostic budget. Capturing that directory returned
+`OutputTooLarge(pg_restore,8192)` before restore. Run.Capture.Diagnostics now discards stdout at process launch and
+retains bounded stderr; the existing combined mode is unchanged. Timeout, interruption and process cleanup remain
+inside ProcessSession. The restore adapter uses this mode for preflight and restoration.
+
+LaunchingProcessesSuite passes with a million-byte stdout fixture under a 100-byte diagnostic bound, preserved
+stderr, and refusal when stderr itself exceeds the bound. The focused run is in `target/m8-s3-diagnostic.log`.
+The production-settings RestoreReplaySuite also passes after this prerequisite: a real archive created from compact
+M8 source inputs and a source created through the owner HTTP operation is restored into a separate scratch copy;
+all table rows and sequence positions compare equal, and the unchanged master's restored-result section matches.
+The fixture uses the compact library input subset; this does not claim the complete multi-owner DataOracle replay.
+
+The coherent prerequisite is `Bound process diagnostics without buffering stdout`: Run, ProcessSession,
+LaunchingProcessesSuite and this ledger. All process fixtures are synthetic; database evidence uses only isolated
+`*_test` databases at 55473 and temporary archive directories. Full S3/S4 gates are still outstanding.
