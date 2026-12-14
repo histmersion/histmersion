@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://opencontext.org/query/.json?type=media&cat=oc-gen-image&q=Petra&rows=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&add-attribute-uris=1&response=metadata%2Curi-meta","status":200,"headers":[]}
