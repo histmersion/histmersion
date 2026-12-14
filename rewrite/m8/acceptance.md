@@ -1426,3 +1426,14 @@ no exception to E-CONCEPT has been adopted.
 
 S5a/S5b remain incomplete. No whole/since replay, import, referrer/re-anchor, planning or final-row ledger section
 is promoted by this checkpoint. The bundle source remains explicitly unbound for missing owner adapters.
+
+Final local validation on the rebased top branch passed root `Test/compile`, the affected parts' `testOnly *`
+commands, all seven architecture suites and all 114 server suites. The retained helper checks include five
+fingerprint cases, two span cases and three identifier cases. The maintenance wiring test now waits, with a
+deadline, for the acknowledged vacuum job and its permit release before asserting invalid restore cleanup.
+That correction is committed on S3 and carried by S5.
+
+`scripts/enforcement/format-check.sh`, the import audit of the ten S5/fix Scala files and the strict documentation
+build passed. This build exposes `util-data-verified/verify` and `library-verified/verify`, not the plan's old
+`*-verified-check` project names; the tasks reported zero and 438 valid conditions respectively. No new merge
+proof is claimed. Full command results and branch heads are recorded locally in `target/m8-stack-report.md`.
