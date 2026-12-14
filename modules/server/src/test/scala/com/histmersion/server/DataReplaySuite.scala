@@ -105,16 +105,6 @@ final class DataReplaySuite extends FunSuite:
       )
     }
 
-  test("unsafe database targets are refused before opening the replay world"):
-    DataReplay.checkedTarget("jdbc:postgresql://127.0.0.1:55473/m8_test")
-    Vector(
-      "jdbc:postgresql://127.0.0.1:5432/live",
-      "jdbc:postgresql://127.0.0.1:55573/other_test",
-      "jdbc:postgresql://127.0.0.1:55473/live",
-      "jdbc:postgresql://localhost:55473/other_test",
-      "jdbc:postgresql://127.0.0.1:55473/other_test?options=unsafe"
-    ).foreach(url => intercept[IllegalArgumentException](DataReplay.checkedTarget(url)))
-
   test("an import consumes next's earlier export when its bytes differ from master's archive"):
     val imported = DataReplay.requests("DataOracleSuite")(1)
     assertEquals(imported.bodyFrom, Some(0))

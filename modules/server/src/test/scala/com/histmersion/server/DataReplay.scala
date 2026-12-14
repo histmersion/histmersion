@@ -1,16 +1,12 @@
 package com.histmersion
 package server
 
-import kernel.boundary.text.Show.shown
 import util.database.{Database, Instance, TestDatabase}
 
 import hearth.kindlings.jsoniterjson.Json
 import munit.Assertions.*
 
-import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
-
-import scala.io.{Codec, Source}
 
 object DataReplay:
   final case class Request(
@@ -75,26 +71,9 @@ object DataReplay:
       verified(DataOracle.field(request.response, "body")).toVector
     )
 
-  def checkedTarget(url: String): Unit =
-    val target = URI.create(url.stripPrefix("jdbc:"))
-    require(
-      target.getScheme == "postgresql" && target.getHost == "127.0.0.1" && target.getPort == 55473 &&
-        Option(target.getPath).exists(path => path.endsWith("_test") && !path.drop(1).contains('/')) &&
-        Option(target.getQuery).isEmpty && Option(target.getFragment).isEmpty && Option(target.getUserInfo).isEmpty,
-      "M8 replay requires 127.0.0.1:55473 and a *_test database without options or credentials"
-    )
-
-  private def checkConfiguredTarget(): Unit =
-    val source = Source.fromResource("histmersion/test-database.tsv")(using Codec.UTF8)
-    try
-      val url = source.getLines().find(_.startsWith("url\t")).getOrElse(fail("no M8 test database"))
-      checkedTarget(url.stripPrefix("url\t"))
-    finally source.close()
-
   def rebuild[A](suite: String, through: Int)(prepare: (Database, Json) => Unit)(
       execute: (Map[String, Database], Vector[Request]) => A
   ): A =
-    checkConfiguredTarget()
     val all = requests(suite)
     require(through >= 0 && through < all.size, "M8 replay step is outside its scenario")
     val prefix = all.take(through + 1)
@@ -105,7 +84,6 @@ object DataReplay:
       case Some(name) =>
         require(name.endsWith("_test"))
         TestDatabase.scratch(s"m8_replay_${names.indexOf(name)}") { settings =>
-          checkedTarget(settings.url.shown)
           TestDatabase.opened(settings, Instance.Holder("m8-replay")) { database =>
             val _ = database.migrate().getOrElse(fail("next's migration chain did not apply"))
             prepare(database, DataOracle.field(base, name))

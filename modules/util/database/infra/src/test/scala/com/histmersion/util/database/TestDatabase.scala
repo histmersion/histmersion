@@ -5,6 +5,7 @@ import kernel.Secret
 
 import munit.Assertions.fail
 
+import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.sql.DriverManager
@@ -35,9 +36,17 @@ object TestDatabase:
 
   private def adminUrl: String =
     val url = setting("url")
-    val name = url.takeWhile(_ != '?').reverse.takeWhile(_ != '/').reverse
-    if !name.endsWith("_test") then fail(s"$name is not a *_test database: the DB suites write to it")
+    checkedTarget(url)
     url
+
+  def checkedTarget(url: String): Unit =
+    val target = URI.create(url.stripPrefix("jdbc:"))
+    require(
+      target.getScheme == "postgresql" && Set("127.0.0.1", "localhost", "[::1]").contains(target.getHost) &&
+        Option(target.getPath).exists(path => path.endsWith("_test") && !path.drop(1).contains('/')) &&
+        Option(target.getQuery).isEmpty && Option(target.getFragment).isEmpty && Option(target.getUserInfo).isEmpty,
+      "DB suites require a local *_test database without options or credentials"
+    )
 
   private def withDatabase(url: String, database: String): String =
     val (path, query) = url.span(_ != '?')
