@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import domain.catalogue.places.{PictureCategoryService, Place, PlaceService}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -38,6 +39,31 @@ abstract class MediaStoreContract extends FunSuite:
   }
 
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
+
+  private def seedPlace(world: MediaStoreContract.Fixture): Unit =
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    given Creator = Creator.unrecorded
+    val _ = loaded(
+      world.places.add(
+        Place.Add(
+          Place.Id.lift.carried(first.key),
+          Place.Label("Zz first"),
+          Place.Kind("site"),
+          Place.Point(Place.Lat(40.0), Place.Lon(34.6)),
+          Place.Source("local"),
+          Vector.empty,
+          None,
+          None
+        )
+      )
+    )
+    ()
+
+  private def category: PictureCategoryService.Category = PictureCategoryService.Category(
+    Place.Id.lift.carried(first.key),
+    PictureCategoryService.Name("Zz category"),
+    PictureCategoryService.Qid("Q1")
+  )
 
   test("a part publishes one picture, every display link and distinct-key checkpoint counts"):
     admitted { world =>
@@ -117,13 +143,48 @@ abstract class MediaStoreContract extends FunSuite:
       assertEquals(checks.map(_.qid), Vector(Some(ImportCheck.Qid("Q1"))))
     }
 
+  test("category write-back calls the catalogue owner and preserves an existing link's provenance"):
+    admitted { world =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      seedPlace(world)
+      val importing = part.modify(_.categories).setTo(Vector(category, category))
+      val written = loaded(world.store.commit(importing, Creator.unrecorded))
+      assertEquals(written.categories, Vector(PictureCategoryService.Change.Added))
+      val changed =
+        importing.modify(_.categories).setTo(Vector(category.modify(_.qid).setTo(PictureCategoryService.Qid("Q2"))))
+      assertEquals(
+        loaded(world.store.commit(changed, Creator.unrecorded)).categories,
+        Vector(PictureCategoryService.Change.Existing)
+      )
+      val links = loaded(world.places.links(category.place))
+      assertEquals(links.map(_.externalId), Vector(Place.Link.ExternalId("Zz category")))
+      assertEquals(links.map(_.scheme), Vector(Place.Link.Scheme("commons")))
+      assertEquals(links.map(_.relation), Vector(Place.Link.Relation("see_also")))
+      assertEquals(links.map(_.importSource), Vector(Place.Link.ImportSource("media:wikidata")))
+      assertEquals(links.map(_.importRef), Vector(Place.Link.ImportRef("Q1")))
+    }
+
+  test("a catalogue refusal rolls back media, checkpoints and earlier catalogue writes together"):
+    admitted { world =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      seedPlace(world)
+      val missing = category.modify(_.place).setTo(Place.Id("missing"))
+      val importing = part.modify(_.categories).setTo(Vector(category, missing))
+      assert(world.store.commit(importing, Creator.unrecorded).isLeft)
+      assertEquals(world.store.known(provider, Vector(picture.key)), Right(Map.empty))
+      assertEquals(world.imports.checks(provider), Right(Vector.empty))
+      assertEquals(world.displays.displayed(first, None), Right(Vector.empty))
+      assertEquals(world.places.links(category.place), Right(Vector.empty))
+    }
+
 object MediaStoreContract:
   final case class Fixture(
       store: MediaStore,
       pictures: PictureService,
       displays: DisplayService,
       imports: ImportService,
-      transactions: SharedTransactor
+      transactions: SharedTransactor,
+      places: PlaceService
   )
 
   def provider: Asset.Provider = Asset.Provider("commons")

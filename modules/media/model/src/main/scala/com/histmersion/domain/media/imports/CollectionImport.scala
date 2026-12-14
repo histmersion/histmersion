@@ -2,6 +2,7 @@ package com.histmersion
 package domain.media.imports
 
 import domain.catalogue.gazetteer.Geocode
+import domain.catalogue.places.PictureCategoryService
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
@@ -41,10 +42,14 @@ final class CollectionImport(
             case Right(answer)  => answer
             case Left(problems) => Completed(Map.empty, Vector(Failure.Operation(None, problems)))
           val prepared = prepare(plan, found, known, completed, context, refresh)
-          store.commit(MediaStore.Part(provider, prepared.pictures, prepared.links, found.answered), creator).map {
-            written =>
+          store
+            .commit(
+              MediaStore.Part(provider, prepared.pictures, prepared.links, found.answered, found.categories),
+              creator
+            )
+            .map { written =>
               Report(found, plan, Some(written), plan.revoked(known.keySet), prepared.failed)
-          }
+            }
         }
     }
 
@@ -167,7 +172,12 @@ object CollectionImport:
       item: Option[DisplayedPicture.Item],
       rank: DisplayedPicture.Rank
   )
-  final case class Found(statements: Vector[Statement], answered: Vector[MediaStore.Check], failed: Vector[Failure])
+  final case class Found(
+      statements: Vector[Statement],
+      answered: Vector[MediaStore.Check],
+      failed: Vector[Failure],
+      categories: Vector[PictureCategoryService.Category] = Vector.empty
+  )
   final case class Completed(records: Map[Asset.Key, MediaRecord], failed: Vector[Failure])
   final case class Downloaded(figure: NewFigure, thumbnail: Option[NewFigure])
   final case class Context(

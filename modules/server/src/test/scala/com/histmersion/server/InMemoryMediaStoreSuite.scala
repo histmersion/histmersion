@@ -1,6 +1,9 @@
 package com.histmersion
 package server
 
+import domain.catalogue.events.GeometryCodec
+import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.places.{CatalogueState, PictureCategoryService, PlaceService}
 import domain.kernel.problem.Problems
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, TargetFacts}
@@ -28,12 +31,16 @@ object InMemoryMediaStoreSuite:
     val pictures = PictureService.InMemory(state, memory, targets, site)
     val displays = DisplayService.InMemory(state, memory, targets)
     val imports = ImportService.InMemory(state, memory, TestComposition.clock)
+    val catalogue = transactions.cell(CatalogueState.empty)
+    val places = PlaceService.InMemory(catalogue, GeometryCodec(), GazetteerService.ToleranceKm(10.0))
+    val categories = PictureCategoryService.InMemory(catalogue)
     use(
       MediaStoreContract.Fixture(
-        MediaStore.InMemory(state, pictures, displays, imports),
+        MediaStore.InMemory(state, pictures, displays, imports, categories),
         pictures,
         displays,
         imports,
-        transactions
+        transactions,
+        places
       )
     )

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.imports
 
+import domain.catalogue.places.PictureCategoryService
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.grant.Granted
@@ -45,9 +46,14 @@ object MediaStore:
       provider: Asset.Provider,
       pictures: Vector[Picture],
       links: Vector[Link],
-      answered: Vector[Check]
+      answered: Vector[Check],
+      categories: Vector[PictureCategoryService.Category] = Vector.empty
   )
-  final case class Written(saved: Vector[Asset.Saved], linked: Vector[DisplayedPicture.Change])
+  final case class Written(
+      saved: Vector[Asset.Saved],
+      linked: Vector[DisplayedPicture.Change],
+      categories: Vector[PictureCategoryService.Change]
+  )
 
   final private case class Stored(uids: Map[Asset.Key, Id[Asset]], assets: Vector[Asset.Saved])
 
@@ -55,15 +61,17 @@ object MediaStore:
       transactor: SharedTransactor,
       pictures: PictureService,
       displays: DisplayService,
-      imports: ImportService
-  ): MediaStore = Implementation(transactor, pictures, displays, imports)
+      imports: ImportService,
+      categories: PictureCategoryService
+  ): MediaStore = Implementation(transactor, pictures, displays, imports, categories)
 
   private def publish(
       part: Part,
       creator: Creator,
       pictures: PictureService,
       displays: DisplayService,
-      imports: ImportService
+      imports: ImportService,
+      categories: PictureCategoryService
   )(using Granted.MediaWrite): Either[Problems, Written] =
     for
       saved <- part.pictures.foldLeft[Either[Problems, Stored]](
@@ -105,28 +113,34 @@ object MediaStore:
           imports.checked(part.provider, check.target, ImportCheck.Count.of(keys), check.qid, creator)
         }
       }
-    yield Written(saved.assets, linked)
+      writtenCategories <- part.categories.distinct
+        .foldLeft[Either[Problems, Vector[PictureCategoryService.Change]]](Right(Vector.empty)) { (previous, category) =>
+          previous.flatMap(written => categories.add(category, creator).map(written :+ _))
+        }
+    yield Written(saved.assets, linked, writtenCategories)
 
   final private class Implementation(
       transactor: SharedTransactor,
       pictures: PictureService,
       displays: DisplayService,
-      imports: ImportService
+      imports: ImportService,
+      categories: PictureCategoryService
   ) extends MediaStore:
     def known(provider: Asset.Provider, keys: Vector[Asset.Key]): Either[Problems, Map[Asset.Key, Asset.Known]] =
       pictures.known(provider, keys)
 
     def commit(part: Part, creator: Creator)(using Granted.MediaWrite): Either[Problems, Written] =
-      transactor.atomically(publish(part, creator, pictures, displays, imports))
+      transactor.atomically(publish(part, creator, pictures, displays, imports, categories))
 
   final class InMemory[S](
       state: SharedState[S],
       pictures: PictureService,
       displays: DisplayService,
-      imports: ImportService
+      imports: ImportService,
+      categories: PictureCategoryService
   ) extends MediaStore:
     def known(provider: Asset.Provider, keys: Vector[Asset.Key]): Either[Problems, Map[Asset.Key, Asset.Known]] =
       pictures.known(provider, keys)
 
     def commit(part: Part, creator: Creator)(using Granted.MediaWrite): Either[Problems, Written] =
-      state.atomically(publish(part, creator, pictures, displays, imports))
+      state.atomically(publish(part, creator, pictures, displays, imports, categories))
