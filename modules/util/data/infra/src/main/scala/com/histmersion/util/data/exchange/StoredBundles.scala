@@ -8,6 +8,7 @@ import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files, Key}
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import java.security.MessageDigest
 import java.time.{Clock, Instant}
@@ -53,8 +54,10 @@ final class StoredBundles(
         manifestBytes = codec.manifest(manifest)
         _ <- staged.write(manifestKey, Content.ofVector(manifestBytes))
         headers = Vector(StoredTar.Header(manifestName, Number.bytes(manifestBytes.size.toLong))) ++
-          listed.map(file => StoredTar.Header(file.path, file.bytes)) ++
-          blobs.map(blob => StoredTar.Header(codec.blobPath(blob.sha256), blob.bytes))
+          listed.map(_.transformInto[StoredTar.Header]) ++
+          blobs.map(blob =>
+            blob.into[StoredTar.Header].withFieldComputed(_.path, value => codec.blobPath(value.sha256)).transform
+          )
         _ <-
           if manifestBytes.size.toLong > Number.size(settings.manifest) || headers.foldLeft(1024L)((total, header) =>
               total + 512L + Number.size(header.bytes) + (512L - Number.size(header.bytes) % 512L) % 512L
@@ -210,7 +213,12 @@ final class StoredBundles(
                       val _ = needed.updateAndGet(_ ++ row.blobs)
                       Right(())
                   }.map { measured =>
-                    val _ = found.updateAndGet(_ :+ Bundle.File(header.path, measured._1, header.bytes, measured._2))
+                    val file = header
+                      .into[Bundle.File]
+                      .withFieldConst(_.lines, measured._1)
+                      .withFieldConst(_.sha256, measured._2)
+                      .transform
+                    val _ = found.updateAndGet(_ :+ file)
                   }
     }
     read.left.foreach(problems += _)
@@ -258,7 +266,7 @@ final class StoredBundles(
             .distinct
             .sorted(using Entry.Name.codepoint)
             .foreach(name => problems += NonEmptyVector.one(Bundle.Refused.DanglingRecord(name)))
-        val observation = Bundle.Metadata(value.schemaVersion, value.instance, value.asOf, value.reference)
+        val observation = value.transformInto[Bundle.Metadata]
         if codec.contentId(
             observation,
             Bundle.Scope(value.since),

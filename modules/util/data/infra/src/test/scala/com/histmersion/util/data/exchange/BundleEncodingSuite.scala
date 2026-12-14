@@ -69,18 +69,24 @@ final class BundleEncodingSuite extends FunSuite:
       Bundle.Version.current,
       metadata.schemaVersion,
       BundleEncoding.contentId(metadata, scope, Vector.empty, Vector.empty),
-      metadata.instance,
-      since = None,
+      metadata.instance.modify(_.label).setTo(Some(Origin.Label("archive source"))),
+      since = Some(Bundle.Time.at(Instant.parse("2026-12-01T00:00:00Z"))),
       asOf = metadata.asOf,
-      Vector.empty,
-      Bundle.Blobs(Bundle.Blobs.Count(0), Bundle.Bytes(0L)),
+      Vector(Bundle.File(entry.name, Bundle.File.Lines(3), Bundle.Bytes(120L), BundleEncoding.sha256(Vector[Byte](1)))),
+      Bundle.Blobs(Bundle.Blobs.Count(2), Bundle.Bytes(42L)),
       metadata.reference
+        .modify(_.places)
+        .setTo(Bundle.Reference.Count(4))
+        .modify(_.periodsDigest)
+        .setTo(
+          Some(Bundle.Reference.Digest("period digest"))
+        )
     )
     val bytes = BundleEncoding.manifest(manifest)
     assertEquals(BundleEncoding.manifest(bytes), Right(manifest))
     val text = Content.from(bytes.iterator).text
     assert(text.contains("\"placesDigest\":\"\""))
-    assert(!text.contains("\"since\""))
+    assert(text.contains("\"since\":\"2026-12-01T00:00:00Z\""))
     assertEquals(BundleEncoding.compatibility(manifest, Schema.Version("116")), Vector.empty)
     assert(
       BundleEncoding
