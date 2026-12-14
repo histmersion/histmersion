@@ -23,6 +23,10 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
     "histmersion.ui.doi-resolver",
+    "histmersion.media.image.input-bytes",
+    "histmersion.media.image.input-pixels",
+    "histmersion.media.image.output-pixels",
+    "histmersion.media.image.output-bytes",
     "histmersion.events.corrections-limit",
     "histmersion.events.full-set-max",
     "histmersion.events.catalogues",
@@ -141,12 +145,29 @@ final class SettingsContractSuite extends FunSuite:
     assertEquals(catalogue.sections.map(section => text(section.id)).toList, sections.map(_.getString("id")))
 
   test("the settings the new app adds are exactly those migration.md §6 lists, each documented with a variable"):
+    assertEquals(added.distinct, added)
     val master = expected.map(_.key).toSet
     assertEquals(bundled.settings.map(setting => text(setting.key)).filterNot(master.contains).toList, added)
     bundled.settings.filter(setting => added.contains(text(setting.key))).foreach { setting =>
       assert(setting.doc.isDefined, text(setting.key))
       assert(setting.variable.isDefined, text(setting.key))
       assert(setting.default.isDefined, text(setting.key))
+    }
+
+  test("IIIF budgets are numeric, documented, noncredential settings rebuilt on reload"):
+    val budgets = List(
+      ("input-bytes", "largest encoded IIIF source in bytes", "16777216", "HISTMERSION_MEDIA_IMAGE_INPUT_BYTES"),
+      ("input-pixels", "most decoded pixels in an IIIF source", "40000000", "HISTMERSION_MEDIA_IMAGE_INPUT_PIXELS"),
+      ("output-pixels", "most pixels in a resized IIIF image", "16000000", "HISTMERSION_MEDIA_IMAGE_OUTPUT_PIXELS"),
+      ("output-bytes", "largest encoded IIIF response in bytes", "16777216", "HISTMERSION_MEDIA_IMAGE_OUTPUT_BYTES")
+    )
+    budgets.foreach { (leaf, doc, default, variable) =>
+      val key = s"histmersion.media.image.$leaf"
+      val setting = bundled.settings.find(setting => text(setting.key) == key).getOrElse(fail(key))
+      assertEquals(
+        actual(setting, reason(setting)),
+        Expected(key, "media", "number", doc, Some(default), Some(variable), None, None)
+      )
     }
 
   test("the defaults the new app drops are exactly those migration.md §6 lists: settings.json has one, the app none"):
