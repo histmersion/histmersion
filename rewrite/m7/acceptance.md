@@ -2103,3 +2103,104 @@ claim those upstream-dependent dates or S7's importer/report behavior as accepte
 
 No WIP commit was present to replace. All work remains local on `m7-s6`; no push, merge, stash, verification
 bypass or other-branch change was used. The naming blocker requires no further owner decision.
+
+## 55. S7 import decisions and checkpoint groundwork (2026-12-14)
+
+This work on `m7-s7` implements the import checkpoint twins and pure import decisions. It does **not**
+establish S7 import equivalence or complete S7. S8 has not started. The S7 and S8 acceptance lines above
+remain unaccepted; no oracle or dependency-ledger status was promoted by these steps.
+
+`ImportService` stores checks in the shared immutable `MediaState` or the existing `media_checks` table.
+An update replaces the found count and checked time, retaining the previous QID when the incoming QID is
+absent. Provider checkpoints stay independent. The stored row is parsed, and Chimney maps it to the domain
+record. SQL orders by target type and target id with `COLLATE "C"`; the memory comparator uses code points.
+The contract exercises case, punctuation, accents, private-use and supplementary Unicode under a linguistic
+Postgres collation. Both twins execute the same six populated contract cases, twelve executions total.
+
+Target selection accepts a batched candidate snapshot, without importing a catalogue repository. Its pure
+decisions preserve event-first order, site/feature preference, source and finding counts, the final target
+key, and Wikidata place deduplication by source support before site preference. Tests cover checkpoint reuse,
+QID scope, refresh cutoffs, explicit checked targets, incompatible kinds, and required Wikidata/carried ids.
+This is not yet a catalogue snapshot adapter or a measured real-density interactive query.
+
+`MediaImporter` supplies pure Own and searched-record decisions. Own statements retain their roles and
+order; searched records retain provider relevance before the per-target cap. Withholding, missing credit
+and host licence policy precede matching. Completed records are judged again, including their final rights
+and provider key. A stored picture with newly refused rights is reported for review; a geography rejection
+alone does not revoke it. Five database-free tests exercise these decisions. No provider, downloader,
+converter or network transport is substituted into these tests.
+
+### Atomic composition prerequisite
+
+The owner's separately assigned ambient transaction implementation is absent from this branch. Its current
+`domain.kernel.database.Transactor` still has these transaction-opening signatures:
+
+```scala
+def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A
+def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A]
+```
+
+There is no `SharedTransactor.atomically` implementation here. Asset, displayed-picture, checkpoint and
+catalogue-category writes need the accepted ambient service composition before the import store can
+publish them atomically through their owning services. No foreign repository access, nested-transaction
+escape or replacement transaction mechanism was added. The other lane's uncommitted implementation was
+not copied. The prerequisite commit is needed to continue that integration; no rule change is requested.
+
+The executable collection import loop, store/download adapters, catalogue service adapters, provider
+surfaces, import job runner, 202 acknowledgements, stop/restart proof and 300-event job remain unimplemented
+in this continuation. Their absence is not attributed entirely to the prerequisite, and the pure decision
+tests are not presented as those acceptance proofs. S8's covers, figure services and ingest integration
+remain the next requested slice after S7.
+
+The existing Kindlings holds are unchanged: the typed collections-map gap still prevents the complete host
+per-collection configuration, and the date-grammar gap still affects the Smithsonian and LoC lines listed
+in §53. No replacement parser or manual collections-map reader was introduced. No paid provider, external
+test traffic, oracle re-recording, enforcement edit or schema change was introduced.
+
+### Verification
+
+The final command completed all 23 requested tasks: root `Test/compile`, then `testOnly *` for all six
+`media-*` parts, `plugins-media`, all six `util-jobs-*` parts, all seven `library-*` parts, architecture and
+server. It ran **1,840 cases in 251 suite executions, zero failures and zero ignores**. The server accounted
+for 946 cases in 103 suites, including the enabled real converter. Database fixtures used only the existing
+port-55473 test cluster and scoped names ending `_test`; HTTP fixtures used loopback servers.
+
+| check | result / local evidence |
+|---|---|
+| root `Test/compile` and every requested `testOnly *` task | passed; `target/m7-s7-final-gates.log` |
+| `ImportServiceContract` on both twins | six cases each, twelve passed; same log |
+| pure `MediaImporterSuite` | five cases passed; same log |
+| architecture | fourteen cases in seven suites passed; same log |
+| `scripts/enforcement/format-check.sh` | negative canary rejected and all tracked sources formatted/parseable; `target/m7-s7-format.log` |
+| package/import declarations | twelve changed Scala files inspected, none require changes; `target/m7-s7-import-audit-final.log` |
+| whitespace and protected-path/oracle diffs | clean; no enforcement or oracle path changed |
+
+The first flat six-column Magnum tuple failed with `Found: IArray[DbCodec[?]]^{any}; Required:
+IArray[DbCodec[?]]`. The stored representation now uses the existing nested-tuple pattern, two groups of
+three columns, and explicit Chimney field selection; no compiler flag or dependency was changed. The first
+test compile also exposed a grant captured by a suite field; grants now live inside each contract invocation.
+Those diagnostics are resolved. An early full run stopped at `E-FORMAT` after the final target-error fix;
+the complete final run above followed formatting and staging of all new sources. The standalone formatter's
+initial Java-22 launcher rejected class-file version 67; the final format/audit commands used the cached
+GraalVM 25 JDK. The sbt build/test server reported GraalVM Community Java 22.0.2. Server tests ran with
+headless AWT, the existing isolated converter fixture opted in, and Python bytecode writes disabled.
+
+Both source commits were created with `git commit -S` and contain `gpgsig` headers. Local verification
+could not read the GPG trust database: `gpg: Fatal: can't open '<trust database>': Operation not permitted`
+(local path redacted). The approval request for `git verify-commit HEAD` was rejected with `approval request
+failed`; no further reason was supplied. Signature presence is established; cryptographic verification is
+not claimed. No approval or verification bypass was used.
+
+### Commit ownership
+
+Paths below are relative to the repository. Under each Scala source root, the package path is
+`com/histmersion/`.
+
+| subject | complete file ownership |
+|---|---|
+| `a53b4039d7` — `Persist media checks and select pending import targets` | `modules/media/model/src/main/scala/`: `domain/media/MediaState.scala`, `domain/media/imports/{ImportCheck,ImportService,ImportTarget}.scala`; `modules/media/infra/src/main/scala/`: `domain/media/imports/{ImportRepo,ImportStore}.scala`, `domain/media/imports/stored/ImportCheckRow.scala`; `modules/server/src/test/scala/`: `server/{ImportServiceContract,InMemoryImportServiceSuite,PostgresImportServiceSuite}.scala` |
+| `a2e6a5c816` — `Judge media records with the host licence policy` | `modules/media/model/src/main/scala/`: `domain/media/imports/MediaImporter.scala`; its `src/test/scala/`: `domain/media/imports/MediaImporterSuite.scala` |
+| `Record S7 groundwork and the atomic composition prerequisite` | `rewrite/m7/acceptance.md` |
+
+No WIP commit was present. All work remains local on `m7-s7`; there was no push, merge, stash, other-branch
+change or remote publication.
