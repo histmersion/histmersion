@@ -13,6 +13,7 @@ import domain.media.imports.{
   CollectionImport,
   ImportCheck,
   ImportHandlers,
+  ImportJobPresentation,
   ImportProvider,
   ImportProviders,
   ImportReports,
@@ -108,12 +109,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
     val runner: MediaJobRunner^ = MediaJobRunner(
       world.jobs,
       MediaJobs(world.imports, providers, targets),
-      new MediaJobRunner.Presentation:
-        def detail(request: MediaJobs.Request, report: Option[MediaJobs.Report]): Job.Detail =
-          Job.Detail("{\"media\":\"fixture import\"}")
-        def progress(report: MediaJobs.Report): Job.Progress = Job.Progress("asked the fixture targets")
-        def failure: Job.Progress = Job.Progress("fixture import failed")
-      ,
+      ImportJobPresentation(),
       composition.answers
     )
     private val controllers: ImportsControllers^ = ImportsControllers(
@@ -176,6 +172,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
       assert(responses(3)._2.contains("unknown"), responses(3)._2)
       val started = readFromString[JobInfo](responses.head._2)
       assertEquals(started.status.shown, "queued")
+      assertEquals(started.detail.flatMap(_.media).map(_.shown), Some("fixture"))
       assertEquals(
         loaded(world.jobs.pending(MediaJobRunner.imports.kind)).head.creator,
         Creator.Unattributed(Creator.Surface.Rest)
@@ -183,6 +180,16 @@ abstract class ImportsSurfaceContract extends FunSuite:
       assertEquals(world.imports.checks(rig.provider.check), Right(Vector.empty))
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       loaded(rig.runner.drain())
+      val finished = JobsControllers.info(loaded(world.jobs.findWritten(Job.Written.lift.carried(started.id))))
+      assertEquals(finished.status.shown, "done")
+      assertEquals(
+        finished.progress.map(_.shown),
+        Some("2 place(s)/event(s) asked · 2 batch(es) · 0 stored/refreshed · 0 linked · 0 failed")
+      )
+      assertEquals(
+        finished.detail.flatMap(_.media).map(_.shown),
+        finished.progress.map(progress => s"fixture · ${progress.shown}")
+      )
       assertEquals(loaded(world.imports.checks(rig.provider.check)).size, 2)
       val imported = Creator.Automated(
         Creator.Part.Known(Creator.Plugin("fixture-media")),
