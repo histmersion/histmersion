@@ -1484,3 +1484,30 @@ and provenance, use narrower dates and cautious confidence, and allocate followi
 suites passed, including E-CONCEPT. This closes these owner decision primitives, not the S6 matching-score
 pipeline, planning, import/apply or a final-row ledger section. No second domain entity model, enforcement
 change or re-recorded oracle answer was introduced.
+
+## 27. Library compact whole/since export replay (2026-12-14)
+
+`LibraryContributionSuite` now executes the library owner's original compact mutations from
+`LibraryOracleSuite-requests.jsonl`: requests 1–4, then 8/10/12/14/16/18. These are the exporting library's
+source puts, renames and deletion, performed through `SourceService`; other databases' imports/planning are
+not executed or promoted. The real wire parser reads the unchanged captured request bodies. Captured UIDs
+and origin are injected as identity-source inputs, and clocks advance through the scenario on each twin.
+No later state is restored, and no final source/finding row is hand-written.
+
+The contract compares all six library entries against unchanged captured archives at requests 5, 19 and 20:
+the initial whole export, the changed whole export and the since export. It preserves NDJSON/nested-array
+order, applies the existing oracle timestamp/date normalization, and compares revision digests exactly.
+Referenced body bytes and SHA-256 digests are also compared exactly. The since boundary is the preceding
+owner snapshot's cutoff on the executing twin. Separate cases retain strict equal-clock, alias/assessment
+identity, original bytes, cursor refusal and registered archive verification coverage.
+
+The replay exposed a memory-twin rename bug: finding labels changed without advancing their update clocks.
+The real source rename path now advances those clocks, matching PostgreSQL and making the renamed findings
+visible to since export. Library detached reads use `Transactor.atomically` and public owner ports in its
+ambient transaction. `library-infra/testOnly *SourceFoldSuite *FindingFoldSuite` passed five cases;
+`server/testOnly *LibraryContributionSuite` passed six cases (three on each twin); all seven architecture
+suites passed. No oracle answer, capture, enforcement file or suppression was changed.
+
+This establishes the library owner's whole/since export projections and these setup mutations. It does not
+promote another owner's binding, catalogue anchors, bundle import, cross-owner fold/apply, planner or final-row
+ledger sections. Those boundaries remain explicit until their actual owner services and replay run.
