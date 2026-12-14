@@ -10,7 +10,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import util.data.exchange.{Bundle, Span}
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SharedState, TestDatabase}
 import util.identity.{Origin, Record}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -52,7 +52,7 @@ final class PeriodExchangeSuite extends FunSuite:
     )
     twin match
       case Twin.Memory =>
-        val state = AtomicReference(PeriodService.State(Vector.empty, Map.empty))
+        val state = SharedState(PeriodService.State(Vector.empty, Map.empty))
         use(
           World(
             PeriodService.InMemory(state, Some(site)),
@@ -69,7 +69,7 @@ final class PeriodExchangeSuite extends FunSuite:
               World(
                 PeriodService(database.transactor, PostgresPeriodRepository(), site),
                 PeriodExchange(PostgresPeriodExchange()),
-                [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.atomically(work),
+                [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.snapshot(work),
                 moment
               )
             )

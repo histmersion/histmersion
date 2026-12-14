@@ -708,7 +708,7 @@ object EventLinkService:
     ): Either[Problems, Unit] =
       state.atomically {
         val current = aliasOf(id);
-        val _ = CatalogueState.updated(state) { s =>
+        CatalogueState.changed(state) { s =>
           val kept =
             s.candidates.getOrElse(current, Vector.empty).filterNot(_.status == Event.Candidate.Status.Proposed)
           val merged = cs.foldLeft(kept) { (acc, c) =>
@@ -728,9 +728,8 @@ object EventLinkService:
               )
             else acc :+ c.modify(_.eventId).setTo(current).modify(_.status).setTo(Event.Candidate.Status.Proposed)
           }
-          saved(s, current, merged)
-        };
-        Right(())
+          Right((saved(s, current, merged), ()))
+        }
       }
 
     def setStatus(id: Event.Id, citekey: Event.Citekey, status: Event.Candidate.Status)(using

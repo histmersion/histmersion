@@ -7,12 +7,11 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried, Fingerprint, Kind}
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait EventExchange:
   def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]]
@@ -133,7 +132,7 @@ object EventExchange:
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends EventExchange:
+  final class InMemory(state: SharedState[CatalogueState]) extends EventExchange:
     def uid(id: Event.Id)(using ReadTx): Either[Problems, Option[Id[Record]]] = Right(state.get().eventUids.get(id))
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx

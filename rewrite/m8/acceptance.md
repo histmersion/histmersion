@@ -1470,6 +1470,7 @@ including their JS wire parts, all seven architecture suites and all 115 server 
 correction, root `Test/compile` and the four library contribution cases passed again. The tracked format check
 and package/import audit of all 18 changed Scala files passed. Logs are local build artifacts in
 `target/m8-s5-required.log`, `target/m8-s5-root-final.log`, `target/m8-s5-format.log` and `target/m8-s5-imports.log`.
+
 ## 26. Canonical library merge decisions (2026-12-14)
 
 Source field folds and finding matching/folds now operate on the existing `Source` and `Finding` models.
@@ -1564,6 +1565,7 @@ returns the typed `Unbounded` refusal rather than fabricating a bound. Chimney c
 `PeriodWireSuite` passed two pure cases, `PeriodsHandlersSuite` passed 11 cases, and the unchanged
 `OpenApiContractSuite` passed all three cases after the correction. No OpenAPI difference or oracle answer was
 re-recorded or added to an allowed-difference list.
+
 ## 32. Final S5a owner acceptance audit (2026-12-14)
 
 The S5a boundary is the owner contribution in `plan.md` §2, not the complete library exchange scenario.

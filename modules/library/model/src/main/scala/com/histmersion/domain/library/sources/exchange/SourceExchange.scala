@@ -7,10 +7,9 @@ import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
 import domain.library.sources.{Body, Source}
 import util.data.exchange.Bundle
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -55,7 +54,7 @@ object SourceExchange:
     def scan(citekey: Citekey)(using ReadTx): Either[Problems, Option[Body.Text]] = repository.scan(citekey)
     def isbns(uid: Id[Record])(using ReadTx): Either[Problems, Vector[Source.Isbn]] = repository.isbns(uid)
 
-  final class InMemory(state: AtomicReference[LibraryState]) extends SourceExchange:
+  final class InMemory(state: SharedState[LibraryState]) extends SourceExchange:
     def source(uid: Id[Record])(using ReadTx): Either[Problems, Option[Source]] = Right(
       state.get().sources.values.find(_.uid == uid)
     )

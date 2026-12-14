@@ -25,6 +25,7 @@ import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import plugin.api.{CatalogueQuery, Http, Plugin, Year as PluginYear}
 import util.data.exchange.{Bundle, BundleEncoding, ManifestEncoding, Span}
+import util.database.SharedState
 import util.identity.Origin
 import util.jobs.JobService
 import util.plugins.ProviderCalled
@@ -205,7 +206,7 @@ final class CatalogueReplaySuite extends FunSuite:
         val seed = PeriodsOperations.DatasetBody.lift.carried(Text.of(resource("periods/periodo-seed.json")))
         val periodSources = PeriodsSources(() => Right(seed), _ => fail("unexpected PeriodO download"), Vector.empty)
         val periods = PeriodsControllers(world.periods, periodSources, TestComposition.periodsBounds)
-        val jobs = JobService.InMemory(AtomicReference(Map.empty), clock, ids)
+        val jobs = JobService.InMemory(SharedState(Map.empty), clock, ids)
         val files = TestComposition.gazetteerFiles
         val runner = CatalogueJobs(
           jobs,

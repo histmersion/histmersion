@@ -7,6 +7,7 @@ import domain.catalogue.events.{
   EventExchange,
   EventImportService,
   EventMerge,
+  EventReadService,
   EventService,
   GeometryCodec,
   PostgresEventImportRepository,
@@ -45,7 +46,7 @@ import domain.library.sources.{Body, Passages, PostgresSourceRepository, Put, Sa
 import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Entry, Kind, Span}
 import util.data.registry.Registry
-import util.database.{Instance, Schema, TestDatabase}
+import util.database.{Instance, Schema, SharedState, TestDatabase}
 import util.identity.{Origin, OriginService, Record}
 import util.runtime.Live
 
@@ -156,9 +157,9 @@ object CatalogueContributionSuite extends Assertions:
         }
     twin match
       case Twin.Memory =>
-        val state = AtomicReference(CatalogueState.empty)
-        val periodState = AtomicReference(PeriodService.State(Vector.empty, Map.empty))
-        val sources = SourceService.InMemory(AtomicReference(LibraryState.empty), sourceSite)
+        val state = SharedState(CatalogueState.empty)
+        val periodState = SharedState(PeriodService.State(Vector.empty, Map.empty))
+        val sources = SourceService.InMemory(SharedState(LibraryState.empty), sourceSite)
         val passages = passage(sources)
         val findings = new Event.FindingRef.Source:
           def located: Either[Problems, Vector[Event.FindingRef.Located]] =
@@ -217,7 +218,12 @@ object CatalogueContributionSuite extends Assertions:
         use(
           World(
             sources,
-            PlaceService.InMemory(state, exchange = Some(site)),
+            PlaceService.InMemory(
+              state,
+              GeometryCodec(),
+              GazetteerService.ToleranceKm(10.0),
+              exchange = Some(site)
+            ),
             EventService.InMemory(
               state,
               GeometryCodec(),
@@ -268,7 +274,11 @@ object CatalogueContributionSuite extends Assertions:
             use(
               World(
                 sources,
-                PlaceService(database.transactor, PostgresPlaceRepository(Some(site)), PlaceService.Site(Year(1800L))),
+                PlaceService(
+                  database.transactor,
+                  PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
+                  PlaceService.Site(Year(1800L))
+                ),
                 EventService(
                   database.transactor,
                   eventRepository,
@@ -280,7 +290,7 @@ object CatalogueContributionSuite extends Assertions:
                 AttestationService(database.transactor, evidenceRepository, passage(sources)),
                 EventLinkService(
                   database.transactor,
-                  PostgresEventLinkRepository(eventRepository),
+                  PostgresEventLinkRepository(EventReadService(database.transactor, eventRepository), Some(site)),
                   passage(sources),
                   Live.fixed(TestComposition.linkSettings),
                   evidenceRepository,
@@ -299,7 +309,7 @@ object CatalogueContributionSuite extends Assertions:
                   database.transactor.write(
                     PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
                   ),
-                BundleWiring.catalogue(database.transactor, database.shared, sources, Bundle.PageSize(1))
+                BundleWiring.catalogue(database.transactor, database.transactor, sources, Bundle.PageSize(1))
               )
             )
           }

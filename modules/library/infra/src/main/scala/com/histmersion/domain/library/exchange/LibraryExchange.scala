@@ -18,6 +18,7 @@ import domain.library.stored.exchange.{FindingLine, LibraryLine, SourceLine}
 import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Entry, Kind}
 import util.data.registry.Contribution
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files, Key}
@@ -26,7 +27,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.{Locale, UUID}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.util.Try
 
@@ -392,7 +393,7 @@ object LibraryExchange:
     )
 
   def inMemory(
-      state: AtomicReference[LibraryState],
+      state: SharedState[LibraryState],
       assessments: AssessmentService,
       originals: Files,
       codec: Bundle.Codec,
@@ -413,7 +414,7 @@ object LibraryExchange:
 
   private object Reader:
     final class Database(transactor: Transactor) extends Reader:
-      def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = transactor.atomically(work)
+      def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = transactor.snapshot(work)
     final class Memory extends Reader:
       def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = work(using new ReadTx {})
 

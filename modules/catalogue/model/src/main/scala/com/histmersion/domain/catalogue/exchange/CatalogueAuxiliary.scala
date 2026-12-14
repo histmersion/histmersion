@@ -7,11 +7,10 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.Bundle
+import util.database.SharedState
 import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait CatalogueAuxiliary:
   def setSiteTypes(values: Vector[CatalogueAuxiliary.SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
@@ -32,7 +31,7 @@ object CatalogueAuxiliary:
   final case class Candidate(eventUid: Id[Record], value: Event.Candidate, computedAt: Bundle.Time)
   final case class Check(eventUid: Id[Record], checkedAt: Bundle.Time)
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends CatalogueAuxiliary:
+  final class InMemory(state: SharedState[CatalogueState]) extends CatalogueAuxiliary:
     def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
       val _ = CatalogueState.updated(state) { current =>
         val updates =
