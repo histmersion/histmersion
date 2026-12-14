@@ -35,7 +35,13 @@ final class Database private (
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
     gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer)))
 
-  def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool)
+  def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool).flatMap { version =>
+    try
+      pool.getHikariPoolMXBean.softEvictConnections()
+      Using.resource(pool.getConnection())(_ => ())
+      Right(version)
+    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+  }
 
   private[database] def dataSource: DataSource = pool
 
@@ -58,11 +64,9 @@ object Database:
   )(use: Database => A): Either[Problems, A] =
     def pooled(size: DatabaseSettings.PoolSize): Either[Problems, HikariDataSource] =
       try
-        Right(
-          HikariDataSource(
-            HikariConfig(JdbcSource.pool(settings.url, settings.login, settings.password, application, size))
-          )
-        )
+        val config = HikariConfig(JdbcSource.pool(settings.url, settings.login, settings.password, application, size))
+        config.setConnectionInitSql(PostgresSession.initialization)
+        Right(HikariDataSource(config))
       catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Unreachable(settings.url, fault)))
     pooled(settings.poolSize).flatMap { pool =>
       try
