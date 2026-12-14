@@ -5,9 +5,19 @@ import unittest
 
 
 def transform(source):
-    source = re.sub(r'(PlaceService\.InMemory\((?:state|catalogue))(?=[,)])(?!, new domain\.catalogue\.events\.GeometryCodec)',
+    source = re.sub(r'(PlaceService\.InMemory\((?:state|catalogue))(?=[,)])(?!, (?:new domain\.catalogue\.events\.GeometryCodec|GeometryCodec\())',
                     r'\1, new domain.catalogue.events.GeometryCodec, '
                     r'domain.catalogue.gazetteer.GazetteerService.ToleranceKm(10.0)', source)
+    if 'new domain.catalogue.events.GeometryCodec' in source:
+        imports = '\n'.join(re.findall(r'(?m)^import [^\n]+(?:\n[ \t]+[^\n]+)*', source))
+        added = ''.join('import ' + package + '.' + name + '\n' for package, name in
+                        (('domain.catalogue.events', 'GeometryCodec'),
+                         ('domain.catalogue.gazetteer', 'GazetteerService'))
+                        if not re.search(r'\b' + name + r'\b', imports))
+        if added and source.startswith('package '):
+            source = source.replace('\n\nimport ', '\n\n' + added + 'import ', 1)
+        source = source.replace('new domain.catalogue.events.GeometryCodec', 'GeometryCodec()')
+        source = source.replace('domain.catalogue.gazetteer.GazetteerService.ToleranceKm', 'GazetteerService.ToleranceKm')
     source = source.replace('placements: Map[String, Place.Id] = Map.empty',
                             'placements: Set[(String, Place.Id)] = Set.empty')
     source = re.sub(r'(placements\s*=\s*)Map(?=\(|\.empty)', r'\1Set', source)
@@ -28,8 +38,7 @@ class Fixtures(unittest.TestCase):
                          'placements = Set("f" -> hill), places = Map(hill -> place)')
 
     def test_constructor(self):
-        expected = ('PlaceService.InMemory(state, new domain.catalogue.events.GeometryCodec, '
-                    'domain.catalogue.gazetteer.GazetteerService.ToleranceKm(10.0), referrers)')
+        expected = 'PlaceService.InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0), referrers)'
         self.assertEqual(transform('PlaceService.InMemory(state, referrers)'), expected)
         self.assertEqual(transform(expected), expected)
 
