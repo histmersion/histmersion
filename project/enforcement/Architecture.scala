@@ -154,6 +154,8 @@ object Architecture {
 
   val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue", "media")
 
+  val geometryWriters: Seq[String] = Seq("catalogue")
+
   private val modelLibraries = Seq(L.iron, L.optics, L.parser, L.chimney)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser, L.chimney)
   private val wireLibraries =
@@ -233,6 +235,7 @@ object Architecture {
           (if area.name == "util.process" then Seq("util-process-launcher") else Seq.empty) ++
           (if area.name == "util.plugins" then Seq("util-plugins-host") else Seq.empty) ++
           (if rasterWriters.contains(area.name) then Seq("boundary-raster") else Seq.empty) ++
+          (if geometryWriters.contains(area.name) then Seq("boundary-geometry") else Seq.empty) ++
           (if area.name == "library" then Seq("boundary-converter") else Seq.empty) ++
           (if yamlWriters.contains(area.name) then Seq("boundary-yaml") else Seq.empty),
         infraLibraries ++ area.infraLibraries,
@@ -484,6 +487,14 @@ object Architecture {
           "boundary-raster",
           Format,
           Seq("com.histmersion.kernel.boundary.raster"),
+          Seq("newtype", "domain-kernel"),
+          Seq.empty,
+          Seq(L.scala, L.iron, L.optics)
+        ),
+        single(
+          "boundary-geometry",
+          Format,
+          Seq("com.histmersion.kernel.boundary.geometry"),
           Seq("newtype", "domain-kernel"),
           Seq.empty,
           Seq(L.scala, L.iron, L.optics)
