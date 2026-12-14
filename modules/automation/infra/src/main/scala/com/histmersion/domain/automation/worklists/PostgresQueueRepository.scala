@@ -1,0 +1,49 @@
+package com.histmersion
+package domain.automation.worklists
+
+import domain.automation.goals.GoalService
+import domain.automation.stored.QueueRecordRow
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Bundle
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
+
+import com.augustnagro.magnum.sql
+import hearth.kindlings.optics.syntax.*
+
+final class PostgresQueueRepository extends QueueService.Repository:
+  def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]] =
+    sql"${QueueRecordRow.selected} ORDER BY uid"
+      .query[QueueRecordRow.Columns]
+      .rows
+      .map(_.map(QueueRecordRow.fromTuple))
+      .flatMap { found =>
+        val parsed = found.map(_.model)
+        NonEmptyVector
+          .from(parsed.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
+          .toLeft(parsed.flatMap(_.toOption))
+      }
+
+  def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem] =
+    sql"""INSERT INTO queue_items (uid, origin, list, text, topic, status, reason, created_at, done_at, updated_at, creator, actor, goal_slug, created_job, closed_job)
+      VALUES (${value.mark.uid}, ${value.mark.origin}, ${value.list.wire}, ${value.text}, ${value.topic}, ${value.status.wire}, ${value.reason},
+        ${value.createdAt}, ${value.doneAt}, ${value.mark.updated}, ${StoredCreator.column(
+        value.mark.creator
+      )}, ${value.actor.map(_.wire)}, ${value.goal}, ${value.createdJob}, ${value.closedJob})
+      ON CONFLICT (uid) DO NOTHING RETURNING id"""
+      .query[QueueItem.Id]
+      .rows
+      .flatMap(_.headOption.toRight(NonEmptyVector.one(GoalService.Refused.Concurrent)))
+      .map(id => value.modify(_.id).setTo(id))
+
+  def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit] = expected match
+    case None     => insert(value).map(_ => ())
+    case Some(at) =>
+      val changed =
+        sql"""UPDATE queue_items SET origin = ${value.mark.origin}, list = ${value.list.wire}, text = ${value.text}, topic = ${value.topic},
+        status = ${value.status.wire}, reason = ${value.reason}, created_at = ${value.createdAt}, done_at = ${value.doneAt}, updated_at = ${value.mark.updated}
+        WHERE uid = ${value.mark.uid} AND updated_at = $at""".update.written
+      if changed == 0 then Left(NonEmptyVector.one(GoalService.Refused.Concurrent)) else Right(())

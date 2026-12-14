@@ -1,0 +1,153 @@
+package com.histmersion
+package domain.automation.goals
+
+import domain.automation.subjects.Goal
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import util.data.exchange.{Bundle, Carried}
+import util.database.SharedState
+import util.identity.{IdentityExchange, Record, Tombstone}
+import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
+
+trait GoalService:
+  def snapshot: Either[Problems, GoalService.State]
+  def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
+  def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
+  def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit]
+  def alias(value: StoredGoal.Alias)(using Creator): Either[Problems, Unit]
+  def delete(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
+
+object GoalService:
+  final case class State(goals: Vector[StoredGoal], aliases: Vector[StoredGoal.Alias])
+  object State:
+    def empty: State = State(Vector.empty, Vector.empty)
+    def canonical(state: State, slug: Goal.Slug): Goal.Slug = state.aliases
+      .find(_.alias == slug)
+      .flatMap(alias => state.goals.find(_.mark.uid == alias.goalUid))
+      .fold(slug)(_.goal.slug)
+    def ordered(value: State): State = State(
+      value.goals.map(StoredGoal.ordered).sortWith((a, b) => a.mark.uid.precedes(b.mark.uid)),
+      value.aliases.sortBy(_.alias)(using Goal.Slug.listed)
+    )
+
+  enum Refused extends Problem derives CanEqual:
+    case Concurrent, Taken, Missing
+    def outcome: Outcome = this match
+      case Concurrent | Taken => Outcome.Conflict
+      case Missing            => Outcome.NotFound
+
+  private def refused(value: Refused): Either[Problems, Unit] = Left(NonEmptyVector.one(value))
+
+  trait Repository:
+    def snapshot(using ReadTx): Either[Problems, State]
+    def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
+    def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
+    def alias(value: StoredGoal.Alias)(using WriteTx): Either[Problems, Unit]
+    def delete(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
+
+  def apply(transactor: Transactor, repository: Repository): GoalService = Implementation(transactor, repository)
+  final private class Implementation(transactor: Transactor, repository: Repository) extends GoalService:
+    def snapshot: Either[Problems, State] = transactor.read(repository.snapshot)
+    def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
+    def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.put(value, expected))
+    def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.rename(uid, slug, at))
+    def alias(value: StoredGoal.Alias)(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.alias(value))
+    def delete(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.delete(uid, expected))
+
+  final class InMemory(state: SharedState[State], identity: IdentityExchange, site: Carried.Site) extends GoalService:
+    def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
+    def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
+    def put(value: StoredGoal, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      state.atomically {
+        val before = state.get()
+        val held = before.goals.find(_.mark.uid == value.mark.uid)
+        if held.map(_.mark.updated) != expected || held.exists(_.goal.slug != value.goal.slug) then
+          refused(Refused.Concurrent)
+        else if before.goals.exists(g =>
+            g.goal.slug == value.goal.slug && g.mark.uid != value.mark.uid
+          ) || before.aliases
+            .exists(a => a.alias == value.goal.slug && a.goalUid != value.mark.uid)
+        then refused(Refused.Concurrent)
+        else
+          val kept = held.fold(value)(old =>
+            value
+              .modify(_.mark.origin)
+              .setTo(old.mark.origin)
+              .modify(_.createdAt)
+              .setTo(old.createdAt)
+              .modify(_.mark.creator)
+              .setTo(old.mark.creator)
+              .modify(_.links)
+              .using(incoming =>
+                old.links ++ incoming.filterNot(link =>
+                  old.links.exists(held => held.kind == link.kind && held.ref == link.ref)
+                )
+              )
+              .modify(_.schedules)
+              .using(incoming =>
+                old.schedules ++ incoming.filterNot(schedule => old.schedules.exists(_.kind == schedule.kind))
+              )
+          )
+          state.set(before.modify(_.goals).using(rows => rows.filterNot(_.mark.uid == kept.mark.uid) :+ kept))
+          if held.isEmpty then identity.revive(value.mark.uid) else Right(())
+      }
+    def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using Creator): Either[Problems, Unit] =
+      state.atomically {
+        val before = state.get()
+        before.goals.find(_.mark.uid == uid) match
+          case None      => refused(Refused.Missing)
+          case Some(old) =>
+            if before.goals.exists(_.goal.slug == slug) || before.aliases.exists(a =>
+                a.alias == slug && a.goalUid != uid
+              )
+            then refused(Refused.Taken)
+            else
+              val changed = old.modify(_.goal.slug).setTo(slug).modify(_.mark.updated).setTo(at)
+              state.set(
+                State(
+                  before.goals.map(g => if g.mark.uid == uid then changed else g),
+                  before.aliases.filterNot(_.alias == slug) :+ StoredGoal.Alias(old.goal.slug, uid, at)
+                )
+              )
+              Right(())
+      }
+    def alias(value: StoredGoal.Alias)(using Creator): Either[Problems, Unit] = state.atomically {
+      val before = state.get()
+      if !before.goals.exists(_.mark.uid == value.goalUid) then refused(Refused.Missing)
+      else
+        if !before.goals.exists(_.goal.slug == value.alias) && !before.aliases.exists(_.alias == value.alias) then
+          state.set(before.modify(_.aliases).using(_ :+ value))
+        Right(())
+    }
+    def delete(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] = state.atomically {
+      val before = state.get()
+      if !before.goals.exists(g => g.mark.uid == uid && g.mark.updated == expected) then refused(Refused.Concurrent)
+      else
+        state.set(
+          State(
+            before.goals
+              .filterNot(_.mark.uid == uid)
+              .map(g => if g.parentUid.contains(uid) then g.modify(_.parentUid).setTo(None) else g),
+            before.aliases.filterNot(_.goalUid == uid)
+          )
+        )
+        before.goals.find(_.mark.uid == uid) match
+          case None      => refused(Refused.Missing)
+          case Some(old) =>
+            identity.bury(
+              Tombstone(
+                uid,
+                Record.Kind("goal"),
+                old.mark.origin,
+                Record.Time.lift.carried(Bundle.Time.now(site.clock))
+              )
+            )
+    }
