@@ -39,18 +39,22 @@ object WikidataEntities:
                   .flatMap(_(property.plain))
                   .flatMap(_.asArray)
                   .getOrElse(Vector.empty)
-                val ids = entries.flatMap { entry =>
-                  for
-                    fields <- entry.asObject
-                    if fields("rank").flatMap(_.asString).forall(_ != "deprecated")
-                    snak <- fields("mainsnak").flatMap(_.asObject)
-                    if snak("snaktype").flatMap(_.asString).forall(_ == "value")
-                    data <- snak("datavalue").flatMap(_.asObject)
-                    item <- data("value").flatMap(_.asObject)
-                    raw <- item("id").flatMap(_.asString)
-                    if raw.matches("Q[1-9][0-9]*")
-                  yield WikidataId.of(raw)
-                }
+                val ids = entries
+                  .sortBy(entry =>
+                    if entry.asObject.flatMap(_("rank")).flatMap(_.asString).contains("preferred") then 0 else 1
+                  )
+                  .flatMap { entry =>
+                    for
+                      fields <- entry.asObject
+                      if fields("rank").flatMap(_.asString).forall(_ != "deprecated")
+                      snak <- fields("mainsnak").flatMap(_.asObject)
+                      if snak("snaktype").flatMap(_.asString).forall(_ == "value")
+                      data <- snak("datavalue").flatMap(_.asObject)
+                      item <- data("value").flatMap(_.asObject)
+                      raw <- item("id").flatMap(_.asString)
+                      if raw.matches("Q[1-9][0-9]*")
+                    yield WikidataId.of(raw)
+                  }
                 WikidataId.of(id) -> ids.distinct
               }
             }

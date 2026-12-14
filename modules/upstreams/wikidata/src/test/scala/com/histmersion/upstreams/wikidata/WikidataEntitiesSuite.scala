@@ -1,7 +1,7 @@
 package com.histmersion
 package upstreams.wikidata
 
-import plugin.api.{Json, Plugin, WikidataId}
+import plugin.api.{Http, Json, Plugin, Text, WikidataId}
 
 import munit.FunSuite
 
@@ -47,6 +47,18 @@ final class WikidataEntitiesSuite extends FunSuite:
     assertEquals(WikidataEntities.items(parsed("""{"error":{"code":"maxlag"}}"""), Set.empty), bad)
     assertEquals(WikidataEntities.items(parsed("[]"), Set.empty), bad)
     assertEquals(WikidataEntities.items(parsed("{}"), Set.empty), Right(Map.empty))
+
+  test("entity-valued claims prefer ranked works, keep normal works and skip deprecated ones"):
+    val text = """{"entities":{"Q1":{"claims":{"P1299":[
+      {"rank":"normal","mainsnak":{"datavalue":{"value":{"id":"Q2"}}}},
+      {"rank":"preferred","mainsnak":{"datavalue":{"value":{"id":"Q3"}}}},
+      {"rank":"deprecated","mainsnak":{"datavalue":{"value":{"id":"Q4"}}}}
+    ]}}}}"""
+    val body = Http.Answer.Body.of(Text.utf8Bytes(text))
+    assertEquals(
+      WikidataEntities.claims(body, WikidataStatement.Property("P1299")).map(_(WikidataId("Q1"))),
+      Right(Vector(WikidataId("Q3"), WikidataId("Q2")))
+    )
 
   test("entity URLs encode ids through the SPI and include only positive maxlag"):
     val api = WikidataEntities.Api("https://wd.example/w/api.php")
