@@ -8,7 +8,13 @@ import domain.catalogue.places.PostgresPictureSites
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
-import domain.library.sources.{LibraryLinkAliases, PostgresFigureSources, PostgresSourceFacts, PostgresSourceRepository}
+import domain.library.sources.{
+  LibraryLinkAliases,
+  PostgresCoverSources,
+  PostgresFigureSources,
+  PostgresSourceFacts,
+  PostgresSourceRepository
+}
 import domain.media.assets.AssetRepo
 import domain.media.assets.IdentityService
 import domain.media.assets.MediaRepo
@@ -22,7 +28,7 @@ import domain.media.assets.{
   NewFigure,
   ReadService
 }
-import domain.media.covers.CoverService
+import domain.media.covers.{CoverCandidateStore, CoverService}
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
@@ -94,6 +100,7 @@ object MediaOracleServer:
       storedAssets =
         Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
       storedFigureLicences = Some(FigureStore(database.transactor, PostgresFigureSources(), clock)),
+      storedCoverCandidates = Some(CoverCandidateStore(database.transactor, PostgresCoverSources())),
       storedIllustrations = Some(
         IllustrationService(
           database.transactor,
