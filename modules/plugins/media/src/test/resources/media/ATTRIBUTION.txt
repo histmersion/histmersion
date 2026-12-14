@@ -1,0 +1,6 @@
+These 18 JSON inputs and traffic.txt are unchanged from master revision
+411ba5c21f77bb722d9e4423279904fb4d9ef256, modules/server/src/test/resources/media and traffic/media.txt.
+Their individual SHA-256 digests are recorded in provenance.json. tools/m7/media-fixtures.py oracle
+reproduces the import from those git objects. No Scala source was copied and no oracle was re-recorded.
+work-images.json is supplementary crafted JSON for master's MediaWire Q5002/Q5001 work-image response.
+The fixture payloads contain public collection credits and synthetic keys; no live keyed API was used.

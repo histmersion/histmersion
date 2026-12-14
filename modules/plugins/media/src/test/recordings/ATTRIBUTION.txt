@@ -1,0 +1,14 @@
+Supplementary keyless public API answers captured on 2026-12-14 by tools/m7/media-fixtures.py record.
+Only GET requests to the eight public endpoints fixed in that tool were made. No API keys, personal
+email, request headers, response headers, cookies or authenticated sessions are recorded. The HTTP
+status and response body are preserved. LoC returned its HTTP 403 challenge; it was not bypassed.
+
+Sources: Wikidata (CC0 structured data); Wikimedia Commons (metadata and individual file rights);
+The Metropolitan Museum of Art Open Access API; Cleveland Museum of Art Open Access API;
+Art Institute of Chicago API; Library of Congress JSON API; Pleiades (CC BY 3.0); Open Context
+(each record's stated Creative Commons licence and citation). The answers retain their own attribution.
+
+Smithsonian and Europeana were not contacted. Their offline suites use the pinned master's fixture
+answers, identified separately in resources/media/provenance.json. These captures do not replace any
+master oracle, do not assert that a provider returned the same answer on another date, and do not
+authorize fetching an arbitrary image host. Tests read these files through plugin-testkit Recordings.

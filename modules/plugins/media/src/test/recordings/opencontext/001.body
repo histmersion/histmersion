@@ -1,0 +1,202 @@
+{
+    "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&type=media",
+    "dcmi:modified": "2025-04-04T01:16:16Z",
+    "dcmi:created": "2012-03-22T00:00:00Z",
+    "oai-pmh:earliestDatestamp": "2007-11-12T00:00:00Z",
+    "oc-api:descriptiveness-min": 42.567740000000065,
+    "oc-api:descriptiveness-max": 132.50886000000006,
+    "allevent-start": "-0199",
+    "allevent-stop": "0360",
+    "totalResults": 3197,
+    "startIndex": 0,
+    "itemsPerPage": 1,
+    "next": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&start=1&type=media",
+    "next-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&start=1&type=media",
+    "last": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&start=3196&type=media",
+    "last-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&start=3196&type=media",
+    "oc-api:active-sorting": [
+        {
+            "id": "#current-sort-1",
+            "type": "oc-api:sort-interest",
+            "label": "Interest score",
+            "oc-api:sort-order": "descending"
+        }
+    ],
+    "oc-api:has-sorting": [
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item--asc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item--asc&type=media",
+            "type": "oc-api:sort-item",
+            "label": "Item (type, provenance, label)",
+            "oc-api:sort-order": "ascending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item--desc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item--desc&type=media",
+            "type": "oc-api:sort-item",
+            "label": "Item (type, provenance, label)",
+            "oc-api:sort-order": "descending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item-class--asc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item-class--asc&type=media",
+            "type": "oc-api:sort-item-class",
+            "label": "General category",
+            "oc-api:sort-order": "ascending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item-class--desc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=item-class--desc&type=media",
+            "type": "oc-api:sort-item-class",
+            "label": "General category",
+            "oc-api:sort-order": "descending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=project--asc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=project--asc&type=media",
+            "type": "oc-api:sort-project",
+            "label": "Project",
+            "oc-api:sort-order": "ascending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=project--desc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=project--desc&type=media",
+            "type": "oc-api:sort-project",
+            "label": "Project",
+            "oc-api:sort-order": "descending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=updated--asc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=updated--asc&type=media",
+            "type": "oc-api:sort-updated",
+            "label": "Updated",
+            "oc-api:sort-order": "ascending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=updated--desc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=updated--desc&type=media",
+            "type": "oc-api:sort-updated",
+            "label": "Updated",
+            "oc-api:sort-order": "descending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=context--asc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=context--asc&type=media",
+            "type": "oc-api:sort-context",
+            "label": "Item Context",
+            "oc-api:sort-order": "ascending"
+        },
+        {
+            "id": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=context--desc&type=media",
+            "json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1&sort=context--desc&type=media",
+            "type": "oc-api:sort-context",
+            "label": "Item Context",
+            "oc-api:sort-order": "descending"
+        }
+    ],
+    "oc-api:active-filters": [
+        {
+            "id": "#filter-1",
+            "oc-api:filter": "Open Context Type",
+            "oc-api:filter-group": "media",
+            "label": "Media",
+            "rdfs:isDefinedBy": "opencontext.org/vocabularies/oc-general/media",
+            "oc-api:filter-slug": "oc-gen-media",
+            "oc-api:remove": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1",
+            "oc-api:remove-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=Petra&response=metadata%2Curi-meta&rows=1"
+        },
+        {
+            "id": "#filter-2",
+            "oc-api:filter": "Category",
+            "oc-api:filter-group": "oc-gen-image",
+            "label": "Image media",
+            "rdfs:isDefinedBy": "opencontext.org/vocabularies/oc-general/image",
+            "oc-api:filter-slug": "oc-gen-image",
+            "oc-api:remove": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&q=Petra&response=metadata%2Curi-meta&rows=1&type=media",
+            "oc-api:remove-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&q=Petra&response=metadata%2Curi-meta&rows=1&type=media"
+        },
+        {
+            "id": "#filter-3",
+            "oc-api:filter": "Current Text Search Filter",
+            "label": "Search Term(s): 'Petra'",
+            "oc-api:remove": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&response=metadata%2Curi-meta&rows=1&type=media",
+            "oc-api:remove-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&response=metadata%2Curi-meta&rows=1&type=media"
+        }
+    ],
+    "oc-api:has-text-search": [
+        {
+            "id": "#textfield-keyword-search",
+            "label": "Current Text Search Filter",
+            "oc-api:search-term": "Petra",
+            "oc-api:template": "https://opencontext.org/query/?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=%7Bsearch_term%7D&response=metadata%2Curi-meta&rows=1&type=media",
+            "oc-api:template-json": "https://opencontext.org/query/.json?add-attribute-uris=1&attributes=dc-terms-license%2Cdc-terms-spatial%2Cdc-terms-creator%2Cdc-terms-subject&cat=oc-gen-image&q=%7Bsearch_term%7D&response=metadata%2Curi-meta&rows=1&type=media"
+        }
+    ],
+    "oc-api:has-results": [
+        {
+            "label": "Coin 97-C-6 obverse",
+            "uri": "http://opencontext.org/media/bfcdf266-d670-4467-b8bc-6b475b2867a3",
+            "href": "https://opencontext.org/media/bfcdf266-d670-4467-b8bc-6b475b2867a3",
+            "citation uri": "https://n2t.net/ark:/28722/k2jm2cg5s",
+            "project label": "Petra Great Temple Excavations",
+            "project href": "https://opencontext.org/projects/a5ddbea2-b3c8-43f9-8151-33343cbdc857",
+            "context label": "Asia/Jordan/Petra Great Temple/Lower Temenos/Trench 42/Locus 17/Seq. 42112/Coin 97-C-6",
+            "context href": "https://opencontext.org/subjects/4d04f031-c457-41b6-2e6c-5d45a5ffb08c",
+            "latitude": 30.3287,
+            "longitude": 35.4421,
+            "early bce/ce": 200.0,
+            "late bce/ce": 350.0,
+            "item category": "Image media",
+            "icon": "https://opencontext.org/static/oc/icons-v2/noun-image-file-1453705.svg",
+            "snippet": "Coin 97-C-6 obverse \nCoin 97-C-6 obverse from Asia/Jordan/<mark>Petra</mark> Great Temple/Lower Temenos/Trench 42/Locus 17/Seq. 42112/Coin 97-C-6 \n <mark>Petra</mark> Great Temple Excavations\n Image media Small bust r.",
+            "thumbnail": "https://storage.googleapis.com/opencontext-media/internet-archive/thumbs/opencontext-10-coin-97-c-6-obverse-10-coin-97-c-6-obverse.jpg",
+            "published": "2009-10-30T00:00:00Z",
+            "updated": "2025-04-04T01:13:30Z",
+            "Creator": [
+                "Martha Sharp Joukowsky"
+            ],
+            "Creator [URI]": [
+                "http://opencontext.org/persons/1efb20bc-be05-486a-c434-988892277ed5"
+            ],
+            "Spatial Coverage": [
+                "al-Wuʿaira"
+            ],
+            "Spatial Coverage [URI]": [
+                "https://pleiades.stoa.org/places/697725"
+            ],
+            "Spatial Coverage [dc-terms-spatial]": [
+                "Jordan",
+                "Petra (ancient site)",
+                "Roman Empire (historical political entity)"
+            ],
+            "Spatial Coverage [dc-terms-spatial] [URI]": [
+                "https://www.geonames.org/248816",
+                "https://www.geonames.org/250745",
+                "https://www.geonames.org/8354456"
+            ],
+            "Subject": [
+                "Archaeology",
+                "Architecture",
+                "Religion"
+            ],
+            "Subject [URI]": [
+                "https://id.loc.gov/authorities/subjects/sh85006507",
+                "https://id.loc.gov/authorities/subjects/sh85006611",
+                "https://id.loc.gov/authorities/subjects/sh85112549"
+            ],
+            "License": [
+                "Attribution 4.0 International (CC BY 4.0)"
+            ],
+            "License [URI]": [
+                "https://creativecommons.org/licenses/by/4.0"
+            ],
+            "Obverse": [
+                "Small bust r."
+            ],
+            "Has note": [
+                "Obverse image of a coin. The image files were  stored in a FileMaker Pro database from 1993-2007. Before publication in Open Context, the images exported from the FileMaker database as PNG files. Image quality varies because some images were taken when there were more technical limitations on digital cameras and storage."
+            ]
+        }
+    ],
+    "Qtime": 13
+}

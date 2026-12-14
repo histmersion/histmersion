@@ -1,0 +1,1 @@
+{"verb":"GET","url":"https://api.artic.edu/api/v1/artworks/search?q=Mycenae&limit=1&fields=id,title,is_public_domain,image_id,place_of_origin,date_start,date_end,artist_title,credit_line","status":200,"headers":[]}
