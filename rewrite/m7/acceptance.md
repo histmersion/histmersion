@@ -2959,3 +2959,143 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `e76f84cce5` — `Store local Calibre covers through the owning media services` | boundary-raster `kernel/boundary/raster/Image.scala` and test `ImageEncodingSuite.scala`; media-model `domain/media/assets/{Asset,Bytes,Name}.scala`, `domain/media/covers/CoverService.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/covers/CoverFiles.scala` and test `CoverFilesSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
 | `8f326d4b05` — `Expose atomic Calibre cover uploads in the production server` | media-config `reference.conf`, `config/media/CoverConfig.scala` and test `CoverConfigSuite.scala`; media-wire `api/media/covers/CoverOperations.scala`; media-surface `domain/media/assets/MediaWording.scala`, `domain/media/covers/{CoverControllers,CoverHandlers}.scala`; server `server/{Composition,ServerAnswers,histmersionServer}.scala`; server tests `server/{CoverReloadingSuite,MediaCoverReplaySuite,MediaOracleServer,MediaRegistriesSuite,RealConverterDbSuite,TestComposition}.scala`; `docs/user-guide/reference/{configuration,rest-api}.md` |
 | `Record the S8 cover-upload checks and remaining scope` | this acceptance record |
+
+## 63. S8 illustration selection and guarded Calibre acquisition (2026-12-15)
+
+The incoming clean head was `8ba37a5080` on `m7-s7`, newer than the head in the continuation brief.
+No WIP commit was present. Five signed source commits add illustration selection, its production service
+assembly and live settings, and a guarded Calibre cover adapter. S7 and S8 remain incomplete. No executable
+ledger status or original answer was changed, and this continuation establishes no restored-live-copy
+write equivalence or latency result.
+
+`FigurePick` preserves master's rejection precedence for missing dimensions, strips, small sides/areas,
+repeated text references and repeated portrait page-scan sizes. Ranking uses weighted area, converter page
+or sequence order, first reference position and the existing code-point name order. Page-scan clustering
+retains master's asymmetric two-percent comparison and minimum of two figures. The six illustration
+thresholds retain master's defaults; their configuration is derived through Kindlings. All six now have
+environment overrides documented in the configuration reference. Eight pure cases cover the decisions,
+boundary sizes, name/reference recognition, clustering, changed rules, empty/rejected sets and Unicode ties.
+
+`IllustrationService` composes `AssetService`, `PictureService` and `DisplayService` over the ambient shared
+transaction. `SourceIllustrations` obtains the complete stored converted Markdown through library's
+`SourceService.scan`. Chimney projects figure candidates. Preview performs no thumbnail work or writes.
+Apply prepares a missing thumbnail before its write bracket, acquires the owning source/asset locks through
+the display service, and reranks the current figures and text before publishing. A changed selection or
+revision rolls back the proposed display link. Thumbnail refusal retains original-byte fallback. A prior
+cover is retained, a replaced illustration's bytes remain stored, and an existing thumbnail is reused.
+Rejected figures leave the previous illustration selected. The typed stale-selection problem now has a
+source-specific retry message and conflict outcome through `ServerAnswers`.
+
+The populated `AssetServiceContract` adds six illustration cases across PostgreSQL and memory, including
+the existing second folding/collation variants: preview, replacement with thumbnail/cover preservation,
+thumbnail refusal, absent/rejected candidates, enclosing-transaction rollback and a changed converted body
+during thumbnail preparation. Both service variants use the same decisions over their owning service twins.
+
+Production `Composition` and `histmersionServer` assemble this service, the library adapter and the converter
+thumbnail adapter. The internal `illustrate` entry reads the current rules. A `media.illustrations` graph
+node rebuilds all six thresholds together; a malformed reload retains the complete prior policy. The
+composition and reload regressions pass. This adds an internal composition entry, not the unfinished
+public covers-run operation or an ingest completion hook.
+
+`CalibreCover` retains the selected `PluginSet` and uses its guarded collection `reach` and `cover` calls.
+It reuses the actual Calibre collection's file boundary and `CoverService.upload`; no additional Calibre
+reader, SQL parser or filesystem traversal was introduced. File validation and thumbnail preparation happen
+before the write bracket. The publisher receives prepared bytes, then the adapter rechecks the source's
+Calibre id in that same shared transaction. A changed id rolls back all picture/display writes while
+retaining the independently changed source. Missing ids, unavailable collections and absent covers return
+no selection for the later fallback orchestration; plugin refusals remain typed problems. Retrying retains
+the picture identity and local rights/credit policy.
+
+Five further shared cases cover that adapter, including the actual Calibre plugin loaded by the host. The
+actual-plugin case grants a temporary library containing a cover and readable metadata file, supplies the
+fixture `calibredb list` answer, and imports the actual granted cover bytes. It checks the stored local cover
+identity/page and one collection command; no host path enters the asset. The other cases cover guarded
+acquisition/retry, missing ids/covers, plugin refusal and a Calibre-id change during preparation. This is a
+tested adapter; its registration in the production covers selection/job flow remains required.
+
+### Unchanged upstream holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing captured errors, not newly rerun reproducers. The
+[libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never worked
+around”; the task also forbids dependency-pin and enforcement changes. No date-parser substitute,
+handwritten config reader, raw-key substitution, dependency override or enforcement edit was introduced.
+No new owner decision or rule change is requested by these commits.
+
+S7 still requires production provider-policy/pacing/retry assembly, import worker scheduling and job-kind
+registration, registration of the existing HTTP/MCP/CLI import declarations and 202 acknowledgement in the
+production catalogue, the positional import/apply/follow action, original import execution/final-row replay,
+and restored-copy writes and latency. Its catalogue snapshots, standalone surface contracts and report
+rendering were already supplied by earlier continuations; they have not been mistaken for those remaining
+production/execution proofs.
+
+S8 still requires Open Library acquisition, batched cover/illustration candidates, covers-run/job surfaces
+and Calibre-first/fallback orchestration, converted-figure discovery/publication and the ingest/re-OCR/
+source-note round trip. Original covers/illustration sequence execution and restored-copy write/latency
+proofs remain required. These independent implementation and proof tasks are unfinished; they are not
+attributed entirely to either upstream hold. The previous upload and licence-fill replay proofs remain
+unchanged and passed again in the server sweep.
+
+### Verification
+
+All sixteen final tasks passed: root `Test/compile`, uncached `testOnly *` for all six media parts and all
+six catalogue parts, plugins-calibre, architecture and server. The sweep executed **1,739 cases in 237 suite
+executions, zero failures and zero ignores**. Evidence: `target/m7-s8-illustration-calibre-gates3.log`.
+
+| check on the final Scala source state | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 119 cases in 34 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| plugins-calibre `testOnly *` | 21 cases in three suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,110 cases in 127 suite executions passed; all four 42-case asset-service variants and the enabled real converter passed |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-illustration-calibre-format-final.log` |
+| package/import declarations | seventeen changed Scala files inspected across `target/m7-s8-illustration-calibre-import-check.log` and `target/m7-s8-illustration-calibre-import-final.log`; none require changes |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+The focused illustration gate first passed all four 37-case asset-service variants plus the reload case
+(`target/m7-s8-illustration-confirmation.log`). The first pure gate passed eight ranking and two config
+cases (`target/m7-s8-pick-seventh.log`), and the assembled composition/reload gate passed separately
+(`target/m7-s8-illustration-assembly.log`). The final sweep above includes all subsequent corrections and
+the added five Calibre cases on each variant.
+
+Earlier compile attempts caught newtype literal construction, explicit-null regex groups, named arguments,
+exhaustive test matching, the fixture's namespace, a fully qualified assertion reference and a suite capture
+in the scripted process callback. These were corrected under the unchanged rules. The process callback
+uses the assertion module directly, and the fixture belongs to the contract companion. No compiler setting,
+suppression, timeout or dependency was changed. The loader still reports the untagged clone's
+`fatal: No names found, cannot describe anything.` diagnostic before its successful tasks.
+
+The foreground sbt server used GraalVM Community Java 25.0.5.1, explicit headless AWT and the enabled real
+converter fixture from a temporary directory, with offline model access. Every database scope used a name
+ending `_test` on loopback port 55473. No live provider request, paid provider, schema change, oracle
+re-recording, push, merge, reset, stash, other-branch change or Metals session was used. Source commits use
+`git commit -S` and contain `gpgsig` headers.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `e6e2ee89f0` — `Rank source illustrations with the configured figure rules` | media-model `domain/media/figures/FigurePick.scala` and test `FigurePickSuite.scala`; media-config `reference.conf`, `config/media/IllustrationConfig.scala` and test `IllustrationConfigSuite.scala`; `docs/user-guide/reference/configuration.md` |
+| `9a6483f423` — `Select source illustrations through the owning media services` | media-model `domain/media/figures/IllustrationService.scala`; server `server/SourceIllustrations.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
+| `1629277ed0` — `Assemble source illustration selection and reload its rules` | server `server/{Composition,histmersionServer}.scala`; server tests `server/{IllustrationCompositionSuite,IllustrationReloadingSuite,MediaOracleServer,TestComposition}.scala` |
+| `0c11d48f47` — `Acquire local covers through the guarded Calibre collection` | server `server/CalibreCover.scala`; server test `server/AssetServiceContract.scala` |
+| `c5ed793886` — `Explain stale illustration selections at the server boundary` | server `server/ServerAnswers.scala`; server test `server/IllustrationCompositionSuite.scala` |
+| `Record the S8 illustration and Calibre bridge evidence` | this acceptance record |
