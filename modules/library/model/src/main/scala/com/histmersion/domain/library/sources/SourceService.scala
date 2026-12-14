@@ -837,7 +837,8 @@ object SourceService:
             Deletion.Part.Aliases -> library.renamed.count((_, now) => now == key),
             Deletion.Part.Identifiers -> (current.doi
               .flatMap(_.present)
-              .size + current.sha256.size + library.isbns.getOrElse(current.uid, Vector.empty).distinct.size)
+              .size + current.sha256.size + library.isbns.getOrElse(current.uid, Vector.empty).distinct.size +
+              library.oclcs.getOrElse(current.uid, Vector.empty).distinct.size)
           ).map((part, rows) => Deletion.Count(part, Deletion.Rows.of(rows)))
           val aliases = library.renamed.collect { case (former, now) if now == key => former }.toVector.sorted
           val shared = library.sources.valuesIterator.exists(source =>
@@ -876,6 +877,8 @@ object SourceService:
             .modify(_.sources)
             .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
             .modify(_.isbns)
+            .using(_ - planned.source.uid)
+            .modify(_.oclcs)
             .using(_ - planned.source.uid)
             .modify(_.findings)
             .using(_.filterNot(_.citekey == key))

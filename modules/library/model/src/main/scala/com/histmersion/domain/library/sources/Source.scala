@@ -12,7 +12,8 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.media.MediaState
-import domain.media.assets.{Asset, AssetService}
+import domain.media.assets.{Asset, AssetService, Name as AssetName}
+import domain.media.covers.{CoverCandidates, CoverChoice}
 import domain.media.figures.FigureService
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
@@ -334,6 +335,9 @@ object Source:
         }
       else None
 
+  type Oclc = Oclc.T
+  object Oclc extends Newtype[String, Pure]
+
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]:
     type Resolver = Resolver.T
@@ -527,7 +531,25 @@ object Source:
         Right(current.fold(target)(key => target.modify(_.key).setTo(AssetLink.Key.lift.carried(key))))
       case AssetLink.Kind.Place | AssetLink.Kind.Event | AssetLink.Kind.Article => lower.target(state, target)
 
-  final class Media extends AssetService.Memory[LibraryState], FigureService.Memory[LibraryState]:
+  final class Media
+      extends AssetService.Memory[LibraryState],
+        FigureService.Memory[LibraryState],
+        CoverCandidates.Memory[LibraryState]:
+    def keys(state: LibraryState): Vector[CoverCandidates.Keys] =
+      state.sources.values.toVector.map(source =>
+        (
+          Asset.Source.lift.carried(source.citekey),
+          AssetName
+            .ordered(state.isbns.getOrElse(source.uid, Vector.empty).map(AssetName.lift.carried(_)))
+            .headOption
+            .map(CoverChoice.Isbn.lift.carried(_)),
+          AssetName
+            .ordered(state.oclcs.getOrElse(source.uid, Vector.empty).map(AssetName.lift.carried(_)))
+            .headOption
+            .map(CoverChoice.Oclc.lift.carried(_))
+        ).transformInto[CoverCandidates.Keys]
+      )
+
     def licences(state: LibraryState): Vector[FigureService.SourceLicence] =
       state.sources.values.toVector
         .sortBy(_.citekey)
