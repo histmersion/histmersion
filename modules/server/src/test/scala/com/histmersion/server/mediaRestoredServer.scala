@@ -8,6 +8,7 @@ import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.media.assets.{Asset, MediaItem, Name, ReadService}
 import util.database.{Database, Instance, Sql}
+import util.identity.Ids
 
 import scribe.Logger
 import sttp.shared.Identity
@@ -15,6 +16,7 @@ import sttp.tapir.{endpoint, stringBody, stringToPath}
 import sttp.tapir.server.interceptor.metrics.MetricsRequestInterceptor
 import sttp.tapir.server.metrics.{EndpointMetric, Metric}
 
+import java.security.SecureRandom
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
@@ -108,6 +110,7 @@ import java.util.concurrent.atomic.AtomicLong
       MediaOracleServer.served(
         database,
         clock = clock,
+        ids = Some(Ids(clock, SecureRandom())),
         extra = Vector(done, metrics),
         observe = Some(observe),
         interceptors = Vector(MetricsRequestInterceptor[Identity](List(phases), Vector.empty))

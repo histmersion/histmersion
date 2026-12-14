@@ -18,7 +18,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S0** oracle fixture and harness | unchanged five answers and a passing pinned-master run recorded locally (§15); capture and replay unfinished | capture provenance, request/binary/HTTP records, generated SQL checkpoints/identities and complete executable dependency ledger |
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
-| **S3** semantic links and identity | not started | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
+| **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
 | **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
@@ -1197,3 +1197,187 @@ also run uncached. Total: 1,647 cases in 223 suite executions, zero failures or 
 (`target/m7-s2-finished-format.log`, `target/m7-s2-finished-imports.log`). The 24 restored-tool tests passed.
 No rule, compiler flag, canary, dependency pin or applied migration changed. S2 is complete locally; no push,
 CI result or completion of the other M7 slices is implied.
+
+## 41. Semantic links, owner referrers and picture identity
+
+S3 adds a transactional semantic-link service and explicit stored-row assembly for the adopted
+`asset_links` table. The shared contract runs on PostgreSQL and the in-memory twin. It covers all five
+target kinds, stable numeric ordering, blank filters, source and target aliases, identical concurrent
+creates, repeated deletion, retained creator and UUID, conversion filename reconciliation, source/finding
+rename and deletion, later-referrer refusal rollback, and create versus source-rename races. Stored-row
+laws exercise every relation/target vocabulary combination and refuse unreadable vocabulary or creator
+data as a whole read. No migration, enforcement rule, compiler flag or dependency pin changes.
+
+Picture identities contribute UUID and optional caption to the actual personal registry through a
+metadata-only batch. Figure rename preserves identity; figure removal and source deletion expose the
+stored removal fate. HTTP and MCP tests exercise the real registry, rights, alias filters, creator
+surface and a picture bookmark. The operation registry carries an authenticated caller surface and
+declared tool argument names, so MCP attribution and camel-case filters survive its HTTP forwarding.
+[ADR 0070](../../docs/adr/0070-operation-caller-surfaces-and-tool-arguments.md) and
+[ADR 0071](../../docs/adr/0071-semantic-link-storage-and-picture-identities.md) explain the design.
+
+The S3 composition review found that S2's figure and picture command declarations were missing from the
+server's generated CLI listing and entitlement inventory. Both now register once, with a regression
+checking the descriptors. The three semantic-link commands use that same composition. The original
+MCP names for reading and deleting remain; explicit creation and its generated CLI syntax are proposed
+in migration §6. Invalid relation input now returns typed 400 before SQL, whereas the pinned original
+returns an unhandled 500. That difference is asserted explicitly; neither it nor the command split is
+claimed accepted or an exact answer match.
+
+`MediaLinkOracleSuite` replays original HTTP captures 13–22 and MCP captures 141–145 against their
+stored checkpoints. It checks ordered link rows, preserved owner state, exact refused-write state,
+creator surface, deletion identity and existing tombstones. Only new generated numeric ids, UUID,
+origin and update time are mapped; stored creation time, creator and annotations remain checked.
+`MediaOracleReadSuite` now checks 38 original reads, including semantic links and picture bookmarks.
+`LibraryReferrersReplay` also compares media column reports, owned rows, counts and identity fates.
+Its initial failure exposed reversed referrer registration order; registering media before research
+restored the original column order. All original answer files remain unchanged.
+
+The first full gate failed `ConceptSuite` with `[E-CONCEPT] Controllers is defined twice among the
+surface parts` and the corresponding `Handlers` conflict. `AssetLinkControllers` now owns nested
+handlers; no architecture exception or rule edit was introduced. The corrected full gate and the
+real-copy measurements are recorded below after their commands finish.
+
+## 42. Restored semantic-link writes
+
+The guarded `media-restored-links.py` replay ran original HTTP captures 13–22 through pinned master and
+next on their independent restored copies, using the three retained S2 figure probes. All ten requests
+completed. Valid answers and ordered stored rows matched; every refusal preserved all four media tables,
+the source, map records and tombstones. Existing media rows and owner history remained unchanged. Both
+copies now contain five semantic links and the new deletion tombstone with the deleted link's UUID and
+origin. The normalized link aggregate is
+`1965b8635399b4d3fd8b591da99e36140336c022fe6329fc1304c4d4762e27db`.
+
+The report (`target/m7-s3-restored-links.json`) has `stored_contract: true` and `within_100ms: true`;
+the largest next request was 93.606375 ms. It deliberately has `same: false` and exits 1 because capture
+19 returns master's 500 and next's typed 400. The comparison does not convert an unaccepted proposal
+into a passing exact replay. New generated link numeric ids, UUID, origin and update time are mapped;
+creator, creation time, annotations and all existing records remain checked. Original deleted numeric
+ids are mapped independently on each copy because rejecting before SQL does not consume a sequence value.
+
+Both owned server launchers exited 0 after their explicit shutdown endpoint. No live database, backup,
+original answer file or protected enforcement path was changed. The restored-tool tests passed all 27
+cases, including a guard that refuses to accept a report containing a proposed status difference.
+
+## 43. Atomic in-memory owner publication
+
+Review found a source-rename window in the initial in-memory referrer: it moved media before the source's
+atomic update. A deterministic later callback creates a real link during that window, without sleeps or
+thread timing. Before the fix it failed with `NonEmptyVector(MissingFigure(zqfig2001_tell,a.png))`
+(`target/m7-s3-interleaved-before4.log`). The test fixture first exposed a captured grant in its stored
+callback (`capability grant³ cannot flow into capture set {}`); the fixture now constructs its local test
+grant at use instead of storing a capability. No capture flag or rule changed.
+
+The media state now owns pure rename/delete transformations. In-memory source referrers contribute those
+transformations to the source's final atomic state update, after every referrer admits the write. A refused
+rename publishes neither source nor media changes and cannot restore a stale media snapshot over a link
+created independently during the callback. The regression checks successful and refused renames; the same
+publication mechanism carries source deletion and removal identities. Native storage and the restored
+write replay in §42 are unchanged by this in-memory correction.
+
+The first callback traversal failed `[E-FOLD] foldLeft rebuilds a
+com.histmersion.domain.library.LibraryState per element: write a @tailrec loop`; it now uses explicit
+tail recursion. Initial separate default callback parameters failed `[E198] unused explicit parameter`
+under `-Werror`. The callback protocol now carries one closed `Source.Referrer.Update` record containing
+the current state and rename/deletion event; media handles both cases, and independent referrers retain
+the current state. No warning suppression, dummy argument use or compiler-setting change was added.
+
+The focused validation passed 31 cases across five suites, with no failures or ignores
+(`target/m7-s3-atomic-owner-validation3.log`). The subsequent full gate passed root `Test/compile` and
+all required uncached parts plus the changed boundary-json, wire-kernel twins, operations and SQL-owner
+parts: 1,869 cases in 276 suite executions, zero failures or ignores (`target/m7-s3-finished-gate.log`).
+Its 91 server suites include the new atomic-publication regression. The earlier MCP contract inventory
+failure named exactly the three newly offered link commands; those additions are now listed explicitly.
+The frozen contract resource and all original media/library answer files remain unchanged.
+
+## 44. Source-filter compatibility and native picture bookmark writes
+
+The first cross-read on the next-written copy checked 112 cases with twenty warm samples per side
+(`target/m7-s3-cross-read-next.json`). Every next request met 100 ms, but the command exited 1:
+`blank-semantic-links` differed at `$.links:length` and `$.total`. Master's controller rejects a supplied
+blank source spelling before its service trims other blank filters; next had treated it as no source
+filter and returned all links. The wire source spelling parser now preserves an empty page for blank or
+padded source filters. Filename and target blanks retain their absent-filter behavior, and the internal
+service keeps its original trimming contract. An HTTP/MCP regression checks the distinction, and the
+restored read inventory also includes a padded actual source key. This compatibility fix adds no proposed
+behavioral difference. The parser returns `Option[Source]`; its initial public Boolean form failed
+`[E-PRIMITIVE] a public definition of a wire part takes or returns Boolean for a concept: use a newtype`.
+No primitive-type exception was introduced.
+
+The native bookmark replay uses original POST capture 33 and its following generated checkpoint. It
+creates through the real personal registry and PostgreSQL bookmark repository, checks the picture title
+and target UUID, and compares all stored bookmark columns except the new bookmark id and origin. It also
+checks that all media rows, source state, map history and existing tombstones remain unchanged. The original
+GET remains in the 38-read suite; this is additional write evidence rather than a restored read standing
+in for a write.
+
+The additional replay found two implementation gaps. POST initially returned the UUID
+`01a2711e-e3c0-78dc-903c-13478901927c` as `title` instead of `The cove`. After resolving the view, its stored
+creator still differed: next wrote `{"kind":"manual","surface":null,...}`, while the original wrote
+`{"kind":"unattributed","surface":"rest"}`. Creation now returns a resolved `Listed[Bookmark]` view and
+uses the authenticated caller surface. Native descriptions are prepared before the write transaction;
+the in-memory twin resolves before publishing its compare-and-set update. A shared personal contract checks
+that a refused description preserves both a new bookmark's absence and an existing bookmark's label/time.
+[ADR 0072](../../docs/adr/0072-resolve-created-bookmark-views-before-writing.md) records the design.
+
+The initial test used the generic harness clock (`2026-12-05T10:15:30Z`) instead of the original
+`2026-01-02T03:04:05Z`; the replay now supplies the original clock explicitly. The creator handler's initial
+delegation wildcard failed `[E-WILDCARD] case _ on PersonalOperations hides a case added later: name every
+case`; all delegated cases are now named. The original answers and stored checkpoint are unchanged, and
+creator, title or timestamp fields were not dropped from comparison to conceal these failures.
+
+The next stored-row check also exposed extra null creator members. Bookmark insertion had used
+`StoredCreator.written` directly; it now uses the existing `StoredCreator.column` writer, which emits the
+original sparse JSON shape. The comparison still checks the complete creator document. Metadata descriptions
+are prepared before borrowing the write connection, and the natural key is rechecked in the write transaction.
+
+## 45. Final S3 gates and measured cross-reads
+
+The focused personal/surface/oracle validation passed 89 cases in 14 suite executions
+(`target/m7-s3-bookmark-views-validation4.log`). The expanded required gate then passed root `Test/compile`
+and uncached `testOnly *` for all requested parts, plus boundary-json, both wire-kernel twins, operations,
+SQL ownership and the changed personal parts: 1,967 cases in 292 suite executions, zero failures or ignores
+(`target/m7-s3-finished-gate2.log`). The fully staged tree also passed root `Test/compile`, including the
+tracked non-Scala comment check (`target/m7-s3-staged-test-compile.log`). The final format gate and its
+negative canary passed (`target/m7-s3-finished-format.log`); the import audit found no changes needed in
+69 Scala files. All 27 restored-tool tests passed. No protected enforcement file or original answer changed.
+
+The first final cross-read on next-written data matched all 113 cases exactly, including blank and padded
+source filters, but missed the timing gate on its first list: 158.56725 ms, with a largest warm list request
+of 17.759 ms (`target/m7-s3-cross-read-next-final.json`, exit 1). The cold list recorded three SQL calls
+taking 47.430667 ms, service time 105.77725 ms and handled time 139.598125 ms. Host load at the start was
+15.24462890625 on 14 logical CPUs. Every other cold and warm next request stayed within 100 ms. This report
+remains a failed timing measurement; exact answers do not turn it into a passing budget result.
+
+Additional measurements use distinct fresh next JVMs, with no application read or metadata query before
+the production readiness announcement. They retain twenty warm samples per case and side. The ordinary
+media-list implementation is unchanged from the S2 paging fix; no endpoint warm-up or comparison exception
+was added. Results on both written copies are recorded below after the repeated processes complete.
+
+| written copy / fresh next run | cases | exact answers | within 100 ms | largest first request ms | largest warm request ms | starting host load |
+|---|---:|---|---|---:|---:|---:|
+| next / initial final measurement | 113 | all equal | no | 158.567250 | 17.759 | 15.245 |
+| next / repeated process 1 | 113 | all equal | no | 141.360916 | 20.941 | 15.363 |
+| next / repeated process 2 | 113 | all equal | yes | 66.684167 | 15.823 | 10.759 |
+| next / repeated process 3 | 113 | all equal | yes | 57.935500 | 15.965 | 6.767 |
+| master / final process | 131 | all equal | yes | 68.103500 | 17.549 | 13.840 |
+
+The repeated reports are `target/m7-s3-cross-read-next-repeat1.json` through `repeat3.json`; master-written
+data is in `target/m7-s3-cross-read-master-final.json`. Repeated process 1 failed the first list only;
+its SQL time was 36.341667 ms and service time 97.147791 ms. All passing commands exited 0; failed timing
+commands exited 1. This establishes exact cross-reading of both written copies and passing measured budgets
+in three fresh processes; it does not establish a universal cold budget under host contention. No endpoint
+pre-warming, source change between samples, operating-system cache eviction or background-import claim is
+made. The distinct next PIDs and clean exits are recorded by the server launchers. All owned servers exited 0.
+
+Each inventory includes the three S2 probe figures, five newly stored semantic links, filtered link reads
+for all five target kinds, missing/blank/padded source cases and picture bookmark reads. The real archive
+had zero semantic links; five probes are the measured semantic-link density, alongside 26,220 assets and
+the retained live source/catalogue density. The original archive hash, restore/copy method, schema and
+byte totals remain those in §§33–34. No second archive replay or live-database change is implied.
+
+S2 is complete locally and S3's implementation, shared contracts, native storage, actual surfaces and
+original media/library comparisons are validated locally. The unknown-relation status and split MCP/CLI
+creation syntax remain explicit proposed migration differences, not accepted `intended` oracle entries.
+The S2 missing-source tool-list proposal also remains visible in migration §6. The Kindlings collections-map
+gap remains upstream; no workaround, rule change or new deferral was introduced. No push or CI claim is made.

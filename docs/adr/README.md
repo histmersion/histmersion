@@ -87,3 +87,6 @@ audited and moved here.
 | [0067](0067-initialize-postgis-in-database-sessions.md) | Initialize PostGIS in database sessions |
 | [0068](0068-page-media-keys-before-metadata.md) | Page media identifiers before fetching metadata |
 | [0069](0069-retain-duplicate-figure-write-effects.md) | Retain duplicate figure write effects and source revisions |
+| [0070](0070-operation-caller-surfaces-and-tool-arguments.md) | Carry operation caller surfaces and declared tool argument names |
+| [0071](0071-semantic-link-storage-and-picture-identities.md) | Store semantic links and contribute picture identities |
+| [0072](0072-resolve-created-bookmark-views-before-writing.md) | Resolve created bookmark views before writing |

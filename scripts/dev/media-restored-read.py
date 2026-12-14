@@ -21,7 +21,7 @@ def canonical(value):
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key in ("createdAt", "retrievedAt") and isinstance(item, str):
+            if key in ("createdAt", "retrievedAt", "updatedAt") and isinstance(item, str):
                 result[key] = datetime.datetime.fromisoformat(item.replace("Z", "+00:00")).astimezone(datetime.timezone.utc).isoformat(timespec="microseconds")
             else:
                 result[key] = canonical(item)
@@ -126,7 +126,8 @@ def compare(binary, database, master_port, next_port, samples, next_already_used
         (SELECT uid FROM assets WHERE provider IS NOT NULL AND thumb IS NULL ORDER BY uid LIMIT 1)) t),
       'providers',(SELECT json_agg(provider ORDER BY provider COLLATE "C") FROM (SELECT DISTINCT provider FROM assets WHERE provider IS NOT NULL) t),
       'licences',(SELECT json_agg(license ORDER BY license COLLATE "C") FROM (SELECT license FROM assets WHERE license IS NOT NULL GROUP BY license ORDER BY license COLLATE "C" LIMIT 4) t),
-      'targets',(SELECT json_agg(t) FROM (SELECT target_type,target_id FROM media_links WHERE target_type IN ('place','event') GROUP BY target_type,target_id ORDER BY target_type COLLATE "C",target_id COLLATE "C" LIMIT 4) t))"""
+      'targets',(SELECT json_agg(t) FROM (SELECT target_type,target_id FROM media_links WHERE target_type IN ('place','event') GROUP BY target_type,target_id ORDER BY target_type COLLATE "C",target_id COLLATE "C" LIMIT 4) t),
+      'links',(SELECT json_agg(t ORDER BY target_type COLLATE "C") FROM (SELECT DISTINCT ON (target_type COLLATE "C") citekey,asset_name,target_type,target_id FROM asset_links ORDER BY target_type COLLATE "C",id) t))"""
     environment = dict(os.environ)
     environment["PGOPTIONS"] = environment.get("PGOPTIONS", "") + " -c default_transaction_read_only=on"
     inputs = json.loads(subprocess.check_output([str(Path(binary) / "psql"), "--host", "127.0.0.1", "--port", "55473", "--username", "histmersion", "--dbname", database, "-X", "-At", "-v", "ON_ERROR_STOP=1", "-c", query], text=True, env=environment))
@@ -138,6 +139,17 @@ def compare(binary, database, master_port, next_port, samples, next_already_used
     add("list", "/api/media")
     add("facets", "/api/media/facets")
     add("geo", "/api/media-geo")
+    add("semantic-links", "/api/asset-links")
+    add("missing-semantic-links", "/api/asset-links", citekey="m7missing2026_source")
+    add("blank-semantic-links", "/api/asset-links", citekey=" ", asset=" ", target_type=" ", target_id=" ")
+    add("picture-bookmarks", "/api/bookmarks", kind="picture")
+    if inputs["links"]:
+        first = inputs["links"][0]
+        add("semantic-source", "/api/asset-links", citekey=first["citekey"])
+        add("padded-semantic-source", "/api/asset-links", citekey=" " + first["citekey"] + " ")
+        add("semantic-name", "/api/asset-links", citekey=first["citekey"], asset=first["asset_name"])
+    for index, link in enumerate(inputs["links"] or []):
+        add(f"semantic-target-{index}", "/api/asset-links", target_type=link["target_type"], target_id=link["target_id"])
     for index, provider in enumerate(["source", *(inputs["providers"] or [])]):
         add(f"provider-{index}", "/api/media", provider=provider)
         add(f"geo-provider-{index}", "/api/media-geo", provider=provider)

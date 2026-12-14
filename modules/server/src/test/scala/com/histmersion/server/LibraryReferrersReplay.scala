@@ -1,8 +1,10 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
+
 import scala.util.Try
 import scala.util.matching.Regex
 
@@ -16,7 +18,7 @@ object LibraryReferrersReplay:
   enum Expected:
     case Same
     case Without(fields: Set[String], reason: String)
-    case Researched(reason: String)
+    case OwnedReferrers(reason: String)
     case LibraryParts(reason: String)
     case SameStatus(reason: String)
     case Unread(reason: String)
@@ -45,27 +47,29 @@ object LibraryReferrersReplay:
     }
 
   private def referred: Expected =
-    Expected.Researched(
-      "the other areas' columns follow a rename through their Source.Referrer: media (M7), catalogue (M6), " +
-        "automation (M9); research's articles, links and article_links.target are compared"
+    Expected.OwnedReferrers(
+      "catalogue and automation columns follow through their owners; research and media referrer columns are compared"
     )
 
   private def research: String = "article_links.target"
 
-  def researched(answer: String): String =
+  private def ownedColumns: Set[String] =
+    Set(research, "asset_links.target_id (finding)", "asset_links.target_id (source)")
+
+  def ownedReferences(answer: String): String =
     val (status, body) = answer.splitAt(4)
     def kept(json: Json): Json = json match
       case Json.Obj(fields) =>
         Json.Obj(JsonObject(fields.fields.map {
-          case ("columns", Json.Arr(columns)) => "columns" -> Json.Arr(columns.filter(ofResearch))
+          case ("columns", Json.Arr(columns)) => "columns" -> Json.Arr(columns.filter(ownedColumn))
           case (key, value)                   => key -> kept(value)
         }))
       case other => other
     Try(readFromString(body)(using JsonCodec.jsonValueCodec)).toOption
       .fold(answer)(parsed => status + OracleAnswer.laidOut(kept(parsed)))
 
-  private def ofResearch(column: Json): Boolean =
-    column.asObject.flatMap(_("table")).flatMap(_.asString).contains(research)
+  private def ownedColumn(column: Json): Boolean =
+    column.asObject.flatMap(_("table")).flatMap(_.asString).exists(ownedColumns.contains)
 
   private def refusal: Expected =
     Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
@@ -144,7 +148,9 @@ object LibraryReferrersReplay:
       "tombstones",
       "articles",
       "article_links",
-      "article_versions"
+      "article_versions",
+      "assets",
+      "asset_links"
     )
 
   def sections(rows: String): Map[String, String] =
@@ -157,7 +163,12 @@ object LibraryReferrersReplay:
 
   private def creator: Regex = "\"creator\" : \\{[^}]*\\}, ".r
 
-  private def libraryKinds: Set[String] = Set("{ \"kind\" : \"source\" }", "{ \"kind\" : \"finding\" }")
+  private def libraryKinds: Set[String] = Set(
+    "{ \"kind\" : \"source\" }",
+    "{ \"kind\" : \"finding\" }",
+    "{ \"kind\" : \"asset\" }",
+    "{ \"kind\" : \"asset-link\" }"
+  )
 
   def comparable(table: String, section: String): String =
     val rows = section.linesIterator.drop(1).toVector
@@ -174,9 +185,6 @@ object LibraryReferrersReplay:
   private def otherParts: Set[String] =
     Set(
       "finding-places",
-      "assets",
-      "asset-links",
-      "asset-links-to",
       "attestations",
       "attestations-of",
       "event-datings",
@@ -207,5 +215,5 @@ object LibraryReferrersReplay:
 
   def unreferred(text: String): String =
     text.linesIterator
-      .filterNot(line => line.startsWith("  - ") && !line.startsWith(s"  - $research:"))
+      .filterNot(line => line.startsWith("  - ") && !ownedColumns.exists(column => line.startsWith(s"  - $column:")))
       .mkString("\n")

@@ -1,15 +1,18 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.library.oracle.LibraryOracle
+import util.database.{Database, Instance, TestDatabase}
+import util.database.Sql.rows
 
 import com.augustnagro.magnum.{sql, Frag}
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.database.Sql.rows
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
+
+import scala.concurrent.duration.Duration
 
 final class LibraryReferrersReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -31,7 +34,10 @@ final class LibraryReferrersReplaySuite extends FunSuite:
       sql"SELECT to_jsonb(x)::text FROM (SELECT slug, body, summary, coverage_reasons FROM articles) x"
     case "article_links"    => sql"SELECT to_jsonb(x)::text FROM (SELECT * FROM article_links) x"
     case "article_versions" => sql"SELECT to_jsonb(x)::text FROM (SELECT slug, body FROM article_versions) x"
-    case _                  => sql"SELECT to_jsonb(x)::text FROM (SELECT kind FROM tombstones) x"
+    case "assets"           => sql"SELECT to_jsonb(x)::text FROM (SELECT citekey, name FROM assets) x"
+    case "asset_links"      =>
+      sql"SELECT to_jsonb(x)::text FROM (SELECT citekey, asset_name, relation, target_type, target_id FROM asset_links) x"
+    case _ => sql"SELECT to_jsonb(x)::text FROM (SELECT kind FROM tombstones) x"
 
   private def dumped(database: Database): Map[String, String] =
     LibraryReferrersReplay.tables.map { table =>
@@ -87,10 +93,10 @@ final class LibraryReferrersReplaySuite extends FunSuite:
         val master = LibraryWrittenReplay.trimmed(block.answer, fields)
         val next = LibraryWrittenReplay.trimmed(ours, fields)
         Option.when(next != master)(s"${block.name}\n--- master, trimmed\n$master\n--- next, trimmed\n$next")
-      case LibraryReferrersReplay.Expected.Researched(_) =>
-        val master = LibraryReferrersReplay.researched(block.answer)
-        val next = LibraryReferrersReplay.researched(ours)
-        Option.when(next != master)(s"${block.name}\n--- master, research's\n$master\n--- next\n$next")
+      case LibraryReferrersReplay.Expected.OwnedReferrers(_) =>
+        val master = LibraryReferrersReplay.ownedReferences(block.answer)
+        val next = LibraryReferrersReplay.ownedReferences(ours)
+        Option.when(next != master)(s"${block.name}\n--- master, research and media\n$master\n--- next\n$next")
       case LibraryReferrersReplay.Expected.LibraryParts(_) =>
         val master = LibraryReferrersReplay.ofLibrary(block.answer)
         val next = LibraryReferrersReplay.ofLibrary(ours)

@@ -47,7 +47,7 @@ final class MediaOracleReadSuite extends FunSuite:
   private def timestamps(value: Json): Json = value match
     case Json.Obj(fields) =>
       Json.Obj(JsonObject(fields.fields.map {
-        case (key, Json.Str(time)) if key == "createdAt" || key == "retrievedAt" =>
+        case (key, Json.Str(time)) if key == "createdAt" || key == "retrievedAt" || key == "updatedAt" =>
           key -> Json.fromString(Instant.parse(time).toString)
         case (key, value) => key -> timestamps(value)
       }))
