@@ -1,9 +1,13 @@
-package com.histmersion.enforcement.canaries
+package com.histmersion
+package enforcement.canaries
 
-import com.histmersion.enforcement.rules.Probe
+import enforcement.rules.Probe
+
+import munit.FunSuite
+
 import java.io.File
 import java.nio.file.Path
-import munit.FunSuite
+
 import scala.io.Source
 
 final class PluginSafetySuite extends FunSuite:
@@ -29,6 +33,9 @@ final class PluginSafetySuite extends FunSuite:
   private val separation = "-language:experimental.separationChecking"
 
   private val refusals = Map(
+    "UnlistedParser" -> "from safe code",
+    "UnlistedChimney" -> "from safe code",
+    "UnrelatedLibrary" -> "from safe code",
     "UnsafeGlobal" -> "from safe code",
     "ImportedFeature" -> "from safe code",
     "Cast" -> "asInstanceOf",
@@ -37,6 +44,15 @@ final class PluginSafetySuite extends FunSuite:
     "GrantEscape" -> "outlives its scope",
     "Null" -> "Null"
   )
+
+  for name <- List("TrustedParser", "TrustedTransformer") do
+    test(s"plugin-safety/$name: the reviewed library entry compiles under the generated policy"):
+      val source = root.resolve(name).resolve(s"$name.scala")
+      val options = flags("plugins-fetchers")
+      val plain =
+        options.filterNot(flag => flag.startsWith("-P:histmersion:") || flag == "-Xplugin-require:histmersion")
+      assert(Probe(plain, classpath).errors(List(source)).exists(_.contains("from safe code")))
+      assertEquals(Probe.withPlugin(input("plugin"), classpath, options).errors(List(source)), Nil)
 
   test("the generated policy separates main and test for plugins and used upstreams"):
     for (part, options) <- flags if part.startsWith("plugins-") || part.startsWith("upstreams-") do

@@ -44,6 +44,16 @@ tests, upstream parts and every other part remain forbidden to use the annotatio
 annotations and unsafe capture/null escapes remain forbidden in the API too. API entries must be reviewed for
 the authority they obtain and retain; storage, plugin and upstream implementations gain no exemption.
 
+The owner decision of 2026-12-14 also trusts four external API objects for first-party plugin and upstream main
+compilations: `hearth.kindlings.parser.Grammar`, `hearth.kindlings.parser.ParserEngine`,
+`io.scalaland.chimney.dsl.dsl$package` (the top-level transformer DSL), and
+`io.scalaland.chimney.dsl.TransformerConfiguration`. No enclosing package, other Kindlings/Hearth API, or other
+Chimney entry is trusted. The compiler plugin adds the compiler's safety annotation to these external module
+classes before `PostTyper` checks safe references. This uses the pinned compiler's symbol annotation API; it
+does not edit or republish the libraries. Source-written assumptions remain restricted to plugin-api main.
+Real dependency canaries admit the grammar and transformer calls, refuse unlisted entries in both libraries,
+and refuse an unrelated library. Each admitted fixture also fails without the compiler plugin's trust phase.
+
 Canaries must reject unsafe global access, written casts, reflection, suppressions and grant escapes under the
 actual generated plugin policy, including refusal of `assumeSafe` in plugins and API tests. E-CAST remains the
 written-cast rule; this migration does not replace it or PluginScan with a bytecode cast ban. Runtime grant checks
