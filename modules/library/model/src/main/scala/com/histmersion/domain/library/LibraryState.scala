@@ -18,7 +18,8 @@ final case class LibraryState(
     findings: Vector[Finding],
     isbns: Map[Id[Record], Vector[Source.Isbn]] = Map.empty,
     media: MediaState = MediaState.empty,
-    aliasTimes: Map[Citekey, Source.Time] = Map.empty
+    aliasTimes: Map[Citekey, Source.Time] = Map.empty,
+    oclcs: Map[Id[Record], Vector[Source.Oclc]] = Map.empty
 )
 
 object LibraryState:

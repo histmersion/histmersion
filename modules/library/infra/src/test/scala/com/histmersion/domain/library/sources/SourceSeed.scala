@@ -30,6 +30,13 @@ object SourceSeed:
             sql"INSERT INTO source_identifiers (source_uid, scheme, value) VALUES ($uid, 'isbn', $value)".update.written
           )
         )
+        .sum +
+      library.oclcs.toVector
+        .flatMap((uid: Id[Record], values: Vector[Source.Oclc]) =>
+          values.distinct.map(value =>
+            sql"INSERT INTO source_identifiers (source_uid, scheme, value) VALUES ($uid, 'oclc', $value)".update.written
+          )
+        )
         .sum
 
   private def edged(edge: Edge)(using WriteTx): Int =
