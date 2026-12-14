@@ -21,7 +21,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
-| **S6** ten first-party plugins | library/scan prerequisites, host licence reader, reviewed external trust and URL decoder committed; Kindlings `.pure` actions crash under capture checking (§52) | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
+| **S6** ten first-party plugins | all ten implementations and offline proofs written (§53); free-text dating waits for Kindlings; architecture rejects the two approved `WikidataPlugin` names | resolve the exact entrypoint naming conflict without bypassing E-CONCEPT/E-PLUGINSCAN; grammar-dependent oracle lines remain open |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
@@ -1938,3 +1938,128 @@ bypass was used, and only the task's named branches were changed. The new commit
 | `f56e72ee8` / cherry-pick `b9e3662cf0` — `Trust reviewed library entries in safe plugin compilations` | `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/{HistmersionRules,SafeLibraryPhase}.scala`; `modules/enforcement-canaries/src/test/scala/com/histmersion/enforcement/canaries/PluginSafetySuite.scala`; `modules/enforcement-canaries/canaries/plugin-safety/{TrustedParser/TrustedParser,TrustedTransformer/TrustedTransformer,UnlistedParser/UnlistedParser,UnlistedChimney/UnlistedChimney,UnrelatedLibrary/UnrelatedLibrary}.scala`; `rewrite/enforcement.md`; `rewrite/design/plugins.md` |
 | `8b0ac297e` — `Expose pure URL decoding to safe media plugins` | `modules/plugin-api/src/main/scala/com/histmersion/plugin/api/{Text,Plugin}.scala`; `modules/plugin-api/src/test/scala/com/histmersion/plugin/api/TextSuite.scala`; `modules/plugin-api/spi/{README.md,19/plugin-api-api.txt}` |
 | `Record safe-library trust and the grammar action blocker` | `rewrite/m7/acceptance.md`; `tools/m7/probes/{README.md,SafeGrammarAction.scala,KindlingsGrammarAction-issue.md}` |
+
+## 53. S6 provider implementation and entrypoint naming conflict (2026-12-14)
+
+This continuation starts at `7663b60721` on `m7-s6`, with no WIP commit and a clean working tree.
+The owner's revised scope explicitly leaves the Kindlings grammar and the collections-map derivation gap
+waiting upstream. No replacement date parser, release request, library pin, suppression, compiler option,
+enforcement source, canary or `.github/` file was added or changed.
+
+`modules/plugins/media` now implements all ten collections: Wikidata, depicts, Met, Cleveland, AIC, LoC,
+Pleiades, Open Context, Smithsonian and Europeana. Each has defaults, a media-only manifest, its approved
+ServiceLoader class and native constructor/resource metadata. Eight defaults are keyless and enabled;
+Smithsonian and Europeana are disabled until explicitly enabled with optional free keys. Missing keys explain
+the refusal without HTTP, unresolved secrets withdraw staged contributions, and credentials remain hidden
+headers confined to the API host. The manifests grant the API/rendition hosts in plan §3, no wildcards,
+local roots, tools, fixture hosts or arbitrary provider URLs. Per-plugin tests exercise redirected refusals.
+
+The implementations preserve statement ranks and roles, Commons normalization/categories/credit, P1299
+before P180, Pleiades record order and untaken links, museum record-level open-access flags, LoC JPEG
+selection and final access refusal, Open Context numeric dating/site identities/context and human-remains
+withholding, and portal provider/type exclusions and completed-record licence rechecks. Numeric Met dates
+reuse `CatalogDating`'s astronomical conversion; Wikidata claims and image ranks reuse their existing upstream.
+Chimney updates completed records and thumbnails. Collection match rules are SPI metadata for the existing
+host-owned matching rules; S7's importer, reports, downloads and durable checks are not claimed here.
+The host retains the licence policy: plugins return stated rights and cannot widen host family allowlists.
+The typed collections-map gap in §8 is unchanged.
+
+Two host connections were necessary. Lent host settings now outrank plugin defaults while explicit plugin
+settings still win; a focused config test covers all three layers. The ownership check recognizes the ten
+exact media class/id pairs only in the host classloader, retaining external plugins' reserved-id refusal.
+Server tests exercise eight default contributions, two disabled optional-key entries, full media rebuilds,
+retained old generations, retained credentials and unrelated fetcher generations. Product descriptions and
+all ten dry-run API request sequences are checked against the unchanged master traffic input.
+
+### Recorded inputs and date-dependent answers
+
+`tools/m7/media-fixtures.py oracle` imports 18 JSON inputs and `traffic/media.txt` unchanged from pinned
+master `411ba5c21f77bb722d9e4423279904fb4d9ef256`. Each digest is in
+`modules/plugins/media/src/test/resources/media/provenance.json`. `work-images.json` is supplementary crafted
+JSON for master's two work-image responses. No Scala source or original oracle answer was copied as an
+implementation, changed or re-recorded.
+
+The tool's explicit `record` action captured eight keyless public GET answers on 2026-12-14, with no email,
+credentials, cookies or saved request/response headers. Wikidata, depicts, Met, Cleveland, AIC, Pleiades and
+Open Context answered 200; LoC answered its 403 bot challenge, which is retained without bypass. No keyed API
+was contacted. Smithsonian and Europeana suites use master's labeled fixtures only. Tests load recordings
+through `plugin-testkit.Recordings` and use stub/replay transports; none selects live mode. Attribution files
+separate original oracle inputs, supplementary crafted input and new public recordings.
+
+The SPI has no raw record date field. Its `MediaUse.statement` carries a Wikidata property, not date text.
+Consequently the following parsed periods remain `None`, the same representation as an unsuccessful master
+parse. The source statements remain in the unchanged JSON fixtures; no partial parser was written.
+
+| plugin / record field | unfinished grammar-dependent oracle evidence |
+|---|---|
+| Smithsonian `content.freetext.date[].content`, for master's date/date-made/date-created/creation-date/production-date/object-date labels | `imports.txt` lines 689–749 and 1477–1543: matching/rejections/samples and the imported Egyptian bead; its stored/table/link/check rows at 2244, 2265, 2286, 2310, 2329 and 2349 |
+| LoC `item.date`, else first `item.dates[]` | `imports.txt` lines 495–550 and 1250–1311: dated rights, map match/basis, downloads and counts; stored/table/link/check rows at 2238, 2259, 2279, 2301, 2323 and 2344 |
+
+LoC keeps the advisory check but refuses `no date` while dating is empty; it never infers public-domain status
+from an undated advisory. Smithsonian keeps the image's CC0 and the host's maximum-year/matching metadata,
+with no invented period. Met `objectDate`, AIC `date_display`, Cleveland display dates, Open Context publication
+year and Europeana labels are not fallback date grammars: their structured numeric periods remain available.
+Commons/Wikidata/depicts/Pleiades do not acquire a new date parser. Full `imports.txt` and job/report sections of
+the traffic oracle still belong to S7, including the rows affected by these two date gaps. None was marked
+`same` or `intended` by this work.
+
+### Architecture decision required
+
+Root `Test/compile` passes, and the scoped suites reached architecture after passing the plugin, media,
+upstream, testkit and plugin-host tests. Architecture then fails with the exact diagnostic:
+
+```text
+[E-CONCEPT] WikidataPlugin is defined twice among the plugin parts: one concept, one type per layer
+(plugins-events: .../plugins/events/.../WikidataPlugin.scala,
+ plugins-media: .../plugins/media/.../WikidataPlugin.scala)
+```
+
+`project/enforcement/PluginScan.scala:14` approves the media entrypoint specifically as
+`com.histmersion.plugins.media.WikidataPlugin`. The events entrypoint already exists with the same simple
+name. Renaming only the new class therefore fails E-PLUGINSCAN; retaining it fails E-CONCEPT. Neither rule
+has been weakened, suppressed or avoided. The concrete proposed fix is to name the media class
+`PicturesPlugin`, change its ServiceLoader/native/host-ownership references and replace only that exact
+approved scan entry in a separate enforcement step. The owner was asked directly in this session because
+the current brief forbids that enforcement edit. No permission is inferred from silence and no issue/comment
+was posted under the owner's name.
+
+### Verification and commit ownership
+
+The first server invocation omitted the opt-in converter and aborted
+with `Forked test process exited with code 134`; macOS's crash report identifies
+`+[JRSAppKitAWT registerAWTAppWithOptions:]` / `+[AWTStarter starter:headless:]`. The repeat uses headless AWT,
+the existing isolated converter fixture with bytecode writes disabled, pinned GraalVM 25.0.5.1 and only
+`jdbc:postgresql://127.0.0.1:55473/histmersion_test` / scoped `_test` databases.
+
+| check | result / local evidence |
+|---|---|
+| root `Test/compile` | passed, including the final source state in `target/m7-s6-final-focused.log` |
+| `plugins-media/testOnly *` | final 81 cases across nine suites, zero failed/ignored; `target/m7-s6-final-focused.log` |
+| `testOnly *` for all `media-*`, `upstreams-*`, `plugin-testkit` and `util-plugins-*` projects | passed in `target/m7-s6-full-regression.log`; the chain then stopped at architecture |
+| `architecture/testOnly *` | one failure, E-CONCEPT above; no rule change or bypass |
+| `server/testOnly *` with the converter opted in | 934 cases across 101 suites, zero failed/ignored, including `RealConverterDbSuite`; `target/m7-s6-finished-regression.log` |
+| `enforcement-canaries/testOnly *` | 158 cases across four suites, zero failed/ignored; `target/m7-s6-finished-regression.log` |
+| `scripts/enforcement/build-canaries.sh` | all eight passed: E-ALTERNATIVE, E-ASSETCOMMENT, E-FORMAT, E-GRAPH, E-LIB, E-MIG, E-PLUGINSCAN, E-STYLESHEET; `target/m7-s6-build-canaries-final.log` |
+| package/import declarations | 43 changed Scala files inspected, none require changes; `target/m7-s6-last-imports.log` |
+| `scripts/enforcement/format-check.sh` | unparseable canary rejected and all tracked sources formatted/parseable; `target/m7-s6-format-final.log` |
+| final host discovery/reload and JVM smoke | four `FirstPartyPluginsSuite` cases passed; `MEDIA_NATIVE_OK eight keyless collections; two optional-key plugins`; `target/m7-s6-final-focused.log` |
+| native discovery/resource smoke | pinned `native-image`, exported 265-jar `server/Test/fullClasspath`, 6 GiB heap/four threads; built in 45.6 seconds with 3.08 GiB peak RSS; `target/m7-media-native` exits zero with the same `MEDIA_NATIVE_OK` marker; `target/m7-s6-native-{build,smoke}.log` |
+
+The full server regression preceded the final Commons boolean/thumbnail, Smithsonian location-order and
+Open Context credit fallback edge fixes. The final focused plugin/host run covers those changes. The native
+smoke runs the actual host's ServiceLoader discovery, registration and collection metadata with an HTTP
+transport that throws on every send. This proves these constructors and resources in the executable; it
+does not claim S7 import execution or a full production bundle. No full traffic/import oracle answer was
+re-recorded or claimed as accepted. Final whitespace and enforcement-path diff checks are clean.
+
+| actual or proposed subject | files |
+|---|---|
+| `8892fa182` — `Preserve host settings over first-party plugin defaults` | `modules/util/plugins/config/src/main/scala/com/histmersion/config/plugins/PluginsConfig.scala`; its `PluginsConfigSuite.scala` and test `media-met.conf`; the existing import-conventions tool normalized only the changed config source |
+| `dde5c653f` — `Prefer ranked Wikidata works when reading entity claims` | `modules/upstreams/wikidata/.../WikidataEntities.scala` and `WikidataEntitiesSuite.scala` |
+| `bfdb204de` — `Capture keyless media answers and pin master inputs` | `modules/plugins/media/src/test/{resources,recordings}/**`; `tools/m7/media-fixtures.py` |
+| proposed `Build the ten first-party media collection plugins` | `modules/plugins/media/src/main/**` and `src/test/scala/**`; `modules/util/plugins/infra/.../guard/Guarded.scala`; server `FirstPartyPluginsSuite.scala` and `mediaNativeSmoke.scala` |
+| `Record S6 proofs and grammar-dependent oracle lines` (this evidence commit) | this acceptance record |
+
+All four completed commits are local and signed. There was no WIP reset, stash, push, merge, other-branch change
+or remote publication. The provider implementation remains reviewable in the working tree while the naming
+decision is pending; S6 is not represented as fully accepted.
