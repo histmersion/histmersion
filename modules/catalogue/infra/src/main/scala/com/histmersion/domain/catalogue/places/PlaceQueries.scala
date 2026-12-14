@@ -1,14 +1,17 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
+
+import domain.catalogue.places.stored.*
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.rows
+import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.domain.catalogue.places.stored.*
+import io.scalaland.chimney.dsl.*
 
 private[places] object PlaceQueries:
   import PostgresPlaceRepository.*
@@ -320,24 +323,12 @@ private[places] object PlaceQueries:
       )
 
   def links(id: Place.Id)(using ReadTx): Either[Problems, Vector[Place.Link]] =
-    sql"""SELECT place_id, scheme, external_id, relation FROM place_links
+    sql"""SELECT place_id, scheme, external_id, relation, import_source, import_ref, import_version FROM place_links
           WHERE place_id = $id ORDER BY scheme, external_id"""
       .query[LinkRow.Tuple]
       .rows
       .map(_.map(LinkRow.fromTuple))
-      .map(
-        _.map(row =>
-          Place.Link(
-            placeId = row.placeId,
-            scheme = Place.Link.Scheme.lifted(row.scheme),
-            externalId = Place.Link.ExternalId.lifted(row.externalId),
-            relation = Place.Link.Relation.lifted(row.relation),
-            importSource = Place.Link.ImportSource.lifted(""),
-            importRef = Place.Link.ImportRef.lifted(""),
-            importVersion = None
-          )
-        )
-      )
+      .map(_.map(_.transformInto[Place.Link]))
 
   def manualNames(id: Option[Place.Id])(using ReadTx): Either[Problems, Vector[ManualName]] =
     sql"""SELECT n.place_id, p.label, n.name, n.lang FROM place_names n JOIN places p ON p.id = n.place_id

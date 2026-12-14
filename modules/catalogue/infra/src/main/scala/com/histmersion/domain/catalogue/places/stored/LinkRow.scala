@@ -1,15 +1,33 @@
-package com.histmersion.domain.catalogue.places.stored
+package com.histmersion
+package domain.catalogue.places.stored
 
-import com.histmersion.domain.catalogue.places.Place
+import domain.catalogue.places.Place
+
+import io.scalaland.chimney.dsl.*
 
 final case class LinkRow(
     placeId: Place.Id,
-    scheme: String,
-    externalId: String,
-    relation: String
+    scheme: Place.Link.Scheme,
+    externalId: Place.Link.ExternalId,
+    relation: Place.Link.Relation,
+    importSource: Place.Link.ImportSource,
+    importRef: Place.Link.ImportRef,
+    importVersion: Option[Place.Link.ImportVersion]
 )
 
 object LinkRow:
-  type Tuple = (Place.Id, String, String, String)
+  type Tuple = (
+      (Place.Id, Place.Link.Scheme, Place.Link.ExternalId, Place.Link.Relation),
+      (Place.Link.ImportSource, Place.Link.ImportRef, Option[Place.Link.ImportVersion])
+  )
   def fromTuple(tuple: Tuple): LinkRow =
-    LinkRow(placeId = tuple._1, scheme = tuple._2, externalId = tuple._3, relation = tuple._4)
+    tuple
+      .into[LinkRow]
+      .withFieldComputed(_.placeId, _._1._1)
+      .withFieldComputed(_.scheme, _._1._2)
+      .withFieldComputed(_.externalId, _._1._3)
+      .withFieldComputed(_.relation, _._1._4)
+      .withFieldComputed(_.importSource, _._2._1)
+      .withFieldComputed(_.importRef, _._2._2)
+      .withFieldComputed(_.importVersion, _._2._3)
+      .transform

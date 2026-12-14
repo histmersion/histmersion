@@ -1,6 +1,14 @@
 package com.histmersion
 package server
 
+import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.places.{
+  PictureCategoryService,
+  PlaceService,
+  PostgresPictureCategories,
+  PostgresPlaceRepository
+}
+import domain.kernel.time.Year
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository}
 import domain.media.assets.{AssetRepo, AssetService, DisplayedRepo, DisplayService, PictureService, TargetFacts}
 import domain.media.imports.{ImportStore, MediaStore}
@@ -23,13 +31,20 @@ final class PostgresMediaStoreSuite extends MediaStoreContract:
         val pictures = PictureService(database.transactor, AssetRepo(), sources, targets, site)
         val displays = DisplayService(database.transactor, AssetRepo(), DisplayedRepo(), sources, targets, site)
         val imports = ImportStore(database.transactor, TestComposition.clock)
+        val places = PlaceService(
+          database.transactor,
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
+          PlaceService.Site(Year(1800L))
+        )
+        val categories = PictureCategoryService(database.transactor, PostgresPictureCategories())
         use(
           MediaStoreContract.Fixture(
-            MediaStore(database.transactor, pictures, displays, imports),
+            MediaStore(database.transactor, pictures, displays, imports, categories),
             pictures,
             displays,
             imports,
-            database.transactor
+            database.transactor,
+            places
           )
         )
       }
