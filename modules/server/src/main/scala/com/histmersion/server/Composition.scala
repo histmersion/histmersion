@@ -24,6 +24,7 @@ import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
 import api.media.assets.AssetOperations
+import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
@@ -125,6 +126,8 @@ import domain.media.assets.{
   PictureService,
   ReadService
 }
+import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
+import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
   BookmarkService,
   MarksControllers,
@@ -266,6 +269,7 @@ final class Composition(
     val query: QueryService,
     val mediaReads: ReadService,
     val assets: AssetService,
+    val assetLinks: AssetLinkService,
     val figureMeasure: NewFigure.Measure,
     val assetLimit: Bytes.Limit,
     val pictures: PictureService,
@@ -412,6 +416,9 @@ final class Composition(
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[SearchOperations](SearchOperations) ++
       registry.commands[QueryOperations](QueryOperations) ++
+      registry.commands[PictureOperations](PictureOperations) ++
+      registry.commands[AssetOperations](AssetOperations) ++
+      registry.commands[AssetLinkOperations](AssetLinkOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
@@ -438,6 +445,9 @@ final class Composition(
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
       QueryOperations.requirements ++
+      PictureOperations.requirements ++
+      AssetOperations.requirements ++
+      AssetLinkOperations.requirements ++
       ArticleOperations.requirements ++
       ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
@@ -593,6 +603,8 @@ final class Composition(
   lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
   lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
+  lazy val assetLinkControllers: LinkControllers = LinkControllers(assetLinks)
+  lazy val assetLinkHandlers: LinkHandlers = LinkHandlers(assetLinkControllers, authorizer)
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,
     findings = findings,
@@ -710,6 +722,7 @@ final class Composition(
       registry.documented[QueryOperations](QueryOperations) ++
       registry.documented[PictureOperations](PictureOperations) ++
       registry.documented[AssetOperations](AssetOperations) ++
+      registry.documented[AssetLinkOperations](AssetLinkOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
       registry.documented[ResolveOperations](ResolveOperations) ++
@@ -742,6 +755,7 @@ final class Composition(
       registry.rest[QueryOperations](QueryOperations, queryHandlers) ++
       registry.rest[PictureOperations](PictureOperations, pictureHandlers) ++
       registry.rest[AssetOperations](AssetOperations, figureHandlers) ++
+      registry.rest[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
         Composition.BodyLimit.bounded(limit, endpoint)
@@ -778,6 +792,7 @@ final class Composition(
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
       registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
+      registry.tools[AssetLinkOperations](AssetLinkOperations, Tool.Rendering.of(AssetLinkOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
       registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++

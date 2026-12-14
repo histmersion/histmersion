@@ -9,7 +9,8 @@ import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRe
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.query.QueryService
 import domain.library.search.{PostgresSearchRepository, SearchService}
-import domain.library.sources.{ArticleMentions, PostgresSourceRepository, Source, SourceService}
+import domain.library.sources.{ArticleMentions, MediaReferrer, PostgresSourceRepository, Source, SourceService}
+import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
 import util.identity.Ids
@@ -123,5 +124,10 @@ object LibraryOracleServer:
         ids = Ids(TestComposition.clock, Random(7)),
         origin = TestComposition.origin
       ),
-      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
+      referrers = Source.Referrer.Registry(
+        Vector(
+          MediaReferrer(PostgresMediaReferences(), TestComposition.clock),
+          ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)
+        )
+      )
     )

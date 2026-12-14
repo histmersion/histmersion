@@ -1,5 +1,18 @@
 # REST API
 
+On `next`, `GET /api/asset-links` requires `media.read`. Its optional filters are `citekey`, `asset`
+(the figure filename), `target_type` and `target_id`. Blank filename and target filters are ignored; a blank or
+padded `citekey` returns an empty page. Results are ordered by numeric
+link id, with `offset: 0` and `next: null`. `POST /api/asset-links` requires `media.write` and takes
+`citekey`, `assetName`, `relation`, `targetType`, `targetId`, optional `xywh`/`notes`, and optional attribution.
+Relations are `depicts`, `taken_at`, `illustrates` and `page_of`; targets are places, events, findings, sources
+or articles. A figure must exist; a target can be recorded before its entity exists. Source and target aliases
+resolve to their current keys. An identical create returns the existing id and creator.
+`DELETE /api/asset-links/{id}` requires `media.write`; deleting a missing id returns 404. Unknown relation or
+target vocabulary returns 400. Figure renames retain their links, removed figures remove their links, and source
+rename/delete follows source and finding references atomically. Picture bookmarks retain the picture UUID
+through a figure rename and report a deleted picture after its removal.
+
 On `next`, picture reads require `media.read`: `GET /api/media` (provider, license, place, event, q,
 limit, offset), `GET /api/media/facets`, `GET /api/media/{uid}` and `GET /api/media-geo`
 (kind, provider, license, from, to, limit). Lists include revisions and the next offset; metadata reads

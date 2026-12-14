@@ -1,0 +1,67 @@
+package com.histmersion
+package server
+
+import api.kernel.operation.{Catalogue, Command, Operation, Surface}
+import api.media.assets.AssetOperations
+import api.media.links.AssetLinkOperations
+import api.media.pictures.PictureOperations
+
+import munit.FunSuite
+
+final class MediaRegistriesSuite extends FunSuite:
+  private def expected[Op[_, _]](catalogue: Catalogue[Op]): Vector[Command] =
+    catalogue.operations.flatMap { case Catalogue.Declared(declared) =>
+      val command = catalogue.command(declared)
+      catalogue.operation(declared).surfaces.offered.collect { case Surface.Cli => command }
+    }
+
+  private def tools[Op[_, _]](catalogue: Catalogue[Op]): Vector[Operation.Id] =
+    catalogue.operations.flatMap { case Catalogue.Declared(declared) =>
+      val operation = catalogue.operation(declared)
+      operation.surfaces.offered.collect { case Surface.Mcp => operation.id }
+    }
+
+  test("the server publishes each declared media CLI command and entitlement exactly once"):
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val commands = expected(PictureOperations) ++ expected(AssetOperations) ++ expected(AssetLinkOperations)
+    commands.foreach { command =>
+      assertEquals(composition.listing.commands.count(_.words == command.words), 1)
+      assertEquals(composition.listing.commands.filter(_.words == command.words), Vector(command))
+    }
+    val requirements =
+      PictureOperations.requirements ++ AssetOperations.requirements ++ AssetLinkOperations.requirements
+    requirements.foreach(requirement =>
+      assertEquals(
+        composition.requirements.all.count(found =>
+          found.id == requirement.id && found.permission == requirement.permission
+        ),
+        1
+      )
+    )
+    val names = composition.tools.map(_.name)
+    (tools(PictureOperations) ++ tools(AssetOperations) ++ tools(AssetLinkOperations)).foreach(id =>
+      assertEquals(names.count(_ == id), 1)
+    )
+
+  test("semantic link tools retain camel-case target filters while the HTTP descriptor retains snake case"):
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val parameters =
+      composition.tools.filter(_.name == Operation.Id("asset_links")).flatMap(_.command.parameters.map(_.name))
+    assertEquals(
+      parameters.map(AssetLinkOperations.toolArgument),
+      Vector(
+        Command.Parameter.Name("citekey"),
+        Command.Parameter.Name("asset"),
+        Command.Parameter.Name("targetType"),
+        Command.Parameter.Name("targetId")
+      )
+    )
+    assertEquals(
+      parameters,
+      Vector(
+        Command.Parameter.Name("citekey"),
+        Command.Parameter.Name("asset"),
+        Command.Parameter.Name("target_type"),
+        Command.Parameter.Name("target_id")
+      )
+    )

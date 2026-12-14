@@ -1,5 +1,12 @@
 # MCP tools
 
+On `next`, `asset_links` is a read operation requiring `media.read`, with optional `citekey`, `asset`,
+`targetType` and `targetId`. `create_asset_link` requires `media.write` and a `body` containing the REST create
+fields (`citekey`, `assetName`, `relation`, `targetType`, `targetId`, optional `xywh` and `notes`). An identical
+create retains the existing id and creator. `delete_asset_link` requires `media.write` and `id`; a missing id
+is refused. These tools retain link-list and link-detail Markdown. MCP-created links record the MCP surface.
+The legacy combined `asset_links` create form is split into the explicit read and write tools on `next`.
+
 On `next`, `media`, `get_media`, `media_facets` and `media_geo` require `media.read` and share the
 picture REST reads. They return Markdown; their declared arguments carry the same filters and year
 types as HTTP. Binary file and thumbnail downloads use the HTTP URLs in picture records.

@@ -3,12 +3,17 @@ package domain.media.assets
 
 import api.kernel.problem.Problem as WireProblem
 import api.kernel.time.Year as WireYear
+import domain.media.links.AssetLink
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 object MediaWording:
+  def link(problem: AssetLink.Problem): WireProblem = problem match
+    case AssetLink.Problem.Missing(number) =>
+      entry(WireProblem.Case("MissingLink"), Line.of(s"No asset link #${number.shown}"))
+
   def asset(problem: Asset.Problem): WireProblem = problem match
     case Asset.Problem.InvalidSource(source) =>
       entry(WireProblem.Case("InvalidSource"), Line.of(s"'${source.shown}' is not a valid citekey"))

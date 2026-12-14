@@ -1,5 +1,11 @@
 # Command line (CLI)
 
+On `next`, `asset-links search` requires `media.read` and accepts `--citekey`, `--asset`, `--target_type`
+and `--target_id`. `asset-links add --body '{"citekey":"source2001_x","assetName":"figure.png","relation":"depicts","targetType":"place","targetId":"some_place"}'`
+requires `media.write`; an identical create retains its id and creator. `asset-links rm <id>` requires
+`media.write` and refuses a missing link. All three commands support `--json` and use the same operations
+as HTTP and MCP. Their generated argument names and JSON body form above are the `next` syntax.
+
 On `next`, `media list`, `media show --uid <uuid>`, `media facets` and `media geo` require
 `media.read` and support `--json`. List filters are `--provider`, `--license`, `--place`, `--event`,
 `--q`, `--limit` and `--offset`; geo accepts `--kind`, `--provider`, `--license`, `--from`, `--to`

@@ -61,9 +61,18 @@ import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Wor
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
-import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, Passages, Source, SourceService}
+import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, MediaReferrer, Passages, Source, SourceService}
 import domain.library.stored.StoredIngest
-import domain.media.assets.{AssetService, FigureHeader, PictureControllers, PictureService, ReadService, TargetFacts}
+import domain.media.assets.{
+  AssetService,
+  FigureHeader,
+  IdentityService,
+  PictureControllers,
+  PictureService,
+  ReadService,
+  TargetFacts
+}
+import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
   Bookmark,
   BookmarkService,
@@ -276,6 +285,7 @@ final case class TestComposition(
         ),
         referrers = Source.Referrer.Holding(
           Vector(
+            MediaReferrer.InMemory(library, TestComposition.clock),
             AttestationSourceReferrer.Held(Attestation.SourceReferences.InMemory(catalogue)),
             EventSourceReferrer.Held(Event.SourceReferences.InMemory(catalogue))
           )
@@ -334,6 +344,9 @@ final case class TestComposition(
       storedAssets: Option[AssetService] = None,
       storedPictures: Option[PictureService] = None,
       storedMedia: Option[ReadService] = None,
+      storedAssetLinks: Option[AssetLinkService] = None,
+      storedMediaIdentity: Option[IdentityService] = None,
+      storedBookmarks: Option[BookmarkService] = None,
       sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
@@ -399,6 +412,7 @@ final case class TestComposition(
         articles,
         events,
         TestComposition.eventReading,
+        storedMediaIdentity.getOrElse(IdentityService.InMemory(library, Source.Media())),
         RecordService.InMemory(AtomicReference(Record.Fates.none))
       )
       .fold(problems => throw AssertionError(problems.toString), identity)
@@ -420,6 +434,14 @@ final case class TestComposition(
       AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
     )
     Composition(
+      assetLinks = storedAssetLinks.getOrElse(
+        AssetLinkService.InMemory(
+          library,
+          Source.Media(),
+          Source.LinkAliases(LinkAliases.Known[LibraryState](Map.empty, Map.empty)),
+          mediaSite
+        )
+      ),
       assets = storedAssets.getOrElse(
         AssetService.InMemory(
           library,
@@ -471,13 +493,15 @@ final case class TestComposition(
       articles = articles,
       ledgers = ledgers,
       subjects = subjects,
-      bookmarks = BookmarkService.InMemory(
-        AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
-        BookmarkService.Site(
-          TestComposition.clock,
-          Ids(TestComposition.clock, Random(17)),
-          TestComposition.origin,
-          owners.referables
+      bookmarks = storedBookmarks.getOrElse(
+        BookmarkService.InMemory(
+          AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+          BookmarkService.Site(
+            TestComposition.clock,
+            Ids(TestComposition.clock, Random(17)),
+            TestComposition.origin,
+            owners.referables
+          )
         )
       ),
       notes = NoteService.InMemory(

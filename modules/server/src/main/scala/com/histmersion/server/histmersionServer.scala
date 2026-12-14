@@ -85,6 +85,8 @@ import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepositor
 import domain.library.sources.{
   AttestationSourceReferrer,
   EventSourceReferrer,
+  LibraryLinkAliases,
+  MediaReferrer,
   PostgresPassageSource,
   PostgresSourceFacts,
   PostgresSourceRepository,
@@ -97,10 +99,12 @@ import domain.media.assets.{
   AssetStore,
   CatalogueTargetFacts,
   FigureHeader,
+  IdentityStore,
   PictureControllers,
   PictureStore,
   ReadStore
 }
+import domain.media.links.{AssetLinkStore, CatalogueLinkAliases, PostgresMediaReferences}
 import domain.personal.{
   BookmarkService,
   NoteService,
@@ -111,7 +115,7 @@ import domain.personal.{
   ReadingService,
   SeenService
 }
-import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
+import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchLinkAliases, ResearchReferrer}
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
@@ -316,6 +320,7 @@ import scala.jdk.CollectionConverters.*
           referrers = Source.Referrer.Registry(
             Vector(
               AttestationSourceReferrer(PostgresAttestationSourceReferences()),
+              MediaReferrer(PostgresMediaReferences(), clock),
               ResearchReferrer(PostgresArticleRepository(), clock),
               EventSourceReferrer(PostgresEventSourceReferences())
             )
@@ -349,6 +354,7 @@ import scala.jdk.CollectionConverters.*
                   clock
                 ),
                 EventReading(Authorizer(ServerPolicy(roles))),
+                IdentityStore(transactor, PostgresRecordRepository()),
                 RecordService(transactor, PostgresRecordRepository())
               )
               .map(owners => (schema, origin, owners, sources, articles))
@@ -663,6 +669,18 @@ import scala.jdk.CollectionConverters.*
                             )
                             val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
                             val composition = Composition(
+                              assetLinks = AssetLinkStore(
+                                opened.transactor,
+                                PostgresSourceFacts(PostgresSourceRepository()),
+                                ResearchLinkAliases(
+                                  PostgresArticleRepository(),
+                                  LibraryLinkAliases(
+                                    PostgresSourceRepository(),
+                                    CatalogueLinkAliases(PostgresPictureSites())
+                                  )
+                                ),
+                                mediaSite
+                              ),
                               assets = AssetStore(
                                 opened.transactor,
                                 PostgresSourceFacts(PostgresSourceRepository()),

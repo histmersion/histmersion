@@ -29,13 +29,14 @@ import domain.library.notes.SourceNote
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.media.assets.{Asset, FigureControllers, FigureUploads, MediaWording, PictureControllers}
+import domain.media.links.AssetLink
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
 import domain.research.articles.review.Ledger
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
-import operations.registry.{Answers, Undecodable}
+import operations.registry.{Answers, RequestedCreator, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
 import util.database.{DatabaseProblem, Statement}
 import util.jobs.{Job, JobsAnswers}
@@ -114,6 +115,8 @@ final class ServerAnswers extends Answers:
     case request: IngestControllers.Problem    => IngestWording.request(request)
     case asked: LibraryControllers.Problem     => ServerAnswers.library(asked)
     case asset: Asset.Problem                  => MediaWording.asset(asset)
+    case link: AssetLink.Problem               => MediaWording.link(link)
+    case creator: RequestedCreator.Problem     => RequestedCreator.wire(creator)
     case asked: PictureControllers.Problem     => MediaWording.request(asked)
     case asked: FigureControllers.Problem      => MediaWording.figure(asked)
     case upload: FigureUploads.Problem         => MediaWording.upload(upload)

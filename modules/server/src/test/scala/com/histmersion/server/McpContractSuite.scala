@@ -129,6 +129,9 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "asset_links: only next offers it" -> "M7 restores semantic link reads absent from this frozen M2 excerpt",
+    "create_asset_link: only next offers it" -> "D6 declares semantic link creation separately from its read operation",
+    "delete_asset_link: only next offers it" -> "M7 restores semantic link deletion absent from this frozen M2 excerpt",
     "assets: only next offers it" -> "M7 restores source figure listing absent from this frozen M2 excerpt",
     "get_asset: only next offers it" -> "D6 projects the source figure metadata REST read through the shared registry",
     "patch_asset: only next offers it" -> "M7 restores the revisioned metadata write absent from this frozen M2 excerpt",

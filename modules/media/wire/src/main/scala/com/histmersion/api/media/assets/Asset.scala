@@ -47,7 +47,9 @@ object Asset:
   type Revision = Revision.T
   object Revision extends Newtype[Long, Pure]
   type Source = Source.T
-  object Source extends Newtype[String, Pure]
+  object Source extends Newtype[String, Pure]:
+    def unpadded(source: Source): Option[Source] =
+      Option.when(unwrap(source).nonEmpty && unwrap(source) == unwrap(source).trim)(source)
   type Name = Name.T
   object Name extends Newtype[String, Pure]
   type Mime = Mime.T

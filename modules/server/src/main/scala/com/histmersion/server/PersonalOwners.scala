@@ -33,12 +33,14 @@ object PersonalOwners:
       articles: ArticleService,
       events: EventService,
       reading: Event.Referable.Reading,
+      pictures: IdentityService,
       records: RecordService
   ): Either[Problems, PersonalOwners] =
     of(
       Vector(Source.Referable(sources), ArticleReferable(articles), Event.Referable(events, reading)),
       Vector(Source.Readable(sources), ArticleReadable(articles)),
-      records
+      records,
+      Vector(PictureReferable(pictures))
     )
 
   private def of(
