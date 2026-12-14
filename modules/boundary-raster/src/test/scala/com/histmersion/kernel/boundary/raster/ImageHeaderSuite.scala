@@ -1,13 +1,15 @@
 package com.histmersion
 package kernel.boundary.raster
 
+import kernel.boundary.raster.Image.Header
+
 import munit.FunSuite
 
 final class ImageHeaderSuite extends FunSuite:
   private def size(bytes: Array[Byte]): Option[(Int, Int)] =
-    ImageHeader
+    Header
       .measure(bytes.toVector)
-      .map(header => ImageHeader.Width.int(header.width) -> ImageHeader.Height.int(header.height))
+      .map(header => Header.Width.int(header.width) -> Header.Height.int(header.height))
 
   test("measure the converter's 24-byte PNG header without decoding pixels"):
     val header = Array.fill[Byte](24)(0)
