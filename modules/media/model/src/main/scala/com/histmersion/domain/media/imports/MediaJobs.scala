@@ -56,7 +56,13 @@ object MediaJobs:
   object Batch extends Newtype[Int, Pure]:
     private[imports] def take[A](batch: Batch, values: Vector[A]): Vector[A] = values.take(unwrap(batch).max(1))
 
-  final case class Request(query: ImportTarget.Query, batch: Batch, dryRun: CollectionImport.DryRun, creator: Creator)
+  final case class Request(
+      query: ImportTarget.Query,
+      batch: Batch,
+      dryRun: CollectionImport.DryRun,
+      creator: Creator,
+      requester: Creator
+  )
   final case class Snapshot(candidates: Vector[ImportTarget], context: CollectionImport.Context)
   final case class Report(parts: Vector[CollectionImport.Report])
   final case class Cursor(

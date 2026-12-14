@@ -14,6 +14,7 @@ import domain.media.assets.{AssetRepo, AssetService, DisplayedRepo, DisplayServi
 import domain.media.imports.{ImportStore, MediaStore}
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
+import util.jobs.{JobService, PostgresJobRepository}
 
 import munit.Assertions
 
@@ -50,7 +51,13 @@ object PostgresMediaStoreSuite extends Assertions:
             displays,
             imports,
             database.transactor,
-            places
+            places,
+            JobService(
+              database.transactor,
+              PostgresJobRepository(),
+              TestComposition.clock,
+              Ids(TestComposition.clock, Random(177))
+            )
           )
         )
       }

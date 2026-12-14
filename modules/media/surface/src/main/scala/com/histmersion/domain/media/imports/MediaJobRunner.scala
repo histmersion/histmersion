@@ -3,7 +3,7 @@ package domain.media.imports
 
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
-import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import operations.registry.Answers
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -12,6 +12,7 @@ import util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
 
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 
 import scala.annotation.tailrec
@@ -28,6 +29,7 @@ final class MediaJobRunner(
   private val cursors = ConcurrentHashMap[Id[Job], MediaJobs.Cursor]()
   private val stops = ConcurrentHashMap[Id[Job], Job.Stop]()
   private val lifecycle = ReentrantLock()
+  private val synchronous = AtomicBoolean(false)
 
   private def locked[A](use: => A): A =
     lifecycle.lock()
@@ -35,6 +37,29 @@ final class MediaJobRunner(
     finally lifecycle.unlock()
 
   def control: Job.Control = Controlled()
+
+  def exclusive[A](use: => Either[Problems, A]): Either[Problems, A] =
+    val admitted = locked {
+      available.map(_ => synchronous.set(true))
+    }
+    admitted.flatMap { _ =>
+      try use
+      finally synchronous.set(false)
+    }
+
+  private def available: Either[Problems, Unit] =
+    if synchronous.get() then Left(NonEmptyVector.one(MediaJobRunner.Problem.Busy))
+    else
+      active.flatMap { pending =>
+        pending.headOption match
+          case None           => Right(())
+          case Some(existing) =>
+            Left(
+              NonEmptyVector.one(
+                Job.Control.Problem.Refused(existing.id, Job.Control.Action.Resume, Job.Control.Refusal.Busy)
+              )
+            )
+      }
 
   private def active: Either[Problems, Vector[Job]] =
     for
@@ -44,21 +69,14 @@ final class MediaJobRunner(
 
   def start(request: MediaJobs.Request): Either[Problems, Job] = locked {
     for
-      pending <- active
-      started <- pending.headOption match
-        case Some(existing) =>
-          Left(
-            NonEmptyVector.one(
-              Job.Control.Problem.Refused(existing.id, Job.Control.Action.Resume, Job.Control.Refusal.Busy)
-            )
-          )
-        case None =>
-          jobs.create(MediaJobRunner.imports.kind, request.creator, Some(presentation.detail(request, None))).map {
-            job =>
-              val _ = requests.put(job.id, request)
-              val _ = queue.add(job.id)
-              job
-          }
+      _ <- available
+      started <- jobs
+        .create(MediaJobRunner.imports.kind, request.requester, Some(presentation.detail(request, None)))
+        .map { job =>
+          val _ = requests.put(job.id, request)
+          val _ = queue.add(job.id)
+          job
+        }
     yield started
   }
 
@@ -94,7 +112,7 @@ final class MediaJobRunner(
               if !cursors.containsKey(fresh.id) then refused(Job.Control.Refusal.PausedBeforeRestart)
               else
                 active.flatMap { pending =>
-                  if pending.nonEmpty then refused(Job.Control.Refusal.Busy)
+                  if pending.nonEmpty || synchronous.get() then refused(Job.Control.Refusal.Busy)
                   else
                     jobs.transition(fresh.id, expected = Stage.Paused, to = Stage.Running).map { running =>
                       val _ = stops.remove(fresh.id)
@@ -187,6 +205,10 @@ final class MediaJobRunner(
     ()
 
 object MediaJobRunner:
+  enum Problem extends KernelProblem derives CanEqual:
+    case Busy
+    def outcome: Outcome = Outcome.Conflict
+
   def imports: Job.Kinds.Entry =
     Job.Kinds.Entry(Job.Kind("media-import"), Job.Kinds.Name("Import pictures"), Job.Kinds.Stoppable.Yes)
   private def covers: Job.Kind = Job.Kind("media-covers")

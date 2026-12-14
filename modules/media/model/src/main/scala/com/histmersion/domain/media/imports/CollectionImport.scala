@@ -20,7 +20,8 @@ final class CollectionImport(
     importer: MediaImporter,
     collection: CollectionImport.Collection^,
     store: MediaStore,
-    provider: Asset.Provider
+    provider: Asset.Provider,
+    checkProvider: Asset.Provider
 ) extends SharedCapability:
   import CollectionImport.*
 
@@ -46,7 +47,7 @@ final class CollectionImport(
           val prepared = prepare(plan, found, known, completed, context, refresh)
           store
             .commit(
-              MediaStore.Part(provider, prepared.pictures, prepared.links, found.answered, found.categories),
+              MediaStore.Part(checkProvider, prepared.pictures, prepared.links, found.answered, found.categories),
               creator
             )
             .map { written =>
@@ -193,7 +194,8 @@ object CollectionImport:
       notTaken: Vector[NotTaken] = Vector.empty
   )
   type Read = Read.T
-  object Read extends Newtype[Int, Pure]
+  object Read extends Newtype[Int, Pure]:
+    def total(values: Vector[Read]): Read = carry(values.map(unwrap).sum)
   type NotTaken = NotTaken.T
   object NotTaken extends Newtype[String, Pure]
   final case class Completed(records: Map[Asset.Key, MediaRecord], failed: Vector[Failure])
