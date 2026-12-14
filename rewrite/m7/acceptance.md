@@ -2606,3 +2606,113 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `f2d0a7bfe7` — `Resolve media collections and guard import admission` | media-model `domain/media/imports/{CollectionImport,ImportProvider,ImportProviders,ImportTarget,MediaJobs}.scala` and test `domain/media/imports/ImportProviderSuite.scala`; media-infra `domain/media/imports/PluginCollection.scala`; media-surface `domain/media/imports/MediaJobRunner.scala`; server `server/RegisteredMedia.scala`; server tests `server/{CollectionImportSuite,InMemoryMediaStoreSuite,InMemoryRegisteredMediaSuite,MediaJobsSuite,MediaStoreContract,PluginMediaImportContract,PostgresMediaStoreSuite,PostgresRegisteredMediaSuite,RegisteredMediaContract}.scala` |
 | `b7bfe602b0` — `Declare media import operations and render their reports` | media-wire `api/media/imports/{ImportOperations,MediaImport}.scala`; media-surface `domain/media/imports/{ImportHandlers,ImportReports,ImportWording,ImportsControllers}.scala`; server `server/ServerAnswers.scala`; server tests `server/{ImportReportsSuite,ImportsSurfaceContract,InMemoryImportsSurfaceSuite,PostgresImportsSurfaceSuite}.scala`; `docs/user-guide/reference/{cli,mcp-tools,rest-api}.md` |
 | `Record the S7 import boundary checks and remaining scope` | `rewrite/m7/acceptance.md` |
+
+## 60. S7 retained workers and converter thumbnails; S8 cover choice (2026-12-14)
+
+The incoming clean head was `7cfdb975f9` on `m7-s7`, newer than the head in the continuation brief. No WIP
+commit was present. This continuation adds three components; it does **not** complete S7 or S8, register
+imports in the production composition, or change any executable replay-ledger status. The production
+registration, policy/settings and retry/backoff assembly, job presentation and worker scheduling, generated
+registry/CLI snapshots and positional import/follow action remain unfinished. Original import execution
+and final-row replay, restored-copy writes and latency proofs remain unfinished too. These independent
+implementation tasks have not all been attributed to an upstream hold.
+
+`MediaJobRunner` now stores each admitted request together with its own `MediaJobs` worker. The import
+controller supplies the worker over that request's collection resolver and target reader, rather than
+letting a later drain select the runner's default worker. Paused cursors resume through the same retained
+worker. The latch-driven regression supplies distinct default and admitted workers, pauses after forty
+events and resumes to all three hundred, proving that the default worker is never called. This prepares
+generation retention for production assembly; it is not itself a plugin-reload or production-worker proof.
+The existing HTTP/MCP surface contract still runs on both stores and checks queued HTTP 202 acknowledgements
+before checkpoint writes.
+
+The converter boundary now exposes `/thumbnail`, with a Kindlings-derived response, the original multipart
+file, configured pixel budget and an explicitly supplied timeout. It sends no document inspection request.
+The library-infra `HttpConversion.Thumbnails` adapter implements media's `NewFigure.Thumbnails` port through that
+boundary; `HttpConversion.thumbnails` lends the same converter client. Chimney projects the result into the
+media record. The existing base64 boundary handles decoding; malformed or empty bytes, nonpositive
+dimensions and nonimage MIME are typed refusals. The media filename and the converter's returned bytes,
+MIME and dimensions are retained. The scripted request proof uses master's sixty-second thumbnail timeout
+independently of the document-conversion minimum; no new default was embedded in model code or silently substituted for it.
+Production settings still need to supply that budget when the adapter is assembled.
+
+The enabled real-converter/PostgreSQL ingest fixture additionally sends a 48 by 24 PNG through the actual
+thumbnail endpoint, requests sixteen pixels, checks both reported and measured 16 by 8 output dimensions,
+and checks refusal of corrupt input. This is a real converter bridge proof, not a proof of stored provider
+thumbnails, completed covers or figure ingestion. The four touched converter-boundary files were normalized
+with the existing `ImportConventions` tool; no refactoring rule was changed.
+
+S8's pure `CoverChoice` selects an already available Calibre cover, then the first usable ISBN, then OCLC.
+Checking a local cover's existence remains the owning collection/filesystem adapter's responsibility; this
+pure decision opens no file. The four cases preserve master's identifier normalization, including its length
+policy without adding an ISBN-checksum refusal. Cover acquisition, the populated cover/figure service twins,
+source-facts composition, illustration selection, licence filling, Calibre adapter, ingest hooks, surfaces,
+cover jobs and original S8 replay remain unimplemented by this continuation.
+
+### Unchanged upstream holds
+
+The owner's date-grammar decision remains in force: wait for a Kindlings release. The grammar-dependent
+replay lines in §53 stay held with the existing Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The separate typed per-collection licence-map derivation failure in §8 also prevents completing the
+production host settings reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are the existing recorded errors, not newly rerun reproducers. The library policy requires the fixes
+upstream; consuming a fixed release would require the dependency-pin edit forbidden by this brief. No raw-key
+replacement, handwritten reader/parser, dependency override or enforcement edit was introduced. The full
+production settings reader is stopped at that prerequisite. Neither hold was changed to a passing result.
+
+### Verification
+
+The final sweep passed all seventeen tasks on the final Scala sources: the fifteen required tasks (root
+`Test/compile`, uncached `testOnly *` for all six media parts, all six catalogue parts, architecture and
+server), the converter boundary suite and a dedicated real-converter run. It executed **1,630 cases in
+227 suite executions, zero failures and zero ignores**. The dedicated real-converter case also ran in the
+complete server suite. Evidence: `target/m7-s7-worker-final-gates6.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media and six catalogue `testOnly *` tasks | 573 cases in 94 suite executions passed |
+| converter boundary `testOnly *` | six cases in one suite passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,031 cases in 122 suites passed, including the enabled real-converter/PostgreSQL case |
+| dedicated real-converter run | one case passed |
+| `scripts/enforcement/format-check.sh` after source commits | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-worker-format-check-committed.log` |
+| package/import declarations after source commits | fourteen changed Scala files inspected; none require changes; `target/m7-s7-worker-import-check-committed.log` |
+| whitespace, protected paths and original answers | clean; no enforcement or original answer file changed |
+
+Earlier unsuccessful gates found enum-case shadowing, dynamic literal-only newtype construction in test
+tables, an in-progress constructor signature mismatch, a private MIME predicate, `E-PREFIX`/`E-FQN`, and a
+test scope that did not own both workers. The final code fixes those under the unchanged rules; a composed
+fixture now owns both workers. The first converter opt-in used `1` and failed with
+`ConfigException$WrongType: env variables: enabled has type STRING rather than BOOLEAN` before running
+the fixture. The corrected invocation uses `true`; no reader or test was weakened. The successful loader
+still emits the untagged clone's `fatal: No names found, cannot describe anything.` diagnostic.
+
+The foreground sbt server used GraalVM Community Java 25.0.5.1 and explicit test environment variables. The
+server fork used headless AWT and the enabled converter from a temporary project directory, with offline
+model access. These are transient invocation settings. Database scopes end in `_test` on loopback port
+55473; HTTP surface fixtures use port zero. No Metals session, paid provider, live provider request,
+schema change, oracle re-recording, dependency-pin change, enforcement edit, push, merge, reset, stash or
+other-branch change was used. Source commits use `git commit -S` and contain signature headers.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject | complete ownership |
+|---|---|
+| `e3276d9c3a` — `Retain the worker selected for each media import` | media-surface `domain/media/imports/{ImportsControllers,MediaJobRunner}.scala`; server test `server/MediaJobsSuite.scala` |
+| `4355ba5228` — `Generate media thumbnails through the converter boundary` | boundary-converter `kernel/boundary/converter/{Conversion,ConverterHttp,Protocol}.scala` and test `kernel/boundary/converter/ConverterHttpSuite.scala`; library-infra `domain/library/ingest/HttpConversion.scala`; media-model `domain/media/assets/Mime.scala` and test `domain/media/assets/AssetSuite.scala`; server tests `server/{ConverterThumbnailsSuite,RealConverterDbSuite}.scala` |
+| `907cd82073` — `Choose Calibre and Open Library cover keys` | media-model `domain/media/covers/CoverChoice.scala` and test `domain/media/covers/CoverChoiceSuite.scala` |
+| `Record the S7 worker and thumbnail continuation` | `rewrite/m7/acceptance.md` |
