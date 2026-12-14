@@ -24,12 +24,13 @@ private[catalogue] object SiteTypesSql:
     val stored = sql"CASE WHEN $p.site_type = ANY($known::text[]) THEN $p.site_type END"
     val types =
       sql"regexp_split_to_array(btrim(regexp_replace(lower($p.properties->>'feature_types'), '-[0-9]+\\s*(,|$$)', '\\1', 'g')), '\\s*,\\s*')"
-    val pleiades = best(types, _.pleiades)
+    val pleiades = sql"CASE WHEN $p.properties->>'feature_types' IS NOT NULL THEN ${best(types, _.pleiades)} END"
     val code = sql"upper(btrim($p.properties->>'fcode'))"
-    val geonames = best(sql"ARRAY[$code]", _.geonames)
+    val geonames = sql"CASE WHEN $p.properties->>'fcode' IS NOT NULL THEN ${best(sql"ARRAY[$code]", _.geonames)} END"
     val settled = sql"CASE WHEN $code LIKE 'P.%' THEN ${SiteType.Token("settlement")} END"
     val classes =
       sql"ARRAY(SELECT btrim(x) FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof($p.properties->'p31') = 'array' THEN $p.properties->'p31' ELSE '[]'::jsonb END) x)"
-    val own = best(classes, _.wikidata)
-    val imported = best(sql"ARRAY[btrim($p.properties->>'class')]", _.wikidata)
+    val own = sql"CASE WHEN jsonb_typeof($p.properties->'p31') = 'array' THEN ${best(classes, _.wikidata)} END"
+    val imported =
+      sql"CASE WHEN $p.properties->>'class' IS NOT NULL THEN ${best(sql"ARRAY[btrim($p.properties->>'class')]", _.wikidata)} END"
     sql"CASE WHEN $p.kind IN ('site', 'feature') THEN coalesce($stored, $pleiades, $geonames, $settled, $own, $imported) END"
