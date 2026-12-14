@@ -1,5 +1,11 @@
 # Command line (CLI)
 
+M7 defines generated `media providers`, `media import --body '<request JSON>'` and
+`media import-job --body '<request JSON>'` commands, awaiting production server registration. They support
+`--json` and the same grants as their HTTP operations. `import` defaults to preview; an apply names one
+place or event. `import-job` requires `dryRun: false` and acknowledges a queued job. The legacy positional
+provider, apply-as-job and bounded following flow remains unfinished; these declarations do not replace it.
+
 On `next`, `asset-links search` requires `media.read` and accepts `--citekey`, `--asset`, `--target_type`
 and `--target_id`. `asset-links add --body '{"citekey":"source2001_x","assetName":"figure.png","relation":"depicts","targetType":"place","targetId":"some_place"}'`
 requires `media.write`; an identical create retains its id and creator. `asset-links rm <id>` requires
