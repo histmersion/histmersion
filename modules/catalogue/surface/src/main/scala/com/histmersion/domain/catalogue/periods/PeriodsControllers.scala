@@ -1,20 +1,23 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.api.catalogue.periods.{
+import api.catalogue.periods.{
   Dataset as WireDataset,
   HistoricalPeriod as WirePeriod,
   PeriodsOperations,
   PresetRegion as WirePreset
 }
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.time.Year as WireYear
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
+
 import java.util.Locale
 
 final class PeriodsControllers(
@@ -168,7 +171,11 @@ object PeriodsControllers:
       id = WirePeriod.Id.lift.carried(period.id),
       label = WirePeriod.Label.lift.carried(period.label),
       authority = period.authority.map(WirePeriod.Authority.lift.carried(_)),
-      period = WirePeriod.Span(WireYear.lift.carried(period.period.start), WireYear.lift.carried(period.period.end)),
+      period = WirePeriod
+        .Span(
+          start = period.period.start.map(WireYear.lift.carried(_)),
+          end = period.period.end.map(WireYear.lift.carried(_))
+        ),
       region = period.region.map(WirePeriod.Region.lift.carried(_)),
       parentId = period.parentId.map(WirePeriod.Id.lift.carried(_)),
       preset = period.preset.map(presetRegion)

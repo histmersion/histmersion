@@ -1,8 +1,11 @@
 package com.histmersion
 package util.data.exchange
 
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.registry.Contribution
+import util.identity.{Origin, Record}
 
 import scala.caps.SharedCapability
 
@@ -20,4 +23,6 @@ trait Carried extends SharedCapability:
   def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, Option[A]]
 
 object Carried:
+  final case class Mark(uid: Id[Record], origin: Id[Origin], updated: Bundle.Time, creator: Creator)
+
   final case class Metadata(asOf: Option[Bundle.Time], reference: Option[Bundle.Reference]) derives CanEqual

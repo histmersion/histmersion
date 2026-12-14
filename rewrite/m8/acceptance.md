@@ -1530,3 +1530,24 @@ or evidence state. PostgreSQL uses the existing public passage/source and attest
 All seven architecture suites passed at this checkpoint. The final raw-scan correction passed both targeted
 suites again. No capture, oracle answer, enforcement code or suppression changed. This closes these owner
 decision and handoff contracts, not S6/S8/S9 planner, bundle apply or final-row ledger execution.
+
+## 29. Canonical catalogue period exchange seam (2026-12-14)
+
+Period carried reads now return the existing `StoredPeriod` and `HistoricalPeriod` models with owner-written
+identity, origin, creator and update metadata. PostgreSQL selects local rows only, orders pages by UID and uses
+a strict since cutoff. The memory twin retains metadata through actual period-service writes and preserves the
+original identity and creator on updates. Missing metadata is refused rather than invented during export.
+Separate stored archive lines convert with Chimney in both directions.
+
+The canonical period model now retains open historical bounds through the existing `Span` value. Stored range
+decoding and the public wire span preserve them too. Period search and child ordering use historical start,
+Unicode codepoint label and id, matching explicit PostgreSQL ordering even under a linguistic collation.
+Canonical period matching implements master's normalized label and overlap rules; same-id decisions compare
+the complete span and label fingerprint, while keep-right folds retain the local key and identity.
+
+`PeriodDecisionSuite` passed two pure cases. `PeriodExchangeSuite` passed its shared contract on memory and
+PostgreSQL, two cases total, covering local/seed selection, UID pagination, strict cutoffs, update provenance,
+Chimney round trips, open and unbounded ranges, and Unicode ordering. All seven architecture suites passed.
+This is the period prerequisite for S5b. Places, events, evidence and auxiliary carried records, the registered
+catalogue binding and catalogue compact whole/since replay remain unimplemented; no catalogue acceptance or
+`MissingBinding` refusal is promoted by this seam. No enforcement or oracle answer changed.

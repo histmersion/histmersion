@@ -1,17 +1,18 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
+
+import domain.catalogue.periods.stored.{MalformedPeriodRow, PeriodRow}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import kernel.boundary.db.PeriodDb
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Schema
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.catalogue.periods.stored.{MalformedPeriodRow, PeriodRow}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Period
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.PeriodDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Schema
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
 
 final class PostgresPeriodRepository extends PeriodService.Repository:
   private val table = Schema.Table("periods")
@@ -28,7 +29,7 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
       .map(_.headOption.map(_.period))
 
   def children(id: HistoricalPeriod.Id)(using ReadTx): Either[Problems, Vector[HistoricalPeriod]] =
-    sql"${PeriodRow.selected} WHERE parent_id = $id ORDER BY lower(period), label, id"
+    sql"${PeriodRow.selected} WHERE parent_id = $id ORDER BY lower(period) NULLS FIRST, label COLLATE \"C\", id COLLATE \"C\""
       .query[PeriodRow.Tuple]
       .rows
       .map(_.map(PeriodRow.fromTuple))
@@ -43,7 +44,7 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
             AND ($region::text IS NULL OR lower(region) = lower($region))
             AND ((${asked.from}::bigint IS NULL AND ${asked.to}::bigint IS NULL)
                  OR period && int8range(${asked.from}::bigint, ${asked.to}::bigint, '[]'))
-          ORDER BY lower(period), label, id"""
+          ORDER BY lower(period) NULLS FIRST, label COLLATE "C", id COLLATE "C""""
       .query[PeriodRow.Tuple]
       .rows
       .map(_.map(PeriodRow.fromTuple))
@@ -70,14 +71,19 @@ final class PostgresPeriodRepository extends PeriodService.Repository:
       WriteTx
   )(using creator: Creator): Either[Problems, PeriodService.Count] =
     val _ = rows.map { row =>
-      sql"""INSERT INTO periods (id, label, authority, period, region, parent_id, dataset, preset, creator, created_at)
-            VALUES (${row.period.id}, ${row.period.label}, ${row.period.authority}, ${row.period.period}::int8range,
+      sql"""INSERT INTO periods (id, label, authority, period, region, parent_id, dataset, preset, creator, created_at, uid, origin, updated_at)
+            VALUES (${row.period.id}, ${row.period.label}, ${row.period.authority}, ${PeriodDb.text(
+          start = row.period.period.start,
+          end = row.period.period.end
+        )}::int8range,
                     ${row.period.region}, ${row.period.parentId}, ${Dataset.wire(row.dataset)},
-                    ${row.period.preset.map(_.wire)}, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
+                    ${row.period.preset.map(_.wire)}, ${StoredCreator.written(creator)}::jsonb, $at::timestamptz,
+                    coalesce(${row.mark.map(_.uid)}::uuid, uuidv7()),
+                    coalesce(${row.mark.map(_.origin)}::uuid, histmersion_instance_id()), $at::timestamptz)
             ON CONFLICT (id) DO UPDATE SET
               label = EXCLUDED.label, authority = EXCLUDED.authority, period = EXCLUDED.period,
               region = EXCLUDED.region, parent_id = EXCLUDED.parent_id, dataset = EXCLUDED.dataset,
-              preset = coalesce(EXCLUDED.preset, periods.preset)""".update.written
+              preset = coalesce(EXCLUDED.preset, periods.preset), updated_at = EXCLUDED.updated_at""".update.written
     }
     Right(PeriodService.Count.of(rows))
 
