@@ -84,6 +84,7 @@ import domain.media.assets.{
   ReadService,
   TargetFacts
 }
+import domain.media.figures.FigureService
 import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
   Bookmark,
@@ -365,6 +366,7 @@ final case class TestComposition(
       findings: FindingService,
       citations: CitationService,
       storedAssets: Option[AssetService] = None,
+      storedFigureLicences: Option[FigureService] = None,
       storedPictures: Option[PictureService] = None,
       storedMedia: Option[ReadService] = None,
       storedAssetLinks: Option[AssetLinkService] = None,
@@ -486,6 +488,8 @@ final case class TestComposition(
         )
       ),
       figureMeasure = FigureHeader,
+      figureLicences =
+        storedFigureLicences.getOrElse(FigureService.InMemory(library, Source.Media(), TestComposition.clock)),
       assetLimit = media.limits.assetBytes,
       mediaReads = storedMedia.getOrElse(ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode)),
       pictures = storedPictures.getOrElse(

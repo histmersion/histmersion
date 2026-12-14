@@ -93,6 +93,7 @@ import domain.library.sources.{
   EventSourceReferrer,
   LibraryLinkAliases,
   MediaReferrer,
+  PostgresFigureSources,
   PostgresPassageSource,
   PostgresSourceFacts,
   PostgresSourceRepository,
@@ -106,6 +107,7 @@ import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
+import domain.media.figures.FigureStore
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.{CatalogueLinkAliases, PostgresMediaReferences}
@@ -758,6 +760,7 @@ import scala.jdk.CollectionConverters.*
                                 repository = AssetRepo()
                               ),
                               figureMeasure = FigureHeader,
+                              figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
                               assetLimit = media.limits.assetBytes,
                               mediaReads = ReadService(
                                 transactor = opened.transactor,

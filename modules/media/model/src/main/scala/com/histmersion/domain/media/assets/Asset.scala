@@ -93,6 +93,10 @@ object Asset:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def of(clock: Clock): Time = carry(clock.instant())
+    private[media] def advanced(stored: Time, offered: Time): Time =
+      carry(
+        if unwrap(offered).isAfter(unwrap(stored)) then unwrap(offered) else unwrap(stored).plus(1L, ChronoUnit.MICROS)
+      )
     private[media] def serial(at: Time): Serial =
       Serial.of(ChronoUnit.MICROS.between(Instant.EPOCH, unwrap(at)))
 

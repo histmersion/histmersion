@@ -6,12 +6,14 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.rights.Licence as KernelLicence
 import domain.kernel.time.{Period, Year}
 import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService}
+import domain.media.figures.FigureService
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
 import util.data.exchange.Fingerprint
@@ -21,6 +23,7 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
@@ -524,7 +527,19 @@ object Source:
         Right(current.fold(target)(key => target.modify(_.key).setTo(AssetLink.Key.lift.carried(key))))
       case AssetLink.Kind.Place | AssetLink.Kind.Event | AssetLink.Kind.Article => lower.target(state, target)
 
-  final class Media extends AssetService.Memory[LibraryState]:
+  final class Media extends AssetService.Memory[LibraryState], FigureService.Memory[LibraryState]:
+    def licences(state: LibraryState): Vector[FigureService.SourceLicence] =
+      state.sources.values.toVector
+        .sortBy(_.citekey)
+        .flatMap(source =>
+          source.licence.map(licence =>
+            (
+              Asset.Source.lift.carried(source.citekey),
+              KernelLicence.Statement.lift.carried(licence)
+            ).transformInto[FigureService.SourceLicence]
+          )
+        )
+
     def media(state: LibraryState): MediaState = state.media
 
     def updated(state: LibraryState, media: MediaState): LibraryState = state.modify(_.media).setTo(media)

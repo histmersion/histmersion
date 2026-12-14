@@ -6,6 +6,10 @@ M7 defines generated `media providers`, `media import --body '<request JSON>'` a
 place or event. `import-job` requires `dryRun: false` and acknowledges a queued job. The legacy positional
 provider, apply-as-job and bounded following flow remains unfinished; these declarations do not replace it.
 
+On `next`, `media fill-licences` requires `media.write` and previews the number of blank source-figure
+licences that can inherit nonblank source rights. Pass `--apply true` to write them atomically. Explicit figure
+rights and provider pictures are retained; the response includes counts per source and supports `--json`.
+
 On `next`, `asset-links search` requires `media.read` and accepts `--citekey`, `--asset`, `--target_type`
 and `--target_id`. `asset-links add --body '{"citekey":"source2001_x","assetName":"figure.png","relation":"depicts","targetType":"place","targetId":"some_place"}'`
 requires `media.write`; an identical create retains its id and creator. `asset-links rm <id>` requires

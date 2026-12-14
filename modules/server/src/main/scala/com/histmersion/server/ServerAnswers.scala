@@ -37,6 +37,7 @@ import domain.media.assets.{
   MediaWording,
   PictureControllers
 }
+import domain.media.figures.FigureService
 import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
@@ -62,6 +63,12 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case FigureService.Problem.Changed =>
+      ServerAnswers.entry(
+        WireProblem.Group("media"),
+        WireProblem.Case("Changed"),
+        WireProblem.Text("the eligible figures changed while their licences were being filled; try again")
+      )
     case request: ImportsControllers.Problem  => ImportWording.request(request)
     case provider: ImportProvider.Problem     => ImportWording.provider(provider)
     case target: ImportTarget.Problem         => ImportWording.target(target)

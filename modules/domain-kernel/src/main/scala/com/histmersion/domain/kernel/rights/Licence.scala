@@ -17,6 +17,9 @@ object Licence:
   type Statement = Statement.T
   object Statement extends Newtype[String, Pure]:
     def from(text: String): Statement = carry(text)
+    def inherited(statement: Statement): Option[Statement] =
+      val trimmed = unwrap(statement).replaceAll("^ +| +$", "")
+      Option.when(trimmed.nonEmpty)(carry(trimmed))
     private[rights] def text(value: Statement): String = unwrap(value)
 
   type Url = Url.T

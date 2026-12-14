@@ -6,6 +6,7 @@ import domain.kernel.problem.Problems
 import domain.library.sources.{
   ArticleMentions,
   Body,
+  PostgresFigureSources,
   PostgresSourceFacts,
   PostgresSourceRepository,
   Source,
@@ -18,6 +19,7 @@ import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, AssetService, SourceFacts, TargetFacts}
+import domain.media.figures.FigureStore
 import kernel.Like
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -87,7 +89,9 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
               assets = AssetRepo(),
               pictures = DisplayedRepo()
             ),
-            reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo())
+            reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo()),
+            figures = FigureStore(database.transactor, PostgresFigureSources(), site.clock),
+            transactions = database.transactor
           )
         )
       }
