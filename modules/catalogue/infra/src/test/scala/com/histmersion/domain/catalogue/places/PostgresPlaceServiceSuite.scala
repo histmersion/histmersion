@@ -1,16 +1,40 @@
 package com.histmersion
 package domain.catalogue.places
 
-import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Database, Instance, TestDatabase}
-import util.database.Sql.written
+import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceServiceSuite extends PlaceServiceContract:
   private def application: Instance.Holder = Instance.Holder("place-service-suite")
+
+  test("rematerialisation retains every placeholder sharing one resolved name and period"):
+    TestDatabase.scratch("catalogue_shared_name") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        seed(database)
+        val answer = database.transactor.write {
+          val _ = sql"""INSERT INTO findings (id, citekey, claim, region_name, geom, period, creator)
+              SELECT f.id, 'zzsrc', 'a shared region', 'Zzland', ST_PointOnSurface(p.geom),
+                     '[-1300,-1289)'::int8range, '{"kind": "unattributed", "surface": "rest"}'
+              FROM unnest(ARRAY['zz_shared_1','zz_shared_2']) AS f(id) CROSS JOIN places p WHERE p.id=$landId""".update.written
+          PostgresGazetteerRepository().materialisePlaces(Vector(landId), GazetteerService.ToleranceKm(10.0))
+        }
+        assertEquals(answer, Right(()))
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT finding_id FROM finding_places WHERE place_id=$landId ORDER BY finding_id COLLATE \"C\""
+              .query[String]
+              .rows
+          ),
+          Right(Vector("zz_shared_1", "zz_shared_2"))
+        )
+      }
+    }
 
   private def seed(database: Database): Unit =
     val seeded = database.transactor.write(

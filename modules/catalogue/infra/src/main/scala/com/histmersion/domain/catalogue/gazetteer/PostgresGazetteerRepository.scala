@@ -738,6 +738,26 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
   private def placeholderRowFromTuple(tuple: placeholderRowTuple): PlaceholderRow =
     PlaceholderRow(id = tuple._1, name = tuple._2, lo = tuple._3, hi = tuple._4)
 
+  private type FindingName = (String, Option[Long], Option[Long])
+
+  private def resolveNames(names: Vector[FindingName], hint: Geocode.KindHint)(using
+      ReadTx
+  ): Map[FindingName, Place.Id] =
+    names.distinct.flatMap { key =>
+      val (name, lo, hi) = key
+      Geocoding
+        .resolve(
+          this,
+          Geocode.Attempt.Name.lifted(name),
+          hint,
+          Geocode.periodOf(from = lo.flatMap(Gazetteer.YearLong.year), to = hi.flatMap(Gazetteer.YearLong.year)),
+          placeholderMin
+        )
+        .toOption
+        .flatten
+        .map(found => key -> found.placeId)
+    }.toMap
+
   private def placeholders()(using ReadTx): (Vector[SqlText], Vector[(SqlText, Place.Id)]) =
     val rows = sql"""SELECT f.id, nullif(btrim(f.region_name), ''), lower(f.period), coalesce(upper(f.period) - 1, NULL)
                      FROM findings f WHERE f.geom IS NOT NULL AND ${placeholderSql(sql"f")}"""
@@ -746,24 +766,10 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       .map(_.map(placeholderRowFromTuple))
       .getOrElse(Vector.empty)
     val phIds = rows.map(_.id)
+    val resolved =
+      resolveNames(rows.flatMap(row => row.name.map(name => (name, row.lo, row.hi))), Geocode.KindHint.Region)
     val named = rows.flatMap { row =>
-      row.name.toVector.flatMap { n =>
-        Geocoding
-          .resolve(
-            this,
-            Geocode.Attempt.Name.lifted(n),
-            Geocode.KindHint.Region,
-            Geocode.periodOf(
-              from = row.lo.flatMap(Gazetteer.YearLong.year),
-              to = row.hi.flatMap(Gazetteer.YearLong.year)
-            ),
-            placeholderMin
-          )
-          .toOption
-          .flatten
-          .map(r => (row.id, r.placeId))
-          .toVector
-      }
+      row.name.flatMap(name => resolved.get((name, row.lo, row.hi))).map(row.id -> _)
     }
     (phIds, named)
 
@@ -840,22 +846,9 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
         .getOrElse(Vector.empty)
         .toSet
       val wanted = named.filter(f => keysOf(f.name).exists(k => hits.contains(k)))
+      val places = resolveNames(wanted.map(f => (f.name, f.lo, f.hi)), Geocode.KindHint.Unknown)
       val resolved = wanted.flatMap { f =>
-        Geocoding
-          .resolve(
-            this,
-            Geocode.Attempt.Name.lifted(f.name),
-            Geocode.KindHint.Unknown,
-            Geocode.periodOf(
-              from = f.lo.flatMap(Gazetteer.YearLong.year),
-              to = f.hi.flatMap(Gazetteer.YearLong.year)
-            ),
-            placeholderMin
-          )
-          .toOption
-          .flatten
-          .map(r => (f.id, r.placeId))
-          .toVector
+        places.get((f.name, f.lo, f.hi)).map(f.id -> _)
       }
       if resolved.isEmpty then 0
       else
