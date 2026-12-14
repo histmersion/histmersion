@@ -19,6 +19,7 @@ up)
     -o "-p $port -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c max_connections=300" start >/dev/null
   "$pg/createdb" -h 127.0.0.1 -p "$port" -U histmersion histmersion_test
   echo "HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:$port/histmersion_test"
+  echo "PATH=$pg:$PATH"
   ;;
 down)
   "$pg/pg_ctl" -D "$directory" -m fast -w stop >/dev/null 2>&1 || true
