@@ -341,7 +341,14 @@ object Architecture {
   }
 
   def testEdges(part: Part): Seq[String] =
-    if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
+    if part.id == "architecture" then
+      parts
+        .filter(p =>
+          p.platform == Target.JVM && p.rulesPlugin && p.id != "architecture" &&
+            p.id != "enforcement-canaries"
+        )
+        .map(_.id)
+    else if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
     else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
     else Seq.empty
 
