@@ -18,6 +18,8 @@ final class AssetSuite extends FunSuite:
     assertEquals(Mime.contentType(Mime("IMAGE/PNG; charset=binary")), Mime("image/png"))
     assert(Mime.image(Mime.contentType(Mime(" image/jpeg "))))
     assert(!Mime.image(Mime.contentType(Mime("text/html; charset=utf-8"))))
+    assertEquals(Mime.imageType(Mime("IMAGE/PNG; charset=binary")), Some(Mime("image/png")))
+    assertEquals(Mime.imageType(Mime("text/html; charset=utf-8")), None)
 
   test("asset dates accept one-sided and fully open periods and reject inversions"):
     assertEquals(Asset.Period.from(start = None, end = None), Right(Asset.Period.open))

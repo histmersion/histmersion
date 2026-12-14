@@ -1,6 +1,8 @@
-package com.histmersion.kernel.boundary.converter
+package com.histmersion
+package kernel.boundary.converter
 
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.NewtypeJson.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 object Protocol:
