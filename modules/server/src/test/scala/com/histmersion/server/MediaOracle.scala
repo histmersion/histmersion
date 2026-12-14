@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import util.database.TestDatabase
+
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
@@ -78,6 +80,20 @@ object MediaOracle:
     require(digest == artifact.sha256, s"media artifact changed: ${artifact.file}")
     require(artifact.bytes.forall(_ == value.size.toLong), s"media artifact length changed: ${artifact.file}")
     value
+
+  def restore(suite: String, artifact: Artifact): Unit =
+    val sql = String(checked(artifact).toArray, UTF_8)
+    val tables = sql.linesIterator
+      .collect {
+        case line if line.startsWith("INSERT INTO public.") =>
+          line.stripPrefix("INSERT INTO public.").takeWhile(_ != ' ')
+      }
+      .toVector
+      .distinct
+      .sorted
+    val clear = if tables.isEmpty then ""
+    else s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE;"
+    TestDatabase.scripted(suite = suite, script = s"SET session_replication_role = replica; $clear\n$sql")
 
   def read(capture: Capture): Boolean =
     val path = capture.request.path.takeWhile(_ != '?')

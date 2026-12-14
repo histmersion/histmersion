@@ -2,6 +2,7 @@ package com.histmersion
 package domain.media.assets
 
 import api.kernel.problem.Problem as WireProblem
+import api.kernel.time.Year as WireYear
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 
@@ -13,6 +14,13 @@ object MediaWording:
       entry(WireProblem.Case("InvalidSource"), Line.of(s"'${source.shown}' is not a valid citekey"))
     case Asset.Problem.InvertedPeriod =>
       entry(WireProblem.Case("InvertedPeriod"), Line.of("periodStart must not follow periodEnd"))
+    case Asset.Problem.InvertedFigurePeriod(source, name, start, end) =>
+      entry(
+        WireProblem.Case("InvertedPeriod"),
+        Line.of(
+          s"asset '${source.shown}/${name.shown}': the period would start (${WireYear.reckoned(WireYear.lift.carried(start))}) after it ends (${WireYear.reckoned(WireYear.lift.carried(end))})"
+        )
+      )
     case Asset.Problem.Missing(uid) => entry(WireProblem.Case("Missing"), Line.of(s"No picture '${uid.shown}'"))
     case Asset.Problem.MissingFigure(source, name) =>
       entry(WireProblem.Case("MissingFigure"), Line.of(s"No asset '${source.shown}/${name.shown}'"))
@@ -21,7 +29,7 @@ object MediaWording:
     case Asset.Problem.MissingTarget(target) =>
       entry(WireProblem.Case("MissingTarget"), Line.of(s"No picture target '${target.key.shown}'"))
     case Asset.Problem.MissingThumbnail(uid) =>
-      entry(WireProblem.Case("MissingThumbnail"), Line.of(s"No thumbnail for picture '${uid.shown}'"))
+      entry(WireProblem.Case("MissingThumbnail"), Line.of(s"No picture '${uid.shown}'"))
     case Asset.Problem.EmptyGeometry(uid) =>
       entry(WireProblem.Case("EmptyGeometry"), Line.of(s"Picture '${uid.shown}' has empty stored geometry"))
     case Asset.Problem.Conflict(uid) =>

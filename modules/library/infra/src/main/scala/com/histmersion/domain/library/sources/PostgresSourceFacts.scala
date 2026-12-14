@@ -34,7 +34,8 @@ final class PostgresSourceFacts(repository: Source.Repository) extends SourceFac
     yield Asset.Source.lift.carried(stored.citekey)
 
   def touch(source: Asset.Source, at: Asset.Time)(using WriteTx): Either[Problems, Unit] =
-    val count = sql"UPDATE sources SET updated_at = $at WHERE citekey = $source".update.written
+    val count =
+      sql"UPDATE sources SET updated_at = greatest(updated_at + interval '1 microsecond', $at) WHERE citekey = $source".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.MissingSource(source)))
 
   def locked(source: Asset.Source)(using WriteTx): Either[Problems, Asset.Source] =

@@ -88,11 +88,13 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(stored.map(_.figure), Vector(first, second))
       assertEquals(loaded(world.assets.show(stored.head.uid)).figure, first)
       assertEquals(loaded(world.assets.detail(source, first.name)).figure, first)
+      val touched = loaded(world.sources.get(key)).updated
       val _ = loaded(world.assets.addFigures(source, Vector(figure(first.name, 3)), creator))
       assertEquals(figures(world).map(_.figure), Vector(first, second))
       assertEquals(figures(world).map(_.uid), stored.map(_.uid))
       assertEquals(figures(world).map(_.provenance.creator), Vector(creator, creator))
       assert(loaded(world.sources.get(key)).updated != before.updated)
+      assert(loaded(world.sources.get(key)).updated != touched)
     }
 
   test("replacement retains identity across a hash rename and changes bytes under a retained name"):
@@ -139,7 +141,12 @@ abstract class AssetServiceContract extends FunSuite:
         start = None,
         end = Some(Some(Year(-1700L)))
       )
-      assert(world.assets.patch(source, figureA.name, inverted, creator).isLeft)
+      val refused = world.assets.patch(source, figureA.name, inverted, creator)
+      assert(refused.swap.toOption.exists(_.toVector.exists {
+        case Asset.Problem.InvertedFigurePeriod(foundSource, name, start, end) =>
+          foundSource == source && name == figureA.name && start == Year(-1600L) && end == Year(-1700L)
+        case _ => false
+      }))
       val unchanged = loaded(world.assets.detail(source, figureA.name))
       assertEquals(unchanged.period, end.period)
       assertEquals(unchanged.caption, end.caption)

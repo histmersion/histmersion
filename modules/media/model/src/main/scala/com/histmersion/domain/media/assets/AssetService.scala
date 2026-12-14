@@ -71,15 +71,16 @@ object AssetService:
 
   private def missing(problem: Asset.Problem): Problems = NonEmptyVector.one(problem)
 
-  private def patched(asset: Asset, patch: Asset.Patch, at: Asset.Time): Either[Problems, Asset] =
+  private def patched(source: Asset.Source, asset: Asset, patch: Asset.Patch, at: Asset.Time): Either[Problems, Asset] =
     if asset.revision != patch.revision then Left(missing(Asset.Problem.Conflict(asset.uid)))
     else
-      val bounds = if patch.start.isEmpty && patch.end.isEmpty then Right(asset.period)
-      else
-        Asset.Period.from(
-          start = patch.start.getOrElse(asset.period.start),
-          end = patch.end.getOrElse(asset.period.end)
-        )
+      val start = patch.start.getOrElse(asset.period.start)
+      val end = patch.end.getOrElse(asset.period.end)
+      val bounds = (start, end) match
+        case (Some(start), Some(end)) if start.follows(end) =>
+          Left(Asset.Problem.InvertedFigurePeriod(source = source, name = asset.figure.name, start = start, end = end))
+        case _ if patch.start.isEmpty && patch.end.isEmpty => Right(asset.period)
+        case _                                             => Asset.Period.from(start = start, end = end)
       bounds.left
         .map(missing)
         .map(period =>
@@ -153,8 +154,8 @@ object AssetService:
               current.find(_.figure.name == figure.name) match
                 case Some(asset) if replace && asset.figure != figure =>
                   repository.rewrite(asset.modify(_.figure).setTo(figure), asset.revision).map(_ => ())
-                case Some(_) => Right(())
-                case None    =>
+                case Some(asset) => repository.retain(asset)
+                case None        =>
                   prepared
                     .find(_.figure.name == figure.name)
                     .toRight(missing(Asset.Problem.MissingFigure(source = key, name = figure.name)))
@@ -200,7 +201,7 @@ object AssetService:
         for
           key <- sources.current(source).flatMap(sources.locked)
           asset <- repository.named(key, name).flatMap(_.toRight(missing(Asset.Problem.MissingFigure(source, name))))
-          next <- patched(asset, patch, at)
+          next <- patched(key, asset, patch, at)
           saved <- repository.rewrite(next, asset.revision)
         yield saved
       }
@@ -309,6 +310,6 @@ object AssetService:
           asset <- mine(media, key)
             .find(_.figure.name == name)
             .toRight(missing(Asset.Problem.MissingFigure(source, name)))
-          next <- patched(asset, patch, at)
+          next <- patched(key, asset, patch, at)
         yield memory.updated(before, media.modify(_.assets).using(_.updated(asset.uid, next))) -> next
       }

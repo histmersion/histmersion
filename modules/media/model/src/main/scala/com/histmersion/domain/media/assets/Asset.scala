@@ -164,6 +164,7 @@ object Asset:
     def provider(provider: Provider, key: Key)(using ReadTx): Either[Problems, Option[Asset]]
     def known(provider: Provider, keys: Vector[Key])(using ReadTx): Either[Problems, Map[Key, Known]]
     def insert(asset: Asset)(using WriteTx): Either[Problems, Asset]
+    def retain(asset: Asset)(using WriteTx): Either[Problems, Unit]
     def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
     def remove(asset: Asset)(using WriteTx): Either[Problems, Unit]
 
@@ -193,6 +194,7 @@ object Asset:
 
   enum Problem extends KernelProblem derives CanEqual:
     case InvertedPeriod
+    case InvertedFigurePeriod(source: Source, name: Name, start: Year, end: Year)
     case Missing(uid: Id[Asset])
     case MissingFigure(source: Source, name: Name)
     case MissingSource(source: Source)
@@ -203,7 +205,7 @@ object Asset:
     case Conflict(uid: Id[Asset])
 
     def outcome: Outcome = this match
-      case InvertedPeriod | InvalidSource(_)                                                            => Outcome.Usage
+      case InvertedPeriod | InvertedFigurePeriod(_, _, _, _) | InvalidSource(_)                         => Outcome.Usage
       case Missing(_) | MissingFigure(_, _) | MissingSource(_) | MissingTarget(_) | MissingThumbnail(_) =>
         Outcome.NotFound
       case Conflict(_)      => Outcome.Conflict

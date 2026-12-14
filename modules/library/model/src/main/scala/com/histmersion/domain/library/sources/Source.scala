@@ -124,6 +124,10 @@ object Source:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def of(clock: Clock): Time = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    private[sources] def advanced(stored: Time, offered: Time): Time =
+      carry(
+        if unwrap(offered).isAfter(unwrap(stored)) then unwrap(offered) else unwrap(stored).plus(1L, ChronoUnit.MICROS)
+      )
 
   enum Status derives CanEqual:
     case Foundational, Current, Contested, Superseded, Debunked, Retracted, Unassessed
@@ -258,7 +262,14 @@ object Source:
       for
         key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.MissingSource(source)))
         stored <- state.sources.get(key).toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source)))
-      yield state.modify(_.sources).using(_.updated(key, stored.modify(_.updated).setTo(Source.Time.lift.carried(at))))
+      yield state
+        .modify(_.sources)
+        .using(
+          _.updated(
+            key,
+            stored.modify(_.updated).setTo(Time.advanced(stored = stored.updated, offered = Time.lift.carried(at)))
+          )
+        )
 
   trait Repository:
     def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Isbn]]

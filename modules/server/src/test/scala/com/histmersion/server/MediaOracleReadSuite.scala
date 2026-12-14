@@ -68,20 +68,7 @@ final class MediaOracleReadSuite extends FunSuite:
       TestDatabase.scratch(suite, collation = TestDatabase.Collation.Cluster) { settings =>
         TestDatabase.opened(settings, Instance.Holder("media-oracle-read")) { database =>
           val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-          val sql = String(MediaOracle.checked(capture.checkpoint).toArray, UTF_8)
-          val tables = sql.linesIterator
-            .collect {
-              case line if line.startsWith("INSERT INTO public.") =>
-                line.stripPrefix("INSERT INTO public.").takeWhile(_ != ' ')
-            }
-            .toVector
-            .distinct
-            .sorted
-          val clear =
-            if tables.nonEmpty then
-              s"TRUNCATE ${tables.map(table => s"public.$table").mkString(", ")} RESTART IDENTITY CASCADE;"
-            else ""
-          TestDatabase.scripted(suite, s"SET session_replication_role = replica; $clear\n$sql")
+          MediaOracle.restore(suite, capture.checkpoint)
           val expected = MediaOracle.checked(capture.response.body)
           MediaOracleServer.served(database) { (client, port) =>
             val response = basicRequest

@@ -91,7 +91,7 @@ final private[assets] class AssetRepo extends Asset.Repository:
           )
         }.toMap)
 
-  def insert(asset: Asset)(using WriteTx): Either[Problems, Asset] =
+  private def attempted(asset: Asset)(using WriteTx): Int =
     val (source, provider, key, page, original) = asset.origin match
       case Asset.Origin.Source(source, page, original)          => (Some(source), None, None, page, original)
       case Asset.Origin.Provider(provider, key, page, original) => (None, Some(provider), Some(key), page, original)
@@ -111,7 +111,15 @@ final private[assets] class AssetRepo extends Asset.Repository:
         ${asset.thumbnail.flatMap(_.width)}, ${asset.thumbnail.flatMap(_.height)}, ${asset.retrieved},
         ${StoredCreator.column(asset.provenance.creator)}, ${asset.provenance.created},
         ${asset.provenance.updated}, ${asset.provenance.origin}) ON CONFLICT DO NOTHING""".update.written
-    Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
+    count
+
+  def insert(asset: Asset)(using WriteTx): Either[Problems, Asset] =
+    Either
+      .cond(attempted(asset) == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))
+      .flatMap(_ => saved(asset.uid))
+
+  def retain(asset: Asset)(using WriteTx): Either[Problems, Unit] =
+    Either.cond(attempted(asset) == 0, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))
 
   def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset] =
     val period = AssetRow.range(asset.period)
