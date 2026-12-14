@@ -1,8 +1,9 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Words
-import com.histmersion.util.identity.{Referable, Referables, Reference}
+import domain.kernel.problem.Problems
+import kernel.Words
+import util.identity.{Referable, Referables, Reference}
 
 final case class Listed[A](record: A, shown: Listed.Shown)
 
@@ -32,3 +33,12 @@ object Listed:
     referables
       .describe(references)
       .map(described => records.map(record => Listed(record, Shown.of(target(record), stored(record), described))))
+
+  def one[A](referables: Referables, record: A)(
+      target: A -> Target,
+      stored: A -> Option[Target.Label]
+  ): Either[Problems, Listed[A]] =
+    val selected = target(record)
+    referables
+      .describe(Target.item(selected).map(_.reference).toSet)
+      .map(described => Listed(record, Shown.of(selected, stored(record), described)))

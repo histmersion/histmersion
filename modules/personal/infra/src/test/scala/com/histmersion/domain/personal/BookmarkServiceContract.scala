@@ -1,18 +1,22 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.principal.User
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Words
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.paging.Paging
+import domain.kernel.principal.User
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import kernel.Words
+import util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
+import util.nonempty.NonEmptyVector
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
-import munit.FunSuite
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
 
 abstract class BookmarkServiceContract extends FunSuite:
   protected def withService[A](site: BookmarkService.Site)(use: BookmarkService => A): A
@@ -81,6 +85,30 @@ abstract class BookmarkServiceContract extends FunSuite:
       assertEquals(first.map(_.label), Right(Some(Bookmark.Label("read first"))))
       assertEquals(first.map(_.creator), Right(web))
       assertEquals(records(bookmarks.list(someoneElse, all)), Right(Vector.empty))
+    }
+
+  test("a refused creation view rolls back a new bookmark and an existing bookmark's relabel"):
+    val refusing = AtomicBoolean(false)
+    val missing = Id.lift[Bookmark].carried(recordOf(99L))
+    val source = new Referable:
+      def kinds: Set[Reference.Kind] = Set(Reference.Kind.Source)
+      def resolve(kind: Reference.Kind, key: Reference.Key): Either[Problems, Option[Reference]] = Right(None)
+      def describe(references: Set[Reference]): Either[Problems, Map[Reference, Referable.Described]] =
+        if refusing.get() then Left(NonEmptyVector.one(Bookmark.Problem.Missing(missing))) else Right(Map.empty)
+    val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
+    val referables = Referables.of(Vector(source)).getOrElse(fail("one source owner"))
+    val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
+    withService(BookmarkService.Site(clock, Ids(clock, Random(17)), origin, referables)) { bookmarks =>
+      val first = bookmarks.addListed(me, added(hittites), web).getOrElse(fail("no first bookmark"))
+      val before = records(bookmarks.list(me, all))
+      assertEquals(before, Right(Vector(first.record)))
+      refusing.set(true)
+      val fresh = added(Target.Item(Reference.Kind.Source, beckman, None))
+      assertEquals(refusals(bookmarks.addListed(me, fresh, web)), Vector(Bookmark.Problem.Missing(missing)))
+      val relabel = BookmarkService.Added(hittites, Some(Bookmark.Label("Changed")), None)
+      assertEquals(refusals(bookmarks.addListed(me, relabel, web)), Vector(Bookmark.Problem.Missing(missing)))
+      refusing.set(false)
+      assertEquals(records(bookmarks.list(me, all)), before)
     }
 
   test("every target shape is kept as added"):

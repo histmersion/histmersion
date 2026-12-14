@@ -5,9 +5,19 @@ import api.personal.PersonalOperations
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Caller, Handlers}
 
 final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer) extends Handlers[PersonalOperations]:
+  override def answerFrom[I, O](operation: PersonalOperations[I, O], input: I, caller: Caller): Either[Problems, O] =
+    operation match
+      case PersonalOperations.AddBookmark =>
+        authorizer.lend(Grant.PersonalWrite, caller.principal)(controllers.addBookmark(input, caller.surface)).flatten
+      case PersonalOperations.Bookmarks | PersonalOperations.EditBookmark | PersonalOperations.RemoveBookmark |
+          PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.AddNote |
+          PersonalOperations.EditNote | PersonalOperations.RemoveNote | PersonalOperations.Reading |
+          PersonalOperations.MarkRead | PersonalOperations.MarkOpened | PersonalOperations.Unread =>
+        answer(operation, input, caller.principal)
+
   def answer[I, O](operation: PersonalOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case PersonalOperations.Bookmarks =>

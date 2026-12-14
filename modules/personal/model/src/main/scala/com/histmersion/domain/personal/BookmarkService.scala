@@ -1,19 +1,29 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Words
-import com.histmersion.util.identity.{Origin, Referables}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor}
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import kernel.Words
+import util.identity.{Origin, Referables}
+import util.nonempty.NonEmptyVector
+
 import java.time.Clock
 import java.util.concurrent.atomic.AtomicReference
 
+import scala.annotation.tailrec
+
 trait BookmarkService:
   def list(owner: Personal.Owner, asked: BookmarkService.Asked): Either[Problems, Vector[Listed[Bookmark]]]
-  def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark]
+  def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark] =
+    addListed(owner, added, creator).map(_.record)
+  def addListed(
+      owner: Personal.Owner,
+      added: BookmarkService.Added,
+      creator: Creator
+  ): Either[Problems, Listed[Bookmark]]
   def relabel(owner: Personal.Owner, bookmark: Id[Bookmark], label: Option[Bookmark.Label]): Either[Problems, Bookmark]
   def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark]
 
@@ -76,19 +86,29 @@ object BookmarkService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
       transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, asked, site))
 
-    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
-      made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark =>
-        transactor.write(
-          Target
-            .item(bookmark.target)
-            .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
+    def addListed(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Listed[Bookmark]] =
+      for
+        bookmark <- made(owner = owner, added = added, creator = creator, site = site)
+        previous <- transactor.read(ofItem(owner, bookmark.target))
+        references = (Vector(bookmark) ++ previous.toVector)
+          .flatMap(record => Target.item(record.target).map(_.reference))
+          .toSet
+        described <- site.referables.describe(references)
+        listed <- transactor.write(
+          ofItem(owner, bookmark.target)
             .flatMap {
               case Some(existing) =>
                 kept(existing, added.label, bookmark.created).fold(Right(existing))(repository.relabel)
               case None => repository.insert(bookmark)
             }
+            .map(saved => Listed(saved, Listed.Shown.of(saved.target, saved.shown, described)))
         )
-      )
+      yield listed
+
+    private def ofItem(owner: Personal.Owner, target: Target)(using ReadTx): Either[Problems, Option[Bookmark]] =
+      Target
+        .item(target)
+        .fold[Either[Problems, Option[Bookmark]]](Right(None))(marked => repository.ofItem(owner, marked))
 
     def relabel(
         owner: Personal.Owner,
@@ -116,16 +136,20 @@ object BookmarkService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
       listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), asked, site)
 
-    def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Bookmark] =
-      made(owner = owner, added = added, creator = creator, site = site).map { bookmark =>
-        val after = state.updateAndGet(bookmarks =>
-          existing(bookmarks, owner, bookmark.target) match
-            case Some(found) =>
-              kept(found, added.label, bookmark.created).fold(bookmarks)(next => bookmarks.updated(found.id, next))
-            case None => bookmarks.updated(bookmark.id, bookmark)
-        )
-        existing(after, owner, bookmark.target).getOrElse(bookmark)
-      }
+    def addListed(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Listed[Bookmark]] =
+      made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark => inserting(bookmark, added))
+
+    @tailrec private def inserting(bookmark: Bookmark, added: Added): Either[Problems, Listed[Bookmark]] =
+      val before = state.get()
+      val after = existing(before, bookmark.owner, bookmark.target) match
+        case Some(found) =>
+          kept(found, added.label, bookmark.created).fold(before)(next => before.updated(found.id, next))
+        case None => before.updated(bookmark.id, bookmark)
+      val saved = existing(after, bookmark.owner, bookmark.target).getOrElse(bookmark)
+      Listed.one(site.referables, saved)(target = _.target, stored = _.shown) match
+        case Left(problems) => Left(problems)
+        case Right(listed)  =>
+          if state.compareAndSet(before, after) then Right(listed) else inserting(bookmark, added)
 
     def relabel(
         owner: Personal.Owner,

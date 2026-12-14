@@ -1,15 +1,17 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
+
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.personal.stored.{BookmarkRow, Malformed, StoredOwner, StoredTarget, TargetColumns}
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Schema
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.personal.stored.{BookmarkRow, Malformed, StoredOwner, StoredTarget, TargetColumns}
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Schema
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final class PostgresBookmarkRepository extends Bookmark.Repository:
   def live(owner: Personal.Owner)(using ReadTx): Either[Problems, Vector[Bookmark]] =
@@ -46,7 +48,7 @@ final class PostgresBookmarkRepository extends Bookmark.Repository:
             VALUES (${bookmark.id}, $owner, ${columns.kind}, ${columns.key}, ${columns.uid},
                     ${bookmark.shown}, ${columns.latitude}, ${columns.longitude}, ${columns.zoom}, ${columns.start},
                     ${columns.end}, ${columns.state}, ${bookmark.label}, ${bookmark.origin}, ${bookmark.created},
-                    ${bookmark.updated}, ${StoredCreator.written(bookmark.creator)}::jsonb)""".update.written
+                    ${bookmark.updated}, ${StoredCreator.column(bookmark.creator)})""".update.written
     )
 
   def relabel(bookmark: Bookmark)(using WriteTx): Either[Problems, Bookmark] =
