@@ -23,7 +23,7 @@ import domain.media.assets.{
   ReadService
 }
 import domain.media.covers.CoverService
-import domain.media.figures.FigureStore
+import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.CatalogueLinkAliases
@@ -94,6 +94,28 @@ object MediaOracleServer:
       storedAssets =
         Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
       storedFigureLicences = Some(FigureStore(database.transactor, PostgresFigureSources(), clock)),
+      storedIllustrations = Some(
+        IllustrationService(
+          database.transactor,
+          AssetService(database.transactor, AssetRepo(), facts, site),
+          PictureService(
+            database.transactor,
+            AssetRepo(),
+            facts,
+            CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites())),
+            site
+          ),
+          DisplayService(
+            database.transactor,
+            AssetRepo(),
+            DisplayedRepo(),
+            facts,
+            CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites())),
+            site
+          ),
+          SourceIllustrations(sources)
+        )
+      ),
       storedCoverThumbnails = thumbnails,
       storedCovers = Some(
         CoverService(
