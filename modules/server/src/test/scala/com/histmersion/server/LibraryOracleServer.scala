@@ -14,7 +14,7 @@ import domain.library.sources.{ArticleMentions, MediaReferrer, PostgresSourceRep
 import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
-import util.identity.{Ids, Origin}
+import util.identity.{IdentityExchange, Ids, Origin, OriginService, PostgresIdentityExchange, PostgresOriginRepository}
 import util.runtime.Scope
 import util.settings.Access
 
@@ -108,7 +108,7 @@ object LibraryOracleServer:
       random: Random = Random(7)
   ): SourceService =
     val library = settings
-    SourceService(
+    val core = SourceService(
       transactor = database.transactor,
       repository = PostgresSourceRepository(),
       site = SourceService.Site(
@@ -135,4 +135,11 @@ object LibraryOracleServer:
           ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)
         )
       )
+    )
+    IdentitySources(
+      core,
+      IdentityExchange(database.transactor, PostgresIdentityExchange()),
+      database.transactor,
+      OriginService(database.transactor, PostgresOriginRepository()),
+      TestComposition.clock
     )

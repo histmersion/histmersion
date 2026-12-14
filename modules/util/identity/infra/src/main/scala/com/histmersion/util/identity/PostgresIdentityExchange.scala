@@ -44,5 +44,9 @@ final class PostgresIdentityExchange extends IdentityExchange.Repository:
   def removeAlias(value: Alias.Removed)(using WriteTx): Either[Problems, Unit] =
     val _ = sql"""INSERT INTO alias_tombstones (alias, source_uid, origin, deleted_at)
       VALUES (${value.name}, ${value.record}, ${value.origin}, ${value.deleted})
-      ON CONFLICT (alias) DO UPDATE SET source_uid = EXCLUDED.source_uid, origin = EXCLUDED.origin, deleted_at = EXCLUDED.deleted_at""".update.written
+      ON CONFLICT (alias) DO UPDATE SET source_uid = EXCLUDED.source_uid, deleted_at = EXCLUDED.deleted_at""".update.written
+    Right(())
+
+  def reviveAlias(name: Alias.Name)(using WriteTx): Either[Problems, Unit] =
+    val _ = sql"DELETE FROM alias_tombstones WHERE alias = $name".update.written
     Right(())
