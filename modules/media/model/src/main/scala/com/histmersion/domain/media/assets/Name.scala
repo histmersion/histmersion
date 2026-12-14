@@ -20,6 +20,21 @@ object Name extends Newtype[String, Pure]:
 
   private[media] def text(name: Name): String = unwrap(name)
 
+  private[media] def provider(provider: Asset.Provider, key: Asset.Key, title: Name): Name =
+    val joined = s"${unwrap(Name.lift.carried(provider))}-${unwrap(Name.lift.carried(key))}-${unwrap(title)}"
+    val safe = joined
+      .stripPrefix("File:")
+      .trim
+      .map { character =>
+        if character >= 'A' && character <= 'Z' || character >= 'a' && character <= 'z' ||
+          character >= '0' && character <= '9' || "._-".contains(character)
+        then character
+        else '_'
+      }
+      .mkString
+      .replaceAll("_+", "_")
+    carry(if safe.isEmpty then "file" else safe.take(180))
+
   def free(name: Name, label: Name, taken: Set[Name]): Name =
     val text = unwrap(name)
     val dot = text.lastIndexOf('.')

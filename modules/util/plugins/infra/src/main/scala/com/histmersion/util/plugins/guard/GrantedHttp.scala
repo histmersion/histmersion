@@ -7,7 +7,12 @@ import util.plugins.{Grants, Keyring}
 
 import scala.annotation.tailrec
 
-final class GrantedHttp(grants: Grants, keyring: Keyring, outbound: Outbound) extends Http:
+final class GrantedHttp(
+    grants: Grants,
+    keyring: Keyring,
+    outbound: Outbound,
+    largest: Option[Response.Largest] = None
+) extends Http:
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] =
     for
       hidden <- GrantedHttp.signed(headers, keyring)
@@ -19,7 +24,17 @@ final class GrantedHttp(grants: Grants, keyring: Keyring, outbound: Outbound) ex
     grants.reaches(request.url) match
       case Url.Coverage.Outside => Left(GrantedHttp.ungranted)
       case Url.Coverage.Within  =>
-        outbound.send(request) match
+        val response: Either[Plugin.Failure, Response] = largest match
+          case None        => outbound.send(request).left.map(_ => Plugin.Failure.Unreachable)
+          case Some(limit) =>
+            request.url.host
+              .toRight(Plugin.Failure.Unreachable)
+              .flatMap(host => outbound.addresses(host).left.map(_ => Plugin.Failure.Unreachable))
+              .flatMap {
+                case first +: _ => outbound.download(request, first, limit).left.map(_ => Plugin.Failure.Unreachable)
+                case _          => Left(Plugin.Failure.Unreachable)
+              }
+        response match
           case Left(_)       => Left(Plugin.Failure.Unreachable)
           case Right(answer) =>
             answer.redirect(request.url) match

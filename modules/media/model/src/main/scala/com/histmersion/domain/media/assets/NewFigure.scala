@@ -1,11 +1,13 @@
 package com.histmersion
 package domain.media.assets
 
+import domain.kernel.problem.Problems
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final case class NewFigure(
     name: Name,
@@ -29,6 +31,9 @@ object NewFigure:
 
   trait Measure:
     def file(name: Name, bytes: Bytes): File
+
+  trait Thumbnails extends SharedCapability:
+    def thumbnail(figure: NewFigure): Either[Problems, NewFigure]
 
   def select(files: Vector[File], limit: Bytes.Limit): Vector[NewFigure] =
     val byName = files.groupBy(_.name)

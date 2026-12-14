@@ -7,6 +7,18 @@ import domain.media.MediaState
 import munit.FunSuite
 
 final class AssetSuite extends FunSuite:
+  test("provider names preserve master's ASCII safe-name grammar and length cap"):
+    assertEquals(
+      Name.provider(Asset.Provider("met"), Asset.Key("123"), Name("Vase / à Rome")),
+      Name("met-123-Vase_Rome")
+    )
+    assertEquals(Name.text(Name.provider(Asset.Provider("met"), Asset.Key("123"), Name.safe("x" * 200))).length, 180)
+
+  test("HTTP image MIME types ignore parameters and case"):
+    assertEquals(Mime.contentType(Mime("IMAGE/PNG; charset=binary")), Mime("image/png"))
+    assert(Mime.image(Mime.contentType(Mime(" image/jpeg "))))
+    assert(!Mime.image(Mime.contentType(Mime("text/html; charset=utf-8"))))
+
   test("asset dates accept one-sided and fully open periods and reject inversions"):
     assertEquals(Asset.Period.from(start = None, end = None), Right(Asset.Period.open))
     assert(Asset.Period.from(start = Some(Year(-1000L)), end = None).isRight)

@@ -123,6 +123,9 @@ final class MediaCall private[guard] (collection: Staged.Contribution[MediaColle
       use(new PacedHttp(http, RateGate(clock, Duration.ofMillis(description.requestIntervalMs.plain.toLong))))
     )
 
+  def download(url: Http.Url, http: Http^): Either[Problems, Http.Answer] =
+    call.guarded(ProviderCalled.Operation.media(ProviderCalled.Media.Download))(http.get(url, Vector.empty))
+
 object MediaCall:
   final case class Description(
       title: MediaCollection.Title,

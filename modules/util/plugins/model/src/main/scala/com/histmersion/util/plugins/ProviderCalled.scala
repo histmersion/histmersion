@@ -39,7 +39,7 @@ object ProviderCalled:
     case Describe, Fetch
 
   enum Media derives CanEqual:
-    case Describe, Check, Search, SearchEvent, SearchTargets, Complete, CompleteAll
+    case Describe, Check, Search, SearchEvent, SearchTargets, Complete, CompleteAll, Download
 
   enum Collection derives CanEqual:
     case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Preview, UpdateAll, Set
