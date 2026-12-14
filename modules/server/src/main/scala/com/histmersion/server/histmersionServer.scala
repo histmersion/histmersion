@@ -946,8 +946,6 @@ import scala.jdk.CollectionConverters.*
                                   _ => {
                                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                                     val port = layers.resolved.getInt("histmersion.server.port")
-                                    Logger.root
-                                      .info(s"Histmersion listening on ${hosts.mkString(", ")}, port ${port.toString}")
                                     Scope.every(database.lockCheck.every)(
                                       held
                                         .check()
@@ -1060,13 +1058,29 @@ import scala.jdk.CollectionConverters.*
                                         .addEndpoints(endpoints)
                                         .start()
                                     )
-                                    val asked = stop.awaited()
-                                    Logger.root.info(
-                                      s"restarting: exit ${asked.code.toString}, for the service to start the server again"
-                                    )
-                                    binding.stop()
-                                    composition.log.writer.round()
-                                    asked
+                                    HttpReadiness
+                                      .checked(hosts.headOption.getOrElse("127.0.0.1"), binding.port)(using
+                                        composition.pluginHttp
+                                      )
+                                      .fold(
+                                        problems =>
+                                          Logger.root.error(s"the HTTP listener is not ready: ${problems.toString}")
+                                          binding.stop()
+                                          composition.log.writer.round()
+                                          ServerExit.Failed
+                                        ,
+                                        _ =>
+                                          Logger.root.info(
+                                            s"Histmersion listening on ${hosts.mkString(", ")}, port ${binding.port.toString}"
+                                          )
+                                          val asked = stop.awaited()
+                                          Logger.root.info(
+                                            s"restarting: exit ${asked.code.toString}, for the service to start the server again"
+                                          )
+                                          binding.stop()
+                                          composition.log.writer.round()
+                                          asked
+                                      )
                                   }
                                 )
                             }
