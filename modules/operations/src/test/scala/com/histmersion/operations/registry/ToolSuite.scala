@@ -1,8 +1,10 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.api.kernel.operation.{
+import api.kernel.operation.{
   Asked,
   Catalogue,
+  Command,
   Exchange,
   Input,
   Operation,
@@ -11,16 +13,17 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.problem.Problem as WireProblem
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Problem, Problems}
+import operations.grant.{Authorizer, Grant}
+import util.nonempty.NonEmptyVector
+
 import io.circe.Json
 import munit.FunSuite
 import sttp.model.{Method, QueryParams, Uri}
-import sttp.tapir.model.{ConnectionInfo, ServerRequest}
 import sttp.tapir.{path, query, AttributeKey}
+import sttp.tapir.model.{ConnectionInfo, ServerRequest}
 
 final class ToolSuite extends FunSuite:
   private val catalogue = new Catalogue[Probe]:
@@ -131,3 +134,23 @@ final class ToolSuite extends FunSuite:
 
   test("a call without a capture is refused before it reaches the operation"):
     assertEquals(tool.request(original, Json.obj()), Left(Tool.Result.Refused("the argument id is missing")))
+
+  test("declared tool aliases change the input schema and forward repeated values under the HTTP name"):
+    val aliased = new Catalogue[Probe]:
+      def operations: Vector[Catalogue.Declared[Probe, ?, ?]] = catalogue.operations
+      def operation[I, O](declared: Probe[I, O]): Operation[I, O] = catalogue.operation(declared)
+      override def toolArgument(parameter: Command.Parameter.Name): Command.Parameter.Name =
+        if parameter == Command.Parameter.Name("q") then Command.Parameter.Name("words")
+        else if parameter == Command.Parameter.Name("limit") then Command.Parameter.Name("take")
+        else parameter
+    val named = registry.tools[Probe](aliased, Tool.Rendering.json).head
+    assertEquals(named.input.hcursor.downField("properties").keys.map(_.toVector), Some(Vector("id", "words", "take")))
+    assertEquals(named.input.hcursor.downField("required").as[Vector[String]], Right(Vector("id", "take")))
+    val arguments = Json.obj(
+      "id" -> Json.fromString("a1"),
+      "words" -> Json.arr(Json.fromString("wall"), Json.fromString("gate")),
+      "take" -> Json.fromInt(5)
+    )
+    val request = named.request(original, arguments).fold(refused => fail(refused.toString), identity)
+    assertEquals(request.request.queryParameters.getMulti("q"), Some(Seq("wall", "gate")))
+    assertEquals(request.request.queryParameters.getMulti("limit"), Some(Seq("5")))

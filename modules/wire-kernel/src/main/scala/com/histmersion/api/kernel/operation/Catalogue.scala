@@ -11,6 +11,8 @@ trait Catalogue[Op[_, _]]:
 
   def projection[I, O](declared: Op[I, O]): Option[Projection] = None
 
+  def toolArgument(parameter: Command.Parameter.Name): Command.Parameter.Name = parameter
+
   final def command[I, O](declared: Op[I, O] & Requires[?]): Command =
     Command.of(operation(declared), words(declared), declared.permission, projection(declared))
 

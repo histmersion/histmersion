@@ -1,24 +1,17 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.operation.{
-  Answer,
-  Asked,
-  Catalogue,
-  Command,
-  Operation,
-  Permission,
-  Rendered,
-  Requires
-}
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.Markdown
+import api.kernel.operation.{Answer, Asked, Catalogue, Command, Operation, Permission, Rendered, Requires}
+import kernel.boundary.text.Show.shown
+
 import io.circe.Json
 import io.circe.syntax.*
 import sttp.apispec.circe.*
 import sttp.model.{Header, HeaderNames, MediaType, QueryParams, StatusCode}
+import sttp.tapir.{EndpointInput, EndpointIO, Schema, SchemaType}
 import sttp.tapir.docs.apispec.schema.TapirSchemaToJsonSchema
 import sttp.tapir.model.ServerRequest
-import sttp.tapir.{EndpointInput, EndpointIO, Schema, SchemaType}
 
 final class Tool private (
     val name: Operation.Id,
@@ -26,6 +19,7 @@ final class Tool private (
     val guidance: Option[Operation.Guidance],
     val command: Command,
     val input: Json,
+    aliases: Vector[Tool.Alias],
     answered: (StatusCode, String, Asked) => Tool.Result
 ):
   def permission: Permission.Name = command.permission
@@ -49,7 +43,12 @@ final class Tool private (
         }
         val query = QueryParams.fromMultiSeq(
           command.parameters.flatMap(parameter =>
-            Tool.arguments(arguments, parameter.name.shown).map(values => parameter.name.shown -> values)
+            Tool
+              .arguments(
+                arguments,
+                aliases.find(_.parameter == parameter.name.shown).fold(parameter.name.shown)(_.argument)
+              )
+              .map(values => parameter.name.shown -> values)
           )
         )
         val body = command.body match
@@ -75,7 +74,7 @@ final class Tool private (
           parameters = query.toSeq.toVector,
           body = body
         )
-        Right(Tool.Request(forwarded, body, asked))
+        Right(Tool.Request(Calling.mcp(forwarded), body, asked))
 
 object Tool:
   enum Result derives CanEqual:
@@ -99,12 +98,17 @@ object Tool:
 
   def of[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O] & Requires[?], rendering: Rendering[Op]): Tool =
     val operation = catalogue.operation(declared)
+    val command = catalogue.command(declared)
+    val aliases = command.parameters.map(parameter =>
+      Alias(parameter = parameter.name.shown, argument = catalogue.toolArgument(parameter.name).shown)
+    )
     Tool(
       name = operation.id,
       summary = operation.summary,
       guidance = catalogue.guidance(declared),
-      command = catalogue.command(declared),
-      input = schema(operation),
+      command = command,
+      input = schema(operation, aliases),
+      aliases = aliases,
       answered = (status, body, asked) =>
         Answer.of(operation, status.code, body) match
           case Answer.Answered(value) =>
@@ -128,12 +132,15 @@ object Tool:
         )
       )
 
-  private def schema[I, O](operation: Operation[I, O]): Json =
+  private def schema[I, O](operation: Operation[I, O], aliases: Vector[Alias]): Json =
     val fields = basics(operation.endpoint.input).collect {
       case EndpointInput.PathCapture(name, codec, info) =>
         Field(name.getOrElse("value"), info.description.fold(codec.schema)(codec.schema.description))
       case EndpointInput.Query(name, _, codec, info) =>
-        Field(name, info.description.fold(codec.schema)(codec.schema.description))
+        Field(
+          aliases.find(_.parameter == name).fold(name)(_.argument),
+          info.description.fold(codec.schema)(codec.schema.description)
+        )
       case EndpointIO.Body(_, codec, _) => Field(bodyField, codec.schema)
     }
     val described = fields.map(field =>
@@ -159,6 +166,8 @@ object Tool:
     )
 
   final private case class Field(name: String, schema: Schema[?])
+
+  final private case class Alias(parameter: String, argument: String)
 
   private def present(schema: Schema[?]): Schema[?] = schema.schemaType match
     case SchemaType.SOption(element) => schema.description.fold(element)(element.description)

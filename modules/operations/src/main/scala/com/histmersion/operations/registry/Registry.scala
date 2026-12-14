@@ -1,15 +1,16 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.api.kernel.operation.{Catalogue, Command, Operation, Surface}
-import com.histmersion.api.kernel.problem.Error
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.operations.grant.Authorizer
-import sttp.shared.Identity
+import api.kernel.operation.{Catalogue, Command, Operation, Surface}
+import api.kernel.problem.Error
+import operations.grant.Authorizer
+
 import sttp.model.StatusCode
+import sttp.shared.Identity
+import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
-import sttp.tapir.{extractFromRequest, statusCode, AnyEndpoint}
 
 final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]^): Vector[ServerEndpoint[Any, Identity]] =
@@ -58,10 +59,14 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
       .operation(declared)
       .endpoint
       .securityIn(extractFromRequest(request => request))
-      .handleSecurity(request => authentication.principal(request).left.map(answers.error))
-      .handle((principal: Principal) =>
-        (input: I) => handlers.answer(declared, input, principal).left.map(answers.error)
+      .handleSecurity(request =>
+        authentication
+          .principal(request)
+          .left
+          .map(answers.error)
+          .map(principal => Caller(principal, Calling.surface(request)))
       )
+      .handle((caller: Caller) => (input: I) => handlers.answerFrom(declared, input, caller).left.map(answers.error))
 
 object Registry:
   private def offers[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O], surface: Surface): Boolean =

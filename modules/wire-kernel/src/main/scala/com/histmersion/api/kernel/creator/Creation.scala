@@ -1,9 +1,11 @@
-package com.histmersion.api.kernel.creator
+package com.histmersion
+package api.kernel.creator
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.kernel.WireConfig.given
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
@@ -20,6 +22,25 @@ final case class Creation(
       KindlingsSchema
 
 object Creation:
+  export Request.By
+
+  object Request:
+    import api.kernel.WireConfig.Strict.given
+
+    final case class By(
+        plugin: Option[Plugin],
+        workflow: Option[Workflow],
+        agentDefinition: Option[Definition],
+        provider: Option[Provider],
+        model: Option[Model]
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+  enum Via derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    @named("rest") case Rest
+    @named("cli") case Cli
+    @named("web") case Web
+
   extension (creation: Creation)
     def line(at: Option[String]): String =
       (Vector("Created", s"by ${creation.who}") ++ creation.surface.map(surface => s"via ${surface.wording}") ++
