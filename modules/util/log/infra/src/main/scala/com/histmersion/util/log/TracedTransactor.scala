@@ -22,6 +22,8 @@ final class TracedTransactor(underlying: Transactor & SharedTransactor, tracing:
 
   def read[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A = underlying.read(work)
 
+  def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A = underlying.snapshot(work)
+
   def write[A](work: WriteTx ?=> Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     tracing.span match
       case None       => underlying.write(work)

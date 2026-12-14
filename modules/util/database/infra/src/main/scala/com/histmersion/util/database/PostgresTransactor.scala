@@ -87,7 +87,7 @@ final class PostgresTransactor private[database] (
       if mode == PostgresTransactor.Mode.Write then admitted(opened) else opened
 
   def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    snapshots.transact(work(using ReadConnected(summon[DbTx])))
+    snapshots.transact(work(using Connected.Read(summon[DbTx], observer)))
 
   private def committed[A](work: WriteTx ?=> Either[Problems, A]): Either[Problems, A] =
     try
