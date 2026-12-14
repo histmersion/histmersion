@@ -22,8 +22,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core/job runner (§56) and guarded collection/rendition adapters (§57) implemented locally; production assembly, surfaces, reports and equivalence unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, retained workers, report rendering and HTTP/MCP declarations validated locally (§§56–61); production registration, settings/scheduling and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling (§61) and atomic local cover uploads (§62) implemented and replayed locally; acquisition/jobs, illustration choice, figure discovery and ingest hooks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -2838,3 +2838,124 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `576c895dd8` — `Present media import jobs through the jobs API` | media-surface `domain/media/imports/ImportJobPresentation.scala`; server test `server/ImportsSurfaceContract.scala` |
 | `ae20a9103d` — `Fill source figure licences through the owning facts port` | domain-kernel `domain/kernel/rights/Licence.scala` and test `LicenceSuite.scala`; media-model `domain/media/assets/Asset.scala`, `domain/media/figures/FigureService.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/figures/FigureStore.scala`; library-model `domain/library/sources/Source.scala`; library-infra `domain/library/sources/PostgresFigureSources.scala`; media-wire `api/media/figures/{FigureLicenceFill,FigureOperations}.scala`; media-surface `domain/media/figures/{LicenceControllers,LicenceHandlers}.scala`; server `server/{Composition,ServerAnswers,histmersionServer}.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite,MediaLicenceReplaySuite,MediaOracleServer,MediaRegistriesSuite,TestComposition}.scala`; `docs/user-guide/reference/{cli,rest-api}.md` |
 | `Record the S7 presentation and S8 licence-fill evidence` | this acceptance record |
+
+## 62. S8 local cover uploads and original write replay (2026-12-14)
+
+The incoming clean head was `aadbe65d37` on `m7-s7`, newer than the head in the continuation brief.
+No WIP commit was present. Two signed source commits add local cover uploads; they do **not** finish S7
+or S8, change an executable-ledger status, or establish restored-live-density equivalence or latency.
+The existing S7 declarations still await production registration, the host policy/settings reader and
+retry/backoff assembly, worker scheduling and job-kind registration, registry/CLI snapshots and the
+positional import/apply/follow action. Original import execution/final-row replay and restored-copy import
+writes and timing remain required. S8 still requires Open Library acquisition, cover candidates and jobs,
+the actual Calibre collection adapter, illustration selection, converted-figure discovery and the
+ingest/re-OCR/source-note round trip. These are unfinished requirements, not new exemptions, and are not
+all attributed to the date-grammar hold.
+
+`CoverService` publishes a local provider picture and its source's cover selection through `PictureService`
+and `DisplayService` in the same ambient shared transaction. Its public memory twin uses the same decisions
+over those services' memory implementations. File preparation is borrowed for each upload, so the service
+retains only its database collaborators. Provider/key/byte/image checks precede source lookup; thumbnails
+are prepared after the source exists and before the write bracket. Committing rechecks the source and
+picture revisions through the owners. Replacing a cover preserves the illustration and previous picture
+bytes; refreshing the same Calibre id retains its identity. Covers receive local credit, no reuse licence,
+no map point and no target period. A thumbnail refusal leaves original-byte fallback available.
+
+Four added cases in `AssetServiceContract` run on PostgreSQL and memory, including the existing second
+collation variants: stable identity and trimmed inputs, replacement without illustration loss, surrounding
+shared-transaction rollback, and invalid uploads without publication. Raster tests preserve master's
+lenient JPEG/PNG/GIF/WebP signatures. `CoverFiles` measures the existing headers and uses Chimney for
+the derivable figure projection. Converter filenames remain `cover-<key>` while stored names use master's
+safe `cover-calibre-<key>.<extension>` form.
+
+Production `Composition` and `histmersionServer` register
+`PUT /api/media/sources/{citekey}/cover?key=...`, with `media.write` and binary input. The optional provider
+defaults to Calibre; other providers are refused. Its REST-only rationale preserves the existing binary
+upload surface; collection acquisition is still required separately. REST/configuration reference pages
+are updated. A graph node rebuilds `media.max-bytes`, `media.thumb-px` and the new
+`media.thumbnail-timeout-seconds` setting together. The timeout defaults to master's sixty seconds,
+independently of document conversion, with `HISTMERSION_MEDIA_THUMBNAIL_TIMEOUT_SECONDS` as its override.
+The reload regression checks changed budgets and retention of the complete prior settings after refusal.
+
+`MediaCoverReplaySuite` restores the captured pre-upload checkpoint once and executes the original upload
+and four refusals against the assembled server. Responses match unchanged captures after mapping the
+generated cover uid and removing the added revision/generated retrieval time. Each step compares the
+stored assets, full source rows, semantic/display links, checks and map-change count with master's next
+checkpoint. Asset uid/origin/times and display-link creation times are excluded from that stored projection;
+the cover uid in links is mapped to the original identity. All other fields, including actual original and
+thumbnail bytes, hashes, dimensions and creator, are compared. JSON object keys are canonicalized on both
+sides; array order is preserved. Refusals additionally compare the complete before/after projection and
+their original problem text. Only the valid upload calls the fixture converter. A reader's upload is refused
+with 403 without writes. This is the original fixture sequence, not a restored-live-copy proof.
+
+The enabled real-converter/PostgreSQL fixture additionally uploads a 48 by 24 PNG through that same route
+using the actual converter adapter, downloads its stored JPEG thumbnail and measures 16 by 8 output. It
+supplies a mismatching request MIME to prove signature-based recognition. This extends the converter bridge
+proof to stored cover bytes; it does not claim Calibre collection discovery or cover-job execution.
+
+### Unchanged upstream holds
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing recorded errors, not newly rerun reproducers. No parser/config-reader substitute,
+raw-key replacement, dependency-pin change, compiler-option change or enforcement edit was introduced.
+No new owner decision or rule change is requested. The five original answers and captured artifacts are
+unchanged. No push, merge, reset, stash, other-branch change, Metals session or live provider request was used.
+
+### Verification
+
+All seventeen final tasks passed: root `Test/compile`, uncached `testOnly *` for all six media parts,
+all six catalogue parts, boundary-raster, plugins-media, architecture and server. The sweep executed
+**1,854 cases in 247 suite executions, zero failures and zero ignored tests**.
+Evidence: `target/m7-s8-cover-final-gates.log`.
+
+| check on the final Scala source state | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 109 cases in 32 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| boundary-raster `testOnly *` | 112 cases in eight suite executions passed |
+| plugins-media `testOnly *` | 81 cases in nine suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,063 cases in 125 suite executions passed, including original cover replay, the real converter and all four 31-case asset-service contract variants |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-cover-format-final.log` |
+| package/import declarations | 27 changed Scala files inspected; none require changes; `target/m7-s8-cover-import-check.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+Earlier compile attempts caught missing service-twin and named-argument requirements, capability lifetime
+mistakes in the new fixtures, and an unsupported no-argument pure-function spelling in scalafmt. The final
+service borrows preparation per call; fixtures retain a plain service rather than an impure factory.
+No compiler/formatter setting was changed. The first executed target run also exposed two test-harness
+mistakes: order-sensitive JSON-object equality and an endpoint-name assertion where Tapir exposes route
+shapes. Canonicalizing object keys on both sides and checking the assembled route corrected those checks;
+no response array or original answer was reordered or re-recorded. The corrected original replay passed
+separately (`target/m7-s8-cover-replay-confirmation.log`) and again in the complete sweep.
+
+The foreground sbt server used GraalVM Community Java 25.0.5.1, explicit headless AWT and the enabled real
+converter fixture from a temporary directory, with offline model access. Every database scope used a name
+ending `_test` on loopback port 55473. The loader still reports the untagged clone's
+`fatal: No names found, cannot describe anything.` diagnostic before its successful tasks. Both source
+commits contain `gpgsig` headers. The final working changes after those commits are this acceptance record.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `e76f84cce5` — `Store local Calibre covers through the owning media services` | boundary-raster `kernel/boundary/raster/Image.scala` and test `ImageEncodingSuite.scala`; media-model `domain/media/assets/{Asset,Bytes,Name}.scala`, `domain/media/covers/CoverService.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/covers/CoverFiles.scala` and test `CoverFilesSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
+| `8f326d4b05` — `Expose atomic Calibre cover uploads in the production server` | media-config `reference.conf`, `config/media/CoverConfig.scala` and test `CoverConfigSuite.scala`; media-wire `api/media/covers/CoverOperations.scala`; media-surface `domain/media/assets/MediaWording.scala`, `domain/media/covers/{CoverControllers,CoverHandlers}.scala`; server `server/{Composition,ServerAnswers,histmersionServer}.scala`; server tests `server/{CoverReloadingSuite,MediaCoverReplaySuite,MediaOracleServer,MediaRegistriesSuite,RealConverterDbSuite,TestComposition}.scala`; `docs/user-guide/reference/{configuration,rest-api}.md` |
+| `Record the S8 cover-upload checks and remaining scope` | this acceptance record |
