@@ -20,7 +20,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
-| **S5a** library contribution | normalization/range primitives only; reader prototype withdrawn under E-CONCEPT; §23 | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
+| **S5a** library contribution | canonical owner export reader and registered library archives; S5a acceptance incomplete; §24 | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
 | **S5b** catalogue contribution | copied answers present; period prototype withdrawn under E-CONCEPT; §23 | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
@@ -1437,3 +1437,36 @@ That correction is committed on S3 and carried by S5.
 build passed. This build exposes `util-data-verified/verify` and `library-verified/verify`, not the plan's old
 `*-verified-check` project names; the tasks reported zero and 438 valid conditions respectively. No new merge
 proof is claimed. Full command results and branch heads are recorded locally in `target/m8-stack-report.md`.
+
+## 24. Canonical library export readers (2026-12-14)
+
+The library-owned `exchange.LibraryExchange` now implements the generic `Carried` port. Its source, finding
+and citation readers return the existing `Source`, `Finding` and `Edge` models. Assessment reads use the public
+assessment service in the same ambient transaction; source UID lookups likewise use the public source exchange
+port. Separate stored archive lines convert with Chimney. No parallel domain entity model was introduced in
+`util.data` or in a domain exchange package.
+
+`ContributedBundles` dispatches through owner bindings and checks exported entry hashes again before publication.
+Production composition registers the library reader for sources, findings, edges, unresolved edges, assessments
+and aliases. Other owners still answer `MissingBinding`. Original file reads occur after the detached database
+read, through the storage port. The memory reader uses its owner's memory ports without a database connection.
+The memory owner state now retains alias creation clocks and indexes assessments by source UID, preserving their
+identity through rename and preventing a recreated citekey from acquiring an older source's assessment.
+
+`LibraryContributionSuite` runs the same two cases on the memory and PostgreSQL twins, four cases in total.
+It seeds through the actual source and assessment services, checks UID and auxiliary projections, strict equal-clock
+cutoffs, Unicode edge ordering, alias and assessment identity, body/original digests, registered archive creation
+and verification, refusal after a mutation under a fixed clock, and typed malformed-cursor refusals.
+PostgreSQL uses a linguistic scratch database
+on port 55473 with a name ending `_test`; archive and original stores in this contract are in memory.
+
+This establishes a library export checkpoint, not completed S5a/S5b acceptance. No master compact replay,
+whole/since oracle equality, import, referrer/re-anchor, planning or final-row ledger section is promoted here.
+The catalogue contribution is unchanged. No enforcement file or immutable oracle answer was changed, and no
+answer was re-recorded.
+
+Local validation passed root `Test/compile` and `testOnly *` for all util-data, library and catalogue parts,
+including their JS wire parts, all seven architecture suites and all 115 server suites. After the cursor refusal
+correction, root `Test/compile` and the four library contribution cases passed again. The tracked format check
+and package/import audit of all 18 changed Scala files passed. Logs are local build artifacts in
+`target/m8-s5-required.log`, `target/m8-s5-root-final.log`, `target/m8-s5-format.log` and `target/m8-s5-imports.log`.

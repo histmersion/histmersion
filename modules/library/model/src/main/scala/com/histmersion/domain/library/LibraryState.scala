@@ -17,7 +17,8 @@ final case class LibraryState(
     unresolved: Vector[Edge.Unresolved],
     findings: Vector[Finding],
     isbns: Map[Id[Record], Vector[Source.Isbn]] = Map.empty,
-    media: MediaState = MediaState.empty
+    media: MediaState = MediaState.empty,
+    aliasTimes: Map[Citekey, Source.Time] = Map.empty
 )
 
 object LibraryState:

@@ -3,8 +3,23 @@ package server
 
 import config.data.BundlesConfig
 import config.settings.Layers
+import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
-import util.data.exchange.{Bundle, BundleService, Entry, LiveBundles, ManifestEncoding}
+import domain.library.acquisition.AssessmentService
+import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
+import domain.library.exchange.LibraryExchange
+import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
+import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  BundleService,
+  Carried,
+  ContributedBundles,
+  Entry,
+  LiveBundles,
+  ManifestEncoding
+}
 import util.data.maintenance.Permit
 import util.data.registry.{Contribution, Registry}
 import util.database.Schema
@@ -13,6 +28,7 @@ import util.identity.OriginService
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
 import util.settings.Setting
+import util.storage.Files
 
 import java.time.Clock
 
@@ -26,6 +42,40 @@ final class BundleWiring(
 ) extends SharedCapability
 
 object BundleWiring:
+  def library(
+      transactor: Transactor,
+      assessments: AssessmentService,
+      originals: Files,
+      settings: Bundle.Settings
+  ): Carried^ =
+    LibraryExchange(
+      transactor,
+      SourceExchange(PostgresSourceExchange()),
+      FindingExchange(PostgresFindingExchange()),
+      CitationExchange(PostgresCitationExchange()),
+      assessments,
+      originals,
+      BundleEncoding.withManifests(ManifestEncoding()),
+      settings.page,
+      settings.chunk
+    )
+
+  def source[C^](
+      registry: Registry,
+      bindings: Vector[Carried^{C}],
+      origins: OriginService,
+      schema: Schema.Version,
+      page: Bundle.PageSize
+  ): Bundle.Source^ =
+    new ContributedBundles[C](
+      registry,
+      bindings,
+      origins,
+      schema,
+      BundleEncoding.withManifests(ManifestEncoding()),
+      page
+    )
+
   def nodes(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Bundle.Settings]] =
     graph
       .node[Bundle.Settings](Plan.Name("bundle.settings"), Vector.empty, Vector(Plan.Key("histmersion.bundles")))(
