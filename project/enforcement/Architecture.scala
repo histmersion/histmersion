@@ -709,7 +709,11 @@ object Architecture {
   private val upstreamJsonKinds: Set[String] = Set("fetchers", "events", "media", "gazetteers", "calibre")
 
   private def pluginLibraries(kind: String): Seq[Library] =
-    if upstreamJsonKinds.contains(kind) then L.sttpClient +: upstreamJson else Seq(L.sttpClient)
+    (if upstreamJsonKinds.contains(kind) then L.sttpClient +: upstreamJson else Seq(L.sttpClient)) ++
+      (if kind == "media" then Seq(L.chimney) else Seq.empty)
+
+  private def upstreamLibraries(service: String): Seq[Library] =
+    (L.sttpClient +: upstreamJson) ++ (if service == "media" then Seq(L.parser) else Seq.empty)
 
   val plugins: Seq[Part] =
     Seq(
@@ -728,8 +732,8 @@ object Architecture {
         Upstream,
         Seq(s"com.histmersion.upstreams.$service"),
         Seq("plugin-api"),
-        L.sttpClient +: upstreamJson,
-        (pluginAllowed :+ L.sttpClient) ++ upstreamJson,
+        upstreamLibraries(service),
+        pluginAllowed ++ upstreamLibraries(service),
         captureChecked = true,
         directory = Some(s"modules/upstreams/$service")
       )

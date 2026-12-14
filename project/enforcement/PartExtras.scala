@@ -75,7 +75,19 @@ object PartExtras {
               }
               .mkString("", "\n", "\n")
           )
-          Seq(out, edges)
+          val libraries = (Test / resourceManaged).value / "histmersion" / "plugin-libraries.tsv"
+          IO.write(
+            libraries,
+            Architecture.plugins
+              .filter(p => p.kind == PartKind.Plugin || p.kind == PartKind.Upstream)
+              .flatMap { p =>
+                p.libraries.map(library => Seq(p.id, "dependency", library.name).mkString("\t")) ++
+                  p.allowed.map(library => Seq(p.id, "allowed", library.name).mkString("\t")) ++
+                  Architecture.providedEdges(p).map(id => Seq(p.id, "provided", id).mkString("\t"))
+              }
+              .mkString("", "\n", "\n")
+          )
+          Seq(out, edges, libraries)
         }.taskValue
       )
     case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
