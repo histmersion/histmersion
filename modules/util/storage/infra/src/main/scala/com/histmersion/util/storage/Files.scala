@@ -12,7 +12,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.{Files as Disk, LinkOption, Path, StandardCopyOption, StandardOpenOption}
-import java.nio.file.attribute.{BasicFileAttributes, FileTime}
+import java.nio.file.attribute.{BasicFileAttributes, FileTime, PosixFileAttributeView}
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
@@ -255,6 +255,13 @@ object Files:
             else Right(Content.of(IArray.unsafeFromArray(buffer.array())))
         finally channel.close()
 
+    private def copyPermissions(from: Path, to: Path): Unit =
+      Option(Disk.getFileAttributeView(from, classOf[PosixFileAttributeView], LinkOption.NOFOLLOW_LINKS))
+        .filter(_ => Disk.isRegularFile(from, LinkOption.NOFOLLOW_LINKS))
+        .foreach(view =>
+          val _ = Disk.setPosixFilePermissions(to, view.readAttributes().permissions())
+        )
+
     def writeChunks(key: Key, chunks: Chunks^): Either[Problems, Unit] = guarded(key):
       val path = at(key)
       if key.isRoot || Disk.isDirectory(path) then refused(StorageProblem.NotAFile(location, key))
@@ -274,6 +281,7 @@ object Files:
             result
           finally output.close()
           result.map { _ =>
+            copyPermissions(from = path, to = staged)
             val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
           }
         finally
@@ -294,6 +302,7 @@ object Files:
           val result = try producer.produce(writer)
           finally output.close()
           result.map { _ =>
+            copyPermissions(from = path, to = staged)
             val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
           }
         finally
@@ -307,6 +316,7 @@ object Files:
         val staged = Disk.createTempFile(parent, ".write-", ".tmp")
         try
           val _ = Disk.write(staged, Array.from(content.toBytes))
+          copyPermissions(from = path, to = staged)
           val _ = Disk.move(staged, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
           Right(())
         finally

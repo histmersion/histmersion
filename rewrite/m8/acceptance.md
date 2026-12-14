@@ -1051,3 +1051,15 @@ The fixture uses the compact library input subset; this does not claim the compl
 The coherent prerequisite is `Bound process diagnostics without buffering stdout`: Run, ProcessSession,
 LaunchingProcessesSuite and this ledger. All process fixtures are synthetic; database evidence uses only isolated
 `*_test` databases at 55473 and temporary archive directories. Full S3/S4 gates are still outstanding.
+
+## 17. S3 executable-file replacement prerequisite (2026-12-14)
+
+Atomic file replacement previously published a newly created temporary file's permissions, dropping executable
+bits from an existing file. That would make relocated PostgreSQL tools unusable. The storage owner now copies
+existing POSIX permissions onto the staged replacement before publication, for ordinary, chunked and producer
+writes. A missing file keeps the normal new-file permissions; symbolic links are not followed for this copy.
+
+`util-storage-infra/testOnly *` passes **4 suites / 55 cases**, zero failed/ignored/cached suites
+(`target/m8-s3-permissions.log`). The mounted executable fixture verifies exact permission preservation and
+executable detection after replacement. All files belong to temporary test directories. The coherent prerequisite
+is `Preserve executable permissions during atomic replacement`: Files, MountedFilesSuite and this ledger.
