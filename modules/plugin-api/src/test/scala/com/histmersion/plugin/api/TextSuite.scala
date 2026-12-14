@@ -20,3 +20,9 @@ final class TextSuite extends FunSuite:
   test("encode form data and calculate the upstream's checksum"):
     assertEquals(Text.form("a b/c+λ"), "a+b%2Fc%2B%CE%BB")
     assertEquals(Text.md5(Text.utf8Bytes("abc")), "900150983cd24fb0d6963f7d28e17f72")
+
+  test("decode public API URL components and refuse malformed escapes"):
+    assertEquals(Text.decodeForm(Text.form("a b/c+λ")), Some("a b/c+λ"))
+    assertEquals(Text.decodeForm("File%3AA%2BB.jpg"), Some("File:A+B.jpg"))
+    assertEquals(Text.decodeForm("a+b"), Some("a b"))
+    Vector("%", "%0", "%GG").foreach(value => assertEquals(Text.decodeForm(value), None))

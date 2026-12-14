@@ -52,3 +52,8 @@ Generation 18 exposes the host's pure `LicenceReader` through `Plugin.Context.li
 the reader with their generation so Commons attribution checks and completed portal records use the host's
 licence classification. The reader obtains no authority and admits no licence family for import: admission
 remains the host's decision. Generation 17's record is retained unchanged.
+
+Generation 19 adds `Text.decodeForm` for percent-encoded public API URL components. This pure value operation
+uses the JDK UTF-8 form decoder, returns `None` for malformed escapes, and obtains or retains no authority.
+It extends the existing reviewed `Text` facility so safe plugins can read Pleiades file names and Europeana
+preview parameters. Generation 18's record remains unchanged.
