@@ -19,6 +19,7 @@ final case class Projection(
     alternatives: Vector[Vector[Command.Parameter.Name]] = Vector.empty,
     files: Option[Projection.Files] = None,
     transfer: Option[Projection.Transfer] = None,
+    verdict: Option[Vector[Command.Parameter.Name]] = None,
     confirmation: Option[Projection.Prompt],
     job: Option[Projection.Job]
 ) derives KindlingsJsonValueCodec,

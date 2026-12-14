@@ -133,14 +133,34 @@ final class Shell(
           body = invocation.body,
           key = key,
           contentType = invocation.command.body match
-            case Command.Body.Text  => Some("text/plain")
-            case Command.Body.Json  => None
-            case Command.Body.Empty => None
+            case Command.Body.Text   => Some("text/plain")
+            case Command.Body.Json   => None
+            case Command.Body.Empty  => None
+            case Command.Body.Binary => Some("application/octet-stream")
         )
       )
 
     private def shown(invocation: Invocation): Exit =
-      sent(invocation) match
+      if invocation.command.body == Command.Body.Binary then uploaded(invocation)
+      else answered(invocation, sent(invocation))
+
+    private def uploaded(invocation: Invocation): Exit =
+      val result = for
+        path <- invocation.captures.headOption.orElse(invocation.body).toRight("the command needs its binary file")
+        answer <- files.source(path) { source =>
+          Right(
+            transport.upload(Transport.Request(invocation.command.method, invocation.url(server), None, key), source)
+          )
+        }
+      yield answer
+      result match
+        case Left(reason) =>
+          console.problem(reason)
+          Exit.Usage
+        case Right(answer) => answered(invocation, answer)
+
+    private def answered(invocation: Invocation, answer: Either[Transport.Unreachable, Transport.Answer]): Exit =
+      answer match
         case Left(unreachable)                                                  => Shell.unreachable(unreachable)
         case Right(answer) if answer.succeeded == Transport.Answer.Kind.Success =>
           val json =
@@ -167,7 +187,19 @@ final class Shell(
         if options.json == Shell.Asked.Yes || invocation.output == Invocation.Output.Json then None
         else rendering.markdown(invocation, answer.status, answer.body)
       console.line(rendered.fold(answer.body)(_.spelled))
-      Exit.Done
+      invocation.command.projection.flatMap(_.verdict) match
+        case None       => Exit.Done
+        case Some(path) =>
+          Fields
+            .decoded(answer.body)
+            .toOption
+            .flatMap(value => Fields.at(value, path.map(_.spelled)))
+            .flatMap(_.asBoolean) match
+            case Some(true)  => Exit.Done
+            case Some(false) => Exit.Refused
+            case None        =>
+              console.problem("the server's answer has no declared result verdict")
+              Exit.Fault
 
     private def failed(answer: Transport.Answer, output: Invocation.Output = Invocation.Output.Plain): Exit =
       Shell.decoded[Error](answer.body) match
@@ -269,9 +301,10 @@ object Shell:
     val body = if command.projection.exists(_.files.isDefined) then Vector.empty
     else
       command.body match
-        case Command.Body.Json  => Vector("[--body <json>]")
-        case Command.Body.Text  => Vector("[--body <text>]")
-        case Command.Body.Empty => Vector.empty
+        case Command.Body.Json   => Vector("[--body <json>]")
+        case Command.Body.Text   => Vector("[--body <text>]")
+        case Command.Body.Empty  => Vector.empty
+        case Command.Body.Binary => Vector("[--body <file>]")
     val line = (command.words.map(_.spelled) ++ captures ++ parameters ++ projected ++ body).mkString(" ")
     s"$line\n    ${command.summary.spelled}"
 

@@ -1,7 +1,12 @@
 package com.histmersion
 package cli.kernel
 
+import scala.caps.SharedCapability
+
 trait FileAccess:
+  def source[A](path: String)(work: FileAccess.Source^ => Either[String, A]): Either[String, A] =
+    val _ = work
+    Left(s"binary file access unavailable: $path")
   def binary(path: String)(produce: FileAccess.Binary^ => Either[String, Unit]): Either[String, Unit] =
     val _ = produce
     Left(s"binary file access unavailable: $path")
@@ -11,6 +16,9 @@ trait FileAccess:
   def write(directory: String, relative: String, text: String): Either[String, Unit]
 
 object FileAccess:
+  trait Source extends SharedCapability:
+    def next(): Either[String, Option[Vector[Byte]]]
+
   trait Binary:
     def write(bytes: Vector[Byte]): Either[String, Unit]
 

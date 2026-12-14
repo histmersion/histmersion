@@ -52,9 +52,9 @@ final class Tool private (
           )
         )
         val body = command.body match
-          case Command.Body.Json  => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
-          case Command.Body.Text  => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
-          case Command.Body.Empty => None
+          case Command.Body.Json => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
+          case Command.Body.Text => arguments.hcursor.downField(Tool.bodyField).focus.map(_.noSpaces)
+          case Command.Body.Empty | Command.Body.Binary => None
         val headers = original.headers.filterNot(header =>
           header.is(HeaderNames.ContentType) || header.is(HeaderNames.ContentLength)
         ) ++ body.map(_ => Header.contentType(MediaType.ApplicationJson))

@@ -84,6 +84,7 @@ object Command:
     @named("none") case Empty
     @named("json") case Json
     @named("text") case Text
+    @named("binary") case Binary
 
   def of[I, O](
       operation: Operation[I, O],
@@ -109,7 +110,8 @@ object Command:
           about = info.description.map(Parameter.About.of)
         )
       },
-      body = inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty),
+      body = if operation.exchange.input.transfer == Input.Transfer.Streamed then Body.Binary
+      else inputs.collectFirst { case body: EndpointIO.Body[?, ?] => Command.body(body) }.getOrElse(Body.Empty),
       projection = projection
     )
 
@@ -122,4 +124,6 @@ object Command:
     case _                                     => Vector.empty
 
   private def body(input: EndpointIO.Body[?, ?]): Body =
-    if input.codec.format.mediaType.equals(MediaType.ApplicationJson) then Body.Json else Body.Text
+    if input.codec.format.mediaType.equals(MediaType.ApplicationJson) then Body.Json
+    else if input.codec.format.mediaType.equals(MediaType.ApplicationOctetStream) then Body.Binary
+    else Body.Text

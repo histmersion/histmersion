@@ -14,7 +14,21 @@ package cli {
 
   import java.util.Locale
 
-  final class ProjectionFiles extends FileAccess:
+  final class ProjectionFiles(chunk: Option[Files.Count] = None) extends FileAccess:
+    override def source[A](path: String)(work: FileAccess.Source^ => Either[String, A]): Either[String, A] =
+      val cut = path.lastIndexOf('/')
+      val parent = if cut < 0 then "." else if cut == 0 then "/" else path.take(cut)
+      val name = path.drop(cut + 1)
+      for
+        count <- chunk.toRight("binary uploads need a configured stream chunk size")
+        files <- mounted(parent, create = false)
+        key <- parsed(name)
+        chunks <- files.chunks(key, count).left.map(_ => s"cannot read: $path")
+        result <- work(new FileAccess.Source:
+          def next(): Either[String, Option[Vector[Byte]]] =
+            chunks.next().map(_.map(_.toBytes.toVector)).left.map(_ => s"cannot read: $path"))
+      yield result
+
     override def binary(path: String)(download: FileAccess.Binary^ => Either[String, Unit]): Either[String, Unit] =
       val cut = path.lastIndexOf('/')
       val parent = if cut < 0 then "." else if cut == 0 then "/" else path.take(cut)

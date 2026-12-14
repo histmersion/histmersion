@@ -17,7 +17,8 @@ import java.nio.ByteBuffer
 final class Input[I] private (
     val endpoint: EndpointInput[I],
     private[operation] val read: (Asked, List[String]) -> DecodeResult[(I, List[String])],
-    val write: I -> Input.Written
+    val write: I -> Input.Written,
+    val transfer: Input.Transfer = Input.Transfer.Buffered
 ):
   def at(segments: String*): Input[I] =
     val fixed = segments.foldLeft[EndpointInput[Unit]](emptyInput)((input, segment) => input.and(segment))
@@ -33,6 +34,8 @@ final class Input[I] private (
           written.entity,
           written.headers
         )
+      ,
+      transfer
     )
 
   def followedBy(segments: String*): Input[I] =
@@ -43,16 +46,23 @@ final class Input[I] private (
       input =>
         val written = write(input)
         Input.Written(written.segments ++ segments, written.parameters, written.body, written.entity, written.headers)
+      ,
+      transfer
     )
 
   def map[J](decode: I -> J)(encode: J -> I): Input[J] =
     Input(
       endpoint.map(decode)(encode),
       (asked, captures) => read(asked, captures).map((input, rest) => (decode(input), rest)),
-      input => write(encode(input))
+      input => write(encode(input)),
+      transfer
     )
 
+  def uploaded: Input[I] = Input(endpoint, read, write, Input.Transfer.Streamed)
+
 object Input:
+  enum Transfer derives CanEqual:
+    case Buffered, Streamed
   final case class Written(
       segments: Vector[String],
       parameters: Vector[(String, String)],
@@ -177,6 +187,9 @@ object Input:
           right.entity.orElse(left.entity),
           left.headers ++ right.headers
         )
+      ,
+      if first.transfer == Transfer.Streamed || second.transfer == Transfer.Streamed then Transfer.Streamed
+      else Transfer.Buffered
     )
 
   def triple[A, B, C](first: Input[A], second: Input[B], third: Input[C]): Input[(A, B, C)] =

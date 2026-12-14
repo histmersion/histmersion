@@ -9,9 +9,12 @@ import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import sttp.client4.{asInputStreamAlwaysUnsafe, basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.{HeaderNames, Uri}
 
+import java.io.{InputStream, IOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 
+import scala.caps.SharedCapability
 import scala.concurrent.duration.Duration as RequestDuration
 import scala.util.control.NonFatal
 
@@ -24,6 +27,9 @@ trait Transport:
     false
   def attempts: Int = 0
   def send(request: Transport.Request): Either[Transport.Unreachable, Transport.Answer]
+  def upload(request: Transport.Request, source: FileAccess.Source^): Either[Transport.Unreachable, Transport.Answer] =
+    val _ = source
+    Left(Transport.Unreachable(request.url, "binary upload transport unavailable"))
   def download(request: Transport.Request, sink: FileAccess.Binary^): Either[Transport.Rejected, Unit] =
     val _ = sink
     Left(Transport.Rejected(Exit.Unavailable, s"binary transport unavailable: ${request.url.toString}"))
@@ -78,6 +84,15 @@ object Transport:
       clock: Clock,
       waitForProgress: Duration -> Unit
   ) extends Transport:
+    override def upload(request: Request, source: FileAccess.Source^): Either[Unreachable, Answer] =
+      val prepared = basicRequest
+        .method(Command.sent(request.method), request.url)
+        .readTimeout(RequestDuration.fromNanos(following.timeout.toNanos))
+      val keyed = request.key.fold(prepared)(key => prepared.header(HeaderNames.Authorization, s"Bearer $key"))
+      try
+        val answer = keyed.contentType("application/octet-stream").body(Uploading(source)).send(backend)
+        Right(Answer(answer.code.code, answer.body.merge))
+      catch case NonFatal(failure) => Left(Unreachable(request.url, String.valueOf(failure)))
     override def pause(failures: Int): Unit = waitForProgress(following.delay(failures))
     override def now: Instant = clock.instant()
     override def expired(started: Instant): Boolean = !clock.instant().isBefore(started.plus(following.timeout))
@@ -125,3 +140,17 @@ object Transport:
 
   final private class Scripted(answer: Request -> Either[Unreachable, Answer]) extends Transport:
     def send(request: Request): Either[Unreachable, Answer] = answer(request)
+
+  final private class Uploading(source: FileAccess.Source) extends InputStream, SharedCapability:
+    private val current: AtomicReference[Vector[Byte]] = AtomicReference(Vector.empty[Byte])
+    private val at = AtomicInteger(0)
+    private val ended = AtomicBoolean(false)
+    override def read(): Int =
+      while !ended.get() && at.get() >= current.get().size do
+        source.next() match
+          case Left(reason)       => throw IOException(reason)
+          case Right(None)        => ended.set(true)
+          case Right(Some(bytes)) =>
+            current.set(bytes)
+            at.set(0)
+      if ended.get() then -1 else current.get()(at.getAndIncrement()) & 255

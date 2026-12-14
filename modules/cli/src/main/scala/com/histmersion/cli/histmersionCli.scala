@@ -9,7 +9,7 @@ package cli {
   import util.console.Console
   import util.plugins.guard.PluginLog
   import util.runtime.Scope
-  import util.storage.Root
+  import util.storage.{Files, Root}
 
   import hearth.kindlings.optics.syntax.*
   import hearth.kindlings.sconfigderivation.ConfigReader
@@ -79,7 +79,11 @@ package cli {
                   transport,
                   ready.reach,
                   CatalogueRendering.every,
-                  ProjectionFiles(),
+                  ProjectionFiles(
+                    ConfigReader[Files.Count]
+                      .from(ready.layers.resolved.getValue("histmersion.http.stream-chunk-bytes"))
+                      .toOption
+                  ),
                   JobFollowing.every(ready.following, JobFollowing.Pause.waiting)
                 ).run(chosen)
             )

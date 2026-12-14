@@ -1,21 +1,31 @@
 package com.histmersion
 package operations.registry
 
-import api.kernel.operation.{Catalogue, Command, Operation, Output, Surface}
+import api.kernel.operation.{Catalogue, Command, Input, Operation, Output, Surface}
 import api.kernel.problem.Error
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
 import operations.grant.Authorizer
 import util.nonempty.NonEmptyVector
-import util.runtime.Response
+import util.runtime.{Request, Response}
 
 import sttp.model.Header
 import sttp.model.StatusCode
 import sttp.shared.Identity
-import sttp.tapir.{extractFromRequest, headers, inputStreamRangeBody, statusCode, AnyEndpoint, InputStreamRange}
+import sttp.tapir.{
+  extractFromRequest,
+  headers,
+  inputStreamBody,
+  inputStreamRangeBody,
+  statusCode,
+  AnyEndpoint,
+  InputStreamRange
+}
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
+
+import java.io.InputStream
 
 final class Registry(
     authentication: Authentication,
@@ -38,7 +48,10 @@ final class Registry(
     catalogue.operations.collect:
       case Catalogue.Declared(declared) if Registry.offers(catalogue, declared, Surface.Rest) =>
         val operation = catalogue.operation(declared)
-        if operation.exchange.output.download.nonEmpty then
+        if operation.exchange.input.transfer == Input.Transfer.Streamed then
+          operation.endpoint
+            .copy(input = operation.endpoint.input.map(value => Tuple1(value))(_._1).and(inputStreamBody))
+        else if operation.exchange.output.download.nonEmpty then
           operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
         else operation.endpoint
 
@@ -122,6 +135,23 @@ final class Registry(
         (input: I) => Registry.attempt(handlers.answerFrom(declared, input, caller)).left.map(answers.error)
       )
 
+  private def received[Op[_, _], I, O](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^,
+      declared: Op[I, O]
+  ): ServerEndpoint[Any, Identity] =
+    val operation = catalogue.operation(declared)
+    operation.endpoint
+      .copy(input = operation.endpoint.input.map(value => Tuple1(value))(_._1).and(inputStreamBody))
+      .securityIn(extractFromRequest(request => request))
+      .handleSecurity(request => authentication.principal(request).left.map(answers.error))
+      .handle((principal: Principal) =>
+        (pair: (I, InputStream)) =>
+          Request.lend(pair._2, handlers.streamChunkSize) { request =>
+            Registry.attempt(handlers.receive(declared, pair._1, principal, request)).left.map(answers.error)
+          }
+      )
+
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
       val (status, error) = answers.error(Undecodable.of(context))
@@ -136,9 +166,12 @@ final class Registry(
       declared: Op[I, O],
       transport: Response.Transport^
   ): ServerEndpoint[Any, Identity] =
-    catalogue.operation(declared).exchange.output.download match
-      case Some(metadata) => streamed(catalogue, handlers, declared, metadata, transport)
-      case None           => ordinary(catalogue, handlers, declared)
+    if catalogue.operation(declared).exchange.input.transfer == Input.Transfer.Streamed then
+      received(catalogue, handlers, declared)
+    else
+      catalogue.operation(declared).exchange.output.download match
+        case Some(metadata) => streamed(catalogue, handlers, declared, metadata, transport)
+        case None           => ordinary(catalogue, handlers, declared)
 
 object Registry:
   private def attempt[A](work: => Either[Problems, A]): Either[Problems, A] =
