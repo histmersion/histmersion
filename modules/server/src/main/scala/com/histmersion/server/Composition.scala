@@ -263,6 +263,7 @@ final class Composition(
     val siteTypes: Service,
     val placesLimits: PlacesControllers.Limits,
     val placeScope: PlaceScopeService,
+    val mediaImportTargets: ImportCatalogue,
     val events: EventService,
     val mapTiles: Live[MapTileService],
     val eventsLimits: EventsControllers.Limits,

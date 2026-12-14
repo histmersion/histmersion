@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.places
 
 import domain.catalogue.events.{Event, GeometryCodec}
+import domain.kernel.time.Year
 import util.database.SharedState
 
 final class InMemoryPictureCatalogueSuite extends PictureCatalogueContract:
@@ -39,7 +40,10 @@ final class InMemoryPictureCatalogueSuite extends PictureCatalogueContract:
             site.label,
             site.kind,
             site.point.map(PlaceService.pointGeometry),
-            site.period
+            if site.id == Place.Id("zz_unknown") then Place.Period(start = Some(Year(-1000L)), end = site.period.end)
+            else site.period,
+            startUnknown = if site.id == Place.Id("zz_unknown") then Place.StartUnknown(literal = true)
+            else Place.StartUnknown(literal = false)
           )
         )
         .toMap,

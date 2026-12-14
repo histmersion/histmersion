@@ -6,7 +6,7 @@ import domain.catalogue.places.Place
 import domain.kernel.problem.Problem
 import domain.kernel.rights.Attribution
 import domain.kernel.time.Period
-import domain.media.assets.Asset
+import domain.media.assets.{Asset, PictureTarget}
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -56,7 +56,16 @@ object MediaRecord:
   final case class ExternalId(scheme: ExternalId.Scheme, id: ExternalId.Id)
 
   object ExternalId:
+    def ofPlace(place: PictureTarget.Id): Option[ExternalId] = Id.owned(Id.lift.carried(place))
+
     type Scheme = Scheme.T
     object Scheme extends Newtype[String, Pure]
     type Id = Id.T
-    object Id extends Newtype[String, Pure]
+    object Id extends Newtype[String, Pure]:
+      private[ExternalId] def owned(key: Id): Option[ExternalId] =
+        val text = unwrap(key).trim
+        if text.matches("pleiades_[0-9]+") then Some(ExternalId(Scheme("pleiades"), carry(text.drop(9))))
+        else if text.matches("geonames_[0-9]+") then Some(ExternalId(Scheme("geonames"), carry(text.drop(9))))
+        else if text.matches("wikidata_[qQ][1-9][0-9]*") then
+          Some(ExternalId(Scheme("wikidata"), carry(text.drop(9).toUpperCase(Locale.ROOT))))
+        else None

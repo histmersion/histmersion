@@ -201,7 +201,8 @@ object CollectionImport:
   final case class Context(
       places: Map[PictureTarget, MediaMatch.Place],
       names: Map[Geocode.Key, Set[PictureTarget.Id]],
-      ids: Map[MediaRecord.ExternalId, Set[PictureTarget.Id]]
+      ids: Map[MediaRecord.ExternalId, Set[PictureTarget.Id]],
+      facts: Map[PictureTarget, ImportSnapshot.Facts] = Map.empty
   )
 
   enum Failure:

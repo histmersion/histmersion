@@ -14,14 +14,15 @@ import io.scalaland.chimney.dsl.*
 final class PostgresPictureCatalogue extends PictureCatalogue.Repository:
   def snapshot(using ReadTx): Either[Problems, PictureCatalogue] =
     for
-      places <- sql"""SELECT id, label, kind, lower(period), upper(period) - 1,
+      places <-
+        sql"""SELECT id, label, kind, CASE WHEN start_unknown THEN NULL ELSE lower(period) END, upper(period) - 1,
                         ST_Y(ST_PointOnSurface(coalesce(geom_clipped, geom))),
                         ST_X(ST_PointOnSurface(coalesce(geom_clipped, geom)))
                       FROM places ORDER BY id COLLATE "C""""
-        .query[
-          ((Place.Id, Place.Label, Place.Kind), (Option[Year], Option[Year]), (Option[Place.Lat], Option[Place.Lon]))
-        ]
-        .rows
+          .query[
+            ((Place.Id, Place.Label, Place.Kind), (Option[Year], Option[Year]), (Option[Place.Lat], Option[Place.Lon]))
+          ]
+          .rows
       events <- sql"""SELECT id, label, wikidata, lower(outer_span), upper(outer_span) - 1
                       FROM events ORDER BY id COLLATE "C""""
         .query[((Event.Id, Event.Label, Option[Event.Wikidata]), (Option[Year], Option[Year]))]

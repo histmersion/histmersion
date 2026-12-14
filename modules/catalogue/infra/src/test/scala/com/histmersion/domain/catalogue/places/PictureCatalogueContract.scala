@@ -50,6 +50,13 @@ object PictureCatalogueContract:
     ),
     PictureCatalogue
       .Site(Place.Id("zz_a"), Place.Label("a"), Place.Kind("region"), Place.Period(start = None, end = None), None),
+    PictureCatalogue.Site(
+      Place.Id("zz_unknown"),
+      Place.Label("Unknown start"),
+      Place.Kind("site"),
+      Place.Period(start = None, end = Some(Year(-100L))),
+      None
+    ),
     PictureCatalogue
       .Site(
         Place.Id("zz_\ue000"),

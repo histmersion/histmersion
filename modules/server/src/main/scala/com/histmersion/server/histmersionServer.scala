@@ -47,9 +47,11 @@ import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, 
 import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
+  PictureCatalogueService,
   PlacesControllers,
   PlaceScopeService,
   PlaceService,
+  PostgresPictureCatalogue,
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository,
   PostgresPlaceSourceReferrer,
@@ -967,6 +969,11 @@ import scala.jdk.CollectionConverters.*
                               ),
                               listLimit = listLimit,
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                              mediaImportTargets = ImportCatalogue(
+                                opened.transactor,
+                                PictureCatalogueService(opened.transactor, PostgresPictureCatalogue()),
+                                FindingService(opened.transactor, PostgresFindingRepository(), sources)
+                              ),
                               events = eventComponents.current.service,
                               mapTiles = mapTiles,
                               eventsLimits = eventComponents.current.limits,
