@@ -113,17 +113,24 @@ class Equivalence:
             return [str(self.args.master_server)], env
         if not self.args.classpath_file or not self.args.java:
             raise ValueError('next requires --java and --classpath-file from export server/Runtime/fullClasspath')
-        lines = self.args.classpath_file.read_text().splitlines()
+        return [str(self.args.java), '-Xmx2g', '-cp', self.runtime_classpath(self.args.classpath_file),
+                'com.histmersion.server.histmersionServer'], env
+
+    def runtime_classpath(self, path):
+        lines = path.read_text().splitlines()
         classpath = next((line for line in reversed(lines) if line.startswith('/') and '.jar' in line), None)
         if classpath is None:
             refs = re.findall(r'Attributed\(([^)]+)\)', '\n'.join(lines))
+            if not refs:
+                exported = next((line for line in reversed(lines) if line.startswith('List(') and line.endswith(')')), None)
+                refs = exported[5:-1].split(', ') if exported else []
             paths = [pathlib.Path(ref.split('>')[0].replace('${OUT}', str(self.root / 'target/out'))
                                  .replace('${CSR_CACHE}', str(self.args.coursier_cache))) for ref in refs]
-            if not paths or any(not path.is_file() for path in paths):
+            if not paths or any(not path.exists() for path in paths):
                 raise ValueError('no complete runtime classpath in --classpath-file: ' +
-                                 ', '.join(str(path) for path in paths if not path.is_file()))
+                                 ', '.join(str(path) for path in paths if not path.exists()))
             classpath = os.pathsep.join(map(str, paths))
-        return [str(self.args.java), '-Xmx2g', '-cp', classpath, 'com.histmersion.server.histmersionServer'], env
+        return classpath
 
     def serve(self, side):
         command, env = self.server_command(side)

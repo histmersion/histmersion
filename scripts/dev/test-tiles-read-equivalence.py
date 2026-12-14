@@ -1,10 +1,12 @@
 import importlib.util
 import base64
 import hashlib
+import io
 import pathlib
 import tempfile
 import types
 import unittest
+from unittest import mock
 
 
 spec = importlib.util.spec_from_file_location('tiles_equivalence', pathlib.Path(__file__).with_name('tiles-read-equivalence.py'))
@@ -39,6 +41,22 @@ def fixture(order, coordinate=10, value_field=1):
 
 
 class TileCoordinates(unittest.TestCase):
+    def test_only_the_scala_checkers_intended_verdict_approves_a_difference(self):
+        for verdict, accepted in (('intended', True), ('same', False), ('different', False)):
+            checker = types.SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO(verdict + '\n'))
+            with mock.patch.object(tiles.select, 'select', return_value=([checker.stdout], [], [])):
+                self.assertEqual(tiles.checked_order(checker, b'master', b'next', 1), accepted)
+            self.assertEqual(checker.stdin.getvalue(), 'bWFzdGVy bmV4dA==\n')
+
+    def test_missing_and_invalid_order_verdicts_fail_closed(self):
+        checker = types.SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO('approved\n'))
+        with mock.patch.object(tiles.select, 'select', return_value=([checker.stdout], [], [])):
+            with self.assertRaisesRegex(RuntimeError, 'did not answer a verdict'):
+                tiles.checked_order(checker, b'master', b'next', 1)
+        with mock.patch.object(tiles.select, 'select', return_value=([], [], [])):
+            with self.assertRaisesRegex(RuntimeError, 'timed out'):
+                tiles.checked_order(checker, b'master', b'next', 1)
+
     def test_captured_hill(self):
         self.assertEqual(tiles.coordinate(34.6, 40.0, 11), (11, 1220, 775))
 

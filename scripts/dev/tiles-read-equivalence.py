@@ -8,8 +8,10 @@ import json
 import math
 import pathlib
 import re
+import select
 import shutil
 import struct
+import subprocess
 import time
 import urllib.error
 import urllib.parse
@@ -259,6 +261,17 @@ def captured_orders(log):
     return dict(checked=len(captures), matched=len(matched), unmatched=unmatched)
 
 
+def checked_order(checker, master, next_tile, timeout):
+    checker.stdin.write(' '.join(base64.b64encode(tile).decode('ascii') for tile in (master, next_tile)) + '\n')
+    checker.stdin.flush()
+    if not select.select([checker.stdout], [], [], timeout)[0]:
+        raise RuntimeError('the InMemory tile-order checker timed out')
+    verdict = checker.stdout.readline().strip()
+    if verdict not in ('same', 'intended', 'different'):
+        raise RuntimeError('the InMemory tile-order checker did not answer a verdict')
+    return verdict == 'intended'
+
+
 class Tiles(events.Equivalence):
     names = {side: 'histmersion_l3s11_' + side + '_test' for side in ('master', 'next')}
 
@@ -267,6 +280,7 @@ class Tiles(events.Equivalence):
         self.created = set()
         self.scratch_owned = False
         self.last_contents = {}
+        self.last_tiles = {}
 
     def restore(self):
         if not self.args.backup.is_file():
@@ -388,12 +402,32 @@ class Tiles(events.Equivalence):
         elapsed = (time.monotonic() - started) * 1000
         answer = dict(status=status, length=len(body), sha256=hashlib.sha256(body).hexdigest(), etag=tag)
         if case['path'].startswith('/api/tiles/') and status == 200:
+            self.last_tiles[side] = body
             contents = tile_contents(body)
             self.last_contents[side] = contents
             answer['feature_fields_sha256'] = field_fingerprint(contents)
         return answer, elapsed
 
     def compare(self):
+        path = getattr(self.args, 'order_classpath_file', None)
+        if path is None or self.args.probe_only:
+            return self.compare_with_order(None)
+        command = [str(self.args.java), '-Xmx512m', '-cp', self.runtime_classpath(path),
+                   'com.histmersion.server.liveTileOrder']
+        checker = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, text=True, bufsize=1)
+        try:
+            return self.compare_with_order(checker)
+        finally:
+            checker.stdin.close()
+            try:
+                checker.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                checker.terminate()
+                checker.wait(timeout=10)
+            checker.stdout.close()
+
+    def compare_with_order(self, checker):
         if self.args.probe_only:
             summary = self.invalidation()
             self.write_report(summary)
@@ -404,6 +438,7 @@ class Tiles(events.Equivalence):
         conditionals = collections.Counter()
         fields = collections.Counter()
         order_only = collections.Counter()
+        approved_order = collections.Counter()
         semantic = collections.Counter()
         observed = []
         diagnostics = []
@@ -438,12 +473,16 @@ class Tiles(events.Equivalence):
                         diagnostics.append(dict(case=case, difference=described_difference(self.last_contents['master'], self.last_contents['next'])))
                 if before.get('feature_fields_sha256') and all(before[field] == after[field] for field in before if field not in ('sha256', 'length')):
                     order_only[case['group']] += 1
+                    if checker is not None:
+                        if checked_order(checker, self.last_tiles['master'], self.last_tiles['next'], self.args.timeout):
+                            approved_order[case['group']] += 1
             observed.append(dict(case=case, answers=answers, first_ms=times))
             if number % 25 == 0:
                 print(f'measured {number + 1}/{len(cases)} requests and their repeated/conditional reads', flush=True)
         summary = dict(backup=self.args.backup.name, corpus=corpus, requests=len(cases), repeats=self.args.repeats,
                        differences=dict(differences), different_fields=dict(fields), conditional_failures=dict(conditionals),
                        order_only_differences=dict(order_only), semantic_differences=dict(semantic),
+                       approved_order_differences=dict(approved_order),
                        field_diagnostics=diagnostics,
                        name_rows_restored=not self.args.sites_only, latency_ms={})
         for (group, side, state), values in latencies.items():
@@ -454,7 +493,8 @@ class Tiles(events.Equivalence):
             summary['cell_invalidation'] = self.invalidation()['cell_invalidation']
         self.write_report(summary)
         invalid = any(not result['passed'] for result in summary.get('cell_invalidation', {}).values())
-        return int(bool(differences or conditionals or summary['budget_failures'] or invalid))
+        unapproved = differences - approved_order
+        return int(bool(unapproved or conditionals or summary['budget_failures'] or invalid))
 
     def write_report(self, report):
         self.args.report.write_text(json.dumps(report, indent=2) + '\n')
@@ -494,6 +534,8 @@ def main():
     parser.add_argument('--backup', required=True, type=pathlib.Path)
     parser.add_argument('--pg-bin', required=True, type=pathlib.Path)
     parser.add_argument('--classpath-file', required=True, type=pathlib.Path)
+    parser.add_argument('--order-classpath-file', type=pathlib.Path,
+                        help='export server/Test/fullClasspath to prove each differing tile with InMemory TileCell order')
     parser.add_argument('--java', required=True, type=pathlib.Path)
     parser.add_argument('--master-server', type=pathlib.Path, default=pathlib.Path.home() / 'Applications/Histmersion/bin/histmersion-server')
     parser.add_argument('--coursier-cache', type=pathlib.Path, default=pathlib.Path.home() / 'Library/Caches/Coursier/v1')

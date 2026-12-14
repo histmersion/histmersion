@@ -26,6 +26,25 @@ class ComparisonTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'scratch must be a child'):
             self.runner('/tmp/events-equivalence')
 
+    def test_exported_classpath_supports_test_directories_and_refuses_missing_entries(self):
+        root = path.resolve().parents[2]
+        with tempfile.TemporaryDirectory(dir=root / 'target') as scratch:
+            directory = pathlib.Path(scratch)
+            classes = directory / 'test-classes'
+            classes.mkdir()
+            library = directory / 'dependency.jar'
+            library.touch()
+            exported = directory / 'classpath.log'
+            exported.write_text(f'[info] Attributed({classes})\nAttributed({library})\n')
+            runner = self.runner(scratch)
+            runner.args.coursier_cache = directory
+            self.assertEqual(runner.runtime_classpath(exported), f'{classes}:{library}')
+            exported.write_text(f'List({classes}>sha256-ignored/0, {library})\n')
+            self.assertEqual(runner.runtime_classpath(exported), f'{classes}:{library}')
+            library.unlink()
+            with self.assertRaisesRegex(ValueError, 'no complete runtime classpath'):
+                runner.runtime_classpath(exported)
+
     def test_unlisted_fields_order_and_numbers_remain_exact(self):
         runner = self.runner(path.resolve().parents[2] / 'target/equivalence-unit')
         before = dict(status=200, body=dict(items=[dict(km=1.00000001, createdAt='one'), dict(id='second')]))
