@@ -1,8 +1,11 @@
 package com.histmersion
 package domain.library.sources
 
+import domain.catalogue.evidence.Attestation
+import domain.catalogue.evidence.passages.Passage
 import kernel.Newtype
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
@@ -12,6 +15,20 @@ import scala.annotation.tailrec
 import scala.util.matching.Regex
 
 final case class Body(chunks: Vector[Body.Chunk]):
+  def reanchored(attestation: Attestation, original: Body.Text = text): Option[Attestation] =
+    attestation.reanchored(Passage.Text.lift.carried(original)).map { anchored =>
+      val whole = original.plain
+      val start = Body.Offset.lift.carried(anchored.charStart.get).index
+      val end = Body.Offset.lift.carried(anchored.charEnd.get).index
+      val quote = whole.substring(start, end)
+      val before = Body.Text.occurrences(body = whole.take(start), needle = quote).size
+      val chunk = chunks.iterator
+        .flatMap(piece => Body.Text.occurrences(body = piece.text.plain, needle = quote).map(_ => piece.ord))
+        .drop(before)
+        .nextOption()
+      anchored.modify(_.chunkOrd).setTo(chunk.map(Attestation.ChunkOrd.lift.carried(_)))
+    }
+
   def text: Body.Text = Body.Text.joined(chunks.map(_.text))
 
   def toc: Vector[Body.Entry] =
@@ -131,12 +148,19 @@ object Body:
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
+    private[Body] def occurrences(body: String, needle: String): Vector[Int] =
+      if needle.isEmpty then Vector.empty
+      else Iterator.iterate(body.indexOf(needle))(start => body.indexOf(needle, start + 1)).takeWhile(_ >= 0).toVector
+
     def joined(texts: Vector[Text]): Text = carry(texts.map(text => unwrap(text): String).mkString(separator))
 
     private[sources] def separator: String = "\n\n"
     private[sources] def of(raw: String): Text = carry(raw)
 
     extension (text: Text)
+      def reanchored(attestation: Attestation, chunk: Length): Option[Attestation] =
+        Body.cut(text, chunk).reanchored(attestation, text)
+
       def written: Option[Text] = Some(unwrap(text).filterNot(_ == '\u0000')).filter(_.nonEmpty).map(carry)
       def converted: Option[Text] = Option.when(unwrap(text).trim.nonEmpty)(text)
       def chars: Chars = Chars.counted(unwrap(text))
