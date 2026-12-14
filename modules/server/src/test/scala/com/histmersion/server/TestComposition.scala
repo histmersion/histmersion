@@ -61,7 +61,15 @@ import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Wor
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
-import domain.library.sources.{AttestationSourceReferrer, Body, EventSourceReferrer, MediaReferrer, Passages, Source, SourceService}
+import domain.library.sources.{
+  AttestationSourceReferrer,
+  Body,
+  EventSourceReferrer,
+  MediaReferrer,
+  Passages,
+  Source,
+  SourceService
+}
 import domain.library.stored.StoredIngest
 import domain.media.assets.{
   AssetService,

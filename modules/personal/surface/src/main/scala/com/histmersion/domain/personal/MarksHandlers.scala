@@ -15,7 +15,8 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
       case PersonalOperations.Bookmarks | PersonalOperations.EditBookmark | PersonalOperations.RemoveBookmark |
           PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.AddNote |
           PersonalOperations.EditNote | PersonalOperations.RemoveNote | PersonalOperations.Reading |
-          PersonalOperations.MarkRead | PersonalOperations.MarkOpened | PersonalOperations.Unread =>
+          PersonalOperations.MarkRead | PersonalOperations.MarkOpened | PersonalOperations.Unread |
+          PersonalOperations.MarkSeen =>
         answer(operation, input, caller.principal)
 
   def answer[I, O](operation: PersonalOperations[I, O], input: I, principal: Principal): Either[Problems, O] =

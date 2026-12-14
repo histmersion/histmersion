@@ -11,7 +11,17 @@ import domain.library.Citekey
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.search.PostgresEventSourceFilter
-import domain.library.sources.{ArticleMentions, Body, Deletion, PostgresSourceRepository, Put, Source, SourceService}
+import domain.library.sources.{
+  ArticleMentions,
+  Body,
+  Deletion,
+  PostgresSourceFacts,
+  PostgresSourceRepository,
+  Put,
+  Source,
+  SourceService
+}
+import domain.media.assets.{Asset, AssetService, AssetStore, IdentityStore, Name}
 import domain.personal.{
   BookmarkService,
   Personal,
@@ -31,6 +41,7 @@ import domain.research.articles.{
   WritingService
 }
 import kernel.Words
+import kernel.boundary.json.Uuid
 import server.views.ArticleTitles
 import util.database.{Database, Instance, TestDatabase}
 import util.identity.{
@@ -119,10 +130,12 @@ final class ReferrerSuite extends FunSuite:
       )
     )
 
-  private def changed(library: SourceService, research: WritingService, happenings: EventService)(using
+  private def changed(library: SourceService, research: WritingService, happenings: EventService, assets: AssetService)(
+      using
       Granted.LibraryWrite,
       Granted.ResearchWrite,
-      Granted.CatalogueWrite
+      Granted.CatalogueWrite,
+      Granted.MediaWrite
   ): Map[Reference.Kind, Vector[Either[String, Unit]]] =
     given Creator = manual
     Map(
@@ -137,6 +150,20 @@ final class ReferrerSuite extends FunSuite:
           .left
           .map(_.toString),
         research.delete(GoneArticle.slug).map(_ => ()).left.map(_.toString)
+      ),
+      Reference.Kind.Picture -> Vector(
+        assets
+          .replaceFigures(
+            Asset.Source.lift.carried(Kept.citekey),
+            Vector(
+              AssetServiceContract.figure(Name("kept.png"), 1),
+              AssetServiceContract.figure(Name("renamed.png"), 2)
+            ),
+            manual
+          )
+          .map(_ => ())
+          .left
+          .map(_.toString)
       ),
       Reference.Kind.Source -> Vector(
         library
@@ -155,12 +182,16 @@ final class ReferrerSuite extends FunSuite:
   private def shown(listed: Vector[(Target, Referable.State)]): Map[Target.Key, Referable.State] =
     listed.flatMap((target, state) => Target.item(target).map(found => found.key -> state)).toMap
 
+  private def pictured(asset: Asset): Target.Item =
+    Target.Item(Reference.Kind.Picture, Target.Key.lift.carried(Uuid.written(asset.uid)), None)
+
   private def asked: BookmarkService.Asked =
     BookmarkService.Asked(shape = None, words = Words.everything, size = Paging.Size(100))
 
   test("a deleted or renamed item of every referable kind leaves no bookmark, read mark or article dangling (G102)"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+    given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
     TestDatabase.scratch("referrers") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-referrers")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -171,12 +202,18 @@ final class ReferrerSuite extends FunSuite:
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
         val research = writing(database, library, articles, here)
         val happenings = events(database)
+        val assets = AssetStore(
+          database.transactor,
+          PostgresSourceFacts(PostgresSourceRepository()),
+          AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(59)), here)
+        )
         val owners = PersonalOwners
           .of(
             library,
             articles,
             happenings,
             TestComposition.eventReading,
+            IdentityStore(database.transactor, PostgresRecordRepository()),
             RecordService(database.transactor, PostgresRecordRepository())
           )
           .fold(problems => fail(problems.toString), identity)
@@ -203,6 +240,26 @@ final class ReferrerSuite extends FunSuite:
         )
         Vector(Kept, Moved, Gone).foreach { sample =>
           library.put(sample.citekey, written(sample.title), manual).fold(problems => fail(problems.toString), _ => ())
+        }
+        val pictureSource = Asset.Source.lift.carried(Kept.citekey)
+        assets
+          .addFigures(
+            pictureSource,
+            Vector(
+              AssetServiceContract.figure(Name("kept.png"), 1),
+              AssetServiceContract.figure(Name("moved.png"), 2),
+              AssetServiceContract.figure(Name("gone.png"), 3)
+            ),
+            manual
+          )
+          .fold(problems => fail(problems.toString), _ => ())
+        val pictures = assets
+          .figures(pictureSource)
+          .fold(problems => fail(problems.toString), _.map(asset => asset.figure.name -> pictured(asset)).toMap)
+        pictures.values.foreach { item =>
+          bookmarks
+            .add(Personal.Owner.Local, BookmarkService.Added(target = item, label = None, shown = None), manual)
+            .fold(problems => fail(problems.toString), _ => ())
         }
         Vector(MovedArticle, GoneArticle).foreach { sample =>
           research
@@ -231,7 +288,7 @@ final class ReferrerSuite extends FunSuite:
         }
         val changes =
           given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
-          changed(library, research, happenings)
+          changed(library, research, happenings, assets)
         assertEquals(changes.keySet, owners.referables.kinds)
         assertEquals(changes.values.flatten.collect { case Left(problem) => problem }.toVector, Vector.empty)
         val kept = articles
@@ -247,7 +304,7 @@ final class ReferrerSuite extends FunSuite:
         val described = owners.referables
           .describe(stored.map(_.reference).toSet)
           .fold(problems => fail(problems.toString), identity)
-        assertEquals(stored.size, 9)
+        assertEquals(stored.size, 12)
         assertEquals(stored.filterNot(found => described.contains(found.reference)), Vector.empty)
         val listed = bookmarks
           .list(Personal.Owner.Local, asked)
@@ -273,6 +330,21 @@ final class ReferrerSuite extends FunSuite:
           }
         }
         val bookmarked = shown(listed)
+        Vector(Name("kept.png"), Name("moved.png")).foreach { name =>
+          val picture = pictures.getOrElse(name, fail("the picture fixture is missing"))
+          assertEquals(bookmarked.get(picture.key), Some(Referable.State.Live))
+        }
+        val renamed =
+          assets.detail(pictureSource, Name("renamed.png")).fold(problems => fail(problems.toString), identity)
+        assertEquals(pictured(renamed), pictures.getOrElse(Name("moved.png"), fail("the moved picture is missing")))
+        val removed = pictures.getOrElse(Name("gone.png"), fail("the removed picture is missing"))
+        assert(
+          bookmarked.get(removed.key).exists {
+            case Referable.State.Deleted(_) => true
+            case _                          => false
+          },
+          bookmarked.toString
+        )
         assertEquals(bookmarked.get(KeptEvent.key), Some(Referable.State.Live))
         assertEquals(bookmarked.get(MovedEventTo.key), Some(Referable.State.Renamed(MovedEventTo.key)))
         assert(

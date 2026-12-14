@@ -6,6 +6,9 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
+import domain.library.LibraryState
+import domain.library.sources.Source
+import domain.media.assets.IdentityService
 import domain.personal.{
   Bookmark,
   BookmarkService,
@@ -172,6 +175,7 @@ final class ArticlePersonalSuite extends FunSuite:
         articles,
         composition.events,
         TestComposition.eventReading,
+        IdentityService.InMemory(AtomicReference(LibraryState.empty), Source.Media()),
         RecordService.InMemory(fates)
       )
       .getOrElse(fail("owners"))
