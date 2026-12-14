@@ -19,7 +19,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
-| **S4** IIIF/image boundary | implementation resumed after the owner's warning-filter and percentage-region decisions (§47); validation in progress | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
+| **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
 | **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
@@ -1521,3 +1521,65 @@ the recorded passing retry uses `--server -batch` to retain the supplied test en
 The tracked-source format gate and its negative canary pass (`target/m7-s4-resumed-format2.log`). The
 package/import audit passes all 23 changed Scala files (`target/m7-s4-resumed-imports.log`). The timing
 script passes Python bytecode compilation. No original media capture, answer or snapshot was re-recorded.
+
+## 48. S4 live-size HTTP timing (2026-12-14)
+
+The two proposed S4 implementation steps are signed commits `7aa9c55a6` and `d58cf1847`. The timing run
+uses the verified pinned GraalVM 25.0.5.1 archive (SHA-256
+`19ef5175f18fe2a957a5ec4cc3dd263a164e88ae621cf80ee1c715ede72469f0`), headless AWT, one process, one caller,
+30 warm requests per case and complete response-body reads over loopback HTTP. Synthetic textured RGB PNGs
+have 1,257,014, 3,510,809 and 13,020,122 input bytes at the three dimensions below. Every repeated response
+has the initial response's SHA-256. No cache eviction, parallel-import or restored-density claim is made.
+The first request is the first of that rendition in this process, not a separately restarted JVM for every row.
+
+| source pixels | rendition | first ms | warm p95 ms | warm max ms |
+|---|---|---:|---:|---:|
+| 1280 × 960 | info | 104.5 | 26.3 | 28.3 |
+| 1280 × 960 | JPEG width 330 | 107.9 | 24.7 | 25.5 |
+| 1280 × 960 | JPEG width 1280 | 45.2 | 69.3 | 69.3 |
+| 1280 × 960 | PNG crop 800 × 600 to width 640 | 75.5 | 70.9 | 87.7 |
+| 2048 × 1536 | info | 108.5 | 89.4 | 104.5 |
+| 2048 × 1536 | JPEG width 330 | 80.4 | 101.1 | 122.0 |
+| 2048 × 1536 | JPEG width 1280 | 123.2 | 153.5 | 164.3 |
+| 2048 × 1536 | PNG crop 800 × 600 to width 640 | 128.6 | 136.3 | 139.5 |
+| 4096 × 3072 | info | 201.9 | 198.9 | 312.5 |
+| 4096 × 3072 | JPEG width 330 | 171.9 | 239.3 | 277.8 |
+| 4096 × 3072 | JPEG width 1280 | 175.1 | 191.5 | 215.4 |
+| 4096 × 3072 | PNG crop 800 × 600 to width 640 | 184.2 | 237.2 | 349.2 |
+
+The runner exits 0 (`target/m7-s4-iiif-timing3.jsonl`, server log with the same stem). **The ≤100 ms target is
+not met.** S4 remains open for image-path optimization and restored-copy proof. Supporting S5 API work
+is independent of that performance result. No budget or acceptance criterion is relaxed.
+
+The initial runner reached only the first image: larger uploads returned 400 with
+`the json data at body cannot be read — too long string exceeded 'maxCharBufSize'` before IIIF executed
+(`target/m7-s4-iiif-timing-errors.log`). The corrected test server seeds the same media service directly
+through a test-only binary fixture endpoint; production IIIF requests and all image budgets remain unchanged.
+This establishes large stored-image rendering, not successful large JSON/base64 uploads. The failed run and
+the intervening compile/format failures remain in their numbered logs. Its first cold info/JPEG-330 requests
+were 294.9/314.4 ms; they are not discarded from the performance evidence.
+
+The test cluster subsequently became available on port 55473. The final gate executes the original HTTP
+captures, including percentage refusals and successful IIIF byte answers: `MediaOracleReadSuite` passes all
+49 cases. The full server run also executes both contract twins, original writes, links and the real converter;
+its 933 cases pass without an ignore. The earlier connection refusals and disabled converter are superseded
+by this completed run, not hidden. No capture, oracle answer or normalization was changed.
+
+Native validation uses `server/Test/runMain com.histmersion.server.iiifNativeSmoke` and a native executable
+built from that compiled test entry point and the resolved server test classpath. The same fixture crops,
+scales, encodes and decodes PNG and JPEG, checking output dimensions. Both runs print `IIIF_NATIVE_OK PNG JPEG`.
+The initial native binary built but exited 1 at
+`java.lang.NoSuchMethodError: sun.java2d.Disposer.addRecord(Ljava/lang/Object;JJ)V`.
+The pinned JVM tracing agent ran the complete smoke and generated unified metadata; `native-image-utils
+generate` merged it with the existing server record. Every old reflection type and resource entry is retained,
+and the record contains no test-class reference. The merged record has 351 reflection and 48 resource entries.
+The native rebuild and runtime smoke exit 0 (`target/m7-s4-iiif-native-build3.log`,
+`target/m7-s4-iiif-native-smoke2.log`); two builder warnings concern deprecated no-fallback options.
+
+This is native image-codec execution with the builder's adjacent JDK libraries, not an installed bundle or
+native HTTP server smoke. Whole-application/bundle verification remains separate. No handwritten JNI record,
+new dependency, reflection in application code, compiler flag change or enforcement edit was needed.
+
+The follow-up validation commit owns `scripts/dev/media-iiif-timing.py`, server test entry points
+`iiifTimingServer.scala` and `iiifNativeSmoke.scala`, the generated server `reachability-metadata.json` and
+this evidence. Its subject is `Measure IIIF latency and verify native rendering`.
