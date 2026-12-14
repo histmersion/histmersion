@@ -1,14 +1,30 @@
 package com.histmersion
 package server
 
+import api.kernel.problem.Problem as WireProblem
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.kernel.problem.Outcome
 import domain.media.assets.{Bytes, Mime, Name, NewFigure}
 import domain.media.figures.IllustrationService
 
 import munit.FunSuite
 
 final class IllustrationCompositionSuite extends FunSuite:
+  test("a stale illustration explains the source conflict through the server problem boundary"):
+    val problem = IllustrationService.Problem.Changed(AssetServiceContract.source)
+    assertEquals(problem.outcome, Outcome.Conflict)
+    assertEquals(
+      ServerAnswers().wire(problem),
+      WireProblem(
+        WireProblem.Group("media"),
+        WireProblem.Case("Changed"),
+        WireProblem.Text(
+          "the figures or converted text of 'zqfig2001_tell' changed while its illustration was being prepared; try again"
+        )
+      )
+    )
+
   test("the server selects illustrations with its assembled owners, configured policy and thumbnail fallback"):
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
     val creator = AssetServiceContract.creator
