@@ -23,13 +23,17 @@ final class FileProjection(
   private def parsed(text: String): Either[FileProjection.Failure, Json] =
     Fields.decoded(text).left.map(sentence => FileProjection.Failure(sentence, Exit.Fault))
 
-  def run(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
+  def run(
+      invocation: Invocation,
+      listing: Command.Listing,
+      waiting: JobProjection.Wait = JobProjection.Wait.Follow
+  ): Either[FileProjection.Failure, Exit] =
     invocation.command.projection.flatMap(_.job) match
       case Some(job) =>
-        val waiting = if invocation.query.contains(job.noWait.spelled -> "true") then JobProjection.Wait.Return
-        else JobProjection.Wait.Follow
+        val selected = if invocation.query.contains(job.noWait.spelled -> "true") then JobProjection.Wait.Return
+        else waiting
         local(Fields.projected(invocation, files)).flatMap(asked =>
-          JobProjection(exchange).run(asked, listing, job, waiting)
+          JobProjection(exchange).run(asked, listing, job, selected)
         )
       case None =>
         invocation.command.projection.flatMap(_.transfer) match

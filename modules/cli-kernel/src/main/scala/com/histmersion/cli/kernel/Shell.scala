@@ -114,7 +114,11 @@ final class Shell(
                       FileProjection.Failure(refused.reason, refused.exit)
                     )
                   )
-          ).run(invocation, listing) match
+          ).run(
+            invocation,
+            listing,
+            if options.noWait == Shell.Asked.Yes then JobProjection.Wait.Return else JobProjection.Wait.Follow
+          ) match
             case Right(exit)   => exit
             case Left(problem) =>
               console.problem(problem.sentence)
@@ -169,13 +173,7 @@ final class Shell(
           val followed =
             if options.noWait == Shell.Asked.Yes then None
             else following.followed(invocation, answer.body, asking, json)
-          followed.getOrElse {
-            val rendered =
-              if json == Shell.Asked.Yes then None
-              else rendering.markdown(invocation, answer.status, answer.body)
-            console.line(rendered.fold(answer.body)(_.spelled))
-            Exit.Done
-          }
+          followed.getOrElse(rendered(invocation, answer))
         case Right(answer) => failed(answer, invocation.output)
 
     private val asking: Shell.Asking = path =>
