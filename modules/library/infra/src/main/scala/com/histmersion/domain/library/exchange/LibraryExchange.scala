@@ -366,7 +366,7 @@ final class LibraryExchange private (
 
 object LibraryExchange:
   private trait Reader:
-    def snapshot[A](work: ReadTx ?=> A): A
+    def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A]
 
   def apply(
       transactor: Transactor,
@@ -413,9 +413,9 @@ object LibraryExchange:
 
   private object Reader:
     final class Database(transactor: Transactor) extends Reader:
-      def snapshot[A](work: ReadTx ?=> A): A = transactor.snapshot(work)
+      def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = transactor.atomically(work)
     final class Memory extends Reader:
-      def snapshot[A](work: ReadTx ?=> A): A = work(using new ReadTx {})
+      def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = work(using new ReadTx {})
 
   private object Text extends Newtype[String, Pure]:
     def raw(payload: Bundle.Payload): String = unwrap(lift.carried(payload))

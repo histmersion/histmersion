@@ -927,6 +927,8 @@ object SourceService:
                 .setTo(rename.to)
                 .modify(_.id)
                 .setTo(rename.finding(finding.id).getOrElse(finding.id))
+                .modify(_.updated)
+                .setTo(Finding.Time.lift.carried(at))
           )
         )
         .modify(_.bodies)
