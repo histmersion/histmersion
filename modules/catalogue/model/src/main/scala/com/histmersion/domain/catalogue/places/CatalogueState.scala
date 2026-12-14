@@ -8,6 +8,7 @@ import domain.catalogue.maptiles.MapTileService
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.data.exchange.Carried
 import util.database.SharedState
 import util.identity.Record
 
@@ -18,6 +19,7 @@ import scala.annotation.tailrec
 
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
+    placeMarks: Map[Place.Id, Carried.Mark] = Map.empty,
     names: Vector[Place.Name] = Vector.empty,
     relations: Vector[Place.Relation] = Vector.empty,
     scopeRelations: Vector[Place.ScopeRelation] = Vector.empty,

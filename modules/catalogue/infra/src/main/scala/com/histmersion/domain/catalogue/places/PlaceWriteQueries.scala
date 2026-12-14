@@ -10,6 +10,7 @@ import domain.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.exchange.Carried
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
@@ -110,7 +111,9 @@ private[places] object PlaceWriteQueries:
     if start.isEmpty && end.isEmpty then None
     else Some(Place.Period(start = start, end = end))
 
-  def addPlace(in: Place.Add)(using WriteTx)(using creator: Creator): Either[Problems, Place.Summary] =
+  def addPlace(in: Place.Add, mark: Option[Carried.Mark])(using
+      WriteTx
+  )(using creator: Creator): Either[Problems, Place.Summary] =
     for
       taken <- sql"SELECT 1 FROM places WHERE id = ${in.id}".query[Int].rows
       gone <- sql"SELECT 1 FROM place_removals WHERE id = ${in.id}".query[Int].rows
@@ -127,22 +130,27 @@ private[places] object PlaceWriteQueries:
               )
             )
           )
-        else insertPlace(in)
+        else insertPlace(in, mark)
     yield result
 
-  private def insertPlace(in: Place.Add)(using WriteTx)(using creator: Creator): Either[Problems, Place.Summary] =
+  private def insertPlace(in: Place.Add, mark: Option[Carried.Mark])(using
+      WriteTx
+  )(using creator: Creator): Either[Problems, Place.Summary] =
     val geom = PlaceService.pointGeometry(in.point)
     val lo = in.period.flatMap(_.start)
     val hi = in.period.flatMap(_.end)
     val props = Place.Properties.lifted("""{"added":true}""")
     val _ =
-      sql"""INSERT INTO places (id, label, kind, geom, period, source, properties, dataset, creator, created_at)
+      sql"""INSERT INTO places (id, label, kind, geom, period, source, properties, dataset, creator, created_at, uid, origin, updated_at)
             VALUES (${in.id}, ${in.label}, ${in.kind},
                     ST_SetSRID(ST_GeomFromGeoJSON(${Place.Geometry.rawOf(geom)}::text), 4326),
                     ${periodSql(lo = lo, hi = hi)}::int8range,
                     ${in.source}, $props::jsonb, 'local', ${StoredCreator.written(
           creator
-        )}::jsonb, now())""".update.written
+        )}::jsonb, coalesce(${mark.map(_.updated)}::timestamptz, now()),
+          coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
+          coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
+          coalesce(${mark.map(_.updated)}::timestamptz, now()))""".update.written
     val names =
       (Place.Name.Value.lifted(Place.Label.rawOf(in.label)) -> LangText.of(None)) +:
         in.names.map(n => n -> LangText.of(in.lang))

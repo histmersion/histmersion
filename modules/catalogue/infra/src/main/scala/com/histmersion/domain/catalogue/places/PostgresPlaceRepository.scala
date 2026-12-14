@@ -7,11 +7,13 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Carried
 import util.database.Sql.rows
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm) extends PlaceService.Repository:
+final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exchange: Option[Carried.Site] = None)
+    extends PlaceService.Repository:
   def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
     PlaceQueries.search(asked, modernFrom)
 
@@ -61,7 +63,7 @@ final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm) ext
     PlaceWriteQueries.summaryOf(id)
 
   def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary] =
-    PlaceWriteQueries.addPlace(in)
+    PlaceWriteQueries.addPlace(in, exchange.map(_.fresh(summon[Creator])))
 
   def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
