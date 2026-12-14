@@ -128,7 +128,9 @@ object CatalogueOracle:
         else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
         else if step.header == "events import gvp" || step.header == "event patch imported" then
-          Verdict.NotYet(back = "S7")
+          Verdict.NotYet(back =
+            "M6 closure: production catalogue adapter blocked by Hearth's eventId symbol-position warning"
+          )
         else if step.header.startsWith("event") then Verdict.Same
         else if step.header.startsWith("attestation") then Verdict.Same
         else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same
@@ -137,7 +139,7 @@ object CatalogueOracle:
     }
     val data = steps("data").map { step =>
       val verdict =
-        if step.header == "lint" then Verdict.NotYet(back = "S3/S9")
+        if step.header == "lint" then Verdict.NotYet(back = "M8 full lint; catalogue rows replay in CatalogueLintSuite")
         else Verdict.Written(back = "M8")
       step -> verdict
     }

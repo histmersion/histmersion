@@ -1,8 +1,10 @@
-# M6 acceptance (started 2026-12-07, lane 3; audited against `next` on 2026-12-12)
+# M6 acceptance (started 2026-12-07; closure audit 2026-12-14)
 
 The M6 row of `../roadmap.md` (the catalogue: places, periods, events, attestations, map tiles; the gazetteer and
 event-catalogue plugins), slice by slice: the evidence that it holds on `next`, what is in flight, and what is
-missing and why. "CI" is the `next` workflow.
+missing and why. "CI" is the `next` workflow. This audit starts at `next-base`
+`53b52608cc`. Sections 1 and 10 describe the current state; sections 4–9 retain
+dated checkpoints, including failures subsequently resolved. M6 is **not accepted**.
 
 ## 1. The slice state
 
@@ -11,23 +13,23 @@ missing and why. "CI" is the `next` workflow.
 | periods (seed, PeriodO) | met (#386–#399) | `PostgresPeriodServiceSuite`/`InMemoryPeriodServiceSuite` on both twins, `PeriodsOracleSuite` (server) replaying `periods.txt` |
 | **S1** the oracle fixture and harness | met (#407; `fixture.sql` re-captured with `source_chunks`, #482) | `CatalogueOracleSuite`, `PeriodsOracleSuite` (server) — the recorded lines replay end to end |
 | **S2** places: model, store, reads | met (#408–#413) | `PlaceServiceContract` on both twins, `PostgresPlaceServiceSuite`, `PlacesControllersSuite` reads, `ListenerSuite` |
-| **S3** the hand-curated writes | met (#423, #429, #431, #436) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
-| **S4** the gazetteer | met (#437, #438, #446, #448); the site-types handoff is implemented on the S7 branch, awaiting review | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
+| **S3** the hand-curated writes | landed (#423, #429, #431, #436); override rematerialisation's §6 item remains open (§10) | `PlacesControllersSuite` 16/16 — every write refused with the permission problem (`Grant.Problem.NotPermitted`, outcome `Refused`/403) on places that exist; `McpContractSuite`/`OpenApiContractSuite` for the wire; the writes replayed from the oracle (`CatalogueOracleSuite`); §6 and the MCP differs record the S3 differences, with the name writes as the tools `place_name_add`/`place_name_remove` (accepted by the coordinator) |
+| **S4** the gazetteer | landed (#437, #438, #446, #448); site-type handoff landed in #503; configured point-area pruning remains open (§10) | `GazetteerServiceContract` on both twins, `PostgresGazetteerServiceSuite` (real triggers, below), `GazetteerControllersSuite`, `CatalogueOracleSuite` replaying `gazetteer.txt`; the writes through Kindlings lenses, no `.copy`, no casts |
 | **S5 / S5b** the basemap | met: S5 (1/7–3/7) in #451–#453, the rest of S5 and S5b in #461, merged 2026-12-11 with its required checks | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6** the plugin kinds and upstreams | met: #460, merged 2026-12-11 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
-| **S7** the first-party plugins | implemented on `m6-s7`, awaiting review | All six plugins have manifest grants and replay suites (10 gazetteer and 15 event/refinement tests). SPI 13 supplies in-memory ZIP decoding; SPI 14 adds a staged, guarded site-type refiner. Host suites prove discovery, generation retention, targeted reloads, both HTTP listings, idempotent fetch jobs, imported parent relations and real refinement jobs with dry runs, refresh and limits. Gazetteer contracts pass 15 in-memory and 16 Postgres cases; refinement contracts pass three cases on each twin, including finding and media placements. E-PLUGINSCAN refuses `java.io.File` in both plugin parts and the external fixture. Local enforcement, architecture and formatting evidence is recorded in §6. The persistent event-import job belongs to S9; the catalogue import runner is exercised through the guard and testkit here. |
-| **S8** events: model, store, reads | met on branch `m6-s9` (rebased on `next`, 2026-12-12), pending its pull request | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the restored-copy read equivalence on the newest backup: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check") |
-| **S9** events writes/import | reworked on branch `m6-s9` after the "do not land" review (2026-12-12); met except the import's live read, which waits for S7 | Writes, corrections, import loop, rederive, candidates, links apply and lint reworked against master (commits `a86467754`..`fe06a880d`): typed corrections of master's six fields reconciled on both twins (`CorrectionSuite` 8); master's `CatalogMerge` as the pure `EventMerge` (`EventMergeSuite` 9); `EventDatingSuite` 3; `EventImportServiceContract` on both twins (InMemory 10, Postgres 12: per-part transactions, parts skipped/refreshed, limit across parts, re-import Keep/Conflict re-check, rederive batches); `EventsJobRunnerSuite` 4 (run, pause, resume, cancel at a part boundary, asserting the data written); `EventLinkServiceContract` (InMemory 12, Postgres 13: confirm in one transaction, nothing written on failure, typed refusals); `EventServiceContract` (InMemory 36, Postgres 37: put/patch/rename/delete parity, asset links moved, `scale: auto`, the `event-correction-conflict` read); `CatalogueLintSuite` against `data.txt`'s row; `ReferrerSuite` (G102) with events; MCP `patch_event` and `event_links_apply`. `events import` answers Unavailable until S7 brings the catalogue plugins and the host's HTTP lending (§6); `written.txt`'s `events import gvp` and `event patch imported` are `NotYet("S7")`. Write equivalence on a live copy for an import plus a patch waits for S7 too |
-| **S10** attestations, leads, passages | met on branch `m6-s9` after the review's fixes, verified 2026-12-12 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; the source references now owned by the catalogue (`Attestation.SourceReferences`, `Event.SourceReferences`) with in-memory twins registered in the test composition (`AttestationSourceReferencesContract` on both twins 3+3, `AttestationTargetSuite` 3, the moved Postgres referrer suites); `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines; §6 records the evidence-surface differences |
-| **S11** tiles | implemented on `m6-s11`; owner-approved captured ordering rule recorded; cold interactive latency remains open | The tile service, request/version ETags, both layers, filters and repeated-write invalidation are integrated (§8). The owner approved decoded equivalence only for proven feature-order differences on 2026-12-12 (`migration.md` §6); all other captures retain the length/SHA gate. Full restored-density measurements are recorded below, including first-read outliers up to 1,255 ms against the owner's 100 ms interactive target; the live runner's strict byte gate remains open |
+| **S7** the first-party plugins | landed in #503, 2026-12-13 | All six plugins have manifest grants and replay suites (10 gazetteer and 15 event/refinement tests). SPI 13 supplies in-memory ZIP decoding; SPI 14 adds a staged, guarded site-type refiner. Host suites prove discovery, generation retention, targeted reloads, both HTTP listings, idempotent fetch jobs, imported parent relations and real refinement jobs with dry runs, refresh and limits. Gazetteer contracts pass 15 in-memory and 16 Postgres cases; refinement contracts pass three cases on each twin, including finding and media placements. E-PLUGINSCAN refuses `java.io.File` in both plugin parts and the external fixture. Persistent event-import integration remains S9's open item; S7's landing did not wire it (§10). |
+| **S8** events: model, store, reads | met; landed in #504, 2026-12-13 | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the 2026-12-12 restored-copy proof: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check"). This is historical evidence, not a run on the 2026-12-14 backup. |
+| **S9** events writes/import | landed in #504; **open production import and restored-copy write proof** | Typed corrections, merge/dating rules, import and link contracts on both twins, stoppable job tests, event writes and catalogue lint landed in `baf2ea6fcd` and its review fixes. Production still passes `EventJobs.Catalogues.unregistered`; both import/patch captures remain `NotYet` with that implementation blocker named explicitly. The attempted Chimney adapter is blocked by an upstream diagnostic outside the existing tuple-accessor suppression (§10). No successful import replay or restored-copy import/patch equivalence is claimed. |
+| **S10** attestations, leads, passages | met; landed in #504, 2026-12-13 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; catalogue-owned source references with contracts on both twins; `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines. §6 records the evidence-surface differences. |
+| **S11** tiles | landed in #512, 2026-12-13; **cold latency and live-copy ordering proof remain open** | Captured replay proves 106 exact successes, 76 individually checked ordering-only differences and three refusals (§9). Full-density measurements in §8 have first-read outliers up to 1,255 ms against 100 ms. The newest-backup run was refused by the disk-space guard before restoring (§10); no new latency result or cause is claimed. |
 
-Against the roadmap's acceptance (continuation 2026-12-13), the S8–S10 replay evidence is
-recorded in §6 and the S11 integration and restored-density measurements in §8.
-`map.txt`'s twenty feed/aggregate reads and four tool captures now run as `Same` in
-`CatalogueOracle`; the sites/events tile responses are classified individually by the replay.
-Only media tiles remain `notYet` for M7. The catalogue lint rows replay through the test-side
-runner; bundle/exchange work remains M8's. Passing tile p95 measurements do not close the
-cold interactive target, and the live runner's byte differences remain separately recorded.
+The roadmap's three gates are audited individually in §10. `map.txt`'s twenty
+feed/aggregate reads and four tools replay; its sites/events tile responses are
+classified individually. Its 91 media tile lines remain M7's. Both full lint
+answers and bundle/exchange work remain M8's; the catalogue-owned lint rows have
+their own replay. The two event import/patch captures remain M6 defects, not an
+unlanded S7 dependency. Passing historical p95 measurements do not close the cold
+interactive target or the live runner's separate byte gate.
 
 ## 2. Deferred items
 
@@ -1046,3 +1048,199 @@ ignored cases), `target/s11/owner-final-format-check.log` and
 |---|---|
 | Honor the approved feature-order rule in tile replay | `modules/server/src/test/scala/com/histmersion/server/CapturedTileOrder.scala`, `CapturedTileOrderSuite.scala`, `CatalogueOracle.scala`, `CatalogueOracleSuite.scala`; `rewrite/m6/plan.md`; `rewrite/migration.md` |
 | Record S11 replay closure and open latency targets | `rewrite/m6/acceptance.md` |
+
+## 10. Closure audit (2026-12-14)
+
+The landed slices are [S7 #503](https://github.com/histmersion/histmersion/pull/503),
+[S8–S10 #504](https://github.com/histmersion/histmersion/pull/504) and
+[S11 #512](https://github.com/histmersion/histmersion/pull/512). #465 was closed
+and superseded by #504. No WIP commit was present on `close-m6`.
+
+### Roadmap acceptance, line by line
+
+| Roadmap requirement | Evidence and current limit |
+|---|---|
+| `oracle/catalogue/*` | All ten answer files remain unchanged. The replay has 297 top-level blocks: 189 `Same`, nine `Intended`, five `NotYet`, 94 fixture-construction or M8 `Written` blocks. The tile block additionally checks 106 exact successes, 76 individually proved feature-order differences and three refusals; its 91 media lines belong to M7. The five `NotYet` blocks are itemized below. |
+| tile equivalence on the live copy | The historical full-density comparison in §8 covers 726 requests, with no decoded-field, status, ETag, stability or conditional differences and passing changed-cell probes. Its 258 sites and 83 events byte differences still fail the runner's strict gate. The approved captured-order proof in §9 does not establish that each live difference has the InMemory twin's order. No blanket `Intended` was added. The newest-backup rerun was refused before restore, as recorded below. |
+| map budgets at live density | The historical full-density sites/events first-read p95 values are 89.69/25.00 ms; warm p95 is 2.47/12.97 ms. Findings and events-geo first p95 is 43.87/11.43 ms. Sites first max is at least 1,255.02 ms. Maxima for the other routes were not retained in that report. These results do not meet the owner's cold 100 ms target. The newest-backup run and query/encoding/JIT/I/O breakdown remain blocked by disk space. |
+| S9 import plus patch, compared on restored copies (plan §4) | Not run: production still supplies `EventJobs.Catalogues.unregistered`. The adapter attempt failed compilation, and the restore guard separately refuses the available disk space. A crafted import contract is not counted as this proof. |
+| remaining S5b About storage scope | Basemap-owned registry/entry and cache-tree comparisons are met (§4). The broader About report's database/backup measurements, nested-store accounting and measurement cache remain incomplete; they are outside the basemap proof, owned by M8. |
+
+### Every remaining `NotYet`
+
+| File/block | Current reason |
+|---|---|
+| `written.txt`: `events import gvp` | M6 implementation blocker: production has no registered catalogue adapter; the attempted required Chimney reverse mapping hits the diagnostic below. S7 has landed. |
+| `written.txt`: `event patch imported` | Depends on that successful import. No imported answer was fabricated or promoted to `Same`. |
+| `data.txt`: `lint` | M8's whole-area lint runner. `CatalogueLintSuite` already compares the three place rules and `event-correction-conflict` against the original rows. The stale `S3/S9` owner is corrected. |
+| `gazetteer.txt`: `lint` | M8's complete lint answer; no M6 dependency remains. |
+| `map.txt`: `tiles: …` | Only the 91 media lines await M7. Sites/events and refusals execute separately inside `CatalogueOracleSuite`; the top-level block is not an exemption for them. |
+
+The remaining `Written` entries are 87 M8 data/exchange blocks and seven
+period/source/figure construction steps. They describe the captured fixture's
+setup, not additional successful M6 reads. The fixture loads and the replay
+checks that the plan names every block exactly once.
+
+### Production import blocker
+
+`histmersionServer.scala` still passes `EventJobs.Catalogues.unregistered` to
+`EventJobs`. The host lists GVP, NOAA and Wikidata, but listing is not the import
+port. `RegisteredGazetteers` provides the corresponding gazetteer integration.
+The import/patch classifications now name this M6 blocker instead of waiting
+for S7.
+
+The attempted adapter used registered contributions, `CatalogueCall`, manifest
+grants, `Keyring`, `GrantedHttp`, host pacing and Chimney mappings in both
+directions. With Scala 3.10.2-RC2, Hearth 0.4.6, Kindlings 0.4.1 and Chimney
+2.1.2, `server/compile` reports:
+
+```text
+Missing symbol position (defaulting to position 0): method eventId
+This is a compiler bug. Please report it.
+No warnings can be incurred under -Werror
+```
+
+The diagnostic points at `record.into[CatalogueEvent]` in the reverse mapping
+from `Event.CatalogueRecord`. The same attempt also reports a capture error
+when its HTTP-capturing adapter flows into the current pure
+`EventJobs.Catalogues` parameter: `capability contextual$2 cannot flow into
+capture set {}`. That signature still needs the proper capability propagation.
+The existing owner change `53b52608cc` suppresses numbered tuple accessors only;
+it does not cover `eventId`. No suppression, enforcement edit, hand mapping or
+type reshaping was used. The failed adapter was removed from compiled sources.
+The draft source and wiring patch are retained locally under
+`target/close-m6/RegisteredCatalogues.scala` and `blocked-adapter.patch`;
+`replay.log` retains the compiler diagnostics. The import replay was not reached.
+
+Master's GVP input and request were inspected with
+`git show origin/master:modules/server/src/test/scala/com/histmersion/server/CatalogueOracleSuite.scala`:
+the recorded `events/gvp.json` response is used only for the first window,
+`from=-2000,to=-1000`; after job completion master patches `gvp_13879`'s label
+and description. None of those captures was re-recorded.
+
+Two existing §6 statements also need implementation evidence, rather than a
+claim that S7/S8 will eventually supply it: Wikidata import's `withNames`
+enrichment is still absent (the plugin reads one SPARQL label/description and
+leaves `names` empty; master enriches kept records before placement), and place
+override rematerialisation still has its earlier open §6 row. Neither has a
+new restored-copy equivalence result in this audit.
+
+Configured point-area pruning is another confirmed S4 gap: both production
+consumers still receive `Gazetteer.DefaultPointAreaKinds.toSet`, ignoring
+`places.sources.point-area-kinds`. Master splits, trims, lowercases and
+deduplicates this setting, including an empty set that disables pruning. An
+attempt to wire that policy with the required config/domain Chimney conversion
+failed with:
+
+```text
+Chimney can't derive transformation from
+com.histmersion.config.catalogue.PlacesConfig.PointAreaKinds.T to
+com.histmersion.domain.catalogue.gazetteer.Gazetteer.PointAreaKinds.T
+derivation ... is not supported in Chimney!
+```
+
+That attempt and its two pure regression cases were removed from the compiled
+tree; the draft is `target/close-m6/blocked-point-area.patch` and
+`PointAreaKindsSuite.scala`, with diagnostics in `final-required.log`.
+No hand conversion or enforcement edge was substituted. The earlier §6 row
+remains open, rather than incorrectly claiming the policy was restored.
+
+### Newest backup and cold-read preflight
+
+The newest available backup was `histmersion-20261214T025418Z.dump` (8.0 GiB).
+The volume had 17 GiB free (`17,914,322,944` bytes at the recorded check), below
+the runner's existing 40 GB reserve. The attempted preflight used the installed
+PostgreSQL tools and named a classpath file; that file was not loaded before
+the guard refused the run:
+
+```bash
+python3 scripts/dev/tiles-read-equivalence.py \
+  --backup "$HOME/Library/Application Support/Histmersion/backups/histmersion-20261214T025418Z.dump" \
+  --pg-bin "$HISTMERSION_PG_BIN_DIR" \
+  --classpath-file target/close-m6/classpath.log --java "$JAVA_HOME/bin/java" \
+  --scratch target/close-m6/live-copy \
+  --report target/close-m6/live-measurements.json --probe-after
+```
+
+It fails in `Tiles.restore` with
+`RuntimeError: insufficient free disk space before the two restores`.
+This check precedes database creation, scratch creation and classpath loading;
+no database was restored, no latency report was written, and no new cold-read
+or cause measurement is claimed. The follow-up query on port 55473 returned
+zero rows for `histmersion_l3s11_master_test`, `histmersion_l3s11_next_test` and
+`histmersion_l3s8_test`. No live database, other cluster or backup was modified.
+The 40 GB guard was retained; unrelated files were not deleted.
+
+The measurement runner now retains `max` and `samples` alongside p50/p95 for
+each route, application and cache state (`0bbb3f787f`). All sixteen runner
+tests pass. This improves the next measurement's evidence; it does not fix
+latency. `live-run.log` and `runner-tests.log` retain the local output.
+
+### Decisions and prerequisites
+
+- Resolve the upstream `eventId` diagnostic before completing the required
+  Chimney adapter, or supply a separately authorized owner resolution. No
+  enforcement change is part of this lane.
+- Review the existing M6 §6 proposals, particularly the site-type refinement's
+  200 `{pending,job,applied}` versus master's 202 job response. Landed code is
+  not owner acceptance of those proposals.
+- Free enough disk space for the retained 40 GB restore guard. This is an
+  operational prerequisite, not a proposed latency waiver. No decision to
+  accept the unknown cold cost is requested.
+
+### Closure validation
+
+The first required run passed the catalogue, first-party plugin, plugin-host,
+SPI/testkit and architecture groups, plus 82 of 83 server suites. The only
+failure was `RealConverterDbSuite`'s configuration assertion:
+`set HISTMERSION_TEST_CONVERTER_DIR to the converter project`. Setting that
+variable to this checkout's converter directory made the enabled case pass
+(one case, zero ignored). It executed this checkout's `app.py` with the existing
+converter Python environment. The point-area attempt then failed root
+compilation with the diagnostic above; that code was removed before the final
+required run. These failed attempts are not counted as passing proof.
+
+The final required run passed root `Test/compile` and uncached `testOnly *` for
+all six `catalogue-*` projects, all eight `plugins-*` projects,
+`util-plugins-{model,host,infra,wire,wire-js,surface,config}`, `plugin-api`,
+`plugin-testkit`, `architecture` and `server`. It used the existing test cluster
+on 55473, `_test` databases and the enabled real converter. No case was ignored.
+
+| Group | Suites | Cases | Failed / ignored |
+|---|---:|---:|---:|
+| catalogue model/infra/wire/Javascript/surface/config | 54 | 440 | 0 / 0 |
+| first-party plugins, host, SPI and testkit | 48 | 251 | 0 / 0 |
+| architecture | 6 | 13 | 0 / 0 |
+| server | 83 | 737 | 0 / 0 |
+| **Total** | **191** | **1,441** | **0 / 0** |
+
+`CatalogueOracleSuite` passed all five cases, including the individually checked
+tile responses; `CatalogueLintSuite` passed both catalogue-row comparisons.
+Those passes do not include the two blocked import/patch captures. The Python
+runner's sixteen tests pass. `bash scripts/enforcement/format-check.sh` passes
+its malformed-source canary and all tracked sources, and `git diff --check`
+passes. `npm ci --cache <writable-cache> --no-audit --no-fund --ignore-scripts`
+installed the locked Javascript dependencies; no jsdom setup error appears in
+the final root compilation or Javascript tests.
+
+Metals MCP 2.0.0-RC1 failed build import with
+`[E-GRAPH] project/metals.sbt: build definitions live in project/enforcement only`
+and `Future timed out after [2 minutes]`. Its two generated `metals.sbt` files
+were removed. Subsequent diagnostics came from sbt. The sbt version setup also
+prints `fatal: No names found, cannot describe anything.`; the final build and
+test commands nevertheless exit zero. The final output is retained in
+`target/close-m6/final-verified.log` and `final-format-check.log`.
+
+`git diff --exit-code next-base -- modules/server/src/test/resources/oracle/catalogue`
+is empty, as is the corresponding diff of `.github`, `project/enforcement`,
+the compiler plugin and canaries. No oracle answer, fixture or snapshot was
+re-recorded, no enforcement path was changed and no branch was pushed.
+
+| Commit subject | Files |
+|---|---|
+| `Report tile latency maxima beside p95 measurements` (`0bbb3f787f`) | `scripts/dev/tiles-read-equivalence.py`, `scripts/dev/test-tiles-read-equivalence.py` |
+| `Record M6 closure blockers and current acceptance evidence` | `modules/server/src/test/scala/com/histmersion/server/CatalogueOracle.scala`, `rewrite/m6/acceptance.md`, `rewrite/STATUS.md` |
+
+The failed adapter/pruning drafts and their logs remain under `target/` for
+review; none is part of the compiled tree or either commit. M6 remains open
+with the implementation and operational blockers above precisely recorded.
