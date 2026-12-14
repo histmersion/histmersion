@@ -23,7 +23,8 @@ object ImportCheck:
     def of(keys: Vector[Asset.Key]): Count = carry(keys.distinct.size)
 
   type Qid = Qid.T
-  object Qid extends Newtype[String, Pure]
+  object Qid extends Newtype[String, Pure]:
+    def valid(qid: Qid): Option[Qid] = Option.when(unwrap(qid).matches("Q[1-9][0-9]*"))(qid)
 
   trait Repository:
     def checks(provider: Asset.Provider)(using ReadTx): Either[Problems, Vector[ImportCheck]]

@@ -35,6 +35,13 @@ object PictureCatalogueService:
           parsed.map { point =>
             place
               .into[PictureCatalogue.Site]
+              .withFieldComputed(
+                _.period,
+                place =>
+                  if Place.StartUnknown.rawOf(place.startUnknown) then
+                    Place.Period(start = None, end = place.period.end)
+                  else place.period
+              )
               .withFieldConst(_.point, point)
               .withFieldUnused(_.geometry)
               .withFieldUnused(_.source)
@@ -53,16 +60,48 @@ object PictureCatalogueService:
       val events = kept.events.values.toVector
         .sortBy(event => PictureCatalogue.Key.lift.carried(event.id))(using PictureCatalogue.Key.order)
         .map { event =>
-          PictureCatalogue.Occurrence(
-            event.id,
-            event.label,
-            event.wikidata,
-            Place.Period(start = event.timeSpan.outer.map(_._1), end = event.timeSpan.outer.map(_._2))
-          )
+          event
+            .into[PictureCatalogue.Occurrence]
+            .withFieldComputed(
+              _.period,
+              event => Place.Period(start = event.timeSpan.outer.map(_._1), end = event.timeSpan.outer.map(_._2))
+            )
+            .withFieldUnused(_.kind)
+            .withFieldUnused(_.timeSpan)
+            .withFieldUnused(_.historicity)
+            .withFieldUnused(_.placeId)
+            .withFieldUnused(_.parentId)
+            .withFieldUnused(_.description)
+            .withFieldUnused(_.citekey)
+            .withFieldUnused(_.scale)
+            .withFieldUnused(_.scaleStated)
+            .withFieldUnused(_.tier)
+            .withFieldUnused(_.precision)
+            .withFieldUnused(_.central)
+            .withFieldUnused(_.plusMinus)
+            .withFieldUnused(_.datingMethod)
+            .withFieldUnused(_.names)
+            .withFieldUnused(_.catalogue)
+            .withFieldUnused(_.geometry)
+            .withFieldUnused(_.creator)
+            .withFieldUnused(_.createdAt)
+            .transform
         }
       val names =
         kept.names
-          .map(name => PictureCatalogue.Name(name.placeId, name.name))
+          .map(name =>
+            name
+              .into[PictureCatalogue.Name]
+              .withFieldRenamed(_.placeId, _.place)
+              .withFieldUnused(_.lang)
+              .withFieldUnused(_.period)
+              .withFieldUnused(_.manual)
+              .withFieldUnused(_.importSource)
+              .withFieldUnused(_.importRef)
+              .withFieldUnused(_.importVersion)
+              .withFieldUnused(_.citation)
+              .transform
+          )
           .distinct
           .sortBy(name =>
             (PictureCatalogue.Key.lift.carried(name.place), PictureCatalogue.Key.lift.carried(name.name))

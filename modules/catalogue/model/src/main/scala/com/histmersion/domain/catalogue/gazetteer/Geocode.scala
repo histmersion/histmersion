@@ -14,6 +14,7 @@ object Geocode:
   type Key = Key.T
   object Key extends Newtype[String, Pure]:
     def ofLabel(label: Place.Label): Key = Geocode.key(Place.Label.rawOf(label))
+    def present(key: Key): Option[Key] = Option.when(unwrap(key).nonEmpty)(key)
 
     private[gazetteer] def lifted(raw: String): Key = carry(raw)
     private[gazetteer] def rawOf(value: Key.T): String = unwrap(value)

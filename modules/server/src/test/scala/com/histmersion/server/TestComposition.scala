@@ -28,7 +28,7 @@ import domain.catalogue.gazetteer.{
 import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
 import domain.catalogue.places.PlaceScopeService
-import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
+import domain.catalogue.places.{CatalogueState, PictureCatalogueService, PlacesControllers, PlaceService}
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.creator.Creator
@@ -587,6 +587,8 @@ final case class TestComposition(
       siteTypes = siteTypes,
       placesLimits = placesLimits,
       placeScope = placeScope,
+      mediaImportTargets =
+        ImportCatalogue(transactions, PictureCatalogueService.InMemory(catalogue, GeometryCodec()), findings),
       events = events,
       eventsLimits = eventsLimits,
       attestations = attestations,

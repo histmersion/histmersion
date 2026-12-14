@@ -46,7 +46,8 @@ final case class ImportTarget(
 
 object ImportTarget:
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure]:
+    def of[A](values: Vector[A]): Count = carry(values.distinct.size)
 
   enum Preference derives CanEqual:
     case Site, Other

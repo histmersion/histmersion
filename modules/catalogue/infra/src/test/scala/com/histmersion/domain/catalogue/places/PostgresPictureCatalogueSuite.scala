@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
@@ -16,9 +17,12 @@ final class PostgresPictureCatalogueSuite extends PictureCatalogueContract:
           val _ = sql"""INSERT INTO sources (citekey, title, creator)
             VALUES ('zz_src', 'Source', '{"kind":"unattributed","surface":"rest"}')""".update.written
           PictureCatalogueContract.sites.reverse.foreach { site =>
-            val _ = sql"""INSERT INTO places (id, label, kind, period, geom, creator)
+            val start = if site.id == Place.Id("zz_unknown") then Some(Year(-1000L)) else site.period.start
+            val unknown = if site.id == Place.Id("zz_unknown") then Place.StartUnknown(literal = true)
+            else Place.StartUnknown(literal = false)
+            val _ = sql"""INSERT INTO places (id, label, kind, period, start_unknown, geom, creator)
               VALUES (${site.id}, ${site.label}, ${site.kind},
-                int8range(${site.period.start}, ${site.period.end}, '[]'),
+                int8range($start, ${site.period.end}, '[]'), $unknown,
                 ST_SetSRID(ST_MakePoint(${site.point.map(_.lon)}, ${site.point.map(_.lat)}), 4326),
                 '{"kind":"unattributed","surface":"rest"}')""".update.written
           }
