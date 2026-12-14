@@ -7,6 +7,7 @@ import plugin.api.{
   GazetteerSource,
   Http,
   Log,
+  MediaCollection,
   Plugin,
   Processes,
   Registry,
@@ -29,6 +30,7 @@ final class PluginContext(
     catalogueIds: Set[Registry.Id] = Set.empty,
     gazetteerIds: Set[Registry.Id] = Set.empty,
     refinerIds: Set[Registry.Id] = Set.empty,
+    mediaIds: Set[Registry.Id] = Set.empty,
     ownership: Staged.Ownership = Staged.Ownership.External
 ) extends Plugin.Context:
   def log: Log^{this} = journal
@@ -69,6 +71,16 @@ final class PluginContext(
       val scope: PluginContext.this.type = PluginContext.this
 
   def lend[A](use: Plugin.Context^ => A): A = use(this)
+
+  val mediaCollections: (Staged[MediaCollection] { val scope: PluginContext.this.type })^{this} =
+    new Staged[MediaCollection](
+      plugin,
+      mediaIds,
+      grants.admits(Grants.Extension.MediaCollections),
+      Staged.Kind.Media,
+      ownership
+    ):
+      val scope: PluginContext.this.type = PluginContext.this
 
   val siteTypeRefiners: (Staged[SiteTypeRefiner] { val scope: PluginContext.this.type })^{this} =
     new Staged[SiteTypeRefiner](

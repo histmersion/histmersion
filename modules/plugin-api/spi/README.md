@@ -1,6 +1,6 @@
 # SPI generations
 
-`15/plugin-api-api.txt` pins generation 15's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`17/plugin-api-api.txt` pins generation 17's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
@@ -41,3 +41,9 @@ failures, and writes only changed metadata when applying. Calibre supplies previ
 returns no changes for identical metadata and refuses unsupported changes. `Text.bytes` copies an immutable byte
 vector into immutable SPI bytes. It is an in-memory operation in the existing reviewed value facility: it obtains
 no authority and retains no callback or grant. The generation 12, 13 and 14 records are retained unchanged.
+
+Generation 17 adds `mediaCollections` to the generation-scoped context and the `MediaCollection` data contract.
+Media items, target places/events, renditions, matching rules, Own batches and completion reports use SPI-owned
+values and `Plugin.Failure`. Metadata, readiness, place/event searches, Own batches and completion run through
+the host guard; the host retains grant authority and decides matching, licence admission and writes. The
+`media-collections` manifest grant controls registration. All previous generation records remain unchanged.

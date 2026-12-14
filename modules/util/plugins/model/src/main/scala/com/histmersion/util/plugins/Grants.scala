@@ -36,6 +36,7 @@ object Grants:
     val EventCatalogues: Extension = Extension("event-catalogues")
     val GazetteerSources: Extension = Extension("gazetteer-sources")
     val SiteTypeRefiners: Extension = Extension("site-type-refiners")
+    val MediaCollections: Extension = Extension("media-collections")
     val SourceFetchers: Extension = Extension("source-fetchers")
 
   enum Lent derives CanEqual:

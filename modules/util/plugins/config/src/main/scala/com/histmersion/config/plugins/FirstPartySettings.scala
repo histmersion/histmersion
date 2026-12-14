@@ -59,7 +59,18 @@ object FirstPartySettings:
           Plugin.Info.Id("events-wikidata"),
           Vector(Plan.Key("histmersion.events.wikidata"), Plan.Key("histmersion.events.min-year"))
         )
-      ) :+
+      ) ++ Vector(
+        "media-wikidata",
+        "media-depicts",
+        "media-met",
+        "media-cleveland",
+        "media-aic",
+        "media-loc",
+        "media-pleiades",
+        "media-opencontext",
+        "media-smithsonian",
+        "media-europeana"
+      ).map(id => FirstPartySettings(Plugin.Info.Id.of(id), Vector(Plan.Key("histmersion.media")))) :+
       FirstPartySettings(
         Plugin.Info.Id("oa-landing"),
         acquire :+ Plan.Key("histmersion.plugins.oa-unpaywall.contact-email")

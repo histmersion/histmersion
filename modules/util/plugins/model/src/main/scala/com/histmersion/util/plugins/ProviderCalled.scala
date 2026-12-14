@@ -27,6 +27,7 @@ object ProviderCalled:
     def fetch: Operation = Operation("fetch")
     def catalogue(member: Catalogue): Operation = carry(s"catalogue.${member.toString.toLowerCase(Locale.ROOT)}")
     def gazetteer(member: Gazetteer): Operation = carry(s"gazetteer.${member.toString.toLowerCase(Locale.ROOT)}")
+    def media(member: Media): Operation = carry(s"media.${member.toString.toLowerCase(Locale.ROOT)}")
     def collection(member: Collection): Operation = carry(
       s"collection.${member.toString.toLowerCase(Locale.ROOT)}"
     )
@@ -36,6 +37,9 @@ object ProviderCalled:
 
   enum Gazetteer derives CanEqual:
     case Describe, Fetch
+
+  enum Media derives CanEqual:
+    case Describe, Check, Search, SearchEvent, SearchTargets, Complete, CompleteAll
 
   enum Collection derives CanEqual:
     case Options, Reach, Search, Item, Original, Cover, Add, Replace, Update, Preview, UpdateAll, Set

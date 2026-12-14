@@ -20,7 +20,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
-| **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
+| **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
@@ -1583,3 +1583,62 @@ new dependency, reflection in application code, compiler flag change or enforcem
 The follow-up validation commit owns `scripts/dev/media-iiif-timing.py`, server test entry points
 `iiifTimingServer.scala` and `iiifNativeSmoke.scala`, the generated server `reachability-metadata.json` and
 this evidence. Its subject is `Measure IIIF latency and verify native rendering`.
+
+## 49. S5 media SPI and guarded host (2026-12-14)
+
+Generation 17 adds `MediaCollection`, item/rendition/matching records, place/event targets, Own search and
+completion reports, and `Plugin.Context.mediaCollections`. Existing generation-16 `MediaRights` and licence
+reading are reused. The SPI carries its own values and `Plugin.Failure`; it acquires no host authority.
+The host stages the registry behind the `media-collections` manifest grant, reserves the ten first-party ids,
+checks duplicate registrations, includes media in credential settlement/rollback and retains old generations
+while targeted reloads replace selected contributions. Plugin reports expose `media-collection:<id>`.
+
+Metadata, readiness, place/event searches, Own batches and single/batch completion execute through the
+existing guard and budget journal. Metadata access stays inside the generation loan; only its pure tuple
+leaves the loan for Chimney conversion to the host description. This fixes the builder's capability capture
+without an unchecked cast, manual DTO conversion or suppression. HTTP pacing is lent around a caller's import;
+the testkit uses the contribution owner's HTTP grants and resolved credentials. Host matching, rights admission
+and writes remain host decisions for S7, rather than callbacks added to the SPI.
+
+The API-only testkit fixture registers searched and Own collections. Tests execute their real guarded calls,
+retain relevance/ranks, per-item unreadability and unanswered targets, complete batches, and prove registration
+rollback, withheld grants, reserved/duplicate ids, unresolved secret references, retained old generations,
+targeted reload/disable, metadata exceptions and call overruns. Every media member is checked in the call journal;
+duplicate target inputs are refused before invoking the collection. First-party settings route `histmersion.media`
+changes to all ten media plugins and target a plugin's own settings separately. `upstreams-media` supplies
+master-compatible HTML text, tracking-parameter and safe filename helpers under safe mode and explicit nulls.
+The collections-map Kindlings gap recorded in §8 remains upstream; no handwritten reader or pin change was added.
+
+The new SPI record contains 3,242 JVM signature lines and matches the compiled generation 17 API. Previous
+generation records are unchanged. The deliberate `plugin-testkit/testkitApiUpdate` adds 31 signature lines,
+removes none, and covers the four wrappers and `NoMedia` problem; its check passes. No oracle or contract
+answer was re-recorded. The public SPI/testkit records and plugin developer documentation change together.
+
+The final required command runs root `Test/compile`, uncached `testOnly *` for all media parts, raster,
+plugin-api, every util-plugins part, architecture and server, plus plugin-testkit and upstreams-media.
+It exits 0 on pinned GraalVM 25.0.5.1: **1,292 cases in 174 suite executions, zero failures or ignores**
+(`target/m7-s5-full-gate5.log`). Non-server parts account for 359 cases; server accounts for 933, including
+49 original media HTTP reads and the enabled real converter. Every database uses port 55473 and a `_test`
+name. The post-metadata root compile, architecture tests and testkit API check also pass
+(`target/m7-s5-final-compile.log`). The format gate and negative canary pass
+(`target/m7-s5-final-format2.log`), and the package/import audit passes 36 Scala files
+(`target/m7-s5-final-imports.log`). The final helper parity adjustment passes a separate root compile,
+all three helper cases and architecture tests (`target/m7-s5-final-text-check.log`).
+
+No new owner decision or accepted behavior difference is introduced. S4's measured latency misses remain
+open; the 100 ms criterion is unchanged. S6's ten provider implementations and S7's policy/import execution
+are not claimed by the S5 host or its synthetic external consumer.
+
+The coherent S5 commit is `Add the media SPI and guard collection calls`, with this file manifest:
+
+| area | changed files, relative to its source/resource root unless stated |
+|---|---|
+| plugin-api | `Plugin.scala`; new `MediaCollection.scala`, `MediaCompleted.scala`, `MediaEvent.scala`, `MediaFound.scala`, `MediaItem.scala`, `MediaMatchRule.scala`, `MediaPlace.scala`, `MediaRendition.scala`, `MediaTarget.scala`, `MediaUse.scala`; test `MediaSpiSuite.scala`; `spi/README.md` and `spi/17/plugin-api-api.txt` |
+| util-plugins model | `Grants.scala`, `PluginSet.scala`, `ProviderCalled.scala`, `Staged.scala` |
+| util-plugins host | `PluginContext.scala`, `PluginHost.scala`, `guard/Guarded.scala`, new `guard/MediaCall.scala`; tests `MediaHostSuite.scala` and `guard/probe/MediaProbe.scala` |
+| util-plugins config | `FirstPartySettings.scala`; test `PluginsConfigSuite.scala` |
+| util-plugins wire/surface | `PluginsReport.scala`, its suite, and `PluginsControllers.scala` |
+| plugin-testkit | `PluginHarness.scala`, `TestkitProblem.scala`, new test `PluginMediaSuite.scala`; `api/README.md` and generated `api/public-api.txt` |
+| API-only fixture | `TestkitProbePlugin.scala`, new `MediaProbe.scala`, `META-INF/histmersion/grants/testkit-probe.conf` |
+| upstreams-media | new `MediaText.scala` and `MediaTextSuite.scala` |
+| documentation | `docs/user-guide/plugins/developing.md` and this acceptance record |

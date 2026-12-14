@@ -21,6 +21,11 @@ an explicit catalogue part and `fetchGazetteer` remain raw guarded calls.
 host-owned pacing. Duplicate or unrequested item answers are refused. Its HTTP uses the same offline,
 record or replay transport as catalogue and gazetteer calls.
 
+`media(id)` exposes guarded metadata and calls. `searchMedia`, `mediaTargets` and `completeMedia` lend the
+contribution owner's HTTP grants and resolved credentials, check readiness and apply its request interval.
+Searched collections retain individual unreadable items; Own batches retain asked/unanswered targets, ranks,
+categories and per-item completion failures. The API-only test fixture registers both kinds.
+
 Every `plugin-testkit/compile` reads the record again, even when compilation is cached. A missing record, addition,
 removal or signature change fails with E-TESTKITAPI and a diff. The same check runs through `test` and any downstream
 compilation of the testkit. Reader regression checks run with compilation; `plugin-testkit/testkitApiTest` also

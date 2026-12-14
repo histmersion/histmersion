@@ -8,6 +8,7 @@ import plugin.api.{
   GazetteerSource,
   Http,
   Log,
+  MediaCollection,
   Plugin,
   SecretVault,
   Settings,
@@ -69,6 +70,13 @@ final class Guarded(limit: Duration, clock: Clock, journal: ProviderCalled.Journ
 
   def gazetteer(contribution: Staged.Contribution[GazetteerSource]): GazetteerCall =
     GazetteerCall(contribution, call(contribution.plugin))
+
+  def media(contribution: Staged.Contribution[MediaCollection]): MediaCall =
+    MediaCall(contribution, call(contribution.plugin))
+
+  def mediaHttp[A](contribution: Staged.Contribution[MediaCollection], http: Http^)(
+      use: Http^ => Either[Problems, A]
+  ): Either[Problems, A] = media(contribution).paced(http, clock)(use)
 
   def refine(
       contribution: Staged.Contribution[SiteTypeRefiner],
