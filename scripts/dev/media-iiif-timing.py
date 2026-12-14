@@ -1,5 +1,4 @@
 import argparse
-import base64
 import hashlib
 import http.client
 import json
@@ -47,9 +46,7 @@ def measure(port, samples):
         for width, height in ((1280, 960), (2048, 1536), (4096, 3072)):
             image = png(width, height)
             name = f"image-{width}.png"
-            send("POST", "/api/sources/zqiiif2026_timing/assets", json.dumps([{
-                "name": name, "mime": "image/png", "base64": base64.b64encode(image).decode("ascii")
-            }]))
+            send("POST", f"/_m7_iiif_seed/{width}", image)
             base = f"/iiif/zqiiif2026_timing/{name}"
             for rendition in ("info.json", "full/330,/0/default.jpg", "full/1280,/0/default.jpg", "100,100,800,600/640,/0/default.png"):
                 cold, first = send("GET", base + "/" + rendition)
@@ -100,6 +97,7 @@ def run(samples, log):
                         selector.unregister(key.fileobj)
                         continue
                     output.write(data)
+                    output.flush()
                     pending += data
                     lines = pending.split(b"\n")
                     pending = lines.pop()
