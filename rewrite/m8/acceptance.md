@@ -20,7 +20,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
-| **S5a** library contribution | registered canonical exports, compact whole/since equality, pure decisions and populated evidence handoff on both twins; §§24–28; final acceptance audit incomplete | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
+| **S5a** library contribution | owner export and decision scope audited in §32; registered canonical exports, compact whole/since equality and populated evidence handoff on both twins | S6/S8/S9 retain import-dependent home mutations, planning, apply and final-row execution; no complete exchange-scenario acceptance |
 | **S5b** catalogue contribution | canonical period reader/decision seam on both twins; §29; catalogue binding and compact replay absent | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
@@ -1564,3 +1564,33 @@ returns the typed `Unbounded` refusal rather than fabricating a bound. Chimney c
 `PeriodWireSuite` passed two pure cases, `PeriodsHandlersSuite` passed 11 cases, and the unchanged
 `OpenApiContractSuite` passed all three cases after the correction. No OpenAPI difference or oracle answer was
 re-recorded or added to an allowed-difference list.
+## 32. Final S5a owner acceptance audit (2026-12-14)
+
+The S5a boundary is the owner contribution in `plan.md` §2, not the complete library exchange scenario.
+The following assignments account for its projections, decisions and owner writes. They do not change the
+immutable ledger's `notYet` sections into complete scenario evidence.
+
+| Assignment | Executable evidence | Boundary |
+|---|---|---|
+| Source/Finding identity, origin, creator and update metadata | `LibraryContributionSuite`, both twins; canonical models and Chimney stored lines | Captured identity inputs feed real owner writes |
+| Source bodies and original blobs | Same shared suite; exact bytes, lengths, SHA-256 and missing-blob refusals | Detached file reads follow database reads |
+| Edges, unresolved edges, aliases and assessments | Same shared suite; ordered projections, strict cutoffs, independent assessment/alias clocks, rename/delete/recreate identity | No auxiliary fixture rows substitute for owner mutations |
+| Initial and changed whole exports, since export | Compact requests 5, 19, 20; all six entries, exact revisions and blobs | Unchanged master archives, ordinary timestamp normalization |
+| DOI/ISBN/original evidence, fingerprints, taken labels | `SourceFoldSuite`; identifier/fingerprint helper suites | Candidate scoring and planner questions belong to S6/S7 |
+| Source field folds and body/original choice | `SourceFoldSuite`; identity/provenance retention, richer metadata, unions and explicit choices | Applying a fold through bundle import belongs to S8/S9 |
+| One-to-one finding matches, time/place gates and folds | `FindingFoldSuite`; deterministic matching, cautious confidence, narrower dates and new labels | Planner composition belongs to S6 |
+| Scan re-anchoring and source referrers | `BodyAnchorSuite`, `LibraryEvidenceContributionSuite` on both twins | Actual source/evidence writes, rename and deletion; apply orchestration remains S9 |
+| Mirror, repair and derived chunk rebuilding | Existing M4 owner services; S10/S11 invoke mirror/repair ports | No S10/S11 acceptance is claimed by S5a |
+
+The `library/exchange.txt` setup sections at lines 8/102/172/218 and exporter mutations at
+363/599/725/817/909/1001 run through `SourceService` in the compact replay. Lines 1/2 label the exporting
+instance; the contribution receives its captured origin explicitly. Line 362 groups the divergent mutations.
+The home-side sections at 481/654/771/863/955 require the import at line 273: S8 must replay that import
+before executing those mutations, and S6/S7/S9 must execute the resulting planning, resolution, apply and
+final-row sections. They remain pending as complete ledger sections, with their original hashes and answers.
+The six library entries of whole/since archives are proved; manifests and other owners' entries retain S4
+and their respective S5 assignments. This closes the S5a owner audit without promoting S6/S8/S9 evidence.
+
+Fresh local verification passed `library-infra/testOnly *SourceFoldSuite *FindingFoldSuite *BodyAnchorSuite`
+(three suites, nine cases) and `server/testOnly *LibraryContributionSuite *LibraryEvidenceContributionSuite`
+(two suites, eight cases, both twins). The log is `target/m8-s5-library-audit.log`.
