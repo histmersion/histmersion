@@ -63,7 +63,20 @@ object Source:
   object Author extends Newtype[String, Pure]
 
   type Isbn = Isbn.T
-  object Isbn extends Newtype[String, Pure]
+  object Isbn extends Newtype[String, Pure]:
+    def isbn13(isbn: Isbn): Option[Isbn] =
+      val digits = unwrap(isbn).filter(c => c.isDigit || c == 'X' || c == 'x').toUpperCase(Locale.ROOT)
+      if digits.length == 13 && digits.forall(_.isDigit) then
+        val checksum = digits.zipWithIndex.map((c, i) => c.asDigit * (if i % 2 == 0 then 1 else 3)).sum
+        Option.when(checksum % 10 == 0)(carry(digits))
+      else if digits.length == 10 && digits.dropRight(1).forall(_.isDigit) then
+        val checksum = digits.zipWithIndex.map((c, i) => (if c == 'X' then 10 else c.asDigit) * (10 - i)).sum
+        Option.when(checksum % 11 == 0) {
+          val prefix = "978" + digits.dropRight(1)
+          val weighted = prefix.zipWithIndex.map((c, i) => c.asDigit * (if i % 2 == 0 then 1 else 3)).sum
+          carry(prefix + ((10 - weighted % 10) % 10).toString)
+        }
+      else None
 
   type Doi = Doi.T
   object Doi extends Newtype[String, Pure]:
@@ -73,6 +86,9 @@ object Source:
     extension (doi: Doi)
       def present: Option[Doi] = Option.when(unwrap(doi).trim.nonEmpty)(doi)
       def lowered: Doi = carry(unwrap(doi).trim.toLowerCase(Locale.ROOT))
+      def normalized: Option[Doi] =
+        val key = unwrap(doi).trim.toLowerCase(Locale.ROOT).replaceFirst("^(https?://(dx\\.)?doi\\.org/|doi:\\s*)", "")
+        Option.when(key.nonEmpty)(carry(key))
 
   type Venue = Venue.T
   object Venue extends Newtype[String, Pure]:
