@@ -71,6 +71,9 @@ object ImportTarget:
 
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]:
+    def unbounded: Limit = carry(Int.MaxValue)
+    def bound(asked: Option[Limit], fallback: Limit, maximum: Limit): Limit =
+      carry(asked.filter(value => unwrap(value) > 0).fold(unwrap(fallback))(unwrap).max(1).min(unwrap(maximum).max(1)))
     private[imports] def take[A](limit: Limit, values: Vector[A]): Vector[A] = values.take(unwrap(limit).max(1))
 
   final case class Query(

@@ -161,7 +161,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val (collection, downloads) = rig(feed)
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
-      val work = CollectionImport(importer, collection, world.store, provider)
+      val work = CollectionImport(importer, collection, world.store, provider, provider)
       val report = loaded(
         work.run(
           Vector(target(first), target(second)),
@@ -228,7 +228,7 @@ abstract class PluginMediaImportContract extends FunSuite:
         None
       )
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider).run(
+        CollectionImport(importer, collection, world.store, provider, provider).run(
           Vector(target(first)),
           context,
           CollectionImport.DryRun.Apply,
@@ -262,7 +262,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider).run(
+        CollectionImport(importer, collection, world.store, provider, provider).run(
           Vector(target(first), target(second)),
           context,
           CollectionImport.DryRun.Preview,
@@ -287,7 +287,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider).run(
+        CollectionImport(importer, collection, world.store, provider, provider).run(
           Vector(target(first), target(second)),
           context,
           CollectionImport.DryRun.Apply,
@@ -301,6 +301,29 @@ abstract class PluginMediaImportContract extends FunSuite:
       assertEquals(loaded(world.imports.checks(provider)).map(_.found), Vector(ImportCheck.Count.of(Vector.empty)))
     }
 
+  test("collections sharing stored Commons pictures retain independent checkpoints"):
+    fixture { world =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      val (collection, downloads) = rig(Feed(MediaMatchRule.Own))
+      val importer =
+        MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
+      val check = Asset.Provider("commons-depicts")
+      val report = loaded(
+        CollectionImport(importer, collection, world.store, provider, check).run(
+          Vector(target(first), target(second)),
+          context,
+          CollectionImport.DryRun.Apply,
+          ImportTarget.Refresh.Reuse,
+          Creator.unrecorded
+        )
+      )
+      assertEquals(report.written.map(_.saved.size), Some(1))
+      assertEquals(loaded(world.store.known(provider, Vector(picture.key))).size, 1)
+      assertEquals(world.imports.checks(provider), Right(Vector.empty))
+      assertEquals(loaded(world.imports.checks(check)).map(_.target), Vector(first))
+      downloads(Vector(picture.key))
+    }
+
   test("provider and per-item access refusals stop searched batches without checkpoints"):
     Vector(PictureTarget.Id("refused"), PictureTarget.Id("broken-item")).foreach { refused =>
       fixture { world =>
@@ -312,6 +335,7 @@ abstract class PluginMediaImportContract extends FunSuite:
           )
         )
         assertEquals(feed.searches, Vector(MediaPlace.Id.lift.carried(refused)))
+        assertEquals(found.asked.map(_.target), Vector(PictureTarget.Place(refused)))
         assertEquals(found.answered, Vector.empty)
         assert(found.failed.nonEmpty)
         downloads(Vector.empty)

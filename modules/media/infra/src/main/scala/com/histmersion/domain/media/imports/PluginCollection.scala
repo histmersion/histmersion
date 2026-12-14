@@ -126,7 +126,7 @@ final class PluginCollection(
           )
         }
       },
-      targets,
+      answer.asked.flatMap(id => targets.find(_.target == target(id))),
       CollectionImport.Read.lift.carried(answer.read),
       answer.notTaken.map(CollectionImport.NotTaken.lift.carried(_))
     )

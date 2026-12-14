@@ -4,12 +4,14 @@ package server
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{CatalogueState, PictureCategoryService, PlaceService}
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, TargetFacts}
 import domain.media.imports.{ImportService, MediaStore}
 import util.database.SharedMemory
 import util.identity.Ids
+import util.jobs.{Job, JobService}
 
 import java.util.Random
 
@@ -41,6 +43,11 @@ object InMemoryMediaStoreSuite:
         displays,
         imports,
         transactions,
-        places
+        places,
+        JobService.InMemory(
+          transactions.cell(Map.empty[Id[Job], Job]),
+          TestComposition.clock,
+          Ids(TestComposition.clock, Random(177))
+        )
       )
     )

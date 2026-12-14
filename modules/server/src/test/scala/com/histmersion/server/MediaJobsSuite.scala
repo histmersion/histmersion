@@ -91,7 +91,14 @@ final class MediaJobsSuite extends FunSuite:
         Right(CollectionImport.Downloaded(MediaStoreContract.picture.figure, None))
     private val importer =
       MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
-    private val importing = CollectionImport(importer, collection, world.store, MediaStoreContract.provider)
+    private val importing =
+      CollectionImport(
+        importer,
+        collection,
+        world.store,
+        provider = MediaStoreContract.provider,
+        checkProvider = MediaStoreContract.provider
+      )
     private val collections = new MediaJobs.Collections:
       def part(
           provider: Asset.Provider,
@@ -128,6 +135,9 @@ final class MediaJobsSuite extends FunSuite:
     def drain(): Either[Problems, Unit] =
       given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       runner.drain()
+    def direct(): Either[Problems, MediaJobs.Outcome] =
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      runner.exclusive(jobs.run(request, Control(None, MediaJobs.Stop.Pause)))
     def request: MediaJobs.Request = MediaJobs.Request(
       ImportTarget.Query(
         MediaStoreContract.provider,
@@ -139,7 +149,8 @@ final class MediaJobsSuite extends FunSuite:
       ),
       MediaJobs.Batch(40),
       CollectionImport.DryRun.Apply,
-      Creator.unrecorded
+      creator = Creator.unrecorded,
+      requester = Creator.unrecorded
     )
 
   test("a 300-event import commits eight parts and checkpoints every answered event"):
@@ -181,6 +192,24 @@ final class MediaJobsSuite extends FunSuite:
       loaded(rig.drain())
       assertEquals(rig.searched, Vector.empty)
       assertEquals(rig.checks, Vector.empty)
+    }
+
+  test("a synchronous import refuses competing jobs without holding the admission lock during work"):
+    admitted { (rig, _) =>
+      rig.blockNext()
+      Scope.supervisedWith(rig) {
+        val running = Scope.fork(rig.direct())
+        try
+          assert(rig.awaiting)
+          assertEquals(rig.runner.start(rig.request).left.map(_.toVector), Left(Vector(MediaJobRunner.Problem.Busy)))
+          assertEquals(rig.direct().left.map(_.toVector), Left(Vector(MediaJobRunner.Problem.Busy)))
+        finally rig.release()
+        loaded(running.join()) match
+          case MediaJobs.Outcome.Finished(report)                           => assertEquals(report.parts.size, 8)
+          case MediaJobs.Outcome.Paused(_) | MediaJobs.Outcome.Cancelled(_) => fail("the synchronous run stopped")
+      }
+      assertEquals(rig.checks.size, 300)
+      assert(rig.runner.start(rig.request).isRight)
     }
 
   test("the job runner pauses after the current part, preserves progress and resumes once"):

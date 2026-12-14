@@ -23,6 +23,7 @@ import domain.media.assets.{
 }
 import domain.media.imports.{ImportCheck, ImportService, MediaStore}
 import util.database.SharedTransactor
+import util.jobs.JobService
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -184,7 +185,8 @@ object MediaStoreContract:
       displays: DisplayService,
       imports: ImportService,
       transactions: SharedTransactor,
-      places: PlaceService
+      places: PlaceService,
+      jobs: JobService
   )
 
   def provider: Asset.Provider = Asset.Provider("commons")
