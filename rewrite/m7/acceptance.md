@@ -21,7 +21,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
-| **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
+| **S6** ten first-party plugins | library/scan prerequisites and host licence-reader connection committed; required parser/transform calls refused by safe mode (§51) | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
@@ -1642,3 +1642,195 @@ The coherent S5 commit is `Add the media SPI and guard collection calls`, with t
 | API-only fixture | `TestkitProbePlugin.scala`, new `MediaProbe.scala`, `META-INF/histmersion/grants/testkit-probe.conf` |
 | upstreams-media | new `MediaText.scala` and `MediaTextSuite.scala` |
 | documentation | `docs/user-guide/plugins/developing.md` and this acceptance record |
+
+## 50. S6 scan prerequisite and library-boundary blocker (2026-12-14)
+
+This section records the inherited attempt. Section 51 supersedes its library-boundary blocker after the
+owner's explicit approval; its test results describe that earlier tree only.
+
+The S6 branch starts clean at `a897e4e892ae60bbcf2f8a25613f12a036334356`. There is no WIP commit to
+replace. Master supplies the behavior specification; none of its Scala was copied. The ten provider
+implementations, manifests, grant/replay suites and native reachability are **not implemented or accepted**
+by this prerequisite. No provider traffic was sent and no recording, oracle, SPI or testkit API was changed.
+
+The explicitly authorized enforcement edit adds exactly the ten media entrypoint class names to
+`PluginScan.firstPartyEntrypoints`, retaining all existing entries and world-access checks. `Canary` now
+injects the existing forbidden `java.io.File` class into `plugins-media` as well. The E-PLUGINSCAN build
+canary compiles that part and requires its own `[E-PLUGINSCAN] plugins-media:` diagnostic alongside the
+three existing diagnostics. The enforcement inventory describes that additional coverage; no other
+enforcement implementation changes.
+
+The required shared free-text date grammar cannot be compiled under the current library boundary.
+`Architecture.upstreamServices` generates `upstreams-media` with `L.sttpClient +: upstreamJson` and allows
+only `pluginAllowed`, sttp and those JSON libraries. `pluginLibraries("media")` has the same dependency
+set. Neither includes or admits `L.parser` or `L.chimney`. The successful sbt query
+`show plugins-media / libraryDependencies; show upstreams-media / libraryDependencies` confirms Scala,
+sttp core, jsoniter core and Kindlings JSON AST as the main dependencies; the remaining entries are test
+libraries. Both parts retain safe mode, capture/separation checking and explicit nulls.
+Commons completion also needs a Chimney transformation of the existing SPI item's thumbnail and
+rendition fields, as required by the task's conversion policy.
+
+The concrete prerequisite proposal is to add `L.parser` to the dependency and allowed-library sets of
+**upstreams-media only**, and `L.chimney` to those sets of **plugins-media only**, with admitted coverage
+and the existing refusal coverage elsewhere. This is an edit to `project/enforcement/Architecture.scala`,
+which the S6 brief explicitly excludes from its permitted enforcement changes. It has not been made.
+The owner was asked directly for this narrow prerequisite; no answer or authorization is assumed.
+The [libraries skill](../../.agents/skills/libraries/SKILL.md) says “Adding a library to an allow-list is
+the owner's decision.” The [changing-rules skill](../../.agents/skills/changing-rules/SKILL.md) requires
+an enforcement prerequisite before dependent code. A different parser or manual conversion is not a
+substitute for the requested Kindlings/Chimney design.
+
+The Kindlings collections-map issue in §8 remains on hold. Typed per-collection licence-family overrides,
+their derived config reader and the full settings/licence-policy replay still depend on that upstream fix
+and a separately authorized version-pin change. This prerequisite does not introduce a handwritten reader,
+string-keyed replacement, library-version change or policy exception.
+
+Root `Test/compile` passes on pinned GraalVM 25.0.5.1 (`target/m7-s6-root-compile.log`). The format gate
+and its negative canary pass (`target/m7-s6-format2.log`). The first formatter invocation used Java 22
+and stalled with `UnsupportedClassVersionError`: `IsTerminal` requires class-file version 67, while that
+runtime supports at most 66. The initial test command also failed at `media-model-js/testOnly *` with
+`Not a valid command: media-model-js`; the corrected command names only generated projects. Neither
+failed attempt establishes a passing check. The local Metals endpoint was unreachable; the approval
+request to retry its connection was rejected with `approval request failed`.
+
+The corrected uncached gate exits 0 (`target/m7-s6-full-gate2.log`): **1,352 cases in 174 suite
+executions, zero failures or ignores**. It runs `testOnly *` for `plugins-media`, every generated media
+part (including wire JS), all twelve upstream parts, plugin-testkit, every util-plugins part (including
+wire JS), architecture, server and all four enforcement-canary suites. The latter execute 153 cases;
+the server executes 933, including the 49 original media HTTP reads and the enabled real converter.
+Database tests use only the port-55473 test cluster and `_test` names. `plugins-media` currently has no
+test suite or implementation; its successful empty task is not evidence for the ten plugins.
+
+All eight build canaries pass (`target/m7-s6-build-canaries.log`, individual logs in
+`target/build-canaries/`). In particular, the media scan emits
+`[E-PLUGINSCAN] plugins-media: ... names java/io/File (files)` and the existing three scan refusals
+remain present. Attempts to terminate the stalled first formatter were denied; the escalation request
+returned `approval request failed`. That process could not be cleaned up through the permitted tools.
+The post-canary root `Test/compile` and final format gate both exit 0
+(`target/m7-s6-final-compile.log`, `target/m7-s6-final-format.log`).
+
+Proposed coherent commits, with their complete changed-file ownership:
+
+| subject | files |
+|---|---|
+| `Approve the ten media plugin entrypoints` | `project/enforcement/PluginScan.scala`, `project/enforcement/Canary.scala`, `modules/enforcement-canaries/canaries/builds/E-PLUGINSCAN/{command,required}`, `rewrite/enforcement.md` |
+| `Record the S6 prerequisite evidence and boundary blocker` | `rewrite/m7/acceptance.md` |
+
+No branch other than `m7-s6` was touched, no commit was rewritten, and nothing was pushed or published.
+
+## 51. S6 library approval, licence-reader connection and safe-mode blockers (2026-12-14)
+
+The owner approved `kindlings-parser` for `upstreams-media` and Chimney for `plugins-media` on
+2026-12-14. The local `next-base` was refreshed to `c307e0aa50` before creating `enf-media-plugin-libs`.
+Its signed commit `dfaaa4294` changes only `Architecture.scala`, the architecture-test resource generator
+in `PartExtras.scala`, and `MediaPluginLibrariesSuite.scala`. The new generated table pins the dependency
+and allowed-library sets of every plugin/upstream part, including the negative scope outside media.
+The existing Provided-edge mechanism supplies `chimney-iron` only to `plugins-media` among those parts.
+No version, compiler flag, suppression or other library allowance changes.
+
+The prerequisite passes root `Test/compile`, all seven architecture suites (14 cases), the four
+enforcement-canary suites (153 cases), all eight build canaries and the format gate with its negative
+canary. Logs: `target/m7-s6-libraries-gate.log`, `target/m7-s6-libraries-build-canaries.log` and
+`target/m7-s6-libraries-format-gate.log`. The library commit is cherry-picked on `m7-s6` as `5ba9dab576`;
+the prepared additive entrypoint/scanner coverage is committed as `594a11f78`.
+
+Inspecting S5 found an independent missing connection: `LicenceReader` and `HostLicences` existed, but
+`Plugin.Context` exposed no reader to a plugin. Signed commit `4296ecf47` lends the existing pure reader
+through `Context.licences`. SPI generation 18 is recorded deliberately: comparing its 3,243 signature
+lines with generation 17 adds exactly `method 1025 licences ()Lcom/histmersion/plugin/api/LicenceReader;`
+on `Plugin.Context`. Every earlier SPI record remains unchanged. The external API-only fixture receives
+the reader at registration and proves that `CC0` becomes the host's canonical `CC0-1.0` through the
+guarded testkit. No testkit public API is re-recorded. The uncached host/testkit run passes 104 cases
+in 17 suite executions, without failures or ignores (`target/m7-s6-licence-reader-gate.log`).
+
+The required free-text grammar still cannot enter product sources. With pinned Kindlings 0.4.1 and
+Scala 3.10.2-RC2, `upstreams-media/compile` refuses both the date-grammar draft and the independently
+reduced `tools/m7/probes/SafeMediaParser.scala` under the generated safe-mode flags:
+
+```text
+Cannot refer to method grammar in object Grammar from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+Cannot refer to value option in object ParserEngine from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+```
+
+Both runs exit 1 with those two errors (`target/m7-s6-date-compile2.log` and
+`target/m7-s6-safe-parser-probe.log`). The first date draft also exposed missing `CanEqual` derivations
+on its enums; those were corrected before the two safe-mode errors were reproduced. No grammar/parser
+test has run successfully. The failing minimal source is retained as a dependency reproducer outside
+product sources; it supplies no application behavior. The full date draft and its master-derived cases
+are retained locally, without committing uncompilable product sources.
+
+The independent `tools/m7/probes/SafeMediaTransform.scala` tests the approved Chimney 2.1.2 dependency
+with the actual SPI item and a thumbnail-field update. `plugins-media/compile` exits 1 with two errors
+in `target/m7-s6-safe-transform-probe.log`:
+
+```text
+Cannot refer to method into in the top-level definitions in package dsl from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+Cannot refer to value default in object TransformerConfiguration from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
+```
+
+The dependency policy requires upstream fixes. No safety annotation, alternative parser,
+custom engine, compiler-flag change or placement in plugin-api bypasses this refusal. The owner was
+asked whether to prepare an upstream safe-mode fix for review, with a later dependency-pin approval
+kept separate. Approval is pending. The separate collections-map gap remains on hold. The connected
+GitHub release query still identifies [0.4.1](https://github.com/kubuszok/kindlings/releases/tag/0.4.1)
+as the latest release; the parser/safe issue search returned no matching issue. Nothing was posted.
+
+Manual keyless public-API captures succeeded for Met search/object, Cleveland, Chicago, Wikidata,
+Commons imageinfo/depicts, Pleiades and Open Context search/item. They contain no saved request/response
+headers or credentials and are not used by tests. LoC returned 403; no alternative route was tried.
+No keyed provider was contacted. No recording, oracle answer or traffic file was committed or
+re-recorded. These temporary captures establish no provider parity.
+
+The first final regression passes root `Test/compile` and all requested non-server tasks, including
+architecture. The server fork aborts with code 134 after 114 completed suite executions across the run
+(475 cases, no reported test failures or ignores). This is an incomplete run, not a passing server gate;
+the subsequent enforcement-canary task did not run. The macOS report identifies SIGABRT during
+`JRSAppKitAWT registerAWTAppWithOptions`, while registering a graphical application. The retry uses
+`JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`, explicitly enables the existing real converter fixture,
+and runs server `testOnly *` followed by all enforcement-canary suites. Logs:
+`target/m7-s6-approved-libraries-full-gate.log` and
+`target/m7-s6-approved-libraries-server-canaries.log`. Database URLs were checked for port 55473 and
+`_test` names before execution. No test fixture or assertion was changed for the runtime retry.
+
+The package/import audit inspects all eight changed Scala files and reports zero mismatches
+(`target/m7-s6-approved-libraries-imports.log`). The format gate and its negative canary pass
+(`target/m7-s6-approved-libraries-final-format.log`).
+
+The headless retry exits 0: all 933 server cases in 101 suites and all 153 compiler-canary cases in
+four suites pass, without failures or ignores. This includes all 49 original media HTTP reads and
+the explicitly enabled real converter. Together with the 267 cases in 70 completed non-server suites
+from the first run, the requested project checks cover 1,353 cases in 175 suite executions. These
+counts exclude the aborted server attempt and the separate 104-case connection check. No test ran
+live provider traffic.
+
+The requested uncached project scopes are `plugins-media`, `media-{model,infra,wire,wire-js,surface,config}`,
+all twelve generated `upstreams-*` parts, `plugin-testkit`,
+`util-plugins-{model,infra,host,wire,wire-js,surface,config}`, `architecture`, `server` and
+`enforcement-canaries`. Each uses `testOnly *`; root uses `Test/compile`. The initial non-server
+tasks all pass before the server abort; server and canaries pass in the corrected runtime run.
+
+All eight build canaries pass on the lane tree
+(`target/m7-s6-approved-libraries-build-canaries.log`). The scan canary emits its own
+`[E-PLUGINSCAN] plugins-media:` forbidden-file diagnostic alongside the three existing part diagnostics.
+Metals' local endpoint was unreachable; the approval request for a connection retry failed with
+`approval request failed`. Cellar's installed launcher points to a missing executable. Source reads,
+cached dependency source archives and sbt compiler diagnostics supplied the inspection evidence.
+
+The final post-canary root `Test/compile`, plugin-api `testOnly *` and architecture `testOnly *` all
+exit 0 (`target/m7-s6-approved-libraries-final-compile.log`). The architecture pin and SPI generation
+remain intact. These are additional checks after the requested regression scopes above.
+
+The ten plugin implementations, manifests/defaults, native reachability, per-plugin parser/replay/grant
+suites and media traffic comparison remain unimplemented. Successful empty `plugins-media/testOnly *`
+tasks are not evidence for them. The regression, format, build-canary and compile/API checks validate
+only the committed prerequisites and existing behavior.
+
+| signed commit / proposed subject | complete file ownership |
+|---|---|
+| `5ba9dab576` — `Allow the parser in media upstreams and Chimney in media plugins` | `project/enforcement/Architecture.scala`, `project/enforcement/PartExtras.scala`, `modules/architecture/src/test/scala/com/histmersion/architecture/MediaPluginLibrariesSuite.scala` |
+| `594a11f78` — `Approve the ten media plugin entrypoints` | `project/enforcement/PluginScan.scala`, `project/enforcement/Canary.scala`, `modules/enforcement-canaries/canaries/builds/E-PLUGINSCAN/{command,required}`, `rewrite/enforcement.md` |
+| `4296ecf47` — `Lend the host licence reader to media plugins` | `modules/plugin-api/src/main/scala/com/histmersion/plugin/api/Plugin.scala`, `modules/plugin-api/spi/{README.md,18/plugin-api-api.txt}`, `modules/util/plugins/infra/src/main/scala/com/histmersion/util/plugins/PluginContext.scala`, `modules/plugin-fixtures/testkit-probe/src/main/scala/com/histmersion/fixtures/testkitprobe/{MediaProbe,TestkitProbePlugin}.scala`, `modules/plugin-testkit/src/test/scala/com/histmersion/plugin/testkit/PluginMediaSuite.scala`, `docs/user-guide/plugins/developing.md` |
+| `Record the S6 library gates and safe-mode blockers` | this acceptance record, `tools/m7/probes/{README.md,SafeMediaParser.scala,SafeMediaTransform.scala}` |
+
+There was no WIP commit to replace. Nothing was pushed, no stash or verification bypass was used,
+and only the task's named branches were changed.
