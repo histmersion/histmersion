@@ -23,7 +23,7 @@ import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
-import api.media.assets.AssetOperations
+import api.media.assets.{AssetOperations, IiifOperations}
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
@@ -42,6 +42,7 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
+import config.media.IiifConfig
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -120,12 +121,16 @@ import domain.media.assets.{
   FigureControllers,
   FigureHandlers,
   FigureUploads,
+  Iiif,
+  IiifControllers,
+  ImageRenderer,
   NewFigure,
   PictureControllers,
   PictureHandlers,
   PictureService,
   ReadService
 }
+import domain.media.assets.IiifControllers.Handlers as IiifHandlers
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -274,6 +279,7 @@ final class Composition(
     val assetLimit: Bytes.Limit,
     val pictures: PictureService,
     val pictureLimits: PictureControllers.Limits,
+    val imageSettings: Live[Iiif.Settings],
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
@@ -447,6 +453,7 @@ final class Composition(
       QueryOperations.requirements ++
       PictureOperations.requirements ++
       AssetOperations.requirements ++
+      IiifOperations.requirements ++
       AssetLinkOperations.requirements ++
       ArticleOperations.requirements ++
       ResolveOperations.requirements ++
@@ -603,6 +610,8 @@ final class Composition(
   lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
   lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
+  lazy val iiifControllers: IiifControllers = IiifControllers(assets, ImageRenderer, imageSettings)
+  lazy val iiifHandlers: IiifHandlers = IiifHandlers(iiifControllers, authorizer)
   lazy val assetLinkControllers: LinkControllers = LinkControllers(assetLinks)
   lazy val assetLinkHandlers: LinkHandlers = LinkHandlers(assetLinkControllers, authorizer)
   lazy val sourcePages: SourcePages = SourcePages(
@@ -722,6 +731,7 @@ final class Composition(
       registry.documented[QueryOperations](QueryOperations) ++
       registry.documented[PictureOperations](PictureOperations) ++
       registry.documented[AssetOperations](AssetOperations) ++
+      registry.documented[IiifOperations](IiifOperations) ++
       registry.documented[AssetLinkOperations](AssetLinkOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
       registry.documented[ArticleOperations](ArticleOperations) ++
@@ -755,6 +765,7 @@ final class Composition(
       registry.rest[QueryOperations](QueryOperations, queryHandlers) ++
       registry.rest[PictureOperations](PictureOperations, pictureHandlers) ++
       registry.rest[AssetOperations](AssetOperations, figureHandlers) ++
+      registry.rest[IiifOperations](IiifOperations, iiifHandlers) ++
       registry.rest[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
       registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
@@ -812,6 +823,20 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  def imageSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Iiif.Settings]] =
+    graph
+      .node[Iiif.Settings](
+        Plan.Name("media.image"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.media.image"), Plan.Key("histmersion.server.public-url"))
+      )(building =>
+        IiifConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.image"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def dataRegistry: DataRegistry = DataRegistry
     .from(Vector(CatalogueData.contribution))
     .fold(conflict => throw IllegalStateException(conflict.toString), identity)

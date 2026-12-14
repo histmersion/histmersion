@@ -28,7 +28,15 @@ import domain.library.ingest.{Controllers as IngestControllers, Ingest, Original
 import domain.library.notes.SourceNote
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
-import domain.media.assets.{Asset, FigureControllers, FigureUploads, MediaWording, PictureControllers}
+import domain.media.assets.{
+  Asset,
+  FigureControllers,
+  FigureUploads,
+  Iiif,
+  IiifControllers,
+  MediaWording,
+  PictureControllers
+}
 import domain.media.links.AssetLink
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
@@ -48,6 +56,8 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case image: Iiif.Problem                  => MediaWording.iiif(image)
+    case image: IiifControllers.Problem       => MediaWording.iiifRequest(image)
     case Histogram.Refusal.UnknownGrouping(_) =>
       ServerAnswers.library(LibraryControllers.Problem.Malformed(Histogram.AxisWord.typeName))
     case Grant.Problem.NotPermitted(_, _) =>

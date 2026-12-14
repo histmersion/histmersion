@@ -99,7 +99,7 @@ object MediaOracle:
     val path = capture.request.path.takeWhile(_ != '?')
     capture.request.method == "GET" && (
       path == "/api/media" || path == "/api/media/facets" || path == "/api/media-geo" ||
-        path == "/api/asset-links" || path == "/api/bookmarks" ||
+        path == "/api/asset-links" || path == "/api/bookmarks" || path.startsWith("/iiif/") ||
         path.matches("/api/media/[^/]+(?:/(?:file|thumb))?") && path != "/api/media/providers" ||
         path.matches("/api/sources/[^/]+/assets(?:/[^/]+/detail)?") || path.matches("/source/[^/]+/assets/[^/]+")
     )

@@ -19,7 +19,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S1** records, pure rules and rights | config-independent model/host work committed (§9); settings and full licence oracle wait for a Kindlings release (§8) | complete `licences.txt`; pure reconciliation/matching/date/figure-choice cases and codec/row/parser laws; all existing stored shapes decoded |
 | **S2** assets and picture reads/writes | met locally (§40): both twins, storage, surfaces, original read/write checkpoints, restored owner effects, exact cross-reading and measured budgets; no CI claim or push | populated `AssetServiceContract` on both twins; named pictures upload/patch/list/facet/geo/file entries; refused-write rollback and total-order cases; read/write equivalence |
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
-| **S4** IIIF/image boundary | not started; #517 admits media to the raster boundary | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
+| **S4** IIIF/image boundary | implementation resumed after the owner's warning-filter and percentage-region decisions (§47); validation in progress | image grammar/codec tests; saved IIIF responses and digests; supplementary valid image/thumbnail routes; JVM and native runtime checks; bounds and permission cases |
 | **S5** media SPI and host | not started | new SPI generation/signature record; real guarded calls; staged rollback, withheld grants, credentials, reload/generation retention and external plugin consumer/tests |
 | **S6** ten first-party plugins | not started | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
@@ -1381,3 +1381,143 @@ original media/library comparisons are validated locally. The unknown-relation s
 creation syntax remain explicit proposed migration differences, not accepted `intended` oracle entries.
 The S2 missing-source tool-list proposal also remains visible in migration §6. The Kindlings collections-map
 gap remains upstream; no workaround, rule change or new deferral was introduced. No push or CI claim is made.
+
+## 46. S4 implementation and compiler report
+
+S4 is unfinished. The branch contains the task-authorized Chimney prerequisite, cherry-picked from
+`enf-chimney-everywhere` (`3de18706331f51075d6e852edc0cd916fdcb9b00`, local commit `357ce7ade`).
+Only its two files, `project/enforcement/Architecture.scala` and `rewrite/design/modules.md`, change
+enforcement or its prerequisite documentation. No further enforcement change, dependency pin change,
+warning suppression or replacement for a required derivation was added. S5 has not started.
+
+The pending S4 implementation supplies pure region/size/format parsing, clipping and sizing; bounded
+image decoding, crop, bilinear rendering and JPEG/PNG encoding; a Chimney adapter; HTTP operation
+declarations and media-read authorization; public-URL encoding, CORS and immutable image cache headers;
+strictly positive input-byte, source-pixel, output-pixel and output-byte budgets, rebuilt with the public URL.
+The fixed protocol identifiers live in the raster format part. Encoding uses a bounded seekable memory
+stream; the boundary does not change ImageIO's process-wide cache settings or expose mutable pixels.
+The existing header parser moves unchanged under `Image.Header`, as required by E-PREFIX after adding
+`Image`. The existing `RenameType` tool performed the mechanical rename after its fixture and idempotence
+test passed; nesting and the two consumer imports were then adjusted explicitly.
+
+The mandatory crop conversion fails with the current Scala `3.10.2-RC2`, Hearth `0.4.6` and Chimney `2.1.2`:
+
+```text
+ImageRenderer.scala: region.transformInto[Image.Crop]
+Missing symbol position (defaulting to position 0): method extent
+This is a compiler bug. Please report it.
+No warnings can be incurred under -Werror
+(media-infra / Compile / compileIncremental) Compilation failed
+```
+
+`sbt --client "media-infra/compile"` is the project reproducer. The diagnostic is recorded in
+`target/m7-s4-compile.log` and the initial root `Test/compile` report,
+`target/m7-s4-root-test-compile.log`. The latter also recorded initial boundary-test and handler-placement
+errors; those were corrected with the required lenses and nested handler, rather than exemptions.
+The required crop derivation remains present. No getter was removed or rewritten to conceal its diagnostic.
+
+Draft upstream report, not submitted: **Chimney derivation under `-Xcheck-macros` reads separately compiled
+product members without symbol positions.** A two-stage standalone reproduction first packages a four-field
+`Crop` with an `extent` method, then compiles a consumer deriving `Crop` to a matching `ImageCrop`, with
+Chimney `2.1.2`, Scala `3.10.2-RC2`, `-Xcheck-macros` and `-Werror`. Without this repository's pre-existing
+tuple-accessor warning matcher, that reproduction first reports the same missing-position diagnostic for
+`_1` (`target/m7-s4-symbol-output.log`); compiling both sources together does not reproduce it. The project
+reproduction above reports `extent`. The appropriate prerequisite is a corrected compiler/derivation
+release or an explicit owner decision about the diagnostic. This task does not authorize changing pins or flags.
+
+There is a separate acceptance conflict requiring the owner's answer: the original capture for
+`pct:10,10,50,50/30,20/0/default.png` is a refusal, while S4 asks for valid percentage crops. The proposed
+grammar supports percentages, but that does not make the saved refusal equivalent. The capture remains
+unchanged, its read is now selected by the oracle suite, and no normalizer hides the status difference.
+The alternatives are an explicit documented behavior change, or retaining the HTTP refusal while testing
+percentage calculations internally. No acceptance decision is inferred from this implementation.
+
+The first ordinary JVM raster test run aborted its fork with exit 134 before the new image suite completed
+(`target/m7-s4-available-gate2.log`). With headless AWT and the installed GraalVM `25.0.5.0.3`, all 111 raster
+cases passed, including six new image cases: PNG/JPEG determinism and dimensions, transparent-to-white JPEG,
+bilinear midpoint and cropped origin, corrupt/truncated bytes, pre-decode budgets and output limits.
+All 26 model cases and four config cases also passed (`target/m7-s4-available-gate4.log`). Its wire test
+found that the default URI path encoder retains `&`; the URL builder now uses the same complete form-encoding
+semantics as master, replacing only encoded spaces with `%20`. The failing report remains recorded.
+
+No live-size IIIF measurement, native image proof or passing HTTP/oracle replay is claimed. Those checks
+require a compiling media adapter. The installed JVM is not the newer `.sdkmanrc` pin, so the headless
+fixture run is JVM evidence only. The Kindlings collections-map gap remains on hold: collection-policy
+config, its full licence oracle and later provider import wiring still depend on it; independent image
+budgets do not use that map. No paid provider, captured answer or restored/live database row was changed.
+
+Proposed coherent S4 commits, still pending validation:
+
+| subject | files |
+|---|---|
+| `Define bounded IIIF grammar and raster transformations` | `boundary-raster`: `Image.scala`, `IiifProfile.scala`, removed `ImageHeader.scala`, `ImageHeaderSuite.scala`, `ImageSuite.scala`; media model `Iiif.scala` and its suite; media infra `ImageRenderer.scala`, `FigureHeader.scala` |
+| `Expose IIIF routes with live image budgets` | media wire `Iiif.scala`, `IiifOperations.scala` and wire suite; media surface `IiifControllers.scala`, `MediaWording.scala`; media config `IiifConfig.scala`, `MediaConfig.scala`, its suite and `reference.conf`; settings `reference.conf`; server `Composition.scala`, `ServerAnswers.scala`, `histmersionServer.scala`, `TestComposition.scala`, `MediaOracle.scala`; REST/config reference pages and this evidence |
+
+The prerequisite is committed. The S4 code remains staged and uncommitted; neither S4 nor S5 is marked met.
+
+Final independent validation passed 305 cases in 59 suite executions, with zero failures or ignores:
+111 raster, 26 media model and four media config cases in `target/m7-s4-available-gate4.log`; the other
+164 cases in `target/m7-s4-available-gate5.log`. The latter runs uncached `testOnly *` for both media wire
+platforms, media surface, plugin-api, every util-plugins part (including host and both wire platforms), and
+architecture. Parts with no test classes reported zero tests; none is counted as a passing case. The URL
+encoding regression passes on both JVM and Scala.js. This is additional independent proof, not an accepted
+IIIF oracle or performance result.
+
+The final root `Test/compile` exits 1 with `media-infra / Compile / compileIncremental` as its sole failing
+task (`target/m7-s4-final-root-test-compile.log`); its crop conversion still reports the `extent` diagnostic
+above. The staged source tree passed `scripts/enforcement/format-check.sh`, including its failing canary
+(`target/m7-s4-finished-format.log`), and the package/import audit passed all 21 changed Scala files
+(`target/m7-s4-finished-imports.log`). The existing header parser's four cases still pass after nesting it;
+its width/height conversion now uses Chimney as required. Original media captures and answer files are
+unchanged. No S4 behavior is marked `intended`, no S5 SPI surface is recorded, and nothing was pushed.
+
+The explicit `server/testOnly *` and `media-infra/testOnly *` attempts also exit 1 at that same dependency
+conversion (`target/m7-s4-server-test.log`, `target/m7-s4-media-infra-test.log`), before any cases in those
+parts run. Test launchers use only the existing test
+cluster on port 55473 and a `_test` database. Metals `2.0.0-RC1` could start, but importing this build
+generated `project/metals.sbt`, which fails E-GRAPH; the generated file was removed. Its module list
+contained only the meta-build, and its compile-file request returned `Compilation cancelled.` The diagnostics
+above are from sbt. No Metals symbol or compile success is claimed.
+
+## 47. S4 owner decisions and resumed validation (2026-12-14)
+
+The owner identifies the `extent` diagnostic in §46 as the harmless Hearth warning already covered by the
+suppression policy. PR #534's single `wconf-any-method` commit `a8ccc6ef984d836cf2eccb1f491c7937f1636dfa`
+is cherry-picked as `054b8e099b`; only `project/enforcement/Flags.scala` changes. The Chimney crop derivation
+remains intact. Root `Test/compile` now passes (`target/m7-s4-resumed-root-compile.log`). The earlier diagnostic
+is historical, not a remaining blocker.
+
+The owner chooses master's percentage-region refusal. S4 accepts only full/square and pixel regions; the pure
+parser regression includes `pct:10,10,50,50`. HTTP returns 400 with
+`'pct:10,10,50,50' is not an IIIF region (e.g. full, 10,20,300,400)`.
+**Percentage regions** are a possible later feature, outside S4. The plan and REST reference reflect this
+decision; original captures and answer files are unchanged.
+
+Supplementary HTTP coverage exercises valid max, width, height, exact and best-fit sizes, clipped pixel
+regions, PNG/JPEG, dimensions, CORS/cache/MIME headers and the percentage refusal. The timing runner uses
+deterministic textured PNGs at 1280 × 960, 2048 × 1536 and 4096 × 3072, actual source upload and IIIF HTTP,
+one caller and stable response SHA-256 checks. It reports first-request and warm p50/p95/max separately.
+It uses the in-memory service twin and cannot establish restored database, background-import contention
+or native-image performance.
+
+Database validation currently cannot run: port 55473 refuses connections, and initializing an isolated
+cluster fails with `FATAL: could not create shared memory segment: Operation not permitted` at `shmget`.
+The required escalation was rejected with `approval request failed`. No other database port was used.
+The installed validation JVM is GraalVM 25.0.5.0.3, older than the coordinated pin; native proof remains open.
+
+The resumed root `Test/compile` and uncached independent gate pass on that JVM: 306 cases in 60 suite
+executions, zero failures or ignores (`target/m7-s4-resumed-gate2.log`). The gate includes every media part
+except infra, raster, plugin-api, every util-plugins part, architecture and the supplementary IIIF HTTP suite.
+The full server `testOnly *` attempt exits 1: 744 cases pass and 188 database-dependent cases fail with
+`Connection to 127.0.0.1:55473 refused. Check that the hostname and port are correct and that the postmaster
+is accepting TCP/IP connections.` The real-converter suite was disabled in that attempt (one ignore), so
+the server gate is not met (`target/m7-s4-resumed-server.log`).
+
+The separate `media-infra/testOnly *` passes all 15 cases in six suites
+(`target/m7-s4-resumed-media-infra2.log`). Its contract twins live in the server and remain among the
+database-dependent failures above. A thin-client attempt first failed to connect to the batch server;
+the recorded passing retry uses `--server -batch` to retain the supplied test environment.
+
+The tracked-source format gate and its negative canary pass (`target/m7-s4-resumed-format2.log`). The
+package/import audit passes all 23 changed Scala files (`target/m7-s4-resumed-imports.log`). The timing
+script passes Python bytecode compilation. No original media capture, answer or snapshot was re-recorded.

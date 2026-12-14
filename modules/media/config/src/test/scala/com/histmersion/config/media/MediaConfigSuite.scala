@@ -1,7 +1,7 @@
 package com.histmersion
 package config.media
 
-import domain.media.assets.Bytes
+import domain.media.assets.{Bytes, Iiif}
 
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
@@ -16,6 +16,21 @@ final class MediaConfigSuite extends FunSuite:
     assertEquals(config.media.maxBytes, Bytes.Limit(8000000L))
     assertEquals(config.media.displayPx, MediaConfig.Pixels(1280))
     assertEquals(config.media.thumbPx, MediaConfig.Pixels(330))
+
+  test("read strictly positive image budgets independently of collection policies"):
+    assertEquals(
+      defaults.media.image,
+      Iiif.Budget(
+        inputBytes = Iiif.ByteBudget(16777216),
+        inputPixels = Iiif.PixelBudget(40000000L),
+        outputPixels = Iiif.PixelBudget(16000000L),
+        outputBytes = Iiif.ByteBudget(16777216)
+      )
+    )
+    Vector("input-bytes", "input-pixels", "output-pixels", "output-bytes").foreach { key =>
+      val config = ConfigFactory.parseString(s"histmersion.media.image.$key = 0").withFallback(ConfigFactory.load())
+      assert(MediaConfig.settings(config).isLeft, key)
+    }
 
   test("bound an import limit using master's default, minimum and maximum"):
     val config = defaults.media

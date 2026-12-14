@@ -7,7 +7,7 @@ import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
-import config.media.MediaConfig
+import config.media.{IiifConfig, MediaConfig}
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -469,6 +469,9 @@ final case class TestComposition(
         )
       ),
       pictureLimits = PictureControllers.Limits.of(mediaMaximum),
+      imageSettings = Live.fixed(
+        IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(AtomicReference(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
