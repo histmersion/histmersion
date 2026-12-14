@@ -248,6 +248,20 @@ object Libraries {
   val compilerForTests: Library =
     compiler.copy(modules = Seq("org.scala-lang" %% "scala3-compiler" % Versions.scala % Test))
 
+  val arch4sForTests: Library = Library(
+    "arch4s (test)",
+    Seq("arch4s-core", "arch4s-lang", "arch4s-library", "arch4s-importer")
+      .map(module => "com.kubuszok" %% module % Versions.arch4s % Test) ++
+      Seq(
+        "org.scala-lang" %% "scala3-tasty-inspector" % Versions.scala % Test,
+        "org.scala-lang" %% "scala3-compiler" % Versions.scala % Test
+      ),
+    Seq(
+      Allowed("com.kubuszok", "arch4s-core|arch4s-lang|arch4s-library|arch4s-importer"),
+      Allowed("org.scala-lang", "scala3-tasty-inspector")
+    ) ++ compiler.allowed
+  )
+
   val tests: Library = Library(
     "test",
     Seq(

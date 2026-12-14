@@ -25,4 +25,5 @@ object Versions {
   val munit = "1.3.6"
   val scalacheck = "1.20.0"
   val coursierInterface = "1.0.31"
+  val arch4s = "0.1.0"
 }
