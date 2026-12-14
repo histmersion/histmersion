@@ -108,8 +108,9 @@ import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, Bytes, DisplayedRepo, DisplayService, NewFigure, ProviderAsset}
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
-import domain.media.covers.{CoverFiles, CoverService}
+import domain.media.covers.{CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureStore, IllustrationService}
+import domain.media.imports.ImportStore
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.{CatalogueLinkAliases, PostgresMediaReferences}
@@ -444,6 +445,7 @@ import scala.jdk.CollectionConverters.*
                     bundleSettings <- BundleWiring.nodes(graph)
                     coverSettings <- Composition.coverSettings(graph)
                     illustrationRules <- Composition.illustrationSettings(graph)
+                    openLibrarySettings <- Composition.openLibrarySettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -466,7 +468,8 @@ import scala.jdk.CollectionConverters.*
                     maintenanceSettings,
                     bundleSettings,
                     coverSettings,
-                    illustrationRules
+                    illustrationRules,
+                    openLibrarySettings
                   )
                 hot match
                   case Left(problems) =>
@@ -495,7 +498,8 @@ import scala.jdk.CollectionConverters.*
                           maintenanceSettings,
                           bundleSettings,
                           coverSettings,
-                          illustrationRules
+                          illustrationRules,
+                          openLibrarySettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -769,6 +773,32 @@ import scala.jdk.CollectionConverters.*
                                 repository = AssetRepo()
                               ),
                               figureMeasure = FigureHeader,
+                              openLibrary = OpenLibraryService(
+                                opened.transactor,
+                                AssetService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  mediaSite
+                                ),
+                                PictureService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                DisplayService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  DisplayedRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                ImportStore(opened.transactor, clock)
+                              ),
+                              openLibrarySettings = openLibrarySettings,
                               figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
                               illustrations = IllustrationService(
                                 opened.transactor,

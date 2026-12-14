@@ -28,6 +28,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.personal.list-limit",
     "histmersion.personal.note-length",
     "histmersion.ui.doi-resolver",
+    "histmersion.media.max-redirects",
+    "histmersion.media.thumbnail-timeout-seconds",
     "histmersion.media.image.input-bytes",
     "histmersion.media.image.input-pixels",
     "histmersion.media.image.output-pixels",
@@ -78,6 +80,17 @@ final class SettingsContractSuite extends FunSuite:
 
   private val withoutDefault: List[String] = List("histmersion.db.url")
 
+  private val environment: Map[String, String] = Map(
+    "histmersion.media.covers.size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_SIZE",
+    "histmersion.media.covers.thumb-size" -> "HISTMERSION_MEDIA_OPEN_LIBRARY_THUMB_SIZE",
+    "histmersion.media.illustrations.min-side" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_MIN_SIDE",
+    "histmersion.media.illustrations.min-area" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_MIN_AREA",
+    "histmersion.media.illustrations.max-aspect" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_MAX_ASPECT",
+    "histmersion.media.illustrations.max-refs" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_MAX_REFS",
+    "histmersion.media.illustrations.early-pages" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_EARLY_PAGES",
+    "histmersion.media.illustrations.page-scan-min" -> "HISTMERSION_MEDIA_ILLUSTRATIONS_PAGE_SCAN_MIN"
+  )
+
   private val catalogue: Catalogue =
     Catalogue(bundled.settings.filterNot(setting => added.contains(text(setting.key))), bundled.docs)
 
@@ -110,7 +123,7 @@ final class SettingsContractSuite extends FunSuite:
         field.getString("kind"),
         field.getString("doc"),
         optional(field, "default").filterNot(_ => withoutDefault.contains(field.getString("key"))),
-        optional(field, "envVar"),
+        environment.get(field.getString("key")).orElse(optional(field, "envVar")),
         optional(field, "restart"),
         Option.unless(field.getIsNull("credential"))(field.getString("credential.rule"))
       )

@@ -47,7 +47,7 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
-import config.media.{CoverConfig, IiifConfig, IllustrationConfig}
+import config.media.{CoverConfig, IiifConfig, IllustrationConfig, OpenLibraryConfig}
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -139,8 +139,17 @@ import domain.media.assets.{
   ReadService
 }
 import domain.media.assets.IiifControllers.Handlers as IiifHandlers
-import domain.media.covers.{CoverControllers, CoverHandlers, CoverService}
+import domain.media.covers.{
+  CoverChoice,
+  CoverControllers,
+  CoverFiles,
+  CoverHandlers,
+  CoverService,
+  OpenLibrary,
+  OpenLibraryService
+}
 import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
+import domain.media.imports.{MediaHttp, MediaRequests}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -303,6 +312,8 @@ final class Composition(
     val illustrationThumbnails: NewFigure.Thumbnails^,
     val covers: CoverService,
     val coverFiles: CoverService.Files^,
+    val openLibrary: OpenLibraryService,
+    val openLibrarySettings: Live[OpenLibraryConfig],
     val assetLinks: AssetLinkService,
     val figureMeasure: NewFigure.Measure,
     val assetLimit: Bytes.Limit,
@@ -349,6 +360,25 @@ final class Composition(
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None
 ) extends SharedCapability:
+  private lazy val remoteCovers: OpenLibrary.Fetch^ =
+    val settings = openLibrarySettings
+    val policy = new Live[MediaRequests]:
+      def current: MediaRequests = settings.current.requests
+    val http = new MediaHttp(pluginHttp, policy, clock, MediaHttp.waiting)
+    new OpenLibrary.Fetch:
+      def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+        val config = settings.current
+        CoverFiles.Remote(config.remote, config.maxBytes, http).picture(key)
+
+  def acquireCover(
+      source: Asset.Source,
+      isbns: Vector[CoverChoice.Isbn],
+      oclc: Option[CoverChoice.Oclc],
+      mode: OpenLibraryService.Mode,
+      creator: Creator
+  )(using Granted.MediaWrite): Either[Problems, OpenLibraryService.Result] =
+    openLibrary.acquire(source, isbns, oclc, mode, creator, remoteCovers)
+
   def illustrate(source: Asset.Source, mode: IllustrationService.Mode, creator: Creator)(using
       Granted.MediaWrite
   ): Either[Problems, IllustrationService.Selection] =
@@ -965,6 +995,29 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  def openLibrarySettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[OpenLibraryConfig]] =
+    graph
+      .node[OpenLibraryConfig](
+        Plan.Name("media.open-library"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.media.covers"),
+          Plan.Key("histmersion.media.max-bytes"),
+          Plan.Key("histmersion.media.timeout-seconds"),
+          Plan.Key("histmersion.media.max-retries"),
+          Plan.Key("histmersion.media.max-retry-after-seconds"),
+          Plan.Key("histmersion.media.max-redirects")
+        )
+      )(building =>
+        OpenLibraryConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.covers"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def illustrationSettings(
       graph: Graph[Layers, Http^{}]
   )(using outbound: Http^): Either[Problems, Live[FigurePick.Rules]] =
