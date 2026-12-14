@@ -1,6 +1,6 @@
 # SPI generations
 
-`17/plugin-api-api.txt` pins generation 17's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`18/plugin-api-api.txt` pins generation 18's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
@@ -47,3 +47,8 @@ Media items, target places/events, renditions, matching rules, Own batches and c
 values and `Plugin.Failure`. Metadata, readiness, place/event searches, Own batches and completion run through
 the host guard; the host retains grant authority and decides matching, licence admission and writes. The
 `media-collections` manifest grant controls registration. All previous generation records remain unchanged.
+
+Generation 18 exposes the host's pure `LicenceReader` through `Plugin.Context.licences`. Media plugins retain
+the reader with their generation so Commons attribution checks and completed portal records use the host's
+licence classification. The reader obtains no authority and admits no licence family for import: admission
+remains the host's decision. Generation 17's record is retained unchanged.

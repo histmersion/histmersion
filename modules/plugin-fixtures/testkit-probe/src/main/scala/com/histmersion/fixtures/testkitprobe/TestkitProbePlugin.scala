@@ -40,10 +40,13 @@ final class TestkitProbePlugin extends Plugin:
         CatalogueProbe(entry = catalogueUrl, other = catalogueOther, credential = credential)
       )
       _ <- context.gazetteerSources.add(Registry.Id("probe-gazetteer"), GazetteerProbe(gazetteerUrl, credential))
-      _ <- context.mediaCollections.add(Registry.Id("probe-media"), MediaProbe(gazetteerUrl, credential, own = false))
+      _ <- context.mediaCollections.add(
+        Registry.Id("probe-media"),
+        MediaProbe(gazetteerUrl, credential, own = false, licences = context.licences)
+      )
       _ <- context.mediaCollections.add(
         Registry.Id("probe-own-media"),
-        MediaProbe(gazetteerUrl, credential, own = true)
+        MediaProbe(gazetteerUrl, credential, own = true, licences = context.licences)
       )
     yield ()
 

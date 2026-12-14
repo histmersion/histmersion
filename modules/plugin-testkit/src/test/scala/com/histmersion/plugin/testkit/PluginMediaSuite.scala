@@ -38,6 +38,7 @@ final class PluginMediaSuite extends FunSuite:
       assertEquals(found.read.plain, 2)
       assertEquals(found.failed.size, 1)
       assertEquals(found.uses.map(_.rank.plain), Vector(0))
+      assertEquals(found.uses.head.item.rights.map(_.licence.plain), Right("CC0-1.0"))
       assertEquals(
         harness.completeMedia(own, found.uses.map(_.item)).map(_.items.keySet),
         Right(Set(items.head.toOption.get.key))

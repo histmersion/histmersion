@@ -6,6 +6,7 @@ import plugin.api.{
   Files,
   GazetteerSource,
   Http,
+  LicenceReader,
   Log,
   MediaCollection,
   Plugin,
@@ -33,6 +34,7 @@ final class PluginContext(
     mediaIds: Set[Registry.Id] = Set.empty,
     ownership: Staged.Ownership = Staged.Ownership.External
 ) extends Plugin.Context:
+  def licences: LicenceReader = new HostLicences
   def log: Log^{this} = journal
   def http: Http^{this} = client
   def files: Files^{this} = roots
