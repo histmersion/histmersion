@@ -1,0 +1,73 @@
+package com.histmersion
+package server
+
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.SourceService
+import domain.media.assets.{Asset, Bytes, NewFigure, ProviderAsset}
+import domain.media.covers.CoverService
+import plugin.api.{Registry, SourceCollection}
+import util.database.SharedTransactor
+import util.nonempty.NonEmptyVector
+import util.plugins.PluginSet
+import util.plugins.guard.Guarded
+
+import scala.caps.SharedCapability
+
+final class CalibreCover(
+    generation: PluginSet,
+    guarded: Guarded,
+    sources: SourceService,
+    covers: CoverService,
+    transactions: SharedTransactor
+) extends SharedCapability:
+  def store(source: Asset.Source, creator: Creator, files: CoverService.Files^)(using
+      Granted.MediaWrite
+  ): Either[Problems, Option[Asset]] =
+    for
+      key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
+      before <- sources.get(key)
+      stored <- (before.calibre.flatMap(_.numeric), generation.collections.find(_.id == Registry.Id("calibre"))) match
+        case (Some(id), Some(contribution)) =>
+          val call = guarded.collection(contribution)
+          for
+            _ <- call.reach
+            copy <- call.cover(SourceCollection.Id.lift.carried(id))
+            stored <- copy match
+              case None       => Right(None)
+              case Some(copy) =>
+                val calibre = Asset.Key.lift.carried(id)
+                val bytes = Bytes.from(copy.bytes.plain.toVector)
+                for
+                  prepared <- files.prepare(calibre, bytes)
+                  thumbnail = files.thumbnail(calibre, prepared.figure)
+                  cached = CalibreCover.Prepared(prepared, thumbnail)
+                  stored <- transactions.atomically {
+                    for
+                      stored <- covers.upload(
+                        Asset.Source.lift.carried(before.citekey),
+                        Asset.Provider("calibre"),
+                        calibre,
+                        bytes,
+                        creator,
+                        cached
+                      )
+                      current <- sources.get(before.citekey)
+                      _ <- Either.cond(
+                        current.calibre == before.calibre,
+                        (),
+                        NonEmptyVector.one(Asset.Problem.Conflict(stored.uid))
+                      )
+                    yield Some(stored)
+                  }
+                yield stored
+          yield stored
+        case (None, _) | (_, None) => Right(None)
+    yield stored
+
+object CalibreCover:
+  final private class Prepared(picture: ProviderAsset, thumb: Option[NewFigure]) extends CoverService.Files:
+    def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] = Right(picture)
+    def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] = thumb
