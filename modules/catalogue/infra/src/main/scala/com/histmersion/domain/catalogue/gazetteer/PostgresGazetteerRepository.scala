@@ -782,6 +782,7 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
                  cover AS MATERIALIZED (
                    SELECT rs.rid, a.id AS aid FROM rs JOIN places a ON a.geom && rs.geom
                    WHERE ST_Dimension(a.geom) = 2 AND a.id <> rs.rid AND NOT ${importedSql(sql"a")}
+                     AND ${selectedPlace(sql"a", ids)}
                      AND CASE WHEN NOT EXISTS (SELECT 1 FROM r JOIN findings f ON f.id = r.fid
                                                WHERE r.rid = rs.rid AND (f.period IS NULL OR f.period && a.period))
                               THEN false
@@ -791,7 +792,7 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
                               ELSE ST_Covers(a.geom, ST_PointOnSurface(rs.geom)) END
                    UNION ALL
                    SELECT rs.rid, rp.id FROM rs JOIN places rp ON rp.id = rs.rid
-                   WHERE NOT ${importedSql(sql"rp")})
+                   WHERE NOT ${importedSql(sql"rp")} AND ${selectedPlace(sql"rp", ids)})
             INSERT INTO finding_places (finding_id, place_id)
             SELECT DISTINCT r.fid, c.aid FROM r JOIN cover c ON c.rid = r.rid
             JOIN findings f ON f.id = r.fid JOIN places a ON a.id = c.aid
@@ -828,9 +829,11 @@ final class PostgresGazetteerRepository extends GazetteerService.Repository:
       val allKeys = keysOf.values.flatten.toVector.distinct
       val hits = sql"""SELECT DISTINCT k FROM unnest($allKeys::text[]) AS k
                        WHERE EXISTS (SELECT 1 FROM places p WHERE histmersion_place_key(p.label) = k
+                                       AND ${selectedPlace(sql"p", ids)}
                                        AND NOT ${importedSql(sql"p")} AND ${explicitOnlySql(sql"p")})
                           OR EXISTS (SELECT 1 FROM place_names n JOIN places p ON p.id = n.place_id
                                      WHERE histmersion_place_key(n.name) = k
+                                       AND ${selectedPlace(sql"p", ids)}
                                        AND NOT ${importedSql(sql"p")} AND ${explicitOnlySql(sql"p")})"""
         .query[Geocode.Key]
         .rows
