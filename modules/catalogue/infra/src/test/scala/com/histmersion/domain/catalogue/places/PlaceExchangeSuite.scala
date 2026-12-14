@@ -1,6 +1,8 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.events.GeometryCodec
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.stored.exchange.{GeometryHex, PlaceLine}
 import domain.kernel.creator.Creator
 import domain.kernel.database.ReadTx
@@ -10,7 +12,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import util.data.exchange.{Bundle, Carried}
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SharedState, TestDatabase}
 import util.identity.{Origin, Record}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -46,9 +48,14 @@ final class PlaceExchangeSuite extends FunSuite:
     val site = Carried.Site(clock, ids, Id.of[Origin](UUID.fromString("00000000-0000-7000-8000-000000000001")))
     twin match
       case Twin.Memory =>
-        val state = AtomicReference(CatalogueState.empty)
+        val state = SharedState(CatalogueState.empty)
         use(
-          PlaceService.InMemory(state, exchange = Some(site)),
+          PlaceService.InMemory(
+            state,
+            GeometryCodec(),
+            GazetteerService.ToleranceKm(10.0),
+            exchange = Some(site)
+          ),
           PlaceExchange.InMemory(state),
           [B] => (work: ReadTx ?=> Either[Problems, B]) => work(using new ReadTx {}),
           moment
@@ -58,9 +65,13 @@ final class PlaceExchangeSuite extends FunSuite:
           TestDatabase.opened(settings, Instance.Holder("place-exchange")) { database =>
             val _ = database.migrate().fold(problems => fail(problems.toString), identity)
             use(
-              PlaceService(database.transactor, PostgresPlaceRepository(Some(site)), PlaceService.Site(Year(1800L))),
+              PlaceService(
+                database.transactor,
+                PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(site)),
+                PlaceService.Site(Year(1800L))
+              ),
               PlaceExchange(PostgresPlaceExchange()),
-              [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.atomically(work),
+              [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.snapshot(work),
               moment
             )
           }

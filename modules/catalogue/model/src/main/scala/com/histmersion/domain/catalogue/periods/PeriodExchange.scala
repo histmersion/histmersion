@@ -5,10 +5,9 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Kind}
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait PeriodExchange:
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -28,7 +27,7 @@ object PeriodExchange:
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]] = repository.records(scope, after, size)
 
-  final class InMemory(state: AtomicReference[PeriodService.State]) extends PeriodExchange:
+  final class InMemory(state: SharedState[PeriodService.State]) extends PeriodExchange:
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]] =

@@ -8,6 +8,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -17,7 +18,8 @@ import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 
 final class PostgresEventLinkRepository(
-    events: EventReadService
+    events: EventReadService,
+    exchange: Option[Carried.Site] = None
 ) extends EventLinkService.Repository:
   private def unreadable(column: Schema.Column): Problems =
     NonEmptyVector.one(
@@ -87,7 +89,7 @@ final class PostgresEventLinkRepository(
 
   def saveCandidates(id: Event.Id, cs: Vector[Event.Candidate])(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
-    val at = events.exchangedAt
+    val at = exchange.map(site => Bundle.Time.now(site.clock))
     val _ =
       sql"DELETE FROM event_link_candidates WHERE event_id = $id AND status = ${Event.Candidate.Status.Proposed.wire}".update.written
     cs.foreach { c =>

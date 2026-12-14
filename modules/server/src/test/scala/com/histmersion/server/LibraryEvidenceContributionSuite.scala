@@ -25,13 +25,11 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SharedState, TestDatabase}
 
 import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
 import munit.FunSuite
-
-import java.util.concurrent.atomic.AtomicReference
 
 final class LibraryEvidenceContributionSuite extends FunSuite:
   private enum Twin(val label: String):
@@ -42,8 +40,8 @@ final class LibraryEvidenceContributionSuite extends FunSuite:
     val site = Samples.site.modify(_.fullText).setTo(Body.Length(60000))
     twin match
       case Twin.Memory =>
-        val library = AtomicReference(LibraryState.empty)
-        val catalogue = AtomicReference(CatalogueState.empty)
+        val library = SharedState(LibraryState.empty)
+        val catalogue = SharedState(CatalogueState.empty)
         val references = Attestation.SourceReferences.InMemory(catalogue)
         val sources = SourceService.InMemory(
           library,

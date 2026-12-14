@@ -7,9 +7,8 @@ import domain.kernel.problem.Problems
 import domain.library.LibraryState
 import domain.library.findings.Finding
 import util.data.exchange.Bundle
+import util.database.SharedState
 import util.identity.Record
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait FindingExchange:
   def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -29,7 +28,7 @@ object FindingExchange:
         ReadTx
     ): Either[Problems, Vector[Finding]] = repository.findings(scope, after, size)
 
-  final class InMemory(state: AtomicReference[LibraryState]) extends FindingExchange:
+  final class InMemory(state: SharedState[LibraryState]) extends FindingExchange:
     def findings(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Finding]] = Right(

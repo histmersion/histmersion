@@ -6,10 +6,9 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried, Kind}
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait AttestationExchange:
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -25,7 +24,7 @@ object AttestationExchange:
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends AttestationExchange:
+  final class InMemory(state: SharedState[CatalogueState]) extends AttestationExchange:
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] =

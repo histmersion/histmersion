@@ -5,13 +5,13 @@ import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.{Bundle, Carried, Kind}
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 trait PlaceExchange:
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -108,7 +108,7 @@ object PlaceExchange:
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceExchange:
+  final class InMemory(state: SharedState[CatalogueState]) extends PlaceExchange:
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] =

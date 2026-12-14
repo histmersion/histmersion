@@ -23,7 +23,7 @@ import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding, StoredBundles}
 import util.data.registry.Registry
-import util.database.{Instance, Schema, TestDatabase}
+import util.database.{Instance, Schema, SharedState, TestDatabase}
 import util.identity.{Origin, OriginService, Record}
 import util.storage.{Files, Location, Root}
 
@@ -75,10 +75,10 @@ final class LibraryContributionSuite extends FunSuite:
   ): A =
     twin match
       case Twin.Memory =>
-        val state = AtomicReference(LibraryState.empty)
+        val state = SharedState(LibraryState.empty)
         val sources = SourceService.InMemory(state, site)
         val assessments =
-          AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, site.clock)
+          AssessmentService.InMemory(SharedState(AssessmentService.State.empty), sources, site.clock)
         val originalFiles = Files.inMemory(Location.IngestOriginals)
         val carried =
           LibraryExchange.inMemory(state, assessments, originalFiles, codec, Bundle.PageSize(1), Bundle.Chunk(2))

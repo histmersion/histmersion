@@ -11,7 +11,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import util.data.exchange.{Bundle, Carried}
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SharedState, TestDatabase}
 import util.identity.{Origin, Record}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -55,7 +55,7 @@ final class EventExchangeSuite extends FunSuite:
       )
     twin match
       case Twin.Memory =>
-        val state = AtomicReference(CatalogueState.empty)
+        val state = SharedState(CatalogueState.empty)
         use(
           EventService.InMemory(state, GeometryCodec(), proximity, clock, ids, exchange = Some(site)),
           EventExchange.InMemory(state),
@@ -85,7 +85,8 @@ final class EventExchangeSuite extends FunSuite:
                 clock
               ),
               EventExchange(PostgresEventExchange()),
-              [B] => (work: ReadTx ?=> Either[Problems, B]) => database.shared.readOnly(database.transactor.read(work)),
+              [B] =>
+                (work: ReadTx ?=> Either[Problems, B]) => database.transactor.readOnly(database.transactor.read(work)),
               moment
             )
           }
