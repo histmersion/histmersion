@@ -580,6 +580,9 @@ object Event:
   )
 
   object FindingRef:
+    trait Source:
+      def located: Either[Problems, Vector[Located]]
+
     final case class Located(
         id: FindingRef.Id,
         citekey: Event.Citekey,

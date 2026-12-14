@@ -3,13 +3,22 @@ package server
 
 import config.data.BundlesConfig
 import config.settings.Layers
+import domain.catalogue.events.{Event, EventExchange, PostgresEventExchange}
+import domain.catalogue.evidence.{Attestation, AttestationExchange, PostgresAttestationExchange}
+import domain.catalogue.exchange.{CatalogueExchange, CatalogueReferences, PostgresCatalogueAuxiliary}
+import domain.catalogue.periods.{PeriodExchange, PostgresPeriodExchange}
+import domain.catalogue.places.{PlaceExchange, PostgresPlaceExchange}
 import domain.kernel.database.Transactor
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.library.acquisition.AssessmentService
 import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
 import domain.library.exchange.LibraryExchange
+import domain.library.Citekey
+import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import domain.library.sources.SourceService
 import util.data.exchange.{
   Bundle,
   BundleEncoding,
@@ -22,9 +31,10 @@ import util.data.exchange.{
 }
 import util.data.maintenance.Permit
 import util.data.registry.{Contribution, Registry}
-import util.database.Schema
+import util.database.{Schema, SharedTransactor}
 import util.http.Http
 import util.identity.OriginService
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
 import util.settings.Setting
@@ -42,6 +52,36 @@ final class BundleWiring(
 ) extends SharedCapability
 
 object BundleWiring:
+  def catalogue(
+      transactor: Transactor,
+      shared: SharedTransactor,
+      sources: SourceService,
+      page: Bundle.PageSize
+  ): Carried^ =
+    CatalogueExchange(
+      CatalogueExchange.Database(transactor, shared),
+      PlaceExchange(PostgresPlaceExchange()),
+      PeriodExchange(PostgresPeriodExchange()),
+      EventExchange(PostgresEventExchange()),
+      AttestationExchange(PostgresAttestationExchange()),
+      PostgresCatalogueAuxiliary(),
+      catalogueReferences(sources),
+      page
+    )
+
+  def catalogueReferences(sources: SourceService): CatalogueReferences = new CatalogueReferences:
+    def source(citekey: Event.Citekey): Either[Problems, Option[Id[Record]]] =
+      Citekey.lift.parsed(citekey).toOption match
+        case None      => Right(None)
+        case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+
+    def finding(citekey: Event.Citekey, id: Attestation.TargetId): Either[Problems, Option[Id[Record]]] =
+      val _ = citekey
+      val findingId = Finding.Id.lift.carried(id)
+      Finding.Id.source(findingId) match
+        case None      => Right(None)
+        case Some(key) => sources.findings(key).map(_.find(_.id == findingId).map(_.uid))
+
   def library(
       transactor: Transactor,
       assessments: AssessmentService,
