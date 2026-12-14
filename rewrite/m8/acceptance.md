@@ -1594,3 +1594,35 @@ and their respective S5 assignments. This closes the S5a owner audit without pro
 Fresh local verification passed `library-infra/testOnly *SourceFoldSuite *FindingFoldSuite *BodyAnchorSuite`
 (three suites, nine cases) and `server/testOnly *LibraryContributionSuite *LibraryEvidenceContributionSuite`
 (two suites, eight cases, both twins). The log is `target/m8-s5-library-audit.log`.
+
+## 33. S5b binary geometry boundary stop (2026-12-14)
+
+The catalogue place draft reached canonical owner reads and provenance, with a Chimney archive projection.
+It is not accepted or registered. Its shared twin test did not execute: compilation of the EWKB archive
+conversion failed before test compilation in `catalogue-infra`:
+
+```text
+GeometryHex.scala:81:22 [E-CONST] -1073741824 is a constant in code: a port, limit or size belongs in reference.conf
+GeometryHex.scala:82:17 [E-CONST] 536870912 is a constant in code: a port, limit or size belongs in reference.conf
+GeometryHex.scala:82:65 [E-CONST] 4326 is a constant in code: a port, limit or size belongs in reference.conf
+```
+
+These are EWKB's dimension mask, SRID flag and WGS84 SRID. Master archives carry EWKB hex, while the
+canonical catalogue geometry is GeoJSON. Both twins need the same conversion to retain exact revision hashes.
+They are binary-format constants, not deployment settings. `enforcement.md` §5.1 reserves `boundary-raster`
+for WebP, GeoTIFF and MVT; §5.6 admits these constants only in a declared `format` part, not catalogue infra.
+No existing EWKB format boundary is declared. Moving the literals into configuration, computing them from
+smaller literals or hiding them in inline expansions would evade the design rather than fix the placement.
+
+Owner decision required: provide a binary geometry `format` boundary and its catalogue edge in a separate
+enforcement prerequisite, or identify an approved existing EWKB boundary. The task forbids enforcement edits,
+so work stopped here. No rule, dependency allow-list, suppression, immutable answer or capture was changed.
+The local draft is preserved in `target/m8-s5-catalogue-draft.patch` and removed from the working tree; its
+failing build log is `target/m8-s5-place-contract.log`. The earlier place reader compile passed, but does not
+establish the unexecuted twin contract, archive round trips or any catalogue acceptance.
+
+Events, evidence, auxiliary readers/decisions, the catalogue binding and compact whole/since replay remain
+unimplemented. The existing catalogue `MissingBinding` refusal remains. `next-base` was refreshed/read at
+`2aed3bef33f026db7047567d293f826aabc86296`; its #543 API is `util.database.SharedTransactor.atomically`,
+with a by-name body and ambient service participation. No rebase or duplicate transaction implementation was
+performed. Subsequent catalogue composition must use that landed API.
