@@ -2,6 +2,7 @@ package com.histmersion
 package domain.media.imports
 
 import domain.catalogue.gazetteer.Geocode
+import domain.kernel.problem.Problem
 import domain.kernel.rights.Attribution as StatedAttribution
 import domain.kernel.time.Year
 import domain.media.assets.{Asset, MediaRole, PictureTarget}
@@ -114,7 +115,7 @@ object MediaImporter:
 
   enum Rejection derives CanEqual:
     case Withheld(reason: MediaRecord.Withheld)
-    case Attribution(reason: StatedAttribution.Problem)
+    case Attribution(reason: Problem)
     case Licence(key: Asset.Key)
     case Match(reason: MediaMatch.Unmatched)
     case MissingPlace(target: PictureTarget)

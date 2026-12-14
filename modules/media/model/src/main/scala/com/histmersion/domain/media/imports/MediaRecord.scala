@@ -3,6 +3,7 @@ package domain.media.imports
 
 import domain.catalogue.gazetteer.Geocode
 import domain.catalogue.places.Place
+import domain.kernel.problem.Problem
 import domain.kernel.rights.Attribution
 import domain.kernel.time.Period
 import domain.media.assets.Asset
@@ -19,7 +20,7 @@ final case class MediaRecord(
     image: Option[Asset.Url],
     thumbnail: Option[Asset.Url],
     original: Option[Asset.Url],
-    rights: Either[Attribution.Problem, Attribution],
+    rights: Either[Problem, Attribution],
     geography: Vector[MediaRecord.Geography],
     period: Option[Period],
     ids: Vector[MediaRecord.ExternalId],

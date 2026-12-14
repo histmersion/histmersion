@@ -15,11 +15,17 @@ import domain.media.imports.{ImportStore, MediaStore}
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
 
+import munit.Assertions
+
 import java.util.Random
 
 final class PostgresMediaStoreSuite extends MediaStoreContract:
   protected def fixture[A](use: MediaStoreContract.Fixture => A): A =
-    TestDatabase.scratch("media_store") { settings =>
+    PostgresMediaStoreSuite.fixture("media_store")(use)
+
+object PostgresMediaStoreSuite extends Assertions:
+  def fixture[A](suite: String)(use: MediaStoreContract.Fixture => A): A =
+    TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, Instance.Holder("media-store-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val origin = OriginService(database.transactor, PostgresOriginRepository())
