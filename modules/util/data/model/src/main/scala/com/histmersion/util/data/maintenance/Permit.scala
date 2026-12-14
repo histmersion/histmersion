@@ -22,7 +22,7 @@ final class Permit extends SharedCapability:
 
 object Permit:
   enum Operation derives CanEqual:
-    case Backup, Restore, Vacuum, Reindex
+    case Backup, Restore, Vacuum, Reindex, Bundle
 
   enum Refused extends Problem derives CanEqual:
     case Busy, Reused

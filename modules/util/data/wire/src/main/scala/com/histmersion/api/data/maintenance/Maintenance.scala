@@ -70,6 +70,7 @@ object Maintenance:
     @named("restore") case Restore
     @named("vacuum") case Vacuum
     @named("reindex") case Reindex
+    @named("bundle") case Bundle
 
   @encodedName("MaintenanceStatus")
   final case class Status(active: Option[Operation]) derives KindlingsJsonValueCodec, KindlingsSchema
@@ -103,7 +104,8 @@ object Maintenance:
     case Some(Operation.Backup)  => "A backup is active."
     case Some(Operation.Restore) => "A restore is active."
     case Some(Operation.Vacuum)  => "A vacuum is active."
-    case Some(Operation.Reindex) => "A reindex is active."))
+    case Some(Operation.Reindex) => "A reindex is active."
+    case Some(Operation.Bundle)  => "A bundle operation is active."))
 
   def job(result: JobInfo): Markdown =
     Markdown.lines(Vector(s"job `${result.id.shown}` (${result.kind.shown}): ${result.status.shown}"))

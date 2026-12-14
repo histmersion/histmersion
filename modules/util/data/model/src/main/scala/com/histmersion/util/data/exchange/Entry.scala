@@ -15,8 +15,25 @@ final case class Entry(
 ) derives CanEqual
 
 object Entry:
+  def bundleOrder: Vector[Name] = Kind.values.toVector.map(_.entry) ++ Vector(
+    Name("entities/edges.ndjson"),
+    Name("entities/unresolved-edges.ndjson"),
+    Name("entities/assessments.ndjson"),
+    Name("entities/aliases.ndjson"),
+    Name("entities/article-aliases.ndjson"),
+    Name("entities/event-aliases.ndjson"),
+    Name("entities/goal-aliases.ndjson"),
+    Name("entities/place-aliases.ndjson"),
+    Name("entities/event-catalogue.ndjson"),
+    Name("entities/event-candidates.ndjson"),
+    Name("entities/event-checks.ndjson"),
+    Name("entities/corrections.ndjson"),
+    Name("entities/site-types.ndjson"),
+    Name("entities/tombstones.ndjson")
+  )
   type Name = Name.T
   object Name extends Newtype[String, Pure]:
+    def bundled: Ordering[Name] = Ordering.by(name => Entry.bundleOrder.indexOf(name))
     def codepoint: Ordering[Name] = Ordering.fromLessThan { (left, right) =>
       val a = unwrap(left).codePoints().iterator()
       val b = unwrap(right).codePoints().iterator()
