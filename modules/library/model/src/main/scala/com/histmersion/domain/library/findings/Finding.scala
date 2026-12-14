@@ -209,6 +209,20 @@ object Finding:
       Vector.tabulate(Count.number(count))(index => carry(prefix + (greatest + index + 1).toString))
 
     extension (id: Id)
+      private[library] def precedes(other: Id): Boolean =
+        val a = unwrap(id)
+        val b = unwrap(other)
+        var i = 0
+        var j = 0
+        var compared = 0
+        while i < a.length && j < b.length && compared == 0 do
+          val x = a.codePointAt(i)
+          val y = b.codePointAt(j)
+          compared = Integer.compare(x, y)
+          i += Character.charCount(x)
+          j += Character.charCount(y)
+        compared < 0 || (compared == 0 && i == a.length && j < b.length)
+
       def renamed(from: Citekey, to: Citekey): Option[Id] =
         val prefix = s"$from#"
         Option.when(unwrap(id).startsWith(prefix))(carry(s"$to#${unwrap(id).drop(prefix.length)}"))
@@ -332,3 +346,4 @@ object Finding:
 
   trait Repository:
     def ofSource(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Finding]]
+    def forIds(ids: Vector[Id])(using ReadTx): Either[Problems, Vector[Finding]]
