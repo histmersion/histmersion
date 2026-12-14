@@ -1,8 +1,11 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
+import domain.kernel.time.Year
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 
 final case class PeriodSearch(
@@ -16,8 +19,8 @@ object PeriodSearch:
   private[periods] def matches(asked: PeriodSearch, period: HistoricalPeriod): Boolean =
     asked.text.forall(text => Text.matches(text, period.label)) &&
       asked.region.forall(region => Region.matches(region, period.region)) &&
-      asked.from.forall(from => !from.follows(period.period.end)) &&
-      asked.to.forall(to => !period.period.start.follows(to))
+      asked.from.forall(from => period.period.end.forall(end => !from.follows(end))) &&
+      asked.to.forall(to => period.period.start.forall(start => !start.follows(to)))
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:

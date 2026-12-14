@@ -1,15 +1,17 @@
-package com.histmersion.domain.catalogue.periods.stored
+package com.histmersion
+package domain.catalogue.periods.stored
 
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Problem, Problems}
+import util.database.{DatabaseProblem, Schema}
+import util.nonempty.NonEmptyVector
 
 enum MalformedPeriodRow derives CanEqual:
-  case UnknownPreset, UnknownDataset
+  case UnknownPreset, UnknownDataset, UnknownPeriod
 
   def column: Schema.Column = this match
     case UnknownPreset  => Schema.Column("preset")
     case UnknownDataset => Schema.Column("dataset")
+    case UnknownPeriod  => Schema.Column("period")
 
 object MalformedPeriodRow:
   def decoded[A](table: Schema.Table, read: Vector[Either[MalformedPeriodRow, A]]): Either[Problems, Vector[A]] =

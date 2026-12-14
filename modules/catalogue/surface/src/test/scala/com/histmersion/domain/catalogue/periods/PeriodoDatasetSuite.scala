@@ -1,9 +1,12 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
+import api.catalogue.periods.PeriodsOperations
+import domain.kernel.time.{Period, Year}
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import util.data.exchange.Span
+
 import munit.FunSuite
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
@@ -148,7 +151,7 @@ final class PeriodoDatasetSuite extends FunSuite:
     val rows = PeriodoDataset.toPeriods(parsed(dump), Map.empty, roots = true)
     val m = byId(rows)
     assertEquals(m(HistoricalPeriod.Id("p0aaa")).parentId, None)
-    assertEquals(m(HistoricalPeriod.Id("p0aaa")).period, spanned(Year(-3200L), Year(-1050L)))
+    assertEquals(m(HistoricalPeriod.Id("p0aaa")).period, Span.of(spanned(Year(-3200L), Year(-1050L))))
     assertEquals(m(HistoricalPeriod.Id("p0aaa")).label, HistoricalPeriod.Label("Archaeological periods of Somewhere"))
     assertEquals(m(HistoricalPeriod.Id("p0aaa01")).parentId, Some(HistoricalPeriod.Id("p0aaa")))
     assertEquals(m(HistoricalPeriod.Id("p0aaa02")).parentId, Some(HistoricalPeriod.Id("p0aaa01")))

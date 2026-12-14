@@ -1,14 +1,17 @@
-package com.histmersion.domain.catalogue.periods.stored
+package com.histmersion
+package domain.catalogue.periods.stored
+
+import domain.catalogue.periods.{Dataset, HistoricalPeriod, PresetRegion, StoredPeriod}
+import kernel.boundary.db.PeriodDb
+import util.data.exchange.Span
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.catalogue.periods.{Dataset, HistoricalPeriod, PresetRegion, StoredPeriod}
-import com.histmersion.domain.kernel.time.Period
 
 final case class PeriodRow(
     id: HistoricalPeriod.Id,
     label: HistoricalPeriod.Label,
     authority: Option[HistoricalPeriod.Authority],
-    period: Period,
+    period: String,
     region: Option[HistoricalPeriod.Region],
     parentId: Option[HistoricalPeriod.Id],
     preset: Option[PresetRegion.Wire],
@@ -16,6 +19,8 @@ final case class PeriodRow(
 ):
   def stored: Either[MalformedPeriodRow, StoredPeriod] =
     for
+      bounds <- PeriodDb.bounds(period).toRight(MalformedPeriodRow.UnknownPeriod)
+      span <- Span.from(start = bounds._1, end = bounds._2).left.map(_ => MalformedPeriodRow.UnknownPeriod)
       presetRegion <- preset match
         case None         => Right(None)
         case Some(stored) => PresetRegion.fromWire(stored).map(Some(_)).toRight(MalformedPeriodRow.UnknownPreset)
@@ -25,7 +30,7 @@ final case class PeriodRow(
         id = id,
         label = label,
         authority = authority,
-        period = period,
+        period = span,
         region = region,
         parentId = parentId,
         preset = presetRegion
@@ -35,7 +40,7 @@ final case class PeriodRow(
 
 object PeriodRow:
   type Tuple = (
-      (HistoricalPeriod.Id, HistoricalPeriod.Label, Option[HistoricalPeriod.Authority], Period),
+      (HistoricalPeriod.Id, HistoricalPeriod.Label, Option[HistoricalPeriod.Authority], String),
       (Option[HistoricalPeriod.Region], Option[HistoricalPeriod.Id], Option[PresetRegion.Wire], Dataset.Wire)
   )
   def fromTuple(tuple: Tuple): PeriodRow =
@@ -49,6 +54,6 @@ object PeriodRow:
       preset = tuple._2._3,
       dataset = tuple._2._4
     )
-  def columns: Frag = sql"id, label, authority, period, region, parent_id, preset, dataset"
+  def columns: Frag = sql"id, label, authority, period::text, region, parent_id, preset, dataset"
 
   def selected: Frag = sql"SELECT $columns FROM periods"

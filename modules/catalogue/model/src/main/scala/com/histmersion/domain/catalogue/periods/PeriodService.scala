@@ -3,10 +3,14 @@ package domain.catalogue.periods
 
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
+import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
+import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -55,7 +59,15 @@ object PeriodService:
   object Time extends Newtype[Instant, Pure]:
     private[periods] def of(clock: Clock): Time = carry(clock.instant())
 
-  final case class Site(clock: Clock)
+  final case class Site(clock: Clock, identity: Option[Site.Identity] = None):
+    def marked(period: HistoricalPeriod, dataset: Dataset)(using creator: Creator): StoredPeriod =
+      val mark = identity.map(here =>
+        Carried.Mark(here.ids.next[Record](), here.origin, Bundle.Time.lift.carried(Time.of(clock)), creator)
+      )
+      StoredPeriod(period, dataset, mark)
+
+  object Site:
+    final case class Identity(ids: IdSource, origin: Id[Origin])
 
   final case class State(periods: Vector[StoredPeriod], seedVersions: Map[SeedName, SeedVersion])
 
@@ -99,7 +111,17 @@ object PeriodService:
     problems
 
   private def ordered(periods: Vector[HistoricalPeriod]): Vector[HistoricalPeriod] =
-    periods.sortBy(period => (period.period.start, period.label, period.id))
+    periods.sortWith { (left, right) =>
+      val span = summon[Ordering[Option[Year]]].compare(left.period.start, right.period.start)
+      val label = HistoricalPeriod.Label.compare(left = left.label, right = right.label)
+      if span != 0 then span < 0
+      else if label != 0 then label < 0
+      else
+        HistoricalPeriod.Label.compare(
+          left = HistoricalPeriod.Label.lift.carried(left.id),
+          right = HistoricalPeriod.Label.lift.carried(right.id)
+        ) < 0
+    }
 
   final private class Implementation(transactor: Transactor, repository: Repository, site: Site) extends PeriodService:
     def get(id: HistoricalPeriod.Id)(using grant: Granted.CatalogueRead): Either[Problems, HistoricalPeriod] =
@@ -130,7 +152,7 @@ object PeriodService:
         repository.placement(parents).flatMap { existing =>
           NonEmptyVector.from(orphans(rows, existing.keySet)) match
             case Some(problems) => Left(problems)
-            case None           => repository.write(rows.map(StoredPeriod(_, dataset)), at)
+            case None           => repository.write(rows.map(site.marked(_, dataset)), at)
         }
 
     def retainPresets(ids: Vector[HistoricalPeriod.Id])(using
@@ -151,7 +173,7 @@ object PeriodService:
     ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
-  final class InMemory(state: SharedState[State]) extends PeriodService:
+  final class InMemory(state: SharedState[State], site: Option[Site] = None) extends PeriodService:
     private def all: Vector[StoredPeriod] = state.get().periods
 
     private def periods: Vector[HistoricalPeriod] = all.map(_.period)
@@ -221,7 +243,7 @@ object PeriodService:
         Right(())
       }
 
-    private def written(current: State, rows: Vector[HistoricalPeriod], dataset: Dataset): State =
+    private def written(current: State, rows: Vector[HistoricalPeriod], dataset: Dataset)(using Creator): State =
       current.modify(_.periods).using(upsert(rows, dataset, _))
 
     private def presetsKept(current: State, ids: Vector[HistoricalPeriod.Id]): State =
@@ -249,16 +271,26 @@ object PeriodService:
         rest: Vector[HistoricalPeriod],
         dataset: Dataset,
         held: Vector[StoredPeriod]
-    ): Vector[StoredPeriod] =
+    )(using Creator): Vector[StoredPeriod] =
       rest match
         case row +: tail =>
           val at = held.indexWhere(_.period.id == row.id)
           val kept =
             if at < 0 then row
             else row.modify(_.preset).using(_.orElse(held(at).period.preset))
+          val offered = site.fold(StoredPeriod(kept, dataset))(_.marked(kept, dataset))
+          val stored = if at < 0 then offered
+          else
+            offered
+              .modify(_.mark)
+              .using(mark =>
+                held(at).mark.fold(mark)(before =>
+                  Some(before.modify(_.updated).setTo(mark.fold(before.updated)(_.updated)))
+                )
+              )
           upsert(
             tail,
             dataset,
-            if at < 0 then held :+ StoredPeriod(row, dataset) else held.updated(at, StoredPeriod(kept, dataset))
+            if at < 0 then held :+ stored else held.updated(at, stored)
           )
         case _ => held

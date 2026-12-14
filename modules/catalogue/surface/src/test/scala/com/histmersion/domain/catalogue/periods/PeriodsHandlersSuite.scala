@@ -73,8 +73,8 @@ final class PeriodsHandlersSuite extends FunSuite:
     val detail = shown.toOption.get
     assertEquals(detail.period.id.shown, "p0test1")
     assertEquals(detail.parent.map(_.id.shown), Some("p0testroot"))
-    assertEquals(detail.period.period.start.shown, "-2701")
-    assertEquals(detail.period.period.end.shown, "-2201")
+    assertEquals(detail.period.period.start.map(_.shown), Some("-2701"))
+    assertEquals(detail.period.period.end.map(_.shown), Some("-2201"))
 
   test("show of an unknown id is a Missing problem"):
     val shown = handlers(everyone).answer(PeriodsOperations.Show, WirePeriod.Id("nope"), person)
