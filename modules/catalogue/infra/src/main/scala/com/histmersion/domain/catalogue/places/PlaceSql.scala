@@ -10,9 +10,11 @@ private[catalogue] object PlaceSql:
   def site: Frag = sql"p.kind = 'site'"
 
   def inWindow(from: Option[Year], to: Option[Year], modernFrom: Year): Frag =
+    inWindow(from = from, to = to, modernFrom = modernFrom, modern = PostgresPlaceRepository.modernSql(sql"p"))
+
+  def inWindow(from: Option[Year], to: Option[Year], modernFrom: Year, modern: Frag): Frag =
     val window = sql"int8range($from::bigint, $to::bigint, '[]')"
     val undated = sql"lower_inf(p.period) AND upper_inf(p.period)"
-    val modern = PostgresPlaceRepository.modernSql(sql"p")
     val shownModern = to.forall(y => !modernFrom.follows(y))
     val byFindings =
       sql"EXISTS (SELECT 1 FROM finding_places fp JOIN findings f ON f.id = fp.finding_id WHERE fp.place_id = p.id AND f.period && $window AND NOT (lower_inf(f.period) AND upper_inf(f.period)))"

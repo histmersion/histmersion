@@ -201,6 +201,42 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
       assertEquals(answer(f, world(MapTileService.Layer.Events)).etag, after.etag)
     }
 
+  test("changing event evidence refreshes an undated site's selection across time windows"):
+    withFixture { f =>
+      seed(f)
+      val query = world()
+      val before = answer(f, query)
+      assert(!ids(before).contains("tile_unknown"))
+      val id = Event.Id("tile_evidence")
+      val request = Event.Put(
+        label = Event.Label("Evidence for the undated site"),
+        kind = Event.Kind("battle"),
+        timeSpan = Event.TimeSpan(notBefore = Some(Year(-1310L)), notAfter = Some(Year(-1290L))),
+        historicity = Event.Historicity.Attested,
+        geometry = None,
+        placeId = Some(Place.Id("tile_unknown")),
+        parentId = None,
+        description = None,
+        citekey = None,
+        scale = None,
+        datings = Vector.empty,
+        edges = Vector.empty,
+        participants = Vector.empty
+      )
+      val _ = f.events.put(id, request).fold(p => fail(p.toString), identity)
+      val after = answer(f, query)
+      assertNotEquals(before.etag, after.etag)
+      assert(ids(after).contains("tile_unknown"))
+      val later = query.modify(_.events.filter.from).setTo(Some(Year(1L)))
+      assert(!ids(answer(f, later)).contains("tile_unknown"))
+      val moved =
+        request.modify(_.timeSpan).setTo(Event.TimeSpan(notBefore = Some(Year(10L)), notAfter = Some(Year(20L))))
+      val _ = f.events.put(id, moved).fold(p => fail(p.toString), identity)
+      assert(ids(answer(f, later)).contains("tile_unknown"))
+      val _ = f.events.delete(id).fold(p => fail(p.toString), identity)
+      assertEquals(answer(f, query).bytes, before.bytes)
+    }
+
   test("crowded cells conserve counts, deepest zoom returns every item, rebuild preserves content and generations"):
     withFixture { f =>
       seed(f)

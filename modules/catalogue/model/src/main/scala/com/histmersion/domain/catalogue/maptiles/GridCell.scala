@@ -29,10 +29,12 @@ final case class GridCell(
 object GridCell:
   type Index = Index.T
   object Index extends Newtype[Long, Pure]:
+    private[catalogue] def lifted(raw: Long): Index = carry(raw)
     private[catalogue] def rawOf(value: Index): Long = unwrap(value)
 
   type Sum = Sum.T
   object Sum extends Newtype[Double, Pure]:
+    private[catalogue] def lifted(raw: Double): Sum = carry(raw)
     private[catalogue] def rawOf(value: Sum): Double = unwrap(value)
 
   private[catalogue] def total(dated: Vector[GridCell], undated: Vector[GridCell]): Long =

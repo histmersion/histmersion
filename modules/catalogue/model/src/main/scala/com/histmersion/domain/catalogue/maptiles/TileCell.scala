@@ -83,8 +83,11 @@ object TileCell:
       lon: Place.Lon,
       middle: Option[TileFeatures.Real],
       undated: MapTileService.Undated,
-      properties: Vector[(TileFeatures.Key, TileFeatures.Value)]
+      properties: Vector[(TileFeatures.Key, TileFeatures.Value)],
+      projection: Option[Projection] = None
   )
+
+  final case class Projection(x: TileFeatures.Real, y: TileFeatures.Real)
 
   private[catalogue] def site(
       p: Place,
@@ -161,16 +164,54 @@ object TileCell:
       candidates: Vector[Candidate]
   ): Vector[(Candidate, Double, Double)] =
     candidates.sortWith((a, b) => Key.before(left = a.key, right = b.key)).flatMap { item =>
-      val (x, y) = c.units(item.lat, item.lon, grid.extent)
+      val (x, y) = item.projection.fold(c.units(item.lat, item.lon, grid.extent))(c.units(_, grid.extent))
       Option.when(x >= 0 && y >= 0 && x < TileGrid.Extent.rawOf(grid.extent) && y < TileGrid.Extent.rawOf(grid.extent))(
         (item, x, y)
       )
     }
 
+  private[catalogue] def counted(c: TileCoord, grid: TileGrid, candidates: Vector[Candidate]): Vector[GridCell] =
+    val originX = TileCoord.Column.rawOf(c.x) * grid.perSide
+    val originY = TileCoord.Row.rawOf(c.y) * grid.perSide
+    placed(c, grid, candidates)
+      .groupBy((_, x, y) => (floor(x / grid.units).toLong, floor(y / grid.units).toLong))
+      .toVector
+      .sortBy(_._1)
+      .collect { case ((gx, gy), first +: rest) =>
+        val found = first +: rest
+        val duplicates = found.filter(_._1.undated == MapTileService.Undated.Include)
+        val mids = found.flatMap(_._1.middle)
+        GridCell(
+          column = GridCell.Index.lifted(originX + gx),
+          row = GridCell.Index.lifted(originY + gy),
+          count = Count.lifted(found.size),
+          duplicates = Count.lifted(duplicates.size),
+          x = GridCell.Sum.lifted(found.map(_._2).sum),
+          y = GridCell.Sum.lifted(found.map(_._3).sum),
+          duplicateX = GridCell.Sum.lifted(duplicates.map(_._2).sum),
+          duplicateY = GridCell.Sum.lifted(duplicates.map(_._3).sum),
+          low = mids.minOption,
+          high = mids.maxOption,
+          west = found.map(_._1.lon).min,
+          south = found.map(_._1.lat).min,
+          east = found.map(_._1.lon).max,
+          north = found.map(_._1.lat).max,
+          one = first._1.key
+        )
+      }
+
   def cells(c: TileCoord, grid: TileGrid, candidates: Vector[Candidate]): TileFeatures =
+    TileFeatures(selected(c, grid, candidates).map(entry => entry._1.feature(c.z, entry._2)))
+
+  private[catalogue] def selected(
+      c: TileCoord,
+      grid: TileGrid,
+      candidates: Vector[Candidate],
+      cap: Option[Int] = None
+  ): Vector[(TileCell, Vector[(TileFeatures.Key, TileFeatures.Value)])] =
     val items = placed(c, grid, candidates)
     val cells =
-      if items.size <= grid.pointsAt(c) then
+      if items.size <= cap.getOrElse(grid.pointsAt(c)) then
         items.map { (item, x, y) =>
           val cell = TileCell(
             item.key,
@@ -185,7 +226,7 @@ object TileCell:
             north = item.lat,
             undated = Count.lifted(if item.undated == MapTileService.Undated.Include then 1 else 0)
           )
-          cell.feature(c.z, item.properties)
+          cell -> item.properties
         }
       else
         val grouped: Vector[((Long, Long), Vector[(Candidate, Double, Double)])] = items
@@ -214,6 +255,6 @@ object TileCell:
             north = found.map(_._1.lat).max,
             undated = Count.lifted(found.count(_._1.undated == MapTileService.Undated.Include))
           )
-          cell.feature(c.z, if n == 1 then first._1.properties else Vector.empty)
+          cell -> (if n == 1 then first._1.properties else Vector.empty)
         }
-    TileFeatures(cells)
+    cells

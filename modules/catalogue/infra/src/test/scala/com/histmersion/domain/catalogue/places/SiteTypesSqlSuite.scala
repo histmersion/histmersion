@@ -18,8 +18,10 @@ final class SiteTypesSqlSuite extends FunSuite:
       """{"p31":"Q515"}""",
       """{"p31":[]}""",
       """{"p31":["Q515"]}""",
+      """{"p31":["Q515","Q16560","Q44539"]}""",
       """{"class":"Q515"}""",
       """{"feature_types":"settlement"}""",
+      """{"feature_types":"settlement,temple,palace"}""",
       """{"fcode":"P.PPL"}""",
       """{"fcode":"P.PPL","p31":["Q515"]}"""
     )

@@ -13,11 +13,17 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 
-import java.util.Locale
-
 final class TileRepo(events: PostgresEventRepository, sources: Event.Query.SourceFilter, media: Option[MapLayer])
     extends MapTileService.Repository:
   import TileRepo.*
+
+  private val keptTiles = TileCache()
+  private val siteTiles = SiteTileRepo(keptTiles)
+
+  def cache: TileCache = keptTiles
+
+  private def prepare(settings: MapTileService.Settings)(using ReadTx): Either[Problems, Unit] =
+    versions.flatMap(current => siteTiles.current(current, settings)).map(_ => ())
 
   def availability(layer: MapTileService.Layer): MapTileService.Availability =
     if layer != MapTileService.Layer.Media || media.isDefined then MapTileService.Availability.Present
@@ -49,11 +55,13 @@ final class TileRepo(events: PostgresEventRepository, sources: Event.Query.Sourc
           .toRight(NonEmptyVector.one(MapTileService.Problem.LayerUnavailable(query.layer)))
           .flatMap(_.cut(query, coordinate, settings.grid))
       case MapTileService.Layer.Sites =>
-        val candidates = sites(query, coordinate, settings)
         for
+          current <- versions
+          snapshot <- siteTiles.current(current, settings)
+          candidates <- siteTiles.candidates(snapshot, query, coordinate, settings, current)
           cells <-
             if query.undated == MapTileService.Undated.Include then withUndated(query, coordinate, settings, candidates)
-            else selected(candidates, coordinate, settings.grid)
+            else Right(TileCell.selected(coordinate, settings.grid, candidates).map(_._1))
           properties <- siteProperties(cells.filter(_.isItem).map(_.key))
         yield TileFeatures(
           cells.flatMap(cell =>
@@ -75,17 +83,21 @@ final class TileRepo(events: PostgresEventRepository, sources: Event.Query.Sourc
             )
           )
 
-  private def withUndated(query: MapTileService.Query, c: TileCoord, settings: MapTileService.Settings, dated: Frag)(
-      using ReadTx
+  private def withUndated(
+      query: MapTileService.Query,
+      c: TileCoord,
+      settings: MapTileService.Settings,
+      dated: Vector[TileCell.Candidate]
+  )(using
+      ReadTx
   ): Either[Problems, Vector[TileCell]] =
+    val ds = TileCell.counted(c, settings.grid, dated)
     for
-      ds <- counted(dated, c, settings.grid)
       us <- UndatedSiteRepo.counted(query.siteType, c, settings)
       cells <-
         if GridCell.total(dated = ds, undated = us) <= settings.grid.pointsAt(c) then
-          for
-            items <- selected(dated, c, settings.grid, Some(Int.MaxValue))
-            extras <- selected(
+          val items = TileCell.selected(c, settings.grid, dated, Some(Int.MaxValue)).map(_._1)
+          for extras <- selected(
               UndatedSiteRepo.candidates(query.siteType, envelope(c), items.map(_.key)),
               c,
               settings.grid,
@@ -99,6 +111,7 @@ final class TileRepo(events: PostgresEventRepository, sources: Event.Query.Sourc
   def rebuild(settings: MapTileService.Settings)(using WriteTx): Either[Problems, Unit] =
     for
       _ <- UndatedSiteRepo.rebuild(settings)
+      _ <- prepare(settings)
       groups <- sql"SELECT grp FROM map_changes GROUP BY grp HAVING count(*) > 256 ORDER BY grp COLLATE \"C\""
         .query[String]
         .rows
@@ -172,26 +185,6 @@ object TileRepo:
       .query[GridCellRow.Tuple]
       .rows
       .map(_.map(t => GridCellRow.fromTuple(t).cell))
-
-  private def sites(query: MapTileService.Query, c: TileCoord, settings: MapTileService.Settings): Frag =
-    val marked = if query.undated == MapTileService.Undated.Include then
-      sql"(lower_inf(p.period) AND upper_inf(p.period))"
-    else sql"false"
-    val typeClause = query.siteType
-      .map(t => TileFeatures.Text.rawOf(t).trim.toLowerCase(Locale.ROOT))
-      .filter(_.nonEmpty)
-      .fold(sql"")(t => sql" AND ${SiteTypesSql.expr(sql"p")} = $t")
-    sql"""SELECT p.id AS key, ST_X(a.pt) AS lon, ST_Y(a.pt) AS lat, lower(p.period) AS ps, upper(p.period) - 1 AS pe,
-      $marked AS ub FROM places p
-      CROSS JOIN LATERAL (SELECT CASE WHEN GeometryType(p.geom) = 'POINT' THEN p.geom ELSE ST_PointOnSurface(p.geom) END AS pt) a
-      WHERE ${PlaceSql.site} AND p.geom IS NOT NULL AND ${PlaceSql.dated} AND p.geom && ${envelope(
-        c
-      )} AND ${PlaceSql.informative}
-      AND ${PlaceSql.inWindow(
-        from = query.events.filter.from,
-        to = query.events.filter.to,
-        modernFrom = settings.modernFrom
-      )}$typeClause"""
 
   private def siteProperties(
       ids: Vector[TileCell.Key]

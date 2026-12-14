@@ -161,6 +161,7 @@ object MapTileService:
       }
 
   trait Repository:
+    def cache: TileCache
     def availability(layer: Layer): Availability
     def versions(using ReadTx): Either[Problems, Map[Group, Version]]
     def cut(query: Query, coordinate: TileCoord, settings: Settings)(using ReadTx): Either[Problems, TileFeatures]
@@ -172,7 +173,7 @@ object MapTileService:
       writer: VectorTileWriter,
       settings: Live[Settings]
   ): MapTileService =
-    Implementation(transactor, repository, writer, settings, TileCache())
+    Implementation(transactor, repository, writer, settings, repository.cache)
 
   private def answer(
       query: Query,

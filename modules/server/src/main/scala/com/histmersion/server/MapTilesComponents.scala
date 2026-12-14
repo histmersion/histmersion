@@ -64,9 +64,11 @@ object MapTilesComponents:
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.events"))))
           limits <- settings(conf, places)
+          repository = TileRepo(EventComponents.repository(events), PostgresEventSourceFilter(), None)
+          _ <- transactor.write(repository.rebuild(limits))
         yield MapTileService(
           transactor,
-          TileRepo(EventComponents.repository(events), PostgresEventSourceFilter(), None),
+          repository,
           MvtWriter(),
           Live.fixed(limits)
         )

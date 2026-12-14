@@ -24,8 +24,22 @@ final case class TileCoord private (z: TileCoord.Zoom, x: TileCoord.Column, y: T
 
   private[catalogue] def units(lat: Place.Lat, lon: Place.Lon, extent: TileGrid.Extent): (Double, Double) =
     val (mx, my) = TileCoord.mercator(lat, lon)
+    units(TileCell.Projection(x = TileFeatures.Real.lifted(mx), y = TileFeatures.Real.lifted(my)), extent)
+
+  private[catalogue] def units(point: TileCell.Projection, extent: TileGrid.Extent): (Double, Double) =
     val size = TileGrid.Extent.rawOf(extent)
-    ((mx * side - TileCoord.Column.rawOf(x)) * size, (my * side - TileCoord.Row.rawOf(y)) * size)
+    (
+      (TileFeatures.Real.rawOf(point.x) * side - TileCoord.Column.rawOf(x)) * size,
+      (TileFeatures.Real.rawOf(point.y) * side - TileCoord.Row.rawOf(y)) * size
+    )
+
+  private[catalogue] def contains(point: TileCell.Projection): Boolean =
+    contains(horizontal = point.x, vertical = point.y)
+
+  private[catalogue] def contains(horizontal: TileFeatures.Real, vertical: TileFeatures.Real): Boolean =
+    val px = TileFeatures.Real.rawOf(horizontal) * side - TileCoord.Column.rawOf(x)
+    val py = TileFeatures.Real.rawOf(vertical) * side - TileCoord.Row.rawOf(y)
+    px >= 0 && px < 1 && py >= 0 && py < 1
 
 object TileCoord:
   type Zoom = Zoom.T

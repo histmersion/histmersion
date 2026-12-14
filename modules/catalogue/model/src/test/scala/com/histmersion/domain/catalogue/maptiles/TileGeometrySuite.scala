@@ -16,6 +16,45 @@ final class TileGeometrySuite extends FunSuite:
     .toOption
     .get
 
+  test("counted projected cells subtract dated evidence duplicates with the same geometry as the twin"):
+    val cells = TileGrid(TileCoord.Zoom(6), TileGrid.MaxPoints(1), TileGrid.CellPixels(32), TileGrid.Extent(4096))
+    val c = TileCoord
+      .of(z = TileCoord.Zoom(0), x = TileCoord.Column(0L), y = TileCoord.Row(0L), maximum = cells.maximum)
+      .toOption
+      .get
+    val first = TileCell.Candidate(
+      TileCell.Key("first"),
+      Place.Lat(0.0),
+      Place.Lon(0.0),
+      None,
+      MapTileService.Undated.Exclude,
+      Vector.empty,
+      Some(TileCell.Projection(x = TileFeatures.Real(0.5), y = TileFeatures.Real(0.5)))
+    )
+    val second = TileCell.Candidate(
+      TileCell.Key("second"),
+      Place.Lat(0.0),
+      Place.Lon(0.0),
+      None,
+      MapTileService.Undated.Include,
+      Vector.empty,
+      Some(TileCell.Projection(x = TileFeatures.Real(0.5), y = TileFeatures.Real(0.5)))
+    )
+    val dated = TileCell.counted(c, cells, Vector(first, second))
+    val undated = TileCell.counted(c, cells, Vector(second))
+    assertEquals(GridCell.total(dated = dated, undated = undated), 2L)
+    val merged = GridCell.merge(c.z, dated = dated, undated = undated)
+    val plain = TileCell.Candidate(
+      second.key,
+      second.lat,
+      second.lon,
+      None,
+      MapTileService.Undated.Exclude,
+      Vector.empty,
+      second.projection
+    )
+    assertEquals(TileFeatures(merged.map(_.feature(c.z, Vector.empty))), TileCell.cells(c, cells, Vector(first, plain)))
+
   private def item(key: String, lat: Double, lon: Double): TileCell.Candidate =
     TileCell.Candidate(
       TileCell.Key.lifted(key),

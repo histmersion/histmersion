@@ -90,3 +90,4 @@ audited and moved here.
 | [0070](0070-operation-caller-surfaces-and-tool-arguments.md) | Carry operation caller surfaces and declared tool argument names |
 | [0071](0071-semantic-link-storage-and-picture-identities.md) | Store semantic links and contribute picture identities |
 | [0072](0072-resolve-created-bookmark-views-before-writing.md) | Resolve created bookmark views before writing |
+| [0068](0068-share-site-tile-projections-and-period-selection.md) | Share site tile projections and period selection |

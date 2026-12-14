@@ -14,10 +14,10 @@ private[catalogue] object SiteTypesSql:
       .map { kind =>
         val tokens = vocabulary(kind).map(SiteType.Token.lifted)
         val wire = SiteType.Token.lift.carried(kind.wire)
-        sql"WHEN $input && $tokens::text[] THEN $wire"
+        sql"WHEN parsed.tokens && $tokens::text[] THEN $wire"
       }
       .foldLeft(sql"")((all, next) => sql"$all $next")
-    sql"CASE $clauses END"
+    sql"(SELECT CASE $clauses END FROM (SELECT $input AS tokens OFFSET 0) parsed)"
 
   def expr(p: Frag): Frag =
     val known = SiteType.Kind.classifications.toVector.map(t => SiteType.Token.lift.carried(t.wire))
