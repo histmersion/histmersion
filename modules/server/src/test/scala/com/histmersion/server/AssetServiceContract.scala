@@ -31,8 +31,9 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
-import domain.media.covers.{CoverFiles, CoverService}
+import domain.media.covers.{CoverChoice, CoverFiles, CoverService, OpenLibrary, OpenLibraryService}
 import domain.media.figures.{FigurePick, FigureService, IllustrationService}
+import domain.media.imports.{ImportCheck, ImportService}
 import kernel.Like
 import kernel.boundary.text.Show.shown
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
@@ -69,6 +70,190 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  private def acquired(
+      world: World,
+      fetch: OpenLibrary.Fetch^,
+      mode: OpenLibraryService.Mode = OpenLibraryService.Mode.Apply
+  )(using Granted.MediaWrite): OpenLibraryService.Result =
+    loaded(world.openLibrary.acquire(source, Vector(CoverChoice.Isbn("978-1-234567-89-0")), None, mode, creator, fetch))
+
+  test("Open Library preview and unusable identifiers perform no acquisition or checkpoint writes"):
+    admitted() { world =>
+      val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      acquired(world, fetch, OpenLibraryService.Mode.Preview) match
+        case OpenLibraryService.Result.Preview(key) => assertEquals(key, remoteKey)
+        case OpenLibraryService.Result.Stored(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected a preview")
+      val missing = loaded(
+        world.openLibrary
+          .acquire(source, Vector(CoverChoice.Isbn("bad")), None, OpenLibraryService.Mode.Apply, creator, fetch)
+      )
+      missing match
+        case OpenLibraryService.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.NoKey)
+        case OpenLibraryService.Result.Stored(_) | OpenLibraryService.Result.Preview(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected unusable identifiers to be skipped")
+      assertEquals(fetch.keys, Vector.empty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+    }
+
+  test("Open Library publishes the local cover, property and checkpoint atomically and refreshes its identity"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("illustration.png"), 1)), creator))
+      val original = figures(world).head
+      val _ = loaded(world.displays.setSourcePicture(source, original.uid, MediaRole.Illustration, None, creator))
+      val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      val stored = acquired(world, fetch) match
+        case OpenLibraryService.Result.Stored(asset) => asset
+        case OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected a stored cover")
+      assertEquals(stored.figure, remotePicture.figure)
+      assertEquals(stored.thumbnail, remotePicture.thumbnail)
+      assertEquals(stored.geometry, None)
+      assertEquals(stored.period, Asset.Period.open)
+      assertEquals(stored.rights.statement, None)
+      assertEquals(stored.rights.credit, Some(Attribution.Credit("Cover: Open Library")))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), Some(original))
+      val links = loaded(world.displays.links(stored.uid))
+      assert(
+        links.exists(link => link.asset == stored.uid && link.property.contains(DisplayedPicture.Property("isbn")))
+      )
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(1))
+      )
+      acquired(world, fetch) match
+        case OpenLibraryService.Result.Stored(again) => assertEquals(again.uid, stored.uid)
+        case OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected a refreshed cover")
+      assertEquals(fetch.keys, Vector(remoteKey, remoteKey))
+    }
+
+  test("missing and failed Open Library covers retain existing selections and record zero-result checkpoints"):
+    admitted() { world =>
+      val prior = acquired(world, RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))) match
+        case OpenLibraryService.Result.Stored(asset) => asset
+        case OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected the initial cover")
+      acquired(world, RemoteCover(Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Missing)))) match
+        case OpenLibraryService.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.Missing)
+        case OpenLibraryService.Result.Stored(_) | OpenLibraryService.Result.Preview(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected a missing cover")
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(0))
+      )
+      val problems = NonEmptyVector.one(CoverService.Problem.NotImage)
+      acquired(world, RemoteCover(Left(problems))) match
+        case OpenLibraryService.Result.Failed(found) => assertEquals(found, problems)
+        case OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Stored(_) =>
+          fail("expected a failed acquisition")
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(prior))
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(0))
+      )
+    }
+
+  test("an enclosing shared transaction rolls back Open Library bytes, selection and checkpoint"):
+    admitted() { world =>
+      val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      val result = world.transactions.atomically {
+        val _ = acquired(world, fetch)
+        Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+      }
+      assert(result.isLeft)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.pictures.known(remotePicture.provider, Vector(remotePicture.key))), Map.empty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("a concurrent Open Library refresh refuses stale downloaded bytes without publishing a checkpoint"):
+    admitted() { world =>
+      val race = Race(world.pictures, Granted.MediaWrite(Principal.Local))
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          val _ = race.pictures.save(remotePicture, PictureTarget.Source(source), None, creator)(using race.authority)
+          Right(OpenLibrary.Download.Picture(remotePicture))
+      assert(
+        world.openLibrary
+          .acquire(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            fetch
+          )
+          .isLeft
+      )
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+      assertEquals(loaded(world.pictures.known(remotePicture.provider, Vector(remotePicture.key))).size, 1)
+    }
+
+  test("Open Library uses a normalized OCLC only after every ISBN is unusable"):
+    admitted() { world =>
+      val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      val result = loaded(
+        world.openLibrary.acquire(
+          source,
+          Vector(CoverChoice.Isbn("not an ISBN")),
+          Some(CoverChoice.Oclc("(OCoLC)00042")),
+          OpenLibraryService.Mode.Preview,
+          creator,
+          fetch
+        )
+      )
+      result match
+        case OpenLibraryService.Result.Preview(key) => assertEquals(key, CoverChoice.Key.Oclc(CoverChoice.Oclc("42")))
+        case OpenLibraryService.Result.Stored(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_) =>
+          fail("expected an OCLC preview")
+      assertEquals(fetch.keys, Vector.empty)
+    }
+
+  test("a refused checkpoint rolls back the acquired Open Library picture and cover selection"):
+    admitted() { world =>
+      val fetch = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      val checkpoint = new ImportService:
+        def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]] = world.imports.checks(provider)
+        def checked(
+            provider: Asset.Provider,
+            target: PictureTarget,
+            found: ImportCheck.Count,
+            qid: Option[ImportCheck.Qid],
+            creator: Creator
+        )(using Granted.MediaWrite): Either[Problems, Unit] =
+          world.imports
+            .checked(provider, target, found, qid, creator)
+            .flatMap(_ => Left(NonEmptyVector.one(CoverService.Problem.NotImage)))
+      val service = OpenLibraryService(world.transactions, world.assets, world.pictures, world.displays, checkpoint)
+      assert(
+        service
+          .acquire(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            fetch
+          )
+          .isLeft
+      )
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.pictures.known(remotePicture.provider, Vector(remotePicture.key))), Map.empty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
 
   private def calibre(world: World, feed: LocalCollection): CalibreCover^ =
     val plugin = Plugin.Info(Plugin.Info.Id("calibre"), Plugin.Info.Version("fixture"), Plugin.Spi.current)
@@ -1238,6 +1423,24 @@ abstract class AssetServiceContract extends FunSuite:
     }
 
 object AssetServiceContract:
+  final class RemoteCover(result: Either[Problems, OpenLibrary.Download]) extends OpenLibrary.Fetch:
+    private val requested = AtomicReference(Vector.empty[CoverChoice.Key])
+    def keys: Vector[CoverChoice.Key] = requested.get()
+    def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+      val _ = requested.updateAndGet(_ :+ key)
+      result
+
+  def remoteKey: CoverChoice.Key = CoverChoice.Key.Isbn(CoverChoice.Isbn("9781234567890"))
+  def remotePicture: ProviderAsset = ProviderAsset(
+    Asset.Provider("open-library"),
+    OpenLibrary.Key.stored(remoteKey),
+    figure(OpenLibrary.Key.name(remoteKey), 1),
+    Some(figure(OpenLibrary.Key.name(remoteKey), 2)),
+    Rights(None, None, None, Some(Attribution.Credit("Cover: Open Library"))),
+    Asset.Url("https://openlibrary.example.test/isbn/9781234567890"),
+    Some(Asset.Url("https://covers.example.test/b/isbn/9781234567890-L.jpg")),
+    Some(Asset.Kind.Photo)
+  )
   final class LocalCollection(result: Either[Plugin.Failure, Option[SourceFetcher.File]]) extends SourceCollection:
     private val requested = AtomicReference(Vector.empty[SourceCollection.Id])
     def ids: Vector[SourceCollection.Id] = requested.get()
@@ -1287,6 +1490,8 @@ object AssetServiceContract:
       figures: FigureService,
       illustrations: IllustrationService,
       transactions: SharedTransactor,
+      imports: ImportService,
+      openLibrary: OpenLibraryService,
       cover: CoverService
   ):
     def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using

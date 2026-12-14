@@ -6,8 +6,9 @@ import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
-import domain.media.covers.CoverService
+import domain.media.covers.{CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
+import domain.media.imports.ImportService
 import kernel.Like
 import util.database.SharedMemory
 import util.identity.Ids
@@ -55,6 +56,7 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
       PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site)
     val displays =
       DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations))
+    val imports = ImportService.InMemory(state, memory, site.clock)
     use(
       AssetServiceContract.World(
         sources = sources,
@@ -66,6 +68,8 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
         illustrations =
           IllustrationService.InMemory(transactions, assets, pictures, displays, SourceIllustrations(sources)),
         transactions = transactions,
+        imports = imports,
+        openLibrary = OpenLibraryService.InMemory(transactions, assets, pictures, displays, imports),
         cover = CoverService.InMemory(
           transactions,
           AssetService.InMemory(state, memory, site),
