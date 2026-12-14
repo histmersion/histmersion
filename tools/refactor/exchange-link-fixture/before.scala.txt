@@ -1,0 +1,9 @@
+package example
+
+import another.Links
+
+object Links:
+  final case class Resolved()
+  val literal = "Links"
+
+val item: Links.Resolved = Links.Resolved()
