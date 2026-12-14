@@ -59,10 +59,24 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("gazetteer-cliopatria"),
         Plugin.Info.Id("events-gvp"),
         Plugin.Info.Id("events-noaa"),
-        Plugin.Info.Id("events-wikidata")
+        Plugin.Info.Id("events-wikidata"),
+        Plugin.Info.Id("media-wikidata"),
+        Plugin.Info.Id("media-depicts"),
+        Plugin.Info.Id("media-met"),
+        Plugin.Info.Id("media-cleveland"),
+        Plugin.Info.Id("media-aic"),
+        Plugin.Info.Id("media-loc"),
+        Plugin.Info.Id("media-pleiades"),
+        Plugin.Info.Id("media-opencontext")
       )
     )
-    assertEquals(set.plugins.size, 14)
+    assertEquals(set.plugins.size, 24)
+    assertEquals(
+      set.media.map(_.id).toSet,
+      Set("wikidata", "depicts", "met", "cleveland", "aic", "loc", "pleiades", "opencontext").map(Registry.Id.of)
+    )
+    assertEquals(set.status(Plugin.Info.Id("media-smithsonian")), Some(PluginSet.Status.Disabled))
+    assertEquals(set.status(Plugin.Info.Id("media-europeana")), Some(PluginSet.Status.Disabled))
     assertEquals(
       set.gazetteers.map(_.id).toSet,
       Set(Registry.Id("awmc"), Registry.Id("chronontology"), Registry.Id("cliopatria"))
@@ -150,3 +164,34 @@ final class FirstPartyPluginsSuite extends FunSuite:
     before.refiners.foreach(earlier => assert(after.refiners.find(_.id == earlier.id).get.eq(earlier)))
     assertEquals(before.catalogues.size, 3)
     assertEquals(after.catalogues.size, 3)
+
+  test("media settings rebuild all collections and retain earlier metadata and optional keys"):
+    given Http = TestComposition.offline
+    val initial = layers
+      .withUserText("""histmersion.plugins.media-smithsonian { enabled = true, api-key = "value:fixture-si-key" }
+      histmersion.plugins.media-europeana { enabled = true, api-key = "value:fixture-eu-key" }""")
+      .fold(problem => fail(problem.toString), identity)
+    val (graph, live) = plugins(initial)
+    val before = live.current
+    assertEquals(before.media.size, 10)
+    val revised = initial
+      .withUserText("""histmersion.plugins.media-smithsonian { enabled = true, api-key = "value:fixture-si-key" }
+      histmersion.plugins.media-europeana { enabled = true, api-key = "value:fixture-eu-key" }
+      histmersion.media.met.request-interval-ms = 90""")
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(
+      graph.reload(revised, Set(Plan.Key("histmersion.media.met.request-interval-ms")), Duration.ZERO).map(_.rebuilt),
+      Right(Vector(PluginBoot.name))
+    )
+    val after = live.current
+    assertEquals(after.media.size, 10)
+    before.media.foreach(earlier => assert(!after.media.find(_.id == earlier.id).get.eq(earlier)))
+    before.fetchers.foreach(earlier => assert(after.fetchers.find(_.id == earlier.id).get.eq(earlier)))
+    val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+    def interval(set: PluginSet) =
+      guarded.media(set.media.find(_.id == Registry.Id("met")).get).describe.map(_.requestIntervalMs.plain)
+    assertEquals(interval(before), Right(250))
+    assertEquals(interval(after), Right(90))
+    Vector("smithsonian", "europeana").foreach(id =>
+      assert(guarded.media(after.media.find(_.id == Registry.Id.of(id)).get).check.isRight)
+    )

@@ -1,0 +1,18 @@
+{
+  "reflection": [
+    { "type": "com.histmersion.plugins.media.AicPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.ClevelandPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.DepictsPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.EuropeanaPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.LocPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.MetPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.OpenContextPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.PleiadesPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.SmithsonianPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] },
+    { "type": "com.histmersion.plugins.media.WikidataMediaPlugin", "methods": [{ "name": "<init>", "parameterTypes": [] }] }
+  ],
+  "resources": [
+    { "glob": "META-INF/histmersion/**" },
+    { "glob": "META-INF/services/com.histmersion.plugin.api.Plugin" }
+  ]
+}

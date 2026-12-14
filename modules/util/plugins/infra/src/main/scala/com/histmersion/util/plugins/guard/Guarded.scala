@@ -158,7 +158,17 @@ object Guarded:
       Plugin.Info.Id("gazetteer-cliopatria") -> "com.histmersion.plugins.gazetteers.PolityPolygons",
       Plugin.Info.Id("events-gvp") -> "com.histmersion.plugins.events.GvpPlugin",
       Plugin.Info.Id("events-noaa") -> "com.histmersion.plugins.events.NoaaPlugin",
-      Plugin.Info.Id("events-wikidata") -> "com.histmersion.plugins.events.WikidataPlugin"
+      Plugin.Info.Id("events-wikidata") -> "com.histmersion.plugins.events.WikidataPlugin",
+      Plugin.Info.Id("media-wikidata") -> "com.histmersion.plugins.media.WikidataMediaPlugin",
+      Plugin.Info.Id("media-depicts") -> "com.histmersion.plugins.media.DepictsPlugin",
+      Plugin.Info.Id("media-met") -> "com.histmersion.plugins.media.MetPlugin",
+      Plugin.Info.Id("media-cleveland") -> "com.histmersion.plugins.media.ClevelandPlugin",
+      Plugin.Info.Id("media-aic") -> "com.histmersion.plugins.media.AicPlugin",
+      Plugin.Info.Id("media-loc") -> "com.histmersion.plugins.media.LocPlugin",
+      Plugin.Info.Id("media-pleiades") -> "com.histmersion.plugins.media.PleiadesPlugin",
+      Plugin.Info.Id("media-opencontext") -> "com.histmersion.plugins.media.OpenContextPlugin",
+      Plugin.Info.Id("media-smithsonian") -> "com.histmersion.plugins.media.SmithsonianPlugin",
+      Plugin.Info.Id("media-europeana") -> "com.histmersion.plugins.media.EuropeanaPlugin"
     ).exists((id, name) => id == info.id && provider.getName == name)
     if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
     else Staged.Ownership.External
