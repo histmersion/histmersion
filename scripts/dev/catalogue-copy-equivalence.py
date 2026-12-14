@@ -146,7 +146,15 @@ class Copies(tiles.Tiles):
         for provider, window in (('gvp', (-2000, -1000)), ('wikidata', (-100, -1))):
             request = {'provider': provider, 'from': window[0], 'to': window[1], 'limit': 2, 'refresh': True, 'dryRun': False}
             compared(provider + '-import', {side: self.import_report(side, request) for side in ('master', 'next')})
-        compared('patch-imported', {side: self.request(side, '/api/events/gvp_13879',
+        targets = {}
+        for side in ('master', 'next'):
+            self.database = self.names[side]
+            stored = self.rows("SELECT event_id FROM event_catalogue WHERE provider='gvp' AND provider_id='13879' ORDER BY event_id COLLATE \"C\"")
+            if len(stored) != 1:
+                raise RuntimeError(side + ' lacks a unique imported GVP record')
+            targets[side] = stored[0]['event_id']
+        compared('imported-event-id', targets)
+        compared('patch-imported', {side: self.request(side, '/api/events/' + urllib.parse.quote(targets[side], safe=''),
                  {'label': 'M6 copy proof eruption', 'description': 'M6 copy proof edit'}, 'PATCH')
                  for side in ('master', 'next')})
         for side in ('master', 'next'):
