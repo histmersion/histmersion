@@ -21,7 +21,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
-| **S6** ten first-party plugins | all ten implementations and offline proofs written (§53); free-text dating waits for Kindlings; architecture rejects the two approved `WikidataPlugin` names | resolve the exact entrypoint naming conflict without bypassing E-CONCEPT/E-PLUGINSCAN; grammar-dependent oracle lines remain open |
+| **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
@@ -2063,3 +2063,43 @@ re-recorded or claimed as accepted. Final whitespace and enforcement-path diff c
 All four completed commits are local and signed. There was no WIP reset, stash, push, merge, other-branch change
 or remote publication. The provider implementation remains reviewable in the working tree while the naming
 decision is pending; S6 is not represented as fully accepted.
+
+## 54. S6 entrypoint rename and final regression (2026-12-14)
+
+The coordinator resolved §53's naming conflict with `WikidataMediaPlugin`, replacing the earlier proposed
+`PicturesPlugin` name. The media class file, ServiceLoader entry, native constructor metadata and host ownership
+mapping use that name. The plugin id remains master's `media-wikidata`, and the collection id remains `wikidata`.
+Only the exact approved media entry in `project/enforcement/PluginScan.scala` changed; the list still contains
+ten media entrypoints. No other enforcement source, canary or `.github/` path changed in this continuation.
+
+The implementation is committed, and `[E-CONCEPT]` is clear: all five `ConceptSuite` cases pass, alongside all
+14 architecture cases in seven suites. The complete requested regression exits zero with **1,442 cases in
+184 suite executions, zero failures and zero ignores**. Every requested test task uses `testOnly *`.
+
+| check | result / local evidence |
+|---|---|
+| root `Test/compile` | passed; `target/m7-s6-rename-gates.log` |
+| `plugins-media/testOnly *` | 81 cases in nine suites passed; same log |
+| all six generated `media-*` parts, all twelve generated `upstreams-*` parts, `plugin-testkit`, all seven generated `util-plugins-*` parts and architecture | passed; same log |
+| `server/testOnly *` | 934 cases in 101 suites passed, including the enabled real converter and four first-party discovery/reload cases; same log |
+| `enforcement-canaries/testOnly *` | 158 cases in four suites passed; same log |
+| all eight build canaries | passed; `target/m7-s6-rename-build-canaries.log` and `target/build-canaries/` |
+| post-canary root `Test/compile` and architecture `testOnly *` | passed, including the five concept cases again; `target/m7-s6-rename-final-compile.log` |
+| package/import audit | 39 implementation Scala files inspected, none require changes; `target/m7-s6-rename-imports.log` |
+| format gate | negative canary rejected and all tracked sources formatted/parseable; `target/m7-s6-rename-final-format.log` |
+
+The E-PLUGINSCAN build canary still emits its required `plugins-media` diagnostic for forbidden `java/io/File`
+access alongside the three existing part diagnostics. ServiceLoader and native metadata name the same ten
+distinct classes. Validation uses pinned GraalVM 25.0.5.1, headless AWT, the existing isolated converter fixture
+with bytecode writes disabled, and only port-55473 test databases with `_test` names. No fixture, snapshot or
+oracle answer was re-recorded. The grammar-dependent oracle lines in §53 remain open; the rename does not
+claim those upstream-dependent dates or S7's importer/report behavior as accepted.
+
+| signed commit / subject | complete file ownership |
+|---|---|
+| `d5729cc020` — `Rename the approved Wikidata media entrypoint` | `project/enforcement/PluginScan.scala` only |
+| `73c3496417` — `Build the ten first-party media collection plugins` | all 59 implementation/resource/test files under `modules/plugins/media/src/main/` and `src/test/scala/`; `modules/util/plugins/infra/src/main/scala/com/histmersion/util/plugins/guard/Guarded.scala`; server `FirstPartyPluginsSuite.scala` and `mediaNativeSmoke.scala` |
+| `Record the Wikidata media rename validation` | this acceptance record |
+
+No WIP commit was present to replace. All work remains local on `m7-s6`; no push, merge, stash, verification
+bypass or other-branch change was used. The naming blocker requires no further owner decision.
