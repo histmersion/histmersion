@@ -418,6 +418,7 @@ import scala.jdk.CollectionConverters.*
                       )
                     )
                     maintenanceSettings <- MaintenanceWiring.nodes(graph)
+                    bundleSettings <- BundleWiring.nodes(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -437,7 +438,8 @@ import scala.jdk.CollectionConverters.*
                     mapTiles,
                     imageSettings,
                     backupSettings,
-                    maintenanceSettings
+                    maintenanceSettings,
+                    bundleSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -463,7 +465,8 @@ import scala.jdk.CollectionConverters.*
                           mapTiles,
                           imageSettings,
                           backupSettings,
-                          maintenanceSettings
+                          maintenanceSettings,
+                          bundleSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -773,6 +776,14 @@ import scala.jdk.CollectionConverters.*
                               jobs = jobs,
                               credits = Credits(dataConf.credits.map(_.defined)),
                               backups = backups,
+                              bundles = BundleWiring.live(
+                                bundleSettings,
+                                BundleWiring.unbound(Composition.dataRegistry),
+                                OriginService(opened.transactor, PostgresOriginRepository()),
+                                schema,
+                                backups.permit,
+                                clock
+                              ),
                               maintenance = MaintenanceWiring.live(
                                 maintenanceSettings,
                                 backups,

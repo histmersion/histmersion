@@ -19,7 +19,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S1** contribution protocol | implemented for the clarified mandatory-binding/dispatch scope; local checks §10; CI not run | complete ownership/entry/stage/rank/cache/check/task/figure registration, typed owner dispatch, duplicate rejection and architecture checks; registry answers and explicit adapter ownership; concrete owner behaviours remain in S5, S10 and S11 |
 | **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
-| **S4** bundle container/export/verify/upload | not started | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
+| **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
 | **S5a** library contribution | M4 handoff; inspect landed services before use | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
 | **S5b** catalogue contribution | copied data/exchange answers present | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
@@ -1195,3 +1195,106 @@ The seven draft Scala files pass ImportConventions --check after the existing co
 StoredTar.scala and BundleEncodingSuite.scala. The format script, including its negative canary, passes in
 `target/m8-s4-blocker-format.log`; the strict documentation build passes in `target/m8-s4-blocker-docs.log`.
 These checks do not replace the blocked production compile or the outstanding S4 slice gates.
+
+## 20. S4 container, service and transport evidence (2026-12-14)
+
+This section supersedes §19's serialization blocker. The coordinator directed the lane to follow existing
+layering without changing enforcement: stored records and Kindlings codecs live in `util.data.stored` in infra,
+with explicit stored/domain mappings, as in library, catalogue and research. Wire records derive in the wire
+part; `ManifestEncoding` in surface uses Chimney and the wire codec through a model `Manifests` port. That port
+lets the archive adapter use the shared wire JSON policy, including required collection fields, without
+authorising derivation in surface or introducing another JSON configuration. No enforcement file changed.
+
+The container writes deterministic gzip/tar, with manifest first, master's kind/auxiliary order, canonical NDJSON,
+content UUIDv8 and revisions excluding creator/observation fields. Optional reference digests remain optional
+inside the model; the legacy empty JSON token is confined to archive encoding. Format/schema compatibility,
+header checksum/type, path confinement, declared lengths, padding, duplicate entries, file counts/hashes,
+record revisions, duplicate identities, blob hashes/bytes/references and whole-bundle dangling references are
+checked. Record decoding is an owner port; envelope validation alone is never accepted as a full decoder.
+
+The archive service stages detached pages in temporary storage, rechecks the owner snapshot before and after
+streaming, deduplicates immutable blob references and publishes through storage reservations. Configured page,
+chunk, record, manifest and total-byte budgets bound bodies in flight. Failed or disconnected writes clean their
+temporary files; invalid uploads do not mount the configured bundle directory. Uploads are content-addressed
+and idempotent. Only a successful explicit export expires old export caches and leased staging directories;
+kept uploads remain unchanged, and an unrecognised staging directory is retained with an `Orphan` problem.
+Verification retains identity/reference indexes proportional to record count; the heap proof below covers export.
+Download metadata rehashes the compressed file and decodes only its bounded first manifest, so export/download
+does not run record verification or build those indexes. A shared-contract case uses a refusing record decoder
+to establish that separation; the first-entry reader has its own body-budget check.
+
+One descriptor catalogue provides REST/OpenAPI and CLI. Export is `POST /api/bundle?since=…`, followed by the
+read-only `GET /api/bundles/{sha256}` download. Verify and upload use streamed request bodies, loaned through
+`Request`; the CLI opens a bounded local file source instead of encoding a whole binary file as text. A verify
+answer with `ok=false` exits unsuccessfully in both Markdown and JSON modes. Identity reads are separate from
+label writes; both identity twins implement compare-and-set labels without changing id or creation time.
+The descriptor explicitly excludes bundle MCP tools, matching master. The exact method/client changes and
+nullable label request are proposed in `migration.md` §6 and documented in the user guide.
+The streamed reader applies the operation's current compressed and expanded byte budgets; bundle routes do not
+freeze a body limit at composition time. Scanning preserves master's newline counts, ignores blank lines and
+decodes a final nonempty line without requiring a final newline.
+
+Focused local evidence:
+
+- `target/m8-s4-root-focused2.log`: root `Test/compile` passes. `StoredTarSuite` (5), `BundleEncodingSuite` (5),
+  `BundleContractSuite` (10, the same five cases on mounted storage and memory), `BundleScopeSuite` (3),
+  `RequestSuite` (2) and `BundleCommandSuite` (1) pass, with no ignored/cached suites. The correctly checksummed
+  link header now independently proves link refusal. The storage contract covers whole/since manifests,
+  deduplicated bytes, verified/idempotent uploads, corruption/duplicate/unreferenced entries, disconnect cleanup,
+  maintenance exclusion/release and expiry without touching kept files.
+- `target/m8-s4-focused3.log`: `BundleManifestSuite` (1) and `BundleHttpSuite` (2) pass. These exercise the strict
+  wire manifest codec, binary download headers and export/download/verify/upload over a port-zero HTTP server,
+  corrupt upload refusal without publication, absence of mutating GET/MCP tools, read permission, stale label
+  conflict, unknown JSON fields and live settings reload including zero-chunk refusal.
+- `target/m8-s4-volume.log`: `BundleVolumeSuite` passes in a forked JVM with `-Xmx192m`, 25.8 seconds. It generates
+  262,144 records with 2,048-character titles in 4,096 pages of at most 64 rows, plus a 268,435,456-byte generated
+  blob. Both the uncompressed NDJSON and the blob exceed the heap cap; the sink retains only an output count.
+  Command: `sbt --server -batch 'set LocalProject("util-data-infra") / Test / fork := true; set
+  LocalProject("util-data-infra") / Test / javaOptions += "-Xmx192m"; util-data-infra/testOnly *BundleVolumeSuite'`.
+- `target/m8-s4-oracles.log`: `CopyM8Oracles.py --check` confirms all 22 pinned answers, seven existing fixtures
+  and 1,894 ledger sections. No master answer was re-recorded. The import audit reports zero required changes;
+  the format script and its negative canary pass, and the strict documentation build passes.
+
+The earlier compile failures are resolved. Initial integration runs found a missing supervised response
+transport, missing fixture type/import declarations and an incorrect expected HTTP status for a typed archive
+refusal (403); the passing focused checks above include their fixes. None required an enforcement exception.
+
+Final required gates in `target/m8-s4-final-all.log` exit **0**, with **169 suites / 1,120 cases**, zero failed,
+ignored or cached suites. Root `Test/compile` passes, followed by literal `testOnly *` tasks for
+`util-data-{model,config,wire,wire-js,infra,surface,verified}`, `operations`, `cli`, `architecture`, `server`,
+`cli-kernel`, `wire-kernel`, `util-runtime-model` and `util-identity-infra`. The environment supplies only the
+55473 `histmersion_test` administrator database, its test user, PostgreSQL client tools on `PATH`,
+`HISTMERSION_TEST_CONVERTER=true` and the clone-local converter directory. TestDatabase creates scratch
+`*_test` databases. The first broad run left RealConverterDbSuite disabled by its default; this final run
+includes and passes its real converter/database case. No suite is skipped.
+
+The final archive contract has **15 cases**: seven per storage twin plus a live-limit case. StoredTarSuite has
+**six cases**. Follow-ups prove master's blank/final-line handling, live compressed-byte budgets, and download
+metadata without row decoding. The first-entry reader returns a named bounded result instead of a tuple with
+an inferred collection capture; the test source's decoding mode is an explicit enum instead of a captured
+function. These resolve the capture-checking failures in the intervening download checks without suppressions.
+`target/m8-s4-final-format.log` records both format checks passing; `target/m8-s4-final-imports.log` reports
+51 Scala files inspected and zero changes required. `git diff --check` passes. The startup git-describe
+diagnostic about missing names in this clone does not fail the build.
+
+The production composition deliberately has no fabricated owner reader: `BundleWiring.unbound` refuses
+`Bundle.Refused.MissingBinding(Contribution.Owner("automation"), Entry.Name("entities/goals.ndjson"))` at its first
+entry. Export refuses before creating its directory; a nonempty bundle cannot pass record validation or upload.
+`plan.md` assigns the concrete owner contributions to S5a–e. Consequently this work proves the S4 container and
+transport against explicit fixture sources, but does not prove `data/bundle.txt`'s nonempty whole/since oracle
+equality. S13 cross-reading and restored-live-density measurements also have not run. S4's full acceptance row
+remains unmet until the owner contributions can drive that replay; no new deferral or weaker acceptance is added.
+
+Coherent commit groups:
+
+| subject | files |
+|---|---|
+| `Stream and validate content-addressed bundle archives` | util-data-model `exchange/{Bundle,BundleService,Entry}.scala`, `maintenance/Permit.scala` and `BundleScopeSuite`; util-data-infra `exchange/{BundleEncoding,LiveBundles,StoredBundles,StoredTar}.scala`, `stored/StoredManifest.scala`, the four exchange suites and test-only `stored/StoredBundleReferences.scala`; util-data-config `BundlesConfig.scala`; settings `reference.conf`; wire maintenance enum |
+| `Compare instance labels before updating identity` | util-identity-model `Origin.scala` and `OriginService.scala`; identity infra `PostgresOriginRepository.scala` and `OriginServiceContract.scala` |
+| `Stream binary inputs through shared operation descriptors` | wire-kernel `operation/{Command,Input,Projection,Rendered}.scala`; runtime `Request.scala` and `RequestSuite.scala`; operations `registry/{Handlers,Registry,Tool}.scala`; cli-kernel `FileAccess.scala`, `Shell.scala`, `Transport.scala`; CLI `ProjectionFiles.scala` and `histmersionCli.scala` |
+| `Expose bundle workflows through shared operations` | util-data-wire `exchange/{Bundle,BundleOperations}.scala`; surface `BundleAnswers.scala`, `BundleControllers.scala`, `ManifestEncoding.scala`, `handlers/BundleHandlers.scala`; server `BundleWiring.scala`, `Composition.scala`, `ServerAnswers.scala`, `histmersionServer.scala`, `TestComposition.scala`, `BundleHttpSuite.scala`, `BundleManifestSuite.scala`, `OpenApiContractSuite.scala`; CLI `CatalogueRendering.scala` and `BundleCommandSuite.scala`; bundle how-to, CLI reference, migration proposal and this evidence |
+
+The first three commits are `ccbf0f59d7`, `14c2cbee8d` and `359b238c11`, created with `git commit -S` and containing
+GPG signature headers. Independent `git verify-commit` could not open GPG's trust database (`Operation not
+permitted`); the escalation request returned `approval request failed`. Signature verification is not established
+by this environment. No push, branch switch, stash, enforcement edit or master-answer re-record was performed.

@@ -159,10 +159,13 @@ The table below describes the `master` CLI. It is **generated** from that CLI's
 | `histmersion backups download <file> --output <local-file>` | Stream a listed server archive into a new local file |
 | `histmersion restore [--force] [--yes] [--json] <file>` | Restore a server-side backup (pg_restore --clean); refuses a non-empty database without --force |
 | `histmersion maintenance vacuum [--analyze] [--table <string>]... [--no-wait] [--json]` | VACUUM the tables a re-seed rewrites (or --table …) as a server job, outside any transaction; --analyze also refreshes planner statistics |
-| `histmersion bundle export [--since <string>] [--json] <file.hmx>` | Write the whole database (or, with --since, what changed after a moment, deletions included) to a portable .hmx bundle |
+| `histmersion bundle export [--since <string>] [--output <file.hmx>] [--json]` | Stage a portable bundle on the server and optionally stream it into a new local file |
+| `histmersion bundle download <sha256> --output <file.hmx>` | Download a staged or kept bundle without creating an export |
 | `histmersion bundle verify [--json] <file.hmx>` | Check a bundle against this server: format, schema, every checksum, record and blob — every problem listed |
+| `histmersion bundle upload [--json] <file.hmx>` | Verify a streamed bundle before keeping it on the server; identical uploads reuse the kept file |
 | `histmersion bundle import [--dry-run] [--resolutions <string>] [--resolve <string>]... [--editions <string>] [--json] <file.hmx>` | Import a bundle: what the merge plan says is new or changed, after every open issue is decided (--resolutions); refused while one is open |
-| `histmersion bundle instance [--label <string>] [--json]` | This collection's identity (the origin of every row it creates); --label names it, e.g. work or home |
+| `histmersion bundle instance [--json]` | Read this collection's identity and label |
+| `histmersion bundle instance set [--expected <string>] [--label <string>] [--body <json>] [--json]` | Change the label only if its current value matches expected; JSON null clears a label |
 | `histmersion merge plan [--resolutions <string>] [--resolve <string>]... [--editions <string>] [--write-template <string>] [--all] [--json] <file.hmx>` | Dry run of importing a bundle into this collection: every match and every issue in one run, with stable ids to decide them by |
 | `histmersion merge apply [--resolutions <string>] [--resolve <string>]... [--editions <string>] [--plan <string>] [--yes] [--json] <file.hmx>` | Carry out the merge of a bundle into this collection, as planned: a backup first, then one transaction |
 | `histmersion merge list [--limit <integer>] [--json]` | The merges this collection took in, newest first |

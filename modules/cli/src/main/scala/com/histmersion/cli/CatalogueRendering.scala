@@ -6,6 +6,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
+import api.data.exchange.BundleOperations
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.kernel.Markdown
@@ -38,9 +39,13 @@ object CatalogueRendering:
       catalogue.words(declared),
       (asked, status, body) =>
         Answer.of(operation, status, body) match
-          case Answer.Answered(value) => asked.input(operation).map(input => catalogue.markdown(declared, input, value))
-          case Answer.Refused(_)      => None
-          case Answer.Garbled         => None
+          case Answer.Answered(value) =>
+            asked
+              .input(operation)
+              .map(input => catalogue.markdown(declared, input, value))
+              .orElse(catalogue.received(declared, value))
+          case Answer.Refused(_) => None
+          case Answer.Garbled    => None
     )
 
   private def of[Op[_, _]](catalogue: Catalogue[Op] & Rendered[Op]): Vector[Entry] =
@@ -52,7 +57,9 @@ object CatalogueRendering:
         PeriodsOperations
       ) ++ of(
         PlacesOperations
-      ) ++ of(CreditOperations) ++ of(BackupOperations) ++ of(MaintenanceOperations) ++ of(StorageOperations) ++ of(
+      ) ++ of(CreditOperations) ++ of(BackupOperations) ++ of(BundleOperations) ++ of(MaintenanceOperations) ++ of(
+        StorageOperations
+      ) ++ of(
         LibraryOperations
       ) ++ of(
         SearchOperations

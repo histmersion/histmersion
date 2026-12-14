@@ -5,6 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
+import config.data.BundlesConfig
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{IiifConfig, MediaConfig}
@@ -116,12 +117,13 @@ import util.basemap.{
 import util.data.backup.Restore
 import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
 import util.data.credits.Credits
+import util.data.exchange.{BundleEncoding, BundleService, ManifestEncoding, StoredBundles}
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Schema, SharedMemory, SharedState, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
-import util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
+import util.identity.{Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
@@ -134,7 +136,7 @@ import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import util.storage.{Content, Files, Key, Location, Root}
 
-import org.ekrich.config.ConfigFactory
+import org.ekrich.config.{Config, ConfigFactory}
 
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
@@ -169,7 +171,8 @@ final case class TestComposition(
     runtimeSettings: Option[LayeredSettings] = None,
     tileService: Option[MapTileService] = None,
     backupWiring: Option[BackupWiring^] = None,
-    maintenanceWiring: Option[MaintenanceWiring^] = None
+    maintenanceWiring: Option[MaintenanceWiring^] = None,
+    bundleWiring: Option[BundleWiring^] = None
 ):
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
@@ -463,6 +466,9 @@ final case class TestComposition(
     val maintenance: MaintenanceWiring^ = maintenanceWiring match
       case Some(found) => found
       case None        => TestComposition.maintenance(sources, backups)
+    val bundles: BundleWiring^ = bundleWiring match
+      case Some(found) => found
+      case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
       assetLinks = storedAssetLinks.getOrElse(
         AssetLinkService.InMemory(
@@ -494,6 +500,7 @@ final case class TestComposition(
       imageSettings = Live.fixed(
         IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       ),
+      bundles = bundles,
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
@@ -712,6 +719,19 @@ object TestComposition:
     val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
     val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
     MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
+
+  def bundles(config: Config, backups: BackupWiring^): BundleWiring^ =
+    val settings = BundlesConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
+    val archives = StoredBundles(
+      Files.inMemory(Location.Bundles),
+      BundleWiring.unbound(Composition.dataRegistry),
+      settings,
+      Schema.Version("116"),
+      BundleEncoding.withManifests(ManifestEncoding()),
+      clock
+    )
+    val origins = OriginService.InMemory(Some(Origin(origin, None, Record.Time.lift.carried(Source.Time.of(clock)))))
+    BundleWiring(BundleService.InMemory(archives, backups.permit), origins, Live.fixed(settings), backups.permit)
 
   def backups: BackupWiring^ =
     val archives = StoredArchives(

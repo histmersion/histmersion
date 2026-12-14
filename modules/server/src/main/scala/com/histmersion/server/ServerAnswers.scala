@@ -47,11 +47,14 @@ import operations.grant.Grant
 import operations.registry.{Answers, RequestedCreator, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
 import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
+import util.data.exchange.{Bundle, BundleAnswers}
 import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Statement}
+import util.identity.Origin
 import util.jobs.{Job, JobsAnswers}
 import util.log.{LogAnswers, LogProblem}
 import util.runtime.Graph
+import util.runtime.Request
 import util.settings.{Access, Restarter, Setting, Write}
 
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
@@ -68,8 +71,33 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(input, failure)  => ServerAnswers.undecodable(input, failure)
-    case refused: Backup.Refused      => ServerAnswers.backup(refused)
+    case Undecodable(input, failure)    => ServerAnswers.undecodable(input, failure)
+    case refused: Backup.Refused        => ServerAnswers.backup(refused)
+    case refused: Bundle.Refused        => BundleAnswers.wire(refused)
+    case Origin.Problem.ConcurrentLabel =>
+      ServerAnswers.entry(
+        WireProblem.Group("instance"),
+        WireProblem.Case("ConcurrentLabel"),
+        WireProblem.Text("the instance label changed; read it before trying again")
+      )
+    case Origin.Problem.Unset =>
+      ServerAnswers.entry(
+        WireProblem.Group("instance"),
+        WireProblem.Case("Unset"),
+        WireProblem.Text("the instance identity is not recorded")
+      )
+    case Request.Refused.Closed =>
+      ServerAnswers.entry(
+        WireProblem.Group("http"),
+        WireProblem.Case("Closed"),
+        WireProblem.Text("the incoming request is closed")
+      )
+    case Request.Refused.Disconnected =>
+      ServerAnswers.entry(
+        WireProblem.Group("http"),
+        WireProblem.Case("Disconnected"),
+        WireProblem.Text("the incoming request disconnected")
+      )
     case refused: Maintenance.Refused => ServerAnswers.maintenance(refused)
     case Permit.Refused.Busy          =>
       ServerAnswers.entry(

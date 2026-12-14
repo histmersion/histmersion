@@ -180,10 +180,13 @@ refined for any place, and the tombstones of what was deleted — that keeps eve
 instance rebuilds its Calibre library from the stored originals with `calibre sync --apply`.
 
 ```bash
-histmersion bundle instance --label work           # name this collection (every row records the instance that made it)
-histmersion bundle export work.hmx                 # everything; deterministic: an unchanged database gives the same bytes
-histmersion bundle export delta.hmx --since 2026-10-03T09:12:00.123456Z   # what changed after a previous bundle's asOf
+histmersion bundle instance                        # read the collection's identity and current label
+histmersion bundle instance set --label work        # name an unlabelled collection
+histmersion bundle instance set --expected work --label home  # refuse if the label changed meanwhile
+histmersion bundle export --output work.hmx         # stage on the server, then download into a new local file
+histmersion bundle export --output delta.hmx --since 2026-10-03T09:12:00.123456Z   # changes after a previous asOf
 histmersion bundle verify work.hmx                 # format, schema, checksums, revs, blobs — every problem listed
+histmersion bundle upload work.hmx                 # verify before keeping a content-addressed server copy
 histmersion merge plan work.hmx                    # every match and every issue, in one run (writes nothing)
 histmersion merge plan work.hmx --write-template r.yaml   # a resolution file listing every issue
 histmersion merge plan work.hmx --resolutions r.yaml --resolve S-3c1e7a2b=keep-left   # what remains
@@ -194,6 +197,33 @@ histmersion merge list                             # what was merged, from where
 histmersion merge show 0193f1c4                    # one merge's report, resolutions and remembered decisions
 histmersion merge ledger --uid guterbock1997_hittite   # where a record came from; the merged-away uids that redirect to it
 ```
+
+Export is an explicit action: `POST /api/bundle?since=…` returns the compressed archive's
+`sha256`, `bytes`, manifest and cleanup problems. `GET /api/bundles/{sha256}` downloads the staged
+archive without creating or pruning files. `POST /api/bundle/verify` and `/api/bundle/upload` take
+the file as a streamed binary body; verify returns `ok`, the manifest, `blobsChecked` and problems.
+A failed verification exits unsuccessfully in the CLI, including with `--json`. Upload publishes
+nothing unless verification succeeds, and uploading identical bytes again reuses the kept file.
+These operations have no MCP tools. Reading identity, downloading and verifying require
+`settings.read`; exporting, uploading and changing labels require `settings.write`.
+
+`GET /api/instance` reads identity. `PUT /api/instance` takes `{"expected":"work","label":"home"}`;
+a stale expected label returns a conflict. Use JSON `null` for an absent expected label or to clear
+the label, for example `bundle instance set --body '{"expected":"home","label":null}'`.
+Unknown request fields are refused. The instance id and creation time remain unchanged.
+
+The rewrite's owner contributions are scheduled in M8 S5. Until they are bound, production export
+refuses with `bundle/MissingBinding` before creating an export directory; a bundle carrying records
+also cannot pass verification. The container and transport tests do not establish nonempty collection parity.
+
+Bundle settings reload between operations. `histmersion.bundles.dir` selects the server directory;
+`stale-minutes` (default `60`) expires export caches and leased staging files on the next successful
+export, while uploaded bundles remain kept. Unrecognised staging directories are retained and reported.
+The limits are `page-size` (`256`), `chunk-bytes` (`65536`), `max-bytes` (`17179869184`),
+`record-bytes` (`16777216`) and `manifest-bytes` (`1048576`). Their environment variables are
+`HISTMERSION_BUNDLES_DIR`, `HISTMERSION_BUNDLES_STALE_MINUTES`, `HISTMERSION_BUNDLES_PAGE_SIZE`,
+`HISTMERSION_BUNDLES_CHUNK_BYTES`, `HISTMERSION_BUNDLES_MAX_BYTES`,
+`HISTMERSION_BUNDLES_RECORD_BYTES` and `HISTMERSION_BUNDLES_MANIFEST_BYTES`.
 
 The same review on a screen: **Library › Add sources › Merge another collection** in the web UI (`/library/merge`) uploads a bundle,
 shows its plan — the issues grouped, open ones first, with a counter — and decides each in place: a

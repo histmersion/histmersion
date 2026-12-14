@@ -11,6 +11,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
+import api.data.exchange.BundleOperations
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
@@ -195,6 +196,8 @@ import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
+import util.data.exchange.BundleControllers
+import util.data.exchange.handlers.BundleHandlers
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
 import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.registry.Registry as DataRegistry
@@ -275,6 +278,7 @@ final class Composition(
     val credits: Credits,
     val storageReports: StorageReports,
     val backups: BackupWiring^,
+    val bundles: BundleWiring^,
     val maintenance: MaintenanceWiring^,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
@@ -446,6 +450,7 @@ final class Composition(
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[BackupOperations](BackupOperations) ++
+      registry.commands[BundleOperations](BundleOperations) ++
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
@@ -477,6 +482,7 @@ final class Composition(
       JobsOperations.requirements ++
       CreditOperations.requirements ++
       BackupOperations.requirements ++
+      BundleOperations.requirements ++
       MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
@@ -610,6 +616,9 @@ final class Composition(
   lazy val backupControllers: BackupControllers =
     BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
   lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
+  lazy val bundleControllers: BundleControllers =
+    BundleControllers(bundles.service, bundles.origins, answers, bundles.permit)
+  lazy val bundleHandlers: BundleHandlers = BundleHandlers(bundleControllers, authorizer, backups.chunks)
   lazy val maintenanceService: MaintenanceService = maintenance.service(
     new Maintenance.Owners:
       def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded
@@ -817,6 +826,7 @@ final class Composition(
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[BackupOperations](BackupOperations) ++
+      registry.documented[BundleOperations](BundleOperations) ++
       registry.documented[MaintenanceOperations](MaintenanceOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
@@ -855,6 +865,7 @@ final class Composition(
       admitted[JobsOperations](JobsOperations, jobsHandlers) ++
       admitted[CreditOperations](CreditOperations, creditHandlers) ++
       admitted[BackupOperations](BackupOperations, backupHandlers) ++
+      admitted[BundleOperations](BundleOperations, bundleHandlers) ++
       admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
       admitted[StorageOperations](StorageOperations, storageHandlers) ++
       admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
@@ -895,6 +906,7 @@ final class Composition(
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
+      registry.tools[BundleOperations](BundleOperations, Tool.Rendering.of(BundleOperations)) ++
       registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++

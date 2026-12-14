@@ -1,0 +1,183 @@
+package com.histmersion
+package server
+
+import api.data.exchange.BundleOperations
+import config.data.BundlesConfig
+import config.settings.Layers
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import kernel.boundary.text.Show.shown
+import util.data.exchange.{Bundle, BundleEncoding, BundleService, Entry, ManifestEncoding, StoredBundles}
+import util.data.registry.Contribution
+import util.database.Schema
+import util.http.Http
+import util.nonempty.NonEmptyVector
+import util.runtime.{Graph, Live, Plan, Response, Scope}
+import util.settings.Access
+import util.storage.{Files, Key, Location}
+
+import munit.FunSuite
+import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, UriContext}
+import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.time.Duration
+
+import scala.caps.SharedCapability
+
+final class BundleHttpSuite extends FunSuite:
+  final private class Site(val composition: Composition^, val files: Files) extends SharedCapability
+  private def source: Bundle.Source = new Bundle.Source:
+    def entries: Vector[(Contribution.Owner, Entry)] = Composition.dataRegistry.carried
+    def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
+      val _ = scope
+      Right(
+        Bundle.Metadata(
+          Schema.Version("116"),
+          Bundle.Instance(TestComposition.origin, None),
+          None,
+          Bundle.Reference(
+            places = Bundle.Reference.Count(0),
+            placesDigest = None,
+            periods = Bundle.Reference.Count(0),
+            periodsDigest = None
+          )
+        )
+      )
+    def page(
+        entry: Entry.Name,
+        scope: Bundle.Scope,
+        after: Option[Bundle.Cursor],
+        size: Bundle.PageSize
+    ): Either[Problems, Bundle.Page] =
+      val _ = (entry, scope, after, size)
+      Right(Bundle.Page(Vector.empty, None))
+    def checked(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.References] =
+      val _ = (payload, line)
+      Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(entry.name, line)))
+    def consistent(scope: Bundle.Scope, metadata: Bundle.Metadata, files: Vector[Bundle.File]): Either[Problems, Unit] =
+      val _ = (scope, metadata, files)
+      Right(())
+    def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+      val _ = work
+      Left(NonEmptyVector.one(Bundle.Refused.MissingBlob(blob.sha256)))
+
+  test("the bundle workflow streams over HTTP, refuses stale labels and exposes no MCP mutation"):
+    val layers = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problem => fail(problem.toString), identity)
+    val settings = BundlesConfig.read(layers.resolved).fold(problem => fail(problem.toString), identity)
+    val backups = TestComposition.backups
+    val defaults = TestComposition.bundles(layers.resolved, backups)
+    val files = Files.inMemory(Location.Bundles)
+    val archives =
+      StoredBundles(
+        files,
+        source,
+        settings,
+        Schema.Version("116"),
+        BundleEncoding.withManifests(ManifestEncoding()),
+        TestComposition.clock
+      )
+    val wiring = BundleWiring(
+      BundleService.InMemory(archives, backups.permit),
+      defaults.origins,
+      Live.fixed(settings),
+      backups.permit
+    )
+    val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
+    val composition = TestComposition(
+      LibraryOracleServer.bundled,
+      Vector(loopback),
+      TestComposition.owner,
+      backupWiring = Some(backups),
+      bundleWiring = Some(wiring)
+    ).composition
+    assert(!composition.tools.exists(_.name.shown.startsWith("bundle_")))
+    assert(composition.bundleHandlers.answer(BundleOperations.Instance, (), Principal.Anonymous).isLeft)
+    val site = Site(composition, files)
+    Scope.supervisedWith(site) {
+      val composition = site.composition
+      val files = site.files
+      val endpoints = composition.served(using Response.Transport.within(summon[Scope]))
+      val binding = summon[Scope].lendingWith(composition)(
+        NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(endpoints.toList).start()
+      )
+      val client = DefaultSyncBackend()
+      try
+        val created = basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/bundle").send(client)
+        assertEquals(created.code.code, 200, created.body.merge)
+        val digest = DataOracle.text(DataOracle.json(created.body.merge), "sha256")
+        val download = basicRequest
+          .get(uri"http://127.0.0.1:${binding.port}/api/bundles/$digest")
+          .response(asByteArrayAlways)
+          .send(client)
+        assertEquals(download.code.code, 200)
+        assert(download.contentType.exists(_.contains("application/gzip")))
+        assert(download.header("Content-Disposition").exists(_.contains(".hmx")))
+        val verified = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle/verify")
+          .contentType("application/octet-stream")
+          .body(download.body)
+          .send(client)
+        assertEquals(verified.code.code, 200, verified.body.merge)
+        assertEquals(DataOracle.field(DataOracle.json(verified.body.merge), "ok").asBoolean, Some(true))
+        val uploaded = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle/upload")
+          .contentType("application/octet-stream")
+          .body(download.body)
+          .send(client)
+        assertEquals(uploaded.code.code, 200, uploaded.body.merge)
+        assertEquals(DataOracle.text(DataOracle.json(uploaded.body.merge), "sha256"), digest)
+        val before = files.list(Key.Root)
+        val refused =
+          basicRequest
+            .post(uri"http://127.0.0.1:${binding.port}/api/bundle/upload")
+            .body(Array(1.toByte, 2.toByte, 3.toByte))
+            .contentType("application/octet-stream")
+            .send(client)
+        assertEquals(refused.code.code, 403, refused.body.merge)
+        assert(refused.body.merge.contains("InvalidCompression"))
+        assertEquals(files.list(Key.Root), before)
+        val get = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/bundle").send(client)
+        assert(Set(404, 405).contains(get.code.code))
+        assertEquals(files.list(Key.Root), before)
+        val labelled = basicRequest
+          .put(uri"http://127.0.0.1:${binding.port}/api/instance")
+          .contentType("application/json")
+          .body("{\"expected\":null,\"label\":\"work\"}")
+          .send(client)
+        assertEquals(labelled.code.code, 200, labelled.body.merge)
+        val stale = basicRequest
+          .put(uri"http://127.0.0.1:${binding.port}/api/instance")
+          .contentType("application/json")
+          .body("{\"expected\":null,\"label\":\"other\"}")
+          .send(client)
+        assertEquals(stale.code.code, 409)
+        val unknown = basicRequest
+          .put(uri"http://127.0.0.1:${binding.port}/api/instance")
+          .contentType("application/json")
+          .body("{\"expected\":\"work\",\"label\":null,\"extra\":true}")
+          .send(client)
+        assertEquals(unknown.code.code, 400)
+        assert(unknown.body.merge.contains("extra"))
+        val current = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/instance").send(client)
+        assertEquals(DataOracle.text(DataOracle.json(current.body.merge), "label"), "work")
+      finally client.close()
+    }
+
+  test("bundle limits rebuild from live settings and reject a zero stream chunk"):
+    given Http = TestComposition.offline
+    val before = Layers
+      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .fold(problem => fail(problem.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+    val settings = BundleWiring.nodes(graph).fold(problems => fail(problems.toString), identity)
+    val after = before
+      .withUserText("histmersion.bundles { chunk-bytes = 31, record-bytes = 127, page-size = 1 }")
+      .fold(problem => fail(problem.toString), identity)
+    assert(graph.reload(after, Set(Plan.Key("histmersion.bundles")), Duration.ZERO).isRight)
+    assertEquals(settings.current.chunk, Bundle.Chunk(31))
+    assertEquals(settings.current.record, Bundle.Bytes(127L))
+    val invalid =
+      before.withUserText("histmersion.bundles.chunk-bytes = 0").fold(problem => fail(problem.toString), identity)
+    assert(BundlesConfig.read(invalid.resolved).isLeft)
