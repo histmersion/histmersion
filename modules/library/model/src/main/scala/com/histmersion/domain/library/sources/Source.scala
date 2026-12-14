@@ -12,6 +12,7 @@ import domain.library.citations.Edge
 import domain.library.findings.Finding
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService}
+import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import util.nonempty.NonEmptyVector
@@ -232,6 +233,24 @@ object Source:
 
     def reference(source: Source): Reference = Reference(Reference.Kind.Source, key(source.citekey), Some(source.uid))
 
+  final class LinkAliases(lower: SemanticAliases.Memory[LibraryState]) extends SemanticAliases.Memory[LibraryState]:
+    def source(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
+      val current = Citekey.lift.parsed(source).toOption.flatMap(state.renamed.get)
+      Right(current.fold(source)(Asset.Source.lift.carried(_)))
+
+    def target(state: LibraryState, target: AssetLink.Target): Either[Problems, AssetLink.Target] = target.kind match
+      case AssetLink.Kind.Source =>
+        source(state, Asset.Source.lift.carried(target.key)).map(key =>
+          target.modify(_.key).setTo(AssetLink.Key.lift.carried(key))
+        )
+      case AssetLink.Kind.Finding =>
+        val finding: Finding.Id = Finding.Id.lift.carried(target.key)
+        val current = Finding.Id
+          .source(finding)
+          .flatMap(key => state.renamed.get(key).flatMap(to => finding.renamed(from = key, to = to)))
+        Right(current.fold(target)(key => target.modify(_.key).setTo(AssetLink.Key.lift.carried(key))))
+      case AssetLink.Kind.Place | AssetLink.Kind.Event | AssetLink.Kind.Article => lower.target(state, target)
+
   final class Media extends AssetService.Memory[LibraryState]:
     def media(state: LibraryState): MediaState = state.media
 
@@ -379,14 +398,35 @@ object Source:
     object Registry:
       def none: Registry = Registry(Vector.empty)
 
+    enum Update:
+      case Rekeyed(state: LibraryState, rename: Rename)
+      case Removed(state: LibraryState, source: Source, keys: Vector[Citekey])
+
+      def current: LibraryState = this match
+        case Rekeyed(state, _)    => state
+        case Removed(state, _, _) => state
+
     trait Held extends Referrer:
       def saved: Saved
+      def updated(update: Update): LibraryState = update.current
 
     trait Saved:
       def restore(): Unit
 
     final class Holding(all: Vector[Held]):
       private def registry: Registry = Registry(all)
+
+      def rekeyed(state: LibraryState, rename: Rename): LibraryState =
+        @tailrec def loop(rest: List[Held], current: LibraryState): LibraryState = rest match
+          case Nil          => current
+          case head :: tail => loop(tail, head.updated(Update.Rekeyed(current, rename)))
+        loop(all.toList, state)
+
+      def removed(state: LibraryState, source: Source, keys: Vector[Citekey]): LibraryState =
+        @tailrec def loop(rest: List[Held], current: LibraryState): LibraryState = rest match
+          case Nil          => current
+          case head :: tail => loop(tail, head.updated(Update.Removed(current, source, keys)))
+        loop(all.toList, state)
 
       def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator): Either[Problems, Renamed] =
         val kept = all.map(_.saved)

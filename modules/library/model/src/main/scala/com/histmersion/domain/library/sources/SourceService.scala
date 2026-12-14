@@ -653,7 +653,7 @@ object SourceService:
       yield
         val moved = library.findings.count(_.citekey == rename.from)
         val _ = state.updateAndGet((now: LibraryState) =>
-          rekeyed(if back then now.modify(_.renamed).using(_ - to) else now, rename, at)
+          referrers.rekeyed(rekeyed(if back then now.modify(_.renamed).using(_ - to) else now, rename, at), rename)
         )
         val promoted = promotedTo(to, at)
         val retexts = state
@@ -754,23 +754,27 @@ object SourceService:
       val key = planned.source.citekey
       val parked = citing.map(edge => Edge.Unresolved(edge.from, Edge.Name.of(key), edge.kind, creator))
       val _ = state.updateAndGet((now: LibraryState) =>
-        now
-          .modify(_.sources)
-          .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
-          .modify(_.isbns)
-          .using(_ - planned.source.uid)
-          .modify(_.findings)
-          .using(_.filterNot(_.citekey == key))
-          .modify(_.bodies)
-          .using(_ - key)
-          .modify(_.scans)
-          .using(_ - key)
-          .modify(_.edges)
-          .using(_.filterNot(edge => edge.from == key || edge.to == key))
-          .modify(_.unresolved)
-          .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
-          .modify(_.renamed)
-          .using(_.filterNot((_, now) => now == key))
+        referrers.removed(
+          now
+            .modify(_.sources)
+            .using(sources => touched(sources - key, citing.map(_.from).toSet, at))
+            .modify(_.isbns)
+            .using(_ - planned.source.uid)
+            .modify(_.findings)
+            .using(_.filterNot(_.citekey == key))
+            .modify(_.bodies)
+            .using(_ - key)
+            .modify(_.scans)
+            .using(_ - key)
+            .modify(_.edges)
+            .using(_.filterNot(edge => edge.from == key || edge.to == key))
+            .modify(_.unresolved)
+            .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
+            .modify(_.renamed)
+            .using(_.filterNot((_, now) => now == key)),
+          planned.source,
+          key +: planned.aliases
+        )
       )
       planned
 

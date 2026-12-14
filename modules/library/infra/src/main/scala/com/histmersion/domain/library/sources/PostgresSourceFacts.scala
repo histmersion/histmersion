@@ -39,7 +39,10 @@ final class PostgresSourceFacts(repository: Source.Repository) extends SourceFac
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.MissingSource(source)))
 
   def locked(source: Asset.Source)(using WriteTx): Either[Problems, Asset.Source] =
-    sql"SELECT citekey FROM sources WHERE citekey = $source ORDER BY citekey COLLATE \"C\" FOR UPDATE"
+    sql"""SELECT citekey FROM sources WHERE uid = (
+        SELECT uid FROM sources WHERE citekey = coalesce(
+          (SELECT citekey FROM source_aliases WHERE alias = $source ORDER BY created_at DESC, citekey COLLATE "C" LIMIT 1), $source)
+      ) FOR UPDATE"""
       .query[Asset.Source]
       .rows
       .flatMap(_.headOption.toRight(NonEmptyVector.one(Asset.Problem.MissingSource(source))))

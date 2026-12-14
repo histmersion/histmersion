@@ -11,6 +11,8 @@ type Citekey = Citekey.T
 object Citekey extends Newtype[String, Citekey.Rule]:
   type Rule = Match["(?!.*\\.\\.)[a-z][a-z0-9_.-]{1,120}"]
 
+  private[library] def from(text: String): Option[Citekey] = refine(text).toOption
+
   private val linkShape: Pattern = Pattern.compile("(?=.*(?:_|\\d{4}))[a-z][a-z0-9_]*")
 
   private[library] def rawOf(citekey: Citekey): String = unwrap(citekey)

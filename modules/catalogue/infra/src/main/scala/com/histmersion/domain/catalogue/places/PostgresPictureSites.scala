@@ -15,6 +15,14 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresPictureSites extends PictureSite.Repository:
+  def canonical(kind: PictureSite.Kind, id: PictureSite.Id)(using ReadTx): Either[Problems, PictureSite.Id] =
+    val selected = kind match
+      case PictureSite.Kind.Place => sql"""SELECT place_id FROM place_aliases WHERE alias = $id
+          AND NOT EXISTS (SELECT 1 FROM places WHERE id = $id) ORDER BY created_at DESC, place_id COLLATE "C" LIMIT 1"""
+      case PictureSite.Kind.Event => sql"""SELECT event_id FROM event_aliases WHERE alias = $id
+          AND NOT EXISTS (SELECT 1 FROM events WHERE id = $id) ORDER BY created_at DESC, event_id COLLATE "C" LIMIT 1"""
+    selected.query[PictureSite.Id].rows.map(_.headOption.getOrElse(id))
+
   def find(kind: PictureSite.Kind, id: PictureSite.Id)(using ReadTx): Either[Problems, Option[PictureSite]] =
     val selected = kind match
       case PictureSite.Kind.Place =>

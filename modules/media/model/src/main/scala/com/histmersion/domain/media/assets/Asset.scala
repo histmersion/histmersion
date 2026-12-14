@@ -10,6 +10,7 @@ import domain.kernel.rights.Licence
 import domain.kernel.time.Year
 import kernel.Newtype
 import util.identity.Origin as InstanceOrigin
+import util.identity.Record
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -102,6 +103,8 @@ object Asset:
   final case class Provenance(creator: Creator, created: Option[Time], updated: Time, origin: Id[InstanceOrigin])
 
   final case class Known(uid: Id[Asset], revision: Revision[Asset], rights: Rights)
+
+  final case class Identity(uid: Id[Record], name: Name, caption: Option[Caption])
 
   final case class Description(
       uid: Id[Asset],

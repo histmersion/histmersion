@@ -25,3 +25,4 @@ object PictureSite:
 
   trait Repository:
     def find(kind: Kind, id: Id)(using ReadTx): Either[Problems, Option[PictureSite]]
+    def canonical(kind: Kind, id: Id)(using ReadTx): Either[Problems, Id]

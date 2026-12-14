@@ -9,6 +9,7 @@ import domain.kernel.problem.Problems
 import domain.media.MediaState
 import kernel.Newtype
 import util.identity.Origin
+import util.identity.{Record, Referable}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -257,6 +258,9 @@ object AssetService:
             )
           else Reconciled(Vector.empty, Vector.empty)
           val removed = stored.filter(a => plan.deletes.contains(a.figure.name)).map(_.uid).toSet
+          val removedLinks = media.links
+            .filter(link => link.prepared.input.source == key && plan.deletes.contains(link.prepared.input.name))
+            .map(_.prepared.uid)
           val kept = media.assets.filterNot((uid, _) => removed(uid)).map { (uid, asset) =>
             val rename = Option
               .when(asset.origin.belongsTo(key))(
@@ -292,10 +296,33 @@ object AssetService:
               case None    => assets.updated(asset.uid, asset.modify(_.origin).setTo(Asset.Origin.Source(key)))
           }
           val after = media
+            .modify(_.removed)
+            .using(previous =>
+              previous ++ removed.map(uid =>
+                Id.lift[Record].carried(uid) -> Referable.Removed.lift.carried(at)
+              ) ++ removedLinks.map(uid => Id.lift[Record].carried(uid) -> Referable.Removed.lift.carried(at))
+            )
             .modify(_.assets)
             .setTo(added)
             .modify(_.pictures)
             .using(_.filterNot(picture => removed(picture.asset)))
+            .modify(_.links)
+            .using(
+              _.filterNot(link => link.prepared.input.source == key && plan.deletes.contains(link.prepared.input.name))
+                .map { link =>
+                  if link.prepared.input.source != key then link
+                  else
+                    plan.renames
+                      .find(_._1 == link.prepared.input.name)
+                      .fold(link)(rename =>
+                        link
+                          .modify(_.prepared.input.name)
+                          .setTo(rename._2)
+                          .modify(_.prepared.provenance.updated)
+                          .setTo(at)
+                      )
+                }
+            )
           memory.updated(touched, after) -> Count(Count.Accepted.of(incoming))
       }
 

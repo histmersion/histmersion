@@ -1,20 +1,24 @@
-package com.histmersion.domain.library.findings
+package com.histmersion
+package domain.library.findings
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.entity.Id as Entity
-import com.histmersion.domain.kernel.geo.LatLon
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Period
-import com.histmersion.domain.library.Citekey
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.{Origin, Record}
+import domain.kernel.creator.Creator
+import domain.kernel.database.ReadTx
+import domain.kernel.entity.Id
+import domain.kernel.entity.Id as Entity
+import domain.kernel.geo.LatLon
+import domain.kernel.problem.Problems
+import domain.kernel.time.Period
+import domain.library.Citekey
+import kernel.Newtype
+import util.identity.{Origin, Record}
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-import scala.annotation.tailrec
+
 import java.time.Instant
 import java.time.temporal.ChronoUnit
+
+import scala.annotation.tailrec
 
 final case class Finding(
     id: Finding.Id,
@@ -40,6 +44,10 @@ object Finding:
     private[findings] def at(citekey: Citekey, ordinal: Int): Id = carry(s"$citekey#$ordinal")
 
     def prefix(citekey: Citekey): Prefix = Prefix.of(citekey)
+
+    def source(id: Id): Option[Citekey] =
+      val text = unwrap(id)
+      Option.when(text.contains('#'))(text.takeWhile(_ != '#')).flatMap(Citekey.from)
 
     extension (id: Id)
       def renamed(from: Citekey, to: Citekey): Option[Id] =
