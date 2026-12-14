@@ -7,7 +7,7 @@ by Mateusz Kubuszok, is licensed under Apache-2.0:
 The importer uses Scala's TASTy inspector and compiler, pinned to the application's
 Scala version (3.10.2-RC2), rather than arch4s's build version (3.9.0).
 `TastyImportSuite` imports the application's compiled `TopLevel` type to check this
-combination. The artifacts currently resolve from the owner's local Ivy publication.
+combination. All four artifacts also resolve from Maven Central without local Ivy.
 
 These dependencies run only in the forked JVM architecture tests. They are absent
 from both application native images and need no native reachability metadata.

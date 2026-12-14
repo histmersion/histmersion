@@ -2,8 +2,26 @@ package histmersion.enforcement
 
 import sbt.*
 import sbt.Keys.*
+import sbt.Def.join
 
 object PartExtras {
+  private def inspectedParts = Architecture.testEdges(Architecture.part("architecture")).map(Architecture.part)
+
+  private def architectureClasspath = inspectedParts.map { part =>
+    Def.task((LocalProject(part.id) / Test / fullClasspath).value)
+  }.join
+
+  private def architectureProducts = inspectedParts.flatMap { part =>
+    Seq(Compile, Test).map { configuration =>
+      Def.task {
+        val inputs = (LocalProject(part.id) / configuration / sources).value
+        val directory = (LocalProject(part.id) / configuration / classDirectory).value
+        if inputs.isEmpty then Seq.empty[String]
+        else Seq(Seq(part.id, configuration.name, directory.getAbsolutePath).mkString("\t"))
+      }
+    }
+  }.join
+
   private def rulesJar: Def.Initialize[Task[String]] = Def.task {
     val jar = (LocalProject(HistmersionBuild.rulesProject) / Compile / packageBin).value
     fileConverter.value.toPath(jar).toString
@@ -61,6 +79,8 @@ object PartExtras {
     case "plugin-testkit" => TestkitApi.settings
     case "architecture"   =>
       Seq(
+        Test / parallelExecution := false,
+        Test / fullClasspath ++= Def.uncached(architectureClasspath.value.flatten.distinct),
         Test / resourceGenerators += Def.task {
           val out = (Test / resourceManaged).value / "histmersion" / "source-layout.tsv"
           IO.write(out, sourceLayout((ThisBuild / baseDirectory).value))
@@ -87,7 +107,10 @@ object PartExtras {
               }
               .mkString("", "\n", "\n")
           )
-          Seq(out, edges, libraries)
+          val products = (Test / resourceManaged).value / "histmersion" / "tasty-products.tsv"
+          val root = Seq("histmersion", "root", (ThisBuild / baseDirectory).value.getAbsolutePath).mkString("\t")
+          IO.write(products, (root +: architectureProducts.value.flatten).mkString("", "\n", "\n"))
+          Seq(out, edges, libraries, products)
         }.taskValue
       )
     case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
