@@ -131,6 +131,9 @@ signed commit; `README.md` decision D1), and forward migrations (V117+) start.
 Each line: what differs, which surface, why (design rule or planned item), the owner's decision, and the skills or
 docs the cut-over commit updates. The first candidates, all from planned items the design builds in:
 
+**Owner's decision, 2026-12-14:** every row below marked "proposed" on that date is accepted. The owner may still
+veto any row later; a veto becomes a lane's task. A row added after that date stays proposed until reviewed.
+
 | difference | surface | why | decision |
 |---|---|---|---|
 | Semantic link inputs on `next` use closed relation/target vocabulary. An unknown relation returns a structured 400 before SQL; master let its database CHECK fail as an unhandled 500. Valid creates, missing figures, repeated deletion and stored-row effects retain their behavior. | REST, MCP, CLI | G6 checks client input once at the boundary; no invalid domain value or unhandled SQL failure | proposed (M7 S3); the owner may veto |
