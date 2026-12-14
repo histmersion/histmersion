@@ -49,6 +49,7 @@ object DisplayedPicture:
   type Item = Item.T
   object Item extends Newtype[String, Pure]
   type Rank = Rank.T
-  object Rank extends Newtype[Int, Pure]
+  object Rank extends Newtype[Int, Pure]:
+    private[media] def in(keys: Vector[Asset.Key], key: Asset.Key): Rank = carry(keys.indexOf(key).max(0))
   type Basis = Basis.T
   object Basis extends Newtype[String, Pure]

@@ -157,7 +157,8 @@ final class CollectionImportSuite extends FunSuite:
       assert(report.failed.forall {
         case Failure.Rejected(key, MediaImporter.Rejection.ChangedKey(previous)) =>
           key == record.key && previous == record.key
-        case Failure.Operation(_, _) | Failure.Rejected(_, _) | Failure.Uncompleted(_) => false
+        case Failure.Operation(_, _) | Failure.Collection(_, _) | Failure.Rejected(_, _) | Failure.Uncompleted(_) =>
+          false
       })
       assertEquals(feed.downloads, Vector.empty)
       assertEquals(world.imports.checks(provider), Right(Vector.empty))

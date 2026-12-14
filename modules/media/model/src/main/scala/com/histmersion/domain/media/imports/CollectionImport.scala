@@ -8,7 +8,9 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
 import domain.media.assets.{Asset, DisplayedPicture, NewFigure, PictureTarget, ProviderAsset, Rights}
+import kernel.Newtype
 
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
 import scala.annotation.tailrec
@@ -62,15 +64,17 @@ final class CollectionImport(
       refresh: ImportTarget.Refresh
   ): Prepared =
     val kept = plan.kept.groupBy(_.use.record.key)
+    val ranks = plan.kept.groupBy(_.use.target).view.mapValues(_.map(_.use.record.key).distinct).toMap
     @tailrec def loop(rest: List[Asset.Key], before: Prepared): Prepared = rest match
       case Nil         => before
-      case key :: tail => loop(tail, prepareOne(key, before, kept, found, known, completed, context, refresh))
+      case key :: tail => loop(tail, prepareOne(key, before, kept, ranks, found, known, completed, context, refresh))
     loop(plan.files.toList, Prepared(Vector.empty, Vector.empty, found.failed ++ completed.failed))
 
   private def prepareOne(
       key: Asset.Key,
       before: Prepared,
       kept: Map[Asset.Key, Vector[MediaImporter.Accepted]],
+      ranks: Map[PictureTarget, Vector[Asset.Key]],
       found: Found,
       known: Map[Asset.Key, Asset.Known],
       completed: Completed,
@@ -85,7 +89,7 @@ final class CollectionImport(
             MediaStore.Picture.Refresh(key, existing.uid, existing.revision, rights(first))
           else MediaStore.Picture.Reuse(key, existing.uid)
         }.toVector
-        Prepared(before.pictures ++ writing, before.links ++ links(found, accepted), before.failed)
+        Prepared(before.pictures ++ writing, before.links ++ links(found, accepted, ranks), before.failed)
       case None =>
         completed.records.get(key) match
           case None         => Prepared(before.pictures, before.links, before.failed :+ Failure.Uncompleted(key))
@@ -122,7 +126,7 @@ final class CollectionImport(
                     )
                     Prepared(
                       before.pictures :+ MediaStore.Picture.Save(picture, first.use.target),
-                      before.links ++ links(found, passed),
+                      before.links ++ links(found, passed, ranks),
                       before.failed ++ failures
                     )
   private def rights(accepted: MediaImporter.Accepted): Rights =
@@ -134,7 +138,11 @@ final class CollectionImport(
       .withFieldUnused(_.licence)
       .transform
 
-  private def links(found: Found, accepted: Vector[MediaImporter.Accepted]): Vector[MediaStore.Link] =
+  private def links(
+      found: Found,
+      accepted: Vector[MediaImporter.Accepted],
+      ranks: Map[PictureTarget, Vector[Asset.Key]]
+  ): Vector[MediaStore.Link] =
     val statements = importer.rule match
       case MediaImporter.Rule.Own                                                                 => found.statements
       case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) =>
@@ -151,7 +159,10 @@ final class CollectionImport(
             item.use.role,
             statement.property,
             statement.item,
-            statement.rank,
+            importer.rule match
+              case MediaImporter.Rule.Own => statement.rank
+              case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) =>
+                DisplayedPicture.Rank.in(ranks.getOrElse(item.use.target, Vector.empty), item.use.record.key),
             item.basis.map(basis => DisplayedPicture.Basis.lift.carried(basis))
           )
         )
@@ -176,8 +187,15 @@ object CollectionImport:
       statements: Vector[Statement],
       answered: Vector[MediaStore.Check],
       failed: Vector[Failure],
-      categories: Vector[PictureCategoryService.Category] = Vector.empty
+      categories: Vector[PictureCategoryService.Category] = Vector.empty,
+      asked: Vector[ImportTarget] = Vector.empty,
+      read: Read = Read(0),
+      notTaken: Vector[NotTaken] = Vector.empty
   )
+  type Read = Read.T
+  object Read extends Newtype[Int, Pure]
+  type NotTaken = NotTaken.T
+  object NotTaken extends Newtype[String, Pure]
   final case class Completed(records: Map[Asset.Key, MediaRecord], failed: Vector[Failure])
   final case class Downloaded(figure: NewFigure, thumbnail: Option[NewFigure])
   final case class Context(
@@ -188,8 +206,13 @@ object CollectionImport:
 
   enum Failure:
     case Operation(key: Option[Asset.Key], problems: Problems)
+    case Collection(about: Failure.About, problems: Problems)
     case Rejected(key: Asset.Key, reason: MediaImporter.Rejection)
     case Uncompleted(key: Asset.Key)
+
+  object Failure:
+    type About = About.T
+    object About extends Newtype[String, Pure]
 
   final case class Report(
       found: Found,
