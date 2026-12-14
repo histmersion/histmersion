@@ -19,7 +19,7 @@ object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     val digest = MessageDigest.getInstance("SHA-256")
     unwrap(bytes).foreach(byte => digest.update(byte))
     Digest.of(digest.digest().map(b => f"${b & 0xff}%02x").mkString)
-  private[assets] def admitted(bytes: Bytes, limit: Limit): Boolean =
+  private[media] def admitted(bytes: Bytes, limit: Limit): Boolean =
     unwrap(bytes).nonEmpty && unwrap(bytes).length.toLong <= Limit.long(limit)
 
   type Limit = Limit.T

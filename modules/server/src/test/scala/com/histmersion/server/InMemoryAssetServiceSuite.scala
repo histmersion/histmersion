@@ -6,6 +6,7 @@ import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
+import domain.media.covers.CoverService
 import domain.media.figures.FigureService
 import kernel.Like
 import util.database.SharedMemory
@@ -62,6 +63,13 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
           DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations)),
         reads = ReadService.InMemory(state, memory, folding),
         figures = FigureService.InMemory(state, library, site.clock),
-        transactions = transactions
+        transactions = transactions,
+        cover = CoverService.InMemory(
+          transactions,
+          AssetService.InMemory(state, memory, site),
+          PictureService
+            .InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site),
+          DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations))
+        )
       )
     )

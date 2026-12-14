@@ -20,8 +20,16 @@ object Name extends Newtype[String, Pure]:
 
   private[media] def text(name: Name): String = unwrap(name)
 
+  private[media] def calibre(key: Asset.Key, extension: Name): Name =
+    providerSafe(s"cover-calibre-${unwrap(Name.lift.carried(key))}.${unwrap(extension)}")
+
+  private[media] def coverThumbnail(key: Asset.Key): Name = carry(s"cover-${unwrap(Name.lift.carried(key))}")
+
   private[media] def provider(provider: Asset.Provider, key: Asset.Key, title: Name): Name =
     val joined = s"${unwrap(Name.lift.carried(provider))}-${unwrap(Name.lift.carried(key))}-${unwrap(title)}"
+    providerSafe(joined)
+
+  private def providerSafe(joined: String): Name =
     val safe = joined
       .stripPrefix("File:")
       .trim

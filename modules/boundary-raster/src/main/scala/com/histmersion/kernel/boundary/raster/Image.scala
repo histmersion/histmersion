@@ -69,6 +69,18 @@ final class Image private (private val pixels: BufferedImage):
       catch case NonFatal(_) => Left(Image.Problem.Encoding)
 
 object Image:
+  enum Encoding derives CanEqual:
+    case Jpeg, Png, Gif, Webp
+
+  object Encoding:
+    def sniff(bytes: Vector[Byte]): Option[Encoding] =
+      def at(index: Int): Int = bytes.lift(index).fold(-1)(byte => byte & 0xff)
+      if at(0) == 0xff && at(1) == 0xd8 then Some(Encoding.Jpeg)
+      else if at(0) == 0x89 && at(1) == 'P' && at(2) == 'N' && at(3) == 'G' then Some(Encoding.Png)
+      else if at(0) == 'G' && at(1) == 'I' && at(2) == 'F' then Some(Encoding.Gif)
+      else if bytes.length >= 12 && bytes.slice(8, 12) == Vector[Byte]('W', 'E', 'B', 'P') then Some(Encoding.Webp)
+      else None
+
   final case class Header(width: Header.Width, height: Header.Height)
 
   object Header:

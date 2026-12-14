@@ -19,6 +19,7 @@ import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, AssetService, SourceFacts, TargetFacts}
+import domain.media.covers.CoverService
 import domain.media.figures.FigureStore
 import kernel.Like
 import util.database.{Instance, TestDatabase}
@@ -91,7 +92,26 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
             ),
             reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo()),
             figures = FigureStore(database.transactor, PostgresFigureSources(), site.clock),
-            transactions = database.transactor
+            transactions = database.transactor,
+            cover = CoverService(
+              database.transactor,
+              AssetService(database.transactor, AssetRepo(), facts, site),
+              PictureService(
+                database.transactor,
+                AssetRepo(),
+                facts,
+                TargetFacts.Known[Unit](AssetServiceContract.locations),
+                site
+              ),
+              DisplayService(
+                database.transactor,
+                AssetRepo(),
+                DisplayedRepo(),
+                facts,
+                TargetFacts.Known[Unit](AssetServiceContract.locations),
+                site
+              )
+            )
           )
         )
       }

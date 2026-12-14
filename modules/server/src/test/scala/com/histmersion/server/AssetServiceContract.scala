@@ -29,6 +29,7 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
+import domain.media.covers.{CoverFiles, CoverService}
 import domain.media.figures.FigureService
 import kernel.Like
 import util.database.SharedTransactor
@@ -57,6 +58,89 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  test("Calibre cover uploads preserve local rights, stable identity and original-byte fallback"):
+    admitted() { world =>
+      val service = world
+      val bytes = Bytes.from(Vector[Byte](0x89.toByte, 'P', 'N', 'G', 1))
+      val stored = loaded(
+        service.upload(Asset.Source(" zqfig2001_tell "), Asset.Provider("calibre"), Asset.Key(" 42 "), bytes, creator)
+      )
+      assertEquals(
+        stored.origin,
+        Asset.Origin.Provider(Asset.Provider("calibre"), Asset.Key("42"), Some(Asset.Url("calibre:book/42")), None)
+      )
+      assertEquals(stored.figure.name, Name("cover-calibre-42.png"))
+      assertEquals(stored.figure.bytes, bytes)
+      assertEquals(stored.rights.statement, None)
+      assertEquals(stored.rights.credit, Some(Attribution.Credit("Cover: the local Calibre library")))
+      assertEquals(stored.geometry, None)
+      assertEquals(stored.period, Asset.Period.open)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
+      assertEquals(loaded(world.pictures.thumbnail(stored.uid)), stored.figure)
+      val again = loaded(service.upload(source, Asset.Provider("calibre"), Asset.Key("42"), bytes, creator))
+      assertEquals(again.uid, stored.uid)
+      assert(again.revision.isAfter(stored.revision))
+      assertEquals(loaded(world.displays.displayed(PictureTarget.Source(source), Some(MediaRole.Cover))).size, 1)
+    }
+
+  test("replacing a cover preserves illustrations and the previous picture's bytes"):
+    admitted() { world =>
+      val service = world
+      val bytes = Bytes.from(Vector[Byte](0xff.toByte, 0xd8.toByte, 1))
+      val old = loaded(service.upload(source, Asset.Provider("calibre"), Asset.Key("old"), bytes, creator))
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("illustration.png"), 4)), creator))
+      val illustration = loaded(world.assets.detail(source, Name("illustration.png")))
+      val _ = loaded(world.displays.setSourcePicture(source, illustration.uid, MediaRole.Illustration, None, creator))
+      val next = loaded(service.upload(source, Asset.Provider("calibre"), Asset.Key("next"), bytes, creator))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)).map(_.uid), Some(next.uid))
+      assertEquals(
+        loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).map(_.uid),
+        Some(illustration.uid)
+      )
+      assertEquals(loaded(world.pictures.file(old.uid)).bytes, bytes)
+      assertEquals(loaded(world.displays.links(old.uid)), Vector.empty)
+    }
+
+  test("a surrounding refusal rolls back the uploaded cover and source selection together"):
+    admitted() { world =>
+      val service = world
+      val bytes = Bytes.from(Vector[Byte]('G', 'I', 'F', 1))
+      val before = loaded(service.upload(source, Asset.Provider("calibre"), Asset.Key("before"), bytes, creator))
+      val refused = NonEmptyVector.one(Asset.Problem.MissingSource(source))
+      val result = world.transactions.atomically {
+        service
+          .upload(source, Asset.Provider("calibre"), Asset.Key("rolled-back"), bytes, creator)
+          .flatMap(_ => Left(refused))
+      }
+      assertEquals(result, Left(refused))
+      assertEquals(loaded(world.pictures.known(Asset.Provider("calibre"), Vector(Asset.Key("rolled-back")))), Map.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(before))
+    }
+
+  test("invalid cover uploads publish no picture or selection"):
+    admitted() { world =>
+      val service = world
+      val bytes = Bytes.from(Vector[Byte]('G', 'I', 'F'))
+      assertEquals(
+        service.upload(source, Asset.Provider("open-library"), Asset.Key("42"), bytes, creator),
+        Left(NonEmptyVector.one(CoverService.Problem.Provider))
+      )
+      assertEquals(
+        service.upload(source, Asset.Provider("calibre"), Asset.Key("  "), bytes, creator),
+        Left(NonEmptyVector.one(CoverService.Problem.MissingKey))
+      )
+      assertEquals(
+        service.upload(Asset.Source("missing"), Asset.Provider("calibre"), Asset.Key("42"), bytes, creator),
+        Left(NonEmptyVector.one(Asset.Problem.MissingSource(Asset.Source("missing"))))
+      )
+      Vector(Bytes.from(Vector.empty), Bytes.from(Vector[Byte](1, 2, 3)), Bytes.from(Vector.fill[Byte](1025)(1)))
+        .foreach { input =>
+          assert(service.upload(source, Asset.Provider("calibre"), Asset.Key("42"), input, creator).isLeft)
+        }
+      assertEquals(loaded(world.pictures.known(Asset.Provider("calibre"), Vector(Asset.Key("42")))), Map.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+    }
 
   test("licence fill previews and copies trimmed source rights only to blank source figures"):
     admitted() { world =>
@@ -843,8 +927,16 @@ object AssetServiceContract:
       displays: DisplayService,
       reads: ReadService,
       figures: FigureService,
-      transactions: SharedTransactor
-  )
+      transactions: SharedTransactor,
+      cover: CoverService
+  ):
+    def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using
+        Granted.MediaWrite
+    ): Either[Problems, Asset] =
+      val thumbnails = new NewFigure.Thumbnails:
+        def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+          Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+      cover.upload(source, provider, key, bytes, creator, CoverFiles(Bytes.Limit(1024L), thumbnails))
 
   def place: PictureTarget = PictureTarget.Place(PictureTarget.Id("zq_place"))
   def event: PictureTarget = PictureTarget.Event(PictureTarget.Id("zq_event"))
