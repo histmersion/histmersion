@@ -1133,3 +1133,65 @@ detail; generic CLI confirmation/job descriptors and tests; production server wi
 the four user-guide pages and this ledger. The three already-committed refactor tools receive formatting only in
 that result. S4's bundle container, service and public upload/export work follows separately; this section does not
 claim S4 or the later full multi-owner and cross-application M8 acceptance.
+
+## 19. S4 container work and serialization blocker (2026-12-14)
+
+S3 is committed as `e809f97af5` (`Complete restore and maintenance workflows`); §18 records its completed gates.
+S4 is unfinished. Its uncommitted model introduces manifest metadata, clocks, revision payloads, paging and
+streaming ports. The tar adapter uses bounded gzip buffers and loaned entry bodies, validates declared lengths,
+checks header checksums and confines archive paths. These are container foundations, not a working public bundle
+export, verify or upload workflow, and do not establish the real-volume memory requirement.
+
+The focused command `sbt --server -batch "util-data-infra/testOnly *StoredTarSuite; util-data-surface/testOnly
+*BundleEncodingSuite"` ran with the same scratch-only environment as §18. In `target/m8-s4-container.log`,
+StoredTarSuite passes **1 suite / 5 cases**, zero failed/ignored/cached suites: deterministic round trips with
+empty, aligned and unaligned bodies; header/path refusal; incorrect declared lengths; truncated/corrupt gzip;
+expanded-byte budget accounting. The link-type mutation also invalidates the checksum, so this test does not yet
+independently prove rejection of a correctly checksummed link header. No database or installed tool is used by
+these cases. BundleEncodingSuite did not run because production compilation failed first.
+
+The intended separate stored/domain models require Chimney conversions (`models-per-layer`). In the initial
+infra placement, `target/m8-s4-tar2.log` reports at `StoredManifest.scala:13`:
+
+```text
+import io.scalaland.chimney.dsl.*
+value scalaland is not a member of io
+```
+
+The architecture table includes Chimney in surface libraries, not infra libraries or its allow-list. A subsequent
+attempt to implement the codec port at surface also fails. `target/m8-s4-container.log` reports five derivation
+failures, for StoredManifest and its Instance, File, Blobs and Reference records, beginning with:
+
+```text
+Derivation of KindlingsJsonValueCodec[com.histmersion.util.data.exchange.stored.StoredManifest.Instance] is globally disabled.
+```
+
+Surface has no allowed derivation scopes. Infra permits stored derivation only under `com.histmersion.util.data.stored`;
+the draft's nested `util.data.exchange.stored` namespace would also need ordinary product-code correction when
+returning the records to infra. Neither compiler settings nor enforcement files were changed. The lane stops this
+implementation rather than hand-mapping records, hand-writing codecs, changing derivation policy or relocating
+stored records again to evade the boundary.
+
+The proposed owner decision is an enforcement-only prerequisite permitting Chimney for infra stored/domain
+conversion, followed by the product implementation with codecs in the existing authorised stored scope. No such
+decision or permission is assumed, and no issue, pull request or comment has been published on the owner's behalf.
+
+Reviewable work remains uncommitted in these groups:
+
+- Proposed `Add bounded bundle archive streaming`: exchange/Bundle.scala and BundleService.scala in util-data-model;
+  exchange/StoredTar.scala and StoredTarSuite.scala in util-data-infra. The service twin currently delegates to an
+  Archives port; its shared contract and concrete archive implementation are still outstanding.
+- Proposed `Encode bundle manifests and record revisions`: exchange/stored/StoredManifest.scala and
+  BundleEncoding.scala in util-data-surface, plus exchange/BundleEncodingSuite.scala there. This is the blocked
+  draft, not a proposed permanent surface codec location. It covers canonical JSON, revisions, content IDs,
+  format/schema checks and blob fanout names; its compile and tests are not established.
+
+S4 storage staging/reservations, owner snapshot bindings, full record/reference validation, settings reload,
+REST/CLI/instance workflows, replay, disconnect cleanup, both-twin contracts and real-volume memory evidence remain
+outstanding. Root Test/compile and the full required slice gates have not been rerun for S4: the known production
+compile failure prevents a successful slice gate. No master answer was re-recorded and no S4 completion is claimed.
+
+The seven draft Scala files pass ImportConventions --check after the existing committed tool adjusted imports in
+StoredTar.scala and BundleEncodingSuite.scala. The format script, including its negative canary, passes in
+`target/m8-s4-blocker-format.log`; the strict documentation build passes in `target/m8-s4-blocker-docs.log`.
+These checks do not replace the blocked production compile or the outstanding S4 slice gates.
