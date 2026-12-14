@@ -24,7 +24,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5b** catalogue contribution | registered four-kind and seven-auxiliary contribution; canonical owner decisions, twin contracts and compact whole/since replay; §34 | S6/S7 execute all three planning rounds; S8/S9 imports/apply/ledger/final rows remain pending |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
-| **S5e** goals/worklists/identity | later engine work is no prerequisite for data preservation | existing Goal/QueueItem/aliases/tombstones and follow-up services, twin contracts and original reports/rows; no empty M9 placeholder |
+| **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | not started | complete 24,602-line planner answer, production decision adapters, generated laws and valid cache-off Stainless rename/fold/determinism verdicts |
 | **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
 | **S8** import/dry run | not started | every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
@@ -1679,3 +1679,77 @@ parse-error canary; the import audit checked all 44 changed Scala files with zer
 passed. Logs are `target/m8-s5b-final-gates.log`, `target/m8-s5b-final-recheck.log`,
 `target/m8-s5b-final-format.log` and `target/m8-s5b-final-imports.log`. No further owner decision or enforcement
 change is required for S5b. The work remains on `pr-m8-s5`, in signed local commits, without a push.
+
+## 35. S5e automation and identity owner data paths (2026-12-15)
+
+Automation now supplies Goal, QueueItem and goal-alias entries through the existing util-data contribution
+port. Server composition registers automation and identity beside the existing library and catalogue readers.
+The original automation Goal and plan models remain canonical. Owner services retain goal identity, origin,
+creator, notes, tags, regions, historical bounds, parent, plan/approval/budget, links and schedules; queue
+services retain local ids, actors, creator and job/goal annotations. Stored archive records use Chimney.
+The JSON boundary now lifts decimal newtypes through Kindlings for stored goal budgets.
+
+Goal reads include existing watch-manager schedules, with explicit goal schedules taking precedence and a
+deterministic manager-id tie-break. Importing schedules retains existing keyed rows and their execution state.
+No manager is started by reading or writing these data paths. Queue status decoding preserves master's
+`open`, `done` and `note` vocabulary. Revision checks refuse stale writes. Shared memory cells join the ambient
+transaction. Queue-id allocation has a separate nontransactional cell, matching PostgreSQL sequence consumption
+when a row transaction rolls back; the shared contract checks the next inserted id. Goal deletion/creation
+reproduces identity tombstone/untombstone effects through the identity
+service. PostgreSQL retains the adopted schema and its triggers.
+
+Identity owns public tombstone, UID-redirect and alias-deletion-clock reads/writes. Its shared contract covers
+strict cutoff equality, idempotent redirects, self-redirect refusal, Unicode codepoint ordering, retained
+unrelated records and rollback. Lower identity code imports no data-model types; the server supplies its
+carried adapter. No identity SQL moved into data or automation.
+
+Server's `IdentitySources` composes ordinary source and identity service calls in the same ambient transaction.
+It records alias deletion/recreation clocks on rename-back and source/finding tombstones on removal, including
+finding replacement during ordinary owner writes. Library's repository now writes only its source-alias table;
+its former alias-tombstone SQL moved to identity. `IdentitySourcesSuite` runs this composition on both twins,
+covering repeated reverse renames, local clock origin, strict cutoffs, source/finding identity and rollback.
+
+| Assignment | Executable evidence | Boundary |
+|---|---|---|
+| Original two-goal and three-queue-item setup, deleted goal and later task | `AutomationContributionSuite`, memory and PostgreSQL; ordinary owner-service creation/deletion/insertion | Inputs reproduce master's `DataOracleSuite` setup and `editBoth`; no later checkpoint or final-state seeding |
+| Whole/since Goal, QueueItem and goal-alias projections | Same suite, unchanged `data/bundle.txt` sections in their recorded order | Original timestamp/identity/revision normalization; this does not establish raw archive revision equality |
+| Goal deletion tombstone, whole/since cutoffs | Same suite plus `IdentityExchangeSuite`, both twins | The goal tombstone section is compared independently of catalogue's event tombstone |
+| Imported queue-row expectations and retained existing tasks | Same suite, unchanged `data/import.txt` queue text/order and explicit actor/creator assertions | Owner rows are exercised; the complete bundle importer/report remains S8 |
+| Goal/queue folds and rich row preservation | `AutomationDecisionSuite`; shared rich-owner contract | Status progress, joined notes, normalized unions, plans/approval choices, keyed links/schedules, open historical bounds, budgets, local identity and done-anywhere queue semantics; S6 selects folds |
+| Goal aliases and references | Shared owner contract and unchanged `alias-tables.txt` goal registration | Canonical old-slug resolution, independently clocked aliases, queue-link localization through its service |
+| Follow-up review tasks and worklog | Shared owner contract; unchanged `data/merge.txt` review/log text and reasons, explicit internal creator/person actor assertions | Public follow-up service writes atomically while retaining earlier queue items; S9 supplies the applied-merge inputs and job lifecycle |
+| Redirects and alias deletion clocks | Shared `IdentityExchangeSuite` and `IdentitySourcesSuite` | Public identity writes and detached ordered reads; source/finding and alias effects compose atomically; no second table owner |
+
+`AutomationContributionSuite` passed eight cases, four on each twin. `AutomationDecisionSuite` passed two pure
+cases; `IdentityExchangeSuite` and `IdentitySourcesSuite` each passed two cases, one on each twin. These are owner projection/decision/write
+contracts. Complete `data/import.txt` result/all-table execution, `data/merge.txt` planning, sessions, apply,
+ledger, job dispatch/details and full final-state replay retain their S6/S7/S8/S9 assignments. Existing job
+types/details are unchanged; no workflow, manager or run kind was added to the carried archive.
+
+No S5c or S5d dependency was needed. No immutable answer, capture, ledger classification, migration, enforcement
+file or suppression changed. This does not promote a pending global scenario section to complete evidence.
+
+Final local validation used the pinned GraalVM JDK 25.0.5.1. Root `Test/compile` passed, followed by
+`testOnly *` for all seven util-data parts, all five util-identity parts and all seven automation parts,
+including JVM/JS wire and verified parts. `library-infra/testOnly *Source*Suite` passed five suites / 103 cases;
+all ten architecture suites passed. These non-server checks comprise 53 suite runs / 271 cases.
+The final complete `server/testOnly *` rerun passed 123 suites / 1,012 cases, with zero failed or ignored.
+The successful matrix therefore comprises 176 suite runs / 1,283 cases. Test databases used
+127.0.0.1:55473 and names ending `_test`; converter execution used a temporary project and offline dependencies.
+
+The first full run exposed an old oracle-server fixture constructing the uncomposed source service: its
+unchanged rename replay reported `alias_tombstones 0 rows` instead of master's one row. The shared fixture now
+uses the same identity adapter as production, and the original replay passes. That run also left the optional
+converter suite ignored; the final run enabled it and passed its real asynchronous PDF-to-PostgreSQL case.
+Earlier server forks exited with `Forked test process exited with code 134`. The macOS crash report identified
+`JRSAppKitAWT registerAWTAppWithOptions` and `SIGABRT`; the final fork used
+`set Test / javaOptions += "-Djava.awt.headless=true"`. No test, assertion, source timeout or enforcement setting
+was disabled. The final run retained ordinary parallel suite scheduling.
+
+`scripts/enforcement/format-check.sh` passed its parse-error canary and tracked-source check. The written-import
+audit inspected all 30 changed Scala files with zero mismatches; `git diff --check` passed. Logs are
+`target/m8-s5e-complete-gates.log`, `target/m8-s5e-server-complete.log`, `target/m8-s5e-handoff-recheck.log`,
+`target/m8-s5e-format-last.log` and `target/m8-s5e-imports-last.log`. No further owner decision or enforcement
+prerequisite is needed for these S5e owner data paths. Work remains local on `m8-s5ce`, without a push.
+Code commits are `d8fa5fbf17` (identity ports), `7f7754fdba` (automation services/adapters) and
+`2fc517a88b` (identity composition and production registration). CI was not run.
