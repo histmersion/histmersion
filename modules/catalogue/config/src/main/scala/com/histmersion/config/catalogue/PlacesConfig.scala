@@ -1,10 +1,14 @@
-package com.histmersion.config.catalogue
+package com.histmersion
+package config.catalogue
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
+import domain.catalogue.gazetteer.{Gazetteer, GazetteerService}
+import domain.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.config.NewtypeConfig.given
+
 import hearth.kindlings.sconfigderivation.{ConfigDecodingError, ConfigReader}
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.Transformer
 import org.ekrich.config.Config
 
 final case class PlacesConfig(
@@ -107,7 +111,10 @@ object PlacesConfig:
   object OpenStartWindowYears extends Newtype[Int, Pure]
 
   type PointAreaKinds = PointAreaKinds.T
-  object PointAreaKinds extends Newtype[String, Pure]
+  object PointAreaKinds extends Newtype[String, Pure]:
+    given Transformer[PointAreaKinds, Gazetteer.PointAreaKinds]:
+      def transform(value: PointAreaKinds): Gazetteer.PointAreaKinds =
+        Gazetteer.PointAreaKinds.lift.rewrapped(value)
 
   type PointAreaFixBatch = PointAreaFixBatch.T
   object PointAreaFixBatch extends Newtype[Int, Pure]

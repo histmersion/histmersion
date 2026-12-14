@@ -310,6 +310,9 @@ object Gazetteer:
     private[gazetteer] def lifted(raw: String): PointAreaKinds = carry(raw)
     private[gazetteer] def rawOf(value: PointAreaKinds.T): String = unwrap(value)
 
+    def listed(value: PointAreaKinds): Set[PointAreaKinds] =
+      unwrap(value).split(",").iterator.map(_.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).map(carry).toSet
+
   def DefaultPointAreaKinds: Vector[PointAreaKinds] =
     Vector(PointAreaKinds.lifted("region"), PointAreaKinds.lifted("polity"), PointAreaKinds.lifted("people"))
 

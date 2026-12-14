@@ -152,6 +152,7 @@ import util.settings.{Page, Reload, Setting}
 import util.storage.{Files, Key, Location, Root, Watcher}
 
 import hearth.kindlings.sconfigderivation.ConfigReader
+import io.scalaland.chimney.dsl.*
 import org.ekrich.config.ConfigValueFactory
 import scribe.Logger
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
@@ -236,6 +237,9 @@ import scala.jdk.CollectionConverters.*
         .map(_.toString)
       dataConf <- DataConfig.settings(layers.resolved).left.map(_.toString)
       placesConf <- PlacesConfig.settings(layers.resolved).left.map(_.toString)
+      pointAreaKinds = Gazetteer.PointAreaKinds.listed(
+        placesConf.sources.pointAreaKinds.transformInto[Gazetteer.PointAreaKinds]
+      )
       maxPage <- ConfigReader[PlacesControllers.Limits.MaxPage]
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
         .left
@@ -798,7 +802,7 @@ import scala.jdk.CollectionConverters.*
                                     Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
                                   openStartWindowYears =
                                     Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
-                                  pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
+                                  pointAreaKinds = pointAreaKinds,
                                   batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
                                 )
                               ),
@@ -810,7 +814,7 @@ import scala.jdk.CollectionConverters.*
                               gazetteerSettings = CatalogueJobs.Settings(
                                 batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
                                 toleranceKm = GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
-                                pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
+                                pointAreaKinds = pointAreaKinds
                               ),
                               basemap = BasemapService(
                                 basemapStore,
