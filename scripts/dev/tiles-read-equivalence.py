@@ -30,8 +30,8 @@ def coordinate(lon, lat, zoom):
 
 def quantiles(values):
     ordered = sorted(values)
-    return {name: ordered[min(len(ordered) - 1, int(len(ordered) * q))]
-            for name, q in (('p50', .5), ('p95', .95))}
+    return dict({name: ordered[min(len(ordered) - 1, int(len(ordered) * q))]
+                 for name, q in (('p50', .5), ('p95', .95))}, max=ordered[-1], samples=len(ordered))
 
 
 def index_lists(listing):

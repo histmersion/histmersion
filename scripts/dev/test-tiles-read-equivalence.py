@@ -57,8 +57,8 @@ class TileCoordinates(unittest.TestCase):
             self.assertEqual((child_x // 2, child_y // 2), (x, y))
 
     def test_tail_latency(self):
-        self.assertEqual(tiles.quantiles(list(range(100))), {'p50': 50, 'p95': 95})
-        self.assertEqual(tiles.quantiles([7]), {'p50': 7, 'p95': 7})
+        self.assertEqual(tiles.quantiles(list(range(100))), {'p50': 50, 'p95': 95, 'max': 99, 'samples': 100})
+        self.assertEqual(tiles.quantiles([7]), {'p50': 7, 'p95': 7, 'max': 7, 'samples': 1})
 
     def test_interactive_budget_refuses_a_first_read_above_100_ms(self):
         passed = {'first': {'p95': 100}, 'warm': {'p95': 2}}
