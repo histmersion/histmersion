@@ -10,13 +10,16 @@ object AddOriginRefresh:
   private val signature = "def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]"
   private val implementation = """private val restoredSite = AtomicReference(site)
     private def currentSite: Site = restoredSite.get()
-    def restored(origin: Id[Origin])(using Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+    def restored(origin: Id[Origin])(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
       quiet {
         val _ = restoredSite.updateAndGet(_.modify(_.origin).setTo(origin))
       }
     """
 
   def rewritten(source: String): String =
+    add(source.replace("(using Granted.SettingsWrite, quiet: Writes.Quiet)", "(using granted: Granted.SettingsWrite, quiet: Writes.Quiet)"))
+
+  private def add(source: String): String =
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val edits = tree.collect {
@@ -56,6 +59,7 @@ object AddOriginRefresh:
       val expected = Files.readString(root.resolve("expected.scala"), UTF_8)
       require(rewritten(before) == expected)
       require(rewritten(expected) == expected)
+      require(rewritten(expected.replace("using granted: Granted.SettingsWrite", "using Granted.SettingsWrite")) == expected)
       val shadowed = before.replace("def made =", "def made(site: Site) =")
       require(scala.util.Try(rewritten(shadowed)).isFailure)
       println("Origin refresh: fixture, shadow refusal and idempotence passed")
