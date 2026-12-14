@@ -75,15 +75,18 @@ import domain.library.sources.{
   SourceService
 }
 import domain.library.stored.StoredIngest
+import domain.media.assets.DisplayService
 import domain.media.assets.{
   AssetService,
   FigureHeader,
   IdentityService,
+  NewFigure,
   PictureControllers,
   PictureService,
   ReadService,
   TargetFacts
 }
+import domain.media.covers.{CoverFiles, CoverService}
 import domain.media.figures.FigureService
 import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
@@ -367,6 +370,8 @@ final case class TestComposition(
       citations: CitationService,
       storedAssets: Option[AssetService] = None,
       storedFigureLicences: Option[FigureService] = None,
+      storedCovers: Option[CoverService] = None,
+      storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
       storedMedia: Option[ReadService] = None,
       storedAssetLinks: Option[AssetLinkService] = None,
@@ -490,6 +495,25 @@ final case class TestComposition(
       figureMeasure = FigureHeader,
       figureLicences =
         storedFigureLicences.getOrElse(FigureService.InMemory(library, Source.Media(), TestComposition.clock)),
+      covers = storedCovers.getOrElse(
+        CoverService.InMemory(
+          transactions,
+          storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
+          storedPictures.getOrElse(
+            PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
+          ),
+          DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty))
+        )
+      ),
+      coverFiles = CoverFiles(
+        media.media.maxBytes,
+        storedCoverThumbnails match
+          case Some(found) => found
+          case None        =>
+            new NewFigure.Thumbnails:
+              def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+                Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+      ),
       assetLimit = media.limits.assetBytes,
       mediaReads = storedMedia.getOrElse(ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode)),
       pictures = storedPictures.getOrElse(

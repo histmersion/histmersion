@@ -27,6 +27,7 @@ import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
 import api.media.assets.{AssetOperations, IiifOperations}
+import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
@@ -46,7 +47,7 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
-import config.media.IiifConfig
+import config.media.{CoverConfig, IiifConfig}
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -137,6 +138,7 @@ import domain.media.assets.{
   ReadService
 }
 import domain.media.assets.IiifControllers.Handlers as IiifHandlers
+import domain.media.covers.{CoverControllers, CoverHandlers, CoverService}
 import domain.media.figures.{FigureService, LicenceControllers, LicenceHandlers}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
@@ -295,6 +297,8 @@ final class Composition(
     val mediaReads: ReadService,
     val assets: AssetService,
     val figureLicences: FigureService,
+    val covers: CoverService,
+    val coverFiles: CoverService.Files^,
     val assetLinks: AssetLinkService,
     val figureMeasure: NewFigure.Measure,
     val assetLimit: Bytes.Limit,
@@ -463,6 +467,7 @@ final class Composition(
       registry.commands[PictureOperations](PictureOperations) ++
       registry.commands[AssetOperations](AssetOperations) ++
       registry.commands[FigureOperations](FigureOperations) ++
+      registry.commands[CoverOperations](CoverOperations) ++
       registry.commands[AssetLinkOperations](AssetLinkOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
@@ -496,6 +501,7 @@ final class Composition(
       PictureOperations.requirements ++
       AssetOperations.requirements ++
       FigureOperations.requirements ++
+      CoverOperations.requirements ++
       IiifOperations.requirements ++
       AssetLinkOperations.requirements ++
       ArticleOperations.requirements ++
@@ -716,6 +722,8 @@ final class Composition(
   lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
   lazy val licenceControllers: LicenceControllers = LicenceControllers(figureLicences)
   lazy val licenceHandlers: LicenceHandlers = LicenceHandlers(licenceControllers, authorizer)
+  lazy val coverControllers: CoverControllers^ = CoverControllers(covers, coverFiles, pictureControllers)
+  lazy val coverHandlers: CoverHandlers^ = CoverHandlers(coverControllers, authorizer)
   lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
   lazy val iiifControllers: IiifControllers = IiifControllers(assets, ImageRenderer, imageSettings)
@@ -843,6 +851,7 @@ final class Composition(
       registry.documented[PictureOperations](PictureOperations) ++
       registry.documented[AssetOperations](AssetOperations) ++
       registry.documented[FigureOperations](FigureOperations) ++
+      registry.documented[CoverOperations](CoverOperations) ++
       registry.documented[IiifOperations](IiifOperations) ++
       registry.documented[AssetLinkOperations](AssetLinkOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
@@ -883,6 +892,7 @@ final class Composition(
       admitted[PictureOperations](PictureOperations, pictureHandlers) ++
       admitted[AssetOperations](AssetOperations, figureHandlers) ++
       admitted[FigureOperations](FigureOperations, licenceHandlers) ++
+      admitted[CoverOperations](CoverOperations, coverHandlers) ++
       admitted[IiifOperations](IiifOperations, iiifHandlers) ++
       admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
       admitted[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
@@ -946,6 +956,24 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  def coverSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CoverConfig]] =
+    graph
+      .node[CoverConfig](
+        Plan.Name("media.cover-upload"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.media.max-bytes"),
+          Plan.Key("histmersion.media.thumb-px"),
+          Plan.Key("histmersion.media.thumbnail-timeout-seconds")
+        )
+      )(building =>
+        CoverConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def imageSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Iiif.Settings]] =
     graph
       .node[Iiif.Settings](

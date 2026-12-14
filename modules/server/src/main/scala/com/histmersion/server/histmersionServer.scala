@@ -106,7 +106,9 @@ import domain.media.assets.IdentityService
 import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
+import domain.media.assets.{Asset, Bytes, DisplayedRepo, DisplayService, NewFigure, ProviderAsset}
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
+import domain.media.covers.{CoverFiles, CoverService}
 import domain.media.figures.FigureStore
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
@@ -125,6 +127,7 @@ import domain.research.articles.{ArticleService, PostgresArticleRepository, Rese
 import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
+import kernel.boundary.converter.Conversion
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
@@ -439,6 +442,7 @@ import scala.jdk.CollectionConverters.*
                     )
                     maintenanceSettings <- MaintenanceWiring.nodes(graph)
                     bundleSettings <- BundleWiring.nodes(graph)
+                    coverSettings <- Composition.coverSettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -459,7 +463,8 @@ import scala.jdk.CollectionConverters.*
                     imageSettings,
                     backupSettings,
                     maintenanceSettings,
-                    bundleSettings
+                    bundleSettings,
+                    coverSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -486,7 +491,8 @@ import scala.jdk.CollectionConverters.*
                           imageSettings,
                           backupSettings,
                           maintenanceSettings,
-                          bundleSettings
+                          bundleSettings,
+                          coverSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -761,6 +767,50 @@ import scala.jdk.CollectionConverters.*
                               ),
                               figureMeasure = FigureHeader,
                               figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
+                              covers = CoverService(
+                                opened.transactor,
+                                AssetService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  mediaSite
+                                ),
+                                PictureService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                DisplayService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  DisplayedRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                )
+                              ),
+                              coverFiles = new CoverService.Files:
+                                def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] =
+                                  val settings = coverSettings.current
+                                  CoverFiles(
+                                    settings.maxBytes,
+                                    converter.thumbnails(
+                                      Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                      settings.thumbnailTimeoutSeconds
+                                    )
+                                  ).prepare(key, bytes)
+                                def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] =
+                                  val settings = coverSettings.current
+                                  CoverFiles(
+                                    settings.maxBytes,
+                                    converter.thumbnails(
+                                      Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                      settings.thumbnailTimeoutSeconds
+                                    )
+                                  ).thumbnail(key, figure)
+                              ,
                               assetLimit = media.limits.assetBytes,
                               mediaReads = ReadService(
                                 transactor = opened.transactor,

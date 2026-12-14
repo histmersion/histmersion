@@ -3,6 +3,7 @@ package server
 
 import api.kernel.operation.{Catalogue, Command, Operation, Surface}
 import api.media.assets.AssetOperations
+import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
@@ -68,3 +69,17 @@ final class MediaRegistriesSuite extends FunSuite:
         Command.Parameter.Name("target_id")
       )
     )
+
+  test("the binary Calibre cover upload is documented once with its write entitlement"):
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    assertEquals(CoverOperations.operations.size, 1)
+    assertEquals(CoverOperations.operation(CoverOperations.Put).surfaces.offered, Vector(Surface.Rest))
+    CoverOperations.requirements.foreach { expected =>
+      assertEquals(
+        composition.requirements.all.count(found => found.id == expected.id && found.permission == expected.permission),
+        1
+      )
+    }
+    assertEquals(composition.tools.count(_.name == Operation.Id("media_put_cover")), 0)
+    val route = CoverOperations.operation(CoverOperations.Put).endpoint.showShort
+    assertEquals(composition.documented.count(_.showShort == route), 1)
