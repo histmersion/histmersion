@@ -102,6 +102,17 @@ final class PluginsConfigSuite extends FunSuite:
     assertEquals(read.texts(Settings.Key("absent")), Right(Vector.empty))
     assertEquals(read.text(Settings.Key("api-key")), Right(None))
 
+  test("lent host values beat first-party defaults while explicit plugin values still win"):
+    val media = Plugin.Info(Plugin.Info.Id("media-met"), Plugin.Info.Version("0.1.0"), Plugin.Spi.current)
+    def candidates(text: String) =
+      configured(text).block(media, loader).map(_.number(Settings.Key("media.met.candidates")))
+    assertEquals(candidates(""), Right(Right(Some(Settings.Number(20)))))
+    assertEquals(candidates("histmersion.media.met.candidates = 7"), Right(Right(Some(Settings.Number(7)))))
+    assertEquals(
+      candidates("histmersion.media.met.candidates = 7\nhistmersion.plugins.media-met.media.met.candidates = 8"),
+      Right(Right(Some(Settings.Number(8))))
+    )
+
   test("a value of the wrong kind is Invalid naming its key; a key the defaults do not name is unknown"):
     val read = block("histmersion.plugins.zq-probe { per-host = many, perhost = 3, limits.brust = 1 }")
     assertEquals(
