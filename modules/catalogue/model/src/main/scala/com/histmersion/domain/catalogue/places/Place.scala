@@ -72,6 +72,9 @@ object Place:
 
   type Geometry = Geometry.T
   object Geometry extends Newtype[String, Pure]:
+    trait Equality:
+      def same(one: Option[Geometry], other: Option[Geometry]): Either[Problems, Boolean]
+
     private[catalogue] def lifted(raw: String): Geometry = carry(raw)
     private[catalogue] def rawOf(value: Geometry.T): String = unwrap(value)
 
@@ -295,7 +298,7 @@ object Place:
       sourceStartUnknown: Override.SourceStartUnknown,
       point: Option[Geometry],
       sourceGeom: Option[Geometry]
-  )
+  ) derives CanEqual
 
   object Override:
     type Reason = Reason.T

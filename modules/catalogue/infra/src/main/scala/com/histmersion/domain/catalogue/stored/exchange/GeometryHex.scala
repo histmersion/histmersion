@@ -16,9 +16,14 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.util.Try
 
 type GeometryHex = GeometryHex.T
-object GeometryHex extends Newtype[String, Pure]:
+object GeometryHex extends Newtype[String, Pure] with Place.Geometry.Equality:
   private def invalid: Problems =
     NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Place.entry, Bundle.File.Lines(1)))
+
+  def same(one: Option[Place.Geometry], other: Option[Place.Geometry]): Either[Problems, Boolean] =
+    (one, other) match
+      case (Some(first), Some(second)) => for a <- of(first); b <- of(second) yield a == b
+      case _                           => Right(one.isEmpty && other.isEmpty)
 
   def of(geometry: Place.Geometry): Either[Problems, GeometryHex] =
     Try(readFromString[Json](Place.Geometry.rawOf(geometry))).toOption

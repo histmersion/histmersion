@@ -34,6 +34,18 @@ final case class Attestation(
     ctsUrn: Option[Attestation.CtsUrn] = None,
     note: Option[Attestation.Note] = None
 ):
+  def anchor: Attestation.Anchor =
+    if quote.exists(value => Attestation.Quote.rawOf(value).nonEmpty) || charStart.nonEmpty then
+      Attestation.Anchor.Positional
+    else Attestation.Anchor.Unpositioned
+
+  def unanchored: Attestation =
+    this.modify(_.charStart).setTo(None).modify(_.charEnd).setTo(None).modify(_.chunkOrd).setTo(None)
+
+  def equivalent(other: Attestation): Attestation.Match =
+    if targetType == other.targetType && targetId == other.targetId && quote == other.quote then Attestation.Match.Same
+    else Attestation.Match.Different
+
   def reanchored(text: Passage.Text): Option[Attestation] =
     quote.flatMap(value => Attestation.Quote.reanchored(value, this, text))
 
@@ -41,6 +53,12 @@ final case class Attestation(
     this.targetType == targetType && Attestation.TargetId.rawOf(this.targetId) == Attestation.TargetId.rawOf(targetId)
 
 object Attestation:
+  enum Anchor derives CanEqual:
+    case Positional, Unpositioned
+
+  enum Match derives CanEqual:
+    case Same, Different
+
   type Id = Id.T
   object Id extends Newtype[Long, Pure]:
     private[catalogue] def lifted(raw: Long): Id = carry(raw)
