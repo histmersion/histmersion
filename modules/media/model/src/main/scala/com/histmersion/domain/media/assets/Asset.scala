@@ -47,16 +47,20 @@ object Asset:
     case Figure, Photo, Map, Plan, Scan
 
   type Source = Source.T
-  object Source extends Newtype[String, Pure]
+  object Source extends Newtype[String, Pure]:
+    private[media] def trimmed(source: Source): Source = carry(unwrap(source).trim)
 
   type Provider = Provider.T
   object Provider extends Newtype[String, Pure]
 
   type Key = Key.T
-  object Key extends Newtype[String, Pure]
+  object Key extends Newtype[String, Pure]:
+    def nonblank(key: Key): Option[Key] = Option(unwrap(key).trim).filter(_.nonEmpty).map(carry)
+    private[assets] def text(key: Key): String = unwrap(key)
 
   type Url = Url.T
-  object Url extends Newtype[String, Pure]
+  object Url extends Newtype[String, Pure]:
+    private[media] def calibre(key: Key): Url = carry(s"calibre:book/${Key.text(key)}")
 
   type Caption = Caption.T
   object Caption extends Newtype[String, Pure]

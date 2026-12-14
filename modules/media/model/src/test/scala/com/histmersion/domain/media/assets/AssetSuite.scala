@@ -33,6 +33,15 @@ final class AssetSuite extends FunSuite:
     assertEquals(Mime.imageType(Mime("IMAGE/PNG; charset=binary")), Some(Mime("image/png")))
     assertEquals(Mime.imageType(Mime("text/html; charset=utf-8")), None)
 
+  test("local cover keys and filenames preserve master's trimming and safe-name rules"):
+    assertEquals(Asset.Key.nonblank(Asset.Key(" 42 ")), Some(Asset.Key("42")))
+    assertEquals(Asset.Key.nonblank(Asset.Key(" \t")), None)
+    assertEquals(Name.calibre(Asset.Key("42"), Name("jpeg")), Name("cover-calibre-42.jpeg"))
+    assertEquals(Name.calibre(Asset.Key("../../a á"), Name("png")), Name("cover-calibre-.._.._a_.png"))
+    assertEquals(Name.coverThumbnail(Asset.Key("42")), Name("cover-42"))
+    assertEquals(Asset.Url.calibre(Asset.Key("42")), Asset.Url("calibre:book/42"))
+    assertEquals(Asset.Source.trimmed(Asset.Source(" source ")), Asset.Source("source"))
+
   test("asset dates accept one-sided and fully open periods and reject inversions"):
     assertEquals(Asset.Period.from(start = None, end = None), Right(Asset.Period.open))
     assert(Asset.Period.from(start = Some(Year(-1000L)), end = None).isRight)
