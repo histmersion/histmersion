@@ -1073,7 +1073,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"map tile upkeep failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local) {
                                           composition.runner.drain()
@@ -1117,7 +1117,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"an events job failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.SettingsWrite, Principal.Local)(composition.basemapRunner.drain())
                                         .flatMap(identity)
