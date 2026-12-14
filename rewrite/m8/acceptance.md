@@ -20,8 +20,8 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
-| **S5a** library contribution | M4 handoff; inspect landed services before use | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
-| **S5b** catalogue contribution | copied data/exchange answers present | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
+| **S5a** library contribution | normalization/range primitives only; reader prototype withdrawn under E-CONCEPT; §23 | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
+| **S5b** catalogue contribution | copied answers present; period prototype withdrawn under E-CONCEPT; §23 | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
 | **S5e** goals/worklists/identity | later engine work is no prerequisite for data preservation | existing Goal/QueueItem/aliases/tombstones and follow-up services, twin contracts and original reports/rows; no empty M9 placeholder |
@@ -1398,3 +1398,31 @@ execute its setup mutations, and S5a's cross-owner reference/re-anchor checks ne
 This task explicitly singled out the Chimney prerequisite for cherry-picking; no other prerequisite integration,
 branch change, duplicate catalogue owner implementation, push or stash was performed. The required M6 handoff
 needs integration into the stack before those parts can be compiled and exercised through their actual services.
+
+## 23. Rebased prerequisites and S5 boundary checkpoint (2026-12-14)
+
+The stack now contains `next-base` at `196b854780bf384d51156d65e6665df7f05782f9`.
+The missing M6 services and source-reference handoff described in §22 are present. The duplicate cherry-pick of
+#532 dropped out during the rebase; the Chimney mappings remain a separate commit. No enforcement code or
+immutable oracle answer was changed.
+
+The retained S5 code supplies Unicode fingerprints, significant words, name/tag unions and author richness;
+optional historical bounds with overlap, hull and narrower-span decisions; DOI resolver normalization;
+checksum-checked ISBN-10/13 matching; and codepoint ordering for legacy ISBN metadata. Author dates and suffixes
+do not outweigh fuller forenames. These are primitives, not an executable library or catalogue contribution.
+
+A source/finding/assessment reader prototype used detached PostgreSQL snapshots, UID/composite pagination,
+strict since clocks, an InMemory twin, typed record codecs and Chimney mappings. Its source contract passed
+eight cases across both twins; its assessment contract passed four, including rename/delete/recreate behavior.
+The period decision and codec tests also passed. However, `architecture/testOnly *` rejected four parallel
+model-layer types with `[E-CONCEPT]`: `Source`, `Finding`, `Assessment` and `Period`, each already represented in
+the model layer. The rule is “one concept, one type per layer.” Renaming those copies would not correct the design.
+
+The copies and their dependent reader draft were removed from the build. The complete prototype is preserved
+locally as `target/m8-s5-prototype.patch`, based on `f121f701da`, SHA-256
+`510c0ab0337dada78625fedfa0fcd2c7e48b124dbf07217c725fec55ccf01965`. Its passing contracts establish prototype
+behavior only. The carried boundary records must be separated from merge rules over the canonical domain models;
+no exception to E-CONCEPT has been adopted.
+
+S5a/S5b remain incomplete. No whole/since replay, import, referrer/re-anchor, planning or final-row ledger section
+is promoted by this checkpoint. The bundle source remains explicitly unbound for missing owner adapters.

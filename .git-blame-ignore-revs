@@ -9,3 +9,6 @@
 # Align operation header imports with lane conventions
 fb869cdc4021a6efb3a5c325cc7d9b2b83230f9e
 f6f262e12083cda67eb3ba5f3f1e74cfc6889827
+
+# Format the combined bookmark restore and listing behavior
+29688d3fa89bb043c19628f4f24288b1699f4a88
