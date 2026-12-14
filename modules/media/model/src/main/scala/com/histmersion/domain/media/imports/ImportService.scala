@@ -7,12 +7,12 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, PictureTarget}
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -49,8 +49,7 @@ object ImportService:
       val check = ImportCheck(provider, target, Asset.Time.of(clock), found, qid)
       transactor.write(repository.record(check))
 
-  final class InMemory[S](state: AtomicReference[S], memory: AssetService.Memory[S], clock: Clock)
-      extends ImportService:
+  final class InMemory[S](state: SharedState[S], memory: AssetService.Memory[S], clock: Clock) extends ImportService:
     def checks(provider: Asset.Provider): Either[Problems, Vector[ImportCheck]] =
       Right(ImportCheck.ordered(memory.media(state.get()).checks.filter(_.provider == provider)))
 
@@ -61,7 +60,9 @@ object ImportService:
         qid: Option[ImportCheck.Qid],
         creator: Creator
     )(using Granted.MediaWrite): Either[Problems, Unit] =
-      record(ImportCheck(provider, target, Asset.Time.of(clock), found, qid))
+      state.joined {
+        record(ImportCheck(provider, target, Asset.Time.of(clock), found, qid))
+      }
 
     @tailrec private def record(check: ImportCheck): Either[Problems, Unit] =
       val before = state.get()
@@ -69,4 +70,4 @@ object ImportService:
       val previous = media.checks.find(_.same(check))
       val next = check.modify(_.qid).setTo(check.qid.orElse(previous.flatMap(_.qid)))
       val after: MediaState = media.modify(_.checks).setTo(media.checks.filterNot(_.same(check)) :+ next)
-      if state.compareAndSet(before, memory.updated(before, after)) then Right(()) else record(check)
+      if state.compareAndSet(before = before, after = memory.updated(before, after)) then Right(()) else record(check)
