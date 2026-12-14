@@ -153,6 +153,35 @@ final class MediaJobsSuite extends FunSuite:
       requester = Creator.unrecorded
     )
 
+  final private class Workers(world: MediaStoreContract.Fixture) extends SharedCapability:
+    val original = Rig(world)
+    val retained = Rig(world)
+
+  test("a queued import and its resumed cursor use the worker retained at admission"):
+    InMemoryMediaStoreSuite.fixture { world =>
+      val workers = Workers(world)
+      val started = loaded(workers.original.runner.start(workers.retained.request, workers.retained.jobs))
+      workers.retained.blockNext()
+      Scope.supervisedWith(workers) {
+        val running = Scope.fork(workers.original.drain())
+        try
+          assert(workers.retained.awaiting)
+          val _ = loaded(workers.original.runner.control.control(started, Job.Control.Action.Pause))
+        finally workers.retained.release()
+        loaded(running.join())
+      }
+      val original = workers.original
+      val retained = workers.retained
+      val paused = loaded(original.service.find(started.id))
+      assertEquals(paused.stage, Stage.Paused)
+      assertEquals(retained.searched.size, 40)
+      val _ = loaded(original.runner.control.control(paused, Job.Control.Action.Resume))
+      loaded(original.drain())
+      assertEquals(original.searched, Vector.empty)
+      assertEquals(retained.searched.size, 300)
+      assertEquals(loaded(original.service.find(started.id)).stage, Stage.Done)
+    }
+
   test("a 300-event import commits eight parts and checkpoints every answered event"):
     admitted { (rig, grant) =>
       given Granted.MediaWrite = grant

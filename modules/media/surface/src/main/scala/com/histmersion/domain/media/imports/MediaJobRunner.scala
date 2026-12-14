@@ -25,7 +25,8 @@ final class MediaJobRunner(
     answers: Answers
 ) extends SharedCapability:
   private val queue = ConcurrentLinkedQueue[Id[Job]]()
-  private val requests = ConcurrentHashMap[Id[Job], MediaJobs.Request]()
+  final private class Pending(val request: MediaJobs.Request, val worker: MediaJobs)
+  private val requests = ConcurrentHashMap[Id[Job], Pending]()
   private val cursors = ConcurrentHashMap[Id[Job], MediaJobs.Cursor]()
   private val stops = ConcurrentHashMap[Id[Job], Job.Stop]()
   private val lifecycle = ReentrantLock()
@@ -67,13 +68,15 @@ final class MediaJobRunner(
       covers <- jobs.pending(MediaJobRunner.covers)
     yield imports ++ covers
 
-  def start(request: MediaJobs.Request): Either[Problems, Job] = locked {
+  def start(request: MediaJobs.Request): Either[Problems, Job] = start(request, work)
+
+  def start(request: MediaJobs.Request, worker: MediaJobs): Either[Problems, Job] = locked {
     for
       _ <- available
       started <- jobs
         .create(MediaJobRunner.imports.kind, request.requester, Some(presentation.detail(request, None)))
         .map { job =>
-          val _ = requests.put(job.id, request)
+          val _ = requests.put(job.id, Pending(request, worker))
           val _ = queue.add(job.id)
           job
         }
@@ -154,11 +157,12 @@ final class MediaJobRunner(
     }
     claimed.flatMap {
       case None                 => Right(())
-      case Some((job, request)) =>
+      case Some((job, pending)) =>
+        val request = pending.request
         val steering = Steered(id)
         val result = Option(cursors.get(id)) match
-          case None         => work.run(request, steering)
-          case Some(cursor) => work.resume(cursor, steering)
+          case None         => pending.worker.run(request, steering)
+          case Some(cursor) => pending.worker.resume(cursor, steering)
         locked {
           val saved = result match
             case Left(problems) =>
