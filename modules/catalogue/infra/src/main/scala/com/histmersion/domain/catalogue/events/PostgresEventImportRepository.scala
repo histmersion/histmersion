@@ -8,8 +8,8 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
-import util.data.exchange.Carried
 import kernel.boundary.db.TextArrayDb.given
+import util.data.exchange.Carried
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 
@@ -152,20 +152,21 @@ final class PostgresEventImportRepository(events: PostgresEventRepository, excha
 
   def upsert(id: Event.Id, record: Event.CatalogueRecord)(using WriteTx): Either[Problems, Unit] =
     val document = CatalogueRecordJson.written(record)
+    val retrieved = events.exchangedAt
     val _ =
       sql"""INSERT INTO event_catalogue (provider, provider_id, event_id, url, label, kind, not_before, begin_by,
-                                         end_from, not_after, lat, lon, vei, magnitude, deaths, historicity, record)
+                                         end_from, not_after, lat, lon, vei, magnitude, deaths, historicity, record, retrieved_at)
             VALUES (${record.provider}, ${record.providerId}, $id, ${record.url}, ${record.label},
                     ${EventTaxonomy.canonical(record.kind)},
                     ${record.timeSpan.notBefore}, ${record.timeSpan.beginBy}, ${record.timeSpan.endFrom},
                     ${record.timeSpan.notAfter}, ${record.lat}, ${record.lon}, ${record.vei}, ${record.magnitude},
-                    ${record.deaths}, ${record.historicity}, $document::jsonb)
+                    ${record.deaths}, ${record.historicity}, $document::jsonb, coalesce($retrieved::timestamptz, now()))
             ON CONFLICT (provider, provider_id) DO UPDATE SET
               event_id = EXCLUDED.event_id, url = EXCLUDED.url, label = EXCLUDED.label, kind = EXCLUDED.kind,
               not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by, end_from = EXCLUDED.end_from,
               not_after = EXCLUDED.not_after, lat = EXCLUDED.lat, lon = EXCLUDED.lon, vei = EXCLUDED.vei,
               magnitude = EXCLUDED.magnitude, deaths = EXCLUDED.deaths, historicity = EXCLUDED.historicity,
-              record = EXCLUDED.record, retrieved_at = now()""".update.written
+              record = EXCLUDED.record, retrieved_at = EXCLUDED.retrieved_at""".update.written
     Right(())
 
   def markPart(read: EventImportService.PartRead)(using WriteTx): Either[Problems, Unit] =

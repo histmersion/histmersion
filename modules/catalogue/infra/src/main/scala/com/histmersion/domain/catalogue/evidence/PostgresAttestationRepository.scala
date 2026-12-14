@@ -8,14 +8,17 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.Schema
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None) extends AttestationService.Repository:
+import java.time.Clock
+
+final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None, creation: Option[Clock] = None)
+    extends AttestationService.Repository:
   private val cols =
     sql"a.id, a.citekey, a.target_type, a.target_id, a.quote, a.prefix, a.suffix, a.char_start, a.char_end, a.chunk_ord, a.page, a.canvas, a.xywh, a.cts_urn, a.note"
 
@@ -74,6 +77,7 @@ final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None)
   def create(att: Attestation)(using WriteTx, Creator): Either[Problems, Attestation] =
     val creator = summon[Creator]
     val mark = exchange.map(_.fresh(creator))
+    val createdAt = creation.map(Bundle.Time.now).orElse(mark.map(_.updated))
     for
       id <-
         sql"""INSERT INTO attestations (citekey, target_type, target_id, quote, prefix, suffix, char_start, char_end,
@@ -84,7 +88,7 @@ final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None)
             creator
           )}::jsonb, coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
                 coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
-                coalesce(${mark.map(_.updated)}::timestamptz, now()),
+                coalesce($createdAt::timestamptz, now()),
                 coalesce(${mark.map(_.updated)}::timestamptz, now()))
               RETURNING $returningCols"""
           .query[AttestationRow.Tuple]
@@ -110,6 +114,12 @@ final class PostgresAttestationRepository(exchange: Option[Carried.Site] = None)
     edit.ctsUrn.foreach(v => statements += sql"UPDATE attestations SET cts_urn = $v WHERE id = $id")
     edit.note.foreach(v => statements += sql"UPDATE attestations SET note = $v WHERE id = $id")
     val writtenRows = statements.result().map(_.update.written)
+    exchange.foreach { site =>
+      val at = Bundle.Time.now(site.clock)
+      if writtenRows.exists(_ > 0) then
+        val _ =
+          sql"UPDATE attestations SET updated_at = $at WHERE id = $id AND updated_at IS DISTINCT FROM $at".update.written
+    }
     Right(writtenRows.nonEmpty && writtenRows.sum > 0)
 
   def delete(id: Attestation.Id)(using WriteTx): Either[Problems, Boolean] =

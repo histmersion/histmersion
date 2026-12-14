@@ -583,7 +583,19 @@ object GazetteerService:
 
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
       state.joined {
-        Right(GazetteerImport.inMemoryHierarchy(state.get()))
+        CatalogueState.changed(state) { before =>
+          GazetteerImport.inMemoryHierarchy(before).map { (after, result) =>
+            val changed = after.relations.filterNot(before.relations.contains).map(_.childId).toSet
+            val marked = after
+              .modify(_.placeMarks)
+              .using(marks =>
+                exchange.fold(marks)(site =>
+                  marks.map((id, mark) => id -> (if changed(id) then site.touched(mark) else mark))
+                )
+              )
+            (marked, result)
+          }
+        }
       }
 
     def geocode(

@@ -152,7 +152,7 @@ object PeriodsControllers:
   private def creator(principal: Principal): Creator = principal match
     case Principal.Anonymous => Creator.Unattributed(Creator.Surface.Internal)
     case Principal.Person(_) => Creator.Manual(Creator.Part.Unrecorded)
-    case Principal.Local     => Creator.Manual(Creator.Part.Unrecorded)
+    case Principal.Local     => Creator.Unattributed(Creator.Surface.Rest)
 
   private def bound(name: String, value: Option[WireYear]): Either[Problems, Option[Year]] =
     value match

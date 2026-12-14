@@ -13,6 +13,8 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
+import java.nio.charset.StandardCharsets.UTF_8
+
 object CorrectionJson:
   final case class TimeSpanJson(
       notBefore: Option[Year],
@@ -23,6 +25,19 @@ object CorrectionJson:
 
   private def unreadable(column: Schema.Column): Problems =
     NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("corrections"), column = column))
+
+  def carried(value: Event.Correction.Value): Either[Problems, String] =
+    written(value).map(document => storedText(readFromString[Json](document)))
+
+  private def storedText(value: Json): String = value match
+    case Json.Obj(fields) =>
+      fields.fields
+        .sortBy((key, _) => (key.getBytes(UTF_8).length, key))
+        .map((key, value) => s"${writeToString(key)}: ${storedText(value)}")
+        .mkString("{", ", ", "}")
+    case Json.Arr(values) => values.map(storedText).mkString("[", ", ", "]")
+    case Json.Num(number) => number.toBigDecimal.fold(writeToString(value))(_.bigDecimal.toPlainString)
+    case Json.Null | Json.Bool(_) | Json.Str(_) => writeToString(value)
 
   def decoded(
       field: Event.Correction.Field,

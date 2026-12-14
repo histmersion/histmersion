@@ -21,7 +21,7 @@ import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -45,6 +45,18 @@ final class PostgresEventRepository(
     exchange: Option[Carried.Site] = None
 ) extends EventService.Repository,
       EventReadService.Repository:
+  private[catalogue] def exchangedAt: Option[Bundle.Time] = exchange.map(site => Bundle.Time.now(site.clock))
+
+  private def stamped(id: Event.Id)(using WriteTx): Unit = exchangedAt.foreach { at =>
+    val _ = sql"UPDATE events SET updated_at = $at WHERE id = $id AND updated_at IS DISTINCT FROM $at".update.written
+    val _ = sql"UPDATE event_aliases SET created_at = $at WHERE event_id = $id AND created_at = now()".update.written
+    val _ = sql"""UPDATE attestations SET updated_at = $at
+                  WHERE target_type = ${Attestation.TargetType.Event.wire} AND target_id = $id
+                    AND updated_at = now() AND updated_at IS DISTINCT FROM $at""".update.written
+    val _ = sql"""UPDATE corrections SET updated_at = $at
+                  WHERE target_kind = $eventTarget AND target_id = $id AND updated_at = now()""".update.written
+  }
+
   def namesOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Vector[String]]] =
     for
       label <- labelOf(id)
@@ -794,6 +806,7 @@ final class PostgresEventRepository(
             VALUES ($id, ${p.actor}, ${p.role}, ${p.citekey})
             ON CONFLICT (event_id, actor, role) DO UPDATE SET citekey = EXCLUDED.citekey""".update.written
     }
+    stamped(id)
     Right(())
 
   def patch(id: Event.Id, p: Event.Patch)(using WriteTx): Either[Problems, Unit] =
@@ -850,6 +863,7 @@ final class PostgresEventRepository(
               VALUES ($id, ${pp.actor}, ${pp.role}, ${pp.citekey})""".update.written
       }
     }
+    stamped(id)
     Right(())
 
   def rename(from: Event.Id, to: Event.Id)(using WriteTx): Either[Problems, Unit] =
@@ -864,6 +878,7 @@ final class PostgresEventRepository(
     val _ =
       sql"""INSERT INTO event_aliases (alias, event_id) VALUES ($from, $to)
             ON CONFLICT (alias) DO UPDATE SET event_id = EXCLUDED.event_id""".update.written
+    stamped(to)
     Right(())
 
   def delete(id: Event.Id)(using WriteTx): Either[Problems, Boolean] =
@@ -944,7 +959,7 @@ final class PostgresEventRepository(
           written match
             case Left(problems) => Left(problems)
             case Right(_)       => loop(tail)
-    loop(writes.toList)
+    loop(writes.toList).map(_ => stamped(id))
 
   def conflicts(using ReadTx): Either[Problems, Vector[Event.Correction]] =
     sql"""SELECT $correctionCols, NULL::text FROM corrections c
