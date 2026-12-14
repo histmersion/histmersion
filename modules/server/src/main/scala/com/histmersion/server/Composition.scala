@@ -168,6 +168,7 @@ import domain.research.articles.{
 }
 import domain.research.articles.review.{LedgerService, ReviewService}
 import domain.research.articles.stored.Yaml
+import domain.research.data.ResearchData
 import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -515,7 +516,7 @@ final class Composition(
     PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage)
   lazy val patchControllers: PatchControllers = PatchControllers(articlesControllers, articleWriting, putControllers)
   lazy val versionsControllers: VersionsControllers = VersionsControllers(articles, research.articleVersions)
-  lazy val articleExports: ExportControllers = ExportControllers(articles, coverage, Yaml())
+  lazy val articleExports: ExportControllers = researchData.renderer
   lazy val articleImports: ImportControllers = ImportControllers(articles, articleWriting, Yaml())
   lazy val renameControllers: RenameControllers = RenameControllers(articleWriting)
   lazy val deleteControllers: DeleteControllers = DeleteControllers(articleWriting)
@@ -526,7 +527,8 @@ final class Composition(
   lazy val audits: AuditService = AuditService(
     AuditService.Site(articles, sources, citations, MarkdownParser.tables, research.articleSummaryChars, clock)
   )
-  lazy val auditControllers: AuditControllers = AuditControllers(audits, ArticleFormatWording())
+  lazy val researchData: ResearchData = ResearchData(articles, audits, coverage, Yaml(), ArticleFormatWording())
+  lazy val auditControllers: AuditControllers = researchData.checks
   lazy val listings: ListingService = ListingService(ListingService.Site(articles, search))
   lazy val listControllers: ListControllers =
     ListControllers(listings, reviews, ArticleFilters(), searchLimits)

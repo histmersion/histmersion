@@ -954,6 +954,7 @@ object Article:
       case Unsourced(_) | OverlongCritique(_, _, _, _) | Undisputed(_, _)                => Outcome.Usage
 
   private[articles] trait Repository:
+    def inventory(using ReadTx): Either[Problems, ResearchInventory]
     def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]]
     def canonical(slug: Slug)(using ReadTx): Either[Problems, Slug]
     def slugs(using ReadTx): Either[Problems, Vector[Slug]]
