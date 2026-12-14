@@ -6,15 +6,15 @@ import java.nio.file.{Files, Path}
 import scala.meta.*
 
 object AddProjectionConfirmation:
-  def rewritten(source: String): String =
+  def rewritten(source: String, field: String = "confirmation"): String =
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val insertions = tree.collect {
       case application @ Term.Apply(Term.Name("Projection"), arguments) if !arguments.exists {
-            case Term.Assign(Term.Name("confirmation"), _) => true
+            case Term.Assign(Term.Name(name), _) if name == field => true
             case _                                         => false
           } =>
-        (application.pos.end - 1, if arguments.isEmpty then "confirmation = None" else ", confirmation = None")
+        (application.pos.end - 1, (if arguments.isEmpty then "" else ", ") + field + " = None")
     }
     insertions.sortBy(_._1).reverse.foldLeft(source) { case (text, (at, added)) =>
       text.substring(0, at) + added + text.substring(at)
@@ -27,13 +27,18 @@ object AddProjectionConfirmation:
       val expected = Files.readString(root.resolve("expected.scala"), UTF_8)
       require(rewritten(before) == expected)
       require(rewritten(expected) == expected)
+      require(rewritten("val p = Projection()", "job") == "val p = Projection(job = None)")
+      require(rewritten("val p = Projection(job = Some(plan))", "job") == "val p = Projection(job = Some(plan))")
       println("Projection confirmation: fixture and idempotence passed")
     else
-      arguments.foreach { file =>
+      val (field, paths) = arguments.toVector match
+        case Vector("--field", name, rest*) => (name, rest.toVector)
+        case rest => ("confirmation", rest)
+      paths.foreach { file =>
         val path = Path.of(file)
         val before = Files.readString(path, UTF_8)
-        val after = rewritten(before)
+        val after = rewritten(before, field)
         if before != after then
           val _ = Files.writeString(path, after, UTF_8)
-          println(s"made projection confirmation explicit in $file")
+          println(s"made projection $field explicit in $file")
       }
