@@ -10,6 +10,18 @@ object PluginScan {
   val ruleId: String = "E-PLUGINSCAN"
 
   val firstPartyEntrypoints: Map[String, Set[String]] = Map(
+    "plugins-media" -> Set(
+      "com.histmersion.plugins.media.WikidataPlugin",
+      "com.histmersion.plugins.media.DepictsPlugin",
+      "com.histmersion.plugins.media.MetPlugin",
+      "com.histmersion.plugins.media.ClevelandPlugin",
+      "com.histmersion.plugins.media.AicPlugin",
+      "com.histmersion.plugins.media.LocPlugin",
+      "com.histmersion.plugins.media.PleiadesPlugin",
+      "com.histmersion.plugins.media.OpenContextPlugin",
+      "com.histmersion.plugins.media.SmithsonianPlugin",
+      "com.histmersion.plugins.media.EuropeanaPlugin"
+    ),
     "plugins-gazetteers" -> Set(
       "com.histmersion.plugins.gazetteers.ClassicalWorld",
       "com.histmersion.plugins.gazetteers.NamedPeriods",
