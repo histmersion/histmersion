@@ -7,13 +7,27 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
-import util.data.exchange.Carried
-import util.database.Sql.rows
+import util.data.exchange.{Bundle, Carried}
+import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.{sql, Frag}
 
 final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exchange: Option[Carried.Site] = None)
     extends PlaceService.Repository:
+  private def stamped[A](body: => Either[Problems, A])(using WriteTx): Either[Problems, A] = body.map { value =>
+    exchange.foreach { site =>
+      val at = Bundle.Time.now(site.clock)
+      val _ = sql"""UPDATE places SET updated_at = $at
+                    WHERE updated_at = now() AND updated_at IS DISTINCT FROM $at""".update.written
+      val _ = sql"UPDATE place_aliases SET created_at = $at WHERE created_at = now()".update.written
+      val _ =
+        sql"UPDATE events SET updated_at = $at WHERE updated_at = now() AND updated_at IS DISTINCT FROM $at".update.written
+      val _ = sql"""UPDATE attestations SET updated_at = $at
+                    WHERE updated_at = now() AND updated_at IS DISTINCT FROM $at""".update.written
+    }
+    value
+  }
+
   def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
     PlaceQueries.search(asked, modernFrom)
 
@@ -63,35 +77,35 @@ final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exc
     PlaceWriteQueries.summaryOf(id)
 
   def addPlace(in: Place.Add)(using WriteTx)(using Creator): Either[Problems, Place.Summary] =
-    PlaceWriteQueries.addPlace(in, exchange.map(_.fresh(summon[Creator])))
+    stamped(PlaceWriteQueries.addPlace(in, exchange.map(_.fresh(summon[Creator]))))
 
   def addName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
-    PlaceWriteQueries.addName(id = id, name = name, lang = lang)
+    stamped(PlaceWriteQueries.addName(id = id, name = name, lang = lang))
 
   def removeName(id: Place.Id, name: Place.Name.Value, lang: Option[Place.Name.Lang])(using
       WriteTx
   ): Either[Problems, Place.NameChanged] =
-    PlaceWriteQueries.removeName(id = id, name = name, lang = lang)
+    stamped(PlaceWriteQueries.removeName(id = id, name = name, lang = lang))
 
   def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
       WriteTx
   )(using Creator): Either[Problems, Place.OverrideChanged] =
-    PlaceWriteQueries.setOverride(id, edit, tolerance)
+    stamped(PlaceWriteQueries.setOverride(id, edit, tolerance))
 
   def merge(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Place.Gone] =
-    PlaceWriteQueries.merge(from = from, into = into)
+    stamped(PlaceWriteQueries.merge(from = from, into = into))
 
   def remove(
       id: Place.Id,
       reason: Option[Place.Override.Reason],
       referred: Vector[(Referrer.Label, Place.Problem.Reference)]
   )(using WriteTx): Either[Problems, Place.Gone] =
-    PlaceWriteQueries.remove(id, reason, referred)
+    stamped(PlaceWriteQueries.remove(id, reason, referred))
 
   def rename(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Unit] =
-    PlaceWriteQueries.rename(from = from, to = to)
+    stamped(PlaceWriteQueries.rename(from = from, to = to))
 
 object PostgresPlaceRepository:
   private[places] def startCol = sql"CASE WHEN p.start_unknown THEN NULL ELSE lower(p.period) END"

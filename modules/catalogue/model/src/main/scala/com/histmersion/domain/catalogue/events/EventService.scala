@@ -189,7 +189,11 @@ object EventService:
   private[catalogue] def geometryIn(s: CatalogueState, event: Event): Option[Event.Geometry] =
     event.geometry.orElse(
       event.placeId.flatMap(id =>
-        s.places.get(id).flatMap(_.geometry).map(value => Event.Geometry.lifted(Place.Geometry.rawOf(value)))
+        s.overrides
+          .find(_.placeId == id)
+          .flatMap(_.point)
+          .orElse(s.places.get(id).flatMap(_.geometry))
+          .map(value => Event.Geometry.lifted(Place.Geometry.rawOf(value)))
       )
     )
 

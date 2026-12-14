@@ -82,7 +82,8 @@ object CatalogueContributionSuite extends Assertions:
   private[server] def fixture[A](
       twin: Twin,
       sourceSite: SourceService.Site,
-      suite: String = "m8_catalogue_contribution"
+      suite: String = "m8_catalogue_contribution",
+      creation: Option[Clock] = None
   )(use: World^ => A): A =
     val site = Carried.Site(sourceSite.clock, sourceSite.ids, sourceSite.origin)
     val periodSite =
@@ -225,7 +226,7 @@ object CatalogueContributionSuite extends Assertions:
               sourceSite.ids,
               exchange = Some(site)
             ),
-            AttestationService.InMemory(state, Some(lookup), Some(site)),
+            AttestationService.InMemory(state, Some(lookup), Some(site), creation),
             EventLinkService.InMemory(
               state,
               GeometryCodec(),
@@ -233,14 +234,18 @@ object CatalogueContributionSuite extends Assertions:
               find = (key, search) => right(passages.find(key, search)(using new ReadTx {})),
               settings = Live.fixed(TestComposition.linkSettings),
               exchange = Some(site),
-              findings = Some(findings)
+              findings = Some(findings),
+              canonical = key => right(lookup.canonical(key))
             ),
             EventImportService
               .InMemory(state, GeometryCodec(), sourceSite.clock, sourceSite.ids, Vector.empty, Some(site)),
             GazetteerService.InMemory(state, gazetteerSite, Some(site)),
             PeriodService.InMemory(periodState, Some(periodSite)),
             PlaceScopeService.InMemory(state),
-            values => CatalogueAuxiliary.InMemory(state).setSiteTypes(values)(using new WriteTx {}),
+            values =>
+              CatalogueAuxiliary
+                .InMemory(state)
+                .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))(using new WriteTx {}),
             carried
           )
         )
@@ -259,7 +264,7 @@ object CatalogueContributionSuite extends Assertions:
               leadsYears = TestComposition.proximity.leadsYears,
               Some(site)
             )
-            val evidenceRepository = PostgresAttestationRepository(Some(site))
+            val evidenceRepository = PostgresAttestationRepository(Some(site), creation)
             use(
               World(
                 sources,
@@ -290,7 +295,10 @@ object CatalogueContributionSuite extends Assertions:
                 GazetteerService(database.transactor, PostgresGazetteerRepository(Some(site)), gazetteerSite),
                 PeriodService(database.transactor, PostgresPeriodRepository(), periodSite),
                 PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
-                values => database.transactor.write(PostgresCatalogueAuxiliary().setSiteTypes(values)),
+                values =>
+                  database.transactor.write(
+                    PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
+                  ),
                 BundleWiring.catalogue(database.transactor, database.shared, sources, Bundle.PageSize(1))
               )
             )
@@ -507,7 +515,7 @@ final class CatalogueContributionSuite extends FunSuite:
               Event.Patch(
                 label = Some(Event.Label("A corrected eruption")),
                 kind = None,
-                timeSpan = None,
+                timeSpan = Some(record.timeSpan.modify(_.notBefore).setTo(Some(Year(-1620L)))),
                 historicity = None,
                 geometry = None,
                 placeId = None,
@@ -527,7 +535,36 @@ final class CatalogueContributionSuite extends FunSuite:
         val corrections = rows(world.carried, Entry.Name("entities/corrections.ndjson"), Bundle.Scope(None))
           .map(row => readFromString[CatalogueLine.Correction](Text.raw(row.payload)))
         assertEquals(catalogues.map(_.providerId), Vector(record.providerId))
-        assertEquals(corrections.map(_.field), Vector(Event.Correction.Field.Label.wire))
-        assertEquals(corrections.flatMap(_.eventUid), catalogues.map(_.eventUid))
+        assertEquals(
+          corrections.map(_.field),
+          Vector(Event.Correction.Field.Label.wire, Event.Correction.Field.TimeSpan.wire)
+        )
+        assertEquals(corrections.flatMap(_.eventUid).distinct, catalogues.map(_.eventUid))
+        val span = corrections.find(_.field == Event.Correction.Field.TimeSpan.wire).get
+        assertEquals(
+          span.value.asString,
+          Some("""{"beginBy": null, "endFrom": null, "notAfter": -1596, "notBefore": -1620}""")
+        )
+        assertEquals(
+          span.upstreamValue.asString,
+          Some("""{"beginBy": null, "endFrom": null, "notAfter": -1596, "notBefore": -1624}""")
+        )
+        val revised = record.modify(_.label).setTo(Event.Label("A newly revised eruption"))
+        val _ = right(
+          world.imports.save(
+            Vector(revised -> EventMerge.Placement.Existing(record.eventId, EventMerge.Rationale.Recorded(record.key))),
+            None
+          )
+        )
+        val checked = rows(world.carried, Entry.Name("entities/corrections.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.Correction](Text.raw(row.payload)))
+        val label = checked.find(_.field == Event.Correction.Field.Label.wire).get
+        assertEquals(label.status, Event.Correction.Status.Conflict.wire)
+        assertEquals(label.value.asString, Some("\"A corrected eruption\""))
+        assertEquals(label.upstreamNow.flatMap(_.asString), Some("\"A newly revised eruption\""))
+        assertEquals(
+          checked.find(_.field == Event.Correction.Field.TimeSpan.wire).map(_.status),
+          Some(Event.Correction.Status.Active.wire)
+        )
       }
   }

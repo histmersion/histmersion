@@ -285,8 +285,18 @@ object PlaceService:
                   before.names.filter(_.placeId == id) != after.names.filter(_.placeId == id) ||
                   before.relations.filter(_.childId == id) != after.relations.filter(_.childId == id) ||
                   before.links.filter(_.placeId == id) != after.links.filter(_.placeId == id) ||
-                  before.types.filter(_.placeId == id) != after.types.filter(_.placeId == id)
+                  before.types.filter(_.placeId == id) != after.types.filter(_.placeId == id) ||
+                  before.overrides.filter(_.placeId == id) != after.overrides.filter(_.placeId == id)
                 id -> (if edited && before.placeMarks.contains(id) then site.touched(mark) else mark)
+              }
+            )
+          )
+          .modify(_.eventMarks)
+          .using(marks =>
+            exchange.fold(marks)(site =>
+              marks.map { (id, mark) =>
+                val moved = before.events.get(id).flatMap(_.placeId) != after.events.get(id).flatMap(_.placeId)
+                id -> (if moved then site.touched(mark) else mark)
               }
             )
           )
@@ -948,6 +958,12 @@ object PlaceService:
               st
                 .modify(_.places)
                 .using(_.removed(f))
+                .modify(_.events)
+                .using(
+                  _.map((id, event) =>
+                    id -> (if event.placeId.contains(f) then event.modify(_.placeId).setTo(Some(i)) else event)
+                  )
+                )
                 .modify(_.relations)
                 .using(_.map(r => if r.parentId == f && r.childId != i then r.modify(_.parentId).setTo(i) else r))
                 .modify(_.links)
@@ -1075,9 +1091,17 @@ object PlaceService:
                   st
                     .modify(_.places)
                     .using(ps => ps.removed(o).updated(to, ps(o).modify(_.id).setTo(to)))
+                    .modify(_.events)
+                    .using(
+                      _.map((id, event) =>
+                        id -> (if event.placeId.contains(o) then event.modify(_.placeId).setTo(Some(to)) else event)
+                      )
+                    )
                     .modify(_.placeMarks)
                     .using(marks =>
-                      marks.get(o).fold(marks)(mark => marks.removed(o).updated(to, exchange.fold(mark)(_.touched(mark))))
+                      marks
+                        .get(o)
+                        .fold(marks)(mark => marks.removed(o).updated(to, exchange.fold(mark)(_.touched(mark))))
                     )
                     .modify(_.placePeriods)
                     .using(periods => periods.get(o).fold(periods)(value => periods.removed(o).updated(to, value)))

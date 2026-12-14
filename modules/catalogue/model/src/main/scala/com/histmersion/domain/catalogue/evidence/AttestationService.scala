@@ -9,12 +9,14 @@ import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.Clock
 
 trait AttestationService:
   def list(
@@ -189,7 +191,8 @@ object AttestationService:
   final class InMemory(
       state: SharedState[CatalogueState],
       lookup: Option[Sources] = None,
-      exchange: Option[Carried.Site] = None
+      exchange: Option[Carried.Site] = None,
+      creation: Option[Clock] = None
   ) extends AttestationService:
     private def catalogue: CatalogueState = state.get()
 
@@ -300,7 +303,7 @@ object AttestationService:
                   .modify(_.attestationMarks)
                   .using(_.updated(created.id, mark))
                   .modify(_.attestationCreated)
-                  .using(_.updated(created.id, mark.updated))
+                  .using(_.updated(created.id, creation.fold(mark.updated)(Bundle.Time.now)))
               }
             }
             Right(after.attestations.last)
@@ -340,7 +343,9 @@ object AttestationService:
           val _ = CatalogueState.updated(state) { s =>
             replaced(s, id, patched)
               .modify(_.attestationMarks)
-              .using(marks => marks.get(id).fold(marks)(mark => marks.updated(id, exchange.fold(mark)(_.touched(mark)))))
+              .using(marks =>
+                marks.get(id).fold(marks)(mark => marks.updated(id, exchange.fold(mark)(_.touched(mark))))
+              )
           }
           patched
         }

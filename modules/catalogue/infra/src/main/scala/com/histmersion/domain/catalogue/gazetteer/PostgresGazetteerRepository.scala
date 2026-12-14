@@ -8,7 +8,7 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.Reference
@@ -19,6 +19,11 @@ import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
 final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) extends GazetteerService.Repository:
+  private def stamped()(using WriteTx): Unit = exchange.foreach { site =>
+    val at = Bundle.Time.now(site.clock)
+    val _ = sql"""UPDATE places SET updated_at = $at
+                  WHERE updated_at = now() AND updated_at IS DISTINCT FROM $at""".update.written
+  }
 
   private def count(n: Int): Gazetteer.Count = Gazetteer.Count.lifted(n.toLong)
 
@@ -619,7 +624,9 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
       Right(())
 
   override def insertTextRelations(relations: Vector[Place.Relation])(using WriteTx): Either[Problems, Unit] =
-    if relations.isEmpty then Right(())
+    if relations.isEmpty then
+      stamped()
+      Right(())
     else
       val doc = Json.fromValues(
         relations.map(r =>
@@ -637,6 +644,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             FROM jsonb_to_recordset(${jsonText(doc)}::jsonb)
               AS d(child text, parent text, kind text, lo bigint, hi bigint)
             ON CONFLICT (child_id, parent_id, kind) DO UPDATE SET period = EXCLUDED.period""".update.written
+      stamped()
       Right(())
 
   override def deleteRelations(ids: Vector[Place.Id])(using WriteTx): Either[Problems, Unit] =
@@ -886,6 +894,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
             AND ST_Contains(region.geom, site.geom)
             AND site.id != region.id
           ON CONFLICT (child_id, parent_id, kind) DO NOTHING""".update.written
+      stamped()
       Gazetteer.HierarchyResult(
         edgesCreated = count(inserted),
         polygonPlaces = count(polygons.headOption.getOrElse(0)),

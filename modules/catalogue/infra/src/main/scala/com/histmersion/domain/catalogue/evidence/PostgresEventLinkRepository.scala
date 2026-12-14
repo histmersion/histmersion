@@ -87,19 +87,22 @@ final class PostgresEventLinkRepository(
 
   def saveCandidates(id: Event.Id, cs: Vector[Event.Candidate])(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
+    val at = events.exchangedAt
     val _ =
       sql"DELETE FROM event_link_candidates WHERE event_id = $id AND status = ${Event.Candidate.Status.Proposed.wire}".update.written
     cs.foreach { c =>
       val _ =
-        sql"""INSERT INTO event_link_candidates (event_id, citekey, score, findings, passages, reasons, creator)
+        sql"""INSERT INTO event_link_candidates (event_id, citekey, score, findings, passages, reasons, creator, computed_at)
               VALUES ($id, ${c.citekey}, ${c.score}, ${c.findings}::text[], ${CandidatePassageJson
-            .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.written(creator)}::jsonb)
+            .written(c.passages)}::jsonb, ${c.reasons}::text[], ${StoredCreator.written(
+            creator
+          )}::jsonb, coalesce($at::timestamptz, now()))
               ON CONFLICT (event_id, citekey) DO UPDATE SET score = EXCLUDED.score, findings = EXCLUDED.findings,
-                passages = EXCLUDED.passages, reasons = EXCLUDED.reasons, computed_at = now()""".update.written
+                passages = EXCLUDED.passages, reasons = EXCLUDED.reasons, computed_at = EXCLUDED.computed_at""".update.written
     }
     val _ =
-      sql"""INSERT INTO event_link_checks (event_id) VALUES ($id)
-            ON CONFLICT (event_id) DO UPDATE SET checked_at = now()""".update.written
+      sql"""INSERT INTO event_link_checks (event_id, checked_at) VALUES ($id, coalesce($at::timestamptz, now()))
+            ON CONFLICT (event_id) DO UPDATE SET checked_at = EXCLUDED.checked_at""".update.written
     Right(())
 
   def setStatus(id: Event.Id, citekey: Event.Citekey, status: Event.Candidate.Status)(using

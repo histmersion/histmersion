@@ -23,10 +23,13 @@ import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
   import CatalogueAuxiliary.*
 
-  def setSiteTypes(values: Vector[SiteType])(using WriteTx): Either[Problems, Unit] =
+  def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     values.foreach { value =>
-      val _ = sql"""UPDATE places SET site_type = ${value.value}, site_type_checked_at = ${value.checkedAt}
+      val _ =
+        sql"""UPDATE places SET site_type = ${value.value}, site_type_checked_at = ${value.checkedAt}, updated_at = $at
                     WHERE id = ${value.placeId}""".update.written
+      val _ =
+        sql"UPDATE places SET updated_at = $at WHERE id = ${value.placeId} AND updated_at IS DISTINCT FROM $at".update.written
     }
     Right(())
 

@@ -14,7 +14,7 @@ import hearth.kindlings.optics.syntax.*
 import java.util.concurrent.atomic.AtomicReference
 
 trait CatalogueAuxiliary:
-  def setSiteTypes(values: Vector[CatalogueAuxiliary.SiteType])(using WriteTx): Either[Problems, Unit]
+  def setSiteTypes(values: Vector[CatalogueAuxiliary.SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
   def placeAliases(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.PlaceAlias]]
   def eventAliases(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.EventAlias]]
   def siteTypes(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.SiteType]]
@@ -33,7 +33,7 @@ object CatalogueAuxiliary:
   final case class Check(eventUid: Id[Record], checkedAt: Bundle.Time)
 
   final class InMemory(state: AtomicReference[CatalogueState]) extends CatalogueAuxiliary:
-    def setSiteTypes(values: Vector[SiteType])(using WriteTx): Either[Problems, Unit] =
+    def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
       val _ = CatalogueState.updated(state) { current =>
         val updates =
           values.filter(value => current.places.contains(value.placeId)).map(value => value.placeId -> value).toMap
@@ -52,6 +52,8 @@ object CatalogueAuxiliary:
                   )
               )
           })
+          .modify(_.placeMarks)
+          .using(_.map((id, mark) => id -> (if updates.contains(id) then mark.modify(_.updated).setTo(at) else mark)))
           .modify(_.siteTypeTimes)
           .using(times =>
             (times -- updates.keySet) ++ updates.values.flatMap(value => value.checkedAt.map(value.placeId -> _))

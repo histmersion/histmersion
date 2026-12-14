@@ -14,6 +14,7 @@ import util.identity.Record
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.scalaland.chimney.dsl.*
@@ -23,8 +24,11 @@ object CatalogueLine:
       derives KindlingsJsonValueCodec
   final case class EventAlias(alias: Event.Id, eventUid: Id[Record], createdAt: Bundle.Time)
       derives KindlingsJsonValueCodec
-  final case class SiteType(placeId: Place.Id, value: Option[Place.Entry.SiteType], checkedAt: Option[Bundle.Time])
-      derives KindlingsJsonValueCodec
+  final case class SiteType(
+      placeId: Place.Id,
+      @named("siteType") value: Option[Place.Entry.SiteType],
+      checkedAt: Option[Bundle.Time]
+  ) derives KindlingsJsonValueCodec
   final case class Catalogue(
       eventUid: Id[Record],
       provider: Event.Catalogue,
@@ -48,7 +52,7 @@ object CatalogueLine:
   final case class Correction(
       targetKind: Event.Correction.TargetKind,
       targetId: Event.Correction.TargetId,
-      eventUid: Option[Id[Record]],
+      @named("targetUid") eventUid: Option[Id[Record]],
       field: Event.Correction.Field.Wire,
       value: Json,
       upstream: Option[Event.Catalogue],
@@ -106,18 +110,18 @@ object CatalogueLine:
 
   def correction(value: CatalogueAuxiliary.Corrected): Either[Problems, Correction] =
     for
-      written <- CorrectionJson.written(value.value.value)
-      upstream <- CorrectionJson.written(value.value.upstreamValue)
+      written <- CorrectionJson.carried(value.value.value)
+      upstream <- CorrectionJson.carried(value.value.upstreamValue)
       current <- value.value.upstreamNow.fold[Either[Problems, Option[Json]]](Right(None))(value =>
-        CorrectionJson.written(value).map(text => Some(readFromString[Json](text)))
+        CorrectionJson.carried(value).map(text => Some(Json.fromString(text)))
       )
     yield value.value
       .into[Correction]
       .withFieldConst(_.eventUid, value.eventUid)
       .withFieldConst(_.updatedAt, value.updatedAt)
       .withFieldComputed(_.field, _.field.wire)
-      .withFieldConst(_.value, readFromString[Json](written))
-      .withFieldConst(_.upstreamValue, readFromString[Json](upstream))
+      .withFieldConst(_.value, Json.fromString(written))
+      .withFieldConst(_.upstreamValue, Json.fromString(upstream))
       .withFieldConst(_.upstreamNow, current)
       .withFieldComputed(_.status, _.status.wire)
       .transform

@@ -546,7 +546,8 @@ object EventLinkService:
       titles: Event.Citekey => Option[Event.Candidate.Title] = _ => None,
       settings: Live[Settings],
       exchange: Option[Carried.Site] = None,
-      findings: Option[Event.FindingRef.Source] = None
+      findings: Option[Event.FindingRef.Source] = None,
+      canonical: Event.Citekey => Option[Event.Citekey] = _ => None
   ) extends EventLinkService:
     private def catalogue: CatalogueState = state.get()
 
@@ -834,7 +835,7 @@ object EventLinkService:
       if s.events.contains(current) then Right(current) else Left(NonEmptyVector.one(Event.Problem.Missing(id)))
 
     private def canonicalIn(s: CatalogueState, citekey: Event.Citekey): Option[Event.Citekey] =
-      s.canonicalSources.get(Event.Citekey.rawOf(citekey))
+      canonical(citekey).orElse(s.canonicalSources.get(Event.Citekey.rawOf(citekey)))
 
     private def attestsIn(s: CatalogueState, current: Event.Id, citekey: Event.Citekey): Boolean =
       s.attestations.exists(a =>

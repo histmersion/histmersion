@@ -1,13 +1,19 @@
 package com.histmersion
 package domain.catalogue.gazetteer
 
+import domain.catalogue.events.Event
 import domain.catalogue.gazetteer.Gazetteer.{ExternalId, GazRecord, LinkScheme, LoadCounts, Match, SourceKey}
 import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.problem.Problems
+import util.data.exchange.Bundle
 import util.database.SharedState
+import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException}
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 
 object GazetteerImport:
@@ -162,7 +168,14 @@ object GazetteerImport:
       _ <- repository.deleteTextNamesAndRelations(batch.map(_.placeId).distinct)
       _ <- repository.insertTextNames(batch.flatMap(r => r.names.map(n => (r.placeId, n))))
       wanted = batch.flatMap(r =>
-        r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+        r.relations.map(rel =>
+          Place.Relation(
+            r.placeId,
+            rel.parent,
+            Place.Relation.Kind.lifted("part_of"),
+            Place.Period(start = None, end = None)
+          )
+        ) ++
           r.links.flatMap(l =>
             l.relation match
               case Gazetteer.LinkMatch.IsPartOf =>
@@ -422,7 +435,14 @@ object GazetteerImport:
     val ids = batch.map(_.placeId).distinct
     val names = batch.flatMap(r => r.names.map(r.placeId -> _))
     val wanted = batch.flatMap(r =>
-      r.relations.map(rel => Place.Relation(r.placeId, rel.parent, Place.Relation.Kind.lifted("part_of"), r.span)) ++
+      r.relations.map(rel =>
+        Place.Relation(
+          r.placeId,
+          rel.parent,
+          Place.Relation.Kind.lifted("part_of"),
+          Place.Period(start = None, end = None)
+        )
+      ) ++
         r.links.flatMap(l =>
           l.relation match
             case Gazetteer.LinkMatch.IsPartOf =>
@@ -522,36 +542,94 @@ object GazetteerImport:
       places = Gazetteer.Count.lifted(state.places.size.toLong)
     )
 
-  def inMemoryHierarchy(state: CatalogueState): Gazetteer.HierarchyResult =
-    def isPolygon(g: Place.Geometry): Boolean = Place.Geometry.rawOf(g).contains("Polygon")
-    def isPoint(g: Place.Geometry): Boolean = Place.Geometry.rawOf(g).contains("\"type\":\"Point\"")
-    def boxOf(g: Place.Geometry): Option[(Double, Double, Double, Double)] =
-      val numbers = """-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?""".r.findAllIn(Place.Geometry.rawOf(g)).map(_.toDouble).toVector
-      if isPoint(g) then
-        numbers.take(2) match
-          case Vector(lon, lat) => Some((lon, lat, lon, lat))
-          case _                => None
-      else if numbers.size >= 4 then Some((numbers.min, numbers.min, numbers.max, numbers.max))
-      else None
-    val polygons = state.places.values.count(p => p.geometry.exists(isPolygon))
-    val points = state.places.values.count(p => p.geometry.exists(isPoint))
-    var edges = 0
-    state.places.values.foreach { site =>
-      site.geometry.filter(isPoint).foreach { sg =>
-        val sbox = boxOf(sg)
-        state.places.values.foreach { region =>
-          val hit = region.id != site.id && region.geometry.exists(isPolygon) && {
-            for
-              rb <- boxOf(region.geometry.get)
-              sb <- sbox
-            yield sb._1 >= rb._1 && sb._2 >= rb._2 && sb._3 <= rb._3 && sb._4 <= rb._4
-          }.getOrElse(false)
-          if hit then edges += 1
+  def inMemoryHierarchy(state: CatalogueState): Either[Problems, (CatalogueState, Gazetteer.HierarchyResult)] =
+    def imported(place: Place): Boolean =
+      place.importSource.exists(value => Set("wikidata", "geonames", "tgn")(Place.ImportSource.rawOf(value)))
+    def array(json: Json): Vector[Json] = json.asArray.getOrElse(Vector.empty)
+    def point(json: Json): Option[(Double, Double)] = array(json) match
+      case Vector(x, y) => for a <- x.asNumber.flatMap(_.toDouble); b <- y.asNumber.flatMap(_.toDouble) yield (a, b)
+      case _            => None
+    def ring(json: Json): Vector[(Double, Double)] = array(json).flatMap(point)
+    def polygon(json: Json): Vector[Vector[(Double, Double)]] = array(json).map(ring)
+    def validRing(json: Json): Boolean = json.asArray.exists(values =>
+      values.isEmpty || (values.forall(value => point(value).nonEmpty) &&
+        values.headOption.flatMap(point) == values.lastOption.flatMap(point))
+    )
+    def validPolygon(json: Json): Boolean = json.asArray.exists(_.forall(validRing))
+    def inside(p: (Double, Double), boundary: Vector[(Double, Double)]): (Boolean, Boolean) =
+      val segments = boundary.sliding(2).collect { case Vector(a, b) => (a, b) }.toVector
+      val edge = segments.exists { (a, b) =>
+        (p._1 - a._1) * (b._2 - a._2) == (p._2 - a._2) * (b._1 - a._1) &&
+        p._1 >= a._1.min(b._1) && p._1 <= a._1.max(b._1) &&
+        p._2 >= a._2.min(b._2) && p._2 <= a._2.max(b._2)
+      }
+      val crossings = segments.count { (a, b) =>
+        (a._2 > p._2) != (b._2 > p._2) &&
+        p._1 < (b._1 - a._1) * (p._2 - a._2) / (b._2 - a._2) + a._1
+      }
+      (crossings % 2 == 1, edge)
+    def contains(p: (Double, Double), rings: Vector[Vector[(Double, Double)]]): Boolean =
+      rings.headOption.exists { outer =>
+        val hit = inside(p, outer)
+        hit._1 && !hit._2 && !rings.drop(1).exists { hole =>
+          val missed = inside(p, hole)
+          missed._1 || missed._2
         }
       }
-    }
-    Gazetteer.HierarchyResult(
-      edgesCreated = Gazetteer.Count.lifted(edges.toLong),
-      polygonPlaces = Gazetteer.Count.lifted(polygons.toLong),
-      pointPlaces = Gazetteer.Count.lifted(points.toLong)
-    )
+    try
+      val shapes = state.places.values.toVector.flatMap { place =>
+        place.geometry.map { geometry =>
+          val json = readFromString[Json](Place.Geometry.rawOf(geometry))
+          val fields = json.asObject
+          val kind = fields.flatMap(_("type")).flatMap(_.asString).getOrElse("")
+          val coordinates = fields.flatMap(_("coordinates")).getOrElse(Json.arr())
+          (place, kind, coordinates)
+        }
+      }
+      val polygons = shapes.filter(value => Set("Polygon", "MultiPolygon")(value._2))
+      val points = shapes.filter(_._2 == "Point")
+      val valid = shapes.forall { (_, kind, coordinates) =>
+        kind match
+          case "Point"        => point(coordinates).nonEmpty || coordinates.asArray.exists(_.isEmpty)
+          case "Polygon"      => validPolygon(coordinates)
+          case "MultiPolygon" => coordinates.asArray.exists(_.forall(validPolygon))
+          case "MultiPoint" | "LineString" | "MultiLineString" | "GeometryCollection" => true
+          case _                                                                      => false
+      }
+      if !valid then return Left(NonEmptyVector.one(Event.Problem.MalformedGeometry))
+      val additions = points
+        .flatMap { (site, _, coordinates) =>
+          point(coordinates).toVector.flatMap { p =>
+            polygons.collect {
+              case (region, kind, area)
+                  if region.id != site.id && !imported(site) && !imported(region) &&
+                    (if kind == "Polygon" then Vector(polygon(area)) else array(area).map(polygon))
+                      .exists(contains(p, _)) =>
+                Place.Relation(site.id, region.id, Place.Relation.Kind("spatial_containment"), region.period)
+            }
+          }
+        }
+        .filterNot(value =>
+          state.relations
+            .exists(kept => kept.childId == value.childId && kept.parentId == value.parentId && kept.kind == value.kind)
+        )
+        .sortBy(value =>
+          (
+            Bundle.Cursor.lift.carried(value.childId),
+            Bundle.Cursor.lift.carried(value.parentId),
+            Bundle.Cursor.lift.carried(value.kind)
+          )
+        )(using
+          Ordering.Tuple3(using Bundle.Cursor.codepoint, Bundle.Cursor.codepoint, Bundle.Cursor.codepoint)
+        )
+      Right(
+        (
+          state.modify(_.relations).using(_ ++ additions),
+          Gazetteer.HierarchyResult(
+            edgesCreated = Gazetteer.Count.lifted(additions.size.toLong),
+            polygonPlaces = Gazetteer.Count.lifted(polygons.size.toLong),
+            pointPlaces = Gazetteer.Count.lifted(points.size.toLong)
+          )
+        )
+      )
+    catch case _: JsonReaderException => Left(NonEmptyVector.one(Event.Problem.MalformedGeometry))
