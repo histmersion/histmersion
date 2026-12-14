@@ -22,7 +22,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S7** imports and jobs | atomic import core, category write-back and stoppable runner implemented locally (§56); production adapters, surfaces and equivalence unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
@@ -2204,3 +2204,91 @@ Paths below are relative to the repository. Under each Scala source root, the pa
 
 No WIP commit was present. All work remains local on `m7-s7`; there was no push, merge, stash, other-branch
 change or remote publication.
+
+## 56. S7 ambient composition, import parts and job controls (2026-12-14)
+
+The ambient prerequisite in §55 is resolved locally. S7 remains incomplete and S8 has not started. No oracle
+or acceptance-ledger entry was promoted. The production plugin/download and catalogue snapshot adapters,
+provider/import surfaces and their 202 acknowledgement, report rendering, original import replay and
+restored-copy write/latency proofs still need implementation. The library covers, figures and ingest work
+in S8 remains requested. These are remaining work, not new exemptions or claims of dependency blockage.
+
+The main clone's local `shared-transaction` branch was stale. The GitHub branch for PR #543 supplied the
+requested commits: `df5dd6f052` became `10fb956d29`, and `abea4ed546` became `df100c42ad`. No arch4s commit was
+cherry-picked. Resolution retained this lane's finding rematerialization, tile-cache rebuild and job-fixture
+capture changes. The accepted ADR referenced by the imported persistence design is retained. The additional
+M7 fixtures and checkpoint twin now use shared state, with ambient rollback and read-only contract cases.
+
+`CollectionImport` runs the common Own/searched decision pipeline over a media-owned collection port.
+It completes and rejudges new records, downloads outside the write bracket, preserves revoked stored
+pictures for review, reuses known files and retains each Own statement's role/property/item/rank once.
+Its port is not yet a production SPI adapter; the offline fixtures do not establish all ten providers'
+reports, traces or original oracle results.
+
+`MediaStore` publishes prepared pictures, display links, answered checkpoints and Commons categories in
+one ambient scope through `PictureService`, `DisplayService`, `ImportService` and the catalogue-owned
+`PictureCategoryService`. Its memory twin enlists media and catalogue cells in the same scope. Contracts
+prove retry identity, expected-revision refresh, unanswered and empty answers, refusal rollback after a
+picture save, enclosing-scope rollback and catalogue refusal after an earlier category write. Category
+retries preserve the existing link's provenance. The tests exposed and fixed `PlaceQueries.links` dropping
+all three provenance fields; the stored projection now retains them and uses Chimney for both mappings.
+
+`MediaJobs` partitions selected targets into parts and retains the exact remaining cursor on pause.
+`MediaJobRunner` publishes admission/progress/terminal state through `JobService`, admits one queued or
+running media job including covers, and implements pause/resume/cancel through `Job.Control`. Resuming a
+paused import rechecks admission against both job kinds without losing its cursor on refusal. Resume after a
+different runner's restart is refused; a new run skips completed import checkpoints. Seven offline tests
+exercise 300 events, part boundaries, concurrent runner controls, queued cancellation, duplicate admission,
+progress, restart selection and stale resume. They are not HTTP 202 or production-worker integration proofs.
+
+### Validation and limitations
+
+The final checks used the existing loopback port-55473 cluster, with scoped database names ending `_test`.
+All tests below used uncached `testOnly *` tasks; zero cases failed or were ignored in the successful runs.
+
+| check | result / local evidence |
+|---|---|
+| root `Test/compile` | passed in the broad continuation gate and again after the resume admission fix |
+| every requested media, plugins-media, util-jobs and library test task, plus architecture | all 21 tasks passed; 899 cases in 150 suite executions; `target/m7-s7-final-continuation-gates.log` before its server task |
+| complete server suite with explicit forked headless AWT and converter opt-in | passed, 998 cases in 112 suites including the real converter DB case; `target/m7-s7-server-headless-gate.log` |
+| catalogue owner and shared transaction contracts | 73 cases in six suite executions passed; `target/m7-s7-owner-contracts.log` |
+| category/store/loop/jobs focused gate | one stored-row case, fourteen store contract cases, five loop cases and seven job cases passed; `target/m7-s7-category-contracts.log` |
+| resume admission regression after the last source change | seven job cases passed; `target/m7-s7-resume-gate.log` |
+| `scripts/enforcement/format-check.sh` after the last source change | negative canary rejected; every tracked source formatted and parseable |
+| import declarations | 214 changed Scala files inspected, none require changes |
+| whitespace and protected enforcement/oracle paths | clean; no protected path changed |
+
+The first broad server run ended with `Forked test process exited with code 134`; macOS diagnosed an AWT
+registration `SIGABRT`. The successful complete rerun applied `-Djava.awt.headless=true` to the server's
+forked JVM through temporary sbt settings, and opted the converter fixture in through its forked environment.
+It changed no tracked build settings or compiler flags. An initial settings command used a nonexistent
+generated-build `server` value (`Not found: server`); using `LocalProject("server")` resolved that command error.
+
+No paid provider, live provider traffic, schema change,
+oracle re-recording, enforcement edit, push or other-branch change was introduced. The collections-map and
+date-grammar Kindlings holds in §§8/53 remain unchanged. No additional owner decision or rule change is
+requested by these committed core steps.
+
+Metals 2.0.0-RC1 could not import this generated build: `[E-GRAPH] project/metals.sbt: build definitions live
+in project/enforcement only`. Its generated files were removed; compilation used the authorized sbt client.
+An interrupt sent to that failed session also cancelled an early broad sbt test run; the final run is separate.
+Stopping the failed Metals process was denied with `operation not permitted`; the escalation request returned
+`Rejected("approval request failed")` without a stated reason. A later reconnect request was rejected with the
+same error. The mandatory Metals workflow remains unavailable; no approval or enforcement bypass was used.
+
+### Commit ownership
+
+All commits are local on `m7-s7`, created with signing enabled. No WIP commit was present. Paths below omit
+`src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the owning part is given.
+
+| subject / commit | complete ownership of this continuation's steps |
+|---|---|
+| `Implement ambient shared transactions with twin contracts` — `10fb956d29` | the requested upstream implementation commit's 30 files; persistence conflict resolution retains the ambient design section |
+| `Compose cross-feature operations through owning services` — `df100c42ad` | the requested upstream composition commit's 188 files; overlapping catalogue and server files retain the lane's newer behavior |
+| `Integrate shared transactions with the M7 lane` — `b65f1037dc` | `docs/adr/0073-ambient-shared-transactions.md`; catalogue-infra test `domain/catalogue/places/FindingPlacesSuite.scala`; media-model `domain/media/imports/ImportService.scala`; server tests `server/{CopyCatalogue,ImportServiceContract,InMemoryImportServiceSuite,PostgresImportServiceSuite}.scala` |
+| `Commit collection import parts through owning media services` — `e4f3ad699c` | media-model `domain/media/imports/{CollectionImport,MediaStore}.scala`; server tests `server/{CollectionImportSuite,MediaStoreContract,InMemoryMediaStoreSuite,PostgresMediaStoreSuite}.scala` |
+| `Run stoppable media jobs at import part boundaries` — `ae2428f0b0` | media-model `domain/media/imports/MediaJobs.scala`; media-surface `domain/media/imports/MediaJobRunner.scala`; server test `server/MediaJobsSuite.scala` |
+| `Commit Commons categories through the catalogue owner` — `cbeec98ad4` | catalogue-model `domain/catalogue/places/PictureCategoryService.scala`; catalogue-infra `domain/catalogue/places/{PlaceQueries,PostgresPictureCategories}.scala` and `stored/LinkRow.scala`; its test `stored/LinkRowSuite.scala`; media-model `domain/media/imports/{CollectionImport,MediaStore}.scala`; server tests `server/{MediaStoreContract,InMemoryMediaStoreSuite,PostgresMediaStoreSuite}.scala` |
+| `Normalize imports after the transaction cherry-picks` — `87cd2451a1` | catalogue-infra test `domain/catalogue/places/InMemoryPlaceServiceSuite.scala`, one blank line; listed in `.git-blame-ignore-revs` |
+| `Guard media job resume with the shared admission check` — `2d00a1627c` | media-surface `domain/media/imports/MediaJobRunner.scala`; server test `server/MediaJobsSuite.scala` |
+| `Record the S7 atomic import and job continuation` | this acceptance record and `.git-blame-ignore-revs` |
