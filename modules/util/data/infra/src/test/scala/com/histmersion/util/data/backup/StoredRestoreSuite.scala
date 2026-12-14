@@ -40,7 +40,6 @@ final class StoredRestoreSuite extends FunSuite:
         assertEquals(calls.size, 1)
         val fresh = restore.prepare(file).fold(problems => fail(problems.toString), identity)
         assert(fresh.run().isRight)
-        assert(calls.last.contains(Argument("55473")))
         val target = PgTarget.from(settings.url).fold(problems => fail(problems.toString), identity)
         assert(target.arguments.map(Argument.lift.carried(_)).forall(calls.last.contains))
         assert(calls.last.contains(Argument("--exit-on-error")))
