@@ -692,6 +692,7 @@ final class CatalogueOracleSuite extends FunSuite:
       try
         val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
         val _ = statement.execute(CatalogueOracle.resource("rewind-writes.sql"))
+        val _ = statement.execute("DELETE FROM findings")
       finally statement.close()
       val periods =
         PeriodService(
@@ -786,7 +787,10 @@ final class CatalogueOracleSuite extends FunSuite:
         ),
         "event rename" -> ("/api/events/zz_ash/rename", """{"to":"zz_ashfall"}"""),
         "event delete" -> ("/api/events/zz_gone", ""),
-        "events import gvp" -> ("/api/events/import", """{"provider":"gvp","from":-2000,"to":-1000}"""),
+        "events import gvp" -> (
+          "/api/events/import",
+          """{"provider":"gvp","from":-2000,"to":-1000,"dryRun":false,"refresh":false}"""
+        ),
         "event patch imported" -> (
           "/api/events/gvp_13879",
           """{"label":"An eruption, named by a person","description":"edited"}"""
@@ -927,6 +931,17 @@ final class CatalogueOracleSuite extends FunSuite:
           def replay(steps: List[CatalogueOracle.Step], lastAnswer: String, renamedAnswer: String): Unit =
             if steps.nonEmpty then
               val step = steps.head
+              if step.header == "places rebuild" then
+                val restore = connection.createStatement()
+                try
+                  CatalogueOracle
+                    .resource("fixture.sql")
+                    .linesIterator
+                    .filter(_.startsWith("INSERT INTO public.findings "))
+                    .foreach(line =>
+                      val _ = restore.execute(line)
+                    )
+                finally restore.close()
               val isJobStep = step.header == "places build-hierarchy job"
               val (path, requestBody) =
                 if isJobStep then ("", "")
@@ -1020,10 +1035,6 @@ final class CatalogueOracleSuite extends FunSuite:
           replay(
             steps = CatalogueOracle.plan.collect {
               case (step, CatalogueOracle.Verdict.Same) if step.file == "written" => step
-              case (step, _)
-                  if step.file == "written" &&
-                    Set("events import gvp", "event patch imported").contains(step.header) =>
-                step
             }.toList,
             lastAnswer = "",
             renamedAnswer = ""

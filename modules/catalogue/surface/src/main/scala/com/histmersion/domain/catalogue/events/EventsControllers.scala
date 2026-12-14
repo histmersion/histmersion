@@ -218,7 +218,8 @@ final class EventsControllers(
     for
       request <- requestOf(body)
       _ <- writes.work.available(request.provider)
-      job <- writes.runner.start(EventsJobRunner.Asked.Import(request))(using creator(granted.principal))
+      info <- writes.work.known(request.provider)
+      job <- writes.runner.start(EventsJobRunner.Asked.Import(request, info.title))(using creator(granted.principal))
     yield wireJob(job)
 
   def rederiveJob(body: WireEvent.RederiveRequest, writes: EventsControllers.Writes)(using

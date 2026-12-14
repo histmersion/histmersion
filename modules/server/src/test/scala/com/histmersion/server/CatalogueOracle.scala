@@ -132,8 +132,7 @@ object CatalogueOracle:
         if step.header.startsWith("periods ") then Verdict.Written(back = "periods, done in #399")
         else if step.header.startsWith("source ") then Verdict.Written(back = "library M4")
         else if step.header.startsWith("figure") then Verdict.Written(back = "media M7")
-        else if step.header == "events import gvp" || step.header == "event patch imported" then
-          Verdict.NotYet(back = "M6: production adapter wired; import/patch replay and restored-copy proof unverified")
+        else if step.header == "events import gvp" || step.header == "event patch imported" then Verdict.Same
         else if step.header.startsWith("event") then Verdict.Same
         else if step.header.startsWith("attestation") then Verdict.Same
         else if s3WriteHeaders.contains(step.header) || s4WrittenHeaders.contains(step.header) then Verdict.Same

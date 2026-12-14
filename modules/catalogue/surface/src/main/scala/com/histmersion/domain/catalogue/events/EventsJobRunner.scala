@@ -9,6 +9,7 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.Newtype
+import kernel.boundary.text.Show.shown
 import operations.registry.Answers
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -141,7 +142,7 @@ final class EventsJobRunner(jobs: JobService, work: EventJobs^, answers: Answers
         given Creator = job.creator
         val steered = Steered(job.id)
         val outcome: Either[Problems, EventJobs.Outcome[Finished]] = request match
-          case Asked.Import(importing) =>
+          case Asked.Import(importing, _) =>
             work.run(importing, steered).map(_.map(report => Finished.imported(report, answers)))
           case Asked.Rederive(rederiving) =>
             work.rederive(rederiving, steered).map(report => EventJobs.Outcome.Finished(Finished.rederived(report)))
@@ -197,17 +198,20 @@ object EventsJobRunner:
     private[events] def rawOf(value: Subject): String = unwrap(value)
 
   enum Asked:
-    case Import(request: EventJobs.Request)
+    case Import(request: EventJobs.Request, title: Event.CatalogueInfo.Title)
     case Rederive(request: EventJobs.RederiveRequest)
     case Candidates(request: EventJobs.CandidatesRequest)
 
     def entry: Job.Kinds.Entry = this match
-      case Import(_)     => EventsJobKinds.EventsImport
+      case Import(_, _)  => EventsJobKinds.EventsImport
       case Rederive(_)   => EventsJobKinds.EventsRederive
       case Candidates(_) => EventsJobKinds.EventsCandidates
 
     def subject: Subject = this match
-      case Import(request)   => Subject.lifted(s"${Event.Catalogue.rawOf(request.provider)} events")
+      case Import(request, title) =>
+        Subject.lifted(
+          s"${title.shown} events${if request.dryRun == EventJobs.DryRun.DryRun then " (dry run)" else ""}"
+        )
       case Rederive(request) =>
         Subject.lifted(request.provider.fold("every catalogue's events")(found => Event.Catalogue.rawOf(found)))
       case Candidates(request) =>

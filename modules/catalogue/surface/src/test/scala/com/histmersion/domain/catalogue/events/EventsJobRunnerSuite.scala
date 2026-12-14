@@ -46,7 +46,9 @@ final class EventsJobRunnerSuite extends FunSuite:
 
   private def importing(rig: Rig^): Job =
     rig.runner
-      .start(EventsJobRunner.Asked.Import(request))(using Creator.Manual(Creator.Part.Unrecorded))
+      .start(EventsJobRunner.Asked.Import(request, Event.CatalogueInfo.Title("GVP")))(using
+        Creator.Manual(Creator.Part.Unrecorded)
+      )
       .getOrElse(fail("start"))
 
   private def control(rig: Rig^, job: Job, action: Job.Control.Action): Either[Problems, Job] =
@@ -66,6 +68,7 @@ final class EventsJobRunnerSuite extends FunSuite:
     assertEquals(rig.read, Vector(partA))
     val detail = rig.jobs(job.id).detail.map(raw => readFromString[JobDetail](raw.shown)(using detailCodec))
     assertEquals(detail.flatMap(_.eventImport).map(_.created.shown), Some("2"))
+    assertEquals(detail.flatMap(_.events).map(_.shown), Some("GVP events"))
     assertEquals(control(rig, rig.jobs(job.id), Job.Control.Action.Resume).map(_.stage), Right(Stage.Running))
     assertEquals(rig.drain(), Right(()))
     assertEquals(stage(rig, job), Stage.Done)
