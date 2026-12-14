@@ -29,7 +29,10 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
+import domain.media.figures.FigureService
 import kernel.Like
+import util.database.SharedTransactor
+import util.nonempty.NonEmptyVector
 import util.runtime.Scope
 
 import hearth.kindlings.optics.syntax.*
@@ -54,6 +57,100 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  test("licence fill previews and copies trimmed source rights only to blank source figures"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(
+        world.assets.addFigures(source, Vector(figure(Name("blank.png"), 1), figure(Name("explicit.png"), 2)), creator)
+      )
+      val explicit = loaded(world.assets.detail(source, Name("explicit.png")))
+      val _ = loaded(world.assets.patch(source, explicit.figure.name, patch(explicit), creator))
+      val external = loaded(
+        world.pictures.save(
+          provider(Asset.Provider("fixture"), Asset.Key("kept"), 3).modify(_.rights).setTo(Rights.empty),
+          PictureTarget.Source(source),
+          None,
+          creator
+        )
+      ).asset
+      val _ = loaded(world.sources.licensed(key, Source.Licence("  CC BY 4.0  ")))
+      val before = figures(world)
+      val sourceBefore = loaded(world.sources.get(key))
+      val preview = loaded(world.figures.countLicences())
+      assertEquals(
+        preview,
+        FigureService.Report(
+          candidates = FigureService.Count(1),
+          updated = FigureService.Count(0),
+          mode = FigureService.Mode.Preview,
+          bySource = Vector(FigureService.Tally(source, FigureService.Count(1)))
+        )
+      )
+      assertEquals(loaded(world.figures.fillLicences(FigureService.Mode.Preview, creator)), preview)
+      assertEquals(figures(world), before)
+      val applied = loaded(world.figures.fillLicences(FigureService.Mode.Apply, creator))
+      assertEquals(applied.candidates, FigureService.Count(1))
+      assertEquals(applied.updated, FigureService.Count(1))
+      val blank = loaded(world.assets.detail(source, Name("blank.png")))
+      assertEquals(blank.rights.statement, Some(Licence.Statement("CC BY 4.0")))
+      assert(blank.revision != before.head.revision)
+      assertEquals(
+        loaded(world.assets.detail(source, explicit.figure.name)).rights.statement,
+        Some(Licence.Statement("CC0-1.0"))
+      )
+      assertEquals(loaded(world.assets.show(external.uid)), external)
+      assertEquals(loaded(world.sources.get(key)), sourceBefore)
+      assertEquals(loaded(world.figures.countLicences()).candidates, FigureService.Count(0))
+      assertEquals(
+        loaded(world.figures.fillLicences(FigureService.Mode.Apply, creator)).updated,
+        FigureService.Count(0)
+      )
+    }
+
+  test("licence fill leaves unlicensed figures alone and rolls back in the shared transaction"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.assets.addFigures(source, Vector(figure(Name("figure.png"), 1)), creator))
+      assertEquals(
+        loaded(world.figures.fillLicences(FigureService.Mode.Apply, creator)).updated,
+        FigureService.Count(0)
+      )
+      val before = figures(world)
+      val refused = NonEmptyVector.one(Asset.Problem.MissingSource(source))
+      val outcome = world.transactions.atomically {
+        for
+          _ <- world.sources.licensed(key, Source.Licence("CC0"))
+          applied <- world.figures.fillLicences(FigureService.Mode.Apply, creator)
+          _ = assertEquals(applied.updated, FigureService.Count(1))
+          result <- Left(refused)
+        yield result
+      }
+      assertEquals(outcome, Left(refused))
+      assertEquals(figures(world), before)
+      assertEquals(loaded(world.sources.get(key)).licence, None)
+    }
+
+  test("licence-fill tallies order counts descending and tied source keys by code point"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val keys = Vector(Citekey("zqfig2002_b"), Citekey("zqfig2002_a"), Citekey("zqfig2002_many"))
+      keys.zipWithIndex.foreach { (key, index) =>
+        val _ = loaded(world.sources.put(key, written, creator))
+        val _ = loaded(world.sources.licensed(key, Source.Licence("CC0")))
+        val files = if index == 2 then Vector(figure(Name("one.png"), 1), figure(Name("two.png"), 2))
+        else Vector(figure(Name("one.png"), 1))
+        val _ = loaded(world.assets.addFigures(Asset.Source.lift.carried(key), files, creator))
+      }
+      assertEquals(
+        loaded(world.figures.countLicences()).bySource,
+        Vector(
+          FigureService.Tally(Asset.Source("zqfig2002_many"), FigureService.Count(2)),
+          FigureService.Tally(Asset.Source("zqfig2002_a"), FigureService.Count(1)),
+          FigureService.Tally(Asset.Source("zqfig2002_b"), FigureService.Count(1))
+        )
+      )
+    }
 
   test("upload admission distinguishes an invalid source from an unknown source without changing state"):
     admitted() { world =>
@@ -744,7 +841,9 @@ object AssetServiceContract:
       assets: AssetService,
       pictures: PictureService,
       displays: DisplayService,
-      reads: ReadService
+      reads: ReadService,
+      figures: FigureService,
+      transactions: SharedTransactor
   )
 
   def place: PictureTarget = PictureTarget.Place(PictureTarget.Id("zq_place"))

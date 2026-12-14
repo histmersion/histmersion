@@ -6,7 +6,19 @@ import domain.media.MediaState
 
 import munit.FunSuite
 
+import java.time.{Clock, Duration, Instant, ZoneOffset}
+
 final class AssetSuite extends FunSuite:
+  test("figure updates advance at least one microsecond under a fixed or earlier clock"):
+    val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
+    val stored = Asset.Time.of(clock)
+    val later = Asset.Time.of(Clock.offset(clock, Duration.ofSeconds(1L)))
+    val earlier = Asset.Time.of(Clock.offset(clock, Duration.ofSeconds(-1L)))
+    val incremented = Asset.Time.of(Clock.offset(clock, Duration.ofNanos(1000L)))
+    assertEquals(Asset.Time.advanced(stored = stored, offered = stored), incremented)
+    assertEquals(Asset.Time.advanced(stored = stored, offered = earlier), incremented)
+    assertEquals(Asset.Time.advanced(stored = stored, offered = later), later)
+
   test("provider names preserve master's ASCII safe-name grammar and length cap"):
     assertEquals(
       Name.provider(Asset.Provider("met"), Asset.Key("123"), Name("Vase / à Rome")),

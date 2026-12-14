@@ -10,6 +10,12 @@ A competing import or active covers job refuses admission. Reports retain licenc
 failures, role counts and matching samples. Production enablement and the legacy import/follow CLI flow
 remain part of unfinished M7 assembly; these declarations do not establish their availability.
 
+On `next`, `POST /api/media/fill-licences` requires `media.write`. Without `apply=true`, it previews eligible
+source figures. Applying copies each nonblank source licence into its figures' blank licences in one atomic
+write. Explicit figure rights and provider pictures are retained. The response is
+`FigureLicenceFill{candidates, updated, applied, bySource[{key, n, allowed}]}`, ordered by count descending,
+then source key in code-point order. The source records are retained.
+
 IIIF source-figure reads require `media.read`. `GET /iiif/{citekey}/{name}/info.json` reports Image API 3
 dimensions and an id based on `server.public-url`. Image requests use
 `/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}`: regions are `full`, the legacy `square` alias,

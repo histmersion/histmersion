@@ -8,12 +8,13 @@ import domain.catalogue.places.PostgresPictureSites
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
-import domain.library.sources.{LibraryLinkAliases, PostgresSourceFacts, PostgresSourceRepository}
+import domain.library.sources.{LibraryLinkAliases, PostgresFigureSources, PostgresSourceFacts, PostgresSourceRepository}
 import domain.media.assets.AssetRepo
 import domain.media.assets.IdentityService
 import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.{AssetService, CatalogueTargetFacts, IdentityStore, ReadService}
+import domain.media.figures.FigureStore
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.CatalogueLinkAliases
@@ -23,7 +24,7 @@ import util.database.Database
 import util.http.Http
 import util.identity.{Ids, PostgresRecordRepository, RecordService}
 import util.runtime.Scope
-import util.settings.Access
+import util.settings.{Access, Roles}
 
 import munit.Assertions
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
@@ -43,7 +44,8 @@ object MediaOracleServer:
       ids: Option[IdSource] = None,
       extra: Vector[ServerEndpoint[Any, Identity]] = Vector.empty,
       observe: Option[ReadService -> ReadService] = None,
-      interceptors: Vector[Interceptor[Identity]] = Vector.empty
+      interceptors: Vector[Interceptor[Identity]] = Vector.empty,
+      role: Roles.Name = TestComposition.owner
   )(use: (SyncBackend, Int) -> A): A =
     val sources = LibraryOracleServer.stored(database)
     val facts = PostgresSourceFacts(PostgresSourceRepository())
@@ -62,7 +64,7 @@ object MediaOracleServer:
     val composition = TestComposition(
       LibraryOracleServer.bundled,
       Vector(loopback),
-      TestComposition.owner,
+      role,
       articles = articles
     ).serving(
       sources = sources,
@@ -81,6 +83,7 @@ object MediaOracleServer:
       ),
       storedAssets =
         Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
+      storedFigureLicences = Some(FigureStore(database.transactor, PostgresFigureSources(), clock)),
       storedAssetLinks = Some(
         AssetLinkService(
           transactor = database.transactor,

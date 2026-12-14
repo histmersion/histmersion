@@ -27,6 +27,7 @@ import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
 import api.media.assets.{AssetOperations, IiifOperations}
+import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
@@ -136,6 +137,7 @@ import domain.media.assets.{
   ReadService
 }
 import domain.media.assets.IiifControllers.Handlers as IiifHandlers
+import domain.media.figures.{FigureService, LicenceControllers, LicenceHandlers}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -292,6 +294,7 @@ final class Composition(
     val query: QueryService,
     val mediaReads: ReadService,
     val assets: AssetService,
+    val figureLicences: FigureService,
     val assetLinks: AssetLinkService,
     val figureMeasure: NewFigure.Measure,
     val assetLimit: Bytes.Limit,
@@ -459,6 +462,7 @@ final class Composition(
       registry.commands[QueryOperations](QueryOperations) ++
       registry.commands[PictureOperations](PictureOperations) ++
       registry.commands[AssetOperations](AssetOperations) ++
+      registry.commands[FigureOperations](FigureOperations) ++
       registry.commands[AssetLinkOperations](AssetLinkOperations) ++
       registry.commands[ArticleOperations](ArticleOperations) ++
       registry.commands[ResolveOperations](ResolveOperations) ++
@@ -491,6 +495,7 @@ final class Composition(
       QueryOperations.requirements ++
       PictureOperations.requirements ++
       AssetOperations.requirements ++
+      FigureOperations.requirements ++
       IiifOperations.requirements ++
       AssetLinkOperations.requirements ++
       ArticleOperations.requirements ++
@@ -709,6 +714,8 @@ final class Composition(
   lazy val pictureControllers: PictureControllers = PictureControllers(mediaReads, pictures, pictureLimits)
   lazy val pictureHandlers: PictureHandlers = PictureHandlers(pictureControllers, authorizer)
   lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
+  lazy val licenceControllers: LicenceControllers = LicenceControllers(figureLicences)
+  lazy val licenceHandlers: LicenceHandlers = LicenceHandlers(licenceControllers, authorizer)
   lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
   lazy val iiifControllers: IiifControllers = IiifControllers(assets, ImageRenderer, imageSettings)
@@ -835,6 +842,7 @@ final class Composition(
       registry.documented[QueryOperations](QueryOperations) ++
       registry.documented[PictureOperations](PictureOperations) ++
       registry.documented[AssetOperations](AssetOperations) ++
+      registry.documented[FigureOperations](FigureOperations) ++
       registry.documented[IiifOperations](IiifOperations) ++
       registry.documented[AssetLinkOperations](AssetLinkOperations) ++
       registry.documented[IngestOperations](IngestOperations) ++
@@ -874,6 +882,7 @@ final class Composition(
       admitted[QueryOperations](QueryOperations, queryHandlers) ++
       admitted[PictureOperations](PictureOperations, pictureHandlers) ++
       admitted[AssetOperations](AssetOperations, figureHandlers) ++
+      admitted[FigureOperations](FigureOperations, licenceHandlers) ++
       admitted[IiifOperations](IiifOperations, iiifHandlers) ++
       admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
       admitted[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>

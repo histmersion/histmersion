@@ -3,6 +3,7 @@ package server
 
 import api.kernel.operation.{Catalogue, Command, Operation, Surface}
 import api.media.assets.AssetOperations
+import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
 
@@ -23,13 +24,15 @@ final class MediaRegistriesSuite extends FunSuite:
 
   test("the server publishes each declared media CLI command and entitlement exactly once"):
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
-    val commands = expected(PictureOperations) ++ expected(AssetOperations) ++ expected(AssetLinkOperations)
+    val commands = expected(PictureOperations) ++ expected(AssetOperations) ++ expected(FigureOperations) ++ expected(
+      AssetLinkOperations
+    )
     commands.foreach { command =>
       assertEquals(composition.listing.commands.count(_.words == command.words), 1)
       assertEquals(composition.listing.commands.filter(_.words == command.words), Vector(command))
     }
     val requirements =
-      PictureOperations.requirements ++ AssetOperations.requirements ++ AssetLinkOperations.requirements
+      PictureOperations.requirements ++ AssetOperations.requirements ++ FigureOperations.requirements ++ AssetLinkOperations.requirements
     requirements.foreach(requirement =>
       assertEquals(
         composition.requirements.all.count(found =>

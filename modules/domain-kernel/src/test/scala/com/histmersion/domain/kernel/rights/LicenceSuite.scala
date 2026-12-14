@@ -7,6 +7,12 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 final class LicenceSuite extends FunSuite:
+  test("inherited figure statements use the stored SQL space trimming without reclassifying rights"):
+    assertEquals(Licence.Statement.inherited(Licence.Statement("  CC BY 4.0  ")), Some(Licence.Statement("CC BY 4.0")))
+    assertEquals(Licence.Statement.inherited(Licence.Statement("   ")), None)
+    assertEquals(Licence.Statement.inherited(Licence.Statement("")), None)
+    assertEquals(Licence.Statement.inherited(Licence.Statement("\t")), Some(Licence.Statement("\t")))
+
   test("every family round trips through its stored spelling and only reusable families can be allowed"):
     Licence.Family.values.foreach { family =>
       assertEquals(Licence.Family.from(Licence.Family.wire(family)), Some(family))

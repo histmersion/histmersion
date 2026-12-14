@@ -6,8 +6,9 @@ import domain.library.LibraryState
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
+import domain.media.figures.FigureService
 import kernel.Like
-import util.database.SharedState
+import util.database.SharedMemory
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
@@ -18,7 +19,8 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
   protected def folding: Like.Folding = Like.Folding.Unicode
 
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
-    val state = SharedState(LibraryState.empty)
+    val transactions = SharedMemory()
+    val state = transactions.cell(LibraryState.empty)
     val library = Source.Media()
     val site = AssetService.Site(
       clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
@@ -58,6 +60,8 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
           PictureService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations), site),
         displays =
           DisplayService.InMemory(state, memory, TargetFacts.Known[LibraryState](AssetServiceContract.locations)),
-        reads = ReadService.InMemory(state, memory, folding)
+        reads = ReadService.InMemory(state, memory, folding),
+        figures = FigureService.InMemory(state, library, site.clock),
+        transactions = transactions
       )
     )
