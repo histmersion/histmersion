@@ -150,6 +150,16 @@ exercise unsafe global calls, written casts, reflection, suppressions and grant 
 ordinary external API consumer. Keep the existing guard, manifest grants and PluginScan checks. The trust-category
 change is the owner's explicit exception to the no-loosening policy and stays separate from its consumers.
 
+**Reviewed external entries (owner decision, 2026-12-14):** first-party plugin and upstream main compilations
+also trust exactly `hearth.kindlings.parser.Grammar`, `hearth.kindlings.parser.ParserEngine`,
+`io.scalaland.chimney.dsl.dsl$package`, and `io.scalaland.chimney.dsl.TransformerConfiguration`.
+`SafeLibraryPhase` adds `defn.AssumeSafeAnnot` to those external module classes between `typer` and
+`posttyper`, before the compiler's `SafeRefs` check. The list has no package-prefix matching or configurable
+extensions. It grants no right to write annotations, use other library entry points, or escape captures/null
+checking. PluginSafetySuite compiles real parser/transformer fixtures with the generated main policy, proves
+the same fixtures are refused without this trust phase, and keeps unlisted parser, unlisted Chimney and
+unrelated ScalaCheck calls refused. The existing suppression and capability-escape canaries remain required.
+
 Set for every project by the enforcement plugin and verified at load:
 
 ```
