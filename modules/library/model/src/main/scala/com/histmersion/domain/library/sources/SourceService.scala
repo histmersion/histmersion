@@ -761,7 +761,9 @@ object SourceService:
         yield
           val moved = library.findings.count(_.citekey == rename.from)
           val _ = state.updateAndGet((now: LibraryState) =>
-            referrers.rekeyed(rekeyed(if back then now.modify(_.renamed).using(_ - to) else now, rename, at), rename)
+            val withoutBack =
+              if back then now.modify(_.renamed).using(_ - to).modify(_.aliasTimes).using(_ - to) else now
+            referrers.rekeyed(rekeyed(withoutBack, rename, at), rename)
           )
           val promoted = promotedTo(to, at)
           val retexts = state
@@ -802,6 +804,8 @@ object SourceService:
               )
               .modify(_.renamed)
               .using(_.updated(rename.from, rename.to))
+              .modify(_.aliasTimes)
+              .using(_.updated(rename.from, at))
           )
           Rename.Done(
             source = state.get().sources(to),
@@ -884,7 +888,9 @@ object SourceService:
             .modify(_.unresolved)
             .using(kept => kept.filterNot(_.from == key) ++ parked.filterNot(kept.contains))
             .modify(_.renamed)
-            .using(_.filterNot((_, now) => now == key)),
+            .using(_.filterNot((_, now) => now == key))
+            .modify(_.aliasTimes)
+            .using(_.filterNot((alias, _) => planned.aliases.contains(alias))),
           planned.source,
           key +: planned.aliases
         )

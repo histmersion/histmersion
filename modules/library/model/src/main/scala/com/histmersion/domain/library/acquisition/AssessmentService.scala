@@ -3,16 +3,22 @@ package domain.library.acquisition
 
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.entity.Id
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
-import domain.library.sources.SourceService
+import domain.library.sources.{Source, SourceService}
 import util.database.SharedState
+import util.identity.Record
+import util.nonempty.NonEmptyVector
 import util.runtime.Serial
+
+import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
 
 trait AssessmentService:
+  def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]]
   def mirrored()(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Retraction.Count]
   def noticed(doi: Work.Doi)(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
@@ -37,7 +43,7 @@ object AssessmentService:
 
   final case class State(
       retractions: Map[Work.Doi, Assessment.Notice],
-      recorded: Map[Citekey, (Assessment.Recorded, Creator)]
+      recorded: Map[Id[Record], (Assessment.Recorded, Creator)]
   )
   object State:
     def empty: State = State(Map.empty, Map.empty)
@@ -47,6 +53,8 @@ object AssessmentService:
 
   final private class Implementation(transactor: Transactor, repository: Repository, clock: Clock)
       extends AssessmentService:
+    def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
+      repository.recorded(source.citekey)
     def mirrored()(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Retraction.Count] =
@@ -66,6 +74,8 @@ object AssessmentService:
 
   final class InMemory(state: SharedState[State], sources: SourceService, clock: Clock) extends AssessmentService:
     private val serial = Serial()
+    def carried(source: Source)(using ReadTx): Either[Problems, Option[Assessment.Recorded]] =
+      serial(Right(state.get().recorded.get(source.uid).map(_._1.modify(_.record.citekey).setTo(source.citekey))))
     def mirrored()(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Retraction.Count] =
@@ -78,8 +88,13 @@ object AssessmentService:
       serial(Right(state.get().retractions.get(doi).toVector))
     def recorded(citekey: Citekey)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Option[Assessment.Recorded]] =
-      serial(Right(state.get().recorded.get(citekey).map(_._1)))
+    ): Either[Problems, Option[Assessment.Recorded]] = serial {
+      sources.known(citekeys = Set(citekey), uids = Set.empty).map { known =>
+        known.sources
+          .find(_.citekey == citekey)
+          .flatMap(source => state.get().recorded.get(source.uid).map(_._1.modify(_.record.citekey).setTo(citekey)))
+      }
+    }
     def mirror(rows: Vector[Retraction])(using Granted.LibraryWrite): Either[Problems, Retraction.Count] = state.joined {
       serial {
         val mirrored = rows.map(row => row.doi -> row.notice).toMap
@@ -92,17 +107,16 @@ object AssessmentService:
         Granted.LibraryWrite
     ): Either[Problems, Assessment.Checked] = state.joined {
       serial {
-        sources.get(record.citekey).map { _ =>
-          val checked = Assessment.Checked.of(clock)
-          val before = state.get()
-          val kept = before.recorded.get(record.citekey).fold(creator)(_._2)
-          state.set(
-            State(
-              before.retractions,
-              before.recorded.updated(record.citekey, (Assessment.Recorded(record, checked), kept))
+        sources.get(record.citekey).flatMap { source =>
+          if source.citekey != record.citekey then Left(NonEmptyVector.one(Source.Problem.Missing(record.citekey)))
+          else
+            val checked = Assessment.Checked.of(clock)
+            val before: State = state.get()
+            val kept = before.recorded.get(source.uid).fold(creator)(_._2)
+            state.set(
+              before.modify(_.recorded).using(_.updated(source.uid, (Assessment.Recorded(record, checked), kept)))
             )
-          )
-          checked
+            Right(checked)
         }
       }
     }

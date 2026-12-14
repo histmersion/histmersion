@@ -778,7 +778,15 @@ import scala.jdk.CollectionConverters.*
                               backups = backups,
                               bundles = BundleWiring.live(
                                 bundleSettings,
-                                BundleWiring.unbound(Composition.dataRegistry),
+                                BundleWiring.source(
+                                  Composition.dataRegistry,
+                                  Vector(
+                                    BundleWiring.library(transactor, assessments, originalFiles, bundleSettings.current)
+                                  ),
+                                  OriginService(opened.transactor, PostgresOriginRepository()),
+                                  schema,
+                                  bundleSettings.current.page
+                                ),
                                 OriginService(opened.transactor, PostgresOriginRepository()),
                                 schema,
                                 backups.permit,
