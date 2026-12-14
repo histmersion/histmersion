@@ -3,6 +3,7 @@ package domain.media
 
 import domain.kernel.entity.Id
 import domain.media.assets.{Asset, DisplayedPicture, PictureTarget}
+import domain.media.imports.ImportCheck
 import domain.media.links.{AssetLink, MediaReferences}
 import util.identity.{Record, Referable}
 
@@ -13,7 +14,8 @@ final case class MediaState(
     pictures: Vector[DisplayedPicture],
     links: Vector[AssetLink] = Vector.empty,
     lastLink: AssetLink.Number = AssetLink.Number(0L),
-    removed: Map[Id[Record], Referable.Removed] = Map.empty
+    removed: Map[Id[Record], Referable.Removed] = Map.empty,
+    checks: Vector[ImportCheck] = Vector.empty
 ):
   def renaming(from: Asset.Source): MediaReferences.Renamed = MediaReferences.Renamed(
     findings = MediaReferences.Count.of(
