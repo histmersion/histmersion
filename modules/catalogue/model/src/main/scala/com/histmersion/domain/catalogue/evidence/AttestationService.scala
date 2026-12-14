@@ -33,6 +33,9 @@ trait AttestationService:
   def remove(id: Attestation.Id)(using Granted.CatalogueWrite): Either[Problems, Attestation]
 
 object AttestationService:
+  trait Sources:
+    def canonical(citekey: Event.Citekey): Either[Problems, Option[Event.Citekey]]
+
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]:
     private[catalogue] def lifted(raw: Int): Limit = carry(raw)
@@ -183,12 +186,15 @@ object AttestationService:
       }
 
   final class InMemory(
-      state: SharedState[CatalogueState]
+      state: SharedState[CatalogueState],
+      lookup: Option[Sources] = None
   ) extends AttestationService:
     private def catalogue: CatalogueState = state.get()
 
-    private def sources(citekey: Event.Citekey): Option[Event.Citekey] =
-      catalogue.canonicalSources.get(Event.Citekey.rawOf(citekey))
+    private def sources(citekey: Event.Citekey): Either[Problems, Option[Event.Citekey]] =
+      lookup.fold[Either[Problems, Option[Event.Citekey]]](
+        Right(catalogue.canonicalSources.get(Event.Citekey.rawOf(citekey)))
+      )(_.canonical(citekey))
 
     private def placeAlias(alias: Place.Id): Option[Place.Id] =
       catalogue.aliases.get(Place.Alias.Alias.lifted(Place.Id.rawOf(alias)))
@@ -206,36 +212,39 @@ object AttestationService:
         limit: Limit,
         offset: Offset
     )(using grant: Granted.CatalogueRead): Either[Problems, Attestation.Page] = {
-      val ck = named(citekey.map(Event.Citekey.rawOf)).map { raw =>
-        sources(Event.Citekey.lifted(raw)).map(Event.Citekey.rawOf).getOrElse(raw)
-      }
-      val tt = targetType.map(Attestation.TargetType.wireOf)
-      val ti = named(targetId.map(Attestation.TargetId.rawOf)).map { raw =>
-        targetType match
-          case Some(Attestation.TargetType.Place) =>
-            placeAlias(Place.Id.lifted(raw)).map(Place.Id.rawOf).getOrElse(raw)
-          case Some(Attestation.TargetType.Event) =>
-            eventAlias(Event.Id.lifted(raw)).map(Event.Id.rawOf).getOrElse(raw)
-          case _ => raw
-      }
-      val all = catalogue.attestations.filter { a =>
-        ck.forall(_ == Event.Citekey.rawOf(a.citekey)) &&
-        tt.forall(_ == Attestation.TargetType.wireOf(a.targetType)) &&
-        ti.forall(_ == Attestation.TargetId.rawOf(a.targetId))
-      }
-      val sorted = all.sortBy(a => Attestation.Id.rawOf(a.id))
-      val from = Offset.rawOf(offset).max(0)
-      val size = Limit.rawOf(limit).max(1)
-      val page = sorted.slice(from, from + size)
-      val next = Option.when(from.toLong + size < sorted.size)(from + size)
-      Right(
-        Attestation.Page(
-          total = Attestation.Page.Total.counted(sorted.size),
-          attestations = page,
-          offset = Attestation.Page.Offset.counted(from),
-          next = next.map(Attestation.Page.Offset.counted)
+      val canonical = citekey match
+        case None      => Right(None)
+        case Some(key) => sources(key).map(_.orElse(Some(key)))
+      canonical.flatMap { resolved =>
+        val ck = named(resolved.map(Event.Citekey.rawOf))
+        val tt = targetType.map(Attestation.TargetType.wireOf)
+        val ti = named(targetId.map(Attestation.TargetId.rawOf)).map { raw =>
+          targetType match
+            case Some(Attestation.TargetType.Place) =>
+              placeAlias(Place.Id.lifted(raw)).map(Place.Id.rawOf).getOrElse(raw)
+            case Some(Attestation.TargetType.Event) =>
+              eventAlias(Event.Id.lifted(raw)).map(Event.Id.rawOf).getOrElse(raw)
+            case _ => raw
+        }
+        val all = catalogue.attestations.filter { a =>
+          ck.forall(_ == Event.Citekey.rawOf(a.citekey)) &&
+          tt.forall(_ == Attestation.TargetType.wireOf(a.targetType)) &&
+          ti.forall(_ == Attestation.TargetId.rawOf(a.targetId))
+        }
+        val sorted = all.sortBy(a => Attestation.Id.rawOf(a.id))
+        val from = Offset.rawOf(offset).max(0)
+        val size = Limit.rawOf(limit).max(1)
+        val page = sorted.slice(from, from + size)
+        val next = Option.when(from.toLong + size < sorted.size)(from + size)
+        Right(
+          Attestation.Page(
+            total = Attestation.Page.Total.counted(sorted.size),
+            attestations = page,
+            offset = Attestation.Page.Offset.counted(from),
+            next = next.map(Attestation.Page.Offset.counted)
+          )
         )
-      )
+      }
     }
 
     private def find(id: Attestation.Id): Either[Problems, Attestation] =
@@ -252,7 +261,7 @@ object AttestationService:
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
       state.joined {
-        sources(att.citekey) match
+        sources(att.citekey).flatMap {
           case None            => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
           case Some(canonical) =>
             val rawTarget = Attestation.TargetId.rawOf(att.targetId)
@@ -285,6 +294,7 @@ object AttestationService:
               appended(s, id, created)
             }
             Right(after.attestations.last)
+        }
       }
 
     def patch(id: Attestation.Id, edit: Attestation.Patch)(using

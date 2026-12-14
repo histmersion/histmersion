@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.evidence
 
 import domain.catalogue.events.Event
+import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.CatalogueState
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -33,6 +34,9 @@ final case class Attestation(
     ctsUrn: Option[Attestation.CtsUrn] = None,
     note: Option[Attestation.Note] = None
 ):
+  def reanchored(text: Passage.Text): Option[Attestation] =
+    quote.flatMap(value => Attestation.Quote.reanchored(value, this, text))
+
   private[catalogue] def targets(targetType: Attestation.TargetType, targetId: Attestation.TargetId): Boolean =
     this.targetType == targetType && Attestation.TargetId.rawOf(this.targetId) == Attestation.TargetId.rawOf(targetId)
 
@@ -51,6 +55,56 @@ object Attestation:
   object Quote extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Quote = carry(raw)
     private[catalogue] def rawOf(value: Quote): String = unwrap(value)
+
+    private[evidence] def reanchored(quote: Quote, attestation: Attestation, text: Passage.Text): Option[Attestation] =
+      val body = Passage.Text.rawOf(text)
+      val needle = unwrap(quote)
+      if needle.isEmpty then None
+      else
+        val exact = occurrences(body = body, needle = needle).map(start => (start, start + needle.length))
+        val locations = if exact.nonEmpty then exact
+        else
+          val (normalized, positions) = collapsed(body)
+          val wanted = collapsed(needle)._1.trim
+          occurrences(body = normalized, needle = wanted).map(start =>
+            (positions(start), positions(start + wanted.length - 1) + 1)
+          )
+        val prefix = attestation.prefix.fold("")(Prefix.rawOf)
+        val suffix = attestation.suffix.fold("")(Suffix.rawOf)
+        locations
+          .minByOption { (start, end) =>
+            val before = body.take(start).reverseIterator.zip(prefix.reverseIterator).takeWhile((a, b) => a == b).length
+            val after = body.drop(end).iterator.zip(suffix.iterator).takeWhile((a, b) => a == b).length
+            val distance = attestation.charStart.fold(0L)(hint => (start.toLong - CharStart.rawOf(hint).toLong).abs)
+            (-before - after, distance, start)
+          }
+          .map { (start, end) =>
+            attestation
+              .modify(_.charStart)
+              .setTo(Some(CharStart.lifted(start)))
+              .modify(_.charEnd)
+              .setTo(Some(CharEnd.lifted(end)))
+              .modify(_.chunkOrd)
+              .setTo(None)
+          }
+
+    private def occurrences(body: String, needle: String): Vector[Int] =
+      if needle.isEmpty then Vector.empty
+      else Iterator.iterate(body.indexOf(needle))(start => body.indexOf(needle, start + 1)).takeWhile(_ >= 0).toVector
+
+    private def collapsed(text: String): (String, Vector[Int]) =
+      val result = StringBuilder()
+      val positions = Vector.newBuilder[Int]
+      var previous = false
+      text.indices.foreach { index =>
+        val current = text.charAt(index)
+        val whitespace = current.isWhitespace
+        if !whitespace || !previous then
+          val _ = result.append(if whitespace then ' ' else current)
+          positions += index
+        previous = whitespace
+      }
+      (result.toString, positions.result())
 
   type Prefix = Prefix.T
   object Prefix extends Newtype[String, Pure]:

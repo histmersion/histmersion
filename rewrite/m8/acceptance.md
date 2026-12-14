@@ -1511,3 +1511,22 @@ suites passed. No oracle answer, capture, enforcement file or suppression was ch
 This establishes the library owner's whole/since export projections and these setup mutations. It does not
 promote another owner's binding, catalogue anchors, bundle import, cross-owner fold/apply, planner or final-row
 ledger sections. Those boundaries remain explicit until their actual owner services and replay run.
+
+## 28. Library evidence handoff and canonical re-anchoring (2026-12-14)
+
+The existing attestation model now finds its quote in a replacement scan using exact occurrences first and
+whitespace-collapse fallback second. Prefix/suffix agreement, the old character offset and document order
+resolve repeated occurrences, in that order. The library's existing body model locates the resulting occurrence
+in its actual search chunks. Raw scan offsets retain headings omitted by chunking. Missing quotes and quotes
+crossing chunk boundaries remain explicit absences; evidence identity and non-anchor fields are preserved.
+
+`BodyAnchorSuite` passed four pure cases. `LibraryEvidenceContributionSuite` passed the same contract on memory
+and PostgreSQL, two cases total: real source puts and evidence adds, reading the actual source scan, applying
+the re-anchor through the evidence service, source rename, and source deletion. The test verifies owned,
+finding and embedded event-dating references and preserves a similarly named unrelated reference. The memory
+evidence service accepts a public source-resolution port, so this contract does not hand-write canonical source
+or evidence state. PostgreSQL uses the existing public passage/source and attestation-reference ports.
+
+All seven architecture suites passed at this checkpoint. The final raw-scan correction passed both targeted
+suites again. No capture, oracle answer, enforcement code or suppression changed. This closes these owner
+decision and handoff contracts, not S6/S8/S9 planner, bundle apply or final-row ledger execution.
