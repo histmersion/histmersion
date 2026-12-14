@@ -289,11 +289,8 @@ final class PostgresSourceRepository extends Source.Repository:
       .map(_.headOption)
 
   def unalias(name: Citekey, current: Citekey, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
+    val _ = (current, at)
     val _ = sql"DELETE FROM source_aliases WHERE alias = $name".update.written
-    val _ = sql"""INSERT INTO alias_tombstones (alias, source_uid, deleted_at)
-                  SELECT $name, uid, $at FROM sources WHERE citekey = $current
-                  ON CONFLICT (alias) DO UPDATE SET source_uid = EXCLUDED.source_uid,
-                                                    deleted_at = EXCLUDED.deleted_at""".update.written
     Right(())
 
   def rekey(rename: Rename, at: Source.Time)(using WriteTx): Either[Problems, Rename.Count] =
@@ -341,7 +338,6 @@ final class PostgresSourceRepository extends Source.Repository:
   def alias(rename: Rename, at: Source.Time)(using WriteTx): Either[Problems, Unit] =
     val _ = sql"""INSERT INTO source_aliases (alias, citekey, created_at) VALUES (${rename.from}, ${rename.to}, $at)
                   ON CONFLICT (alias) DO UPDATE SET citekey = EXCLUDED.citekey""".update.written
-    val _ = sql"DELETE FROM alias_tombstones WHERE alias = ${rename.from}".update.written
     Right(())
 
   def counted(citekey: Citekey)(using ReadTx): Either[Problems, Vector[Deletion.Count]] =

@@ -18,6 +18,7 @@ trait IdentityExchange:
   def revive(uid: Id[Record])(using Creator): Either[Problems, Unit]
   def redirect(value: Alias)(using Creator): Either[Problems, Unit]
   def removeAlias(value: Alias.Removed)(using Creator): Either[Problems, Unit]
+  def reviveAlias(name: Alias.Name)(using Creator): Either[Problems, Unit]
 
 object IdentityExchange:
   enum Refused extends Problem derives CanEqual:
@@ -46,6 +47,7 @@ object IdentityExchange:
     def revive(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
     def redirect(value: Alias)(using WriteTx): Either[Problems, Unit]
     def removeAlias(value: Alias.Removed)(using WriteTx): Either[Problems, Unit]
+    def reviveAlias(name: Alias.Name)(using WriteTx): Either[Problems, Unit]
 
   def apply(transactor: Transactor, repository: Repository): IdentityExchange = Implementation(transactor, repository)
 
@@ -57,6 +59,8 @@ object IdentityExchange:
       transactor.write(redirectable(value).flatMap(_ => repository.redirect(value)))
     def removeAlias(value: Alias.Removed)(using Creator): Either[Problems, Unit] =
       transactor.write(repository.removeAlias(value))
+    def reviveAlias(name: Alias.Name)(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.reviveAlias(name))
 
   final class InMemory(state: SharedState[State]) extends IdentityExchange:
     def snapshot(since: Option[Record.Time]): Either[Problems, State] = Right(State.selected(state.get(), since))
@@ -79,6 +83,13 @@ object IdentityExchange:
       }
     }
     def removeAlias(value: Alias.Removed)(using Creator): Either[Problems, Unit] = state.joined {
-      val _ = state.updateAndGet(_.modify(_.removed).using(rows => rows.filterNot(_.name == value.name) :+ value))
+      val _ = state.updateAndGet(_.modify(_.removed).using(rows =>
+        val kept = rows.find(_.name == value.name).fold(value)(old => value.modify(_.origin).setTo(old.origin))
+        rows.filterNot(_.name == value.name) :+ kept
+      ))
+      Right(())
+    }
+    def reviveAlias(name: Alias.Name)(using Creator): Either[Problems, Unit] = state.joined {
+      val _ = state.updateAndGet(_.modify(_.removed).using(_.filterNot(_.name == name)))
       Right(())
     }

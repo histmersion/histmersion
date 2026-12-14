@@ -64,6 +64,8 @@ final class IdentityExchangeSuite extends FunSuite:
         val changed = Alias.Removed(Alias.Name("!"), uid(4L), origin, later)
         assertEquals(service.removeAlias(changed), Right(()))
         assertEquals(service.snapshot(Some(early)).map(_.removed), Right(Vector(changed)))
+        assertEquals(service.reviveAlias(Alias.Name("!")), Right(()))
+        assertEquals(service.snapshot(Some(early)).map(_.removed), Right(Vector.empty))
         val checkpoint = service.snapshot(None)
         val failure: Either[Problems, Unit] = Left(NonEmptyVector.one(Origin.Problem.Unset))
         assertEquals(

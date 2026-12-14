@@ -138,12 +138,22 @@ import util.basemap.{
   TerrainSampler
 }
 import util.data.credits.Credits
+import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Database, Instance}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
-import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, PostgresRecordRepository, RecordService}
+import util.identity.{
+  IdentityExchange,
+  Ids,
+  Origin,
+  OriginService,
+  PostgresIdentityExchange,
+  PostgresOriginRepository,
+  PostgresRecordRepository,
+  RecordService
+}
 import util.jobs.{JobService, PostgresJobRepository}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, TracedTransactor, Tracing}
 import util.ocr.ConverterSupervisor
@@ -356,7 +366,13 @@ import scala.jdk.CollectionConverters.*
           )
           .flatMap((schema, origin) =>
             val articles = ArticleService(transactor, PostgresArticleRepository())
-            val sources = sourcesOf(origin.id, articles)
+            val sources = IdentitySources(
+              sourcesOf(origin.id, articles),
+              IdentityExchange(transactor, PostgresIdentityExchange()),
+              opened.transactor,
+              OriginService(transactor, PostgresOriginRepository()),
+              clock
+            )
             PersonalOwners
               .of(
                 sources,
@@ -781,6 +797,14 @@ import scala.jdk.CollectionConverters.*
                                 BundleWiring.source(
                                   Composition.dataRegistry,
                                   Vector(
+                                    BundleWiring.automation(
+                                      transactor,
+                                      opened.transactor,
+                                      sources,
+                                      articles,
+                                      Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                    ),
+                                    BundleWiring.identity(transactor),
                                     BundleWiring
                                       .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
                                     BundleWiring.library(transactor, assessments, originalFiles, bundleSettings.current)
