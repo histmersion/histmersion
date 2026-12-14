@@ -20,8 +20,8 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S2** backups | implemented with production/reload composition and CLI following/downloads; local gates §14; CI not run | pure and two-twin contracts; real pg_dump -Fc/download/SHA-256, retention and failure cases; unchanged backup answer section; restored-copy data proof §14 |
 | **S3** restore/maintenance | confined restore and guarded autocommit vacuum mechanisms proved locally in §14; lifecycle/surface acceptance remains S3 | real restore equality; drain/fence/pool/lock/reconciliation tests, force/path/tool/failure refusals, real vacuum/reindex jobs and details |
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
-| **S5a** library contribution | canonical owner export reader and registered library archives; S5a acceptance incomplete; §24 | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
-| **S5b** catalogue contribution | copied answers present; period prototype withdrawn under E-CONCEPT; §23 | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
+| **S5a** library contribution | registered canonical exports, compact whole/since equality, pure decisions and populated evidence handoff on both twins; §§24–28; final acceptance audit incomplete | actual Source/Finding/auxiliary/blob/rule/referrer projections and writes on both twins, library exchange sections assigned/executed |
+| **S5b** catalogue contribution | canonical period reader/decision seam on both twins; §29; catalogue binding and compact replay absent | actual four kinds and auxiliary imports/rules, periods' M8 seam, all three plan rounds and final rows; no fixture-only write acceptance |
 | **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
 | **S5e** goals/worklists/identity | later engine work is no prerequisite for data preservation | existing Goal/QueueItem/aliases/tombstones and follow-up services, twin contracts and original reports/rows; no empty M9 placeholder |
@@ -1540,7 +1540,8 @@ original identity and creator on updates. Missing metadata is refused rather tha
 Separate stored archive lines convert with Chimney in both directions.
 
 The canonical period model now retains open historical bounds through the existing `Span` value. Stored range
-decoding and the public wire span preserve them too. Period search and child ordering use historical start,
+decoding preserves them too. The public period API retains master's required finite bounds and explicitly
+refuses an unbounded period instead of inventing a year. Period search and child ordering use historical start,
 Unicode codepoint label and id, matching explicit PostgreSQL ordering even under a linguistic collation.
 Canonical period matching implements master's normalized label and overlap rules; same-id decisions compare
 the complete span and label fingerprint, while keep-right folds retain the local key and identity.
@@ -1551,3 +1552,15 @@ Chimney round trips, open and unbounded ranges, and Unicode ordering. All seven 
 This is the period prerequisite for S5b. Places, events, evidence and auxiliary carried records, the registered
 catalogue binding and catalogue compact whole/since replay remain unimplemented; no catalogue acceptance or
 `MissingBinding` refusal is promoted by this seam. No enforcement or oracle answer changed.
+
+## 30. Preserve the finite public period schema (2026-12-14)
+
+The first full required run passed root test compilation, every util-data/library/catalogue part and architecture,
+but failed one of 117 server suites. `OpenApiContractSuite` reported that the public period span had widened
+master's required integer `start`/`end` fields to nullable fields. That widening was reverted. The canonical and
+archive spans still retain open bounds; conversion to the existing finite public period schema is fallible and
+returns the typed `Unbounded` refusal rather than fabricating a bound. Chimney converts the representable fields.
+
+`PeriodWireSuite` passed two pure cases, `PeriodsHandlersSuite` passed 11 cases, and the unchanged
+`OpenApiContractSuite` passed all three cases after the correction. No OpenAPI difference or oracle answer was
+re-recorded or added to an allowed-difference list.

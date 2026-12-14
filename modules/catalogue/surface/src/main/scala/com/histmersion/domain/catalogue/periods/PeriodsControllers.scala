@@ -17,6 +17,7 @@ import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.scalaland.chimney.dsl.*
 
 import java.util.Locale
 
@@ -43,7 +44,8 @@ final class PeriodsControllers(
         to = toYear
       )
       found <- periods.search(asked)
-    yield found.map(wire)
+      converted <- wired(found)
+    yield converted
 
   def show(id: WirePeriod.Id)(using granted: Granted.CatalogueRead): Either[Problems, WirePeriod.Detail] =
     val asked = HistoricalPeriod.Id.lift.carried(id)
@@ -53,7 +55,12 @@ final class PeriodsControllers(
         case Some(parentId) => periods.get(parentId).map(Some(_))
         case None           => Right(None)
       children <- periods.children(asked)
-    yield WirePeriod.Detail(wire(found), parent.map(wire), children.map(wire))
+      converted <- wire(found)
+      parentWire <- parent match
+        case None        => Right(None)
+        case Some(value) => wire(value).map(Some(_))
+      childrenWire <- wired(children)
+    yield WirePeriod.Detail(converted, parentWire, childrenWire)
 
   def applySeed(replace: Option[PeriodsOperations.Replace])(using
       granted: Granted.CatalogueWrite
@@ -166,20 +173,26 @@ object PeriodsControllers:
       case Some(WireDataset.Local) => Dataset.Local
       case None                    => Dataset.Local
 
-  def wire(period: HistoricalPeriod): WirePeriod =
-    WirePeriod(
-      id = WirePeriod.Id.lift.carried(period.id),
-      label = WirePeriod.Label.lift.carried(period.label),
-      authority = period.authority.map(WirePeriod.Authority.lift.carried(_)),
-      period = WirePeriod
-        .Span(
-          start = period.period.start.map(WireYear.lift.carried(_)),
-          end = period.period.end.map(WireYear.lift.carried(_))
-        ),
-      region = period.region.map(WirePeriod.Region.lift.carried(_)),
-      parentId = period.parentId.map(WirePeriod.Id.lift.carried(_)),
-      preset = period.preset.map(presetRegion)
-    )
+  def wire(period: HistoricalPeriod): Either[Problems, WirePeriod] =
+    period.period.start
+      .zip(period.period.end)
+      .toRight(NonEmptyVector.one(HistoricalPeriod.Problem.Unbounded(period.id)))
+      .map { (start, end) =>
+        period
+          .into[WirePeriod]
+          .withFieldConst(
+            _.period,
+            WirePeriod.Span(start = WireYear.lift.carried(start), end = WireYear.lift.carried(end))
+          )
+          .withFieldComputed(_.preset, _.preset.map(presetRegion))
+          .transform
+      }
+
+  private def wired(periods: Vector[HistoricalPeriod]): Either[Problems, Vector[WirePeriod]] =
+    val converted = periods.map(wire)
+    NonEmptyVector
+      .from(converted.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
+      .toLeft(converted.flatMap(_.toOption))
 
   def presetRegion(region: PresetRegion): WirePreset = region match
     case PresetRegion.Aegean            => WirePreset.Aegean
