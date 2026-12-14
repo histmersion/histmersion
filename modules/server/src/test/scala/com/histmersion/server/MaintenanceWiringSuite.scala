@@ -3,6 +3,7 @@ package server
 
 import api.data.backup.Backup as WireBackup
 import api.data.maintenance.{Maintenance as WireMaintenance, MaintenanceOperations}
+import api.jobs.JobInfo
 import config.settings.Layers
 import domain.kernel.creator.Creator
 import domain.kernel.principal.Principal
@@ -10,9 +11,11 @@ import domain.library.checks.Check
 import kernel.boundary.text.Show.shown
 import util.http.Http
 import util.jobs.{Job, JobsControllers}
+import util.jobs.verified.Stage
 import util.runtime.{Graph, Plan, Scope}
 import util.settings.Access
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
@@ -104,6 +107,17 @@ final class MaintenanceWiringSuite extends FunSuite:
           .send(client)
         assertEquals(vacuum.code.code, 200, vacuum.body.merge)
         assertEquals(DataOracle.text(DataOracle.json(vacuum.body.merge), "kind"), "vacuum")
+        val started = readFromString[JobInfo](vacuum.body.merge)
+        val written: Job.Written = Job.Written.lift.carried(started.id)
+        val deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos
+        var current = composition.jobs.findWritten(written).fold(problems => fail(problems.toString), identity)
+        while (!Stage.isTerminal(current.stage) || composition.backups.permit.active.nonEmpty) &&
+          System.nanoTime() < deadline
+        do
+          Scope.sleep(Duration.ofMillis(5))
+          current = composition.jobs.findWritten(written).fold(problems => fail(problems.toString), identity)
+        assert(Stage.same(one = current.stage, other = Stage.Done), current.toString)
+        assertEquals(composition.backups.permit.active, None)
         val invalid = basicRequest
           .post(uri"http://127.0.0.1:${binding.port}/api/restore")
           .contentType("application/json")
