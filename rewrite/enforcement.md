@@ -69,7 +69,7 @@ the unchanged canary must still reject the session escape with capture checking 
 | **M-RULES** | **`histmersion-rules`, our Scala 3 compiler plugin** (§3): typed-tree rules after `typer` and `inlining`, reported with `report.error` | `compile` of every project | the typed trees and the source text of the unit |
 | **M-DERIVE** | Kindlings' derivation policy `opt-in` with `allowedScopes` set to the wire, stored, config and boundary-json packages and the plugin testkit's `recorded` package (`kindlings-derivation-policy`): a derivation outside them is a compile error ("Derivation of X is enabled only in the following scopes") | `compile` | macro expansion sites |
 | **M-CHECK** | build tasks `compile` or `test` depends on: `scalafmtCheckAll`, the non-Scala comment scan, the migration pins, the CSS class/token generator, the SPI surface, the native metadata coverage, the skills/agents tree generator | `compile` / `test` | files |
-| **M-ARCH** | the `architecture` test project: cross-project rules over the whole build's SemanticDB and over the running registries (unused public members, the operation × permission matrix, every service has a contract suite run on both twins, every stored shape has golden rows) | `test` | the whole build |
+| **M-ARCH** | the `architecture` test project: cross-project source/graph checks, arch4s over compiled JVM main/test TASTy (§5.10), and registry checks; the remaining contract, permission-matrix, unused-public-member and golden-row work is recorded in `m0/acceptance.md` and `m0/arch4s.md` | `test` | the whole build |
 | **M-LAW** | generated law suites (G98): codecs, rows, conversions, parsers, lifecycles, twins | `test` | values |
 | **M-VERIFY** | **Stainless** (`design/verification.md`): each verified part's generated check project compiles the same sources with Stainless's pinned compiler and plugin and the generated `stainless.conf`; the task reads the JSON report and fails unless every verification condition is valid and every function terminates (invalid, unknown and timed-out, cached or not, all fail); the product part's `compile` depends on it | `compile` of a verified part (so every `compile` and `test` above it) | the verified parts' sources, as Stainless extracts them |
 | **M-NATIVE** | `nativeImage` and `nativeHello` on the `server` and `cli` parts (`project/enforcement/NativeImage.scala`): `native-image` from the active JDK, which must be the pinned GraalVM CE (CI provisions it from `scripts/bundle/graalvm-pins.txt`, SHA-256 checked), over the part's runtime class path, capture-checked as every part is, with `kernel-verified` linked; the binary is run once with `--self-check` and must say hello (a server given no arguments serves); netty's JNI transports are excluded, so NIO is the only transport in the image | CI job `native` | the shipped binaries |
@@ -386,6 +386,39 @@ cases, so a verdict or a case without a canary fails, as in §8.1.
 | The proof is about the source that ships | D22 | M-GRAPH (the check project is generated; its source directories equal the product part's; it has no dependents; its compiler, plugin and conf are the pinned ones) | compile | a check project with a source directory of its own; the plugin's `verify:false` |
 | Verified parts are pure and see nothing but lower verified parts and the Stainless library; the library is named only in verified parts | `design/verification.md` §4.1 | M-GRAPH + M-LIB (allow-list: the Scala library and `ch.epfl.lara:stainless-library`; on a model part's class path only through its verified part) + M-RULES E-VERIFIED (a reference to `stainless.*` outside a verified part) | compile + build | a verified part depending on Iron or a model part; `import stainless.annotation.*` in a model part |
 | The proof cache cannot make a false proof pass where it counts | `design/verification.md` §6 | M-CHECK (`.stainless-cache/` tracked by git is an error) + the integrity job verifies with the cache off | build | a committed cache entry |
+
+### 5.10 TASTy architecture checks (arch4s, #539)
+
+`architecture` alone resolves arch4s core/lang/library/importer 0.1.0 in test scope,
+with Scala's compiler and TASTy inspector pinned to 3.10.2-RC2. The generated test
+edges include the JVM application parts. Their compiled main/test directories and
+the build root are provided as `histmersion/tasty-products.tsv`; the forked test JVM
+also receives their dependency classpaths. Sources must compile before inspection.
+Empty inputs and missing compiled products fail with **M-ARCH-INPUT**.
+The architecture suites run serially and import directories together.
+
+| id | what fails | canary / control |
+|---|---|---|
+| **M-ARCH-CONVERSION** | A method/extension with exactly one case-class parameter and a case-class return type in a different model, wire or infra/stored source root records an instantiation of that returned class without a Chimney dependency in the same member. The input classification comes from the generated source layout. The rule also fails if it finds no eligible mappings. | `ConversionSuite`, compiled fixture `architecture/canaries/conversions/Mapping.scala`: explicit domain → wire and domain → stored constructors fail with this id; actual `transformInto` expansions for domain → wire and stored → domain pass. |
+
+The detector covers direct product mappings. It cannot prove collection, sum or
+wrapped-result mappings, synthetic factory calls the importer omits, or a mixture
+of Chimney and manual construction in one member. It does not infer a constructor
+from an arbitrary call edge: arch4s 0.1.0 records the callee type, not its member.
+No source or symbol exemption, frozen result, or alternate TASTy walker is used.
+
+`TastyImportSuite` imports next's compiled `TopLevel`, `BookmarkService`, and
+`BookmarkServiceContract` to verify version compatibility and both input scopes.
+Its compiled `imports/Port.scala` fixture also records the upstream companion
+representation limit: nested twins survive, but the trait replaces its companion's
+members, preventing reliable tracing through service factories.
+
+E-SERVICE and E-GRAPH remain compile/build checks. `Catalogue.Declared` already
+requires `Requires[?]`, making a registered operation without a declared permission
+unrepresentable. Repository confinement, transaction callers, package cycles,
+contract wiring, and SPI annotations have not been enabled by this slice: the exact
+findings and owner/upstream decisions are in [the #539 audit](m0/arch4s.md).
+Those findings are a report, never a baseline read by the checks.
 
 ## 6. What the build prints: examples
 
