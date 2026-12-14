@@ -1,13 +1,17 @@
-package com.histmersion.domain.library.findings
+package com.histmersion
+package domain.library.findings
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.sources.{Samples, Source}
-import com.histmersion.util.identity.Record
-import java.time.Instant
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.library.{Citekey, LibraryState}
+import domain.library.sources.{Samples, Source}
+import util.identity.Record
+
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+
+import java.time.Instant
 
 abstract class FindingServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState)(use: FindingService => A): A
@@ -85,6 +89,23 @@ abstract class FindingServiceContract extends FunSuite:
     withService(library) { findings =>
       assertEquals(findings.ofSource(tell), Right(Vector(tin, walls)))
       assertEquals(findings.ofSource(cove), Right(Vector(harbour)))
+    }
+
+  test("batched finding facts deduplicate requests, ignore missing ids and retain total order"):
+    withService(library) { findings =>
+      assertEquals(
+        findings.forIds(Vector(walls.id, harbour.id, tin.id, walls.id, Finding.Id("missing"))),
+        Right(Vector(tin, walls, harbour))
+      )
+      assertEquals(findings.forIds(Vector.empty), Right(Vector.empty))
+    }
+
+  test("batched finding facts use code-point order for supplementary characters"):
+    val privateUse = walls.modify(_.id).setTo(Finding.Id("zqalpha1990_tell#\ue000"))
+    val supplementary = tin.modify(_.id).setTo(Finding.Id("zqalpha1990_tell#\ud800\udc00"))
+    withService(library.modify(_.findings).setTo(Vector(supplementary, privateUse))) { findings =>
+      assertEquals(findings.forIds(Vector(supplementary.id, privateUse.id)), Right(Vector(privateUse, supplementary)))
+      assertEquals(findings.ofSource(tell), Right(Vector(privateUse, supplementary)))
     }
 
   test("a former citekey reads the findings of the source it names now"):
