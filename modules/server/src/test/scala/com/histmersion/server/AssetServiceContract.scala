@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import config.plugins.PluginsConfig
+import config.settings.Layers
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -32,12 +34,21 @@ import domain.media.assets.{
 import domain.media.covers.{CoverFiles, CoverService}
 import domain.media.figures.{FigurePick, FigureService, IllustrationService}
 import kernel.Like
+import kernel.boundary.text.Show.shown
+import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
+import util.plugins.{PluginHost, PluginSet, ProviderCalled, Staged}
+import util.plugins.guard.{Guarded, PluginLog}
+import util.process.{Argument, ExitCode, Processes, Ran, Tool}
 import util.runtime.Scope
+import util.storage.{Content, Files, Key, Location}
 
 import hearth.kindlings.optics.syntax.*
-import munit.FunSuite
+import munit.{Assertions, FunSuite}
+
+import java.time.Duration
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -58,6 +69,148 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  private def calibre(world: World, feed: LocalCollection): CalibreCover^ =
+    val plugin = Plugin.Info(Plugin.Info.Id("calibre"), Plugin.Info.Version("fixture"), Plugin.Spi.current)
+    val generation = PluginSet.empty
+      .modify(_.plugins)
+      .setTo(Vector(PluginSet.Entry(plugin, PluginSet.Status.Registered)))
+      .modify(_.collections)
+      .setTo(Vector(Staged.Contribution(plugin.id, Registry.Id("calibre"), feed)))
+    CalibreCover(
+      generation,
+      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      world.sources,
+      world.cover,
+      world.transactions
+    )
+
+  private def coverCopy: SourceFetcher.File = SourceFetcher.File(
+    SourceFetcher.File.Source("Calibre fixture"),
+    None,
+    SourceFetcher.File.Bytes.of(IArray[Byte](0x89.toByte, 'P'.toByte, 'N'.toByte, 'G'.toByte, 1)),
+    SourceFetcher.File.Extension("png"),
+    None
+  )
+
+  test("Calibre cover acquisition uses the retained guarded collection and the local-cover publisher"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val service = calibre(world, feed)
+      val files = CoverFiles(Bytes.Limit(1024L), unavailable)
+      val stored = loaded(service.store(source, creator, files)).getOrElse(fail("no cover"))
+      assertEquals(stored.figure.name, Name("cover-calibre-42.png"))
+      assertEquals(stored.rights.statement, None)
+      assertEquals(stored.geometry, None)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
+      assertEquals(loaded(service.store(source, creator, files)).map(_.uid), Some(stored.uid))
+      assertEquals(feed.ids, Vector(SourceCollection.Id("42"), SourceCollection.Id("42")))
+    }
+
+  test("the actual Calibre collection reads a granted temporary cover and publishes no local path"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val calls = AtomicReference(Vector.empty[Vector[Argument]])
+      val result = loaded(Files.temporary(Location.Scratch) {
+        val directory = summon[Files]
+        val _ = loaded(directory.write(Key("metadata.db"), Content.utf8("")))
+        val _ = loaded(
+          directory.write(
+            Key("cover.png"),
+            Content.from(Vector[Byte](0x89.toByte, 'P'.toByte, 'N'.toByte, 'G'.toByte, 1).iterator)
+          )
+        )
+        val reference =
+          LibraryOracleServer.bundled + s"\nhistmersion.plugins.calibre.library-path = \"${directory.path(Key.Root).shown}\"\n"
+        val layers =
+          Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problems => fail(problems.toString), identity)
+        val processes = Processes.scripted { (tool, arguments) =>
+          Assertions.assertEquals(tool, Tool("calibredb"))
+          val _ = calls.updateAndGet(_ :+ arguments)
+          Right(
+            Ran(
+              ExitCode.Success,
+              Content.utf8(
+                """[{"id":42,"title":"Fixture cover","authors":"Synthetic Writer","formats":[],"cover":"cover.png"}]"""
+              )
+            )
+          )
+        }
+        val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+        val generation =
+          PluginHost(guarded, PluginLog(_, PluginBoot.Logged), TestComposition.offline, processes).generation(
+            guarded.discover(getClass.getClassLoader),
+            PluginsConfig.of(layers.resolved, Map.empty),
+            PluginSet.empty,
+            PluginSet.Rebuild.Everything
+          )
+        assertEquals(generation.status(Plugin.Info.Id("calibre")), Some(PluginSet.Status.Registered))
+        CalibreCover(generation, guarded, world.sources, world.cover, world.transactions).store(
+          source,
+          creator,
+          CoverFiles(Bytes.Limit(1024L), unavailable)
+        )(using Granted.MediaWrite(Principal.Local))
+      })
+      val stored = loaded(result).getOrElse(fail("no Calibre cover"))
+      assertEquals(stored.figure.name, Name("cover-calibre-42.png"))
+      assertEquals(
+        stored.origin,
+        Asset.Origin.Provider(Asset.Provider("calibre"), Asset.Key("42"), Some(Asset.Url("calibre:book/42")), None)
+      )
+      assertEquals(calls.get().size, 1)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
+    }
+
+  test("Calibre acquisition leaves missing ids and missing covers available for the fallback"):
+    admitted() { world =>
+      val feed = LocalCollection(Right(None))
+      val service = calibre(world, feed)
+      val files = CoverFiles(Bytes.Limit(1024L), unavailable)
+      assertEquals(loaded(service.store(source, creator, files)), None)
+      assertEquals(feed.ids, Vector.empty)
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      assertEquals(loaded(service.store(source, creator, files)), None)
+      assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
+      assertEquals(loaded(world.pictures.known(Asset.Provider("calibre"), Vector(Asset.Key("42")))), Map.empty)
+    }
+
+  test("a Calibre plugin refusal publishes no cover"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Left(Plugin.Failure.NotFound))
+      val service = calibre(world, feed)
+      assert(service.store(source, creator, CoverFiles(Bytes.Limit(1024L), unavailable)).isLeft)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.pictures.known(Asset.Provider("calibre"), Vector(Asset.Key("42")))), Map.empty)
+    }
+
+  test("changing a source's Calibre id while preparing its thumbnail refuses stale publication"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val service = calibre(world, feed)
+      val race = IllustrationRace(world.sources, Granted.LibraryWrite(Principal.Local))
+      val base = CoverFiles(Bytes.Limit(1024L), unavailable)
+      val files = new CoverService.Files:
+        def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] = base.prepare(key, bytes)
+        def thumbnail(id: Asset.Key, figure: NewFigure): Option[NewFigure] =
+          val _ = loaded(
+            race.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("43"))), creator)(using
+              race.library
+            )
+          )
+          None
+      assert(service.store(source, creator, files).isLeft)
+      assertEquals(loaded(world.sources.get(key)).calibre, Some(Source.CalibreId("43")))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.pictures.known(Asset.Provider("calibre"), Vector(Asset.Key("42")))), Map.empty)
+    }
 
   private def illustrationRules = FigurePick.Rules(
     FigurePick.Pixels(160),
@@ -1085,6 +1238,42 @@ abstract class AssetServiceContract extends FunSuite:
     }
 
 object AssetServiceContract:
+  final class LocalCollection(result: Either[Plugin.Failure, Option[SourceFetcher.File]]) extends SourceCollection:
+    private val requested = AtomicReference(Vector.empty[SourceCollection.Id])
+    def ids: Vector[SourceCollection.Id] = requested.get()
+    def options: SourceCollection.Options = SourceCollection.Options(
+      SourceCollection.Title("Calibre fixture"),
+      SourceCollection.Description("Fixture covers"),
+      Set(SourceCollection.Capability.Read)
+    )
+    def reach: Either[Plugin.Failure, Unit] = Right(())
+    def cover(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceFetcher.File]] =
+      val _ = requested.updateAndGet(_ :+ id)
+      result
+    def search(query: SourceCollection.Query): Either[Plugin.Failure, Vector[SourceCollection.Item]] =
+      Assertions.fail("cover lookup searched the collection")
+    def item(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceCollection.Item]] =
+      Assertions.fail("cover lookup read a collection item")
+    def original(
+        id: SourceCollection.Id,
+        format: Option[SourceFetcher.File.Extension]
+    ): Either[Plugin.Failure, SourceFetcher.File] =
+      Assertions.fail("cover lookup read an original")
+    def add(
+        metadata: SourceCollection.Metadata,
+        file: SourceFetcher.File
+    ): Either[Plugin.Failure, SourceCollection.Id] =
+      Assertions.fail("cover lookup wrote to the collection")
+    def replace(id: SourceCollection.Id, file: SourceFetcher.File): Either[Plugin.Failure, Unit] =
+      Assertions.fail("cover lookup wrote to the collection")
+    def update(
+        id: SourceCollection.Id,
+        metadata: SourceCollection.Metadata
+    ): Either[Plugin.Failure, Vector[SourceCollection.Change]] =
+      Assertions.fail("cover lookup wrote to the collection")
+    def set(id: SourceCollection.Id, fields: Vector[SourceCollection.Field]): Either[Plugin.Failure, Unit] =
+      Assertions.fail("cover lookup wrote to the collection")
+
   final class IllustrationRace(val sources: SourceService, val library: Granted.LibraryWrite) extends SharedCapability
   final class Race(val pictures: PictureService, val authority: Granted.MediaWrite) extends SharedCapability
   final class SelectionRace(val displays: DisplayService, val authority: Granted.MediaWrite) extends SharedCapability
