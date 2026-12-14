@@ -699,7 +699,7 @@ object PlaceService:
                 .modify(_.placeMarks)
                 .using(marks => exchange.fold(marks)(site => marks.updated(in.id, site.fresh(creator))))
                 .modify(_.placePeriods)
-                .using(_.updated(in.id, in.period))
+                .using(_.updated(in.id, Some(period)))
                 .modify(_.names)
                 .using(_ ++ added)
               syncExtent(in.id, Some(geom), period, contestedOf(place), Some(in.source))(placed)

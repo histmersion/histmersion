@@ -781,6 +781,8 @@ import scala.jdk.CollectionConverters.*
                                 BundleWiring.source(
                                   Composition.dataRegistry,
                                   Vector(
+                                    BundleWiring
+                                      .catalogue(transactor, opened.shared, sources, bundleSettings.current.page),
                                     BundleWiring.library(transactor, assessments, originalFiles, bundleSettings.current)
                                   ),
                                   OriginService(opened.transactor, PostgresOriginRepository()),

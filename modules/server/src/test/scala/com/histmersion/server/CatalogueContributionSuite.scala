@@ -1,0 +1,533 @@
+package com.histmersion
+package server
+
+import domain.catalogue.data.CatalogueProtocol
+import domain.catalogue.events.{
+  Event,
+  EventExchange,
+  EventImportService,
+  EventMerge,
+  EventService,
+  GeometryCodec,
+  PostgresEventImportRepository,
+  PostgresEventRepository
+}
+import domain.catalogue.evidence.{
+  Attestation,
+  AttestationExchange,
+  AttestationService,
+  EventLinkService,
+  PostgresAttestationRepository,
+  PostgresEventLinkRepository
+}
+import domain.catalogue.evidence.passages.Passage
+import domain.catalogue.exchange.{CatalogueAuxiliary, CatalogueExchange, PostgresCatalogueAuxiliary}
+import domain.catalogue.gazetteer.{Gazetteer, GazetteerService, Geocode, PostgresGazetteerRepository}
+import domain.catalogue.periods.{Dataset, HistoricalPeriod, PeriodExchange, PeriodService, PostgresPeriodRepository}
+import domain.catalogue.places.{
+  CatalogueState,
+  Place,
+  PlaceExchange,
+  PlaceScopeService,
+  PlaceService,
+  PostgresPlaceRepository,
+  PostgresPlaceScopeRepository
+}
+import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, PeriodLine, PlaceLine}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.{Citekey, LibraryState}
+import domain.library.sources.{Body, Passages, PostgresSourceRepository, Put, Samples, Source, SourceService}
+import kernel.Newtype
+import util.data.exchange.{Bundle, Carried, Entry, Kind, Span}
+import util.data.registry.Registry
+import util.database.{Instance, Schema, TestDatabase}
+import util.identity.{Origin, OriginService, Record}
+import util.runtime.Live
+
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
+import munit.{Assertions, FunSuite}
+
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
+
+object CatalogueContributionSuite extends Assertions:
+  private[server] enum Twin(val label: String):
+    case Memory extends Twin("memory")
+    case Postgres extends Twin("postgres")
+
+  final private[server] case class World(
+      sources: SourceService,
+      places: PlaceService,
+      events: EventService,
+      attestations: AttestationService,
+      links: EventLinkService,
+      imports: EventImportService,
+      gazetteer: GazetteerService,
+      periods: PeriodService,
+      scope: PlaceScopeService,
+      siteTypes: Vector[CatalogueAuxiliary.SiteType] => Either[Problems, Unit],
+      carried: Carried^
+  )
+
+  private def right[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
+
+  private[server] def fixture[A](
+      twin: Twin,
+      sourceSite: SourceService.Site,
+      suite: String = "m8_catalogue_contribution"
+  )(use: World^ => A): A =
+    val site = Carried.Site(sourceSite.clock, sourceSite.ids, sourceSite.origin)
+    val periodSite =
+      PeriodService.Site(sourceSite.clock, Some(PeriodService.Site.Identity(sourceSite.ids, sourceSite.origin)))
+    val gazetteerSite = GazetteerService.Site(
+      Geocode.PlaceholderMin(1),
+      Gazetteer.WindowYears(100),
+      Set.empty,
+      GazetteerService.BatchSize(10)
+    )
+    def passage(sources: SourceService): Passage.Source = new Passage.Source:
+      def canonical(key: Event.Citekey)(using ReadTx): Either[Problems, Option[Event.Citekey]] =
+        Citekey.lift
+          .parsed(key)
+          .toOption
+          .fold[Either[Problems, Option[Event.Citekey]]](Right(None))(label =>
+            sources.current(label).map(_.map(Event.Citekey.lift.carried(_)))
+          )
+      def naming(name: Passage.Source.Name, limit: Passage.Source.Limit)(using
+          ReadTx
+      ): Either[Problems, Vector[Event.Citekey]] =
+        sources.citekeys.flatMap { keys =>
+          val found = keys.map { key =>
+            sources
+              .passages(
+                key,
+                Passages.Asked(
+                  Passages.Query.lift.carried(name),
+                  Passages.Form.Literal,
+                  Some(Passages.Count(1)),
+                  None
+                )
+              )
+              .map(value => Option.when(value.shown.nonEmpty)(Event.Citekey.lift.carried(key)))
+          }
+          found
+            .collectFirst { case Left(problems) => problems }
+            .toLeft(
+              Count.first(limit, found.flatMap(_.toOption.flatten))
+            )
+        }
+      def find(key: Event.Citekey, search: Passage.Source.Search)(using ReadTx): Either[Problems, Vector[Passage]] =
+        Citekey.lift.parsed(key).toOption.fold[Either[Problems, Vector[Passage]]](Right(Vector.empty)) { key =>
+          sources
+            .passages(
+              key,
+              Passages.Asked(
+                Passages.Query.lift.carried(search.query),
+                search.regex match
+                  case Passage.Source.Search.Regex.Pattern => Passages.Form.Pattern
+                  case Passage.Source.Search.Regex.Literal => Passages.Form.Literal,
+                Some(Passages.Count.lift.carried(search.limit)),
+                Some(Body.Length.lift.carried(search.context))
+              )
+            )
+            .map(
+              _.shown.map(value =>
+                Passage(
+                  Passage.Offset.lift.carried(value.from),
+                  Passage.Text.lift.carried(value.text),
+                  value.spans.map(span =>
+                    Passage.Match(
+                      Passage.Match.Start.lift.carried(span.start),
+                      Passage.Match.End.lift.carried(span.end)
+                    )
+                  )
+                )
+              )
+            )
+        }
+    twin match
+      case Twin.Memory =>
+        val state = AtomicReference(CatalogueState.empty)
+        val periodState = AtomicReference(PeriodService.State(Vector.empty, Map.empty))
+        val sources = SourceService.InMemory(AtomicReference(LibraryState.empty), sourceSite)
+        val passages = passage(sources)
+        val findings = new Event.FindingRef.Source:
+          def located: Either[Problems, Vector[Event.FindingRef.Located]] =
+            sources.citekeys.flatMap { keys =>
+              val found = keys.map(sources.findings)
+              found
+                .collectFirst { case Left(problems) => problems }
+                .toLeft(
+                  found
+                    .flatMap(_.toOption.toVector.flatten)
+                    .map(value =>
+                      value
+                        .into[Event.FindingRef.Located]
+                        .withFieldComputed(_.id, value => Event.FindingRef.Id.lift.carried(value.id))
+                        .withFieldComputed(_.citekey, value => Event.Citekey.lift.carried(value.citekey))
+                        .withFieldComputed(_.claim, value => Event.FindingRef.Claim.lift.carried(value.claim))
+                        .withFieldComputed(
+                          _.point,
+                          _.point.map(point =>
+                            Place.Point(
+                              Place.Lat.lift.carried(point.latitude),
+                              Place.Lon.lift.carried(point.longitude)
+                            )
+                          )
+                        )
+                        .withFieldComputed(
+                          _.period,
+                          value =>
+                            Place.Period(
+                              start = value.period.map(_.start),
+                              end = value.period.map(_.end)
+                            )
+                        )
+                        .transform
+                    )
+                )
+            }
+        val lookup = new AttestationService.Sources:
+          def canonical(key: Event.Citekey): Either[Problems, Option[Event.Citekey]] =
+            Citekey.lift
+              .parsed(key)
+              .toOption
+              .fold[Either[Problems, Option[Event.Citekey]]](Right(None))(label =>
+                sources.current(label).map(_.map(Event.Citekey.lift.carried(_)))
+              )
+        val carried = CatalogueExchange(
+          CatalogueExchange.Memory(),
+          PlaceExchange.InMemory(state),
+          PeriodExchange.InMemory(periodState),
+          EventExchange.InMemory(state),
+          AttestationExchange.InMemory(state),
+          CatalogueAuxiliary.InMemory(state),
+          BundleWiring.catalogueReferences(sources),
+          Bundle.PageSize(1)
+        )
+        use(
+          World(
+            sources,
+            PlaceService.InMemory(state, exchange = Some(site)),
+            EventService.InMemory(
+              state,
+              GeometryCodec(),
+              TestComposition.proximity,
+              sourceSite.clock,
+              sourceSite.ids,
+              exchange = Some(site)
+            ),
+            AttestationService.InMemory(state, Some(lookup), Some(site)),
+            EventLinkService.InMemory(
+              state,
+              GeometryCodec(),
+              naming = name => right(passages.naming(name, Passage.Source.Limit(100))(using new ReadTx {})),
+              find = (key, search) => right(passages.find(key, search)(using new ReadTx {})),
+              settings = Live.fixed(TestComposition.linkSettings),
+              exchange = Some(site),
+              findings = Some(findings)
+            ),
+            EventImportService
+              .InMemory(state, GeometryCodec(), sourceSite.clock, sourceSite.ids, Vector.empty, Some(site)),
+            GazetteerService.InMemory(state, gazetteerSite, Some(site)),
+            PeriodService.InMemory(periodState, Some(periodSite)),
+            PlaceScopeService.InMemory(state),
+            values => CatalogueAuxiliary.InMemory(state).setSiteTypes(values)(using new WriteTx {}),
+            carried
+          )
+        )
+      case Twin.Postgres =>
+        TestDatabase.scratch(suite, collation = TestDatabase.Collation.Linguistic) { settings =>
+          TestDatabase.opened(settings, Instance.Holder("catalogue-contribution")) { database =>
+            val _ = right(database.migrate())
+            val sources =
+              SourceService(database.transactor, PostgresSourceRepository(), sourceSite, Source.Referrer.Registry.none)
+            val eventRepository = PostgresEventRepository(
+              Vector.empty,
+              linksKm = TestComposition.proximity.linksKm,
+              linksYears = TestComposition.proximity.linksYears,
+              TestComposition.proximity.findingsLimit,
+              leadsKm = TestComposition.proximity.leadsKm,
+              leadsYears = TestComposition.proximity.leadsYears,
+              Some(site)
+            )
+            val evidenceRepository = PostgresAttestationRepository(Some(site))
+            use(
+              World(
+                sources,
+                PlaceService(database.transactor, PostgresPlaceRepository(Some(site)), PlaceService.Site(Year(1800L))),
+                EventService(
+                  database.transactor,
+                  eventRepository,
+                  Event.Query.SourceFilter.none,
+                  Vector.empty,
+                  GeometryCodec(),
+                  sourceSite.clock
+                ),
+                AttestationService(database.transactor, evidenceRepository, passage(sources)),
+                EventLinkService(
+                  database.transactor,
+                  PostgresEventLinkRepository(eventRepository),
+                  passage(sources),
+                  Live.fixed(TestComposition.linkSettings),
+                  evidenceRepository,
+                  Event.Query.SourceFilter.none
+                ),
+                EventImportService(
+                  database.transactor,
+                  PostgresEventImportRepository(eventRepository, Some(site)),
+                  GeometryCodec(),
+                  sourceSite.clock
+                ),
+                GazetteerService(database.transactor, PostgresGazetteerRepository(Some(site)), gazetteerSite),
+                PeriodService(database.transactor, PostgresPeriodRepository(), periodSite),
+                PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
+                values => database.transactor.write(PostgresCatalogueAuxiliary().setSiteTypes(values)),
+                BundleWiring.catalogue(database.transactor, database.shared, sources, Bundle.PageSize(1))
+              )
+            )
+          }
+        }
+
+  private[server] def rows(carried: Carried, entry: Entry.Name, scope: Bundle.Scope): Vector[Bundle.Row] =
+    var after = Option.empty[Bundle.Cursor]
+    var ended = false
+    val found = Vector.newBuilder[Bundle.Row]
+    while !ended do
+      val page = right(carried.page(entry, scope, after, Bundle.PageSize(1)))
+      found ++= page.rows
+      after = page.next
+      ended = after.isEmpty
+    found.result()
+
+  private object Text extends Newtype[String, Pure]:
+    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
+
+  private object Count extends Newtype[Int, Pure]:
+    def first[A](limit: Passage.Source.Limit, values: Vector[A]): Vector[A] = values.take(unwrap(lift.carried(limit)))
+
+final class CatalogueContributionSuite extends FunSuite:
+  import CatalogueContributionSuite.*
+
+  private def put: Put = Samples.bare
+    .into[Put]
+    .withFieldComputed(_.status, value => Some(value.status))
+    .withFieldConst(_.body, Some(Body.Text("the south gate")))
+    .withFieldConst(_.findings, Vector.empty)
+    .withFieldConst(_.edges, Vector.empty)
+    .transform
+
+  Twin.values.foreach { twin =>
+    test(s"${twin.label}: catalogue bindings carry real evidence and retain decided candidates in since exports"):
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
+      val clock = new Clock:
+        def instant(): Instant = moment.get()
+        def getZone(): ZoneId = ZoneOffset.UTC
+        override def withZone(zone: ZoneId): Clock = Clock.fixed(instant(), zone)
+      fixture(twin, Samples.site.modify(_.clock).setTo(clock)) { world =>
+        val key = Citekey("catalogue2000_a")
+        val source = right(world.sources.put(key, put, summon[Creator]))
+        val id = Event.Id("battle")
+        val input = Event.Put(
+          Event.Label("The battle"),
+          Event.Kind("battle"),
+          Event.TimeSpan(notBefore = Some(Year(-1300L)), beginBy = None, endFrom = None, notAfter = Some(Year(-1290L))),
+          Event.Historicity("attested"),
+          None,
+          None,
+          None,
+          None,
+          Some(Event.Citekey.lift.carried(key)),
+          None,
+          Vector.empty,
+          Vector.empty,
+          Vector.empty
+        )
+        val _ = right(world.events.put(id, input))
+        val attested = right(
+          world.attestations.add(
+            Attestation.Add(
+              Event.Citekey.lift.carried(key),
+              Attestation.TargetType.Event,
+              Attestation.TargetId.lift.carried(id),
+              quote = Some(Attestation.Quote("the south gate"))
+            )
+          )
+        )
+        val candidate = Event.Candidate(
+          id,
+          Event.Citekey.lift.carried(key),
+          Event.Candidate.Score(0.7),
+          Event.Candidate.Status.Proposed,
+          Vector.empty,
+          Vector.empty,
+          Vector.empty,
+          None
+        )
+        val _ = right(world.links.save(id, Vector(candidate)))
+        assert(right(world.links.checked(id)))
+        val evidence = rows(world.carried, Kind.Attestation.entry, Bundle.Scope(None))
+          .map(row => readFromString[AttestationLine](Text.raw(row.payload)))
+        val events = rows(world.carried, Kind.Event.entry, Bundle.Scope(None))
+          .map(row => readFromString[EventLine](Text.raw(row.payload)))
+        assertEquals(evidence.map(_.sourceUid), Vector(source.uid))
+        assertEquals(evidence.flatMap(_.targetUid), events.map(_.uid))
+        val cutoff = right(world.carried.metadata(Bundle.Scope(None))).asOf.get
+        assertEquals(
+          rows(world.carried, Entry.Name("entities/event-candidates.ndjson"), Bundle.Scope(Some(cutoff))),
+          Vector.empty
+        )
+        val _ = right(world.links.setStatus(id, Event.Citekey.lift.carried(key), Event.Candidate.Status.Rejected))
+        assertEquals(
+          rows(world.carried, Entry.Name("entities/event-candidates.ndjson"), Bundle.Scope(Some(cutoff))).size,
+          1
+        )
+        val _ = moment.updateAndGet(_.plusSeconds(1L))
+        val _ =
+          right(world.attestations.patch(attested.id, Attestation.Patch(note = Some(Attestation.Note("patched")))))
+        val changed = rows(world.carried, Kind.Attestation.entry, Bundle.Scope(Some(cutoff)))
+          .map(row => readFromString[AttestationLine](Text.raw(row.payload)))
+        assertEquals(changed.map(_.uid), evidence.map(_.uid))
+        assertEquals(changed.map(_.createdAt), evidence.map(_.createdAt))
+        val _ = right(world.events.rename(id, Event.Id("renamed")))
+        val aliases = rows(world.carried, Entry.Name("entities/event-aliases.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.EventAlias](Text.raw(row.payload)))
+        assertEquals(aliases.map(_.eventUid), events.map(_.uid))
+        assertEquals(rows(world.carried, Entry.Name("entities/event-candidates.ndjson"), Bundle.Scope(None)).size, 1)
+        assertEquals(rows(world.carried, Entry.Name("entities/event-checks.ndjson"), Bundle.Scope(None)).size, 1)
+        assertEquals(world.carried.entries, CatalogueProtocol.contribution.carried)
+        val registry =
+          Registry.from(Vector(CatalogueProtocol.contribution)).fold(problem => fail(problem.toString), identity)
+        val origins =
+          OriginService.InMemory(Some(Origin(source.origin, None, Record.Time.lift.carried(source.updated))))
+        val contributed =
+          BundleWiring.source(registry, Vector(world.carried), origins, Schema.Version("116"), Bundle.PageSize(1))
+        assert(contributed.metadata(Bundle.Scope(None)).isRight)
+        assert(contributed.page(Kind.Event.entry, Bundle.Scope(None), None, Bundle.PageSize(1)).isRight)
+        world.carried.entries.foreach { entry =>
+          rows(world.carried, entry.name, Bundle.Scope(None)).foreach(row =>
+            assert(world.carried.checked(entry, row.payload, Bundle.File.Lines(1)).isRight)
+          )
+        }
+      }
+    test(s"${twin.label}: catalogue records, corrections, periods and place aliases survive owner writes"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, Samples.site) { world =>
+        val place = Place.Add(
+          Place.Id("old_site"),
+          Place.Label("A site"),
+          Place.Kind("site"),
+          Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.6)),
+          Place.Source("survey"),
+          Vector.empty,
+          None,
+          None
+        )
+        val _ = right(world.places.add(place))
+        val original = rows(world.carried, Kind.Place.entry, Bundle.Scope(None)).map(row =>
+          readFromString[PlaceLine](Text.raw(row.payload))
+        )
+        assertEquals(original.map(_.period), Vector(Some(PeriodLine.Range(start = None, end = None))))
+        val _ = right(world.places.rename(place.id, Place.Id("new_site")))
+        val aliases = rows(world.carried, Entry.Name("entities/place-aliases.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.PlaceAlias](Text.raw(row.payload)))
+        assertEquals(aliases.map(_.placeUid), original.map(_.uid))
+        val classified = CatalogueAuxiliary.SiteType(
+          Place.Id("new_site"),
+          Some(Place.Entry.SiteType("Q839954")),
+          Some(Bundle.Time.now(Samples.site.clock))
+        )
+        val _ = right(world.siteTypes(Vector(classified)))
+        val types = rows(world.carried, Entry.Name("entities/site-types.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.SiteType](Text.raw(row.payload)))
+        assertEquals(types.map(_.value), Vector(classified.value))
+        assertEquals(
+          rows(world.carried, Entry.Name("entities/site-types.ndjson"), Bundle.Scope(classified.checkedAt)),
+          Vector.empty
+        )
+        val period = HistoricalPeriod(
+          HistoricalPeriod.Id("open"),
+          HistoricalPeriod.Label("Open range"),
+          None,
+          right(Span.from(start = None, end = Some(Year(-1100L)))),
+          None,
+          None,
+          None
+        )
+        val _ = right(world.periods.write(Vector(period), Dataset.Local))
+        val periods = rows(world.carried, Kind.Period.entry, Bundle.Scope(None)).map(row =>
+          readFromString[PeriodLine](Text.raw(row.payload))
+        )
+        assertEquals(periods.map(_.period.flatMap(_.start)), Vector(None))
+        assertEquals(periods.map(_.period.flatMap(_.end)), Vector(Some(Year(-1100L))))
+        val record = Event.CatalogueRecord(
+          provider = Event.Catalogue("gvp"),
+          providerId = Event.CatalogueRecord.ProviderId("fixture"),
+          url = None,
+          label = Event.Label("An eruption"),
+          kind = Event.Kind("eruption"),
+          timeSpan = Event
+            .TimeSpan(notBefore = Some(Year(-1624L)), beginBy = None, endFrom = None, notAfter = Some(Year(-1596L))),
+          central = Some(Event.Central(-1610L)),
+          plusMinus = Some(Event.PlusMinus(14L)),
+          datingMethod = None,
+          lat = Some(Place.Lat(36.404)),
+          lon = Some(Place.Lon(25.396)),
+          vei = Some(Event.CatalogueRecord.Vei(7)),
+          magnitude = None,
+          deaths = None,
+          historicity = Event.Historicity("attested"),
+          description = None,
+          names = Vector(Event.Names("An eruption")),
+          wikidata = None,
+          group = None,
+          raw = None
+        )
+        val _ = right(
+          world.imports
+            .save(Vector(record -> EventMerge.Placement.New(record.eventId, EventMerge.Rationale.Fresh)), None)
+        )
+        val _ =
+          right(
+            world.events.patch(
+              record.eventId,
+              Event.Patch(
+                label = Some(Event.Label("A corrected eruption")),
+                kind = None,
+                timeSpan = None,
+                historicity = None,
+                geometry = None,
+                placeId = None,
+                parentId = None,
+                description = None,
+                citekey = None,
+                scale = None,
+                wikidata = None,
+                datings = None,
+                edges = None,
+                participants = None
+              )
+            )
+          )
+        val catalogues = rows(world.carried, Entry.Name("entities/event-catalogue.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.Catalogue](Text.raw(row.payload)))
+        val corrections = rows(world.carried, Entry.Name("entities/corrections.ndjson"), Bundle.Scope(None))
+          .map(row => readFromString[CatalogueLine.Correction](Text.raw(row.payload)))
+        assertEquals(catalogues.map(_.providerId), Vector(record.providerId))
+        assertEquals(corrections.map(_.field), Vector(Event.Correction.Field.Label.wire))
+        assertEquals(corrections.flatMap(_.eventUid), catalogues.map(_.eventUid))
+      }
+  }

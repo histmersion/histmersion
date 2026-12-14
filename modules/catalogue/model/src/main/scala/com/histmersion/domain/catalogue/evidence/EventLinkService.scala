@@ -545,7 +545,8 @@ object EventLinkService:
       find: (Event.Citekey, Passage.Source.Search) => Vector[Passage] = (_, _) => Vector.empty,
       titles: Event.Citekey => Option[Event.Candidate.Title] = _ => None,
       settings: Live[Settings],
-      exchange: Option[Carried.Site] = None
+      exchange: Option[Carried.Site] = None,
+      findings: Option[Event.FindingRef.Source] = None
   ) extends EventLinkService:
     private def catalogue: CatalogueState = state.get()
 
@@ -612,15 +613,18 @@ object EventLinkService:
       if !s.events.contains(id) then Right(Vector.empty)
       else
         val names = EventMatcher.searchNames(namesIn(s, id), weights.minNameChars)
-        EventService
-          .nearFindingsIn(
-            s,
-            geometry,
-            id,
-            EventLinkService.kmOf(weights),
-            EventLinkService.yearsOf(weights),
-            EventService.Limit.lifted(EventMatcher.Weights.NearFindingsLimit.rawOf(weights.nearFindingsLimit))
-          )
+        findings
+          .fold[Either[Problems, Vector[Event.FindingRef.Located]]](Right(s.eventFindings))(_.located)
+          .flatMap { located =>
+            EventService.nearFindingsIn(
+              s.modify(_.eventFindings).setTo(located),
+              geometry,
+              id,
+              EventLinkService.kmOf(weights),
+              EventLinkService.yearsOf(weights),
+              EventService.Limit.lifted(EventMatcher.Weights.NearFindingsLimit.rawOf(weights.nearFindingsLimit))
+            )
+          }
           .map { near =>
             val namedCks = names.flatMap(n => naming(Passage.Source.Name.of(n))).distinct
             val named = namedCks
