@@ -41,7 +41,18 @@ final class PostgresEventRepository(
     nearFindingsLimit: EventService.Limit,
     leadsKm: EventService.Tolerance.Km,
     leadsYears: EventService.Tolerance.Years
-) extends EventService.Repository:
+) extends EventService.Repository,
+      EventReadService.Repository:
+  def namesOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Vector[String]]] =
+    for
+      label <- labelOf(id)
+      names <- sql"""SELECT n.word FROM events e, unnest(e.names) WITH ORDINALITY AS n(word, ord)
+        WHERE e.id = $id ORDER BY n.ord""".query[Event.Names].rows
+    yield label.map(l => Event.Label.rawOf(l) +: names.map(Event.Names.rawOf).filterNot(_ == Event.Label.rawOf(l)))
+
+  def labelOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Label]] =
+    sql"SELECT e.label FROM events e WHERE e.id = $id".query[Event.Label].rows.map(_.headOption)
+
   private val fromEvents = sql"events e LEFT JOIN places ep ON ep.id = e.place_id"
 
   private val tierSql =

@@ -1,14 +1,17 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.identity.{Origin, Readable, Readables, Referable, Referables, Reference}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.database.Transactor
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.identity.{Origin, Readable, Readables, Referable, Referables, Reference}
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
+
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait ReadingService:
   def marks(owner: Personal.Owner, asked: ReadingService.Asked): Either[Problems, Vector[Listed[ReadMark]]]
@@ -118,7 +121,7 @@ object ReadingService:
         )
         .flatMap(shown(_, site))
 
-  final class InMemory(state: AtomicReference[Map[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]], site: Site)
+  final class InMemory(state: SharedState[Map[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]], site: Site)
       extends ReadingService:
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
       filtered(asked).flatMap(kept => listed(mine(owner), kept, site))
@@ -133,12 +136,14 @@ object ReadingService:
     private def mine(owner: Personal.Owner): Vector[ReadMark] = state.get().values.filter(_.owner == owner).toVector
 
     def mark(owner: Personal.Owner, marked: Marked): Either[Problems, Listed[ReadMark]] =
-      val at = Personal.Time.of(site.clock)
-      resolved(marked, site)
-        .map { asked =>
-          val key = (owner, asked.item.kind, asked.item.key)
-          def next(found: Option[ReadMark]): ReadMark =
-            applied(owner = owner, marked = asked, found = found, site = site, at = at)
-          state.updateAndGet(marks => marks.updated(key, next(marks.get(key))))(key)
-        }
-        .flatMap(shown(_, site))
+      state.joined {
+        val at = Personal.Time.of(site.clock)
+        resolved(marked, site)
+          .map { asked =>
+            val key = (owner, asked.item.kind, asked.item.key)
+            def next(found: Option[ReadMark]): ReadMark =
+              applied(owner = owner, marked = asked, found = found, site = site, at = at)
+            state.updateAndGet(marks => marks.updated(key, next(marks.get(key))))(key)
+          }
+          .flatMap(shown(_, site))
+      }

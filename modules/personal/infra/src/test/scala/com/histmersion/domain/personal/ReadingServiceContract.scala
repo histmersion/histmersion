@@ -1,14 +1,18 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.User
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.principal.User
+import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
-import munit.FunSuite
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class ReadingServiceContract extends FunSuite:
   protected def withService[A](site: ReadingService.Site)(use: ReadingService => A): A
@@ -22,9 +26,9 @@ abstract class ReadingServiceContract extends FunSuite:
   private def reading[A](use: (ReadingService, Referable.InMemory, Readable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
     val referables = Referables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
-    val library = Readable.InMemory(Reference.Kind.Source, AtomicReference(Vector.empty[Readable.Unread]))
+    val library = Readable.InMemory(Reference.Kind.Source, SharedState(Vector.empty[Readable.Unread]))
     val readables = Readables.of(Vector(library)).getOrElse(fail("one owner per kind"))
     withService(
       ReadingService.Site(

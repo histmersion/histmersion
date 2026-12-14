@@ -6,11 +6,11 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -30,7 +30,7 @@ trait PictureService:
 
 object PictureService:
   def apply(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       assets: Asset.Repository,
       sources: SourceFacts,
       targets: TargetFacts,
@@ -114,7 +114,7 @@ object PictureService:
           case Asset.Origin.Provider(_, _, _, _) => Left(missing(Asset.Problem.MissingThumbnail(asset.uid)))
 
   final private class Implementation(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       assets: Asset.Repository,
       sources: SourceFacts,
       targets: TargetFacts,
@@ -130,18 +130,20 @@ object PictureService:
         Granted.MediaWrite
     ): Either[Problems, Asset.Saved] =
       val incoming = prepared(picture, site, creator)
-      transactor.write {
-        for
-          location <- target match
-            case PictureTarget.Source(source) =>
-              sources.current(source).flatMap(sources.locked).map(_ => TargetFacts.Location(Asset.Period.open, None))
-            case PictureTarget.Place(_) | PictureTarget.Event(_) => targets.current(target)
-          previous <- assets.provider(picture.provider, picture.key)
-          next <- saved(previous, incoming, expected, location)
-          stored <- previous match
-            case None           => assets.insert(next.asset)
-            case Some(previous) => assets.rewrite(next.asset, previous.revision)
-        yield next.modify(_.asset).setTo(stored)
+      transactor.atomically {
+        transactor.write {
+          for
+            location <- target match
+              case PictureTarget.Source(source) =>
+                sources.current(source).flatMap(sources.locked).map(_ => TargetFacts.Location(Asset.Period.open, None))
+              case PictureTarget.Place(_) | PictureTarget.Event(_) => targets.current(target)
+            previous <- assets.provider(picture.provider, picture.key)
+            next <- saved(previous, incoming, expected, location)
+            stored <- previous match
+              case None           => assets.insert(next.asset)
+              case Some(previous) => assets.rewrite(next.asset, previous.revision)
+          yield next.modify(_.asset).setTo(stored)
+        }
       }
 
     private def changed(uid: Id[Asset], expected: Revision[Asset])(change: Asset => Asset): Either[Problems, Asset] =
@@ -171,7 +173,7 @@ object PictureService:
     def thumbnail(uid: Id[Asset]): Either[Problems, NewFigure] = transactor.read(asset(uid)).flatMap(thumb)
 
   final class InMemory[S](
-      state: AtomicReference[S],
+      state: SharedState[S],
       memory: AssetService.Memory[S],
       targets: TargetFacts.Memory[S],
       site: AssetService.Site
@@ -184,9 +186,9 @@ object PictureService:
       change(before) match
         case Left(problems)         => Left(problems)
         case Right((after, result)) =>
-          if state.compareAndSet(before, after) then Right(result) else changed(change)
+          if state.compareAndSet(before = before, after = after) then Right(result) else changed(change)
 
-    def known(provider: Asset.Provider, keys: Vector[Asset.Key]): Either[Problems, Map[Asset.Key, Asset.Known]] =
+    def known(provider: Asset.Provider, keys: Vector[Asset.Key]): Either[Problems, Map[Asset.Key, Asset.Known]] = {
       val current = memory.media(state.get())
       Right(current.assets.values.toVector.flatMap { asset =>
         asset.origin match
@@ -194,23 +196,26 @@ object PictureService:
             Some(key -> Asset.Known(asset.uid, asset.revision, asset.rights))
           case Asset.Origin.Provider(_, _, _, _) | Asset.Origin.Source(_, _, _) => None
       }.toMap)
+    }
 
     def save(picture: ProviderAsset, target: PictureTarget, expected: Option[Revision[Asset]], creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, Asset.Saved] =
-      val incoming = prepared(picture, site, creator)
-      changed { before =>
-        for
-          location <- target match
-            case PictureTarget.Source(source) =>
-              memory.current(before, source).map(_ => TargetFacts.Location(Asset.Period.open, None))
-            case PictureTarget.Place(_) | PictureTarget.Event(_) => targets.current(before, target)
-          media = memory.media(before)
-          previous = media.assets.values.find(_.origin match
-            case Asset.Origin.Provider(provider, key, _, _) => provider == picture.provider && key == picture.key
-            case Asset.Origin.Source(_, _, _)               => false)
-          next <- saved(previous, incoming, expected, location)
-        yield memory.updated(before, media.modify(_.assets).using(_.updated(next.asset.uid, next.asset))) -> next
+      state.atomically {
+        val incoming = prepared(picture, site, creator);
+        changed { before =>
+          for
+            location <- target match
+              case PictureTarget.Source(source) =>
+                memory.current(before, source).map(_ => TargetFacts.Location(Asset.Period.open, None))
+              case PictureTarget.Place(_) | PictureTarget.Event(_) => targets.current(before, target)
+            media = memory.media(before)
+            previous = media.assets.values.find(_.origin match
+              case Asset.Origin.Provider(provider, key, _, _) => provider == picture.provider && key == picture.key
+              case Asset.Origin.Source(_, _, _)               => false)
+            next <- saved(previous, incoming, expected, location)
+          yield memory.updated(before, media.modify(_.assets).using(_.updated(next.asset.uid, next.asset))) -> next
+        }
       }
 
     private def edited(uid: Id[Asset], expected: Revision[Asset])(change: Asset => Asset): Either[Problems, Asset] =
@@ -226,15 +231,21 @@ object PictureService:
     def refreshRights(uid: Id[Asset], expected: Revision[Asset], rights: Rights, creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, Asset] =
-      val at = Asset.Retrieved.lift.carried(Asset.Time.of(site.clock))
-      edited(uid, expected)(_.modify(_.rights).setTo(rights).modify(_.retrieved).setTo(Some(at)))
+      state.joined {
+        val at = Asset.Retrieved.lift.carried(Asset.Time.of(site.clock))
+        edited(uid, expected)(_.modify(_.rights).setTo(rights).modify(_.retrieved).setTo(Some(at)))
+      }
 
     def setThumbnail(uid: Id[Asset], expected: Revision[Asset], thumbnail: NewFigure, creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, Asset] =
-      edited(uid, expected)(asset =>
-        asset.modify(_.thumbnail).setTo(Some(thumbnail.modify(_.name).setTo(asset.figure.name)))
-      )
+      state.joined {
+        edited(uid, expected)(asset =>
+          asset.modify(_.thumbnail).setTo(Some(thumbnail.modify(_.name).setTo(asset.figure.name)))
+        )
+      }
 
-    def file(uid: Id[Asset]): Either[Problems, NewFigure] = asset(state.get(), uid).map(_.figure)
-    def thumbnail(uid: Id[Asset]): Either[Problems, NewFigure] = asset(state.get(), uid).flatMap(thumb)
+    def file(uid: Id[Asset]): Either[Problems, NewFigure] =
+      asset(state.get(), uid).map(_.figure)
+    def thumbnail(uid: Id[Asset]): Either[Problems, NewFigure] =
+      asset(state.get(), uid).flatMap(thumb)

@@ -14,6 +14,7 @@ import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
 import operations.registry.Answers
+import util.database.SharedState
 import util.identity.Ids
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -124,7 +125,7 @@ object EventsJobRunnerSuite:
   def scriptedRig(closed: Boolean): Rig^ =
     val observed = Observation(Gate(closed))
     val scripted = Scripted(observed)
-    Rig(AtomicReference(CatalogueState.empty), scripted, Some(observed))
+    Rig(SharedState(CatalogueState.empty), scripted, Some(observed))
 
   def partA: EventImportService.Part = EventImportService.Part.lifted("years:-2000..-1")
   def partB: EventImportService.Part = EventImportService.Part.lifted("years:0..100")
@@ -225,13 +226,13 @@ object EventsJobRunnerSuite:
     def reread(record: Event.CatalogueRecord): Option[Event.CatalogueRecord] = None
 
   final class Rig(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       catalogues: EventJobs.Catalogues^,
       observed: Option[Observation]
   ) extends SharedCapability:
     def arrived: Boolean = observed.exists(_.gate.arrived)
     def release(): Unit = observed.foreach(_.gate.open())
-    private val jobState: AtomicReference[Map[Id[Job], Job]] = new AtomicReference(Map.empty)
+    private val jobState: SharedState[Map[Id[Job], Job]] = SharedState(Map.empty)
     private val service: JobService = JobService.InMemory(jobState, clock, Ids(clock, Random(5)))
 
     private val answers: Answers = new Answers:

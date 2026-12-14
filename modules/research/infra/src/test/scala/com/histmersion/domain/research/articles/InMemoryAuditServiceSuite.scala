@@ -1,10 +1,10 @@
 package com.histmersion
 package domain.research.articles
 
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryAuditServiceSuite extends AuditServiceContract:
   protected def withArticles[A](research: ResearchState)(use: ArticleService => A): A =
-    use(ArticleService.InMemory(AtomicReference(research)))
+    use(ArticleService.InMemory(SharedState(research)))
 
   protected def audits(articles: ArticleService): AuditService = AuditService.InMemory(site(articles))

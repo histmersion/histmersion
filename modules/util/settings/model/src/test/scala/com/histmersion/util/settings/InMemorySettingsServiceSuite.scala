@@ -1,6 +1,7 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemorySettingsServiceSuite extends SettingsServiceContract:
-  def service(state: SettingsService.State): SettingsService = SettingsService.InMemory(AtomicReference(state))
+  def service(state: SettingsService.State): SettingsService = SettingsService.InMemory(SharedState(state))

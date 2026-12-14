@@ -22,6 +22,7 @@ import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceSe
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.identity.{Ids, Origin, Record}
 
 import hearth.kindlings.optics.syntax.*
@@ -30,7 +31,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class LibraryHandlersSuite extends FunSuite:
   import LibraryHandlersSuite.*
@@ -438,7 +438,7 @@ final class LibraryHandlersSuite extends FunSuite:
     assertEquals(outcome(patched(untouched.modify(_.status).setTo(Some(None)))), Some(Outcome.Usage))
 
   private def handlers(policy: Authorizer.Policy): LibraryHandlers =
-    val state = AtomicReference(
+    val state = SharedState(
       LibraryState(
         sources = Map(tell.citekey -> tell, cove.citekey -> cove),
         renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),

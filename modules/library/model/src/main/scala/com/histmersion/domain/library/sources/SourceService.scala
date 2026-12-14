@@ -11,13 +11,13 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import kernel.Words
+import util.database.SharedState
 import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
   def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]]
@@ -415,14 +415,14 @@ object SourceService:
         }
 
   final class InMemory(
-      state: AtomicReference[LibraryState],
+      state: SharedState[LibraryState],
       site: Site,
       referrers: Source.Referrer.Holding = Source.Referrer.Holding.none
   ) extends SourceService:
     def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.valuesIterator.filter(_.sha256.contains(sha256)).map(_.citekey).toVector.sorted)
 
-    def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]] =
+    def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]] = {
       val lowered = dois.map(_.lowered)
       Right(
         SourceService.firstHolders(
@@ -435,28 +435,33 @@ object SourceService:
             .sorted
         )
       )
+    }
 
     def get(citekey: Citekey): Either[Problems, Source] =
       found(state.get(), citekey)
 
-    def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]] =
+    def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]] = {
       val library = state.get()
       found(library, citekey).map(source => library.isbns.getOrElse(source.uid, Vector.empty).sorted.headOption)
+    }
 
     def current(citekey: Citekey): Either[Problems, Option[Citekey]] =
       Right(located(state.get(), citekey).map(_.citekey))
 
-    def body(citekey: Citekey): Either[Problems, Body] =
+    def body(citekey: Citekey): Either[Problems, Body] = {
       val library = state.get()
       found(library, citekey).map(source => bodyOf(library, source.citekey))
+    }
 
-    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] =
+    def scan(citekey: Citekey): Either[Problems, Option[Body.Text]] = {
       val library = state.get()
       found(library, citekey).map(source => library.scans.get(source.citekey))
+    }
 
-    def findings(citekey: Citekey): Either[Problems, Vector[Finding]] =
+    def findings(citekey: Citekey): Either[Problems, Vector[Finding]] = {
       val library = state.get()
       found(library, citekey).map(source => findingsOf(library, source.citekey).sortBy(_.id))
+    }
 
     def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
       body(citekey).map(_.read(asked, site.fullText))
@@ -464,7 +469,7 @@ object SourceService:
     def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]] =
       found(state.get(), citekey).flatMap(source => site.mentions.of(source.citekey))
 
-    def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
+    def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] = {
       val library = state.get()
       found(library, citekey).flatMap(source =>
         Passages.found(
@@ -475,11 +480,12 @@ object SourceService:
           clock = site.clock
         )
       )
+    }
 
     def citekeys: Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.keys.toVector.sorted)
 
-    def noting(slug: ArticleMentions.Slug): Either[Problems, Vector[ArticleMentions.Noting]] =
+    def noting(slug: ArticleMentions.Slug): Either[Problems, Vector[ArticleMentions.Noting]] = {
       val name = Source.Notes.lift.carried(slug)
       Right(
         state
@@ -491,6 +497,7 @@ object SourceService:
           .sortBy(_.citekey)
           .map(source => ArticleMentions.Noting(source.citekey, source.title))
       )
+    }
 
     def linked(names: Set[Citekey]): Either[Problems, Map[Citekey, Citekey]] =
       Right(Source.Link.chosen(links(state.get(), names)))
@@ -518,7 +525,7 @@ object SourceService:
         )
       )
 
-    def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known] =
+    def known(citekeys: Set[Citekey], uids: Set[Id[Record]]): Either[Problems, Source.Known] = {
       val library = state.get()
       val renamed = library.renamed.filter((former, _) => citekeys.contains(former))
       val wanted = citekeys ++ renamed.values
@@ -530,32 +537,39 @@ object SourceService:
           renamed = renamed
         )
       )
+    }
 
     def put(citekey: Citekey, put: Put, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
-      val library = state.get()
-      putting(library, citekey, located(library, citekey), put, creator)
+      state.joined {
+        val library = state.get()
+        putting(library, citekey, located(library, citekey), put, creator)
+      }
 
     def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Source] =
-      val library = state.get()
-      val made = site.made(creator)
-      val current = located(library, citekey)
-      val source = current
-        .fold(Put.scanned(citekey, scan).fresh(citekey, made))(existing => existing.modify(_.updated).setTo(made.at))
-        .modify(_.sha256)
-        .setTo(Some(sha256))
-      Right(rescanned(stored(source), scan.written))
+      state.joined {
+        val library = state.get()
+        val made = site.made(creator)
+        val current = located(library, citekey)
+        val source = current
+          .fold(Put.scanned(citekey, scan).fresh(citekey, made))(existing => existing.modify(_.updated).setTo(made.at))
+          .modify(_.sha256)
+          .setTo(Some(sha256))
+        Right(rescanned(stored(source), scan.written))
+      }
 
     def imported(asked: Import, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Import.Done] =
-      val library = state.get()
-      library.renamed.get(asked.citekey) match
-        case Some(current) =>
-          Left(NonEmptyVector.one(Source.Problem.Renamed(former = asked.citekey, current = current)))
-        case None =>
-          val current = library.sources.get(asked.citekey)
-          if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
-          else putting(library, asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+      state.joined {
+        val library = state.get()
+        library.renamed.get(asked.citekey) match
+          case Some(current) =>
+            Left(NonEmptyVector.one(Source.Problem.Renamed(former = asked.citekey, current = current)))
+          case None =>
+            val current = library.sources.get(asked.citekey)
+            if current.exists(asked.stale) then Right(Import.Done.Skipped(asked.citekey))
+            else putting(library, asked.citekey, current, asked.put, creator).map(Import.Done.Written(_))
+      }
 
     private def putting(
         library: LibraryState,
@@ -577,176 +591,191 @@ object SourceService:
     def licensed(citekey: Citekey, licence: Source.Licence)(using
         Granted.LibraryWrite
     ): Either[Problems, Source.Licensed] =
-      found(state.get(), citekey).map(current =>
-        Source.Licensed.of(current, licence) match
-          case kept @ Source.Licensed.Kept(_)         => kept
-          case recorded @ Source.Licensed.Recorded(_) =>
-            val _ = stored(
-              current.modify(_.licence).setTo(Some(licence)).modify(_.updated).setTo(Source.Time.of(site.clock))
-            )
-            recorded
-      )
+      state.joined {
+        found(state.get(), citekey).map(current =>
+          Source.Licensed.of(current, licence) match
+            case kept @ Source.Licensed.Kept(_)         => kept
+            case recorded @ Source.Licensed.Recorded(_) =>
+              val _ = stored(
+                current.modify(_.licence).setTo(Some(licence)).modify(_.updated).setTo(Source.Time.of(site.clock))
+              )
+              recorded
+        )
+      }
 
     def patch(citekey: Citekey, patch: Patch, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Source] =
-      val library = state.get()
-      for
-        current <- found(library, citekey)
-        patched <- patch.written(
-          current,
-          wiredOf(library, current.citekey).outgoing,
-          citekey,
-          Source.Time.of(site.clock)
-        )
-        scanned = patch.body.fold(stored(patched.source))(scan => rescanned(stored(patched.source), Some(scan)))
-        claimed = patch.findings.fold(scanned)(asked =>
-          refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
-        )
-      yield rewired(claimed, patched.outgoing, creator)
+      state.joined {
+        val library = state.get()
+        for
+          current <- found(library, citekey)
+          patched <- patch.written(
+            current,
+            wiredOf(library, current.citekey).outgoing,
+            citekey,
+            Source.Time.of(site.clock)
+          )
+          scanned = patch.body.fold(stored(patched.source))(scan => rescanned(stored(patched.source), Some(scan)))
+          claimed = patch.findings.fold(scanned)(asked =>
+            refound(scanned, asked.applied(scanned.citekey, findingsOf(state.get(), scanned.citekey)), creator)
+          )
+        yield rewired(claimed, patched.outgoing, creator)
+      }
 
-    def edges(citekey: Citekey): Either[Problems, Edge.Wired] =
+    def edges(citekey: Citekey): Either[Problems, Edge.Wired] = {
       val library = state.get()
       found(library, citekey).map(source => wiredOf(library, source.citekey))
+    }
 
     def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
-      val library = state.get()
-      found(library, citekey).map { source =>
-        val scan = library.scans.get(source.citekey)
-        val _ = rescanned(source, scan)
-        site.cut(scan)
+      state.joined {
+        val library = state.get()
+        found(library, citekey).map { source =>
+          val scan = library.scans.get(source.citekey)
+          val _ = rescanned(source, scan)
+          site.cut(scan)
+        }
       }
 
     def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
-      val library = state.get()
-      val at = Source.Time.of(site.clock)
-      val targets = library.unresolved.flatMap(_.to.target).toSet
-      val chosen = Source.Link.chosen(links(library, targets))
-      val moved = Edge.Unresolved.moved(library.unresolved, chosen, creator, Edge.Time.lift.carried(at))
-      val gone = moved.map(_.parked).toSet
-      val _ = state.updateAndGet((now: LibraryState) =>
-        now
-          .modify(_.unresolved)
-          .using(_.filterNot(gone))
-          .modify(_.edges)
-          .using(edges => joined(edges, moved.map(_.resolved)))
-          .modify(_.sources)
-          .using(touched(_, moved.map(_.resolved.from).toSet, at))
-      )
-      Right(Edge.Count.of(moved))
+      state.joined {
+        val library = state.get()
+        val at = Source.Time.of(site.clock)
+        val targets = library.unresolved.flatMap(_.to.target).toSet
+        val chosen = Source.Link.chosen(links(library, targets))
+        val moved = Edge.Unresolved.moved(library.unresolved, chosen, creator, Edge.Time.lift.carried(at))
+        val gone = moved.map(_.parked).toSet
+        val _ = state.updateAndGet((now: LibraryState) =>
+          now
+            .modify(_.unresolved)
+            .using(_.filterNot(gone))
+            .modify(_.edges)
+            .using(edges => joined(edges, moved.map(_.resolved)))
+            .modify(_.sources)
+            .using(touched(_, moved.map(_.resolved.from).toSet, at))
+        )
+        Right(Edge.Count.of(moved))
+      }
 
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Rename.Done] =
-      val library = state.get()
-      val at = Source.Time.of(site.clock)
-      for
-        current <- found(library, citekey)
-        rename <- Rename.of(from = current.citekey, to = to)
-        _ <- if library.sources.contains(to) then Left(refused(Rename.Problem.Taken(to))) else Right(())
-        back <- library.renamed.get(to) match
-          case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(to, other)))
-          case itself                                  => Right(itself.isDefined)
-        _ <- library.findings
-          .find(_.id.renamed(from = to, to = to).isDefined)
-          .fold[Either[Problems, Unit]](Right(()))(finding => Left(refused(Rename.Problem.Collides(finding.id, to))))
-        shorts = shortsOf(library, rename.from)
-        referred <- referrers.renamed(rename, shorts, creator)
-      yield
-        val moved = library.findings.count(_.citekey == rename.from)
-        val _ = state.updateAndGet((now: LibraryState) =>
-          referrers.rekeyed(rekeyed(if back then now.modify(_.renamed).using(_ - to) else now, rename, at), rename)
-        )
-        val promoted = promotedTo(to, at)
-        val retexts = state
-          .get()
-          .sources
-          .values
-          .toVector
-          .filter(source =>
-            (source.summary.map(Rename.Text.lift.carried(_)).toVector ++ source.notes.map(Rename.Text.lift.carried(_)))
-              .exists(_.mentions(rename.needle))
+      state.joined {
+        val library = state.get()
+        val at = Source.Time.of(site.clock)
+        for
+          current <- found(library, citekey)
+          rename <- Rename.of(from = current.citekey, to = to)
+          _ <- if library.sources.contains(to) then Left(refused(Rename.Problem.Taken(to))) else Right(())
+          back <- library.renamed.get(to) match
+            case Some(other) if other != current.citekey => Left(refused(Rename.Problem.Aliased(to, other)))
+            case itself                                  => Right(itself.isDefined)
+          _ <- library.findings
+            .find(_.id.renamed(from = to, to = to).isDefined)
+            .fold[Either[Problems, Unit]](Right(()))(finding => Left(refused(Rename.Problem.Collides(finding.id, to))))
+          shorts = shortsOf(library, rename.from)
+          referred <- referrers.renamed(rename, shorts, creator)
+        yield
+          val moved = library.findings.count(_.citekey == rename.from)
+          val _ = state.updateAndGet((now: LibraryState) =>
+            referrers.rekeyed(rekeyed(if back then now.modify(_.renamed).using(_ - to) else now, rename, at), rename)
           )
-          .sortBy(_.citekey)
-          .flatMap(source =>
-            Rename.Retext.of(rename, shorts)(Source.Mentioning(source.citekey, source.summary, source.notes))
-          )
-        val _ = state.updateAndGet((now: LibraryState) =>
-          now
-            .modify(_.sources)
-            .using(sources =>
-              retexts.foldLeft(sources)((kept, retext) =>
-                kept
-                  .get(retext._1.citekey)
-                  .fold(kept)(source =>
-                    kept.updated(
-                      source.citekey,
-                      source
-                        .modify(_.summary)
-                        .setTo(retext._1.summary)
-                        .modify(_.notes)
-                        .setTo(retext._1.notes)
-                        .modify(_.updated)
-                        .setTo(at)
-                    )
-                  )
-              )
+          val promoted = promotedTo(to, at)
+          val retexts = state
+            .get()
+            .sources
+            .values
+            .toVector
+            .filter(source =>
+              (source.summary.map(Rename.Text.lift.carried(_)).toVector ++ source.notes.map(
+                Rename.Text.lift.carried(_)
+              ))
+                .exists(_.mentions(rename.needle))
             )
-            .modify(_.renamed)
-            .using(_.updated(rename.from, rename.to))
-        )
-        Rename.Done(
-          source = state.get().sources(to),
-          from = rename.from,
-          findings = Rename.Count.of(moved),
-          retexted = retexts.map(_._1),
-          links = Rename.Count.total(retexts.map(_._2)),
-          promoted = promoted,
-          referred = referred
-        )
+            .sortBy(_.citekey)
+            .flatMap(source =>
+              Rename.Retext.of(rename, shorts)(Source.Mentioning(source.citekey, source.summary, source.notes))
+            )
+          val _ = state.updateAndGet((now: LibraryState) =>
+            now
+              .modify(_.sources)
+              .using(sources =>
+                retexts.foldLeft(sources)((kept, retext) =>
+                  kept
+                    .get(retext._1.citekey)
+                    .fold(kept)(source =>
+                      kept.updated(
+                        source.citekey,
+                        source
+                          .modify(_.summary)
+                          .setTo(retext._1.summary)
+                          .modify(_.notes)
+                          .setTo(retext._1.notes)
+                          .modify(_.updated)
+                          .setTo(at)
+                      )
+                    )
+                )
+              )
+              .modify(_.renamed)
+              .using(_.updated(rename.from, rename.to))
+          )
+          Rename.Done(
+            source = state.get().sources(to),
+            from = rename.from,
+            findings = Rename.Count.of(moved),
+            retexted = retexts.map(_._1),
+            links = Rename.Count.total(retexts.map(_._2)),
+            promoted = promoted,
+            referred = referred
+          )
+      }
 
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
-      val library = state.get()
-      val at = Source.Time.of(site.clock)
-      found(library, citekey).flatMap { current =>
-        val key = current.citekey
-        val citing =
-          library.edges.filter(edge => edge.to == key && edge.from != key).sortBy(edge => (edge.from, edge.kind))
-        val counted = Vector(
-          Deletion.Part.Findings -> library.findings.count(_.citekey == key),
-          Deletion.Part.EdgesOut -> library.edges.count(_.from == key),
-          Deletion.Part.ParkedOut -> library.unresolved.count(_.from == key),
-          Deletion.Part.EdgesIn -> citing.size,
-          Deletion.Part.Chunks -> library.bodies.get(key).fold(0)(_.chunks.size),
-          Deletion.Part.Aliases -> library.renamed.count((_, now) => now == key),
-          Deletion.Part.Identifiers -> (current.doi
-            .flatMap(_.present)
-            .size + current.sha256.size + library.isbns.getOrElse(current.uid, Vector.empty).distinct.size)
-        ).map((part, rows) => Deletion.Count(part, Deletion.Rows.of(rows)))
-        val aliases = library.renamed.collect { case (former, now) if now == key => former }.toVector.sorted
-        val shared = library.sources.valuesIterator.exists(source =>
-          source.citekey != key && source.sha256.nonEmpty && source.sha256 == current.sha256
-        )
-        val keys = key +: aliases
-        val planning = for
-          _ <- expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, aliases.toSet))
-          report <- referrers.report(Deletion.Report.counted(counted), current, keys, shortsOf(library, key))
-        yield Deletion(
-          source = current,
-          mode = mode,
-          aliases = aliases,
-          edgesIn = citing,
-          report = report,
-          sharing = if shared then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
-        )
-        planning.flatMap { planned =>
-          mode match
-            case Deletion.Mode.DryRun => Right(planned)
-            case Deletion.Mode.Apply  =>
-              for
-                _ <- planned.refusal.toLeft(())
-                _ <- referrers.deleting(current, keys)
-              yield removed(planned, citing, creator, at)
+      state.joined {
+        val library = state.get()
+        val at = Source.Time.of(site.clock)
+        found(library, citekey).flatMap { current =>
+          val key = current.citekey
+          val citing =
+            library.edges.filter(edge => edge.to == key && edge.from != key).sortBy(edge => (edge.from, edge.kind))
+          val counted = Vector(
+            Deletion.Part.Findings -> library.findings.count(_.citekey == key),
+            Deletion.Part.EdgesOut -> library.edges.count(_.from == key),
+            Deletion.Part.ParkedOut -> library.unresolved.count(_.from == key),
+            Deletion.Part.EdgesIn -> citing.size,
+            Deletion.Part.Chunks -> library.bodies.get(key).fold(0)(_.chunks.size),
+            Deletion.Part.Aliases -> library.renamed.count((_, now) => now == key),
+            Deletion.Part.Identifiers -> (current.doi
+              .flatMap(_.present)
+              .size + current.sha256.size + library.isbns.getOrElse(current.uid, Vector.empty).distinct.size)
+          ).map((part, rows) => Deletion.Count(part, Deletion.Rows.of(rows)))
+          val aliases = library.renamed.collect { case (former, now) if now == key => former }.toVector.sorted
+          val shared = library.sources.valuesIterator.exists(source =>
+            source.citekey != key && source.sha256.nonEmpty && source.sha256 == current.sha256
+          )
+          val keys = key +: aliases
+          val planning = for
+            _ <- expected.fold[Either[Problems, Unit]](Right(()))(_.checked(current, aliases.toSet))
+            report <- referrers.report(Deletion.Report.counted(counted), current, keys, shortsOf(library, key))
+          yield Deletion(
+            source = current,
+            mode = mode,
+            aliases = aliases,
+            edgesIn = citing,
+            report = report,
+            sharing = if shared then Deletion.Sharing.Shared else Deletion.Sharing.Unshared
+          )
+          planning.flatMap { planned =>
+            mode match
+              case Deletion.Mode.DryRun => Right(planned)
+              case Deletion.Mode.Apply  =>
+                for
+                  _ <- planned.refusal.toLeft(())
+                  _ <- referrers.deleting(current, keys)
+                yield removed(planned, citing, creator, at)
+          }
         }
       }
 

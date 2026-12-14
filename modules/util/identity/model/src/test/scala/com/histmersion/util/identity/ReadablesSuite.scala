@@ -1,15 +1,18 @@
-package com.histmersion.util.identity
+package com.histmersion
+package util.identity
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import util.database.SharedState
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class ReadablesSuite extends FunSuite:
   private def owner(kind: Reference.Kind): Readable.InMemory =
-    Readable.InMemory(kind, AtomicReference(Vector.empty[Readable.Unread]))
+    Readable.InMemory(kind, SharedState(Vector.empty[Readable.Unread]))
 
   private def refusals[A](result: Either[Problems, A]): Vector[Readable.Problem] =
     result.left.toOption.map(_.toVector).getOrElse(Vector.empty).collect { case problem: Readable.Problem =>

@@ -6,14 +6,13 @@ import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchFixture, ResearchState, Slug}
 import kernel.boundary.db.NewtypeDb.given
+import util.database.SharedState
 import util.database.Sql.written
 import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 final class PostgresReviewServiceSuite extends ReviewServiceContract:
   import ReviewServiceContract.stored
@@ -43,7 +42,7 @@ final class PostgresReviewServiceSuite extends ReviewServiceContract:
         ReviewService.Site(
           ArticleService(database.transactor, PostgresArticleRepository()),
           ledgers,
-          SubjectService.InMemory(AtomicReference(SubjectState.empty))
+          SubjectService.InMemory(SharedState(SubjectState.empty))
         )
       )
       val unreadable = Left[Problems, Nothing](NonEmptyVector.one(Ledger.Problem.Unreadable(fresh)))

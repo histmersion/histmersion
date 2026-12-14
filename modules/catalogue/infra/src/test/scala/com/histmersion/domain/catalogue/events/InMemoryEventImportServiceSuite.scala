@@ -3,15 +3,15 @@ package domain.catalogue.events
 
 import domain.catalogue.evidence.{EventLinkService, EvidenceSamples, TestPassageSource}
 import domain.catalogue.places.CatalogueState
+import util.database.SharedState
 import util.identity.Ids
 import util.runtime.Live
 
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventImportServiceSuite extends EventImportServiceContract:
   protected def withEnv[A](use: Env => A): A =
-    val state = new AtomicReference(CatalogueState.empty)
+    val state = new SharedState(CatalogueState.empty)
     use(
       Env(
         store = EventImportService.InMemory(

@@ -3,6 +3,7 @@ package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -11,10 +12,8 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticleReadsSuite extends FunSuite:
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -44,8 +43,8 @@ final class ArticleReadsSuite extends FunSuite:
       finally client.close()
     }
 
-  private def written: AtomicReference[ResearchState] =
-    val state = AtomicReference(ResearchState.empty)
+  private def written: SharedState[ResearchState] =
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       val walls =
         """{"title":"The walls","kind":"concept","body":"## Walls\n\nThe walls rose. See [[zr_index]].\n",""" +

@@ -8,6 +8,7 @@ import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import util.database.SharedState
 import util.identity.Ids
 import util.runtime.Live
 
@@ -16,7 +17,6 @@ import munit.FunSuite
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class CapturedTileOrderSuite extends FunSuite:
   import CapturedTileOrder.*
@@ -106,7 +106,7 @@ final class CapturedTileOrderSuite extends FunSuite:
         siteType = Some(Place.Entry.SiteType("settlement"))
       )
     }.toMap
-    val state = AtomicReference(CatalogueState(places = places))
+    val state = SharedState(CatalogueState(places = places))
     val clock = Clock.fixed(Instant.parse("2026-12-12T00:00:00Z"), ZoneOffset.UTC)
     val events = EventService.InMemory(
       state,

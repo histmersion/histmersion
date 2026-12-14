@@ -10,20 +10,20 @@ import domain.kernel.time.{Period, Year}
 import domain.library.{Citekey, LibraryState}
 import domain.library.findings.Finding
 import domain.library.sources.{Samples, Source}
+import util.database.SharedState
 import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
 
 abstract class SearchServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState, placed: Vector[Search.Placed])(use: SearchService => A): A
 
   protected def site: SearchService.Site =
     SearchService.Site(
-      places = PlaceScopeService.InMemory(AtomicReference(SearchServiceContract.catalogue)),
+      places = PlaceScopeService.InMemory(SharedState(SearchServiceContract.catalogue)),
       snippet = Search.SnippetWords(30)
     )
 

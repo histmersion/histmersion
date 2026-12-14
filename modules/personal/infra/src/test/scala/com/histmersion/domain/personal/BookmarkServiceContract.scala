@@ -9,6 +9,7 @@ import domain.kernel.principal.User
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Words
+import util.database.SharedState
 import util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
 import util.nonempty.NonEmptyVector
 
@@ -16,7 +17,7 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong}
 
 abstract class BookmarkServiceContract extends FunSuite:
   protected def withService[A](site: BookmarkService.Site)(use: BookmarkService => A): A
@@ -30,7 +31,7 @@ abstract class BookmarkServiceContract extends FunSuite:
   private def referring[A](use: (BookmarkService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
     val referables = Referables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
     withService(
       BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = referables)

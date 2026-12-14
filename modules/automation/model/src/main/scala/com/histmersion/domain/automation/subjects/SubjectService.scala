@@ -3,8 +3,7 @@ package domain.automation.subjects
 
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 trait SubjectService:
   def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts]
@@ -41,14 +40,17 @@ object SubjectService:
       if kinds.isEmpty || subjects.isEmpty then Right(Map.empty)
       else transactor.read(repository.waiting(kinds, subjects)).map(Approval.waiting)
 
-  final class InMemory(state: AtomicReference[SubjectState]) extends SubjectService:
-    def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts] =
+  final class InMemory(state: SharedState[SubjectState]) extends SubjectService:
+    def allowance(now: Autopilot.Time): Either[Problems, Autopilot.Facts] = {
       val current = state.get()
       Right(Autopilot.facts(current.autopilot, current.items, current.ingested, now))
-    def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] = Right(state.get().goals.find(_.slug == slug))
-    def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] = Right(
-      state.get().links.filter(_.goal == slug).distinct.sorted(using Goal.Link.listed)
-    )
+    }
+    def goal(slug: Goal.Slug): Either[Problems, Option[Goal]] =
+      Right(state.get().goals.find(_.slug == slug))
+    def links(slug: Goal.Slug): Either[Problems, Vector[Goal.Link]] =
+      Right(
+        state.get().links.filter(_.goal == slug).distinct.sorted(using Goal.Link.listed)
+      )
     def items(manager: Item.Manager, kind: Item.Kind, targets: Set[Subject]): Either[Problems, Map[Subject, Item]] =
       Right(Item.byTarget(state.get().items(manager, kind, targets)))
 

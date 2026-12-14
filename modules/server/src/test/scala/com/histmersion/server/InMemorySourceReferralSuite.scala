@@ -1,24 +1,26 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.LibraryState
-import com.histmersion.domain.library.sources.{ArticleMentions, Body, Source, SourceService}
-import com.histmersion.domain.research.articles.{ArticleService, ResearchReferrer, ResearchState}
-import com.histmersion.util.identity.Ids
+import domain.library.LibraryState
+import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
+import domain.research.articles.{ArticleService, ResearchReferrer, ResearchState}
+import util.database.SharedState
+import util.identity.Ids
+
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class InMemorySourceReferralSuite extends SourceReferralContract:
   import SourceReferralContract.*
 
   protected def withWorld[A](refusing: Refusal)(use: World => A): A =
-    val research = AtomicReference(ResearchState.empty)
+    val research = SharedState(ResearchState.empty)
     val referrers = Vector(ResearchReferrer.InMemory(research, TestComposition.clock)) ++ (refusing match
       case Refusal.None          => Vector.empty
       case Refusal.AfterResearch => Vector(Refusing()))
     use(
       World(
         sources = SourceService.InMemory(
-          state = AtomicReference(LibraryState.empty),
+          state = SharedState(LibraryState.empty),
           site = SourceService.Site(
             clock = TestComposition.clock,
             passages = TestComposition.passages,

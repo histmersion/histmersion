@@ -12,19 +12,19 @@ import domain.library.citations.{Articles, CitationService, Cited, Edge}
 import domain.library.findings.FindingService
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import kernel.boundary.markdown.MarkdownHtml
+import util.database.SharedState
 import util.identity.{Ids, Record}
 
 import munit.FunSuite
 
 import java.time.Instant
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class SourcePagesSuite extends FunSuite:
   import SourcePagesSuite.*
 
   private def pages: SourcePages =
-    val state = AtomicReference(
+    val state = SharedState(
       LibraryState(
         sources = Map(tell.citekey -> tell, cove.citekey -> cove),
         renamed = Map(Citekey("zqalpha1989_tell") -> tell.citekey),

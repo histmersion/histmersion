@@ -5,12 +5,12 @@ import domain.kernel.database.Transactor
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
+import util.database.SharedState
 import util.runtime.Serial
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait CandidateService:
   def dois(goal: Worklist.Goal)(using
@@ -82,61 +82,69 @@ object CandidateService:
     def record(watch: Candidate.Watch)(using Granted.LibraryWrite): Either[Problems, Candidate.Watch] =
       transactor.write(repository.record(watch.modify(_.lastRun).setTo(Some(Worklist.Time.of(clock)))))
 
-  final class InMemory(state: AtomicReference[State], clock: Clock) extends CandidateService:
+  final class InMemory(state: SharedState[State], clock: Clock) extends CandidateService:
     private val serial = Serial()
     def dois(goal: Worklist.Goal)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Set[Candidate.Doi]] = serial {
-      Right(state.get().candidates.filter(_.goal == goal).map(_.doi).toSet)
-    }
+    ): Either[Problems, Set[Candidate.Doi]] =
+      serial {
+        Right(state.get().candidates.filter(_.goal == goal).map(_.doi).toSet)
+      }
     def list(asked: Asked)(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Page] =
       serial {
         Right(page(state.get().candidates.filter(c => asked.goal.forall(_ == c.goal)).sortBy(_.id), asked))
       }
-    def upsert(candidate: Candidate)(using Granted.LibraryWrite): Either[Problems, Candidate] = serial {
-      val before: State = state.get()
-      val incoming =
-        Candidate.fresh(candidate, Candidate.Id.following(before.candidates.map(_.id)), Worklist.Time.of(clock))
-      val existing = before.candidates.find(c => c.goal == incoming.goal && c.doi == incoming.doi)
-      val next = existing.fold(incoming)(Candidate.refreshed(_, incoming))
-      state.set(
-        before
-          .modify(_.candidates)
-          .setTo(
-            existing.fold(before.candidates :+ next)(kept =>
-              before.candidates.map(c => if c.id == kept.id then next else c)
+    def upsert(candidate: Candidate)(using Granted.LibraryWrite): Either[Problems, Candidate] = state.joined {
+      serial {
+        val before: State = state.get()
+        val incoming =
+          Candidate.fresh(candidate, Candidate.Id.following(before.candidates.map(_.id)), Worklist.Time.of(clock))
+        val existing = before.candidates.find(c => c.goal == incoming.goal && c.doi == incoming.doi)
+        val next = existing.fold(incoming)(Candidate.refreshed(_, incoming))
+        state.set(
+          before
+            .modify(_.candidates)
+            .setTo(
+              existing.fold(before.candidates :+ next)(kept =>
+                before.candidates.map(c => if c.id == kept.id then next else c)
+              )
             )
-          )
-      )
-      Right(next)
+        )
+        Right(next)
+      }
     }
     def mark(ids: Vector[Candidate.Id], marked: Candidate.State)(using
         Granted.LibraryWrite
-    ): Either[Problems, Candidate.Count] = serial {
-      val before: State = state.get()
-      val found = before.candidates.filter(c => ids.contains(c.id))
-      state.set(
-        before
-          .modify(_.candidates)
-          .setTo(before.candidates.map(c => if ids.contains(c.id) then c.modify(_.state).setTo(marked) else c))
-      )
-      Right(Candidate.Count.ofSize(found))
+    ): Either[Problems, Candidate.Count] = state.joined {
+      serial {
+        val before: State = state.get()
+        val found = before.candidates.filter(c => ids.contains(c.id))
+        state.set(
+          before
+            .modify(_.candidates)
+            .setTo(before.candidates.map(c => if ids.contains(c.id) then c.modify(_.state).setTo(marked) else c))
+        )
+        Right(Candidate.Count.ofSize(found))
+      }
     }
     def watches(goal: Worklist.Goal)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Vector[Candidate.Watch]] = serial {
-      Right(state.get().watches.filter(_.key.goal == goal).sortBy(_.key)(using Candidate.WatchKey.listed))
-    }
-    def record(watch: Candidate.Watch)(using Granted.LibraryWrite): Either[Problems, Candidate.Watch] = serial {
-      val before: State = state.get()
-      val existing = before.watches.find(_.key == watch.key)
-      val next = watch
-        .modify(_.watermark)
-        .setTo(watch.watermark.orElse(existing.flatMap(_.watermark)))
-        .modify(_.lastRun)
-        .setTo(Some(Worklist.Time.of(clock)))
-        .modify(_.creator)
-        .setTo(existing.fold(watch.creator)(_.creator))
-      state.set(before.modify(_.watches).setTo(before.watches.filterNot(_.key == next.key) :+ next))
-      Right(next)
+    ): Either[Problems, Vector[Candidate.Watch]] =
+      serial {
+        Right(state.get().watches.filter(_.key.goal == goal).sortBy(_.key)(using Candidate.WatchKey.listed))
+      }
+    def record(watch: Candidate.Watch)(using Granted.LibraryWrite): Either[Problems, Candidate.Watch] = state.joined {
+      serial {
+        val before: State = state.get()
+        val existing = before.watches.find(_.key == watch.key)
+        val next = watch
+          .modify(_.watermark)
+          .setTo(watch.watermark.orElse(existing.flatMap(_.watermark)))
+          .modify(_.lastRun)
+          .setTo(Some(Worklist.Time.of(clock)))
+          .modify(_.creator)
+          .setTo(existing.fold(watch.creator)(_.creator))
+        state.set(before.modify(_.watches).setTo(before.watches.filterNot(_.key == next.key) :+ next))
+        Right(next)
+      }
     }

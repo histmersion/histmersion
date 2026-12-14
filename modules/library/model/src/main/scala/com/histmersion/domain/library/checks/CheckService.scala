@@ -1,12 +1,13 @@
-package com.histmersion.domain.library.checks
+package com.histmersion
+package domain.library.checks
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.LibraryState
-import com.histmersion.domain.library.formatting.Format
-import com.histmersion.domain.library.sources.{Body, SourceService}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.database.Transactor
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import domain.library.LibraryState
+import domain.library.formatting.Format
+import domain.library.sources.{Body, SourceService}
+import util.database.SharedState
 
 trait CheckService:
   def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]]
@@ -52,7 +53,7 @@ object CheckService:
     def fix(using Granted.LibraryWrite): Either[Problems, Check.Fixed] =
       fixed(site, () => transactor.read(repository.shelf))
 
-  final class InMemory(state: AtomicReference[LibraryState], site: Site) extends CheckService:
+  final class InMemory(state: SharedState[LibraryState], site: Site) extends CheckService:
     def report(rules: Vector[Check.Rule]): Either[Problems, Vector[Check]] =
       Right(reported(shelved(state.get()), rules, site))
 

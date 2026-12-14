@@ -1,16 +1,18 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
 
 final class InMemorySettingsWriteSuite extends FunSuite:
   import InMemorySettingsWriteSuite.*
 
   test("a write changes the reading, creates the file, notes the restart, and a second one leaves it unchanged"):
-    val settings = SettingsService.InMemory(AtomicReference(fresh))
+    val settings = SettingsService.InMemory(SharedState(fresh))
     val first = writing(settings.write(set(Write.Typed("8001"), None))).getOrElse(fail("refused"))
     assertEquals(
       (first.changed, first.unchanged, first.created, first.restarts),
@@ -34,7 +36,7 @@ final class InMemorySettingsWriteSuite extends FunSuite:
   test("a write that expects another version of the file is refused as a conflict"):
     val stale = Page.File.Version("0123")
     assertEquals(
-      writing(SettingsService.InMemory(AtomicReference(fresh)).write(set(Write.Typed("8001"), Some(stale)))),
+      writing(SettingsService.InMemory(SharedState(fresh)).write(set(Write.Typed("8001"), Some(stale)))),
       Left(NonEmptyVector.one(Write.Problem.Changed(expected = stale, found = Page.File.Version.missing)))
     )
 

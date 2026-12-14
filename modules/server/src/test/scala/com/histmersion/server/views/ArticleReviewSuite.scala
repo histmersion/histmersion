@@ -6,6 +6,7 @@ import domain.research.articles.{ArticleService, ResearchState, Slug}
 import domain.research.articles.review.{Ledger, LedgerService, Review}
 import kernel.Newtype
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -17,13 +18,12 @@ import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
 
 final class ArticleReviewSuite extends FunSuite:
   private object Moment extends Newtype[Instant, Pure]:
     def at(text: String): T = carry(Instant.parse(text))
 
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState], subjects: SubjectState)(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState], subjects: SubjectState)(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -33,7 +33,7 @@ final class ArticleReviewSuite extends FunSuite:
       role,
       articles = ArticleService.InMemory(state),
       ledgers = LedgerService.InMemory(state),
-      subjects = SubjectService.InMemory(AtomicReference(subjects))
+      subjects = SubjectService.InMemory(SharedState(subjects))
     ).composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
@@ -138,14 +138,14 @@ final class ArticleReviewSuite extends FunSuite:
       Vector(Approval(Approval.Id(1L), Review.Waiting.Filter.kind, Subject("zz_running"), Approval.State.open))
   )
 
-  private def reviewed(state: AtomicReference[ResearchState]): Unit =
+  private def reviewed(state: SharedState[ResearchState]): Unit =
     served(TestComposition.owner, state, SubjectState.empty) { send =>
       assert(send(Method.PUT, "/api/articles/zz_running", text).startsWith("200 "))
     }
     val _ = state.updateAndGet((kept: ResearchState) => kept.modify(_.ledgers).setTo(Map(Slug("zz_running") -> ledger)))
 
   test("a populated review over REST: round 2 in progress, the history by run, the goal and the waiting approval"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     reviewed(state)
     served(TestComposition.researcher, state, subjects) { send =>
       val answer = send(Method.GET, "/api/articles/zz_running/review", "")
@@ -167,7 +167,7 @@ final class ArticleReviewSuite extends FunSuite:
     }
 
   test("article_review over MCP answers the review's Markdown; an unknown article is refused as missing"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     reviewed(state)
     served(TestComposition.researcher, state, subjects) { send =>
       val tool = send(
@@ -190,7 +190,7 @@ final class ArticleReviewSuite extends FunSuite:
     }
 
   test("an old slug reviews the renamed article, its ledger moved with it"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     reviewed(state)
     served(TestComposition.owner, state, SubjectState.empty) { send =>
       assert(send(Method.POST, "/api/articles/zz_running/rename", """{"to":"zz_walking"}""").startsWith("200 "))
@@ -200,7 +200,7 @@ final class ArticleReviewSuite extends FunSuite:
     }
 
   test("review reads need research.read: a reader is refused"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     reviewed(state)
     served(TestComposition.reader, state, subjects) { send =>
       assert(send(Method.GET, "/api/articles/zz_running/review", "").startsWith("403 "))

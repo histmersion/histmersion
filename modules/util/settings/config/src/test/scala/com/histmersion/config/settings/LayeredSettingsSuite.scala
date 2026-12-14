@@ -1,10 +1,12 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Page, Reload, Reloader, Restarter, Setting, SettingsFile, SettingsService}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import kernel.boundary.config.NewtypeConfig.given
+import util.database.SharedState
+import util.settings.{Page, Reload, Reloader, Restarter, Setting, SettingsFile, SettingsService}
+
 import munit.FunSuite
 
 final class LayeredSettingsSuite extends FunSuite:
@@ -25,7 +27,7 @@ final class LayeredSettingsSuite extends FunSuite:
     val layers = Layers
       .of(reference, user = Layers.UserFile(path = None, text = None), environment = Map.empty)
       .fold(problem => fail(problem.toString), identity)
-    val file = SettingsFile.InMemory(AtomicReference(None))
+    val file = SettingsFile.InMemory(SharedState(None))
     val settings = LayeredSettings(layers, catalogue, file)
     val _ = file.replace(ReferenceConf.read[Page.File.Text]("histmersion.ui.title = \"Mine\""))
     assertEquals(title(settings), Some(ReferenceConf.read[Setting.Value]("\"Histmersion\"")))
@@ -39,7 +41,7 @@ final class LayeredSettingsSuite extends FunSuite:
     val layers = Layers
       .of(reference, user = Layers.UserFile(path = None, text = None), environment = Map.empty)
       .fold(problem => fail(problem.toString), identity)
-    val file = SettingsFile.InMemory(AtomicReference(None))
+    val file = SettingsFile.InMemory(SharedState(None))
     val settings = LayeredSettings(layers, catalogue, file)
     val _ = file.replace(ReferenceConf.read[Page.File.Text]("histmersion.ui.title = {"))
     assert(settings.reread().isLeft)
@@ -48,7 +50,7 @@ final class LayeredSettingsSuite extends FunSuite:
 
   test("the included files are gathered through the settings file, nested ones too, a missing one skipped"):
     val file = SettingsFile.InMemory(
-      AtomicReference(None),
+      SharedState(None),
       Map(
         Setting.Lock.File("a.conf") -> ReferenceConf.read[Page.File.Text]("include \"b.conf\"\ninclude \"gone.conf\""),
         Setting.Lock.File("b.conf") -> ReferenceConf.read[Page.File.Text]("histmersion.server.port = 8300")
@@ -66,7 +68,7 @@ final class LayeredSettingsSuite extends FunSuite:
       .of(reference, user = Layers.UserFile(path = None, text = None), environment = Map.empty)
       .fold(problem => fail(problem.toString), identity)
     val file = SettingsFile.InMemory(
-      AtomicReference(Some(ReferenceConf.read[Page.File.Text]("include \"ui.conf\""))),
+      SharedState(Some(ReferenceConf.read[Page.File.Text]("include \"ui.conf\""))),
       Map(Setting.Lock.File("ui.conf") -> ReferenceConf.read[Page.File.Text]("histmersion.ui.title = Included"))
     )
     val settings = LayeredSettings(layers, catalogue, file)
@@ -103,7 +105,7 @@ final class LayeredSettingsSuite extends FunSuite:
         environment = Map("HISTMERSION_PORT" -> "9000")
       )
       .fold(problem => fail(problem.toString), identity)
-    val page = service(LayeredSettings(layers, catalogue, SettingsFile.InMemory(AtomicReference(None))))
+    val page = service(LayeredSettings(layers, catalogue, SettingsFile.InMemory(SharedState(None))))
       .page(None)(using Granted.SettingsRead(Principal.Anonymous))
       .fold(problems => fail(problems.toString), identity)
     assertEquals(

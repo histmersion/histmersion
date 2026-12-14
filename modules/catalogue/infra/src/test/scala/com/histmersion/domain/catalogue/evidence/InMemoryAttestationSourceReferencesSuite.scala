@@ -3,12 +3,11 @@ package domain.catalogue.evidence
 
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryAttestationSourceReferencesSuite extends AttestationSourceReferencesContract:
   protected def withWorld[A](use: World => A): A =
-    val state = AtomicReference(EvidenceSamples.state)
+    val state = SharedState(EvidenceSamples.state)
     use(
       World(
         service = AttestationService.InMemory(state),

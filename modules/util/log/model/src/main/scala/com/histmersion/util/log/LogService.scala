@@ -7,6 +7,7 @@ import domain.kernel.entity.Id
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
 import util.log.LogService.Event
 import util.log.LogService.Event.Page
 import util.nonempty.NonEmptyVector
@@ -369,7 +370,7 @@ object LogService:
         )
       yield pruned + expired
 
-  final class InMemory(state: AtomicReference[State], journal: Event.Journal, clock: Clock, ids: IdSource)
+  final class InMemory(state: SharedState[State], journal: Event.Journal, clock: Clock, ids: IdSource)
       extends LogService:
     def staged(event: Event): Unit =
       val _ = state.updateAndGet(current =>
@@ -381,11 +382,12 @@ object LogService:
         State(events = current.events, staged = current.staged, tallies = current.tallies :+ tally)
       )
 
-    def page(query: Query): Either[Problems, Page] = query.store match
-      case Query.Store.File     => journal.page(query)
-      case Query.Store.Database => Right(query.page(state.get().events, Page.Origin.Database))
+    def page(query: Query): Either[Problems, Page] =
+      query.store match
+        case Query.Store.File     => journal.page(query)
+        case Query.Store.Database => Right(query.page(state.get().events, Page.Origin.Database))
 
-    def around(problem: Event.ProblemId, limit: Query.Limit): Either[Problems, Page] =
+    def around(problem: Event.ProblemId, limit: Query.Limit): Either[Problems, Page] = {
       val subject = problem.subject
       state
         .get()
@@ -397,31 +399,36 @@ object LogService:
         .flatMap(found => found.toRight(unrecorded(problem)))
         .flatMap(event => page(Query.ofTrace(event.trace.id, limit)))
         .map(_.oldestFirst)
+    }
 
     def store(pending: Vector[Event], staged: Query.Limit): Either[Problems, Vector[Event]] =
-      val minute = Event.At.minuteOf(Event.At.of(clock))
-      val taken = AtomicReference(Vector.empty[Event])
-      val _ = state.updateAndGet { current =>
-        val (written, waiting) = current.staged.splitAt(Query.Limit.rowsOf(staged))
-        val (finished, open) = current.tallies.partition(_.minute.isBefore(minute))
-        val drainedNow = written ++ drained(finished.sorted(using Event.Tally.ordering), ids)
-        taken.set(drainedNow)
-        val known = current.events.map(_.id).toSet
-        val added = (pending ++ drainedNow).filterNot(event => known.contains(event.id)).distinctBy(_.id)
-        State(events = current.events ++ added, staged = waiting, tallies = open)
+      state.joined {
+        val minute = Event.At.minuteOf(Event.At.of(clock))
+        val taken = AtomicReference(Vector.empty[Event])
+        val _ = state.updateAndGet { current =>
+          val (written, waiting) = current.staged.splitAt(Query.Limit.rowsOf(staged))
+          val (finished, open) = current.tallies.partition(_.minute.isBefore(minute))
+          val drainedNow = written ++ drained(finished.sorted(using Event.Tally.ordering), ids)
+          taken.set(drainedNow)
+          val known = current.events.map(_.id).toSet
+          val added = (pending ++ drainedNow).filterNot(event => known.contains(event.id)).distinctBy(_.id)
+          State(events = current.events ++ added, staged = waiting, tallies = open)
+        }
+        Right(taken.get())
       }
-      Right(taken.get())
 
     def expire(retention: Retention): Either[Problems, Event.Count] =
-      val now = Event.At.of(clock)
-      journal.prune(retention, now).map { pruned =>
-        val before = state.getAndUpdate(current =>
-          State(
-            events = current.events.filterNot(event => event.at.isBefore(retention.before(event.keeping, now))),
-            staged = current.staged,
-            tallies = current.tallies
+      state.joined {
+        val now = Event.At.of(clock)
+        journal.prune(retention, now).map { pruned =>
+          val before = state.getAndUpdate(current =>
+            State(
+              events = current.events.filterNot(event => event.at.isBefore(retention.before(event.keeping, now))),
+              staged = current.staged,
+              tallies = current.tallies
+            )
           )
-        )
-        val gone = before.events.count(event => event.at.isBefore(retention.before(event.keeping, now)))
-        pruned + Event.Count.of(gone.toLong)
+          val gone = before.events.count(event => event.at.isBefore(retention.before(event.keeping, now)))
+          pruned + Event.Count.of(gone.toLong)
+        }
       }

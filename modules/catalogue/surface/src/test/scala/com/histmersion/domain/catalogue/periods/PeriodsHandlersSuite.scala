@@ -1,16 +1,19 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.api.catalogue.periods.{HistoricalPeriod as WirePeriod, PeriodsOperations}
-import com.histmersion.api.kernel.time.Year as WireYear
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.Outcome
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.kernel.boundary.text.Show.shown
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import api.catalogue.periods.{HistoricalPeriod as WirePeriod, PeriodsOperations}
+import api.kernel.time.Year as WireYear
+import domain.kernel.entity.Id
+import domain.kernel.principal.{Principal, User}
+import domain.kernel.problem.Outcome
+import domain.kernel.time.Year
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class PeriodsHandlersSuite extends FunSuite:
   private val bounds: PeriodoDataset.Bounds =
@@ -33,7 +36,7 @@ final class PeriodsHandlersSuite extends FunSuite:
   )
 
   private def handlers(policy: Authorizer.Policy): PeriodsHandlers =
-    val service = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty)))
+    val service = PeriodService.InMemory(SharedState(PeriodService.State(Vector.empty, Map.empty)))
     PeriodsHandlers(
       PeriodsControllers(
         periods = service,

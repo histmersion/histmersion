@@ -1,15 +1,19 @@
-package com.histmersion.domain.catalogue.periods
+package com.histmersion
+package domain.catalogue.periods
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import kernel.Newtype
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Instant}
-import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 trait PeriodService:
@@ -147,7 +151,7 @@ object PeriodService:
     ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
-  final class InMemory(state: AtomicReference[State]) extends PeriodService:
+  final class InMemory(state: SharedState[State]) extends PeriodService:
     private def all: Vector[StoredPeriod] = state.get().periods
 
     private def periods: Vector[HistoricalPeriod] = all.map(_.period)
@@ -179,26 +183,32 @@ object PeriodService:
     def write(rows: Vector[HistoricalPeriod], dataset: Dataset)(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Count] =
-      NonEmptyVector.from(orphans(rows, periods.map(_.id).toSet)) match
-        case Some(problems) => Left(problems)
-        case None           =>
-          val _ = state.updateAndGet(current => written(current, rows, dataset))
-          Right(Count.of(rows))
+      state.joined {
+        NonEmptyVector.from(orphans(rows, periods.map(_.id).toSet)) match
+          case Some(problems) => Left(problems)
+          case None           =>
+            val _ = state.updateAndGet(current => written(current, rows, dataset))
+            Right(Count.of(rows))
+      }
 
     def retainPresets(ids: Vector[HistoricalPeriod.Id])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Count] =
-      val lost = all.filter(stored => stored.period.preset.isDefined && !ids.contains(stored.period.id))
-      val _ = state.updateAndGet(current => presetsKept(current, ids))
-      Right(Count.of(lost))
+      state.joined {
+        val lost = all.filter(stored => stored.period.preset.isDefined && !ids.contains(stored.period.id))
+        val _ = state.updateAndGet(current => presetsKept(current, ids))
+        Right(Count.of(lost))
+      }
 
     def deleteSeedExcept(ids: Vector[HistoricalPeriod.Id])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Count] =
-      val gone = all.filter(stored => stored.dataset == Dataset.Seed && !ids.contains(stored.period.id))
-      val goneIds = gone.map(_.period.id).toSet
-      val _ = state.updateAndGet(current => seedKept(current, goneIds))
-      Right(Count.of(gone))
+      state.joined {
+        val gone = all.filter(stored => stored.dataset == Dataset.Seed && !ids.contains(stored.period.id))
+        val goneIds = gone.map(_.period.id).toSet
+        val _ = state.updateAndGet(current => seedKept(current, goneIds))
+        Right(Count.of(gone))
+      }
 
     def seedVersion(name: SeedName): Either[Problems, Option[SeedVersion]] =
       Right(state.get().seedVersions.get(name))
@@ -206,8 +216,10 @@ object PeriodService:
     def setSeedVersion(name: SeedName, version: SeedVersion)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
-      val _ = state.updateAndGet(current => versioned(current, name, version))
-      Right(())
+      state.joined {
+        val _ = state.updateAndGet(current => versioned(current, name, version))
+        Right(())
+      }
 
     private def written(current: State, rows: Vector[HistoricalPeriod], dataset: Dataset): State =
       current.modify(_.periods).using(upsert(rows, dataset, _))

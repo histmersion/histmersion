@@ -8,18 +8,19 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.identity.Ids
 
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import java.util.concurrent.atomic.AtomicInteger
 
 final class JobsHandlersSuite extends FunSuite:
   test("every control refuses a reader before invoking its worker"):
     val clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
-    val jobs = JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(17)))
+    val jobs = JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(17)))
     val calls = AtomicInteger(0)
     val owner = new Job.Control:
       def definition: Job.Kinds.Entry =

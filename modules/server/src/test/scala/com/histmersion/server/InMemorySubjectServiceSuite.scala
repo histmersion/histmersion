@@ -1,8 +1,9 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.automation.subjects.{SubjectService, SubjectState}
-import java.util.concurrent.atomic.AtomicReference
+import domain.automation.subjects.{SubjectService, SubjectState}
+import util.database.SharedState
 
 final class InMemorySubjectServiceSuite extends SubjectServiceContract:
   protected def withService[A](state: SubjectState)(use: SubjectService => A): A =
-    use(SubjectService.InMemory(AtomicReference(state)))
+    use(SubjectService.InMemory(SharedState(state)))

@@ -9,12 +9,11 @@ import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait AttestationService:
   def list(
@@ -184,7 +183,7 @@ object AttestationService:
       }
 
   final class InMemory(
-      state: AtomicReference[CatalogueState]
+      state: SharedState[CatalogueState]
   ) extends AttestationService:
     private def catalogue: CatalogueState = state.get()
 
@@ -252,77 +251,83 @@ object AttestationService:
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
-      sources(att.citekey) match
-        case None            => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
-        case Some(canonical) =>
-          val rawTarget = Attestation.TargetId.rawOf(att.targetId)
-          val targetId = att.targetType match
-            case Attestation.TargetType.Place =>
-              placeAlias(Place.Id.lifted(rawTarget)).map(Place.Id.rawOf).getOrElse(rawTarget)
-            case Attestation.TargetType.Event =>
-              eventAlias(Event.Id.lifted(rawTarget)).map(Event.Id.rawOf).getOrElse(rawTarget)
-            case Attestation.TargetType.Finding | Attestation.TargetType.EventDating | Attestation.TargetType.Edge =>
-              rawTarget
-          val after = CatalogueState.updated(state) { s =>
-            val id = CatalogueState.LastAttestationId.rawOf(s.lastAttestationId) + 1
-            val created = Attestation(
-              id = Attestation.Id.lifted(id),
-              citekey = canonical,
-              targetType = att.targetType,
-              targetId = Attestation.TargetId.lifted(targetId),
-              quote = att.quote,
-              prefix = att.prefix,
-              suffix = att.suffix,
-              charStart = att.charStart,
-              charEnd = att.charEnd,
-              chunkOrd = att.chunkOrd,
-              page = att.page,
-              canvas = att.canvas,
-              xywh = att.xywh,
-              ctsUrn = att.ctsUrn,
-              note = att.note
-            )
-            appended(s, id, created)
-          }
-          Right(after.attestations.last)
+      state.joined {
+        sources(att.citekey) match
+          case None            => Left(NonEmptyVector.one(Attestation.Problem.MissingSource(att.citekey)))
+          case Some(canonical) =>
+            val rawTarget = Attestation.TargetId.rawOf(att.targetId)
+            val targetId = att.targetType match
+              case Attestation.TargetType.Place =>
+                placeAlias(Place.Id.lifted(rawTarget)).map(Place.Id.rawOf).getOrElse(rawTarget)
+              case Attestation.TargetType.Event =>
+                eventAlias(Event.Id.lifted(rawTarget)).map(Event.Id.rawOf).getOrElse(rawTarget)
+              case Attestation.TargetType.Finding | Attestation.TargetType.EventDating | Attestation.TargetType.Edge =>
+                rawTarget
+            val after = CatalogueState.updated(state) { s =>
+              val id = CatalogueState.LastAttestationId.rawOf(s.lastAttestationId) + 1
+              val created = Attestation(
+                id = Attestation.Id.lifted(id),
+                citekey = canonical,
+                targetType = att.targetType,
+                targetId = Attestation.TargetId.lifted(targetId),
+                quote = att.quote,
+                prefix = att.prefix,
+                suffix = att.suffix,
+                charStart = att.charStart,
+                charEnd = att.charEnd,
+                chunkOrd = att.chunkOrd,
+                page = att.page,
+                canvas = att.canvas,
+                xywh = att.xywh,
+                ctsUrn = att.ctsUrn,
+                note = att.note
+              )
+              appended(s, id, created)
+            }
+            Right(after.attestations.last)
+      }
 
     def patch(id: Attestation.Id, edit: Attestation.Patch)(using
         creator: Creator
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Attestation] =
-      find(id).map { found =>
-        val patched = found
-          .modify(_.quote)
-          .setTo(edit.quote.orElse(found.quote))
-          .modify(_.prefix)
-          .setTo(edit.prefix.orElse(found.prefix))
-          .modify(_.suffix)
-          .setTo(edit.suffix.orElse(found.suffix))
-          .modify(_.charStart)
-          .setTo(edit.charStart.orElse(found.charStart))
-          .modify(_.charEnd)
-          .setTo(edit.charEnd.orElse(found.charEnd))
-          .modify(_.chunkOrd)
-          .setTo(edit.chunkOrd.orElse(found.chunkOrd))
-          .modify(_.page)
-          .setTo(edit.page.orElse(found.page))
-          .modify(_.canvas)
-          .setTo(edit.canvas.orElse(found.canvas))
-          .modify(_.xywh)
-          .setTo(edit.xywh.orElse(found.xywh))
-          .modify(_.ctsUrn)
-          .setTo(edit.ctsUrn.orElse(found.ctsUrn))
-          .modify(_.note)
-          .setTo(edit.note.orElse(found.note))
-        val _ = CatalogueState.updated(state)(s => replaced(s, id, patched))
-        patched
+      state.joined {
+        find(id).map { found =>
+          val patched = found
+            .modify(_.quote)
+            .setTo(edit.quote.orElse(found.quote))
+            .modify(_.prefix)
+            .setTo(edit.prefix.orElse(found.prefix))
+            .modify(_.suffix)
+            .setTo(edit.suffix.orElse(found.suffix))
+            .modify(_.charStart)
+            .setTo(edit.charStart.orElse(found.charStart))
+            .modify(_.charEnd)
+            .setTo(edit.charEnd.orElse(found.charEnd))
+            .modify(_.chunkOrd)
+            .setTo(edit.chunkOrd.orElse(found.chunkOrd))
+            .modify(_.page)
+            .setTo(edit.page.orElse(found.page))
+            .modify(_.canvas)
+            .setTo(edit.canvas.orElse(found.canvas))
+            .modify(_.xywh)
+            .setTo(edit.xywh.orElse(found.xywh))
+            .modify(_.ctsUrn)
+            .setTo(edit.ctsUrn.orElse(found.ctsUrn))
+            .modify(_.note)
+            .setTo(edit.note.orElse(found.note))
+          val _ = CatalogueState.updated(state)(s => replaced(s, id, patched))
+          patched
+        }
       }
 
     def remove(id: Attestation.Id)(using grant: Granted.CatalogueWrite): Either[Problems, Attestation] =
-      find(id).map { found =>
-        val _ = CatalogueState.updated(state)(s => removed(s, id))
-        found
+      state.joined {
+        find(id).map { found =>
+          val _ = CatalogueState.updated(state)(s => removed(s, id))
+          found
+        }
       }
 
     private def appended(s: CatalogueState, id: Long, created: Attestation): CatalogueState =

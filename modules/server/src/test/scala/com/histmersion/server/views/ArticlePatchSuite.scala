@@ -3,6 +3,7 @@ package server.views
 
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -11,10 +12,8 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticlePatchSuite extends FunSuite:
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -46,11 +45,11 @@ final class ArticlePatchSuite extends FunSuite:
 
   private def tidy: String = """{"title":"Tidy","kind":"concept","body":"## Overview\n\nTidy.\n","tags":["zr-art"]}"""
 
-  private def written(state: AtomicReference[ResearchState]): Option[Article] =
+  private def written(state: SharedState[ResearchState]): Option[Article] =
     state.get().articles.get(Slug("zr_tidy"))
 
   test("a patch changes only the named parts and keeps the replaced body as a version"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val patched = send(
@@ -73,7 +72,7 @@ final class ArticlePatchSuite extends FunSuite:
     assertEquals(state.get().versions.map(_.version.body), Vector(Article.Body("## Overview\n\nTidy.\n")))
 
   test("patch_article over MCP takes the patch as its body and answers the article's Markdown"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val answered = send(
@@ -87,7 +86,7 @@ final class ArticlePatchSuite extends FunSuite:
     assertEquals(written(state).map(_.body), Some(Article.Body("## Overview\n\nTidy.\n\n## Unresolved\n\nWho.")))
 
   test("each refused patch answers its status and writes nothing"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val before = state.get()
@@ -111,7 +110,7 @@ final class ArticlePatchSuite extends FunSuite:
     }
 
   test("a patch needs research.write: a reader and a reader of the research are refused and nothing is written"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
     }

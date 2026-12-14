@@ -11,16 +11,13 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{
-  Asset,
-  AssetService,
-  AssetStore,
-  DisplayStore,
-  PictureStore,
-  ReadStore,
-  SourceFacts,
-  TargetFacts
-}
+import domain.media.assets.AssetRepo
+import domain.media.assets.DisplayService
+import domain.media.assets.DisplayedRepo
+import domain.media.assets.MediaRepo
+import domain.media.assets.PictureService
+import domain.media.assets.ReadService
+import domain.media.assets.{Asset, AssetService, SourceFacts, TargetFacts}
 import kernel.Like
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -73,16 +70,24 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
               ),
               Source.Referrer.Registry.none
             ),
-            assets = AssetStore(
-              database.transactor,
-              facts,
-              site
+            assets =
+              AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo()),
+            pictures = PictureService(
+              transactor = database.transactor,
+              sources = facts,
+              targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
+              site = site,
+              assets = AssetRepo()
             ),
-            pictures =
-              PictureStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
-            displays =
-              DisplayStore(database.transactor, facts, TargetFacts.Known[Unit](AssetServiceContract.locations), site),
-            reads = ReadStore(database.transactor, facts)
+            displays = DisplayService(
+              transactor = database.transactor,
+              sources = facts,
+              targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
+              site = site,
+              assets = AssetRepo(),
+              pictures = DisplayedRepo()
+            ),
+            reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo())
           )
         )
       }

@@ -14,7 +14,7 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
-final private[links] class AssetLinkRepo extends AssetLink.Repository:
+final private[histmersion] class AssetLinkRepo extends AssetLink.Repository:
   def list(query: AssetLink.Query)(using ReadTx): Either[Problems, Vector[AssetLink]] =
     sql"""SELECT ${AssetLinkRow.columns} FROM asset_links
         WHERE (${query.source}::text IS NULL OR citekey = ${query.source}::text)

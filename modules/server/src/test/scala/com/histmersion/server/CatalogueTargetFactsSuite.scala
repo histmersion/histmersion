@@ -1,13 +1,16 @@
 package com.histmersion
 package server
 
+import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.{Place, PostgresPictureSites}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository}
-import domain.media.assets.{Asset, AssetService, CatalogueTargetFacts, PictureStore, PictureTarget}
+import domain.media.assets.AssetRepo
+import domain.media.assets.PictureService
+import domain.media.assets.{Asset, AssetService, CatalogueTargetFacts, PictureTarget}
 import kernel.boundary.db.NewtypeDb.given
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.{rows, written}
@@ -40,7 +43,7 @@ final class CatalogueTargetFactsSuite extends FunSuite:
           )
         )
         assertEquals(seeded, Right(4))
-        val facts = CatalogueTargetFacts(PostgresPictureSites())
+        val facts = CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites()))
         val place =
           database.transactor.read(facts.current(AssetServiceContract.place)).fold(p => fail(p.toString), identity)
         assertEquals(place.geometry, Some(AssetServiceContract.geometry(lat = Place.Lat(1.0), lon = Place.Lon(1.0))))
@@ -60,11 +63,13 @@ final class CatalogueTargetFactsSuite extends FunSuite:
         )
         val open = PictureTarget.Place(PictureTarget.Id("zq_open"))
         assertEquals(database.transactor.read(facts.current(open)).map(_.period), Right(Asset.Period.open))
-        val pictures = PictureStore(
-          database.transactor,
-          PostgresSourceFacts(PostgresSourceRepository()),
-          facts,
-          AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), TestComposition.origin)
+        val pictures = PictureService(
+          transactor = database.transactor,
+          sources = PostgresSourceFacts(PostgresSourceRepository()),
+          targets = facts,
+          site =
+            AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), TestComposition.origin),
+          assets = AssetRepo()
         )
         given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
         val saved = pictures
@@ -83,6 +88,20 @@ final class CatalogueTargetFactsSuite extends FunSuite:
           Right(Vector(true))
         )
         assert(database.transactor.read(facts.current(PictureTarget.Event(PictureTarget.Id("zq_missing")))).isLeft)
+        val staged = database.transactor.atomically {
+          for
+            _ <- database.transactor.write(
+              Right(
+                sql"UPDATE places SET geom = ST_GeomFromText('POINT(7 7)',4326) WHERE id = 'zq_open'".update.written
+              )
+            )
+            found <- database.transactor.read(facts.current(open))
+          yield found
+        }
+        assertEquals(
+          staged.map(_.geometry),
+          Right(Some(AssetServiceContract.geometry(lat = Place.Lat(7.0), lon = Place.Lon(7.0))))
+        )
         val _ = database.transactor.write(
           Right(sql"UPDATE places SET period = 'empty'::int8range WHERE id = 'zq_place'".update.written)
         )

@@ -9,6 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -16,7 +17,6 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 trait MapTileService:
   def tile(query: MapTileService.Query)(using Granted.CatalogueRead): Either[Problems, MapTileService.Answer]
@@ -222,7 +222,7 @@ object MapTileService:
       transactor.write(repository.rebuild(settings.current))
 
   final class InMemory(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       writer: VectorTileWriter,
       settings: Live[Settings],
       events: EventService,
@@ -231,7 +231,7 @@ object MapTileService:
   ) extends MapTileService:
     private val cache = TileCache()
 
-    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] =
+    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] = {
       val current = settings.current
       val kept = state.get()
       for
@@ -244,6 +244,7 @@ object MapTileService:
           candidates(kept, query, current).map(TileCell.cells(c, current.grid, _))
         )
       yield result
+    }
 
     private def candidates(kept: CatalogueState, query: Query, settings: Settings)(using
         Granted.CatalogueRead
@@ -352,7 +353,10 @@ object MapTileService:
         }
       }
 
-    def rebuild(using Granted.CatalogueWrite): Either[Problems, Unit] = Right(())
+    def rebuild(using Granted.CatalogueWrite): Either[Problems, Unit] =
+      state.joined {
+        Right(())
+      }
 
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownLayer(raw: TileFeatures.Text)

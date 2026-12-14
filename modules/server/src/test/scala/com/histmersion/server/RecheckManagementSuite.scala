@@ -7,6 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.library.acquisition.*
 import plugin.api.UpstreamBudget
+import util.database.SharedState
 import util.jobs.{Job, JobsControllers}
 import util.jobs.verified.Stage
 import util.runtime.Live
@@ -20,7 +21,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 final class RecheckManagementSuite extends FunSuite:
 
   private def clock: Clock = Clock.fixed(TestComposition.clock.instant().plusNanos(789L), ZoneOffset.UTC)
-  private def drain(state: AtomicReference[SubjectState], value: Autopilot.Draining): Unit =
+  private def drain(state: SharedState[SubjectState], value: Autopilot.Draining): Unit =
     val current: SubjectState = state.get()
     state.set(current.modify(_.autopilot.draining).setTo(value))
   private def schedule: Recheck.Schedule = Recheck.Schedule(
@@ -74,7 +75,7 @@ final class RecheckManagementSuite extends FunSuite:
   test("a running recheck resumes from persisted detail and attempts after a drain and restart"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     val fixture = AcquireReplayFixture()
-    val state = AtomicReference(SubjectState.empty)
+    val state = SharedState(SubjectState.empty)
     val subjects = SubjectService.InMemory(state)
     val calls = AtomicInteger(0)
     val delegate = fixture.fetching(UpstreamBudget.Lender.withheld)
@@ -122,7 +123,7 @@ final class RecheckManagementSuite extends FunSuite:
   test("scheduled passes respect the live switch, drain, interval and shared daily share"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     val fixture = AcquireReplayFixture()
-    val state = AtomicReference(SubjectState.empty.modify(_.autopilot.enabled).setTo(Autopilot.Enabled(literal = true)))
+    val state = SharedState(SubjectState.empty.modify(_.autopilot.enabled).setTo(Autopilot.Enabled(literal = true)))
     val subjects = SubjectService.InMemory(state)
     val c = TestComposition(
       fixture.reference,

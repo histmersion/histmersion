@@ -1,17 +1,20 @@
-package com.histmersion.server.views
+package com.histmersion
+package server.views
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import com.histmersion.server.{OracleAnswer, ResearchOracle, TestComposition}
-import com.histmersion.util.identity.{Origin, Record}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.{Access, Roles}
-import java.time.{Clock, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
+import server.{OracleAnswer, ResearchOracle, TestComposition}
+import util.database.SharedState
+import util.identity.{Origin, Record}
+import util.runtime.Scope
+import util.settings.{Access, Roles}
+
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class ArticleSlugsSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
@@ -58,7 +61,7 @@ final class ArticleSlugsSuite extends FunSuite:
       "histmersion { server { port = 8000 } }",
       trusted,
       role,
-      articles = ArticleService.InMemory(AtomicReference(state))
+      articles = ArticleService.InMemory(SharedState(state))
     ).composition
     val served = composition.served.toList
     val options = composition.options

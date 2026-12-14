@@ -5,8 +5,7 @@ import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.kernel.time.Period
 import kernel.Words
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 import scala.annotation.tailrec
 
@@ -38,12 +37,13 @@ object PlaceScopeService:
     def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer] =
       if ids.isEmpty then Right(Place.Gazetteer.empty) else transactor.read(repository.gazetteer(ids.distinct))
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends PlaceScopeService:
-    def scopeOf(asked: Vector[Place.Id], period: Option[Period]): Either[Problems, Place.Scope] =
+  final class InMemory(state: SharedState[CatalogueState]) extends PlaceScopeService:
+    def scopeOf(asked: Vector[Place.Id], period: Option[Period]): Either[Problems, Place.Scope] = {
       val catalogue = state.get()
       Right(Place.Scope(asked.distinct.flatMap(id => reach(catalogue, id, period).map(id -> _)).toMap))
+    }
 
-    def named(parts: Vector[Place.Name.Value]): Either[Problems, Map[Place.Name.Value, Vector[Place.Id]]] =
+    def named(parts: Vector[Place.Name.Value]): Either[Problems, Map[Place.Name.Value, Vector[Place.Id]]] = {
       val catalogue = state.get()
       Right(
         parts.distinct.map { part =>
@@ -55,12 +55,14 @@ object PlaceScopeService:
             .sorted
         }.toMap
       )
+    }
 
-    def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]] =
+    def labelled(ids: Vector[Place.Id]): Either[Problems, Vector[Place]] = {
       val catalogue = state.get()
       Right(ids.distinct.flatMap(catalogue.places.get).sortBy(place => (Words.text(place.label), place.id)))
+    }
 
-    def called(names: Vector[Place.Name.Value]): Either[Problems, Map[Place.Name.Value, Place.Called]] =
+    def called(names: Vector[Place.Name.Value]): Either[Problems, Map[Place.Name.Value, Place.Called]] = {
       val catalogue = state.get()
       Right(
         names.distinct.flatMap { name =>
@@ -78,8 +80,9 @@ object PlaceScopeService:
             )
         }.toMap
       )
+    }
 
-    def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer] =
+    def gazetteer(ids: Vector[Place.Id]): Either[Problems, Place.Gazetteer] = {
       val catalogue = state.get()
       val start = ids.distinct.filter(catalogue.places.contains).toSet
       val reached = ancestors(catalogue, frontier = start, reached = start)
@@ -101,6 +104,7 @@ object PlaceScopeService:
             )
         )
       )
+    }
 
     private def node(place: Place): Place.Node =
       Place.Node(

@@ -1,8 +1,9 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.entity.Id
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import util.database.SharedState
 
 final class InMemoryBookmarkServiceSuite extends BookmarkServiceContract:
   protected def withService[A](site: BookmarkService.Site)(use: BookmarkService => A): A =
-    use(BookmarkService.InMemory(state = AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site = site))
+    use(BookmarkService.InMemory(state = SharedState(Map.empty[Id[Bookmark], Bookmark]), site = site))

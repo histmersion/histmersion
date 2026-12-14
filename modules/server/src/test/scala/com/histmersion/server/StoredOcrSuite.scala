@@ -1,34 +1,32 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.stored.StoredIngest
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.ingest.PostgresQueueItemRepository
+import domain.library.ingest.QueueItemService
+import domain.library.ingest.{AcquisitionItems, Converter, Ingest, Originals, StoredOriginals, Upload, Worker}
+import domain.library.sources.{Body, Source}
+import domain.library.stored.StoredIngest
+import kernel.Newtype
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.rows
+import util.identity.Ids
+import util.jobs.{JobService, PostgresJobRepository}
+import util.jobs.verified.Stage
+import util.storage.{Files, Location}
+
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.ingest.{
-  AcquisitionItems,
-  Converter,
-  Ingest,
-  Originals,
-  StoredOriginals,
-  Upload,
-  Worker
-}
-import com.histmersion.domain.library.sources.{Body, Source}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.{JobService, PostgresJobRepository}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.storage.{Files, Location}
 import io.github.iltotore.iron.constraint.any.Pure
-import java.util.Random
-import scala.collection.immutable.ArraySeq
 import munit.FunSuite
+
+import java.util.Random
+
+import scala.collection.immutable.ArraySeq
 
 final class StoredOcrSuite extends FunSuite:
   private object Bytes extends Newtype[ArraySeq[Byte], Pure]:
@@ -67,7 +65,7 @@ final class StoredOcrSuite extends FunSuite:
             sources,
             originals,
             jobs,
-            AcquisitionItems(database.transactor),
+            AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository())),
             Upload.Size(268435456L),
             details = StoredIngest
           )

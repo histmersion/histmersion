@@ -9,10 +9,9 @@ import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import kernel.Words
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -107,17 +106,22 @@ object ArticleService:
     def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
       transactor.write(repository.delete(slug))
 
-  final class InMemory(state: AtomicReference[ResearchState]) extends ArticleService:
-    def load(slug: Slug): Either[Problems, Option[Article]] = Right(state.get().articles.get(slug))
-    def canonical(slug: Slug): Either[Problems, Slug] = Right(state.get().canonical(slug))
-    def slugs: Either[Problems, Vector[Slug]] = Right(state.get().articles.keys.toVector.sorted)
-    def every: Either[Problems, Vector[Article]] = Right(state.get().articles.values.toVector.sortBy(_.slug))
-    def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] =
+  final class InMemory(state: SharedState[ResearchState]) extends ArticleService:
+    def load(slug: Slug): Either[Problems, Option[Article]] =
+      Right(state.get().articles.get(slug))
+    def canonical(slug: Slug): Either[Problems, Slug] =
+      Right(state.get().canonical(slug))
+    def slugs: Either[Problems, Vector[Slug]] =
+      Right(state.get().articles.keys.toVector.sorted)
+    def every: Either[Problems, Vector[Article]] =
+      Right(state.get().articles.values.toVector.sortBy(_.slug))
+    def refs(slugs: Set[Slug]): Either[Problems, Vector[Article.Ref]] = {
       val kept = state.get()
       Right(
         slugs.toVector.sorted.flatMap(slug => kept.articles.get(slug).map(a => Article.Ref(slug, a.title, a.summary)))
       )
-    def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] =
+    }
+    def backlinks(target: Article.Target, kind: Article.Link.Kind): Either[Problems, Vector[Article.Backlink]] = {
       val kept = state.get()
       val found = kept.links
         .filter(link => link.target == target && link.kind == kind)
@@ -132,6 +136,7 @@ object ArticleService:
         case Article.Link.Kind.Source  =>
           found.sortBy(_.slug).sortBy(_.title)(using Article.Title.listed)
       Right(ordered.map(a => Article.Backlink(a.slug, a.title)))
+    }
     def cites(slug: Slug): Either[Problems, Vector[Article.Target]] =
       Right(
         state
@@ -143,7 +148,7 @@ object ArticleService:
       )
     def cited: Either[Problems, Vector[Citekey]] =
       Right(sourceTargets(state.get()).flatMap(_.target.citekey).distinct.sorted)
-    def listed(query: Listing.Query): Either[Problems, Listing] =
+    def listed(query: Listing.Query): Either[Problems, Listing] = {
       val kept = state.get()
       val citing = sourceTargets(kept).groupMap(_.from)(_.target)
       val chosen = kept.articles.values.toVector
@@ -158,14 +163,16 @@ object ArticleService:
           kinds = Listing.Tally.of(chosen.map(_.article.kind))
         )
       )
+    }
     private def sourceTargets(kept: ResearchState): Vector[Article.Link] =
       kept.links.toVector.filter(_.kind == Article.Link.Kind.Source)
     def critiques(slug: Slug): Either[Problems, Vector[Critique.Reason]] =
       Right(state.get().critiques.filter(_.slug == slug).sortBy(reason => (reason.src, reason.dst)))
-    def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] = Right(
-      state.get().known(slugs, uids)
-    )
-    def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] =
+    def known(slugs: Set[Slug], uids: Set[Id[Record]]): Either[Problems, Article.Known] =
+      Right(
+        state.get().known(slugs, uids)
+      )
+    def unread(read: Article.Read, page: Paging): Either[Problems, Paging.Paged[Article.Entry]] = {
       val found = state
         .get()
         .articles
@@ -175,6 +182,7 @@ object ArticleService:
         .sortBy(a => (Words.text(a.title), a.slug))
         .map(a => Article.Entry(a.slug, a.uid, a.title, a.period))
       Right(page.of(found))
+    }
     def versions(slug: Slug, most: Article.Version.Most): Either[Problems, Vector[Article.Version.Saved]] =
       Right(state.get().history(slug, most))
     def version(slug: Slug, id: Article.Version.Id): Either[Problems, Option[Article.Version.Saved]] =
@@ -182,46 +190,61 @@ object ArticleService:
     def rewritten(rewrite: Article.Rewrite, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] =
-      @tailrec
-      def attempt(): Either[Problems, Article] =
-        val kept = state.get()
-        kept.rewritten(rewrite, creator) match
-          case Left(problems)            => Left(problems)
-          case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
-      attempt()
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Article] =
+          val kept = state.get()
+          kept.rewritten(rewrite, creator) match
+            case Left(problems)            => Left(problems)
+            case Right((written, article)) =>
+              if state.compareAndSet(before = kept, after = written) then Right(article) else attempt()
+        attempt()
+      }
     def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
-      @tailrec
-      def attempt(): Article =
-        val kept = state.get()
-        val (written, article) = kept.written(write, creator)
-        if state.compareAndSet(kept, written) then article else attempt()
-      Right(attempt())
+      state.joined {
+        @tailrec
+        def attempt(): Article =
+          val kept = state.get()
+          val (written, article) = kept.written(write, creator)
+          if state.compareAndSet(before = kept, after = written) then article else attempt()
+        Right(attempt())
+      }
     def patched(patched: Article.Patched, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article] =
-      @tailrec
-      def attempt(): Either[Problems, Article] =
-        val kept = state.get()
-        kept.patched(patched, creator) match
-          case Left(problems)            => Left(problems)
-          case Right((written, article)) => if state.compareAndSet(kept, written) then Right(article) else attempt()
-      attempt()
-    def mentioning(slug: Slug): Either[Problems, Vector[Article]] = Right(state.get().mentioning(slug))
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Article] =
+          val kept = state.get()
+          kept.patched(patched, creator) match
+            case Left(problems)            => Left(problems)
+            case Right((written, article)) =>
+              if state.compareAndSet(before = kept, after = written) then Right(article) else attempt()
+        attempt()
+      }
+    def mentioning(slug: Slug): Either[Problems, Vector[Article]] =
+      Right(state.get().mentioning(slug))
     def renamed(planned: Article.Rename.Planned, creator: Creator)(using
         Granted.ResearchWrite
     ): Either[Problems, Article.Rename.Done] =
-      @tailrec
-      def attempt(): Either[Problems, Article.Rename.Done] =
-        val kept = state.get()
-        kept.renamed(planned, creator) match
-          case Left(problems)         => Left(problems)
-          case Right((written, done)) => if state.compareAndSet(kept, written) then Right(done) else attempt()
-      attempt()
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Article.Rename.Done] =
+          val kept = state.get()
+          kept.renamed(planned, creator) match
+            case Left(problems)         => Left(problems)
+            case Right((written, done)) =>
+              if state.compareAndSet(before = kept, after = written) then Right(done) else attempt()
+        attempt()
+      }
     def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
-      @tailrec
-      def attempt(): Either[Problems, Article] =
-        val kept = state.get()
-        kept.deleted(slug) match
-          case Left(problems)         => Left(problems)
-          case Right((written, gone)) => if state.compareAndSet(kept, written) then Right(gone) else attempt()
-      attempt()
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Article] =
+          val kept = state.get()
+          kept.deleted(slug) match
+            case Left(problems)         => Left(problems)
+            case Right((written, gone)) =>
+              if state.compareAndSet(before = kept, after = written) then Right(gone) else attempt()
+        attempt()
+      }

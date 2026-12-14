@@ -15,6 +15,7 @@ import domain.kernel.principal.Principal
 import domain.library.{Citekey, LibraryState}
 import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.sources.{ArticleMentions, Body, Passages, Put, Source, SourceService}
+import util.database.SharedState
 import util.identity.{Ids, Origin, Record}
 
 import hearth.kindlings.optics.syntax.*
@@ -22,14 +23,13 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class ArticlesControllersSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
   private def origin: Id[Origin] = Id.v7[Origin](clock.instant(), Id.Random(high = 4L, low = 40L))
 
   private def sources: SourceService = SourceService.InMemory(
-    AtomicReference(LibraryState.empty),
+    SharedState(LibraryState.empty),
     SourceService.Site(
       clock = clock,
       passages = Passages.Limits(
@@ -92,7 +92,7 @@ final class ArticlesControllersSuite extends FunSuite:
   )
 
   private def articles: ArticleService = ArticleService.InMemory(
-    AtomicReference(
+    SharedState(
       ResearchState(
         articles = Map(walls.slug -> walls, index.slug -> index),
         aliases = Map(Slug("former-walls") -> walls.slug),
@@ -208,7 +208,7 @@ final class ArticlesControllersSuite extends FunSuite:
           articles = articles,
           sources = library,
           citations = CitationService.InMemory(
-            AtomicReference(LibraryState.empty),
+            SharedState(LibraryState.empty),
             CitationService.Site(
               sources = library,
               articles = Articles.none,

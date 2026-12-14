@@ -7,6 +7,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.log.LogService.Event
 import util.log.LogService.Event.Page
 
@@ -14,7 +15,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.SplittableRandom
-import java.util.concurrent.atomic.AtomicReference
 
 final class LogHandlersSuite extends FunSuite:
   private val clock = Clock.fixed(Instant.parse("2026-11-20T12:00:00.123456Z"), ZoneOffset.UTC)
@@ -49,7 +49,7 @@ final class LogHandlersSuite extends FunSuite:
       def permits(principal: Principal): Set[Grant.Name] = granted)
 
   private def seeded: (LogService.InMemory, Event) =
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), emptyJournal, clock, ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), emptyJournal, clock, ids)
     val trace = Trace.minted(ids, label = Some(Trace.Label("session-7")))
     val raised = Event(
       id = ids.next[Event](),

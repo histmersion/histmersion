@@ -1,15 +1,17 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.entity.{Id, IdSource}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Words
-import com.histmersion.util.identity.{Origin, Referables}
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.database.Transactor
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import kernel.Words
+import util.database.SharedState
+import util.identity.{Origin, Referables}
+import util.nonempty.NonEmptyVector
+
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait NoteService:
   def list(owner: Personal.Owner, asked: NoteService.Asked): Either[Problems, Vector[Listed[Note]]]
@@ -120,7 +122,7 @@ object NoteService:
           .flatMap(current => repository.remove(current, at).map(_ => current))
       )
 
-  final class InMemory(state: AtomicReference[Map[Id[Note], Note]], site: Site) extends NoteService:
+  final class InMemory(state: SharedState[Map[Id[Note], Note]], site: Site) extends NoteService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Note]]] =
       listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Note.latestFirst), asked, site)
 
@@ -128,25 +130,31 @@ object NoteService:
       present(note, owned(state.get(), owner, note)).flatMap(current => shown(current, site))
 
     def add(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Note] =
-      made(owner = owner, added = added, creator = creator, site = site).map { note =>
-        val _ = state.updateAndGet(notes => notes.updated(note.id, note))
-        note
+      state.joined {
+        made(owner = owner, added = added, creator = creator, site = site).map { note =>
+          val _ = state.updateAndGet(notes => notes.updated(note.id, note))
+          note
+        }
       }
 
     def edit(owner: Personal.Owner, edited: Edited): Either[Problems, Note] =
-      val at = Personal.Time.of(site.clock)
-      def change(current: Note): Either[Problems, Note] =
-        unchanged(current, edited.read).map(_.edited(edited.body, at))
-      val before = state.getAndUpdate(notes =>
-        owned(notes, owner, edited.note).map(change) match
-          case Some(Right(next))    => notes.updated(edited.note, next)
-          case Some(Left(_)) | None => notes
-      )
-      present(edited.note, owned(before, owner, edited.note)).flatMap(change)
+      state.joined {
+        val at = Personal.Time.of(site.clock)
+        def change(current: Note): Either[Problems, Note] =
+          unchanged(current, edited.read).map(_.edited(edited.body, at))
+        val before = state.getAndUpdate(notes =>
+          owned(notes, owner, edited.note).map(change) match
+            case Some(Right(next))    => notes.updated(edited.note, next)
+            case Some(Left(_)) | None => notes
+        )
+        present(edited.note, owned(before, owner, edited.note)).flatMap(change)
+      }
 
     def remove(owner: Personal.Owner, note: Id[Note]): Either[Problems, Note] =
-      val before = state.getAndUpdate(notes => owned(notes, owner, note).fold(notes)(_ => notes.removed(note)))
-      present(note, owned(before, owner, note))
+      state.joined {
+        val before = state.getAndUpdate(notes => owned(notes, owner, note).fold(notes)(_ => notes.removed(note)))
+        present(note, owned(before, owner, note))
+      }
 
     private def owned(notes: Map[Id[Note], Note], owner: Personal.Owner, note: Id[Note]): Option[Note] =
       notes.get(note).filter(_.owner == owner)

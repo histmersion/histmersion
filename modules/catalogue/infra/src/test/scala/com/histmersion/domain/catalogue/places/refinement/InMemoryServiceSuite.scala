@@ -4,8 +4,7 @@ package domain.catalogue.places.refinement
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{CatalogueState, Place, PlaceService}
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryServiceSuite extends ServiceContract:
   protected def withService[A](use: (Service, PlaceService) => A): A =
@@ -21,7 +20,7 @@ final class InMemoryServiceSuite extends ServiceContract:
       Place(Place.Id("wikidata_q0"), Place.Label("Invalid"), importSource = Some(Place.ImportSource("wikidata"))),
       Place(Place.Id("wikidata_q5"), Place.Label("Empty claims"), importSource = Some(Place.ImportSource("wikidata")))
     )
-    val state = AtomicReference(
+    val state = SharedState(
       CatalogueState(
         places = places.map(place => place.id -> place).toMap,
         placements = Set(

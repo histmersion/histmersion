@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.events
 
+import domain.catalogue.events.EventReadService
 import domain.catalogue.evidence.{
   EventLinkService,
   EvidenceSamples,
@@ -47,7 +48,7 @@ final class PostgresEventImportServiceSuite extends EventImportServiceContract:
       ),
       links = EventLinkService(
         transactor = database.transactor,
-        repository = PostgresEventLinkRepository(repository),
+        repository = PostgresEventLinkRepository(EventReadService(database.transactor, repository)),
         sources = TestPassageSource.postgres,
         settings = Live.fixed(EvidenceSamples.linkSettings),
         attestations = PostgresAttestationRepository(),

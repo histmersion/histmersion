@@ -11,6 +11,7 @@ import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.basemap.handlers.BasemapHandlers
 import util.database.DatabaseProblem
+import util.database.SharedState
 import util.http.Url
 import util.identity.Ids
 import util.jobs.{Job, JobService}
@@ -357,7 +358,7 @@ final class BasemapControllersSuite extends FunSuite:
   ) extends SharedCapability:
     val store: FakeStore = new FakeStore(freeBytes)
     val jobs0: JobService = JobService.InMemory(
-      AtomicReference(Map.empty[Id[Job], Job]),
+      SharedState(Map.empty[Id[Job], Job]),
       clock,
       Ids(clock, SecureRandom())
     )

@@ -3,21 +3,20 @@ package server
 
 import config.http.HttpConfig
 import config.settings.Layers
+import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.sources.{LibraryLinkAliases, PostgresSourceFacts, PostgresSourceRepository}
-import domain.media.assets.{
-  AssetService,
-  AssetStore,
-  CatalogueTargetFacts,
-  IdentityStore,
-  PictureStore,
-  ReadService,
-  ReadStore
-}
-import domain.media.links.{AssetLinkStore, CatalogueLinkAliases}
+import domain.media.assets.AssetRepo
+import domain.media.assets.IdentityService
+import domain.media.assets.MediaRepo
+import domain.media.assets.PictureService
+import domain.media.assets.{AssetService, CatalogueTargetFacts, IdentityStore, ReadService}
+import domain.media.links.AssetLinkRepo
+import domain.media.links.AssetLinkService
+import domain.media.links.CatalogueLinkAliases
 import domain.personal.{BookmarkService, PostgresBookmarkRepository}
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchLinkAliases}
 import util.database.Database
@@ -49,8 +48,12 @@ object MediaOracleServer:
     val sources = LibraryOracleServer.stored(database)
     val facts = PostgresSourceFacts(PostgresSourceRepository())
     val site = AssetService.Site(clock, ids.getOrElse(Ids(clock, Random(71))), TestComposition.origin)
-    val reads = ReadStore(database.transactor, facts)
-    val identities = IdentityStore(database.transactor, PostgresRecordRepository())
+    val reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo())
+    val identities = IdentityService(
+      database.transactor,
+      IdentityStore(),
+      RecordService(database.transactor, PostgresRecordRepository())
+    )
     val articles = ArticleService(database.transactor, PostgresArticleRepository())
     val owners = PersonalOwners
       .of(sources, articles, identities, RecordService(database.transactor, PostgresRecordRepository()))
@@ -76,21 +79,33 @@ object MediaOracleServer:
         PostgresEdgeRepository(),
         CitationService.Site(sources, Articles.none, Cited.Graph.Depth(2), Cited.Graph.Depth(4))
       ),
-      storedAssets = Some(AssetStore(database.transactor, facts, site)),
+      storedAssets =
+        Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
       storedAssetLinks = Some(
-        AssetLinkStore(
-          database.transactor,
-          facts,
-          ResearchLinkAliases(
+        AssetLinkService(
+          transactor = database.transactor,
+          sources = facts,
+          aliases = ResearchLinkAliases(
             PostgresArticleRepository(),
-            LibraryLinkAliases(PostgresSourceRepository(), CatalogueLinkAliases(PostgresPictureSites()))
+            LibraryLinkAliases(
+              PostgresSourceRepository(),
+              CatalogueLinkAliases(PictureSiteService(database.transactor, PostgresPictureSites()))
+            )
           ),
-          site
+          site = site,
+          repository = AssetLinkRepo()
         )
       ),
       storedMediaIdentity = Some(identities),
-      storedPictures =
-        Some(PictureStore(database.transactor, facts, CatalogueTargetFacts(PostgresPictureSites()), site)),
+      storedPictures = Some(
+        PictureService(
+          transactor = database.transactor,
+          sources = facts,
+          targets = CatalogueTargetFacts(PictureSiteService(database.transactor, PostgresPictureSites())),
+          site = site,
+          assets = AssetRepo()
+        )
+      ),
       storedMedia = Some(observe.fold(reads)(decorate => decorate(reads)))
     )
     Scope.supervisedWith(composition) {

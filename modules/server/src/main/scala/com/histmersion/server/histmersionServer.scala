@@ -16,6 +16,7 @@ import config.plugins.{FetchChainConfig, PluginHostConfig}
 import config.research.ResearchConfig
 import config.settings.{AccessConfig, LayeredSettings, Layers, LogConfig, ReferenceConf, ReloadConfig, RolesConfig, Ui}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
+import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
   EventImportService,
   EventJobs,
@@ -43,6 +44,7 @@ import domain.catalogue.gazetteer.{
   PostgresGazetteerRepository
 }
 import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources, PostgresPeriodRepository}
+import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
 import domain.catalogue.places.{
   PlacesControllers,
@@ -78,6 +80,8 @@ import domain.library.acquisition.{
 }
 import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.ingest.PostgresQueueItemRepository
+import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
@@ -94,17 +98,15 @@ import domain.library.sources.{
   SourceService
 }
 import domain.library.stored.StoredIngest
-import domain.media.assets.{
-  AssetService,
-  AssetStore,
-  CatalogueTargetFacts,
-  FigureHeader,
-  IdentityStore,
-  PictureControllers,
-  PictureStore,
-  ReadStore
-}
-import domain.media.links.{AssetLinkStore, CatalogueLinkAliases, PostgresMediaReferences}
+import domain.media.assets.AssetRepo
+import domain.media.assets.IdentityService
+import domain.media.assets.MediaRepo
+import domain.media.assets.PictureService
+import domain.media.assets.ReadService
+import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
+import domain.media.links.AssetLinkRepo
+import domain.media.links.AssetLinkService
+import domain.media.links.{CatalogueLinkAliases, PostgresMediaReferences}
 import domain.personal.{
   BookmarkService,
   NoteService,
@@ -358,7 +360,7 @@ import scala.jdk.CollectionConverters.*
                   clock
                 ),
                 EventReading(Authorizer(ServerPolicy(roles))),
-                IdentityStore(transactor, PostgresRecordRepository()),
+                IdentityService(transactor, IdentityStore(), RecordService(transactor, PostgresRecordRepository())),
                 RecordService(transactor, PostgresRecordRepository())
               )
               .map(owners => (schema, origin, owners, sources, articles))
@@ -588,7 +590,7 @@ import scala.jdk.CollectionConverters.*
                                 sources,
                                 originals,
                                 jobs,
-                                AcquisitionItems(transactor),
+                                AcquisitionItems(QueueItemService(transactor, PostgresQueueItemRepository())),
                                 ingest.limits.uploadBytes,
                                 details = StoredIngest
                               )
@@ -668,7 +670,8 @@ import scala.jdk.CollectionConverters.*
                             val evidenceEvents = EventComponents.repository(eventsSettings)
                             val eventLinksService = EventLinkService(
                               transactor = opened.transactor,
-                              repository = PostgresEventLinkRepository(evidenceEvents),
+                              repository =
+                                PostgresEventLinkRepository(EventReadService(opened.transactor, evidenceEvents)),
                               sources = passageSource,
                               settings = linkSettings,
                               attestations = PostgresAttestationRepository(),
@@ -676,32 +679,38 @@ import scala.jdk.CollectionConverters.*
                             )
                             val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
                             val composition = Composition(
-                              assetLinks = AssetLinkStore(
-                                opened.transactor,
-                                PostgresSourceFacts(PostgresSourceRepository()),
-                                ResearchLinkAliases(
+                              assetLinks = AssetLinkService(
+                                transactor = opened.transactor,
+                                sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                aliases = ResearchLinkAliases(
                                   PostgresArticleRepository(),
                                   LibraryLinkAliases(
                                     PostgresSourceRepository(),
-                                    CatalogueLinkAliases(PostgresPictureSites())
+                                    CatalogueLinkAliases(PictureSiteService(transactor, PostgresPictureSites()))
                                   )
                                 ),
-                                mediaSite
+                                site = mediaSite,
+                                repository = AssetLinkRepo()
                               ),
-                              assets = AssetStore(
-                                opened.transactor,
-                                PostgresSourceFacts(PostgresSourceRepository()),
-                                mediaSite
+                              assets = AssetService(
+                                transactor = opened.transactor,
+                                sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                site = mediaSite,
+                                repository = AssetRepo()
                               ),
                               figureMeasure = FigureHeader,
                               assetLimit = media.limits.assetBytes,
-                              mediaReads =
-                                ReadStore(opened.transactor, PostgresSourceFacts(PostgresSourceRepository())),
-                              pictures = PictureStore(
-                                opened.transactor,
-                                PostgresSourceFacts(PostgresSourceRepository()),
-                                CatalogueTargetFacts(PostgresPictureSites()),
-                                mediaSite
+                              mediaReads = ReadService(
+                                transactor = opened.transactor,
+                                sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                repository = MediaRepo()
+                              ),
+                              pictures = PictureService(
+                                transactor = opened.transactor,
+                                sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                targets = CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                site = mediaSite,
+                                assets = AssetRepo()
                               ),
                               pictureLimits = PictureControllers.Limits.of(library.maxPage),
                               imageSettings = imageSettings,

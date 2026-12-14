@@ -1,24 +1,20 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.api.settings.{
-  Change,
-  Field,
-  Page as WirePage,
-  SettingsOperations,
-  Write as WireWrite,
-  Written as WireWritten
-}
-import com.histmersion.api.kernel.operation.{Permission, Requires}
-import com.histmersion.api.kernel.problem.Problem as WireProblem
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.domain.kernel.problem.{Problem as KernelProblem, Problems}
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.operations.registry.Answers
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import api.kernel.operation.{Permission, Requires}
+import api.kernel.problem.Problem as WireProblem
+import api.settings.{Change, Field, Page as WirePage, SettingsOperations, Write as WireWrite, Written as WireWritten}
+import domain.kernel.entity.Id
+import domain.kernel.principal.{Principal, User}
+import domain.kernel.problem.{Problem as KernelProblem, Problems}
+import operations.grant.{Authorizer, Grant}
+import operations.registry.Answers
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class SettingsHandlersSuite extends FunSuite:
   private val owner = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
@@ -102,7 +98,7 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private def handlers: SettingsHandlers =
     SettingsHandlers(
-      SettingsControllers(SettingsService.InMemory(AtomicReference(state)), worded),
+      SettingsControllers(SettingsService.InMemory(SharedState(state)), worded),
       Authorizer(readers)
     )
 
@@ -165,7 +161,7 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private def writing: SettingsHandlers =
     SettingsHandlers(
-      SettingsControllers(SettingsService.InMemory(AtomicReference(state)), worded),
+      SettingsControllers(SettingsService.InMemory(SharedState(state)), worded),
       Authorizer(writers)
     )
 

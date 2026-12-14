@@ -1,17 +1,20 @@
-package com.histmersion.util.identity
+package com.histmersion
+package util.identity
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import util.database.SharedState
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class ReferablesSuite extends FunSuite:
   private def uid(low: Long): Id[Record] =
     Id.v7[Record](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = low))
 
   private def owner(kind: Reference.Kind): Referable.InMemory =
-    Referable.InMemory(kind, AtomicReference(Referable.Records.empty))
+    Referable.InMemory(kind, SharedState(Referable.Records.empty))
 
   private def registered(all: Vector[Referable]): Referables =
     Referables.of(all).fold(problems => fail(problems.toString), identity)

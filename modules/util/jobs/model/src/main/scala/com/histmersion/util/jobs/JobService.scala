@@ -5,6 +5,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.Transactor
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.problem.Problems
+import util.database.SharedState
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
 
@@ -12,7 +13,6 @@ import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
 
@@ -145,42 +145,57 @@ object JobService:
 
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
-  final class InMemory(state: AtomicReference[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
+  final class InMemory(state: SharedState[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
     def create(kind: Job.Kind, creator: Creator, detail: Option[Job.Detail]): Either[Problems, Job] =
-      val job =
-        Job.queued(
-          id = ids.next[Job](),
-          kind = kind,
-          creator = creator,
-          at = Job.Time.of(clock),
-          detail = detail,
-          problems = None
-        )
-      val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
-      Right(job)
+      state.joined {
+        val job =
+          Job.queued(
+            id = ids.next[Job](),
+            kind = kind,
+            creator = creator,
+            at = Job.Time.of(clock),
+            detail = detail,
+            problems = None
+          )
+        val _ = state.updateAndGet(jobs => jobs.updated(job.id, job))
+        Right(job)
+      }
 
-    def find(job: Id[Job]): Either[Problems, Job] = present(job, state.get().get(job))
+    def find(job: Id[Job]): Either[Problems, Job] =
+      present(job, state.get().get(job))
 
     def transition(job: Id[Job], expected: Stage, to: Stage): Either[Problems, Job] =
-      val at = Job.Time.of(clock)
-      changed(job)(_.moved(expected = expected, to = to, at = at))
+      state.joined {
+        val at = Job.Time.of(clock)
+        changed(job)(_.moved(expected = expected, to = to, at = at))
+      }
 
     def stop(job: Id[Job], expected: Stage, stop: Job.Stop): Either[Problems, Job] =
-      val at = Job.Time.of(clock)
-      changed(job)(_.stopped(expected, stop, at))
+      state.joined {
+        val at = Job.Time.of(clock)
+        changed(job)(_.stopped(expected, stop, at))
+      }
 
     def progress(job: Id[Job], note: Job.Progress): Either[Problems, Job] =
-      val at = Job.Time.of(clock)
-      changed(job)(_.noted(progress = note, at = at))
+      state.joined {
+        val at = Job.Time.of(clock)
+        changed(job)(_.noted(progress = note, at = at))
+      }
 
     def detail(job: Id[Job], detail: Job.Detail): Either[Problems, Job] =
-      changed(job)(j => Right(j.modify(_.detail).setTo(Some(detail))))
+      state.joined {
+        changed(job)(j => Right(j.modify(_.detail).setTo(Some(detail))))
+      }
 
     def done(job: Id[Job], summary: Job.Progress): Either[Problems, Job] =
-      conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+      state.joined {
+        conclude(job = job, summary = summary, to = Stage.Done, problems = None)
+      }
 
     def failed(job: Id[Job], summary: Job.Progress, problems: NonEmptyVector[Job.Entry]): Either[Problems, Job] =
-      conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+      state.joined {
+        conclude(job = job, summary = summary, to = Stage.Failed, problems = Some(problems))
+      }
 
     private def conclude(
         job: Id[Job],
@@ -195,28 +210,32 @@ object JobService:
       )
 
     def interrupted(kind: Job.Kind): Either[Problems, Job.Count] =
-      val at = Job.Time.of(clock)
-      val before = state.getAndUpdate(jobs =>
-        jobs.map { (id, job) =>
-          val recovered =
-            if job.unfinished(kind) then
-              job
-                .moved(expected = job.stage, to = Stage.Failed, at = at)
-                .map(_.modify(_.problems).setTo(Some(NonEmptyVector.one(Job.Entry.interrupted))))
-                .getOrElse(job)
-            else job
-          id -> recovered
-        }
-      )
-      Right(Job.Count.total(before.values.toVector.filter(_.unfinished(kind)).map(_ => Job.Count(1))))
+      state.joined {
+        val at = Job.Time.of(clock)
+        val before = state.getAndUpdate(jobs =>
+          jobs.map { (id, job) =>
+            val recovered =
+              if job.unfinished(kind) then
+                job
+                  .moved(expected = job.stage, to = Stage.Failed, at = at)
+                  .map(_.modify(_.problems).setTo(Some(NonEmptyVector.one(Job.Entry.interrupted))))
+                  .getOrElse(job)
+              else job
+            id -> recovered
+          }
+        )
+        Right(Job.Count.total(before.values.toVector.filter(_.unfinished(kind)).map(_ => Job.Count(1))))
+      }
 
     def pending(kind: Job.Kind): Either[Problems, Vector[Job]] =
-      Right(state.get().values.toVector.filter(_.unfinished(kind)).sortBy(_.id.toString))
+      state.joined {
+        Right(state.get().values.toVector.filter(_.unfinished(kind)).sortBy(_.id.toString))
+      }
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))
 
-    private def changed(job: Id[Job])(change: Job => Either[Job.Problem, Job]): Either[Problems, Job] =
+    private def changed(job: Id[Job])(change: Job -> Either[Job.Problem, Job]): Either[Problems, Job] =
       val before = state.getAndUpdate(jobs =>
         jobs.get(job).map(change) match
           case Some(Right(next)) => jobs.updated(job, next)

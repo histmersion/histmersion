@@ -1,11 +1,14 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Record, Referable, Referables, Reference}
-import java.time.{Clock, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import domain.kernel.time.{Period, Year}
+import util.database.SharedState
+import util.identity.{Record, Referable, Referables, Reference}
+
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class ListedSuite extends FunSuite:
   private def uid(low: Long): Id[Record] =
@@ -40,7 +43,7 @@ final class ListedSuite extends FunSuite:
     )
 
   test("records are listed in order, each with its target shown"):
-    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
     sources.put(hittite, Target.Label("Hittite texts"), None)
     val referables = Referables.of(Vector(sources)).fold(problems => fail(problems.toString), identity)
     val eruption: Target = Target.Item(Reference.Kind.Event, Target.Key("thera"), None)
@@ -59,7 +62,7 @@ final class ListedSuite extends FunSuite:
     )
 
   test("an item resolves to its owner's reference, and any other target stays as it is"):
-    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
     sources.put(hittite, Target.Label("Hittite texts"), Some(uid(1L)))
     val referables = Referables.of(Vector(sources)).fold(problems => fail(problems.toString), identity)
     assertEquals(Target.resolved(item(hittite, None), referables), Right(item(hittite, Some(uid(1L)))))

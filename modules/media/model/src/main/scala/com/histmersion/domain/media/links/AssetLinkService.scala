@@ -7,12 +7,12 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.media.assets.{Asset, AssetService, SourceFacts}
+import util.database.SharedState
+import util.database.SharedTransactor
 import util.identity.{Record, Referable}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -23,7 +23,7 @@ trait AssetLinkService:
 
 object AssetLinkService:
   def apply(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       repository: AssetLink.Repository,
       sources: SourceFacts,
       aliases: LinkAliases,
@@ -42,7 +42,7 @@ object AssetLinkService:
     NonEmptyVector.one(Asset.Problem.MissingFigure(input.source, input.name))
 
   final private class Implementation(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       repository: AssetLink.Repository,
       sources: SourceFacts,
       aliases: LinkAliases,
@@ -59,29 +59,31 @@ object AssetLinkService:
       yield query.modify(_.source).setTo(source).modify(_.target).setTo(target)
 
     def list(query: AssetLink.Query): Either[Problems, Vector[AssetLink]] =
-      transactor.read(canonical(AssetLink.Query.normalized(query)).flatMap(repository.list))
+      transactor.readOnly(transactor.read(canonical(AssetLink.Query.normalized(query)).flatMap(repository.list)))
 
     def create(input: AssetLink.Input, creator: Creator)(using Granted.MediaWrite): Either[Problems, AssetLink] =
       val incoming = prepared(input, creator, site)
-      transactor.write { (transaction: WriteTx) ?=>
-        for
-          source <- aliases.source(input.source)
-          key <- sources
-            .locked(source)
-            .left
-            .map(_.map {
-              case Asset.Problem.MissingSource(_) => Asset.Problem.MissingFigure(input.source, input.name)
-              case other                          => other
-            })
-          exists <- repository.figure(key, input.name)
-          _ <- exists.toRight(missing(input))
-          target <- aliases.target(input.target)
-          current = input.modify(_.source).setTo(key).modify(_.target).setTo(target)
-          previous <- repository.list(AssetLink.Query(Some(key), Some(input.name), None, None))
-          saved <- previous.find(_.prepared.input == current) match
-            case Some(existing) => Right(existing)
-            case None           => repository.insert(incoming.modify(_.input).setTo(current))
-        yield saved
+      transactor.atomically {
+        transactor.write { (transaction: WriteTx) ?=>
+          for
+            source <- aliases.source(input.source)
+            key <- sources
+              .locked(source)
+              .left
+              .map(_.map {
+                case Asset.Problem.MissingSource(_) => Asset.Problem.MissingFigure(input.source, input.name)
+                case other                          => other
+              })
+            exists <- repository.figure(key, input.name)
+            _ <- exists.toRight(missing(input))
+            target <- aliases.target(input.target)
+            current = input.modify(_.source).setTo(key).modify(_.target).setTo(target)
+            previous <- repository.list(AssetLink.Query(Some(key), Some(input.name), None, None))
+            saved <- previous.find(_.prepared.input == current) match
+              case Some(existing) => Right(existing)
+              case None           => repository.insert(incoming.modify(_.input).setTo(current))
+          yield saved
+        }
       }
 
     def delete(number: AssetLink.Number, creator: Creator)(using
@@ -90,7 +92,7 @@ object AssetLinkService:
       transactor.write(repository.delete(number))
 
   final class InMemory[S](
-      state: AtomicReference[S],
+      state: SharedState[S],
       memory: AssetService.Memory[S],
       aliases: LinkAliases.Memory[S],
       site: AssetService.Site
@@ -100,11 +102,11 @@ object AssetLinkService:
       change(before) match
         case Left(problems)         => Left(problems)
         case Right((after, result)) =>
-          if state.compareAndSet(before, after) then Right(result) else changed(change)
+          if state.compareAndSet(before = before, after = after) then Right(result) else changed(change)
 
-    def list(query: AssetLink.Query): Either[Problems, Vector[AssetLink]] =
-      val before = state.get()
-      val asked = AssetLink.Query.normalized(query)
+    def list(query: AssetLink.Query): Either[Problems, Vector[AssetLink]] = state.readOnly {
+      val before = state.get();
+      val asked = AssetLink.Query.normalized(query);
       for
         source <- asked.source.fold[Either[Problems, Option[Asset.Source]]](Right(None))(source =>
           aliases.source(before, source).map(Some(_))
@@ -115,39 +117,48 @@ object AssetLinkService:
           case _ => Right(asked.target)
         canonical = asked.modify(_.source).setTo(source).modify(_.target).setTo(target)
       yield memory.media(before).links.filter(link => canonical.matches(link.prepared.input)).sortBy(_.number)
+    }
 
     def create(input: AssetLink.Input, creator: Creator)(using Granted.MediaWrite): Either[Problems, AssetLink] =
-      val incoming = prepared(input, creator, site)
-      changed { before =>
-        for
-          source <- aliases.source(before, input.source)
-          media = memory.media(before)
-          _ <- Either.cond(
-            media.assets.values.exists(asset => asset.origin.belongsTo(source) && asset.figure.name == input.name),
-            (),
-            missing(input)
-          )
-          target <- aliases.target(before, input.target)
-          current = input.modify(_.source).setTo(source).modify(_.target).setTo(target)
-        yield media.links.find(_.prepared.input == current) match
-          case Some(existing) => before -> existing
-          case None           =>
-            val number = AssetLink.Number.next(media.lastLink)
-            val link = AssetLink(number, incoming.modify(_.input).setTo(current))
-            memory.updated(before, media.modify(_.links).using(_ :+ link).modify(_.lastLink).setTo(number)) -> link
+      state.atomically {
+        val incoming = prepared(input, creator, site);
+        changed { before =>
+          for
+            source <- aliases.source(before, input.source)
+            media = memory.media(before)
+            _ <- Either.cond(
+              media.assets.values.exists(asset => asset.origin.belongsTo(source) && asset.figure.name == input.name),
+              (),
+              missing(input)
+            )
+            target <- aliases.target(before, input.target)
+            current = input.modify(_.source).setTo(source).modify(_.target).setTo(target)
+          yield media.links.find(_.prepared.input == current) match
+            case Some(existing) => before -> existing
+            case None           =>
+              val number = AssetLink.Number.next(media.lastLink)
+              val link = AssetLink(number, incoming.modify(_.input).setTo(current))
+              memory.updated(before, media.modify(_.links).using(_ :+ link).modify(_.lastLink).setTo(number)) -> link
+        }
       }
 
     def delete(number: AssetLink.Number, creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, AssetLink.Deleted] =
-      val at = Referable.Removed.of(site.clock)
-      changed { before =>
-        val media = memory.media(before)
-        val remaining = media.links.filterNot(_.number == number)
-        val result = if remaining.size != media.links.size then AssetLink.Deleted.Removed else AssetLink.Deleted.Absent
-        val removed =
-          media.links.filter(_.number == number).map(link => Id.lift[Record].carried(link.prepared.uid) -> at)
-        Right(
-          memory.updated(before, media.modify(_.links).setTo(remaining).modify(_.removed).using(_ ++ removed)) -> result
-        )
+      state.joined {
+        val at = Referable.Removed.of(site.clock)
+        changed { before =>
+          val media = memory.media(before)
+          val remaining = media.links.filterNot(_.number == number)
+          val result =
+            if remaining.size != media.links.size then AssetLink.Deleted.Removed else AssetLink.Deleted.Absent
+          val removed =
+            media.links.filter(_.number == number).map(link => Id.lift[Record].carried(link.prepared.uid) -> at)
+          Right(
+            memory.updated(
+              before,
+              media.modify(_.links).setTo(remaining).modify(_.removed).using(_ ++ removed)
+            ) -> result
+          )
+        }
       }

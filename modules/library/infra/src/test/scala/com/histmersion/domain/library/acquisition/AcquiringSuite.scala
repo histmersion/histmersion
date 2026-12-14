@@ -12,6 +12,7 @@ import domain.library.citations.Edge
 import domain.library.ingest.{Ingest, StoredOriginals, Upload}
 import domain.library.sources.{Body, Samples, Source, SourceService}
 import domain.library.stored.StoredIngest
+import util.database.SharedState
 import util.identity.Ids
 import util.jobs.{Job, JobService}
 import util.nonempty.NonEmptyVector
@@ -272,11 +273,11 @@ object AcquiringSuite:
     private val site = Samples.site
     private val seeded = Samples.bare.modify(_.doi).setTo(Some(Source.Doi("10.5555/zq.ref1")))
     val sources: SourceService = SourceService.InMemory(
-      AtomicReference(LibraryState.empty.modify(_.sources).setTo(Map(seeded.citekey -> seeded))),
+      SharedState(LibraryState.empty.modify(_.sources).setTo(Map(seeded.citekey -> seeded))),
       site
     )
     val jobs: JobService =
-      JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(3)))
+      JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(3)))
     val shelf: Shelf = Shelf()
     private val items = new Ingest.Queue.Items:
       def check(item: Ingest.Item): Either[Problems, Unit] = Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
@@ -291,7 +292,7 @@ object AcquiringSuite:
     private val discovery = Discovery(
       sources,
       Fixed(),
-      AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, site.clock),
+      AssessmentService.InMemory(SharedState(AssessmentService.State.empty), sources, site.clock),
       Discovery.Settings(
         since = Year(1900L),
         searchLimit = Scholarly.Limit(25),
@@ -300,8 +301,8 @@ object AcquiringSuite:
         assessment = Assessment.Settings(Work.Count(50), Work.Count(3), Year(2018L))
       )
     )
-    val worklist: WorklistService = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), site.clock)
-    val attempts: AttemptService = AttemptService.InMemory(AtomicReference(Map.empty), worklist)
+    val worklist: WorklistService = WorklistService.InMemory(SharedState(WorklistService.State.empty), site.clock)
+    val attempts: AttemptService = AttemptService.InMemory(SharedState(Map.empty), worklist)
     private val acquiring = Acquiring(
       sources,
       discovery,

@@ -1,11 +1,13 @@
-package com.histmersion.domain.library.citations
+package com.histmersion
+package domain.library.citations
 
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.sources.{Source, SourceService}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.database.{ReadTx, Transactor}
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.{Citekey, LibraryState}
+import domain.library.sources.{Source, SourceService}
+import util.database.SharedState
+
 import scala.annotation.tailrec
 
 trait CitationService:
@@ -106,7 +108,7 @@ object CitationService:
                   val next = touching.flatMap(link => Vector(link.from, link.to)).filterNot(seen.contains).toSet
                   walk(step = Cited.Graph.Depth.of(step.steps + 1), reach = reach, next, grown, links ++ touching)
 
-  final class InMemory(state: AtomicReference[LibraryState], site: Site) extends CitationService:
+  final class InMemory(state: SharedState[LibraryState], site: Site) extends CitationService:
     def articles(names: Set[Edge.Name]): Either[Problems, Map[Edge.Name, Articles.Title]] =
       site.articles.titles(names)
 
@@ -148,10 +150,13 @@ object CitationService:
               .flatMap(_ => library.sources.get(edge.from))
               .map(source => Neighbor(Neighbor.Direction.In, edge.kind, listed(source), edge.creator, edge.created))
           )
-        named(site, (out ++ parked ++ in).sortBy(neighbor => (neighbor.direction, neighbor.kind, neighbor.other.name)))
+        named(
+          site,
+          (out ++ parked ++ in).sortBy(neighbor => (neighbor.direction, neighbor.kind, neighbor.other.name))
+        )
       }
 
-    def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph] =
+    def graph(citekey: Citekey, depth: Option[Cited.Graph.Depth]): Either[Problems, Cited.Graph] = {
       val reach = depth.getOrElse(site.depth).within(site.deepest)
       current(site, citekey).map { root =>
         val library = state.get()
@@ -179,8 +184,9 @@ object CitationService:
         val (nodes, links) = walk(0, Set(root), Vector.empty, Set.empty)
         drawn(root, reach, nodes, links)
       }
+    }
 
-    def contradictions(asked: Contradiction.Asked): Either[Problems, Vector[Contradiction]] =
+    def contradictions(asked: Contradiction.Asked): Either[Problems, Vector[Contradiction]] = {
       val library = state.get()
       val disagreeing = library.edges.filter(_.kind.stance == Edge.Stance.Disagrees)
       def side(
@@ -217,6 +223,7 @@ object CitationService:
             .flatMap(source => disputed(source.status).map(_ => Contradiction(Cited.of(source), None)))
             .sortBy(_.cited.citekey)
           Right(edged.sortBy(order) ++ alone)
+    }
 
     private def listed(source: Source): Neighbor.Other =
       Neighbor.Other.Listed(citekey = source.citekey, title = source.title, status = source.status)

@@ -3,6 +3,7 @@ package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
 import server.{ServerPagesSuite, TestComposition, WebPage}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -11,14 +12,12 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticlePagesSuite extends FunSuite:
   private def served[A](
       role: Roles.Name,
-      state: AtomicReference[ResearchState] = AtomicReference(ResearchState.empty)
+      state: SharedState[ResearchState] = SharedState(ResearchState.empty)
   )(
-      work: (AtomicReference[ResearchState], (Method, String, String) => ServerPagesSuite.Answered) -> A
+      work: (SharedState[ResearchState], (Method, String, String) => ServerPagesSuite.Answered) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition = TestComposition(
@@ -88,7 +87,7 @@ final class ArticlePagesSuite extends FunSuite:
     }
 
   test("the anonymous role reads article and index pages and fragments without credentials, but cannot write"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     val article = """{"title":"Open article","kind":"concept","body":"## Open reading\n\nAvailable to readers."}"""
     served(TestComposition.owner, state) { (_, send) =>
       Vector("index", "zr_open").foreach { slug =>

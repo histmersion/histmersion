@@ -3,6 +3,7 @@ package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -11,10 +12,8 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticleVersionsSuite extends FunSuite:
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -47,7 +46,7 @@ final class ArticleVersionsSuite extends FunSuite:
   private def tidy: String =
     """{"title":"Tidy","kind":"concept","body":"## Overview\n\nTidy words here.\n","summary":"Tidy."}"""
 
-  private def written(state: AtomicReference[ResearchState]): Unit =
+  private def written(state: SharedState[ResearchState]): Unit =
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       assert(send(Method.PATCH, "/api/articles/zr_tidy", """{"body":"Rewritten."}""").startsWith("200 "))
@@ -55,7 +54,7 @@ final class ArticleVersionsSuite extends FunSuite:
     }
 
   test("an article creation saves no version; each later write saves the text it replaced, newest first"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       assertNoDiff(send(Method.GET, "/api/articles/zr_tidy/versions", ""), "200 [\n]")
@@ -72,7 +71,7 @@ final class ArticleVersionsSuite extends FunSuite:
     }
 
   test("an unknown version and an unknown article are both not found, each with its own problem"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.researcher, state) { send =>
       val version = send(Method.GET, "/api/articles/zr_tidy/versions/999999", "")
@@ -84,7 +83,7 @@ final class ArticleVersionsSuite extends FunSuite:
     }
 
   test("article_versions and article_version over MCP answer master's Markdown"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.researcher, state) { send =>
       val listed = send(
@@ -104,7 +103,7 @@ final class ArticleVersionsSuite extends FunSuite:
     }
 
   test("history reads need research.read: a reader is refused"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.reader, state) { send =>
       assert(send(Method.GET, "/api/articles/zr_tidy/versions", "").startsWith("403 "))

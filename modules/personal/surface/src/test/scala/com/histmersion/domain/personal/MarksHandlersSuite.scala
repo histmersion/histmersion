@@ -19,6 +19,7 @@ import domain.kernel.principal.{Principal, User}
 import domain.kernel.problem.{Outcome, Problems}
 import kernel.boundary.json.NewtypeJson.given
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
 import util.runtime.Live
 
@@ -27,7 +28,7 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+import java.util.concurrent.atomic.AtomicLong
 
 final class MarksHandlersSuite extends FunSuite:
   private val person = Principal.Person(Id.v7[User](Instant.EPOCH, Id.Random(high = 1L, low = 2L)))
@@ -54,7 +55,7 @@ final class MarksHandlersSuite extends FunSuite:
   private def referring(policy: Authorizer.Policy, limit: Paging.Size, referables: Referables): MarksHandlers =
     val sources = Readable.InMemory(
       Reference.Kind.Source,
-      AtomicReference(
+      SharedState(
         Vector(
           unread(Target.Key("beckman2003"), Target.Label("Hittite Diplomatic Texts")),
           unread(Target.Key("bryce2005"), Target.Label("The Kingdom of the Hittites"))
@@ -76,10 +77,10 @@ final class MarksHandlersSuite extends FunSuite:
     )
     MarksHandlers(
       MarksControllers(
-        bookmarks = BookmarkService.InMemory(AtomicReference(Map.empty[Id[Bookmark], Bookmark]), site),
-        notes = NoteService.InMemory(AtomicReference(Map.empty[Id[Note], Note]), noteSite),
+        bookmarks = BookmarkService.InMemory(SharedState(Map.empty[Id[Bookmark], Bookmark]), site),
+        notes = NoteService.InMemory(SharedState(Map.empty[Id[Note], Note]), noteSite),
         reading = ReadingService.InMemory(
-          AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+          SharedState(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
           ReadingService.Site(
             clock = noteSite.clock,
             ids = Ids(clock, Random(29)),
@@ -88,7 +89,7 @@ final class MarksHandlersSuite extends FunSuite:
             readables = Readables.of(Vector(sources)).getOrElse(fail("one owner per kind"))
           )
         ),
-        seen = SeenService.InMemory(state = AtomicReference(Map.empty[Seen.Board, Personal.Time]), clock = clock),
+        seen = SeenService.InMemory(state = SharedState(Map.empty[Seen.Board, Personal.Time]), clock = clock),
         listLimit = Live.fixed(limit),
         noteLength = Live.fixed(Note.Length(40))
       ),
@@ -304,7 +305,7 @@ final class MarksHandlersSuite extends FunSuite:
     )
 
   test("a source marked read under a former citekey is listed under its current one, with its title"):
-    val sources = Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    val sources = Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
     val uid = Id.v7[Record](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 5L, low = 6L))
     sources.put(Target.Key("bryce2005"), Target.Label("The Kingdom of the Hittites"), Some(uid))
     sources.rename(from = Target.Key("bryce2005"), to = Target.Key("bryce2005_kingdom"))

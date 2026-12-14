@@ -1,8 +1,9 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.entity.Id
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import util.database.SharedState
 
 final class InMemoryNoteServiceSuite extends NoteServiceContract:
   protected def withService[A](site: NoteService.Site)(use: NoteService => A): A =
-    use(NoteService.InMemory(state = AtomicReference(Map.empty[Id[Note], Note]), site = site))
+    use(NoteService.InMemory(state = SharedState(Map.empty[Id[Note], Note]), site = site))

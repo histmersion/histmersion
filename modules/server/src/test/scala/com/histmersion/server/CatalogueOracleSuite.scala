@@ -4,6 +4,8 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import config.plugins.PluginHostConfig
 import config.settings.Layers
+import domain.catalogue.events.EventReadService
+import domain.catalogue.events.TileRead
 import domain.catalogue.events.{
   EventImportService,
   EventService,
@@ -374,7 +376,7 @@ final class CatalogueOracleSuite extends FunSuite:
       val passageSource = PostgresPassageSource(PostgresSourceRepository(), TestComposition.clock)
       val eventLinks = EventLinkService(
         transactor = database.transactor,
-        repository = PostgresEventLinkRepository(eventRepository),
+        repository = PostgresEventLinkRepository(EventReadService(database.transactor, eventRepository)),
         sources = passageSource,
         settings = Live.fixed(TestComposition.linkSettings),
         attestations = PostgresAttestationRepository(),
@@ -418,7 +420,7 @@ final class CatalogueOracleSuite extends FunSuite:
           tileService = Some(
             MapTileService(
               database.transactor,
-              TileRepo(eventRepository, PostgresEventSourceFilter(), None),
+              TileRepo(TileRead(eventRepository), PostgresEventSourceFilter(), None),
               MvtWriter(),
               Live.fixed(TestComposition.tileSettings)
             )
@@ -847,7 +849,7 @@ final class CatalogueOracleSuite extends FunSuite:
         val placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
         val eventLinks = EventLinkService(
           transactor = database.transactor,
-          repository = PostgresEventLinkRepository(eventRepository),
+          repository = PostgresEventLinkRepository(EventReadService(database.transactor, eventRepository)),
           sources = passageSource,
           settings = Live.fixed(TestComposition.linkSettings),
           attestations = PostgresAttestationRepository(),

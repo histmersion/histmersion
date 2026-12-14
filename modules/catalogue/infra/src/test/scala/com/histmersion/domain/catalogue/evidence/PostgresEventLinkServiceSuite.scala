@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.evidence
 
+import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{Event, EventService, PostgresEventRepository}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
@@ -24,13 +25,16 @@ final class PostgresEventLinkServiceSuite extends EventLinkServiceContract:
     EventLinkService(
       transactor = database.transactor,
       repository = PostgresEventLinkRepository(
-        PostgresEventRepository(
-          catalogues = Vector.empty,
-          linksKm = EventService.Tolerance.Km.lifted(150.0),
-          linksYears = EventService.Tolerance.Years.lifted(100L),
-          nearFindingsLimit = EventService.Limit.lifted(3),
-          leadsKm = EventService.Tolerance.Km.lifted(300.0),
-          leadsYears = EventService.Tolerance.Years.lifted(100L)
+        EventReadService(
+          database.transactor,
+          PostgresEventRepository(
+            catalogues = Vector.empty,
+            linksKm = EventService.Tolerance.Km.lifted(150.0),
+            linksYears = EventService.Tolerance.Years.lifted(100L),
+            nearFindingsLimit = EventService.Limit.lifted(3),
+            leadsKm = EventService.Tolerance.Km.lifted(300.0),
+            leadsYears = EventService.Tolerance.Years.lifted(100L)
+          )
         )
       ),
       sources = TestPassageSource.postgres,

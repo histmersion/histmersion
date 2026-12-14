@@ -16,7 +16,7 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final private[assets] class AssetRepo extends Asset.Repository:
+final private[histmersion] class AssetRepo extends Asset.Repository:
   private def located(geometry: Option[Asset.Geometry]): Frag = geometry.fold(sql"NULL")(
     _.fold(
       point = point => sql"ST_SetSRID(ST_Point(${point.lon}, ${point.lat}), 4326)",

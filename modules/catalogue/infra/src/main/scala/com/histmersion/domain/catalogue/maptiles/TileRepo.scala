@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.maptiles
 
-import domain.catalogue.events.{Event, PostgresEventRepository}
+import domain.catalogue.events.{Event, TileRead}
 import domain.catalogue.maptiles.stored.{GridCellRow, SiteRow, TileCellRow}
 import domain.catalogue.places.{PlaceSql, SiteTypesSql}
 import domain.kernel.database.{ReadTx, WriteTx}
@@ -13,7 +13,7 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class TileRepo(events: PostgresEventRepository, sources: Event.Query.SourceFilter, media: Option[MapLayer])
+final class TileRepo(events: TileRead, sources: Event.Query.SourceFilter, media: Option[MapLayer])
     extends MapTileService.Repository:
   import TileRepo.*
 

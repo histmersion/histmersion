@@ -12,12 +12,11 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.citations.Edge
 import domain.library.collections.Collection
 import domain.library.findings.Finding
+import util.database.SharedState
 import util.identity.{Readable, Record, RecordService, Referable, Reference}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-
-import java.util.concurrent.atomic.AtomicReference
 
 abstract class SourceServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState)(use: SourceService => A): A
@@ -373,7 +372,7 @@ abstract class SourceServiceContract extends FunSuite:
   test("personal's sources resolve and are described by citekey, former citekey or uid"):
     withService(shelved) { sources =>
       val referable =
-        Referable.Recorded(Source.Referable(sources), RecordService.InMemory(AtomicReference(Record.Fates.none)))
+        Referable.Recorded(Source.Referable(sources), RecordService.InMemory(SharedState(Record.Fates.none)))
       val walls = source(Reference.Key("zqalpha1989_walls"), None)
       val tell = source(Reference.Key("zqalpha1990_tell"), Some(Samples.tell.uid))
       val bare = source(Reference.Key("zqnone2000_x"), Some(Samples.bare.uid))

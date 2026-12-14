@@ -7,11 +7,11 @@ import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
 import domain.media.assets.Asset
 import domain.media.links.MediaReferences
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 sealed trait MediaReferrer extends Source.Referrer
 
@@ -62,7 +62,7 @@ object MediaReferrer:
         Asset.Time.of(clock)
       )
 
-  final class InMemory(state: AtomicReference[LibraryState], clock: Clock) extends MediaReferrer, Source.Referrer.Held:
+  final class InMemory(state: SharedState[LibraryState], clock: Clock) extends MediaReferrer, Source.Referrer.Held:
     def saved: Source.Referrer.Saved = Unchanged
     override def updated(update: Source.Referrer.Update): LibraryState = update match
       case Source.Referrer.Update.Rekeyed(current, rename) =>
@@ -100,7 +100,8 @@ object MediaReferrer:
             .report(Asset.Source.lift.carried(source.citekey), keys.map(Asset.Source.lift.carried(_)).toSet)
         )
       )
-    def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] = Right(())
+    def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
+      Right(())
 
   private object Unchanged extends Source.Referrer.Saved:
     def restore(): Unit = ()

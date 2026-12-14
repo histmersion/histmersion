@@ -5,6 +5,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.identity.{Origin, Record}
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -15,7 +16,6 @@ import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.{Clock, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
 
 final class ArticleSourcesSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
@@ -66,7 +66,7 @@ final class ArticleSourcesSuite extends FunSuite:
       "histmersion { server { port = 8000 } }",
       Vector(loopback),
       role,
-      articles = ArticleService.InMemory(AtomicReference(state))
+      articles = ArticleService.InMemory(SharedState(state))
     ).composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")

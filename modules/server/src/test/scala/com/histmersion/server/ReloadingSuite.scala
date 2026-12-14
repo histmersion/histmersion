@@ -1,15 +1,17 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.config.settings.{LayeredSettings, Layers, ReferenceConf}
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.util.http.Http
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.{Graph, Live}
-import com.histmersion.util.settings.{Page, Reload, Restarter, Setting, SettingsFile, SettingsService}
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import java.util.concurrent.atomic.AtomicReference
+import config.settings.{LayeredSettings, Layers, ReferenceConf}
+import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import kernel.boundary.json.NewtypeJson.given
+import util.database.SharedState
+import util.http.Http
+import util.nonempty.NonEmptyVector
+import util.runtime.{Graph, Live}
+import util.settings.{Page, Reload, Restarter, Setting, SettingsFile, SettingsService}
+
 import munit.FunSuite
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
@@ -61,7 +63,7 @@ final class ReloadingSuite extends FunSuite:
   private def listLimit: Setting.Key = Setting.Key("histmersion.personal.list-limit")
 
   test("a reload rebuilds the nodes whose keys the file changed, and the live value and the page follow"):
-    val written = AtomicReference(Option.empty[Page.File.Text])
+    val written = SharedState(Option.empty[Page.File.Text])
     val found = reloading(SettingsFile.InMemory(written))
     assertEquals(found.limit.current, Paging.Size(200))
     written.set(Some(text("histmersion.personal.list-limit = 5")))
@@ -79,7 +81,7 @@ final class ReloadingSuite extends FunSuite:
     assertEquals(found.limit.current, Paging.Size(5))
 
   test("a changed restart-only key is listed, publishes nothing alone and keeps its running value"):
-    val written = AtomicReference(Option.empty[Page.File.Text])
+    val written = SharedState(Option.empty[Page.File.Text])
     val found = reloading(SettingsFile.InMemory(written))
     written.set(Some(text("histmersion.server.port = 8100")))
     val alone = found.reloading.reload()
@@ -101,7 +103,7 @@ final class ReloadingSuite extends FunSuite:
     )
 
   test("a file whose value a node refuses changes nothing running, and says which setting"):
-    val written = AtomicReference(Option.empty[Page.File.Text])
+    val written = SharedState(Option.empty[Page.File.Text])
     val found = reloading(SettingsFile.InMemory(written))
     written.set(Some(text("histmersion.personal.list-limit = 0")))
     assertEquals(
@@ -113,7 +115,7 @@ final class ReloadingSuite extends FunSuite:
     assertEquals(found.reloading.reload().result, Reload.Result.Unchanged)
 
   test("a file that does not parse is refused before anything is compared"):
-    val written = AtomicReference(Option.empty[Page.File.Text])
+    val written = SharedState(Option.empty[Page.File.Text])
     val found = reloading(SettingsFile.InMemory(written))
     written.set(Some(text("histmersion.ui.title = {")))
     val refused = found.reloading.reload()

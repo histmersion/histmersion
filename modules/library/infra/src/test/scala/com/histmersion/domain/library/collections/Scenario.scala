@@ -10,13 +10,13 @@ import domain.library.Citekey
 import domain.library.ingest.{Ingest, Originals, StoredOriginals, Upload}
 import domain.library.sources.{Body, Samples, Source, SourceService}
 import domain.library.stored.StoredIngest
+import util.database.SharedState
 import util.identity.Ids
 import util.jobs.{Job, JobService}
 import util.nonempty.NonEmptyVector
 import util.storage.{Files, Location}
 
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -25,7 +25,7 @@ final class Scenario(val sources: SourceService) extends SharedCapability:
   val originals: Originals =
     StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
   val jobs: JobService = JobService.InMemory(
-    AtomicReference(Map.empty[Id[Job], Job]),
+    SharedState(Map.empty[Id[Job], Job]),
     Samples.site.clock,
     Ids(Samples.site.clock, Random(5))
   )

@@ -5,6 +5,7 @@ import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, Subj
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.research.articles.{Article, ArticleService, CoverageWorld, ResearchState, Slug}
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
@@ -12,7 +13,6 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
 
 abstract class ReviewServiceContract extends FunSuite:
   import ReviewServiceContract.*
@@ -22,7 +22,7 @@ abstract class ReviewServiceContract extends FunSuite:
 
   private def reviews[A](research: ResearchState, subjects: SubjectState)(use: (ReviewService, LedgerService) => A): A =
     withServices(research) { (articles, ledgers) =>
-      val automation = SubjectService.InMemory(AtomicReference(subjects))
+      val automation = SubjectService.InMemory(SharedState(subjects))
       use(ReviewService(ReviewService.Site(articles, ledgers, automation)), ledgers)
     }
 

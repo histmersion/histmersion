@@ -1,9 +1,10 @@
-package com.histmersion.domain.research.articles.review
+package com.histmersion
+package domain.research.articles.review
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.research.articles.{ResearchState, Slug}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+import domain.research.articles.{ResearchState, Slug}
+import util.database.SharedState
 
 trait LedgerService:
   def ledger(slug: Slug): Either[Problems, Option[Ledger]]
@@ -19,8 +20,9 @@ object LedgerService:
     def ledgers(slugs: Set[Slug]): Either[Problems, Map[Slug, Ledger]] =
       if slugs.isEmpty then Right(Map.empty) else transactor.read(repository.ledgers(slugs))
 
-  final class InMemory(state: AtomicReference[ResearchState]) extends LedgerService:
-    def ledger(slug: Slug): Either[Problems, Option[Ledger]] = Right(state.get().ledgers.get(slug))
+  final class InMemory(state: SharedState[ResearchState]) extends LedgerService:
+    def ledger(slug: Slug): Either[Problems, Option[Ledger]] =
+      Right(state.get().ledgers.get(slug))
 
     def ledgers(slugs: Set[Slug]): Either[Problems, Map[Slug, Ledger]] =
       Right(state.get().ledgers.filter((slug, _) => slugs.contains(slug)))

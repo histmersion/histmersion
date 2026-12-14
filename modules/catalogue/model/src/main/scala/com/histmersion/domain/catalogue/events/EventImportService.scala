@@ -8,6 +8,7 @@ import domain.kernel.entity.{Id as EntityId, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
@@ -15,7 +16,6 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -301,13 +301,13 @@ object EventImportService:
       transactor.write(repository.clearParts(provider))
 
   final class InMemory(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       geometry: Event.Geometry.Codec,
       clock: Clock,
       ids: IdSource,
       catalogues: Vector[Event.CatalogueInfo]
   ) extends EventImportService:
-    def stored(using grant: Granted.CatalogueRead): Either[Problems, Vector[EventMerge.Stored]] =
+    def stored(using grant: Granted.CatalogueRead): Either[Problems, Vector[EventMerge.Stored]] = {
       val s = state.get()
       @tailrec
       def loop(rest: List[Event], done: Vector[EventMerge.Stored]): Either[Problems, Vector[EventMerge.Stored]] =
@@ -318,6 +318,7 @@ object EventImportService:
               case Left(problems) => Left(problems)
               case Right(found)   => loop(tail, done :+ found)
       loop(s.events.values.toList.sortBy(event => Event.Id.rawOf(event.id)), Vector.empty)
+    }
 
     private def storedOf(s: CatalogueState, event: Event): Either[Problems, EventMerge.Stored] =
       val document = event.geometry.orElse(
@@ -509,22 +510,24 @@ object EventImportService:
         placed: Vector[(Event.CatalogueRecord, EventMerge.Placement)],
         read: Option[PartRead]
     )(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, Saved] =
-      val uidOf = groups(placed).map(group => (group, ids.next[Record]())).toList
-      CatalogueState.changed(state) { s =>
-        allIn(s, uidOf, Tally.none).map((after, tally) =>
-          (
-            read.fold(after)(marked(after, _)),
-            Saved(
-              created = tally.created,
-              updated = tally.updated,
-              rows = Count.counted(placed.size),
-              corrections = tally.corrections
+      state.joined {
+        val uidOf = groups(placed).map(group => (group, ids.next[Record]())).toList
+        CatalogueState.changed(state) { s =>
+          allIn(s, uidOf, Tally.none).map((after, tally) =>
+            (
+              read.fold(after)(marked(after, _)),
+              Saved(
+                created = tally.created,
+                updated = tally.updated,
+                rows = Count.counted(placed.size),
+                corrections = tally.corrections
+              )
             )
           )
-        )
+        }
       }
 
-    def records(provider: Option[Event.Catalogue])(using grant: Granted.CatalogueRead): Either[Problems, Records] =
+    def records(provider: Option[Event.Catalogue])(using grant: Granted.CatalogueRead): Either[Problems, Records] = {
       val s = state.get()
       val rows = s.catalogueRecords.toVector
         .flatMap((id: Event.Id, records: Vector[Event.CatalogueRecord]) =>
@@ -533,6 +536,7 @@ object EventImportService:
         .filter(row => provider.forall(_ == row.record.provider))
         .sortBy(_.record.key)
       Right(Records(rows, Count.zero))
+    }
 
     def storedKinds(provider: Event.Catalogue)(using
         grant: Granted.CatalogueRead
@@ -554,4 +558,6 @@ object EventImportService:
     def clearParts(provider: Event.Catalogue)(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
-      CatalogueState.changed(state)(s => Right((s.modify(_.importParts).using(_ - provider), ())))
+      state.joined {
+        CatalogueState.changed(state)(s => Right((s.modify(_.importParts).using(_ - provider), ())))
+      }

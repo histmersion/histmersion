@@ -6,10 +6,9 @@ import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.problem.Problems
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
-
-import java.util.concurrent.atomic.AtomicReference
 
 object GazetteerImport:
   private[gazetteer] def placeLang(lang: Gazetteer.GazName.Lang): Option[Place.Name.Lang] =
@@ -193,7 +192,7 @@ object GazetteerImport:
     )
 
   def inMemoryBatch(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       source: SourceKey,
       version: LoadCounts.Version,
       records: Vector[GazRecord],
@@ -409,7 +408,7 @@ object GazetteerImport:
     )
 
   def inMemoryText(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       kind: Option[Place.Kind],
       dataset: GazetteerService.Dataset,
       records: Vector[GazRecord]

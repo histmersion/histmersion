@@ -4,8 +4,7 @@ package domain.catalogue.places
 import domain.catalogue.events.GeometryCodec
 import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.time.Year
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
   private def place(id: Place.Id, label: String, kind: String, geom: String, period: Place.Period): Place =
@@ -42,12 +41,12 @@ final class InMemoryPlaceServiceSuite extends PlaceServiceContract:
       )
     )
 
-  private def seededState(): AtomicReference[CatalogueState] = {
+  private def seededState(): SharedState[CatalogueState] = {
     val landGeom = """{"type":"Polygon","coordinates":[[[30,36],[40,36],[40,42],[30,42],[30,36]]]}"""
     val hillGeom = """{"type":"Point","coordinates":[34.6,40]}"""
     val land = place(id = landId, label = "Zzland", kind = "region", geom = landGeom, period = landPeriod)
     val hill = place(id = hillId, label = "Zzhill", kind = "site", geom = hillGeom, period = hillPeriod)
-    val state = AtomicReference(
+    val state = SharedState(
       CatalogueState(
         places = Map(
           landId -> land,

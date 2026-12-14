@@ -3,13 +3,14 @@ package domain.catalogue.evidence
 
 import domain.catalogue.events.{Event, GeometryCodec}
 import domain.catalogue.places.CatalogueState
+import util.database.SharedState
 import util.runtime.Live
 
 import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
   private def service(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       settings: Live[EventLinkService.Settings] = Live.fixed(EvidenceSamples.linkSettings),
       sources: Event.Query -> Option[Vector[Event.Citekey]] = _ => None
   ): EventLinkService =
@@ -28,15 +29,15 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
     )
 
   protected def withSeeded[A](use: EventLinkService => A): A =
-    use(service(new AtomicReference(EvidenceSamples.state)))
+    use(service(new SharedState(EvidenceSamples.state)))
 
   protected def withAttesting[A](use: EventLinkService => A): A =
-    use(service(new AtomicReference(EvidenceSamples.state)))
+    use(service(new SharedState(EvidenceSamples.state)))
 
   protected def withFiltered[A](use: EventLinkService => A): A =
     use(
       service(
-        new AtomicReference(EvidenceSamples.state),
+        new SharedState(EvidenceSamples.state),
         sources = query => EvidenceSamples.filtered(query.filter)
       )
     )
@@ -44,7 +45,7 @@ final class InMemoryEventLinkServiceSuite extends EventLinkServiceContract:
   protected def withLiveSettings[A](
       use: (EventLinkService, AtomicReference[EventLinkService.Settings]) => A
   ): A =
-    val state = new AtomicReference(EvidenceSamples.state)
+    val state = new SharedState(EvidenceSamples.state)
     val settings = new AtomicReference(EvidenceSamples.linkSettings)
     val live = new Live[EventLinkService.Settings]:
       def current: EventLinkService.Settings = settings.get()

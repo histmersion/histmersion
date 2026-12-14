@@ -6,6 +6,7 @@ import api.research.articles.ArticleOperations
 import domain.research.articles.{ArticleService, ResearchState}
 import kernel.boundary.json.NewtypeJson.given
 import server.TestComposition
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -16,11 +17,9 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticleExportSuite extends FunSuite:
   test("the live command catalogue includes the operations required by the file projections"):
-    served(TestComposition.owner, AtomicReference(ResearchState.empty)) { send =>
+    served(TestComposition.owner, SharedState(ResearchState.empty)) { send =>
       val (status, body) = send(Method.GET, "/api/commands", "")
       assertEquals(status, 200)
       val listing = readFromString[Command.Listing](body)
@@ -38,7 +37,7 @@ final class ArticleExportSuite extends FunSuite:
     }
 
   test("note placement reads the server-parsed slug and kind without writing or changing import answers"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       val note = "---\nslug: >-\n  zr_projection\ntype: 'myth'\n---\n\n## Overview\n\nA note.\n"
       val basic =
@@ -56,7 +55,7 @@ final class ArticleExportSuite extends FunSuite:
       assertEquals(state.get(), before)
     }
 
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
       work: ((Method, String, String) => (Int, String)) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -106,7 +105,7 @@ final class ArticleExportSuite extends FunSuite:
       .getOrElse(fail(s"no MCP text in $body"))
 
   test("REST, MCP and old slugs export the same current note without changing the article or history"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assertEquals(send(Method.PUT, "/api/articles/zr_tidy", tidy)._1, 200)
       assertEquals(send(Method.POST, "/api/articles/zr_tidy/rename", """{"to":"zr_neat"}""")._1, 200)
@@ -135,7 +134,7 @@ final class ArticleExportSuite extends FunSuite:
     assertEquals(state.get(), before)
 
   test("an export includes the extra-query filter and exactly one marked generated block, including an empty corpus"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assertEquals(send(Method.PUT, "/api/articles/zr_tidy", tidy)._1, 200)
       val patched = send(
@@ -159,7 +158,7 @@ final class ArticleExportSuite extends FunSuite:
     }
 
   test("exports require research.read on REST and MCP"):
-    served(TestComposition.reader, AtomicReference(ResearchState.empty)) { send =>
+    served(TestComposition.reader, SharedState(ResearchState.empty)) { send =>
       assertEquals(send(Method.GET, "/api/articles/zr_tidy/export", "")._1, 403)
       val (status, body) = send(Method.POST, "/mcp", tool("zr_tidy"))
       assertEquals(status, 200)
@@ -167,7 +166,7 @@ final class ArticleExportSuite extends FunSuite:
     }
 
   test("note imports respect stale, force, strict and old-slug rules and preserve state on refusal"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     served(TestComposition.owner, state) { send =>
       assertEquals(send(Method.PUT, "/api/articles/zr_tidy", tidy)._1, 200)
       val note = send(Method.GET, "/api/articles/zr_tidy/export", "")._2

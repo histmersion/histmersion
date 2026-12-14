@@ -6,12 +6,12 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.{Period as KernelPeriod, Year}
 import kernel.Newtype
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 final case class Place(
     id: Place.Id,
@@ -800,25 +800,29 @@ object Place:
     def label: Referrer.Label = Referrer.Label.lifted("sources")
 
   object SourceReferrer:
-    def inMemory(state: AtomicReference[CatalogueState]): SourceReferrer = InMemory(state)
+    def inMemory(state: SharedState[CatalogueState]): SourceReferrer = InMemory(state)
 
-    final class InMemory(state: AtomicReference[CatalogueState]) extends SourceReferrer:
+    final class InMemory(state: SharedState[CatalogueState]) extends SourceReferrer:
       def references(id: Place.Id)(using ReadTx): Either[Problems, Int] =
         Right(state.get().placements.count((_, place) => place == id))
 
       def renamed(from: Place.Id, to: Place.Id)(using WriteTx): Either[Problems, Int] =
-        val moved = state.get().placements.count((_, place) => place == from)
-        val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
-          st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then to else place)))
+        state.joined {
+          val moved = state.get().placements.count((_, place) => place == from)
+          val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
+            st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then to else place)))
+          }
+          Right(moved)
         }
-        Right(moved)
 
       def merged(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Int] =
-        val moved = state.get().placements.count((_, place) => place == from)
-        val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
-          st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then into else place)))
+        state.joined {
+          val moved = state.get().placements.count((_, place) => place == from)
+          val _ = CatalogueState.updated(state) { (st: CatalogueState) =>
+            st.modify(_.placements).using(_.map((finding, place) => finding -> (if place == from then into else place)))
+          }
+          Right(moved)
         }
-        Right(moved)
 
   enum Provenance derives CanEqual:
     case Curated, Imported

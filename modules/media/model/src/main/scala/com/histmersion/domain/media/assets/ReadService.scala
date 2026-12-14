@@ -6,9 +6,8 @@ import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import kernel.Like
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait ReadService:
   def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]]
@@ -75,22 +74,23 @@ object ReadService:
     def geo(query: MediaItem.GeoQuery, limit: Paging.Size): Either[Problems, Vector[MediaItem.Geo]] =
       bounds(query).flatMap(_ => transactor.read(repository.geo(query, limit)))
 
-  final class InMemory[S](state: AtomicReference[S], memory: AssetService.Memory[S], folding: Like.Folding)
+  final class InMemory[S](state: SharedState[S], memory: AssetService.Memory[S], folding: Like.Folding)
       extends ReadService:
-    def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]] =
+    def figures(source: Asset.Source): Either[Problems, Vector[Asset.Description]] = {
       val current = state.get()
       absent(source)(memory.current(current, source)).map { key =>
         val assets = memory.media(current).assets.values.toVector.filter(asset => key.exists(asset.origin.belongsTo))
         val byName = assets.map(asset => asset.figure.name -> Asset.Description.of(asset)).toMap
         Name.ordered(assets.map(_.figure.name)).flatMap(byName.get)
       }
+    }
 
     def detail(source: Asset.Source, name: Name): Either[Problems, Asset.Description] =
       figures(source).flatMap(
         _.find(_.name == name).toRight(NonEmptyVector.one(Asset.Problem.MissingFigure(source, name)))
       )
 
-    def list(query: MediaItem.Query, paging: Paging): Either[Problems, Paging.Paged[MediaItem]] =
+    def list(query: MediaItem.Query, paging: Paging): Either[Problems, Paging.Paged[MediaItem]] = {
       val current = memory.media(state.get())
       Right(
         paging.of(
@@ -100,12 +100,14 @@ object ReadService:
             .sortWith((left, right) => MediaItem.precedes(left = left, right = right))
         )
       )
+    }
 
-    def show(uid: Id[Asset]): Either[Problems, MediaItem] =
+    def show(uid: Id[Asset]): Either[Problems, MediaItem] = {
       val current = memory.media(state.get())
       current.assets.get(uid).map(MediaItem.of(_, current.pictures)).toRight(missing(uid))
+    }
 
-    def facets: Either[Problems, MediaItem.Facets] =
+    def facets: Either[Problems, MediaItem.Facets] = {
       val assets = memory.media(state.get()).assets.values.toVector
       Right(
         MediaItem.Facets(
@@ -113,6 +115,7 @@ object ReadService:
           licences = MediaItem.Facet.counted(assets.map(asset => MediaItem.Facet.Key.licence(asset.rights.statement)))
         )
       )
+    }
 
     def geo(query: MediaItem.GeoQuery, limit: Paging.Size): Either[Problems, Vector[MediaItem.Geo]] =
       bounds(query).flatMap { _ =>

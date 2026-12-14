@@ -1,11 +1,14 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.runtime.Serial
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.runtime.Serial
+
 import hearth.kindlings.optics.syntax.*
+
 import java.time.{Clock, Duration}
-import java.util.concurrent.atomic.AtomicReference
 
 trait UpstreamQuotaService:
   def state(): Either[Problems, CoreQuota.State]
@@ -27,7 +30,7 @@ object UpstreamQuotaService:
   final private class Implementation(transactor: Transactor, repository: Repository, clock: Clock)
       extends UpstreamQuotaService:
     private val serial: Serial = Serial()
-    private val recent = AtomicReference(Option.empty[CoreQuota.State])
+    private val recent = SharedState(Option.empty[CoreQuota.State])
 
     def state(): Either[Problems, CoreQuota.State] = serial {
       transactor.read(repository.load()).map(_.getOrElse(CoreQuota.State.fresh(CoreQuota.Time.of(clock))))
@@ -77,9 +80,9 @@ object UpstreamQuotaService:
       result
     }
 
-  final class InMemory(persisted: AtomicReference[Option[CoreQuota.State]], clock: Clock) extends UpstreamQuotaService:
+  final class InMemory(persisted: SharedState[Option[CoreQuota.State]], clock: Clock) extends UpstreamQuotaService:
     private val serial: Serial = Serial()
-    private val recent = AtomicReference(Option.empty[CoreQuota.State])
+    private val recent = SharedState(Option.empty[CoreQuota.State])
 
     private def current: CoreQuota.State =
       val stored = persisted.get().getOrElse(CoreQuota.State.fresh(CoreQuota.Time.of(clock)))
@@ -95,26 +98,31 @@ object UpstreamQuotaService:
             .setTo(local.download)
         )
 
-    def state(): Either[Problems, CoreQuota.State] = serial(Right(current.stored))
+    def state(): Either[Problems, CoreQuota.State] =
+      serial(Right(current.stored))
 
     def reserve(
         limits: CoreQuota.Limits,
         purpose: CoreQuota.Purpose
-    ): Either[Problems, Either[CoreQuota.Refusal, Duration]] = serial {
-      Right(
-        CoreQuota
-          .reserve(current, limits, purpose, CoreQuota.Time.of(clock))
-          .map(grant =>
-            recent.set(Some(grant.state))
-            persisted.set(Some(grant.state.stored))
-            grant.delay
-          )
-      )
+    ): Either[Problems, Either[CoreQuota.Refusal, Duration]] = persisted.joined {
+      serial {
+        Right(
+          CoreQuota
+            .reserve(current, limits, purpose, CoreQuota.Time.of(clock))
+            .map(grant =>
+              recent.set(Some(grant.state))
+              persisted.set(Some(grant.state.stored))
+              grant.delay
+            )
+        )
+      }
     }
 
-    def observe(limits: CoreQuota.Limits, reply: CoreQuota.Reply): Either[Problems, CoreQuota.State] = serial {
-      val next = CoreQuota.observed(current, limits, reply, CoreQuota.Time.of(clock))
-      recent.set(Some(next))
-      persisted.set(Some(next.stored))
-      Right(next)
+    def observe(limits: CoreQuota.Limits, reply: CoreQuota.Reply): Either[Problems, CoreQuota.State] = persisted.joined {
+      serial {
+        val next = CoreQuota.observed(current, limits, reply, CoreQuota.Time.of(clock))
+        recent.set(Some(next))
+        persisted.set(Some(next.stored))
+        Right(next)
+      }
     }

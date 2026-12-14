@@ -1,12 +1,14 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import util.database.SharedState
+
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryCandidateServiceSuite extends CandidateServiceContract:
   protected def withService[A](clock: Clock)(use: CandidateService => Granted.LibraryWrite ?=> A): A =
-    use(CandidateService.InMemory(AtomicReference(CandidateService.State.empty), clock))(using
+    use(CandidateService.InMemory(SharedState(CandidateService.State.empty), clock))(using
       Granted.LibraryWrite(Principal.Local)
     )

@@ -3,6 +3,7 @@ package util.log
 
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
+import util.database.SharedState
 import util.log.LogService.Event
 import util.log.LogService.Event.Page
 import util.storage.{Files, Location, Root}
@@ -48,7 +49,7 @@ final class LogWriterSuite extends FunSuite:
   test("one round writes every recorded event to the journal and the table under the same id"):
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 1L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, moments, moments.ids)
     val writer = LogWriterSuite.Writer(
       service,
       journal,
@@ -78,7 +79,7 @@ final class LogWriterSuite extends FunSuite:
   test("the writes the triggers staged and the finished minutes' tallies are drained into both stores"):
     val moments = Moments(Instant.parse("2026-11-20T12:00:30Z"), seed = 2L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, moments, moments.ids)
     val writer = LogWriterSuite.Writer(
       service,
       journal,
@@ -121,7 +122,7 @@ final class LogWriterSuite extends FunSuite:
   test("a full queue loses the event and says how many were lost"):
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 3L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, moments, moments.ids)
     val writer = LogWriterSuite.Writer(
       service,
       journal,
@@ -141,7 +142,7 @@ final class LogWriterSuite extends FunSuite:
   test("while the table cannot be written the journal gets everything and a bounded backlog waits for the table"):
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 4L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val working = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
+    val working = LogService.InMemory(SharedState(LogService.State.empty), journal, moments, moments.ids)
     val down = AtomicReference(true)
     val service = LogWriterSuite.Flaky(working, down)
     val writer = LogWriterSuite.Writer(
@@ -168,7 +169,7 @@ final class LogWriterSuite extends FunSuite:
   test("reads of counted paths are tallied per operation and reported once a minute"):
     val moments = Moments(Instant.parse("2026-11-20T12:00:00Z"), seed = 5L)
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, moments, moments.ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, moments, moments.ids)
     val writer = LogWriterSuite.Writer(
       service,
       journal,

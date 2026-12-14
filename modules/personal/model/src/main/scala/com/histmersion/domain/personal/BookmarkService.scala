@@ -7,11 +7,11 @@ import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import kernel.Words
+import util.database.SharedState
 import util.identity.{Origin, Referables}
 import util.nonempty.NonEmptyVector
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -132,12 +132,16 @@ object BookmarkService:
           .flatMap(current => repository.remove(current, at).map(_ => current))
       )
 
-  final class InMemory(state: AtomicReference[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
+  final class InMemory(state: SharedState[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
       listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), asked, site)
 
     def addListed(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Listed[Bookmark]] =
-      made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark => inserting(bookmark, added))
+      state.joined {
+        made(owner = owner, added = added, creator = creator, site = site).flatMap(bookmark =>
+          inserting(bookmark, added)
+        )
+      }
 
     @tailrec private def inserting(bookmark: Bookmark, added: Added): Either[Problems, Listed[Bookmark]] =
       val before = state.get()
@@ -149,26 +153,30 @@ object BookmarkService:
       Listed.one(site.referables, saved)(target = _.target, stored = _.shown) match
         case Left(problems) => Left(problems)
         case Right(listed)  =>
-          if state.compareAndSet(before, after) then Right(listed) else inserting(bookmark, added)
+          if state.compareAndSet(before = before, after = after) then Right(listed) else inserting(bookmark, added)
 
     def relabel(
         owner: Personal.Owner,
         bookmark: Id[Bookmark],
         label: Option[Bookmark.Label]
     ): Either[Problems, Bookmark] =
-      val at = Personal.Time.of(site.clock)
-      val before = state.getAndUpdate(bookmarks =>
-        owned(bookmarks, owner, bookmark).fold(bookmarks)(current =>
-          bookmarks.updated(bookmark, current.relabelled(label, at))
+      state.joined {
+        val at = Personal.Time.of(site.clock)
+        val before = state.getAndUpdate(bookmarks =>
+          owned(bookmarks, owner, bookmark).fold(bookmarks)(current =>
+            bookmarks.updated(bookmark, current.relabelled(label, at))
+          )
         )
-      )
-      present(bookmark, owned(before, owner, bookmark)).map(_.relabelled(label, at))
+        present(bookmark, owned(before, owner, bookmark)).map(_.relabelled(label, at))
+      }
 
     def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark] =
-      val before = state.getAndUpdate(bookmarks =>
-        owned(bookmarks, owner, bookmark).fold(bookmarks)(_ => bookmarks.removed(bookmark))
-      )
-      present(bookmark, owned(before, owner, bookmark))
+      state.joined {
+        val before = state.getAndUpdate(bookmarks =>
+          owned(bookmarks, owner, bookmark).fold(bookmarks)(_ => bookmarks.removed(bookmark))
+        )
+        present(bookmark, owned(before, owner, bookmark))
+      }
 
     private def owned(
         bookmarks: Map[Id[Bookmark], Bookmark],

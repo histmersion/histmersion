@@ -1,7 +1,8 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
 
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryPlaceScopeServiceSuite extends PlaceScopeServiceContract:
   protected def withService[A](seeded: CatalogueState)(use: PlaceScopeService => A): A =
-    use(PlaceScopeService.InMemory(AtomicReference(seeded)))
+    use(PlaceScopeService.InMemory(SharedState(seeded)))

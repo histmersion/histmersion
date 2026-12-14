@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
@@ -19,7 +20,6 @@ import io.github.iltotore.iron.constraint.any.Pure
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -541,7 +541,7 @@ object EventService:
       transactor.read(repository.conflicts)
 
   final class InMemory(
-      state: AtomicReference[CatalogueState],
+      state: SharedState[CatalogueState],
       geometry: Event.Geometry.Codec,
       proximity: Proximity,
       clock: Clock,
@@ -693,51 +693,52 @@ object EventService:
 
     def geo(query: Event.Query, limit: Event.Geo.Limit, tolerance: GeoTolerance)(using
         grant: Granted.CatalogueRead
-    ): Either[Problems, Event.Geo.List] = prepared(query).flatMap { rows =>
-      def preciseEnough(event: Event): Boolean =
-        event.precision == Event.Precision.Precise || event.precision == Event.Precision.Approximate
-      val shapes = rows.map((event, shape) => event.id -> shape).toMap
-      def anchorOf(event: Event): Option[Place.Point] = shapes.get(event.id).flatten.flatMap(_.anchor)
-      val listed = ordered(rows.map(_._1))
-      val size = Event.Geo.Limit.rawOf(limit).max(1)
-      val placed =
-        listed.filter(preciseEnough).flatMap(event => anchorOf(event).map(point => (event, point))).take(size)
-      val unplaced = listed.count(e => anchorOf(e).isEmpty && preciseEnough(e))
-      val imprecise = listed.count(e => geometryOf(e).isDefined && !preciseEnough(e))
-      val regional = placed
-        .map(_._1)
-        .filter(event => event.scale == Event.Scale.Regional && shapes.get(event.id).flatten.exists(_.hasOutline))
-      outlines(regional, tolerance).map { projected =>
-        Event.Geo.List(
-          events = placed.map((event, point) =>
-            Event.Geo(
-              event = event,
-              lat = point.lat,
-              lon = point.lon,
-              anchor =
-                if event.geometry.isDefined then Event.Geo.Anchor.OwnGeometry else Event.Geo.Anchor.PlaceGeometry,
-              placeLabel = event.placeId.flatMap(p => catalogue.places.get(p).map(_.label)),
-              outline = projected.get(event.id),
-              size = EventLeads.size(
-                catalogue.catalogueRefs
-                  .getOrElse(event.id, Vector.empty)
-                  .flatMap(_.vei)
-                  .maxOption
-                  .map(Event.CatalogueRef.Vei.rawOf),
-                catalogue.catalogueRefs
-                  .getOrElse(event.id, Vector.empty)
-                  .flatMap(_.magnitude)
-                  .maxOption
-                  .map(Event.CatalogueRef.Magnitude.rawOf)
-              ),
-              dating = EventPrecision.note(event.central, event.plusMinus, event.datingMethod)
-            )
-          ),
-          unplaced = Event.Geo.List.Unplaced.counted(unplaced),
-          imprecise = Event.Geo.List.Imprecise.counted(imprecise)
-        )
+    ): Either[Problems, Event.Geo.List] =
+      prepared(query).flatMap { rows =>
+        def preciseEnough(event: Event): Boolean =
+          event.precision == Event.Precision.Precise || event.precision == Event.Precision.Approximate
+        val shapes = rows.map((event, shape) => event.id -> shape).toMap
+        def anchorOf(event: Event): Option[Place.Point] = shapes.get(event.id).flatten.flatMap(_.anchor)
+        val listed = ordered(rows.map(_._1))
+        val size = Event.Geo.Limit.rawOf(limit).max(1)
+        val placed =
+          listed.filter(preciseEnough).flatMap(event => anchorOf(event).map(point => (event, point))).take(size)
+        val unplaced = listed.count(e => anchorOf(e).isEmpty && preciseEnough(e))
+        val imprecise = listed.count(e => geometryOf(e).isDefined && !preciseEnough(e))
+        val regional = placed
+          .map(_._1)
+          .filter(event => event.scale == Event.Scale.Regional && shapes.get(event.id).flatten.exists(_.hasOutline))
+        outlines(regional, tolerance).map { projected =>
+          Event.Geo.List(
+            events = placed.map((event, point) =>
+              Event.Geo(
+                event = event,
+                lat = point.lat,
+                lon = point.lon,
+                anchor =
+                  if event.geometry.isDefined then Event.Geo.Anchor.OwnGeometry else Event.Geo.Anchor.PlaceGeometry,
+                placeLabel = event.placeId.flatMap(p => catalogue.places.get(p).map(_.label)),
+                outline = projected.get(event.id),
+                size = EventLeads.size(
+                  catalogue.catalogueRefs
+                    .getOrElse(event.id, Vector.empty)
+                    .flatMap(_.vei)
+                    .maxOption
+                    .map(Event.CatalogueRef.Vei.rawOf),
+                  catalogue.catalogueRefs
+                    .getOrElse(event.id, Vector.empty)
+                    .flatMap(_.magnitude)
+                    .maxOption
+                    .map(Event.CatalogueRef.Magnitude.rawOf)
+                ),
+                dating = EventPrecision.note(event.central, event.plusMinus, event.datingMethod)
+              )
+            ),
+            unplaced = Event.Geo.List.Unplaced.counted(unplaced),
+            imprecise = Event.Geo.List.Imprecise.counted(imprecise)
+          )
+        }
       }
-    }
 
     def get(id: Event.Id)(using grant: Granted.CatalogueRead): Either[Problems, Option[Event.Entry]] =
       entryOf(id)
@@ -871,21 +872,22 @@ object EventService:
         years: Tolerance.Years,
         limit: Limit,
         offset: Offset
-    )(using grant: Granted.CatalogueRead): Either[Problems, Event.Lead.Page] = prepared(query).map { rows =>
-      val facts = rows.map((event, shape) => leadFacts(event, shape, km, years)).filter(_.eligible)
-      val sorted = facts.sortBy(f =>
-        (
-          Event.Tier.rawOf(f.tier) != Event.Tier.rawOf(Event.Tier.Catalogue),
-          -(f.vei.getOrElse(0) + f.magnitude.getOrElse(0.0)),
-          f.timeSpan.startOrder,
-          Event.Id.rawOf(f.eventId)
+    )(using grant: Granted.CatalogueRead): Either[Problems, Event.Lead.Page] =
+      prepared(query).map { rows =>
+        val facts = rows.map((event, shape) => leadFacts(event, shape, km, years)).filter(_.eligible)
+        val sorted = facts.sortBy(f =>
+          (
+            Event.Tier.rawOf(f.tier) != Event.Tier.rawOf(Event.Tier.Catalogue),
+            -(f.vei.getOrElse(0) + f.magnitude.getOrElse(0.0)),
+            f.timeSpan.startOrder,
+            Event.Id.rawOf(f.eventId)
+          )
         )
-      )
-      val total = sorted.size
-      val from = Offset.rawOf(offset).max(0)
-      val page = sorted.drop(from).take(Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
-      Event.Lead.Page(Event.Lead.Page.Total.counted(total), page)
-    }
+        val total = sorted.size
+        val from = Offset.rawOf(offset).max(0)
+        val page = sorted.drop(from).take(Limit.rawOf(limit).max(1)).flatMap(EventLeads.of)
+        Event.Lead.Page(Event.Lead.Page.Total.counted(total), page)
+      }
 
     private def current(s: CatalogueState, id: Event.Id): Event.Id =
       s.eventAliases.get(Event.Id.rawOf(id)).getOrElse(id)
@@ -992,70 +994,76 @@ object EventService:
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Event.Entry] =
-      val kept = in.lastOfEach
-      val uid = ids.next[Record]()
-      entryAfter(
-        EventService
-          .checkedGeometry(kept.geometry, geometry)
-          .flatMap(_ =>
-            CatalogueState.changed(state) { s =>
-              val to = current(s, id)
-              for
-                _ <- EventService.unknown(missingIn(s, kept.references.filterNot(_ == Event.Link.ToEvent(to))))
-                placed = s
-                  .modify(_.events)
-                  .using(_.updated(to, toEvent(s, to, kept, creator)))
-                  .modify(_.eventUids)
-                  .using(uids => if uids.contains(to) then uids else uids.updated(to, uid))
-                  .modify(_.eventDatings)
-                  .using(_.filterNot(_.eventId == to) ++ kept.datings.map(_.modify(_.eventId).setTo(to)))
-                  .modify(_.eventEdges)
-                  .using(_.filterNot(e => e.srcId == to || e.dstId == to) ++ kept.edges)
-                  .modify(_.eventParticipants)
-                  .using(_.filterNot(_.eventId == to) ++ kept.participants.map(_.modify(_.eventId).setTo(to)))
-                after <- corrected(EventService.settled(placed, to), to, kept.stated)
-              yield (after, to)
-            }
-          )
-      )
+      state.joined {
+        val kept = in.lastOfEach
+        val uid = ids.next[Record]()
+        entryAfter(
+          EventService
+            .checkedGeometry(kept.geometry, geometry)
+            .flatMap(_ =>
+              CatalogueState.changed(state) { s =>
+                val to = current(s, id)
+                for
+                  _ <- EventService.unknown(missingIn(s, kept.references.filterNot(_ == Event.Link.ToEvent(to))))
+                  placed = s
+                    .modify(_.events)
+                    .using(_.updated(to, toEvent(s, to, kept, creator)))
+                    .modify(_.eventUids)
+                    .using(uids => if uids.contains(to) then uids else uids.updated(to, uid))
+                    .modify(_.eventDatings)
+                    .using(_.filterNot(_.eventId == to) ++ kept.datings.map(_.modify(_.eventId).setTo(to)))
+                    .modify(_.eventEdges)
+                    .using(_.filterNot(e => e.srcId == to || e.dstId == to) ++ kept.edges)
+                    .modify(_.eventParticipants)
+                    .using(_.filterNot(_.eventId == to) ++ kept.participants.map(_.modify(_.eventId).setTo(to)))
+                  after <- corrected(EventService.settled(placed, to), to, kept.stated)
+                yield (after, to)
+              }
+            )
+        )
+      }
 
     def patch(id: Event.Id, p: Event.Patch)(using
         creator: Creator
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Event.Entry] =
-      entryAfter(
-        EventService
-          .checkedPatch(p, geometry)
-          .flatMap(_ =>
-            CatalogueState.changed(state) { s =>
-              val to = current(s, id)
-              for
-                event <- s.events.get(to).toRight(NonEmptyVector.one(Event.Problem.Missing(to)))
-                _ <- EventService.unknown(missingIn(s, p.references.filterNot(_ == Event.Link.ToEvent(to))))
-                placed = s
-                  .modify(_.events)
-                  .using(_.updated(to, patched(event, p)))
-                  .modify(_.eventDatings)
-                  .using(rows =>
-                    p.datings.fold(rows)(asked =>
-                      rows.filterNot(_.eventId == to) ++ asked.map(_.modify(_.eventId).setTo(to))
+      state.joined {
+        entryAfter(
+          EventService
+            .checkedPatch(p, geometry)
+            .flatMap(_ =>
+              CatalogueState.changed(state) { s =>
+                val to = current(s, id)
+                for
+                  event <- s.events.get(to).toRight(NonEmptyVector.one(Event.Problem.Missing(to)))
+                  _ <- EventService.unknown(missingIn(s, p.references.filterNot(_ == Event.Link.ToEvent(to))))
+                  placed = s
+                    .modify(_.events)
+                    .using(_.updated(to, patched(event, p)))
+                    .modify(_.eventDatings)
+                    .using(rows =>
+                      p.datings.fold(rows)(asked =>
+                        rows.filterNot(_.eventId == to) ++ asked.map(_.modify(_.eventId).setTo(to))
+                      )
                     )
-                  )
-                  .modify(_.eventEdges)
-                  .using(rows =>
-                    p.edges.fold(rows)(asked => rows.filterNot(e => e.srcId == to || e.dstId == to) ++ asked)
-                  )
-                  .modify(_.eventParticipants)
-                  .using(rows =>
-                    p.participants
-                      .fold(rows)(asked => rows.filterNot(_.eventId == to) ++ asked.map(_.modify(_.eventId).setTo(to)))
-                  )
-                after <- corrected(EventService.settled(placed, to), to, p.stated)
-              yield (after, to)
-            }
-          )
-      )
+                    .modify(_.eventEdges)
+                    .using(rows =>
+                      p.edges.fold(rows)(asked => rows.filterNot(e => e.srcId == to || e.dstId == to) ++ asked)
+                    )
+                    .modify(_.eventParticipants)
+                    .using(rows =>
+                      p.participants
+                        .fold(rows)(asked =>
+                          rows.filterNot(_.eventId == to) ++ asked.map(_.modify(_.eventId).setTo(to))
+                        )
+                    )
+                  after <- corrected(EventService.settled(placed, to), to, p.stated)
+                yield (after, to)
+              }
+            )
+        )
+      }
 
     private def renamed(fromId: Event.Id, to: Event.Id)(s: CatalogueState): CatalogueState =
       def ren(i: Event.Id): Event.Id = if i == fromId then to else i
@@ -1112,26 +1120,30 @@ object EventService:
     )(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Event.Renamed] =
-      CatalogueState.changed(state) { s =>
-        val moved = current(s, from)
-        if !s.events.contains(moved) then Left(NonEmptyVector.one(Event.Problem.Missing(moved)))
-        else if s.events.contains(to) then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to)))
-        else
-          s.eventAliases.get(Event.Id.rawOf(to)).filter(_ != moved) match
-            case Some(other) => Left(NonEmptyVector.one(Event.Problem.Aliased(id = to, current = other)))
-            case None        => Right((renamed(moved, to)(s), Event.Renamed(from = moved, to = to)))
+      state.joined {
+        CatalogueState.changed(state) { s =>
+          val moved = current(s, from)
+          if !s.events.contains(moved) then Left(NonEmptyVector.one(Event.Problem.Missing(moved)))
+          else if s.events.contains(to) then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to)))
+          else
+            s.eventAliases.get(Event.Id.rawOf(to)).filter(_ != moved) match
+              case Some(other) => Left(NonEmptyVector.one(Event.Problem.Aliased(id = to, current = other)))
+              case None        => Right((renamed(moved, to)(s), Event.Renamed(from = moved, to = to)))
+        }
       }
 
     def delete(id: Event.Id)(using creator: Creator)(using grant: Granted.CatalogueWrite): Either[Problems, Event.Id] =
-      CatalogueState.changed(state) { s =>
-        val to = current(s, id)
-        if s.events.contains(to) then Right((EventService.deleted(s, to), to))
-        else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+      state.joined {
+        CatalogueState.changed(state) { s =>
+          val to = current(s, id)
+          if s.events.contains(to) then Right((EventService.deleted(s, to), to))
+          else Left(NonEmptyVector.one(Event.Problem.Missing(to)))
+        }
       }
 
     def known(ids: Set[Event.Id], uids: Set[EntityId[Record]])(using
         grant: Granted.CatalogueRead
-    ): Either[Problems, Map[Event.Id, Event.Labelled]] =
+    ): Either[Problems, Map[Event.Id, Event.Labelled]] = {
       val s = catalogue
       val asked = ids ++ ids.flatMap(id => s.eventAliases.get(Event.Id.rawOf(id)))
       Right(
@@ -1140,11 +1152,14 @@ object EventService:
             id -> Event.Labelled(event.label, s.eventUids.get(id))
         }
       )
+    }
 
     def aliasMap(using grant: Granted.CatalogueRead): Either[Problems, Map[Event.Id, Event.Id]] =
       Right(catalogue.eventAliases.map((alias, current) => Event.Id.lifted(alias) -> current))
 
     def correctionConflicts(using grant: Granted.CatalogueRead): Either[Problems, Vector[Event.Correction]] =
       Right(
-        Event.Correction.conflictOrder(catalogue.corrections.filter(_.targetKind == Event.Correction.TargetKind.Event))
+        Event.Correction.conflictOrder(
+          catalogue.corrections.filter(_.targetKind == Event.Correction.TargetKind.Event)
+        )
       )

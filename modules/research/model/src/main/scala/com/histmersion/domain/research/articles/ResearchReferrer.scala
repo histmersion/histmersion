@@ -6,9 +6,10 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.{Deletion, Rename, Source}
+import util.database.SharedState
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 sealed trait ResearchReferrer extends Source.Referrer
@@ -40,28 +41,28 @@ object ResearchReferrer:
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
       repository.naming(needles(keys)).flatMap(found => repository.reasoned(uncovered(found, keys.toSet, clock)))
 
-  final class InMemory(state: AtomicReference[ResearchState], clock: Clock)
-      extends ResearchReferrer,
-        Source.Referrer.Held:
+  final class InMemory(state: SharedState[ResearchState], clock: Clock) extends ResearchReferrer, Source.Referrer.Held:
     def saved: Source.Referrer.Saved = Restore(state, state.get())
 
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using
         WriteTx
     ): Either[Problems, Source.Referrer.Renamed] =
-      @tailrec
-      def attempt(): Either[Problems, Source.Referrer.Renamed] =
-        val kept = state.get()
-        val (repointed, moved) = kept.repointed(from = rename.from, to = rename.to)
-        val retexts = retexted(listed(repointed), repointed.links, rename, shorts, clock)
-        repointed.retextedAll(retexts.map(_._1).toList, creator) match
-          case Left(problems) => Left(problems)
-          case Right(written) =>
-            if state.compareAndSet(kept, written) then Right(referred(moved, retexts)) else attempt()
-      attempt()
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Source.Referrer.Renamed] =
+          val kept = state.get()
+          val (repointed, moved) = kept.repointed(from = rename.from, to = rename.to)
+          val retexts = retexted(listed(repointed), repointed.links, rename, shorts, clock)
+          repointed.retextedAll(retexts.map(_._1).toList, creator) match
+            case Left(problems) => Left(problems)
+            case Right(written) =>
+              if state.compareAndSet(before = kept, after = written) then Right(referred(moved, retexts)) else attempt()
+        attempt()
+      }
 
     def report(source: Source, keys: Vector[Citekey], shorts: Set[Citekey])(using
         ReadTx
-    ): Either[Problems, Deletion.Report] =
+    ): Either[Problems, Deletion.Report] = {
       val kept = state.get()
       val cited = Article.Target.lift.carried(source.citekey)
       val linking = kept.links.toVector
@@ -69,18 +70,22 @@ object ResearchReferrer:
         .flatMap(link => kept.articles.get(link.from))
         .map(article => Article.Backlink(article.slug, article.title))
       Right(reported(keys, shorts, linking, listed(kept)))
+    }
 
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
-      @tailrec
-      def attempt(): Either[Problems, Unit] =
-        val kept = state.get()
-        kept.reasoned(uncovered(listed(kept), keys.toSet, clock).toList) match
-          case Left(problems) => Left(problems)
-          case Right(written) =>
-            if state.compareAndSet(kept, written.unsourced(source.citekey)) then Right(()) else attempt()
-      attempt()
+      state.joined {
+        @tailrec
+        def attempt(): Either[Problems, Unit] =
+          val kept = state.get()
+          kept.reasoned(uncovered(listed(kept), keys.toSet, clock).toList) match
+            case Left(problems) => Left(problems)
+            case Right(written) =>
+              if state.compareAndSet(before = kept, after = written.unsourced(source.citekey)) then Right(())
+              else attempt()
+        attempt()
+      }
 
-  final private class Restore(state: AtomicReference[ResearchState], kept: ResearchState) extends Source.Referrer.Saved:
+  final private class Restore(state: SharedState[ResearchState], kept: ResearchState) extends Source.Referrer.Saved:
     def restore(): Unit = state.set(kept)
 
   private def listed(state: ResearchState): Vector[Article] = state.articles.values.toVector.sortBy(_.slug)

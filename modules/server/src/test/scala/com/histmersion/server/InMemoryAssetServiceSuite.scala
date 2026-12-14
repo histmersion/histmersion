@@ -7,18 +7,18 @@ import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
 import kernel.Like
+import util.database.SharedState
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
 import java.time.{Clock, Duration}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 open class InMemoryAssetServiceSuite extends AssetServiceContract:
   protected def folding: Like.Folding = Like.Folding.Unicode
 
   protected def withWorld[A](refusing: Boolean)(use: AssetServiceContract.World => A): A =
-    val state = AtomicReference(LibraryState.empty)
+    val state = SharedState(LibraryState.empty)
     val library = Source.Media()
     val site = AssetService.Site(
       clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),

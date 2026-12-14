@@ -113,6 +113,8 @@ import util.basemap.{
 import util.data.credits.Credits
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.Schema
+import util.database.SharedMemory
+import util.database.SharedState
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
@@ -132,7 +134,6 @@ import org.ekrich.config.ConfigFactory
 
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final case class TestComposition(
     reference: String,
@@ -141,15 +142,15 @@ final case class TestComposition(
     keyed: TestComposition.Keyed = TestComposition.Keyed(Vector.empty, None),
     mcpLimits: Mcp.Limits = TestComposition.mcpLimits,
     ingestItems: Ingest.Queue.Items = TestComposition.noItems,
-    articles: ArticleService = ArticleService.InMemory(AtomicReference(ResearchState.empty)),
-    ledgers: LedgerService = LedgerService.InMemory(AtomicReference(ResearchState.empty)),
-    subjects: SubjectService = SubjectService.InMemory(AtomicReference(SubjectState.empty)),
+    articles: ArticleService = ArticleService.InMemory(SharedState(ResearchState.empty)),
+    ledgers: LedgerService = LedgerService.InMemory(SharedState(ResearchState.empty)),
+    subjects: SubjectService = SubjectService.InMemory(SharedState(SubjectState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
     jobService: Option[JobService] = None,
     dataRoots: Vector[StorageReports.Target] = Vector.empty,
     upstreams: Http = TestComposition.offline,
     assessments: Option[AssessmentService] = None,
-    siteTypes: RefinementService = RefinementService.InMemory(AtomicReference(CatalogueState.empty)),
+    siteTypes: RefinementService = RefinementService.InMemory(SharedState(CatalogueState.empty)),
     outbound: Http = TestComposition.offline,
     fetching: Fetching = TestComposition.noCopies,
     acquirePolicy: Acquiring.Policy = TestComposition.legalOnly,
@@ -164,8 +165,9 @@ final case class TestComposition(
     runtimeSettings: Option[LayeredSettings] = None,
     tileService: Option[MapTileService] = None
 ):
-  val library: AtomicReference[LibraryState] = AtomicReference(LibraryState.empty)
-  val catalogue: AtomicReference[CatalogueState] = AtomicReference(CatalogueState.empty)
+  val transactions: SharedMemory = SharedMemory()
+  val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
+  val catalogue: SharedState[CatalogueState] = transactions.cell(CatalogueState.empty)
 
   def composition: Composition^ = memory(TestComposition.noConverter)
   def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =
@@ -264,7 +266,7 @@ final case class TestComposition(
         GazetteerService.ToleranceKm(10.0)
       ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
-      periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+      periods: PeriodService = PeriodService.InMemory(transactions.cell(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
       gazetteer: GazetteerService = TestComposition.gazetteer,
       gazetteerFiles: Gazetteer.Files^ = TestComposition.gazetteerFiles,
@@ -309,7 +311,7 @@ final case class TestComposition(
       search = searchOverride.getOrElse(
         SearchService.InMemory(
           state = library,
-          placed = AtomicReference(Vector.empty),
+          placed = transactions.cell(Vector.empty),
           site = SearchService.Site(
             places = TestComposition.placeScope(catalogue),
             snippet = TestComposition.searching.snippet.words
@@ -362,8 +364,8 @@ final case class TestComposition(
       sourceArticles: Articles = Articles.none,
       query: QueryService = TestComposition.query,
       search: SearchService = SearchService.InMemory(
-        state = AtomicReference(LibraryState.empty),
-        placed = AtomicReference(Vector.empty),
+        state = transactions.cell(LibraryState.empty),
+        placed = transactions.cell(Vector.empty),
         site = SearchService.Site(
           places = TestComposition.placeScope(catalogue),
           snippet = TestComposition.searching.snippet.words
@@ -382,7 +384,7 @@ final case class TestComposition(
         GazetteerService.ToleranceKm(10.0)
       ),
       placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
-      periods: PeriodService = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+      periods: PeriodService = PeriodService.InMemory(transactions.cell(PeriodService.State(Vector.empty, Map.empty))),
       periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
       gazetteer: GazetteerService = TestComposition.gazetteer,
       gazetteerFiles: Gazetteer.Files^ = TestComposition.gazetteerFiles,
@@ -404,7 +406,7 @@ final case class TestComposition(
       IngestConfig
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
         .fold(problem => throw AssertionError(problem.toString), identity)
-    val file = SettingsFile.InMemory(AtomicReference(None))
+    val file = SettingsFile.InMemory(transactions.cell(None))
     val creditConfig = DataConfig
       .settings(
         layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
@@ -416,7 +418,7 @@ final case class TestComposition(
     val settings = runtimeSettings.getOrElse(LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file))
     val jobs = jobService.getOrElse(
       JobService.InMemory(
-        AtomicReference(Map.empty[Id[Job], Job]),
+        transactions.cell(Map.empty[Id[Job], Job]),
         TestComposition.clock,
         Ids(TestComposition.clock, Random(5))
       )
@@ -429,11 +431,11 @@ final case class TestComposition(
         events,
         TestComposition.eventReading,
         storedMediaIdentity.getOrElse(IdentityService.InMemory(library, Source.Media())),
-        RecordService.InMemory(AtomicReference(Record.Fates.none))
+        RecordService.InMemory(transactions.cell(Record.Fates.none))
       )
       .fold(problems => throw AssertionError(problems.toString), identity)
     val worklist = acquireItems.getOrElse(
-      WorklistService.InMemory(AtomicReference(WorklistService.State.empty), TestComposition.clock)
+      WorklistService.InMemory(transactions.cell(WorklistService.State.empty), TestComposition.clock)
     )
     val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist))
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
@@ -447,7 +449,7 @@ final case class TestComposition(
       .fold(problem => throw AssertionError(problem.toString), identity)
     val scholarly: Scholarly = HttpScholarly(upstreams, scholarlySettings)
     val assessed = assessments.getOrElse(
-      AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, TestComposition.clock)
+      AssessmentService.InMemory(transactions.cell(AssessmentService.State.empty), sources, TestComposition.clock)
     )
     Composition(
       assetLinks = storedAssetLinks.getOrElse(
@@ -481,7 +483,7 @@ final case class TestComposition(
         IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       ),
       openWork = domain.automation.subjects.OpenWorkService
-        .InMemory(AtomicReference(domain.automation.subjects.OpenWork.Snapshot.empty)),
+        .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
       settings = settings,
       access = Access(
         trusted = trusted,
@@ -514,7 +516,7 @@ final case class TestComposition(
       subjects = subjects,
       bookmarks = storedBookmarks.getOrElse(
         BookmarkService.InMemory(
-          AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+          transactions.cell(Map.empty[Id[Bookmark], Bookmark]),
           BookmarkService.Site(
             TestComposition.clock,
             Ids(TestComposition.clock, Random(17)),
@@ -524,7 +526,7 @@ final case class TestComposition(
         )
       ),
       notes = NoteService.InMemory(
-        AtomicReference(Map.empty[Id[Note], Note]),
+        transactions.cell(Map.empty[Id[Note], Note]),
         NoteService.Site(
           clock = TestComposition.clock,
           ids = Ids(TestComposition.clock, Random(23)),
@@ -533,7 +535,7 @@ final case class TestComposition(
         )
       ),
       reading = ReadingService.InMemory(
-        AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+        transactions.cell(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
         ReadingService.Site(
           clock = TestComposition.clock,
           ids = Ids(TestComposition.clock, Random(29)),
@@ -543,7 +545,7 @@ final case class TestComposition(
         )
       ),
       seen = SeenService.InMemory(
-        state = AtomicReference(Map.empty[Seen.Board, Personal.Time]),
+        state = transactions.cell(Map.empty[Seen.Board, Personal.Time]),
         clock = TestComposition.clock
       ),
       periods = periods,
@@ -616,7 +618,7 @@ final case class TestComposition(
       pluginHttp = outbound,
       pluginGuard = Guarded(java.time.Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
       upstreamQuotas = quotaStore.getOrElse(
-        UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), TestComposition.clock)
+        UpstreamQuotaService.InMemory(transactions.cell(Option.empty[CoreQuota.State]), TestComposition.clock)
       ),
       coreLimits = Live.fixed(
         config.library.CoreBudgetConfig
@@ -631,9 +633,9 @@ final case class TestComposition(
       upstreamBudgets = UpstreamBudget.Lender.withheld,
       worklist = worklist,
       candidates = candidateStore.getOrElse(
-        CandidateService.InMemory(AtomicReference(CandidateService.State.empty), TestComposition.clock)
+        CandidateService.InMemory(transactions.cell(CandidateService.State.empty), TestComposition.clock)
       ),
-      attempts = acquireAttempts.getOrElse(AttemptService.InMemory(AtomicReference(Map.empty), worklist)),
+      attempts = acquireAttempts.getOrElse(AttemptService.InMemory(transactions.cell(Map.empty), worklist)),
       acquisitionClock = TestComposition.clock,
       verdictSettings = Live.fixed(
         Verdict.Settings(
@@ -753,7 +755,7 @@ object TestComposition:
       .flatMap(layers => EventsConfig.settings(layers.resolved).left.map(_.toString))
       .fold(problem => throw AssertionError(problem), identity)
 
-  def events(state: AtomicReference[CatalogueState]): EventService =
+  def events(state: SharedState[CatalogueState]): EventService =
     EventService.InMemory(
       state,
       geometry = GeometryCodec(),
@@ -769,7 +771,7 @@ object TestComposition:
       catalogues = Composition.catalogueInfos(bundledEvents)
     )
 
-  def placeScope(state: AtomicReference[CatalogueState]): PlaceScopeService =
+  def placeScope(state: SharedState[CatalogueState]): PlaceScopeService =
     PlaceScopeService.InMemory(state)
 
   def proximity: EventService.Proximity =
@@ -798,17 +800,17 @@ object TestComposition:
       passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(passages.time)
     )
 
-  def attestations(state: AtomicReference[CatalogueState]): AttestationService =
+  def attestations(state: SharedState[CatalogueState]): AttestationService =
     AttestationService.InMemory(state)
 
-  def eventLinks(state: AtomicReference[CatalogueState]): EventLinkService =
+  def eventLinks(state: SharedState[CatalogueState]): EventLinkService =
     EventLinkService.InMemory(
       state,
       GeometryCodec(),
       settings = Live.fixed(linkSettings)
     )
 
-  def eventJobs(state: AtomicReference[CatalogueState]): EventJobs^ =
+  def eventJobs(state: SharedState[CatalogueState]): EventJobs^ =
     eventJobs(
       EventImportService.InMemory(
         state = state,
@@ -879,7 +881,7 @@ object TestComposition:
 
   def gazetteer: GazetteerService =
     GazetteerService.InMemory(
-      AtomicReference(CatalogueState.empty),
+      SharedState(CatalogueState.empty),
       GazetteerService.Site(
         placeholderMin = Geocode.PlaceholderMin(4),
         openStartWindowYears = Gazetteer.WindowYears(300),
@@ -1012,7 +1014,7 @@ object TestComposition:
   def log: ServerLog =
     val ids = Ids(clock, Random(37))
     val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(AtomicReference(LogService.State.empty), journal, clock, ids)
+    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, clock, ids)
     val inbox = LogInbox(recording, clock, ids)
     ServerLog(service, LogWriter(inbox, service, journal, recording, clock), inbox, Tracing(ids), recording, clock)
 

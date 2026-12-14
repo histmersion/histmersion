@@ -1,6 +1,7 @@
 package com.histmersion
 package util.basemap
 
+import util.database.SharedState
 import util.http.{Address, Client, Header, Http, HttpProblem, Request, Response, Status, Url}
 import util.storage.{Content, Key}
 
@@ -306,7 +307,7 @@ final class BasemapRangeSuite extends FunSuite:
     )
 
   test("cancellation between ranges prevents publishing the staged archive"):
-    val stage = AtomicReference(Basemap.Cancellation.State.Active)
+    val stage = SharedState(Basemap.Cancellation.State.Active)
     val count = AtomicReference(0)
     val cancellation = new Basemap.Cancellation:
       def state: Basemap.Cancellation.State = stage.get()
@@ -356,7 +357,7 @@ final class BasemapRangeSuite extends FunSuite:
       PmTiles.encodeHeader(header) ++ root ++ Vector.fill[Byte](128)(1) ++ Vector.fill[Byte](128)(2)
     val offset = PmTiles.ByteOffset.rawOf(header.dataOffset)
     val reads = AtomicReference(Vector.empty[Long])
-    val cancelled = AtomicReference(Basemap.Cancellation.State.Active)
+    val cancelled = SharedState(Basemap.Cancellation.State.Active)
     val http = Http.scripted { request =>
       val start = request.headers
         .find(_.name == Header.Name("Range"))

@@ -17,7 +17,7 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final private[assets] class MediaRepo extends ReadService.Repository:
+final private[histmersion] class MediaRepo extends ReadService.Repository:
   def figures(source: Asset.Source)(using ReadTx): Either[Problems, Vector[Asset.Description]] =
     sql"${SourceRow.selected} WHERE citekey = $source ORDER BY name COLLATE \"C\", uid"
       .query[SourceRow.Columns]

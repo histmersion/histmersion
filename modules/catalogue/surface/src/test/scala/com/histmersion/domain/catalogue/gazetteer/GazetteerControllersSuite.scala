@@ -1,25 +1,29 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
-import com.histmersion.domain.catalogue.gazetteer.handlers.GazetteerHandlers
-import com.histmersion.domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources}
-import com.histmersion.domain.catalogue.places.CatalogueState
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.operations.grant.{Authorizer, Grant}
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.catalogue.gazetteer.{Gazetteer as WireGazetteer, GazetteerOperations}
+import domain.catalogue.gazetteer.handlers.GazetteerHandlers
+import domain.catalogue.periods.{PeriodoDataset, PeriodService, PeriodsSources}
+import domain.catalogue.places.CatalogueState
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
+import util.identity.Ids
+import util.jobs.{Job, JobService}
+import util.nonempty.NonEmptyVector
+
+import munit.FunSuite
+
 import java.nio.charset.StandardCharsets
 import java.security.{MessageDigest, SecureRandom}
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.UUID
-import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
+
 import scala.caps.SharedCapability
 
 final class GazetteerControllersSuite extends FunSuite:
@@ -162,7 +166,7 @@ final class GazetteerControllersSuite extends FunSuite:
   ):
     val files: Gazetteer.Files^ = new FakeFiles(manifest, extracts, seeds, drops)
     val gazetteer: GazetteerService = GazetteerService.InMemory(
-      AtomicReference(CatalogueState.empty),
+      SharedState(CatalogueState.empty),
       GazetteerService.Site(
         placeholderMin = Geocode.PlaceholderMin(4),
         openStartWindowYears = Gazetteer.WindowYears(300),
@@ -171,7 +175,7 @@ final class GazetteerControllersSuite extends FunSuite:
       )
     )
     val jobs: JobService = JobService.InMemory(
-      AtomicReference(Map.empty[Id[Job], Job]),
+      SharedState(Map.empty[Id[Job], Job]),
       clock,
       Ids(clock, SecureRandom())
     )
@@ -179,7 +183,7 @@ final class GazetteerControllersSuite extends FunSuite:
       jobs = jobs,
       gazetteer = gazetteer,
       files = files,
-      periods = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+      periods = PeriodService.InMemory(SharedState(PeriodService.State(Vector.empty, Map.empty))),
       periodSources = PeriodsSources(
         seedDocument = () =>
           Left(

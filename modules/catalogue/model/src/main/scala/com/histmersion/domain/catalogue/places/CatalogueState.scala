@@ -8,12 +8,11 @@ import domain.catalogue.maptiles.MapTileService
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -59,22 +58,22 @@ final case class CatalogueState(
 )
 
 object CatalogueState:
-  private[catalogue] def updated(state: AtomicReference[CatalogueState])(
-      step: CatalogueState => CatalogueState
+  private[catalogue] def updated(state: SharedState[CatalogueState])(
+      step: CatalogueState -> CatalogueState
   ): CatalogueState =
     state.updateAndGet { before =>
       val after = step(before)
       after.modify(_.mapVersions).setTo(MapTileService.versionsAfter(before = before, after = after))
     }
 
-  private[catalogue] def compareAndSet(state: AtomicReference[CatalogueState])(
+  private[catalogue] def compareAndSet(state: SharedState[CatalogueState])(
       before: CatalogueState,
       after: CatalogueState
   ): Boolean =
     val generations = MapTileService.versionsAfter(before = before, after = after)
-    state.compareAndSet(before, after.modify(_.mapVersions).setTo(generations))
+    state.compareAndSet(before = before, after = after.modify(_.mapVersions).setTo(generations))
 
-  private[catalogue] def changed[A](state: AtomicReference[CatalogueState])(
+  private[catalogue] def changed[A](state: SharedState[CatalogueState])(
       step: CatalogueState => Either[Problems, (CatalogueState, A)]
   ): Either[Problems, A] =
     @tailrec
@@ -84,7 +83,8 @@ object CatalogueState:
         case Left(problems)           => Left(problems)
         case Right((written, answer)) =>
           val changed = MapTileService.versionsAfter(before = kept, after = written)
-          if state.compareAndSet(kept, written.modify(_.mapVersions).setTo(changed)) then Right(answer) else attempt()
+          if state.compareAndSet(before = kept, after = written.modify(_.mapVersions).setTo(changed)) then Right(answer)
+          else attempt()
     attempt()
 
   type LastCorrectionId = LastCorrectionId.T

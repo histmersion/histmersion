@@ -9,11 +9,10 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait GazetteerService:
   def sources(files: Gazetteer.Files)(using Granted.CatalogueRead): Either[Problems, Vector[SourceInfo]]
@@ -409,15 +408,17 @@ object GazetteerService:
     ): Either[Problems, Unit] =
       transactor.write(repository.setSeedVersion(name, version))
 
-  final class InMemory(state: AtomicReference[CatalogueState], site: Site) extends GazetteerService:
+  final class InMemory(state: SharedState[CatalogueState], site: Site) extends GazetteerService:
     def sources(files: Gazetteer.Files)(using grant: Granted.CatalogueRead): Either[Problems, Vector[SourceInfo]] =
       GazetteerSources.list(files, Vector.empty)
 
     def beginImport(source: SourceKey, apply: LoadApply)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = CatalogueState.updated(state)((st: CatalogueState) =>
-        st.modify(_.seenRefs).using(_.updated(SourceInfo.Key.rawOf(source), Set.empty))
-      )
-      Right(())
+      state.joined {
+        val _ = CatalogueState.updated(state)((st: CatalogueState) =>
+          st.modify(_.seenRefs).using(_.updated(SourceInfo.Key.rawOf(source), Set.empty))
+        )
+        Right(())
+      }
 
     def importBatch(
         source: SourceKey,
@@ -427,7 +428,9 @@ object GazetteerService:
     )(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.LoadCounts] =
-      Right(GazetteerImport.inMemoryBatch(state, source, version, records, apply, site))
+      state.joined {
+        Right(GazetteerImport.inMemoryBatch(state, source, version, records, apply, site))
+      }
 
     def prunePointAreas(
         source: SourceKey,
@@ -436,108 +439,124 @@ object GazetteerService:
         apply: LoadApply
     )(using
         grant: Granted.CatalogueWrite
-    ): Either[Problems, Gazetteer.Count] = Right(Gazetteer.Count.lifted(0))
+    ): Either[Problems, Gazetteer.Count] =
+      state.joined {
+        Right(Gazetteer.Count.lifted(0))
+      }
 
     def sweepImport(source: SourceKey, version: Gazetteer.LoadCounts.Version, apply: LoadApply)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.LoadCounts] =
-      if !LoadApply.Applies.rawOf(apply.applies) then Right(Gazetteer.LoadCounts(source, version))
-      else
-        val key = SourceInfo.Key.rawOf(source)
-        var counts = Gazetteer.LoadCounts(source, version)
-        val _ = CatalogueState.updated(state)((st: CatalogueState) =>
-          val seen = st.seenRefs.getOrElse(key, Set.empty)
-          val staleName = (n: Place.Name) =>
-            Place.Name.ImportSource.rawOf(n.importSource) == key &&
-              !seen.contains(Place.Name.ImportRef.rawOf(n.importRef))
-          val staleLink = (l: Place.Link) =>
-            Place.Link.ImportSource.rawOf(l.importSource) == key &&
-              !seen.contains(Place.Link.ImportRef.rawOf(l.importRef))
-          val staleDesc = (d: Place.Description) =>
-            Place.Name.ImportSource.rawOf(d.importSource) == key &&
-              !seen.contains(Place.Name.ImportRef.rawOf(d.importRef))
-          val stalePlace = (p: Place) =>
-            p.importSource.exists(s => Place.ImportSource.rawOf(s) == key) &&
-              p.importRef.exists(r => !seen.contains(Place.ImportRef.rawOf(r)))
-          val removedPlaces = st.places.collect { case (id, p) if stalePlace(p) => id }.toSet
-          val names = st.names.filterNot(n => staleName(n) || removedPlaces.contains(n.placeId))
-          val links = st.links.filterNot(l => staleLink(l) || removedPlaces.contains(l.placeId))
-          val descs = st.descriptions.filterNot(d => staleDesc(d) || removedPlaces.contains(d.placeId))
-          val places = st.places.filterNot((_, p) => stalePlace(p))
-          counts = Gazetteer.LoadCounts(
-            source,
-            version,
-            namesRemoved = Gazetteer.Count.lifted((st.names.count(staleName)).toLong),
-            linksRemoved = Gazetteer.Count.lifted(st.links.count(staleLink).toLong),
-            placesRemoved = Gazetteer.Count.lifted(st.places.count((_, p) => stalePlace(p)).toLong),
-            descriptionsRemoved = Gazetteer.Count.lifted(st.descriptions.count(staleDesc).toLong)
-          )
-          st.modify(_.names)
-            .setTo(names)
-            .modify(_.relations)
-            .using(
-              _.filterNot(relation =>
-                removedPlaces.contains(relation.childId) || removedPlaces.contains(relation.parentId)
-              )
+      state.joined {
+        if !LoadApply.Applies.rawOf(apply.applies) then Right(Gazetteer.LoadCounts(source, version))
+        else
+          val key = SourceInfo.Key.rawOf(source)
+          CatalogueState.changed(state) { (st: CatalogueState) =>
+            val seen = st.seenRefs.getOrElse(key, Set.empty)
+            val staleName = (n: Place.Name) =>
+              Place.Name.ImportSource.rawOf(n.importSource) == key &&
+                !seen.contains(Place.Name.ImportRef.rawOf(n.importRef))
+            val staleLink = (l: Place.Link) =>
+              Place.Link.ImportSource.rawOf(l.importSource) == key &&
+                !seen.contains(Place.Link.ImportRef.rawOf(l.importRef))
+            val staleDesc = (d: Place.Description) =>
+              Place.Name.ImportSource.rawOf(d.importSource) == key &&
+                !seen.contains(Place.Name.ImportRef.rawOf(d.importRef))
+            val stalePlace = (p: Place) =>
+              p.importSource.exists(s => Place.ImportSource.rawOf(s) == key) &&
+                p.importRef.exists(r => !seen.contains(Place.ImportRef.rawOf(r)))
+            val removedPlaces = st.places.collect { case (id, p) if stalePlace(p) => id }.toSet
+            val names = st.names.filterNot(n => staleName(n) || removedPlaces.contains(n.placeId))
+            val links = st.links.filterNot(l => staleLink(l) || removedPlaces.contains(l.placeId))
+            val descs = st.descriptions.filterNot(d => staleDesc(d) || removedPlaces.contains(d.placeId))
+            val places = st.places.filterNot((_, p) => stalePlace(p))
+            val counts = Gazetteer.LoadCounts(
+              source,
+              version,
+              namesRemoved = Gazetteer.Count.lifted((st.names.count(staleName)).toLong),
+              linksRemoved = Gazetteer.Count.lifted(st.links.count(staleLink).toLong),
+              placesRemoved = Gazetteer.Count.lifted(st.places.count((_, p) => stalePlace(p)).toLong),
+              descriptionsRemoved = Gazetteer.Count.lifted(st.descriptions.count(staleDesc).toLong)
             )
-            .modify(_.links)
-            .setTo(links)
-            .modify(_.descriptions)
-            .setTo(descs)
-            .modify(_.places)
-            .setTo(places)
-        )
-        Right(counts)
+            val swept = st
+              .modify(_.names)
+              .setTo(names)
+              .modify(_.relations)
+              .using(
+                _.filterNot(relation =>
+                  removedPlaces.contains(relation.childId) || removedPlaces.contains(relation.parentId)
+                )
+              )
+              .modify(_.links)
+              .setTo(links)
+              .modify(_.descriptions)
+              .setTo(descs)
+              .modify(_.places)
+              .setTo(places)
+            Right((swept, counts))
+          }
+      }
 
-    def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] = Right(())
+    def recordSource(stored: StoredSource)(using grant: Granted.CatalogueWrite): Either[Problems, Unit] =
+      state.joined {
+        Right(())
+      }
 
     def importText(kind: Option[Place.Kind], dataset: Dataset, records: Vector[GazRecord])(using
         creator: Creator
     )(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.ImportResult] =
-      Right(GazetteerImport.inMemoryText(state, kind, dataset, records))
+      state.joined {
+        Right(GazetteerImport.inMemoryText(state, kind, dataset, records))
+      }
 
     def rebuild(toleranceKm: ToleranceKm)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.RebuildResult] =
-      Right(GazetteerImport.inMemoryRebuild(state.get()))
+      state.joined {
+        Right(GazetteerImport.inMemoryRebuild(state.get()))
+      }
 
     def importRelations(source: SourceKey, records: Vector[GazRecord], apply: LoadApply)(using
         Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.ImportResult] =
-      val current = state.get()
-      val asked = records.map(_.placeId).toSet
-      val owned = current.places.values
-        .filter(place =>
-          asked.contains(place.id) && place.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source)
+      state.joined {
+        val current = state.get()
+        val asked = records.map(_.placeId).toSet
+        val owned = current.places.values
+          .filter(place =>
+            asked.contains(place.id) && place.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source)
+          )
+          .map(_.id)
+          .toSet
+        val eligible = if apply == LoadApply.DryRun then
+          records.filter(record =>
+            current.places
+              .get(record.placeId)
+              .forall(_.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source))
+          )
+        else records.filter(record => owned.contains(record.placeId))
+        val wanted = GazRecord.placeRelations(eligible)
+        if apply == LoadApply.Apply then
+          val _ = state.updateAndGet((st: CatalogueState) =>
+            st.modify(_.relations)
+              .using(existing =>
+                (existing.filterNot(relation => owned.contains(relation.childId)) ++ wanted.filter(relation =>
+                  st.places.contains(relation.parentId)
+                )).distinctBy(relation => (relation.childId, relation.parentId, relation.kind))
+              )
+          )
+        Right(
+          Gazetteer.ImportResult.relations(
+            wanted,
+            if apply == LoadApply.DryRun then current.places.keySet ++ records.map(_.placeId) else current.places.keySet
+          )
         )
-        .map(_.id)
-        .toSet
-      val eligible = if apply == LoadApply.DryRun then
-        records.filter(record =>
-          current.places
-            .get(record.placeId)
-            .forall(_.importSource.exists(value => SourceInfo.Key.lift.carried(value) == source))
-        )
-      else records.filter(record => owned.contains(record.placeId))
-      val wanted = GazRecord.placeRelations(eligible)
-      if apply == LoadApply.Apply then
-        val _ = state.updateAndGet((st: CatalogueState) =>
-          st.modify(_.relations)
-            .using(existing =>
-              (existing.filterNot(relation => owned.contains(relation.childId)) ++ wanted.filter(relation =>
-                st.places.contains(relation.parentId)
-              )).distinctBy(relation => (relation.childId, relation.parentId, relation.kind))
-            )
-        )
-      Right(
-        Gazetteer.ImportResult.relations(
-          wanted,
-          if apply == LoadApply.DryRun then current.places.keySet ++ records.map(_.placeId) else current.places.keySet
-        )
-      )
+      }
 
     def buildHierarchy()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.HierarchyResult] =
-      Right(GazetteerImport.inMemoryHierarchy(state.get()))
+      state.joined {
+        Right(GazetteerImport.inMemoryHierarchy(state.get()))
+      }
 
     def geocode(
         name: Geocode.Attempt.Name,
@@ -552,18 +571,23 @@ object GazetteerService:
     def replaceLand(geometries: Vector[Gazetteer.GazGeometry.GeoJson.Text])(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Gazetteer.Count] =
-      Right(Gazetteer.Count.lifted(geometries.size.toLong))
+      state.joined {
+        Right(Gazetteer.Count.lifted(geometries.size.toLong))
+      }
 
     def reclip()(using grant: Granted.CatalogueWrite): Either[Problems, Gazetteer.Count] =
-      Right(
-        Gazetteer.Count.lifted(
-          state.get().places.values.count(p => Place.Kind.rawOf(p.kind) == "polity" && p.geometry.isDefined).toLong
+      state.joined {
+        Right(
+          Gazetteer.Count.lifted(
+            state.get().places.values.count(p => Place.Kind.rawOf(p.kind) == "polity" && p.geometry.isDefined).toLong
+          )
         )
-      )
+      }
 
-    def siteTypesPending()(using grant: Granted.CatalogueRead): Either[Problems, Gazetteer.Count] = Right(
-      Gazetteer.Count.lifted(0)
-    )
+    def siteTypesPending()(using grant: Granted.CatalogueRead): Either[Problems, Gazetteer.Count] =
+      Right(
+        Gazetteer.Count.lifted(0)
+      )
 
     def seedVersion(name: SeedName)(using grant: Granted.CatalogueRead): Either[Problems, Option[SeedVersion]] =
       Right(state.get().seedVersions.get(SeedName.rawOf(name)).map(v => SeedVersion.lifted(v)))
@@ -571,7 +595,9 @@ object GazetteerService:
     def setSeedVersion(name: SeedName, version: SeedVersion)(using
         grant: Granted.CatalogueWrite
     ): Either[Problems, Unit] =
-      val _ = CatalogueState.updated(state)((st: CatalogueState) =>
-        st.modify(_.seedVersions).using(_ + (SeedName.rawOf(name) -> SeedVersion.rawOf(version)))
-      )
-      Right(())
+      state.joined {
+        val _ = CatalogueState.updated(state)((st: CatalogueState) =>
+          st.modify(_.seedVersions).using(_ + (SeedName.rawOf(name) -> SeedVersion.rawOf(version)))
+        )
+        Right(())
+      }

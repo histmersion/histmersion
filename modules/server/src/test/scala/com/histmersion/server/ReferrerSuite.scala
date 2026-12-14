@@ -21,7 +21,9 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{Asset, AssetService, AssetStore, IdentityStore, Name}
+import domain.media.assets.AssetRepo
+import domain.media.assets.IdentityService
+import domain.media.assets.{Asset, AssetService, IdentityStore, Name}
 import domain.personal.{
   BookmarkService,
   Personal,
@@ -202,10 +204,11 @@ final class ReferrerSuite extends FunSuite:
         val articles = ArticleService(database.transactor, PostgresArticleRepository())
         val research = writing(database, library, articles, here)
         val happenings = events(database)
-        val assets = AssetStore(
-          database.transactor,
-          PostgresSourceFacts(PostgresSourceRepository()),
-          AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(59)), here)
+        val assets = AssetService(
+          transactor = database.transactor,
+          sources = PostgresSourceFacts(PostgresSourceRepository()),
+          site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(59)), here),
+          repository = AssetRepo()
         )
         val owners = PersonalOwners
           .of(
@@ -213,7 +216,11 @@ final class ReferrerSuite extends FunSuite:
             articles,
             happenings,
             TestComposition.eventReading,
-            IdentityStore(database.transactor, PostgresRecordRepository()),
+            IdentityService(
+              database.transactor,
+              IdentityStore(),
+              RecordService(database.transactor, PostgresRecordRepository())
+            ),
             RecordService(database.transactor, PostgresRecordRepository())
           )
           .fold(problems => fail(problems.toString), identity)

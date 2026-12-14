@@ -12,11 +12,11 @@ import domain.kernel.problem.{Outcome, Problems}
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 
 import munit.FunSuite
 
 import java.time.Instant
-import java.util.concurrent.atomic.AtomicReference
 
 final class PlacesControllersSuite extends FunSuite:
   private def refinementRequest: WirePlace.RefineBody = WirePlace.RefineBody(
@@ -52,7 +52,7 @@ final class PlacesControllersSuite extends FunSuite:
     )
 
   private def service: PlaceService =
-    val state = AtomicReference(
+    val state = SharedState(
       CatalogueState(
         places = Map(
           landId -> place(

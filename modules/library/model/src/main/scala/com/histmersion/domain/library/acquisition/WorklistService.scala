@@ -4,10 +4,10 @@ package domain.library.acquisition
 import domain.kernel.database.Transactor
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.Problems
+import util.database.SharedState
 import util.runtime.Serial
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait WorklistService:
   def list(scope: Worklist.Scope)(using
@@ -54,45 +54,53 @@ object WorklistService:
         .flatMap(item => repository.remove(id).map(_ => item))
     )
 
-  final class InMemory(state: AtomicReference[State], clock: Clock) extends WorklistService:
+  final class InMemory(state: SharedState[State], clock: Clock) extends WorklistService:
     private val serial = Serial()
     def list(scope: Worklist.Scope)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Vector[Worklist.Item]] = serial {
-      Right(
-        state
-          .get()
-          .items
-          .filter(item => scope == Worklist.Scope.All || item.status == Worklist.Status.Open)
-          .sortBy(_.id)
-      )
-    }
+    ): Either[Problems, Vector[Worklist.Item]] =
+      serial {
+        Right(
+          state
+            .get()
+            .items
+            .filter(item => scope == Worklist.Scope.All || item.status == Worklist.Status.Open)
+            .sortBy(_.id)
+        )
+      }
     def find(
         id: Worklist.Id
-    )(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Worklist.Item] = serial {
-      state.get().items.find(_.id == id).toRight(Worklist.missing(id))
-    }
-    def add(added: Worklist.Added)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] = serial {
-      Worklist.checked(added).map { checked =>
-        val before = state.get()
-        val id = Worklist.Id.following(before.issued)
-        val item = Worklist.made(id, checked, Worklist.Time.of(clock))
-        state.set(State(before.items :+ item, before.issued :+ id))
-        item
-      }
-    }
-    def edit(id: Worklist.Id, edit: Worklist.Edit)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] =
+    )(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Worklist.Item] =
       serial {
-        find(id).flatMap(Worklist.edited(_, edit, Worklist.Time.of(clock))).map { item =>
+        state.get().items.find(_.id == id).toRight(Worklist.missing(id))
+      }
+    def add(added: Worklist.Added)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] = state.joined {
+      serial {
+        Worklist.checked(added).map { checked =>
           val before = state.get()
-          state.set(State(before.items.map(current => if current.id == id then item else current), before.issued))
+          val id = Worklist.Id.following(before.issued)
+          val item = Worklist.made(id, checked, Worklist.Time.of(clock))
+          state.set(State(before.items :+ item, before.issued :+ id))
           item
         }
       }
-    def remove(id: Worklist.Id)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] = serial {
-      find(id).map { item =>
-        val before = state.get()
-        state.set(State(before.items.filterNot(_.id == id), before.issued))
-        item
+    }
+    def edit(id: Worklist.Id, edit: Worklist.Edit)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] =
+      state.joined {
+        serial {
+          find(id).flatMap(Worklist.edited(_, edit, Worklist.Time.of(clock))).map { item =>
+            val before = state.get()
+            state.set(State(before.items.map(current => if current.id == id then item else current), before.issued))
+            item
+          }
+        }
+      }
+    def remove(id: Worklist.Id)(using Granted.LibraryWrite): Either[Problems, Worklist.Item] = state.joined {
+      serial {
+        find(id).map { item =>
+          val before = state.get()
+          state.set(State(before.items.filterNot(_.id == id), before.issued))
+          item
+        }
       }
     }

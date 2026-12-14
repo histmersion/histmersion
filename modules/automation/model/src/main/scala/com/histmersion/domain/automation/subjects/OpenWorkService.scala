@@ -3,8 +3,7 @@ package domain.automation.subjects
 
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
-
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 trait OpenWorkService:
   def read(now: OpenWork.Time): Either[Problems, OpenWork.Snapshot]
@@ -16,8 +15,8 @@ object OpenWorkService:
   final private class Implementation(transactor: Transactor, repository: OpenWork.Repository) extends OpenWorkService:
     def read(now: OpenWork.Time): Either[Problems, OpenWork.Snapshot] = transactor.read(repository.read(now))
 
-  final class InMemory(state: AtomicReference[OpenWork.Snapshot]) extends OpenWorkService:
-    def read(now: OpenWork.Time): Either[Problems, OpenWork.Snapshot] =
+  final class InMemory(state: SharedState[OpenWork.Snapshot]) extends OpenWorkService:
+    def read(now: OpenWork.Time): Either[Problems, OpenWork.Snapshot] = {
       val snapshot = state.get()
       Right(
         OpenWork.Snapshot.ordered(
@@ -28,3 +27,4 @@ object OpenWorkService:
           )
         )
       )
+    }

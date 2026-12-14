@@ -8,17 +8,17 @@ import domain.catalogue.places.refinement.{Service, SiteType}
 import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import util.database.SharedState
 import util.identity.Ids
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryMapTileServiceSuite extends MapTileServiceContract:
   protected def withFixture[A](use: MapTileServiceContract.Fixture => A): A =
-    withState(AtomicReference(CatalogueState.empty))(use)
+    withState(SharedState(CatalogueState.empty))(use)
 
-  private def withState[A](state: AtomicReference[CatalogueState])(use: MapTileServiceContract.Fixture => A): A =
+  private def withState[A](state: SharedState[CatalogueState])(use: MapTileServiceContract.Fixture => A): A =
     val settings = MapTileServiceContract.settings
     val clock = Clock.fixed(Instant.parse("2026-12-12T00:00:00Z"), ZoneOffset.UTC)
     val events = EventService.InMemory(
@@ -58,7 +58,7 @@ final class InMemoryMapTileServiceSuite extends MapTileServiceContract:
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val id = Place.Id("wikidata_q1")
-    val state = AtomicReference(
+    val state = SharedState(
       CatalogueState(
         places = Map(
           id -> Place(

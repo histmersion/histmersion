@@ -7,11 +7,10 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-
-import java.util.concurrent.atomic.AtomicReference
 
 final class FindingPlacesSuite extends FunSuite:
   private val id = Place.Id("zz_site")
@@ -52,7 +51,7 @@ final class FindingPlacesSuite extends FunSuite:
   test("losing one location preserves another and reset restores the edited location"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
-    val kept = AtomicReference(state())
+    val kept = SharedState(state())
     val service = PlaceService.InMemory(kept, codec, tolerance)
     val changed = service
       .setOverride(id, Place.OverrideEdit.Put(None, Some((Some(Year(-2000L)), Some(Year(-1900L)))), None, None))

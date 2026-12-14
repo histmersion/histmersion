@@ -7,6 +7,7 @@ import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
+import util.database.SharedState
 import util.identity.Ids
 
 import hearth.kindlings.optics.syntax.*
@@ -14,7 +15,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class EventsControllersSuite extends FunSuite:
   private def event(id: Event.Id): Event = Event(
@@ -50,7 +50,7 @@ final class EventsControllersSuite extends FunSuite:
     def point(at: Place.Point) =
       Event.Geometry.lifted(s"point ${Place.Lat.rawOf(at.lat)} ${Place.Lon.rawOf(at.lon)}")
 
-  private def controllers(state: AtomicReference[CatalogueState]): EventsControllers =
+  private def controllers(state: SharedState[CatalogueState]): EventsControllers =
     EventsControllers(
       events = EventService.InMemory(
         state,
@@ -108,7 +108,7 @@ final class EventsControllersSuite extends FunSuite:
 
   test("leads preserve the requested page size and offset"):
     val records = Vector(event(Event.Id("a")), event(Event.Id("b")), event(Event.Id("c")))
-    val state = AtomicReference(CatalogueState(events = records.map(record => record.id -> record).toMap))
+    val state = SharedState(CatalogueState(events = records.map(record => record.id -> record).toMap))
     val input: EventsOperations.ListInput = (
       None,
       Vector.empty,
@@ -130,7 +130,7 @@ final class EventsControllersSuite extends FunSuite:
     assertEquals(controllers(state).leads(input).map(_.leads.map(_.eventId)), Right(Vector(WireEvent.Id("b"))))
 
   test("a patch's point becomes the event's own geometry, auto forgets the stated scale, an empty item clears it"):
-    val state = AtomicReference(CatalogueState(events = Map(Event.Id("a") -> stated(Event.Scale.Regional))))
+    val state = SharedState(CatalogueState(events = Map(Event.Id("a") -> stated(Event.Scale.Regional))))
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val changed = controllers(state)
       .patch(
@@ -153,7 +153,7 @@ final class EventsControllersSuite extends FunSuite:
     assertEquals(changed.wikidata, None)
 
   test("a patch refuses a half point, a point beside a geometry, a malformed item and an unknown scale"):
-    val state = AtomicReference(CatalogueState(events = Map(Event.Id("a") -> event(Event.Id("a")))))
+    val state = SharedState(CatalogueState(events = Map(Event.Id("a") -> event(Event.Id("a")))))
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val asked = controllers(state)
     def refused(body: WireEvent.Patch) = asked.patch((WireEvent.Id("a"), body)).left.map(_.toVector)
@@ -252,7 +252,7 @@ final class EventsControllersSuite extends FunSuite:
     )
 
   test("an import of a configured catalogue no plugin serves is Unavailable before any job is created"):
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val rig = EventsJobRunnerSuite.Rig(state, EventJobs.Catalogues.unregistered, None)
     val asked = WireEvent.ImportRequest(

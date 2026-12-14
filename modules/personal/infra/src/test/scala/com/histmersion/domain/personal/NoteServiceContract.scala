@@ -1,18 +1,22 @@
-package com.histmersion.domain.personal
+package com.histmersion
+package domain.personal
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.User
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.Words
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.paging.Paging
+import domain.kernel.principal.User
+import domain.kernel.problem.Problems
+import domain.kernel.time.{Period, Year}
+import kernel.Words
+import util.database.SharedState
+import util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
+
+import munit.FunSuite
+
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
-import munit.FunSuite
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class NoteServiceContract extends FunSuite:
   protected def withService[A](site: NoteService.Site)(use: NoteService => A): A
@@ -26,7 +30,7 @@ abstract class NoteServiceContract extends FunSuite:
   private def referring[A](use: (NoteService, Referable.InMemory) => A): A =
     val clock = Ticking(Instant.parse("2026-12-04T10:15:30.123456Z"))
     val origin = Id.v7[Origin](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-    val articles = Referable.InMemory(Reference.Kind.Article, AtomicReference(Referable.Records.empty))
+    val articles = Referable.InMemory(Reference.Kind.Article, SharedState(Referable.Records.empty))
     val referables = Referables.of(Vector(articles)).getOrElse(fail("one owner per kind"))
     withService(
       NoteService.Site(clock = clock, ids = Ids(clock, Random(23)), origin = origin, referables = referables)

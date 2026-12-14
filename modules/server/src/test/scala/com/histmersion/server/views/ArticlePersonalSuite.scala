@@ -23,6 +23,7 @@ import domain.personal.{
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug, WritingService}
 import kernel.Words
 import server.{PersonalOwners, TestComposition}
+import util.database.SharedState
 import util.identity.{Ids, Origin, Readable, Readables, Record, RecordService, Referable, Referables, Reference}
 
 import hearth.kindlings.optics.syntax.*
@@ -30,7 +31,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class ArticlePersonalSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:00:00Z"), ZoneOffset.UTC)
@@ -59,19 +59,19 @@ final class ArticlePersonalSuite extends FunSuite:
   private def item: Target.Item = Target.Item(Reference.Kind.Article, Target.Key("walls"), None)
 
   private def referable(articles: ArticleService): Referable =
-    Referable.Recorded(ArticleReferable(articles), RecordService.InMemory(AtomicReference(Record.Fates.none)))
+    Referable.Recorded(ArticleReferable(articles), RecordService.InMemory(SharedState(Record.Fates.none)))
 
   test("article titles and stable UIDs flow through bookmark and note services"):
-    val kept = AtomicReference(state)
+    val kept = SharedState(state)
     val articles = ArticleService.InMemory(kept)
     val contribution = referable(articles)
     val referables = Referables.of(Vector(contribution)).getOrElse(fail("article contribution"))
     val bookmarks = BookmarkService.InMemory(
-      AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+      SharedState(Map.empty[Id[Bookmark], Bookmark]),
       BookmarkService.Site(clock, Ids(clock, Random(17)), origin, referables)
     )
     val notes = NoteService.InMemory(
-      AtomicReference(Map.empty[Id[Note], Note]),
+      SharedState(Map.empty[Id[Note], Note]),
       NoteService.Site(clock, Ids(clock, Random(29)), origin, referables)
     )
     val added = bookmarks
@@ -119,13 +119,13 @@ final class ArticlePersonalSuite extends FunSuite:
     assertEquals(contribution.resolve(Reference.Kind.Article, item.key), Right(Some(resolved)))
 
   test("article unread uses its service, excludes read UIDs after rename and ignores another kind's keys"):
-    val kept = AtomicReference(state)
+    val kept = SharedState(state)
     val articles = ArticleService.InMemory(kept)
     val references = Referables.of(Vector(referable(articles))).getOrElse(fail("article referable"))
     val contribution = ArticleReadable(articles)
     val readables = Readables.of(Vector(contribution)).getOrElse(fail("article readable"))
     val reading = ReadingService.InMemory(
-      AtomicReference(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
+      SharedState(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
       ReadingService.Site(clock, Ids(clock, Random(31)), origin, references, readables)
     )
     val page = Paging.first(Paging.Size(10))
@@ -160,9 +160,9 @@ final class ArticlePersonalSuite extends FunSuite:
       .setTo(Slug("gate"))
       .modify(_.uid)
       .setTo(Id.v7[Record](clock.instant(), Id.Random(high = 2L, low = 3L)))
-    val kept = AtomicReference(state.modify(_.articles).setTo(Map(article.slug -> article, other.slug -> other)))
+    val kept = SharedState(state.modify(_.articles).setTo(Map(article.slug -> article, other.slug -> other)))
     val articles = ArticleService.InMemory(kept)
-    val fates = AtomicReference(Record.Fates.none)
+    val fates = SharedState(Record.Fates.none)
     val composition = TestComposition(
       "histmersion { server { port = 8000 } }",
       Vector.empty,
@@ -175,7 +175,7 @@ final class ArticlePersonalSuite extends FunSuite:
         articles,
         composition.events,
         TestComposition.eventReading,
-        IdentityService.InMemory(AtomicReference(LibraryState.empty), Source.Media()),
+        IdentityService.InMemory(SharedState(LibraryState.empty), Source.Media()),
         RecordService.InMemory(fates)
       )
       .getOrElse(fail("owners"))
@@ -193,7 +193,7 @@ final class ArticlePersonalSuite extends FunSuite:
       RecordService.InMemory(fates)
     )
     val bookmarks = BookmarkService.InMemory(
-      AtomicReference(Map.empty[Id[Bookmark], Bookmark]),
+      SharedState(Map.empty[Id[Bookmark], Bookmark]),
       BookmarkService.Site(clock, Ids(clock, Random(17)), origin, owners.referables)
     )
     Vector(item, Target.Item(Reference.Kind.Article, Target.Key("gate"), None)).foreach { marked =>

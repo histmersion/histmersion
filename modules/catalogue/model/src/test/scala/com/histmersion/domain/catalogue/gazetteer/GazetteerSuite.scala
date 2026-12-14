@@ -1,12 +1,14 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.places.{CatalogueState, Place}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import java.util.concurrent.atomic.AtomicReference
+import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import util.database.SharedState
+
 import munit.FunSuite
 
 final class GazetteerSuite extends FunSuite:
@@ -124,7 +126,7 @@ final class GazetteerSuite extends FunSuite:
     assert(attempts.exists(_.approx.isDefined))
 
   test("importBatch creates places, names and links, and records the seen refs"):
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(state, site)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = web
@@ -169,7 +171,7 @@ final class GazetteerSuite extends FunSuite:
     )
 
   test("importText upserts seed places and reports dangling part_of links"):
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(state, site)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Creator = web
@@ -205,7 +207,7 @@ final class GazetteerSuite extends FunSuite:
     assert(state.get().relations.isEmpty)
 
   test("geocode resolves a name to a placed point"):
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(state, site)
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
@@ -236,7 +238,7 @@ final class GazetteerSuite extends FunSuite:
     assert(Geocode.Description.rawOf(found.describe).contains("Hattusa"))
 
   test("sources list pins the manifest, then the lpf drops"):
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(state, site)
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     val files = new Gazetteer.Files:

@@ -7,6 +7,7 @@ import domain.automation.subjects.{Approval, OpenWork, OpenWorkService}
 import domain.library.acquisition.OpenWorkControllers
 import domain.library.acquisition.Worklist
 import kernel.Newtype
+import util.database.SharedState
 import util.runtime.Live
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
@@ -15,8 +16,6 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
-
-import java.util.concurrent.atomic.AtomicReference
 
 final class ProposalProjectionSuite extends FunSuite:
   private def selection: String =
@@ -57,7 +56,7 @@ final class ProposalProjectionSuite extends FunSuite:
       .modify(_.evidence)
       .setTo(payload.evidence)
     val state = OpenWork.Snapshot(Vector(decision), Vector.empty, Vector.empty)
-    val controllers = OpenWorkControllers(OpenWorkService.InMemory(AtomicReference(state)), Live.fixed(Set.empty))
+    val controllers = OpenWorkControllers(OpenWorkService.InMemory(SharedState(state)), Live.fixed(Set.empty))
     controllers.read(Worklist.Time.lift.carried(OpenWorkServiceContract.now), None, None).getOrElse(fail("read")) match
       case Vector((Research.Item.Decision(approval, _), _)) => approval
       case _                                                => fail("decision")
@@ -112,7 +111,7 @@ final class ProposalProjectionSuite extends FunSuite:
       base
     )
     val controllers = OpenWorkControllers(
-      OpenWorkService.InMemory(AtomicReference(OpenWork.Snapshot(decisions, Vector.empty, Vector.empty))),
+      OpenWorkService.InMemory(SharedState(OpenWork.Snapshot(decisions, Vector.empty, Vector.empty))),
       Live.fixed(Set(Approval.Kind("goal-plan"), Approval.Kind("edge")))
     )
     assertEquals(

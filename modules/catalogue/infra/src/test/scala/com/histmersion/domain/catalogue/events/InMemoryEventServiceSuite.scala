@@ -2,18 +2,18 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.places.CatalogueState
+import util.database.SharedState
 import util.identity.Ids
 
 import hearth.kindlings.optics.syntax.*
 
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class InMemoryEventServiceSuite extends EventServiceContract:
   protected def withService[A](use: EventService => A): A =
     use(
       EventService.InMemory(
-        state = new AtomicReference(CatalogueState.empty),
+        state = new SharedState(CatalogueState.empty),
         geometry = GeometryCodec(),
         proximity = proximity,
         clock = clock,
@@ -54,7 +54,7 @@ final class InMemoryEventServiceSuite extends EventServiceContract:
 
   private def seeded(state: CatalogueState): EventService =
     EventService.InMemory(
-      state = new AtomicReference(state),
+      state = new SharedState(state),
       geometry = GeometryCodec(),
       proximity = proximity,
       clock = clock,

@@ -6,12 +6,12 @@ import domain.catalogue.places.CatalogueState
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import kernel.Newtype
+import util.database.SharedState
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.{Matcher, Pattern}
 
 import scala.annotation.tailrec
@@ -249,27 +249,29 @@ object Attestation:
     trait Kept:
       def restore(): Unit
 
-    final class InMemory(state: AtomicReference[CatalogueState]) extends SourceReferences:
+    final class InMemory(state: SharedState[CatalogueState]) extends SourceReferences:
       def kept: Kept =
         val before = state.get()
         () => state.set(before)
 
       def renamed(from: Event.Citekey, to: Event.Citekey)(using WriteTx): Either[Problems, Renamed] =
-        @tailrec def attempt(): Renamed =
-          val before: CatalogueState = state.get()
-          val moves = retargets(before.attestations, from = from, to = to)
-          val targets = moves.map(move => move.id -> move.to).toMap
-          val after = before
-            .modify(_.attestations)
-            .using(_.map { attestation =>
-              val moved =
-                targets.get(attestation.id).fold(attestation)(next => attestation.modify(_.targetId).setTo(next))
-              if moved.citekey == from then moved.modify(_.citekey).setTo(to) else moved
-            })
-          if CatalogueState.compareAndSet(state)(before = before, after = after) then renamedOf(moves) else attempt()
-        Right(attempt())
+        state.joined {
+          @tailrec def attempt(): Renamed =
+            val before: CatalogueState = state.get()
+            val moves = retargets(before.attestations, from = from, to = to)
+            val targets = moves.map(move => move.id -> move.to).toMap
+            val after = before
+              .modify(_.attestations)
+              .using(_.map { attestation =>
+                val moved =
+                  targets.get(attestation.id).fold(attestation)(next => attestation.modify(_.targetId).setTo(next))
+                if moved.citekey == from then moved.modify(_.citekey).setTo(to) else moved
+              })
+            if CatalogueState.compareAndSet(state)(before = before, after = after) then renamedOf(moves) else attempt()
+          Right(attempt())
+        }
 
-      def counted(citekey: Event.Citekey)(using ReadTx): Either[Problems, Counted] =
+      def counted(citekey: Event.Citekey)(using ReadTx): Either[Problems, Counted] = {
         val all = state.get().attestations
         Right(
           Counted(
@@ -277,12 +279,17 @@ object Attestation:
             pointing = Rows.counted(all.count(pointing(_, citekey)))
           )
         )
+      }
 
       def deleting(citekey: Event.Citekey)(using WriteTx): Either[Problems, Unit] =
-        val _ = CatalogueState.updated(state)((kept: CatalogueState) =>
-          kept.modify(_.attestations).using(_.filterNot(found => found.citekey == citekey || pointing(found, citekey)))
-        )
-        Right(())
+        state.joined {
+          val _ = CatalogueState.updated(state)((kept: CatalogueState) =>
+            kept
+              .modify(_.attestations)
+              .using(_.filterNot(found => found.citekey == citekey || pointing(found, citekey)))
+          )
+          Right(())
+        }
 
   enum Problem extends KernelProblem derives CanEqual:
     case Missing(id: Id)

@@ -13,9 +13,12 @@ import domain.library.Citekey
 import domain.library.acquisition.*
 import domain.library.citations.{Articles, CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.ingest.PostgresQueueItemRepository
+import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, Converter, Originals}
 import domain.library.sources.{Body, Source as LibrarySource}
 import kernel.Secret
+import util.database.SharedState
 import util.database.{Instance, TestDatabase}
 import util.http.Header
 import util.identity.Ids
@@ -34,7 +37,6 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.{Clock, Duration, Instant, LocalDate}
 import java.util.{Random, UUID}
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.io.Source
 import scala.util.Try
@@ -174,7 +176,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
         val worklist = WorklistService(database.transactor, PostgresWorklistRepository(), TestComposition.clock)
         val attempts = AttemptService(database.transactor, PostgresAttemptRepository(), worklist)
         val candidates = CandidateService(database.transactor, PostgresCandidateRepository(), TestComposition.clock)
-        val jobState = AtomicReference(Map.empty[Id[Job], Job])
+        val jobState = SharedState(Map.empty[Id[Job], Job])
         val jobs = JobService.InMemory(jobState, TestComposition.clock, Ids(TestComposition.clock, Random(12)))
         val searching = HttpCandidates(
           fixture.http,
@@ -219,7 +221,7 @@ final class AcquireWorkflowReplaySuite extends FunSuite:
             )
           ),
           converter = converter,
-          items = AcquisitionItems(database.transactor)
+          items = AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository()))
         )
         given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
         val creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))

@@ -1,12 +1,16 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
-import com.histmersion.plugin.api.{Http, Plugin, UpstreamBudget}
-import com.histmersion.util.runtime.{Live, Serial}
+import domain.library.acquisition.{CoreQuota, UpstreamQuotaService}
+import plugin.api.{Http, Plugin, UpstreamBudget}
+import util.database.SharedState
+import util.runtime.{Live, Serial}
+
 import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class CoreBudgetSuite extends FunSuite:
   private val clock = Clock.fixed(Instant.parse("2026-12-05T12:00:00Z"), ZoneOffset.UTC)
@@ -21,7 +25,7 @@ final class CoreBudgetSuite extends FunSuite:
   )
 
   test("the plugin's lookup and a host search share reservations across a limits reload and lender replacement"):
-    val persisted = AtomicReference(Option.empty[CoreQuota.State])
+    val persisted = SharedState(Option.empty[CoreQuota.State])
     val service = UpstreamQuotaService.InMemory(persisted, clock)
     val live = AtomicReference(limits)
     val settings = new Live[CoreQuota.Limits]:
@@ -42,7 +46,7 @@ final class CoreBudgetSuite extends FunSuite:
     assertEquals(service.state().map(_.searchTokens), Right(CoreQuota.Count(1L)))
 
   test("HTTP date Retry-After and CORE's rate headers on a throttled failure are persisted before the next request"):
-    val persisted = AtomicReference(Option.empty[CoreQuota.State])
+    val persisted = SharedState(Option.empty[CoreQuota.State])
     val service = UpstreamQuotaService.InMemory(persisted, clock)
     val core = CoreBudget(service, Live.fixed(limits), clock, Serial.Pause.waiting)
     core.observe(
@@ -66,6 +70,6 @@ final class CoreBudgetSuite extends FunSuite:
     assertEquals(restarted.state().map(_.window.flatMap(_.limit)), Right(Some(CoreQuota.Count(10L))))
 
   test("the lender returns one budget across callers"):
-    val service = UpstreamQuotaService.InMemory(AtomicReference(Option.empty[CoreQuota.State]), clock)
+    val service = UpstreamQuotaService.InMemory(SharedState(Option.empty[CoreQuota.State]), clock)
     val lender = CoreBudget.Lender(service, Live.fixed(limits), clock, Serial.Pause.waiting)
     assert(lender.budget(UpstreamBudget.Upstream("core")) eq lender.budget(UpstreamBudget.Upstream("core")))

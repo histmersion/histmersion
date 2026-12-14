@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.maptiles
 
+import domain.catalogue.events.TileRead
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
@@ -60,7 +61,7 @@ final class PostgresMapTileServiceSuite extends MapTileServiceContract:
           MapTileServiceContract.Fixture(
             MapTileService(
               database.transactor,
-              TileRepo(repository, Event.Query.SourceFilter.none, None),
+              TileRepo(TileRead(repository), Event.Query.SourceFilter.none, None),
               MvtWriter(),
               MapTileServiceContract.live(settings)
             ),

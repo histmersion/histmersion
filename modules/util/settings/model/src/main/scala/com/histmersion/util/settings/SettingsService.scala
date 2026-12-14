@@ -1,9 +1,11 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.grant.Granted
+import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
@@ -38,26 +40,30 @@ object SettingsService:
 
     def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked] = restarter.restart()
 
-  final class InMemory(state: AtomicReference[State]) extends SettingsService:
-    def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] =
-      val current = state.get
+  final class InMemory(state: SharedState[State]) extends SettingsService:
+    def page(within: Option[Setting.Key])(using Granted.SettingsRead): Either[Problems, Page] = {
+      val current = state.get()
       Right(Page.of(current.header, current.catalogue, current.readings, within))
+    }
 
     def reload()(using Granted.SettingsWrite): Reload.Report =
-      Reloader.unchanged(Reload.Generation(0L), state.get.header.file).reload()
+      Reloader.unchanged(Reload.Generation(0L), state.get().header.file).reload()
 
     def restart()(using Granted.SettingsWrite): Either[Problems, Restarter.Asked] =
-      state.get.header.restart match
+      state.get().header.restart match
         case Page.Restart.Restartable => Right(Restarter.Asked.Restarting)
         case Page.Restart.Manual      => Restarter.manual.restart()
 
     def write(write: Write)(using Granted.SettingsWrite): Either[Problems, Write.Written] =
-      @tailrec def attempt(): Either[Problems, Write.Written] =
-        val current = state.get
-        InMemory.written(current, write) match
-          case Left(problems)         => Left(problems)
-          case Right((next, written)) => if state.compareAndSet(current, next) then Right(written) else attempt()
-      attempt()
+      state.joined {
+        @tailrec def attempt(): Either[Problems, Write.Written] =
+          val current = state.get()
+          InMemory.written(current, write) match
+            case Left(problems)         => Left(problems)
+            case Right((next, written)) =>
+              if state.compareAndSet(before = current, after = next) then Right(written) else attempt()
+        attempt()
+      }
 
   object InMemory:
     private def written(current: State, write: Write): Either[Problems, (State, Write.Written)] =

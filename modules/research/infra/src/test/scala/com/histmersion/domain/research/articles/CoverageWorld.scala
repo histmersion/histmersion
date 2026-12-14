@@ -10,13 +10,13 @@ import domain.library.citations.{Articles, CitationService, Cited, Edge}
 import domain.library.search.{Search, SearchService}
 import domain.library.sources.{ArticleMentions, Body, Passages, Source, SourceService}
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.{Ids, Origin, Record}
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 object CoverageWorld:
   private object Moment extends Newtype[Instant, Pure]:
@@ -140,7 +140,7 @@ object CoverageWorld:
       most: Search.Selection.Most,
       renamed: Map[Citekey, Citekey]
   ): CoverageService.Site =
-    val state = AtomicReference(library(renamed))
+    val state = SharedState(library(renamed))
     val sourced = SourceService.InMemory(
       state,
       SourceService.Site(
@@ -165,9 +165,9 @@ object CoverageWorld:
       sources = sourced,
       search = SearchService.InMemory(
         state = state,
-        placed = AtomicReference(Vector.empty),
+        placed = SharedState(Vector.empty),
         site = SearchService.Site(
-          places = PlaceScopeService.InMemory(AtomicReference(CatalogueState.empty)),
+          places = PlaceScopeService.InMemory(SharedState(CatalogueState.empty)),
           snippet = Search.SnippetWords(30)
         )
       ),

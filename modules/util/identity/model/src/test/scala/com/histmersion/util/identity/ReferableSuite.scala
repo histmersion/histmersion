@@ -1,17 +1,20 @@
-package com.histmersion.util.identity
+package com.histmersion
+package util.identity
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import java.time.{Clock, Instant, ZoneOffset}
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import util.database.SharedState
+
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class ReferableSuite extends FunSuite:
   private def uid(low: Long): Id[Record] =
     Id.v7[Record](Instant.parse("2026-12-04T10:00:00Z"), Id.Random(high = 1L, low = low))
 
   private def sources: Referable.InMemory =
-    Referable.InMemory(Reference.Kind.Source, AtomicReference(Referable.Records.empty))
+    Referable.InMemory(Reference.Kind.Source, SharedState(Referable.Records.empty))
 
   private val hittite = Reference.Key("hittite2003")
   private val beckman = Reference.Key("beckman2003")
@@ -21,7 +24,7 @@ final class ReferableSuite extends FunSuite:
   private def source(key: Reference.Key, id: Option[Id[Record]]): Reference =
     Reference(Reference.Kind.Source, key, id)
 
-  final private class Owned(records: AtomicReference[Referable.Records]) extends Referable.Owner:
+  final private class Owned(records: SharedState[Referable.Records]) extends Referable.Owner:
     def kind: Reference.Kind = Reference.Kind.Source
 
     def known(keys: Set[Reference.Key], uids: Set[Id[Record]]): Either[Problems, Referable.Known] =
@@ -36,11 +39,11 @@ final class ReferableSuite extends FunSuite:
       )
 
   private def both(change: Referable.InMemory => Unit): (Referable, Referable) =
-    val records = AtomicReference(Referable.Records.empty)
+    val records = SharedState(Referable.Records.empty)
     val inMemory = Referable.InMemory(Reference.Kind.Source, records)
     change(inMemory)
     val kept = records.get()
-    val fates = RecordService.InMemory(AtomicReference(Record.Fates(kept.redirects, kept.tombstones)))
+    val fates = RecordService.InMemory(SharedState(Record.Fates(kept.redirects, kept.tombstones)))
     (inMemory, Referable.Recorded(Owned(records), fates))
 
   test("a record resolves by its key or an old one, with its uid, and nothing else resolves"):

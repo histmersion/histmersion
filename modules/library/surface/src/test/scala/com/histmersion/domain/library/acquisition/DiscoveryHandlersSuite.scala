@@ -9,13 +9,13 @@ import domain.kernel.time.Year
 import domain.library.{LibraryHandlersSuite, LibraryState}
 import domain.library.sources.{ArticleMentions, Body, SourceService}
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
 import munit.FunSuite
 
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class DiscoveryHandlersSuite extends FunSuite:
   final private class Unanswering extends Scholarly:
@@ -39,7 +39,7 @@ final class DiscoveryHandlersSuite extends FunSuite:
   private def handled(grants: Set[Grant.Name]): (DiscoveryRoutes, Retraction.Mirror) =
     val clock = LibraryHandlersSuite.clock
     val sources = SourceService.InMemory(
-      AtomicReference(LibraryState.empty),
+      SharedState(LibraryState.empty),
       SourceService.Site(
         clock = clock,
         passages = LibraryHandlersSuite.limits,
@@ -51,7 +51,7 @@ final class DiscoveryHandlersSuite extends FunSuite:
       )
     )
     val scholarly = Unanswering()
-    val assessments = AssessmentService.InMemory(AtomicReference(AssessmentService.State.empty), sources, clock)
+    val assessments = AssessmentService.InMemory(SharedState(AssessmentService.State.empty), sources, clock)
     val mirror = Retraction.Mirror(scholarly, assessments, Scholarly.Address("http://zq.test/rw.csv"))
     val discovery = Discovery(
       sources,

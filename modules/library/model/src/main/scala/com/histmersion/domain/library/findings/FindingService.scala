@@ -1,11 +1,12 @@
-package com.histmersion.domain.library.findings
+package com.histmersion
+package domain.library.findings
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.sources.{Source, SourceService}
-import com.histmersion.util.nonempty.NonEmptyVector
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.database.Transactor
+import domain.kernel.problem.Problems
+import domain.library.{Citekey, LibraryState}
+import domain.library.sources.{Source, SourceService}
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
 
 trait FindingService:
   def ofSource(citekey: Citekey): Either[Problems, Vector[Finding]]
@@ -22,6 +23,6 @@ object FindingService:
     def ofSource(citekey: Citekey): Either[Problems, Vector[Finding]] =
       located(sources, citekey).flatMap(current => transactor.read(repository.ofSource(current)))
 
-  final class InMemory(state: AtomicReference[LibraryState], sources: SourceService) extends FindingService:
+  final class InMemory(state: SharedState[LibraryState], sources: SourceService) extends FindingService:
     def ofSource(citekey: Citekey): Either[Problems, Vector[Finding]] =
       located(sources, citekey).map(current => state.get().findings.filter(_.citekey == current).sortBy(_.id))

@@ -16,6 +16,7 @@ import domain.kernel.principal.Principal
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import plugin.api.{Json, SiteTypeRefiner, Text}
+import util.database.SharedState
 import util.http.{Http, Response, Status, Url}
 import util.jobs.Job
 import util.jobs.verified.Stage
@@ -80,7 +81,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       importSource = Some(Place.ImportSource("wikidata"))
     )
     val state =
-      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
+      SharedState(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
     val composition = TestComposition(
       reference,
       Vector.empty,
@@ -157,7 +158,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
     val place =
       Place(Place.Id("wikidata_q1"), Place.Label("Missing item"), importSource = Some(Place.ImportSource("wikidata")))
     val state =
-      AtomicReference(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
+      SharedState(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
     val service = RefinementService.InMemory(state)
     val composition = TestComposition(
       reference,
@@ -191,7 +192,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       Place(Place.Id("wikidata_q1"), Place.Label("First"), importSource = Some(Place.ImportSource("wikidata"))),
       Place(Place.Id("wikidata_q2"), Place.Label("Second"), importSource = Some(Place.ImportSource("wikidata")))
     )
-    val state = AtomicReference(
+    val state = SharedState(
       CatalogueState(
         places = places.map(place => place.id -> place).toMap,
         placements = Set("zzrefine1" -> places(0).id, "zzrefine2" -> places(1).id)
@@ -302,7 +303,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       val _ = requests.updateAndGet(_ :+ request.url)
       Right(Response(Status(200), Vector.empty, response))
     )
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(
       state,
       GazetteerService.Site(
@@ -381,7 +382,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       zipped("""{"features":[{"properties":{"Name":"Crafted polity","FromYear":-100,"ToYear":-1},"geometry":null}]}""")
     )
     val http = Http.scripted(_ => Right(Response(Status(200), Vector.empty, response.get())))
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val service = GazetteerService.InMemory(
       state,
       GazetteerService.Site(

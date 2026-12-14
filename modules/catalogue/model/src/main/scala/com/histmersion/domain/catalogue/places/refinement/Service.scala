@@ -5,6 +5,7 @@ import domain.catalogue.places.{CatalogueState, Place}
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
+import util.database.SharedState
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterjson.Json
@@ -12,7 +13,6 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.util.Try
 
@@ -35,8 +35,8 @@ object Service:
     def setTypes(results: Vector[SiteType.Result])(using Granted.CatalogueWrite): Either[Problems, Unit] =
       transactor.write(repository.setTypes(results))
 
-  final class InMemory(state: AtomicReference[CatalogueState]) extends Service:
-    def pending(refresh: SiteType.Refresh)(using Granted.CatalogueWrite): Either[Problems, Vector[SiteType.Pending]] =
+  final class InMemory(state: SharedState[CatalogueState]) extends Service:
+    def pending(refresh: SiteType.Refresh)(using Granted.CatalogueWrite): Either[Problems, Vector[SiteType.Pending]] = {
       val snapshot = state.get()
       Right(
         snapshot.places.valuesIterator
@@ -63,25 +63,28 @@ object Service:
             )
           }
       )
+    }
 
     def setTypes(results: Vector[SiteType.Result])(using Granted.CatalogueWrite): Either[Problems, Unit] =
-      val _ = CatalogueState.updated(state)((snapshot: CatalogueState) =>
-        snapshot
-          .modify(_.places)
-          .using { places =>
-            val updates = results.map(result => result.id -> result).toMap
-            places.map { (id, place) =>
-              id -> updates
-                .get(id)
-                .filter(_ => place.importSource.exists(source => Place.ImportSource.rawOf(source) == "wikidata"))
-                .fold(place)(result =>
-                  place
-                    .modify(_.siteType)
-                    .setTo(result.kind.map(kind => Place.Entry.SiteType.lift.carried(kind.wire)))
-                    .modify(_.siteTypeAsked)
-                    .setTo(Place.Asked.Asked)
-                )
+      state.joined {
+        val _ = CatalogueState.updated(state)((snapshot: CatalogueState) =>
+          snapshot
+            .modify(_.places)
+            .using { places =>
+              val updates = results.map(result => result.id -> result).toMap
+              places.map { (id, place) =>
+                id -> updates
+                  .get(id)
+                  .filter(_ => place.importSource.exists(source => Place.ImportSource.rawOf(source) == "wikidata"))
+                  .fold(place)(result =>
+                    place
+                      .modify(_.siteType)
+                      .setTo(result.kind.map(kind => Place.Entry.SiteType.lift.carried(kind.wire)))
+                      .modify(_.siteTypeAsked)
+                      .setTo(Place.Asked.Asked)
+                  )
+              }
             }
-          }
-      )
-      Right(())
+        )
+        Right(())
+      }

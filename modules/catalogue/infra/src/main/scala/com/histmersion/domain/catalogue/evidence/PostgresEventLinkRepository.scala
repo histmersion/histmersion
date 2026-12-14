@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.evidence
 
-import domain.catalogue.events.{Event, EventService, PostgresEventRepository}
+import domain.catalogue.events.{Event, EventReadService, EventService}
 import domain.catalogue.stored.CandidatePassageJson
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
@@ -17,7 +17,7 @@ import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 
 final class PostgresEventLinkRepository(
-    events: PostgresEventRepository
+    events: EventReadService
 ) extends EventLinkService.Repository:
   private def unreadable(column: Schema.Column): Problems =
     NonEmptyVector.one(
@@ -118,20 +118,13 @@ final class PostgresEventLinkRepository(
       years: EventService.Tolerance.Years,
       limit: EventService.Limit
   )(using ReadTx): Either[Problems, Vector[Event.FindingRef]] =
-    events.nearFindingsPublic(id, km, years, limit)
+    events.nearFindings(id, km, years, limit)
 
   def namesOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Vector[String]]] =
-    for
-      label <- sql"SELECT e.label FROM events e WHERE e.id = $id".query[Event.Label].rows.map(_.headOption)
-      names <-
-        sql"""SELECT n.word FROM events e, unnest(e.names) WITH ORDINALITY AS n(word, ord)
-              WHERE e.id = $id ORDER BY n.ord"""
-          .query[Event.Names]
-          .rows
-    yield label.map(l => Event.Label.rawOf(l) +: names.map(Event.Names.rawOf).filterNot(_ == Event.Label.rawOf(l)))
+    events.namesOf(id)
 
   def labelOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Label]] =
-    sql"SELECT e.label FROM events e WHERE e.id = $id".query[Event.Label].rows.map(_.headOption)
+    events.labelOf(id)
 
   def renamedTo(id: Event.Id)(using ReadTx): Either[Problems, Option[Event.Id]] =
     events.renamedTo(id)

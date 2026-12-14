@@ -1,10 +1,11 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.database.Transactor
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.runtime.Serial
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.database.Transactor
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.problem.Problems
+import util.database.SharedState
+import util.runtime.Serial
 
 trait AttemptService:
   def of(items: Vector[Worklist.Id])(using
@@ -31,24 +32,27 @@ object AttemptService:
     ): Either[Problems, Unit] =
       worklist.find(item).flatMap(_ => transactor.write(repository.record(item, attempt, kept)))
 
-  final class InMemory(state: AtomicReference[Map[Worklist.Id, Vector[Attempt]]], worklist: WorklistService)
+  final class InMemory(state: SharedState[Map[Worklist.Id, Vector[Attempt]]], worklist: WorklistService)
       extends AttemptService:
     private val serial = Serial()
     def of(items: Vector[Worklist.Id])(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Map[Worklist.Id, Vector[Attempt]]] = serial {
-      worklist
-        .list(Worklist.Scope.All)
-        .map(all => state.get().filter((id, _) => items.contains(id) && all.exists(_.id == id)))
-    }
+    ): Either[Problems, Map[Worklist.Id, Vector[Attempt]]] =
+      serial {
+        worklist
+          .list(Worklist.Scope.All)
+          .map(all => state.get().filter((id, _) => items.contains(id) && all.exists(_.id == id)))
+      }
     def record(item: Worklist.Id, attempt: Attempt, kept: Attempt.Kept)(using
         Granted.LibraryWrite
-    ): Either[Problems, Unit] = serial {
-      worklist.find(item).map { _ =>
-        val before = state.get()
-        val ordered =
-          (attempt +: before.getOrElse(item, Vector.empty))
-            .sortBy(_.attemptedAt)(using summon[Ordering[Worklist.Time]].reverse)
-        state.set(before.updated(item, Attempt.Kept.first(kept, ordered)))
+    ): Either[Problems, Unit] = state.joined {
+      serial {
+        worklist.find(item).map { _ =>
+          val before = state.get()
+          val ordered =
+            (attempt +: before.getOrElse(item, Vector.empty))
+              .sortBy(_.attemptedAt)(using summon[Ordering[Worklist.Time]].reverse)
+          state.set(before.updated(item, Attempt.Kept.first(kept, ordered)))
+        }
       }
     }

@@ -7,6 +7,8 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.ingest.PostgresQueueItemRepository
+import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Upload, Worker}
 import domain.library.sources.{Body, Source}
 import domain.library.stored.StoredIngest
@@ -142,7 +144,7 @@ final class RealConverterDbSuite extends FunSuite:
                   sources,
                   originals,
                   jobs,
-                  AcquisitionItems(database.transactor),
+                  AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository())),
                   Upload.Size(268435456L),
                   details = StoredIngest
                 ),

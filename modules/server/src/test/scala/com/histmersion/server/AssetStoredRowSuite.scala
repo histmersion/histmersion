@@ -11,19 +11,18 @@ import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
 import domain.library.LibraryState
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository, Source}
+import domain.media.assets.AssetRepo
+import domain.media.assets.MediaRepo
 import domain.media.assets.{
   Asset,
   AssetService,
-  AssetStore,
   Bytes,
   MediaItem,
   Mime,
   Name,
   NewFigure,
   PictureService,
-  PictureStore,
   ReadService,
-  ReadStore,
   Rights,
   TargetFacts
 }
@@ -32,6 +31,7 @@ import kernel.boundary.db.Binary
 import kernel.boundary.db.PeriodDb
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
+import util.database.SharedState
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -43,7 +43,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class AssetStoredRowSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:00:00Z"), ZoneOffset.UTC)
@@ -102,11 +101,8 @@ final class AssetStoredRowSuite extends FunSuite:
         val expected = asset
         val site = AssetService.Site(clock, Ids(clock, Random(77)), expected.provenance.origin)
         val sources = PostgresSourceFacts(PostgresSourceRepository())
-        val service = AssetStore(
-          database.transactor,
-          sources,
-          site
-        )
+        val service =
+          AssetService(transactor = database.transactor, sources = sources, site = site, repository = AssetRepo())
         val owner = Asset.Provider("zq-provider")
         val key = Asset.Key("zq-picture")
         val page = Asset.Url("https://example.test/picture")
@@ -133,7 +129,7 @@ final class AssetStoredRowSuite extends FunSuite:
         )
         val open = service.show(saved.uid).fold(p => fail(p.toString), identity)
         val input = AssetServiceContract.provider(owner, key, 2)
-        val restored = AtomicReference(LibraryState.empty.modify(_.media.assets).setTo(Map(open.uid -> open)))
+        val restored = SharedState(LibraryState.empty.modify(_.media.assets).setTo(Map(open.uid -> open)))
         val memory = PictureService.InMemory(
           restored,
           Source.Media(),
@@ -141,7 +137,13 @@ final class AssetStoredRowSuite extends FunSuite:
           site
         )
         val pictures =
-          PictureStore(database.transactor, sources, TargetFacts.Known[Unit](AssetServiceContract.locations), site)
+          PictureService(
+            transactor = database.transactor,
+            sources = sources,
+            targets = TargetFacts.Known[Unit](AssetServiceContract.locations),
+            site = site,
+            assets = AssetRepo()
+          )
         given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
         val refreshed = pictures
           .save(input, AssetServiceContract.place, Some(open.revision), AssetServiceContract.creator)
@@ -168,7 +170,7 @@ final class AssetStoredRowSuite extends FunSuite:
         )
         val shaped = service.show(saved.uid).fold(p => fail(p.toString), identity)
         assertEquals(shaped.geometry.flatMap(_.position), Some(Place.Point(lat = Place.Lat(2.0), lon = Place.Lon(2.0))))
-        val shapeState = AtomicReference(LibraryState.empty.modify(_.media.assets).setTo(Map(shaped.uid -> shaped)))
+        val shapeState = SharedState(LibraryState.empty.modify(_.media.assets).setTo(Map(shaped.uid -> shaped)))
         val shapeTwin = PictureService.InMemory(
           shapeState,
           Source.Media(),
@@ -197,10 +199,14 @@ final class AssetStoredRowSuite extends FunSuite:
         )
         val emptyGeometry = service.show(saved.uid).fold(p => fail(p.toString), identity)
         val emptyState =
-          AtomicReference(LibraryState.empty.modify(_.media.assets).setTo(Map(emptyGeometry.uid -> emptyGeometry)))
+          SharedState(LibraryState.empty.modify(_.media.assets).setTo(Map(emptyGeometry.uid -> emptyGeometry)))
         val emptyTwin = ReadService.InMemory(emptyState, Source.Media(), Like.Folding.Ascii)
         assert(
-          ReadStore(database.transactor, PostgresSourceFacts(PostgresSourceRepository()))
+          ReadService(
+            transactor = database.transactor,
+            sources = PostgresSourceFacts(PostgresSourceRepository()),
+            repository = MediaRepo()
+          )
             .geo(MediaItem.GeoQuery.all, Paging.Size(20))
             .isLeft
         )
@@ -221,7 +227,7 @@ final class AssetStoredRowSuite extends FunSuite:
           .read(PostgresSourceRepository().find(AssetServiceContract.key))
           .fold(p => fail(p.toString), identity)
           .getOrElse(fail("no source"))
-        val sourceState = AtomicReference(
+        val sourceState = SharedState(
           LibraryState.empty
             .modify(_.sources)
             .setTo(Map(sourceRecord.citekey -> sourceRecord))

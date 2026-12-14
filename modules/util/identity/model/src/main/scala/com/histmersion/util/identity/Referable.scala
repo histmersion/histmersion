@@ -1,13 +1,17 @@
-package com.histmersion.util.identity
+package com.histmersion
+package util.identity
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
+import domain.kernel.entity.Id
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+import util.database.SharedState
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
-import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 trait Referable:
@@ -122,10 +126,10 @@ object Referable:
         val kept = Records.of(known, fates)
         references.flatMap(reference => kept.described(reference).map(reference -> _)).toMap
 
-  final class InMemory(kind: Reference.Kind, records: AtomicReference[Records]) extends Referable:
+  final class InMemory(kind: Reference.Kind, records: SharedState[Records]) extends Referable:
     def kinds: Set[Reference.Kind] = Set(kind)
 
-    private def changed(change: Records => Records): Unit =
+    private def changed(change: Records -> Records): Unit =
       val _ = records.updateAndGet(kept => change(kept))
 
     def put(key: Reference.Key, title: Reference.Label, uid: Option[Id[Record]]): Unit =
@@ -166,6 +170,7 @@ object Referable:
     def resolve(kind: Reference.Kind, key: Reference.Key): Either[Problems, Option[Reference]] =
       Right(records.get().lookup(kind, key))
 
-    def describe(references: Set[Reference]): Either[Problems, Map[Reference, Described]] =
+    def describe(references: Set[Reference]): Either[Problems, Map[Reference, Described]] = {
       val kept = records.get()
       Right(references.flatMap(reference => kept.described(reference).map(reference -> _)).toMap)
+    }

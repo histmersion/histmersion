@@ -13,9 +13,14 @@ import domain.library.sources.{
   Source,
   SourceService
 }
-import domain.media.assets.{Asset, AssetService, AssetStore, IdentityStore, SourceFacts}
-import domain.media.links.{AssetLink, AssetLinkStore, LinkAliases, PostgresMediaReferences}
+import domain.media.assets.AssetRepo
+import domain.media.assets.IdentityService
+import domain.media.assets.{Asset, AssetService, IdentityStore, SourceFacts}
+import domain.media.links.AssetLinkRepo
+import domain.media.links.AssetLinkService
+import domain.media.links.{AssetLink, LinkAliases, PostgresMediaReferences}
 import util.database.{Instance, TestDatabase}
+import util.identity.RecordService
 import util.identity.{Ids, OriginService, PostgresOriginRepository, PostgresRecordRepository}
 import util.nonempty.NonEmptyVector
 
@@ -81,9 +86,20 @@ class PostgresAssetLinkServiceSuite extends AssetLinkServiceContract:
                 )
               )
             ),
-            assets = AssetStore(database.transactor, facts, site),
-            links = AssetLinkStore(database.transactor, facts, aliases, site),
-            identities = IdentityStore(database.transactor, PostgresRecordRepository()),
+            assets =
+              AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo()),
+            links = AssetLinkService(
+              transactor = database.transactor,
+              sources = facts,
+              aliases = aliases,
+              site = site,
+              repository = AssetLinkRepo()
+            ),
+            identities = IdentityService(
+              database.transactor,
+              IdentityStore(),
+              RecordService(database.transactor, PostgresRecordRepository())
+            ),
             refusing = refusing
           )
         )

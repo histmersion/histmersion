@@ -1,37 +1,36 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.domain.library.stored.StoredIngest
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.{Problem, Problems}
+import domain.library.{Citekey, LibraryState}
+import domain.library.ingest.PostgresQueueItemRepository
+import domain.library.ingest.QueueItemService
+import domain.library.sources.{Body, Deletion, PostgresSourceRepository, Samples, Source, SourceSeed, SourceService}
+import domain.library.stored.StoredIngest
+import kernel.Newtype
+import util.database.SharedState
+import util.database.{Instance, TestDatabase}
+import util.database.Sql.written
+import util.database.stored.StoredCreator
+import util.identity.Ids
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
+import util.storage.{Content, Files, Key, Location}
+
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.domain.kernel.problem.{Problem, Problems}
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.sources.{
-  Body,
-  Deletion,
-  PostgresSourceRepository,
-  Samples,
-  Source,
-  SourceSeed,
-  SourceService
-}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.identity.Ids
-import com.histmersion.util.jobs.{Job, JobService}
-import com.histmersion.util.jobs.verified.Stage
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.storage.{Content, Files, Key, Location}
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import munit.FunSuite
+
 import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.collection.immutable.ArraySeq
-import munit.FunSuite
 
 final class IngestSuite extends FunSuite:
   private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -68,8 +67,8 @@ final class IngestSuite extends FunSuite:
           assert(seeded.isRight)
           use(
             SourceService(database.transactor, PostgresSourceRepository(), site, Source.Referrer.Registry.none),
-            JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(17))),
-            AcquisitionItems(database.transactor),
+            JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(17))),
+            AcquisitionItems(QueueItemService(database.transactor, PostgresQueueItemRepository())),
             originals,
             files,
             acquired
@@ -77,25 +76,20 @@ final class IngestSuite extends FunSuite:
         }
       }
     else
-      val items = new Ingest.Queue.Items:
-        def check(item: Ingest.Item): Either[Problems, Unit] =
-          if item == Ingest.Item(2) then Right(())
-          else if item == Ingest.Item(3) then
-            Left(
-              NonEmptyVector.one(
-                Ingest.Problem.WrongItem(item, state = Ingest.State("done"), wanted = Ingest.State("open"))
-              )
+      val items = AcquisitionItems(
+        QueueItemService.InMemory(
+          SharedState(
+            Map(
+              Ingest.Item(2) -> QueueItemService.Entry(Ingest.State("acquire"), status = Ingest.State("open")),
+              Ingest.Item(3) -> QueueItemService.Entry(Ingest.State("acquire"), status = Ingest.State("done")),
+              Ingest.Item(4) -> QueueItemService.Entry(Ingest.State("tasks"), status = Ingest.State("open"))
             )
-          else if item == Ingest.Item(4) then
-            Left(
-              NonEmptyVector.one(
-                Ingest.Problem.WrongItem(item, state = Ingest.State("tasks"), wanted = Ingest.State("acquire"))
-              )
-            )
-          else Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
+          )
+        )
+      )
       use(
-        SourceService.InMemory(AtomicReference(library), site),
-        JobService.InMemory(AtomicReference(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(17))),
+        SourceService.InMemory(SharedState(library), site),
+        JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), site.clock, Ids(site.clock, Random(17))),
         items,
         originals,
         files,

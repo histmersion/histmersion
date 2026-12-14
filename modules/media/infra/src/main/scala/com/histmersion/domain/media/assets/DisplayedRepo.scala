@@ -11,7 +11,7 @@ import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
-final private[assets] class DisplayedRepo extends DisplayedPicture.Repository:
+final private[histmersion] class DisplayedRepo extends DisplayedPicture.Repository:
   def links(asset: Id[Asset])(using ReadTx): Either[Problems, Vector[DisplayedPicture]] =
     sql"${DisplayedRow.selected} WHERE asset_uid = $asset ${DisplayedRow.order}"
       .query[DisplayedRow.Columns]

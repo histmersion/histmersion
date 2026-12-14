@@ -1,7 +1,8 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
 
-import java.util.concurrent.atomic.AtomicReference
+import util.database.SharedState
 
 final class InMemoryArticleServiceSuite extends ArticleServiceContract:
   protected def withService[A](fixture: ResearchFixture)(use: ArticleService => A): A =
-    use(ArticleService.InMemory(AtomicReference(fixture.state)))
+    use(ArticleService.InMemory(SharedState(fixture.state)))

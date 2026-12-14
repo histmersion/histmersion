@@ -18,7 +18,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.time.Year
 import kernel.boundary.text.Show.shown
-import util.database.{Database, Instance}
+import util.database.{Database, Instance, SharedState}
 import util.http.{Http, Response, Status}
 import util.plugins.{PluginSet, ProviderCalled}
 import util.plugins.guard.Guarded
@@ -31,7 +31,6 @@ import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.io.{Source, StdIn}
 
@@ -102,7 +101,7 @@ object CopyCatalogue:
         GeometryCodec(),
         TestComposition.clock
       ),
-      TestComposition.eventLinks(AtomicReference(CatalogueState.empty)),
+      TestComposition.eventLinks(SharedState(CatalogueState.empty)),
       catalogues
     )
     val places = PlaceService(
@@ -115,7 +114,7 @@ object CopyCatalogue:
       .composition(
         places = places,
         placesLimits = TestComposition.placesLimits,
-        periods = PeriodService.InMemory(AtomicReference(PeriodService.State(Vector.empty, Map.empty))),
+        periods = PeriodService.InMemory(SharedState(PeriodService.State(Vector.empty, Map.empty))),
         periodsSources = TestComposition.noPeriodsSources,
         gazetteer = TestComposition.gazetteer,
         gazetteerFiles = TestComposition.gazetteerFiles,

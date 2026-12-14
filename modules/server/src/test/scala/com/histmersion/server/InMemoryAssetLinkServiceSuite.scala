@@ -12,6 +12,7 @@ import domain.library.sources.{ArticleMentions, Body, Deletion, MediaReferrer, R
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, IdentityService, Name}
 import domain.media.links.{AssetLink, AssetLinkService, LinkAliases}
+import util.database.SharedState
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 
@@ -24,7 +25,7 @@ class InMemoryAssetLinkServiceSuite extends AssetLinkServiceContract:
     probed(Vector.empty, use)
 
   private def probed[A](extra: Vector[Source.Referrer.Held], use: AssetLinkServiceContract.World => A): A =
-    val state = AtomicReference(LibraryState.empty)
+    val state = SharedState(LibraryState.empty)
     val refusing = AtomicBoolean(false)
     val library = Source.Media()
     val site = AssetService.Site(

@@ -1,14 +1,16 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import com.histmersion.domain.kernel.grant.{Granted, Permission}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.sources.SourceService
-import com.histmersion.util.runtime.Serial
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.grant.{Granted, Permission}
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.sources.SourceService
+import util.database.SharedState
+import util.runtime.Serial
+
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 trait AssessmentService:
   def mirrored()(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Retraction.Count]
@@ -62,37 +64,45 @@ object AssessmentService:
     ): Either[Problems, Assessment.Checked] =
       transactor.write(repository.record(record, creator, Assessment.Checked.of(clock)))
 
-  final class InMemory(state: AtomicReference[State], sources: SourceService, clock: Clock) extends AssessmentService:
+  final class InMemory(state: SharedState[State], sources: SourceService, clock: Clock) extends AssessmentService:
     private val serial = Serial()
     def mirrored()(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Retraction.Count] =
-      serial(Right(Retraction.Count.of(state.get().retractions.toVector.map((doi, notice) => Retraction(doi, notice)))))
+      serial(
+        Right(Retraction.Count.of(state.get().retractions.toVector.map((doi, notice) => Retraction(doi, notice))))
+      )
     def noticed(doi: Work.Doi)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Vector[Assessment.Notice]] = serial(Right(state.get().retractions.get(doi).toVector))
+    ): Either[Problems, Vector[Assessment.Notice]] =
+      serial(Right(state.get().retractions.get(doi).toVector))
     def recorded(citekey: Citekey)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
-    ): Either[Problems, Option[Assessment.Recorded]] = serial(Right(state.get().recorded.get(citekey).map(_._1)))
-    def mirror(rows: Vector[Retraction])(using Granted.LibraryWrite): Either[Problems, Retraction.Count] = serial {
-      val mirrored = rows.map(row => row.doi -> row.notice).toMap
-      val before = state.get()
-      state.set(State(mirrored, before.recorded))
-      Right(Retraction.Count.of(mirrored.toVector.map((doi, notice) => Retraction(doi, notice))))
+    ): Either[Problems, Option[Assessment.Recorded]] =
+      serial(Right(state.get().recorded.get(citekey).map(_._1)))
+    def mirror(rows: Vector[Retraction])(using Granted.LibraryWrite): Either[Problems, Retraction.Count] = state.joined {
+      serial {
+        val mirrored = rows.map(row => row.doi -> row.notice).toMap
+        val before = state.get()
+        state.set(State(mirrored, before.recorded))
+        Right(Retraction.Count.of(mirrored.toVector.map((doi, notice) => Retraction(doi, notice))))
+      }
     }
     def record(record: Assessment.Record, creator: Creator)(using
         Granted.LibraryWrite
-    ): Either[Problems, Assessment.Checked] = serial {
-      sources.get(record.citekey).map { _ =>
-        val checked = Assessment.Checked.of(clock)
-        val before = state.get()
-        val kept = before.recorded.get(record.citekey).fold(creator)(_._2)
-        state.set(
-          State(
-            before.retractions,
-            before.recorded.updated(record.citekey, (Assessment.Recorded(record, checked), kept))
+    ): Either[Problems, Assessment.Checked] = state.joined {
+      serial {
+        sources.get(record.citekey).map { _ =>
+          val checked = Assessment.Checked.of(clock)
+          val before = state.get()
+          val kept = before.recorded.get(record.citekey).fold(creator)(_._2)
+          state.set(
+            State(
+              before.retractions,
+              before.recorded.updated(record.citekey, (Assessment.Recorded(record, checked), kept))
+            )
           )
-        )
-        checked
+          checked
+        }
       }
     }

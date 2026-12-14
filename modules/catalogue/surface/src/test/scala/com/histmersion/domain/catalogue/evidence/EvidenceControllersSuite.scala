@@ -8,6 +8,7 @@ import domain.catalogue.evidence.passages.Passage
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import util.database.SharedState
 import util.identity.Ids
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
@@ -16,7 +17,6 @@ import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class EvidenceControllersSuite extends FunSuite:
   private def proximity: EventService.Proximity = EventService.Proximity(
@@ -39,7 +39,7 @@ final class EvidenceControllersSuite extends FunSuite:
   )
 
   private def controllers: EvidenceControllers =
-    val state = AtomicReference(CatalogueState.empty)
+    val state = SharedState(CatalogueState.empty)
     val geometry = new Event.Geometry.Codec:
       def parse(document: Event.Geometry) = fail("no geometry in this suite")
       def outline(document: Event.Geometry, tolerance: EventService.GeoTolerance) =

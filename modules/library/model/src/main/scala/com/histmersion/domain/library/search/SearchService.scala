@@ -10,9 +10,8 @@ import domain.library.{Citekey, LibraryState}
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
 import kernel.{Newtype, Words}
+import util.database.SharedState
 import util.nonempty.NonEmptyVector
-
-import java.util.concurrent.atomic.AtomicReference
 
 trait SearchService:
   def sources(asked: Filter, page: Paging): Either[Problems, Search.Found]
@@ -192,9 +191,9 @@ object SearchService:
             transactor.read(repository.rows(unit, filter, scope))
       )
 
-  final class InMemory(state: AtomicReference[LibraryState], placed: AtomicReference[Vector[Search.Placed]], site: Site)
+  final class InMemory(state: SharedState[LibraryState], placed: SharedState[Vector[Search.Placed]], site: Site)
       extends SearchService:
-    def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
+    def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] = {
       val normal = Filter.normalised(asked)
       val library = state.get()
       val links = placed.get()
@@ -213,6 +212,7 @@ object SearchService:
         )
         labelled <- site.places.labelled(shown.flatMap(_.places).distinct)
       yield Search.found(wanted = asked, rows = rows, placed = shown, labelled = labelled, scope = scope, page = page)
+    }
 
     def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
       selected(asked).map(found =>
@@ -241,7 +241,7 @@ object SearchService:
           .map(_.source)
       )
 
-    def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
+    def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] = {
       val normal = Filter.normalised(asked)
       val narrowed = normal.sourceOnly
       val library = state.get()
@@ -262,8 +262,9 @@ object SearchService:
             .sorted(using spotOrder)
         )
       }
+    }
 
-    def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
+    def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] = {
       val normal = Filter.normalised(asked.filter)
       val library = state.get()
       val links = placed.get()
@@ -289,6 +290,7 @@ object SearchService:
         counted = Facet.counted(values, asked.prefix.flatMap(Facet.Prefix.trimmed), asked.size)
         facets <- gazetteered(site.places, asked.field, counted)
       yield facets
+    }
 
     def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram] =
       histogrammed(

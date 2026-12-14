@@ -8,6 +8,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.media.MediaState
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.Origin
 import util.identity.{Record, Referable}
 import util.nonempty.NonEmptyVector
@@ -16,7 +17,6 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.Clock
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
@@ -207,18 +207,22 @@ object AssetService:
         yield saved
       }
 
-  final class InMemory[S](state: AtomicReference[S], memory: Memory[S], site: Site) extends AssetService:
-    def admitted(source: Asset.Source): Either[Problems, Asset.Source] = memory.admitted(state.get(), source)
+  final class InMemory[S](state: SharedState[S], memory: Memory[S], site: Site) extends AssetService:
+    def admitted(source: Asset.Source): Either[Problems, Asset.Source] =
+      memory.admitted(state.get(), source)
 
     private def mine(current: MediaState, source: Asset.Source): Vector[Asset] =
       ordered(current.assets.values.filter(_.origin.belongsTo(source)).toVector)
 
-    def figures(source: Asset.Source): Either[Problems, Vector[Asset]] =
+    def figures(source: Asset.Source): Either[Problems, Vector[Asset]] = {
       val current = state.get()
       memory.current(current, source).map(key => mine(memory.media(current), key))
+    }
 
     def detail(source: Asset.Source, name: Name): Either[Problems, Asset] =
-      figures(source).flatMap(_.find(_.figure.name == name).toRight(missing(Asset.Problem.MissingFigure(source, name))))
+      figures(source).flatMap(
+        _.find(_.figure.name == name).toRight(missing(Asset.Problem.MissingFigure(source, name)))
+      )
 
     def show(uid: Id[Asset]): Either[Problems, Asset] =
       memory.media(state.get()).assets.get(uid).toRight(missing(Asset.Problem.Missing(uid)))
@@ -228,15 +232,19 @@ object AssetService:
       change(before) match
         case Left(problems)         => Left(problems)
         case Right((after, result)) =>
-          if state.compareAndSet(before, after) then Right(result) else changed(change)
+          if state.compareAndSet(before = before, after = after) then Right(result) else changed(change)
 
     def addFigures(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
         Granted.MediaWrite
-    ): Either[Problems, Count] = written(source, NewFigure.dedupe(figures), creator, replace = false)
+    ): Either[Problems, Count] = state.joined {
+      written(source, NewFigure.dedupe(figures), creator, replace = false)
+    }
 
     def replaceFigures(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
         Granted.MediaWrite
-    ): Either[Problems, Count] = written(source, NewFigure.dedupe(figures), creator, replace = true)
+    ): Either[Problems, Count] = state.joined {
+      written(source, NewFigure.dedupe(figures), creator, replace = true)
+    }
 
     private def written(source: Asset.Source, incoming: Vector[NewFigure], creator: Creator, replace: Boolean): Either[
       Problems,
@@ -329,14 +337,16 @@ object AssetService:
     def patch(source: Asset.Source, name: Name, patch: Asset.Patch, creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, Asset] =
-      val at = Asset.Time.of(site.clock)
-      changed { before =>
-        for
-          key <- memory.current(before, source)
-          media = memory.media(before)
-          asset <- mine(media, key)
-            .find(_.figure.name == name)
-            .toRight(missing(Asset.Problem.MissingFigure(source, name)))
-          next <- patched(key, asset, patch, at)
-        yield memory.updated(before, media.modify(_.assets).using(_.updated(asset.uid, next))) -> next
+      state.joined {
+        val at = Asset.Time.of(site.clock)
+        changed { before =>
+          for
+            key <- memory.current(before, source)
+            media = memory.media(before)
+            asset <- mine(media, key)
+              .find(_.figure.name == name)
+              .toRight(missing(Asset.Problem.MissingFigure(source, name)))
+            next <- patched(key, asset, patch, at)
+          yield memory.updated(before, media.modify(_.assets).using(_.updated(asset.uid, next))) -> next
+        }
       }

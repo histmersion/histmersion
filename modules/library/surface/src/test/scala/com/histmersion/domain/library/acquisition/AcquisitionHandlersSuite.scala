@@ -14,6 +14,7 @@ import domain.kernel.problem.Outcome
 import domain.library.{LibraryHandlersSuite, LibraryState}
 import domain.library.sources.{ArticleMentions, Body, SourceService}
 import operations.grant.{Authorizer, Grant}
+import util.database.SharedState
 import util.identity.Ids
 import util.runtime.Live
 
@@ -21,18 +22,17 @@ import munit.FunSuite
 
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class AcquisitionHandlersSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:15:30Z"), ZoneOffset.UTC)
   private def input: WireWorklist.New =
     WireWorklist.New(WireWorklist.Text("Get 10.5555/example"), None, None, None, None, None, None)
   private def handlers(grants: Set[Grant.Name], generation: Option[Attempt.Generation]): AcquisitionHandlers =
-    val worklist = WorklistService.InMemory(AtomicReference(WorklistService.State.empty), clock)
-    val candidates = CandidateService.InMemory(AtomicReference(CandidateService.State.empty), clock)
-    val attempts = AttemptService.InMemory(AtomicReference(Map.empty), worklist)
+    val worklist = WorklistService.InMemory(SharedState(WorklistService.State.empty), clock)
+    val candidates = CandidateService.InMemory(SharedState(CandidateService.State.empty), clock)
+    val attempts = AttemptService.InMemory(SharedState(Map.empty), worklist)
     val sources = SourceService.InMemory(
-      AtomicReference(LibraryState.empty),
+      SharedState(LibraryState.empty),
       SourceService.Site(
         clock = clock,
         passages = LibraryHandlersSuite.limits,
@@ -63,7 +63,7 @@ final class AcquisitionHandlersSuite extends FunSuite:
         Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
         AcquisitionFacts(sources, worklist, attempts),
         OpenWorkControllers(
-          OpenWorkService.InMemory(AtomicReference(OpenWork.Snapshot.empty)),
+          OpenWorkService.InMemory(SharedState(OpenWork.Snapshot.empty)),
           Live.fixed(Set.empty)
         )
       ),

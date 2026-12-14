@@ -3,6 +3,7 @@ package server
 
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.settings.Layers
+import domain.catalogue.events.TileRead
 import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCoord, TileGrid, TileRepo}
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
@@ -64,7 +65,7 @@ object MapTilesComponents:
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.events"))))
           limits <- settings(conf, places)
-          repository = TileRepo(EventComponents.repository(events), PostgresEventSourceFilter(), None)
+          repository = TileRepo(TileRead(EventComponents.repository(events)), PostgresEventSourceFilter(), None)
           _ <- transactor.write(repository.rebuild(limits))
         yield MapTileService(
           transactor,

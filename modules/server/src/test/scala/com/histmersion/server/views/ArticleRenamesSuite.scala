@@ -3,6 +3,7 @@ package server.views
 
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
 import server.{OracleAnswer, TestComposition}
+import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
@@ -11,10 +12,8 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.util.concurrent.atomic.AtomicReference
-
 final class ArticleRenamesSuite extends FunSuite:
-  private def served[A](role: Roles.Name, state: AtomicReference[ResearchState])(
+  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -53,7 +52,7 @@ final class ArticleRenamesSuite extends FunSuite:
   private def harbour: String =
     """{"title":"Harbour","kind":"concept","body":"## Overview\n\nSee [[zr_walls]].\n","summary":"Harbour."}"""
 
-  private def written(state: AtomicReference[ResearchState]): Unit =
+  private def written(state: SharedState[ResearchState]): Unit =
     served(TestComposition.owner, state) { send =>
       Vector("zr_walls" -> walls, "zr_index" -> index, "zr_harbour" -> harbour).foreach { (slug, body) =>
         assert(send(Method.PUT, s"/api/articles/$slug", body).startsWith("200 "), slug)
@@ -61,7 +60,7 @@ final class ArticleRenamesSuite extends FunSuite:
     }
 
   test("a rename answers master's record; the old slug reads, patches and lists versions of the renamed article"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.owner, state) { send =>
       assertNoDiff(
@@ -90,7 +89,7 @@ final class ArticleRenamesSuite extends FunSuite:
     }
 
   test("each refused rename answers its status and problem and changes nothing"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     val before = state.get()
     served(TestComposition.owner, state) { send =>
@@ -112,7 +111,7 @@ final class ArticleRenamesSuite extends FunSuite:
     assertEquals(state.get().articles.get(Slug("zr_walls")), before.articles.get(Slug("zr_walls")))
 
   test("a delete by an old slug removes the renamed article; again it is not found"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.owner, state) { send =>
       assert(send(Method.POST, "/api/articles/zr_walls/rename", """{"to":"zr_city_walls"}""").startsWith("200 "))
@@ -132,7 +131,7 @@ final class ArticleRenamesSuite extends FunSuite:
     assertEquals(state.get().aliases, Map.empty[Slug, Slug])
 
   test("rename and delete are REST and CLI only, and need research.write"):
-    val state = AtomicReference(ResearchState.empty)
+    val state = SharedState(ResearchState.empty)
     written(state)
     served(TestComposition.owner, state) { send =>
       val tools = send(Method.POST, "/mcp", """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""")

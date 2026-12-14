@@ -9,6 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.database.SharedState
 import util.identity.{Record, Referable as IdentityReferable, Reference}
 import util.nonempty.NonEmptyVector
 
@@ -16,7 +17,6 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 import scala.math.hypot
@@ -1451,50 +1451,54 @@ object Event:
         datings = Rows.counted(state.eventDatings.count(dating => named.contains(dating.citekey)))
       )
 
-    final class InMemory(state: AtomicReference[CatalogueState]) extends SourceReferences:
+    final class InMemory(state: SharedState[CatalogueState]) extends SourceReferences:
       def kept: Kept =
         val before = state.get()
         () => state.set(before)
 
       def renamed(from: Citekey, to: Citekey)(using WriteTx): Either[Problems, Renamed] =
-        @tailrec def attempt(): Renamed =
-          val before: CatalogueState = state.get()
-          val taken = before.eventDatings.filter(_.citekey == to).map(_.eventId).toSet
-          val movedDating = (dating: Dating) => dating.citekey == from && !taken.contains(dating.eventId)
-          val renamed = Renamed(
-            events = Rows.counted(before.events.values.count(_.citekey.contains(from))),
-            datings = Rows.counted(before.eventDatings.count(movedDating)),
-            edges = Rows.counted(before.eventEdges.count(_.citekey == from)),
-            participants = Rows.counted(before.eventParticipants.count(_.citekey.contains(from)))
-          )
-          val after = before
-            .modify(_.events)
-            .using(
-              _.map((id, event) =>
-                id -> (if event.citekey.contains(from) then event.modify(_.citekey).setTo(Some(to)) else event)
+        state.joined {
+          @tailrec def attempt(): Renamed =
+            val before: CatalogueState = state.get()
+            val taken = before.eventDatings.filter(_.citekey == to).map(_.eventId).toSet
+            val movedDating = (dating: Dating) => dating.citekey == from && !taken.contains(dating.eventId)
+            val renamed = Renamed(
+              events = Rows.counted(before.events.values.count(_.citekey.contains(from))),
+              datings = Rows.counted(before.eventDatings.count(movedDating)),
+              edges = Rows.counted(before.eventEdges.count(_.citekey == from)),
+              participants = Rows.counted(before.eventParticipants.count(_.citekey.contains(from)))
+            )
+            val after = before
+              .modify(_.events)
+              .using(
+                _.map((id, event) =>
+                  id -> (if event.citekey.contains(from) then event.modify(_.citekey).setTo(Some(to)) else event)
+                )
               )
-            )
-            .modify(_.eventDatings)
-            .using(_.map(dating => if movedDating(dating) then dating.modify(_.citekey).setTo(to) else dating))
-            .modify(_.eventEdges)
-            .using(_.map(edge => if edge.citekey == from then edge.modify(_.citekey).setTo(to) else edge))
-            .modify(_.eventParticipants)
-            .using(
-              _.map(found => if found.citekey.contains(from) then found.modify(_.citekey).setTo(Some(to)) else found)
-            )
-          if CatalogueState.compareAndSet(state)(before = before, after = after) then renamed else attempt()
-        Right(attempt())
+              .modify(_.eventDatings)
+              .using(_.map(dating => if movedDating(dating) then dating.modify(_.citekey).setTo(to) else dating))
+              .modify(_.eventEdges)
+              .using(_.map(edge => if edge.citekey == from then edge.modify(_.citekey).setTo(to) else edge))
+              .modify(_.eventParticipants)
+              .using(
+                _.map(found => if found.citekey.contains(from) then found.modify(_.citekey).setTo(Some(to)) else found)
+              )
+            if CatalogueState.compareAndSet(state)(before = before, after = after) then renamed else attempt()
+          Right(attempt())
+        }
 
       def referring(keys: Vector[Citekey])(using ReadTx): Either[Problems, Referring] =
         Right(referringIn(state.get(), keys))
 
       def deleting(keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
-        val named = keys.toSet
-        val _ =
-          CatalogueState.updated(state)((kept: CatalogueState) =>
-            kept.modify(_.eventDatings).using(_.filterNot(dating => named.contains(dating.citekey)))
-          )
-        Right(())
+        state.joined {
+          val named = keys.toSet
+          val _ =
+            CatalogueState.updated(state)((kept: CatalogueState) =>
+              kept.modify(_.eventDatings).using(_.filterNot(dating => named.contains(dating.citekey)))
+            )
+          Right(())
+        }
 
   final class Referable(events: EventService, reading: Referable.Reading) extends IdentityReferable.Owner:
     def kind: Reference.Kind = Reference.Kind.Event

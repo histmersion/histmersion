@@ -1,12 +1,14 @@
-package com.histmersion.util.identity
+package com.histmersion
+package util.identity
 
-import com.histmersion.domain.kernel.paging.Paging
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.kernel.{Newtype, Words}
+import domain.kernel.paging.Paging
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.{Period, Year}
+import kernel.{Newtype, Words}
+import util.database.SharedState
+
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-import java.util.concurrent.atomic.AtomicReference
 
 trait Readable:
   def kinds: Set[Reference.Kind]
@@ -40,10 +42,10 @@ object Readable:
     def outcome: Outcome = this match
       case Claimed(_) => Outcome.Fault
 
-  final class InMemory(kind: Reference.Kind, items: AtomicReference[Vector[Unread]]) extends Readable:
+  final class InMemory(kind: Reference.Kind, items: SharedState[Vector[Unread]]) extends Readable:
     def kinds: Set[Reference.Kind] = Set(kind)
 
-    private def changed(change: Vector[Unread] => Vector[Unread]): Unit =
+    private def changed(change: Vector[Unread] -> Vector[Unread]): Unit =
       val _ = items.updateAndGet(kept => change(kept))
 
     def put(unread: Unread): Unit =
@@ -58,7 +60,7 @@ object Readable:
 
     def remove(key: Reference.Key): Unit = changed(kept => kept.filterNot(_.reference.key == key))
 
-    def unread(kind: Reference.Kind, read: Set[Reference], page: Paging): Either[Problems, Paging.Paged[Unread]] =
+    def unread(kind: Reference.Kind, read: Set[Reference], page: Paging): Either[Problems, Paging.Paged[Unread]] = {
       val keys = read.map(_.key)
       val uids = read.flatMap(_.uid)
       Right(
@@ -69,6 +71,7 @@ object Readable:
             .sorted(using Unread.byTitle)
         )
       )
+    }
 
     private def renamed(reference: Reference, to: Reference.Key): Reference =
       Reference(reference.kind, to, reference.uid)

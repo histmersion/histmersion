@@ -1,10 +1,12 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.settings.{Page, Setting, SettingsFile, Write}
+import kernel.boundary.config.NewtypeConfig.given
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+import util.settings.{Page, Setting, SettingsFile, Write}
+
 import hearth.kindlings.sconfigderivation.ConfigWriter
-import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class LayeredSettingsWriteSuite extends FunSuite:
@@ -19,7 +21,7 @@ final class LayeredSettingsWriteSuite extends FunSuite:
       text(file),
       Some(SettingsText.header + "histmersion {\n  ui {\n    title = \"Mine\"\n  }\n}\n")
     )
-    assertEquals(written.file.version, file.get.map(_.version).getOrElse(Page.File.Version.missing))
+    assertEquals(written.file.version, file.get().map(_.version).getOrElse(Page.File.Version.missing))
     assertEquals(inFile(settings, title), Some(ReferenceConf.read[Setting.Value]("\"Mine\"")))
 
   test("a write keeps the file's comments and layout, backs it up, and an equal value is left unchanged"):
@@ -84,7 +86,7 @@ final class LayeredSettingsWriteSuite extends FunSuite:
         Vector.empty,
         Page.Restart.Manual
       ),
-      Left(NonEmptyVector.one(Write.Problem.Changed(expected = stale, found = file.get.map(_.version).get)))
+      Left(NonEmptyVector.one(Write.Problem.Changed(expected = stale, found = file.get().map(_.version).get)))
     )
     assertEquals(text(file), Some(before))
 
@@ -106,11 +108,11 @@ object LayeredSettingsWriteSuite:
   def port: Setting.Key = Setting.Key("histmersion.server.port")
   def title: Setting.Key = Setting.Key("histmersion.ui.title")
 
-  def opened(user: Option[String]): (LayeredSettings, AtomicReference[Option[Page.File.Text]]) =
+  def opened(user: Option[String]): (LayeredSettings, SharedState[Option[Page.File.Text]]) =
     val layers = Layers
       .of(reference, Layers.UserFile(path = Some("/home/a/histmersion.conf"), text = user), Map.empty)
       .fold(problem => throw AssertionError(problem.toString), identity)
-    val file = AtomicReference(user.map(ReferenceConf.read[Page.File.Text]))
+    val file = SharedState(user.map(ReferenceConf.read[Page.File.Text]))
     (LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(file)), file)
 
   def set(key: Setting.Key, typed: String): Write.Edit = Write.Edit.Set(key, ReferenceConf.read[Write.Typed](typed))
@@ -118,8 +120,8 @@ object LayeredSettingsWriteSuite:
   def change(first: Write.Edit, more: Write.Edit*): Write =
     Write(NonEmptyVector.of(first, more*), expected = None, consent = Write.Consent.Withheld)
 
-  def text(file: AtomicReference[Option[Page.File.Text]]): Option[String] =
-    file.get.map(written => ConfigWriter[Page.File.Text].to(written).unwrapped.toString)
+  def text(file: SharedState[Option[Page.File.Text]]): Option[String] =
+    file.get().map(written => ConfigWriter[Page.File.Text].to(written).unwrapped.toString)
 
   def inFile(settings: LayeredSettings, key: Setting.Key): Option[Setting.Value] =
     settings.readings.toOption.flatMap(_.find(_.setting.key == key)).flatMap(_.inFile)

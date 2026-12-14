@@ -12,6 +12,7 @@ import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
+import util.database.SharedState
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
 import util.http.Http
@@ -31,7 +32,6 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.util.Random
-import java.util.concurrent.atomic.AtomicReference
 
 final class EventReadSuite extends FunSuite:
   private enum Twin:
@@ -220,7 +220,7 @@ final class EventReadSuite extends FunSuite:
     )
 
   private def memory(settings: EventsConfig): EventService = EventService.InMemory(
-    AtomicReference(state),
+    SharedState(state),
     GeometryCodec(),
     EventService.Proximity(
       EventService.Tolerance.Km.lift.carried(settings.links.km),
@@ -274,7 +274,7 @@ final class EventReadSuite extends FunSuite:
     assertEquals(inserted, Right(()))
 
   private def withFixture(twin: Twin)(use: (EventsConfig -> EventService, PlaceScopeService) => Unit): Unit = twin match
-    case Twin.InMemory => use(memory, PlaceScopeService.InMemory(AtomicReference(state)))
+    case Twin.InMemory => use(memory, PlaceScopeService.InMemory(SharedState(state)))
     case Twin.Postgres =>
       TestDatabase.scratch("event_read_regressions") { settings =>
         TestDatabase.opened(settings, Instance.Holder("event-read-suite")) { database =>
@@ -302,7 +302,7 @@ final class EventReadSuite extends FunSuite:
         Scope.supervised {
           val reference = LibraryOracleServer.bundled
           val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).getOrElse(fail("layers"))
-          val written = AtomicReference(Option.empty[Page.File.Text])
+          val written = SharedState(Option.empty[Page.File.Text])
           val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
           given Http = TestComposition.offline
           val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
