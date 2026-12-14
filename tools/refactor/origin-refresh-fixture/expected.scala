@@ -7,7 +7,7 @@ object BookmarkService:
     private def currentSite: Site = restoredSite.get()
     def restored(origin: Id[Origin])(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
       quiet {
-        val _ = restoredSite.updateAndGet(_.modify(_.origin).setTo(origin))
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
       }
     def made = build(site = currentSite, other = holder.site)
 class Other(site: Site):
