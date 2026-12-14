@@ -2716,3 +2716,125 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `4355ba5228` — `Generate media thumbnails through the converter boundary` | boundary-converter `kernel/boundary/converter/{Conversion,ConverterHttp,Protocol}.scala` and test `kernel/boundary/converter/ConverterHttpSuite.scala`; library-infra `domain/library/ingest/HttpConversion.scala`; media-model `domain/media/assets/Mime.scala` and test `domain/media/assets/AssetSuite.scala`; server tests `server/{ConverterThumbnailsSuite,RealConverterDbSuite}.scala` |
 | `907cd82073` — `Choose Calibre and Open Library cover keys` | media-model `domain/media/covers/CoverChoice.scala` and test `domain/media/covers/CoverChoiceSuite.scala` |
 | `Record the S7 worker and thumbnail continuation` | `rewrite/m7/acceptance.md` |
+
+## 61. S7 job presentation and S8 figure-licence filling (2026-12-14)
+
+The incoming clean head was `ccb0d4551e` on `m7-s7`, newer than the head in the brief. No WIP commit was
+present. This continuation adds decodable import-job presentation and production figure-licence filling.
+It **does not complete S7 or S8**. Import production registration, policy/settings and retry/backoff assembly,
+background scheduling, generated import catalogue snapshots, positional import/apply/follow, original import
+execution/final-row replay and restored-copy import writes/latency remain unfinished. S8 cover acquisition,
+cover candidates and jobs, illustration selection, figure discovery, Calibre integration and the ingest hook
+also remain unfinished. These independent tasks have not been attributed entirely to the date-grammar hold.
+
+`ImportJobPresentation` stores the provider and optional target in a complete `JobDetail` envelope, so the
+existing jobs API can decode `detail.media` for queued and completed imports. Completed details include
+part, target, stored/refreshed, link and failure counts. The existing HTTP/MCP surface contract uses this
+presenter on both stores and checks queued HTTP 202 acknowledgements, decoded details, final status and
+progress after draining the retained worker. This is a presentation proof, not production worker registration.
+
+`FigureService` now previews and fills blank source-figure licences. PostgreSQL and memory use the same
+decisions and report order: count descending, then source key in code-point order. Source citekeys are
+restricted to ASCII by their existing type. The library-owned `PostgresFigureSources` supplies a single
+ordered source-licence snapshot; media queries only its own `assets`. Applying takes the maintenance/write
+transaction, locks the source facts and candidate figures, then writes all eligible licences in **one** SQL
+statement. This preserves master's statement-level map-change notification count. The update rechecks
+blank licences, preserves provider pictures and explicit figure rights, and advances asset timestamps and
+revisions. The memory twin samples the clock once per apply and publishes through the shared atomic state.
+No source metadata, attribution, picture bytes, identities or semantic/display links are rewritten.
+
+Inherited statements use PostgreSQL's space-only `btrim` semantics and retain the source's wording rather
+than reclassifying it. Kernel and media pure tests cover trimming and timestamp advancement. The populated
+`AssetServiceContract` carries three licence-fill cases across both stores and both existing collation
+variants: preview/apply/idempotence, explicit/provider-rights preservation, missing source rights, shared
+transaction rollback (including the library write) and tied report counts. Chimney projects stored rows,
+library memory facts and wire tallies.
+
+Production `Composition` and `histmersionServer` register `POST /api/media/fill-licences?apply=...` and the
+generated `media fill-licences` CLI operation. Both require `media.write`; preview is the default. The wire
+report preserves master's `candidates`, `updated`, `applied` and `bySource[{key,n,allowed}]` fields. The
+operation returns Markdown and supports the shared CLI JSON mode. REST/CLI reference pages were updated;
+no new MCP licence-fill tool was added, matching S8's surface plan.
+
+`MediaLicenceReplaySuite` restores the captured pre-preview checkpoint **once**, then executes master's
+original preview and apply requests against the assembled HTTP server. Both response bodies match the
+unchanged captures. After each request it compares actual stored assets (excluding generated update times),
+complete source rows, semantic/display links and checks, plus map-change counts, against master's next
+checkpoint. This establishes that sequence's writes rather than just reading restored final rows. It also
+checks repeated requests, invalid `apply` parsing and both 403 refusals under the reader role. It does not
+establish cover/illustration equivalence, all-source live-density latency or original import execution.
+
+### Unchanged upstream holds
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines recorded in §53 stay held with the existing Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independently recorded typed per-collection licence-map derivation failure in §8 also remains:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are previously captured errors, not newly rerun reproducers. The production host settings reader
+remains stopped at the typed-map prerequisite. The [libraries skill](../../.agents/skills/libraries/SKILL.md)
+requires that “A gap is fixed upstream, never worked around”; the task also expressly forbids parser
+substitutes, dependency-pin changes and enforcement edits. No handwritten reader/parser, raw-key replacement,
+pin override or enforcement edit was introduced. No original answer or executable-ledger status was changed.
+No new owner decision or rule change is requested by this continuation.
+
+### Verification
+
+All fifteen required tasks passed: root `Test/compile` and uncached `testOnly *` for all six media parts,
+all six catalogue parts, architecture and server. The sweep executed **1,637 cases in 226 suite executions,
+zero failures and zero ignores**. Evidence: `target/m7-s8-licence-final-gates2.log`.
+
+| check | result / evidence |
+|---|---|
+| root `Test/compile` on the final source state | passed again; `target/m7-s8-licence-confirmation.log` |
+| six media and six catalogue `testOnly *` tasks | 574 cases in 94 suite executions passed; broad-sweep log |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed; broad-sweep log |
+| server `testOnly *` | 1,044 cases in 123 suite executions passed, including the enabled real converter; broad-sweep log |
+| final targeted confirmation | both import-surface suites, all four asset-service suites, licence-write replay and kernel licence suite: 120 cases in eight suite executions passed; confirmation log |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-licence-format-final2.log` |
+| package/import declarations | 24 changed Scala files inspected; none require changes; `target/m7-s8-licence-import-check-final.log` |
+| whitespace, protected paths and original answers | clean; no enforcement or original answer file changed |
+
+The final root/targeted confirmation followed the review corrections that made the source-facts reader decode
+the owning library's constrained citekey type and made memory sample one offered timestamp per apply. Neither
+correction changes the oracle projection. The original source-licence write sequence passed through the
+assembled production routes in both the broad run and the final confirmation. No snapshot was re-recorded.
+
+Earlier compile attempts found `E-ARG` (same-typed report counts needed argument names), a capture-checking
+`E007` on grouped vectors, a missing Tapir query codec import, an unused import under `-Werror`, and an
+inaccessible private `Job.Written.lifted` method. Those were corrected under the unchanged rules; grouping
+now reduces directly to typed counts and job ids use the existing lifted boundary. The first direct formatter
+invocation selected Java 22 and reported `UnsupportedClassVersionError` (class-file version 67, supported
+through 66); running it with the explicit Java 25 home succeeded. An initial broad command stopped before
+the gates with `Not found: server` in its transient `set server / Test / javaOptions` expression. The successful
+run supplies headless AWT through the child process environment, without editing build/compiler settings.
+
+The successful loader still emits the untagged clone's `fatal: No names found, cannot describe anything.`
+diagnostic. Automatic approval review rejected an inspection pipeline intended to identify the earlier hung
+formatter invocation with `Rejected("approval request failed")`, without a reason supplied. That optional
+cleanup inspection was not retried through another route; it did not prevent the build or checks above.
+
+The foreground sbt server used GraalVM Community Java 25.0.5.1 and explicit test environment variables. The
+converter ran from the existing temporary project directory with offline model access. Test scopes used
+names ending `_test` on loopback port 55473; HTTP fixtures used loopback port-zero servers. No Metals session,
+paid provider, live provider request, schema change, dependency-pin change, enforcement edit, push, merge,
+reset, stash or other-branch change was used. Source commits were created with `git commit -S`.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject | complete ownership |
+|---|---|
+| `576c895dd8` — `Present media import jobs through the jobs API` | media-surface `domain/media/imports/ImportJobPresentation.scala`; server test `server/ImportsSurfaceContract.scala` |
+| `ae20a9103d` — `Fill source figure licences through the owning facts port` | domain-kernel `domain/kernel/rights/Licence.scala` and test `LicenceSuite.scala`; media-model `domain/media/assets/Asset.scala`, `domain/media/figures/FigureService.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/figures/FigureStore.scala`; library-model `domain/library/sources/Source.scala`; library-infra `domain/library/sources/PostgresFigureSources.scala`; media-wire `api/media/figures/{FigureLicenceFill,FigureOperations}.scala`; media-surface `domain/media/figures/{LicenceControllers,LicenceHandlers}.scala`; server `server/{Composition,ServerAnswers,histmersionServer}.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite,MediaLicenceReplaySuite,MediaOracleServer,MediaRegistriesSuite,TestComposition}.scala`; `docs/user-guide/reference/{cli,rest-api}.md` |
+| `Record the S7 presentation and S8 licence-fill evidence` | this acceptance record |
