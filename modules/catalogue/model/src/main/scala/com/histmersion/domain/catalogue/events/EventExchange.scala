@@ -2,12 +2,15 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.places.CatalogueState
+import domain.catalogue.places.Place
 import domain.kernel.database.ReadTx
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import util.data.exchange.{Bundle, Carried, Kind}
+import util.data.exchange.{Bundle, Carried, Fingerprint, Kind}
 import util.identity.Record
 import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
 
 import java.util.concurrent.atomic.AtomicReference
 
@@ -18,6 +21,12 @@ trait EventExchange:
   ): Either[Problems, Vector[EventExchange.Recorded]]
 
 object EventExchange:
+  enum Match derives CanEqual:
+    case Same, Different
+
+  enum Choice derives CanEqual:
+    case Local, Incoming
+
   final case class Recorded(
       event: Event,
       mark: Carried.Mark,
@@ -25,7 +34,96 @@ object EventExchange:
       datings: Vector[Event.Dating],
       edges: Vector[(Event.Edge, Id[Record])],
       participants: Vector[Event.Participant]
-  )
+  ):
+    def equivalent(other: Recorded, geometry: Place.Geometry.Equality): Either[Problems, Match] =
+      geometry
+        .same(
+          one = event.geometry.map(Place.Geometry.lift.carried(_)),
+          other = other.event.geometry.map(Place.Geometry.lift.carried(_))
+        )
+        .map { same =>
+          if event.timeSpan == other.event.timeSpan && same && event.placeId == other.event.placeId then Match.Same
+          else Match.Different
+        }
+
+    def matches(other: Recorded, geometry: Place.Geometry.Equality): Either[Problems, Match] =
+      val label = Fingerprint.of(Fingerprint.Text.lift.carried(event.label))
+      val left = event.timeSpan
+      val right = other.event.timeSpan
+      val overlap = left.notBefore
+        .orElse(left.beginBy)
+        .zip(right.notAfter.orElse(right.endFrom))
+        .forall((start, end) => !start.follows(end)) &&
+        right.notBefore
+          .orElse(right.beginBy)
+          .zip(left.notAfter.orElse(left.endFrom))
+          .forall((start, end) => !start.follows(end))
+      val place = (event.placeId, other.event.placeId, event.geometry, other.event.geometry) match
+        case (Some(a), Some(b), _, _) => Right(a == b)
+        case (None, None, a, b)       =>
+          geometry.same(one = a.map(Place.Geometry.lift.carried(_)), other = b.map(Place.Geometry.lift.carried(_)))
+        case _ => Right(false)
+      place.map { same =>
+        if label.nonEmpty && label == Fingerprint.of(
+            Fingerprint.Text.lift.carried(other.event.label)
+          ) && overlap && same
+        then Match.Same
+        else Match.Different
+      }
+
+    def chosen(other: Recorded, choice: Choice): Recorded = choice match
+      case Choice.Local    => this
+      case Choice.Incoming => other.modify(_.mark).setTo(mark).modify(_.event.id).setTo(event.id).folded(this)
+
+    def folded(other: Recorded): Recorded =
+      val stated =
+        if event.central.nonEmpty || event.plusMinus.nonEmpty || event.datingMethod.nonEmpty then event else other.event
+      this
+        .modify(_.event.description)
+        .setTo(event.description.orElse(other.event.description))
+        .modify(_.event.citekey)
+        .setTo(event.citekey.orElse(other.event.citekey))
+        .modify(_.event.parentId)
+        .setTo(event.parentId.orElse(other.event.parentId))
+        .modify(_.event.catalogue)
+        .setTo(event.catalogue.orElse(other.event.catalogue))
+        .modify(_.event.wikidata)
+        .setTo(event.wikidata.orElse(other.event.wikidata))
+        .modify(_.event.names)
+        .setTo((event.names ++ other.event.names).distinct)
+        .modify(_.event.central)
+        .setTo(stated.central)
+        .modify(_.event.plusMinus)
+        .setTo(stated.plusMinus)
+        .modify(_.event.datingMethod)
+        .setTo(stated.datingMethod)
+        .modify(_.parentUid)
+        .setTo(parentUid.orElse(other.parentUid))
+        .modify(_.datings)
+        .setTo(
+          (datings ++ other.datings.filterNot(value => datings.exists(_.citekey == value.citekey)))
+            .map(_.modify(_.eventId).setTo(event.id))
+            .sortBy(value => Bundle.Cursor.lift.carried(value.citekey))(using Bundle.Cursor.codepoint)
+        )
+        .modify(_.participants)
+        .setTo(
+          (participants ++ other.participants.filterNot(value =>
+            participants.exists(kept => kept.actor == value.actor && kept.role == value.role)
+          ))
+            .map(_.modify(_.eventId).setTo(event.id))
+            .sortBy(value => (Bundle.Cursor.lift.carried(value.actor), Bundle.Cursor.lift.carried(value.role)))(using
+              Ordering.Tuple2(using Bundle.Cursor.codepoint, Bundle.Cursor.codepoint)
+            )
+        )
+        .modify(_.edges)
+        .setTo(
+          (edges ++ other.edges
+            .filterNot(value => edges.exists(kept => kept._2 == value._2 && kept._1.kind == value._1.kind)))
+            .map((edge, uid) => edge.modify(_.srcId).setTo(event.id) -> uid)
+            .sortBy((edge, uid) => (uid.toString, Bundle.Cursor.lift.carried(edge.kind)))(using
+              Ordering.Tuple2(using Ordering.String, Bundle.Cursor.codepoint)
+            )
+        )
 
   trait Repository extends EventExchange
 

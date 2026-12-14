@@ -8,6 +8,9 @@ import util.data.exchange.{Bundle, Carried, Kind}
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 trait PlaceExchange:
@@ -16,6 +19,12 @@ trait PlaceExchange:
   ): Either[Problems, Vector[PlaceExchange.Recorded]]
 
 object PlaceExchange:
+  enum Match derives CanEqual:
+    case Same, Different
+
+  enum Choice derives CanEqual:
+    case Local, Incoming
+
   final case class Recorded(
       place: Place,
       period: Option[Place.Period],
@@ -24,7 +33,68 @@ object PlaceExchange:
       links: Vector[Place.Link],
       types: Vector[Place.Type],
       mark: Carried.Mark
-  )
+  ):
+    def equivalent(other: Recorded, geometry: Place.Geometry.Equality): Either[Problems, Match] =
+      geometry.same(one = place.geometry, other = other.place.geometry).map { same =>
+        if same && period == other.period then Match.Same else Match.Different
+      }
+
+    def matches(other: Recorded, spatial: Match): Match =
+      def label(value: Place.Label): String = Place.Label
+        .rawOf(value)
+        .toLowerCase(Locale.ROOT)
+        .replaceAll("\\b(of|the|and)\\b", "")
+        .replaceAll("[^a-z0-9]+", "")
+      if place.kind == other.place.kind && label(place.label) == label(other.place.label) && spatial == Match.Same
+      then Match.Same
+      else Match.Different
+
+    def chosen(other: Recorded, choice: Choice): Recorded = choice match
+      case Choice.Local    => this
+      case Choice.Incoming => other.modify(_.mark).setTo(mark).modify(_.place.id).setTo(place.id).folded(this)
+
+    def folded(other: Recorded): Recorded =
+      this
+        .modify(_.place.source)
+        .setTo(place.source.orElse(other.place.source))
+        .modify(_.place.properties)
+        .setTo(place.properties.orElse(other.place.properties))
+        .modify(_.names)
+        .setTo(
+          (names ++ other.names.filterNot(value =>
+            names.exists(kept => kept.name == value.name && kept.lang == value.lang)
+          ))
+            .map(_.modify(_.placeId).setTo(place.id))
+            .sortBy(value => (Bundle.Cursor.lift.carried(value.name), value.lang.map(Bundle.Cursor.lift.carried(_))))(
+              using Ordering.Tuple2(using Bundle.Cursor.codepoint, Ordering.Option(using Bundle.Cursor.codepoint))
+            )
+        )
+        .modify(_.relations)
+        .setTo(
+          (relations ++ other.relations.filterNot(value =>
+            relations.exists(kept => kept.parentId == value.parentId && kept.kind == value.kind)
+          ))
+            .map(_.modify(_.childId).setTo(place.id))
+            .sortBy(value => (Bundle.Cursor.lift.carried(value.parentId), Bundle.Cursor.lift.carried(value.kind)))(using
+              Ordering.Tuple2(using Bundle.Cursor.codepoint, Bundle.Cursor.codepoint)
+            )
+        )
+        .modify(_.links)
+        .setTo(
+          (links ++ other.links.filterNot(value =>
+            links.exists(kept => kept.scheme == value.scheme && kept.externalId == value.externalId)
+          ))
+            .map(_.modify(_.placeId).setTo(place.id))
+            .sortBy(value => (Bundle.Cursor.lift.carried(value.scheme), Bundle.Cursor.lift.carried(value.externalId)))(
+              using Ordering.Tuple2(using Bundle.Cursor.codepoint, Bundle.Cursor.codepoint)
+            )
+        )
+        .modify(_.types)
+        .setTo(
+          (types ++ other.types.filterNot(value => types.exists(_.typeLabel == value.typeLabel)))
+            .map(_.modify(_.placeId).setTo(place.id))
+            .sortBy(value => Bundle.Cursor.lift.carried(value.typeLabel))(using Bundle.Cursor.codepoint)
+        )
 
   trait Repository:
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -54,11 +124,35 @@ object PlaceExchange:
           )
           .sortWith((a, b) => a._2.uid.precedes(b._2.uid))
           .map { (place, mark) =>
+            val overrideOf = current.overrides.find(_.placeId == place.id)
+            val effective = place
+              .modify(_.kind)
+              .setTo(overrideOf.flatMap(_.kind).getOrElse(place.kind))
+              .modify(_.geometry)
+              .setTo(overrideOf.flatMap(_.point).orElse(place.geometry))
+              .modify(_.period)
+              .setTo(overrideOf.flatMap(_.period).getOrElse(place.period))
             Recorded(
-              place,
-              current.placePeriods.getOrElse(place.id, Some(place.period)),
+              effective,
+              overrideOf
+                .flatMap(_.period)
+                .map(Some(_))
+                .getOrElse(current.placePeriods.getOrElse(place.id, Some(place.period))),
               current.names
-                .filter(name => name.placeId == place.id && name.importSource == Place.Name.ImportSource("")),
+                .filter(name => name.placeId == place.id && name.importSource == Place.Name.ImportSource(""))
+                .sortBy(name =>
+                  (
+                    Bundle.Cursor.lift.carried(name.name),
+                    name.lang.map(Bundle.Cursor.lift.carried(_)),
+                    Bundle.Cursor.lift.carried(name.importRef)
+                  )
+                )(using
+                  Ordering.Tuple3(using
+                    Bundle.Cursor.codepoint,
+                    Ordering.Option(using Bundle.Cursor.codepoint),
+                    Bundle.Cursor.codepoint
+                  )
+                ),
               current.relations.filter(_.childId == place.id),
               current.links.filter(_.placeId == place.id),
               current.types.filter(_.placeId == place.id),
