@@ -1,5 +1,15 @@
 # REST API
 
+M7 defines import operations awaiting production server registration. `GET /api/media/providers` requires
+`media.read`; `POST /api/media/import` and `/api/media/import/job` require `media.write`. Their JSON input
+accepts `provider`, `dryRun`, `limit`, `place`, `event` and `refresh`, refusing unknown keys and simultaneous
+place/event targets. Missing provider means Wikidata, missing `dryRun` means preview and missing `refresh`
+means reuse. Preview answers synchronously without writes. Synchronous applies require one target;
+bulk applies use the job route, which returns **202 Accepted** with the queued job. Dry-run jobs are refused.
+A competing import or active covers job refuses admission. Reports retain licence refusals, revoked rights,
+failures, role counts and matching samples. Production enablement and the legacy import/follow CLI flow
+remain part of unfinished M7 assembly; these declarations do not establish their availability.
+
 IIIF source-figure reads require `media.read`. `GET /iiif/{citekey}/{name}/info.json` reports Image API 3
 dimensions and an id based on `server.public-url`. Image requests use
 `/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}`: regions are `full`, the legacy `square` alias,

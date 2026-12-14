@@ -37,6 +37,7 @@ import domain.media.assets.{
   MediaWording,
   PictureControllers
 }
+import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, ImportControllers}
@@ -61,6 +62,10 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case request: ImportsControllers.Problem  => ImportWording.request(request)
+    case provider: ImportProvider.Problem     => ImportWording.provider(provider)
+    case target: ImportTarget.Problem         => ImportWording.target(target)
+    case job: MediaJobRunner.Problem          => ImportWording.job(job)
     case image: Iiif.Problem                  => MediaWording.iiif(image)
     case image: IiifControllers.Problem       => MediaWording.iiifRequest(image)
     case Histogram.Refusal.UnknownGrouping(_) =>

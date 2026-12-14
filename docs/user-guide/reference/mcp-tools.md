@@ -1,5 +1,10 @@
 # MCP tools
 
+M7 defines `media_providers`, `media_import` and `media_import_job`, awaiting production server registration.
+They share the HTTP import operations and Markdown reports. `media_providers` requires `media.read`;
+both import tools require `media.write` and take the HTTP request fields inside `body`. A preview writes
+nothing, while a job call acknowledges its queued job. Bulk synchronous applies and dry-run jobs are refused.
+
 On `next`, `asset_links` is a read operation requiring `media.read`, with optional `citekey`, `asset`,
 `targetType` and `targetId`. `create_asset_link` requires `media.write` and a `body` containing the REST create
 fields (`citekey`, `assetName`, `relation`, `targetType`, `targetId`, optional `xywh` and `notes`). An identical
