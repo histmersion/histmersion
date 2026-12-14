@@ -4,7 +4,9 @@ package domain.media.covers
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Attribution
 import domain.media.assets.{Asset, Bytes, FigureHeader, Mime, Name, NewFigure, ProviderAsset, Rights}
+import domain.media.imports.MediaHttp
 import kernel.boundary.raster.Image
+import util.http.{Header, Response, Status, Url}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
@@ -46,3 +48,55 @@ final class CoverFiles(largest: Bytes.Limit, thumbnails: NewFigure.Thumbnails) e
       .thumbnail(figure.modify(_.name).setTo(Name.coverThumbnail(key)))
       .toOption
       .map(_.modify(_.name).setTo(figure.name))
+
+object CoverFiles:
+  final class Remote(settings: OpenLibrary.Settings, largest: Bytes.Limit, http: MediaHttp^) extends OpenLibrary.Fetch:
+    def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+      val url = OpenLibrary.BaseUrl.cover(settings.images, key, settings.size)
+      http.get(Url.lift.carried(url), Response.Largest.lift.carried(largest)).flatMap { answer =>
+        if answer.status == Status(404) then Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Missing))
+        else if answer.status.family != Status.Family.Success then
+          Left(NonEmptyVector.one(MediaHttp.Problem.Answered(Url.lift.carried(url), answer.status)))
+        else
+          val bytes = Bytes.from(answer.body.toBytes.toVector)
+          val mime = mimeOf(answer, Mime("image/jpeg"))
+          if Bytes.exceeds(bytes, largest) then
+            Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Oversized(Bytes.size(bytes))))
+          else if !Mime.image(mime) then Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.NotImage(mime)))
+          else
+            val thumbnail = http
+              .get(
+                Url.lift.carried(OpenLibrary.BaseUrl.cover(settings.images, key, settings.thumbSize)),
+                Response.Largest.lift.carried(largest)
+              )
+              .toOption
+              .filter(_.status.family == Status.Family.Success)
+              .filter(answer => Mime.image(mimeOf(answer, mime)))
+              .filter(_.body.toBytes.nonEmpty)
+              .map(answer => measured(key, Bytes.from(answer.body.toBytes.toVector), mimeOf(answer, mime)))
+            Right(
+              OpenLibrary.Download.Picture(
+                ProviderAsset(
+                  Asset.Provider("open-library"),
+                  OpenLibrary.Key.stored(key),
+                  measured(key, bytes, mime),
+                  thumbnail,
+                  Rights(None, None, None, Some(Attribution.Credit("Cover: Open Library"))),
+                  OpenLibrary.BaseUrl.page(settings.pages, key),
+                  Some(OpenLibrary.original(settings, key)),
+                  Some(Asset.Kind.Photo)
+                )
+              )
+            )
+      }
+
+    private def mimeOf(answer: Response, fallback: Mime): Mime =
+      answer
+        .header(Header.Name("Content-Type"))
+        .map(Mime.lift.carried(_))
+        .map(Mime.contentType)
+        .filter(_ != Mime(""))
+        .getOrElse(fallback)
+
+    private def measured(key: CoverChoice.Key, bytes: Bytes, mime: Mime): NewFigure =
+      FigureHeader.file(OpenLibrary.Key.name(key), bytes).into[NewFigure].withFieldConst(_.mime, mime).transform
