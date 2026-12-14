@@ -11,7 +11,7 @@ object PluginScan {
 
   val firstPartyEntrypoints: Map[String, Set[String]] = Map(
     "plugins-media" -> Set(
-      "com.histmersion.plugins.media.WikidataPlugin",
+      "com.histmersion.plugins.media.WikidataMediaPlugin",
       "com.histmersion.plugins.media.DepictsPlugin",
       "com.histmersion.plugins.media.MetPlugin",
       "com.histmersion.plugins.media.ClevelandPlugin",
