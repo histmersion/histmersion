@@ -154,8 +154,8 @@ object Architecture {
 
   val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue", "media")
 
-  private val modelLibraries = Seq(L.iron, L.optics, L.parser)
-  private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser)
+  private val modelLibraries = Seq(L.iron, L.optics, L.parser, L.chimney)
+  private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser, L.chimney)
   private val wireLibraries =
     Seq(
       L.iron,
@@ -170,9 +170,9 @@ object Architecture {
   private val wireAllowed = Seq(L.scala, L.iron, L.optics, L.parser) ++ wireLibraries
   private val infraAllowed =
     modelAllowed ++ Seq(L.magnum, L.postgres, L.hikari, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst)
-  private val infraLibraries = Seq(L.magnum, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst)
+  private val infraLibraries = Seq(L.magnum, L.jsoniter, L.jsonDerivation, L.ironIntegration, L.jsonAst, L.chimney)
   private val surfaceLibraries = Seq(L.chimney)
-  private val configLibraries = Seq(L.sconfig, L.configDerivation, L.ironIntegration)
+  private val configLibraries = Seq(L.sconfig, L.configDerivation, L.ironIntegration, L.chimney)
 
   private def id(area: Area, kind: PartKind): String = s"${area.idPrefix}-${kind.id}"
 
