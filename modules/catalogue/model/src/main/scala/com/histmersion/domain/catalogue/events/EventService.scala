@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
@@ -275,7 +276,8 @@ object EventService:
       id: Event.Id,
       writes: Vector[Event.Correction.Write],
       upstream: Event.Catalogue,
-      at: Event.Correction.CreatedAt
+      at: Event.Correction.CreatedAt,
+      updated: Bundle.Time
   ): CatalogueState =
     val target = Event.Correction.TargetId.of(id)
     def own(correction: Event.Correction, field: Event.Correction.Field): Boolean =
@@ -287,6 +289,13 @@ object EventService:
         case Nil =>
           s.modify(_.corrections)
             .setTo(corrections)
+            .modify(_.correctionTimes)
+            .using(times =>
+              corrections.foldLeft(times)((kept, correction) =>
+                if s.corrections.find(_.id == correction.id).contains(correction) then kept
+                else kept.updated(correction.id, updated)
+              )
+            )
             .modify(_.lastCorrectionId)
             .setTo(CatalogueState.LastCorrectionId.counted(last))
         case Event.Correction.Write.Drop(field) :: tail =>
@@ -548,7 +557,8 @@ object EventService:
       ids: IdSource,
       catalogues: Vector[Event.CatalogueInfo] = Vector.empty,
       sources: Event.Query => Option[Vector[Event.Citekey]] = _ => None,
-      source: Event.Citekey => Option[(Option[Event.SourceRef.Title], Option[Year])] = _ => None
+      source: Event.Citekey => Option[(Option[Event.SourceRef.Title], Option[Year])] = _ => None,
+      exchange: Option[Carried.Site] = None
   ) extends EventService:
     private def catalogue: CatalogueState = state.get()
 
@@ -986,7 +996,14 @@ object EventService:
               codec = geometry
             )
             .map(writes =>
-              EventService.correctionsWritten(s, id, writes, record.provider, EventService.correctedAt(clock))
+              EventService.correctionsWritten(
+                s,
+                id,
+                writes,
+                record.provider,
+                EventService.correctedAt(clock),
+                Bundle.Time.now(clock)
+              )
             )
 
     def put(id: Event.Id, in: Event.Put)(using
@@ -1010,6 +1027,17 @@ object EventService:
                     .using(_.updated(to, toEvent(s, to, kept, creator)))
                     .modify(_.eventUids)
                     .using(uids => if uids.contains(to) then uids else uids.updated(to, uid))
+                    .modify(_.eventMarks)
+                    .using(marks =>
+                      exchange.fold(marks)(site =>
+                        marks.updated(
+                          to,
+                          marks
+                            .get(to)
+                            .fold(Carried.Mark(uid, site.origin, Bundle.Time.now(site.clock), creator))(site.touched)
+                        )
+                      )
+                    )
                     .modify(_.eventDatings)
                     .using(_.filterNot(_.eventId == to) ++ kept.datings.map(_.modify(_.eventId).setTo(to)))
                     .modify(_.eventEdges)
@@ -1041,6 +1069,10 @@ object EventService:
                   placed = s
                     .modify(_.events)
                     .using(_.updated(to, patched(event, p)))
+                    .modify(_.eventMarks)
+                    .using(marks =>
+                      marks.get(to).fold(marks)(mark => marks.updated(to, exchange.fold(mark)(_.touched(mark))))
+                    )
                     .modify(_.eventDatings)
                     .using(rows =>
                       p.datings.fold(rows)(asked =>
@@ -1080,6 +1112,8 @@ object EventService:
         )
         .modify(_.eventUids)
         .using(_.map((k, uid) => ren(k) -> uid))
+        .modify(_.eventMarks)
+        .using(_.map((k, mark) => ren(k) -> (if k == fromId then exchange.fold(mark)(_.touched(mark)) else mark)))
         .modify(_.eventDatings)
         .using(_.map(d => d.modify(_.eventId).setTo(ren(d.eventId))))
         .modify(_.eventEdges)
@@ -1108,8 +1142,14 @@ object EventService:
         .using(_.map((k: Event.Id, v: Vector[Event.CatalogueRecord]) => ren(k) -> v))
         .modify(_.candidates)
         .using(_.map((k: Event.Id, v: Vector[Event.Candidate]) => ren(k) -> v.map(_.modify(_.eventId).setTo(ren(k)))))
+        .modify(_.candidateTimes)
+        .using(_.map((key, time) => (ren(key._1) -> key._2) -> time))
+        .modify(_.eventCheckTimes)
+        .using(_.map((id, time) => ren(id) -> time))
         .modify(_.linkChecks)
         .using(_.map(ren))
+        .modify(_.eventAliasTimes)
+        .using(times => exchange.fold(times)(site => times.updated(fromId, Bundle.Time.now(site.clock))))
         .modify(_.eventAliases)
         .setTo(
           (s.eventAliases - Event.Id.rawOf(to)).map((a, t) => a -> ren(t)) + (Event.Id.rawOf(fromId) -> to)

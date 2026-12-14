@@ -19,14 +19,15 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
   private type Head = (
       (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
       (Option[Year], Option[Year], Option[Place.Source], Option[Place.Properties]),
-      (Id[Record], Id[Origin], Bundle.Time, String)
+      (Id[Record], Id[Origin], Bundle.Time, String),
+      Boolean
   )
 
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[PlaceExchange.Recorded]] =
     sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
-                 source, properties::text, uid, origin, updated_at, creator::text
+                 source, properties::text, uid, origin, updated_at, creator::text, period IS NULL
           FROM places WHERE dataset = 'local'
             AND (${scope.since}::timestamptz IS NULL OR updated_at > ${scope.since})
             AND ($after::uuid IS NULL OR uid > $after::uuid)
@@ -79,6 +80,7 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
             head._2._4,
             dataset = Some(Place.Dataset("local"))
           ),
+          Option.when(!head._4)(Place.Period(start = head._2._1, end = head._2._2)),
           names.map((name, lang, lo, hi) =>
             Place.Name(
               id,

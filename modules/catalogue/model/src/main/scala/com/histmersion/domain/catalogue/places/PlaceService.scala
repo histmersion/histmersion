@@ -10,7 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
@@ -276,7 +276,21 @@ object PlaceService:
     private def changed(step: CatalogueState -> CatalogueState): CatalogueState =
       state.updateAndGet { before =>
         val after = step(before)
-        after.modify(_.mapVersions).setTo(MapTileService.versionsAfter(before = before, after = after))
+        val marked = after
+          .modify(_.placeMarks)
+          .using(marks =>
+            exchange.fold(marks)(site =>
+              marks.filter((id, _) => after.places.contains(id)).map { (id, mark) =>
+                val edited = before.places.get(id) != after.places.get(id) ||
+                  before.names.filter(_.placeId == id) != after.names.filter(_.placeId == id) ||
+                  before.relations.filter(_.childId == id) != after.relations.filter(_.childId == id) ||
+                  before.links.filter(_.placeId == id) != after.links.filter(_.placeId == id) ||
+                  before.types.filter(_.placeId == id) != after.types.filter(_.placeId == id)
+                id -> (if edited && before.placeMarks.contains(id) then site.touched(mark) else mark)
+              }
+            )
+          )
+        marked.modify(_.mapVersions).setTo(MapTileService.versionsAfter(before = before, after = marked))
       }
 
     private def findingsOf(id: Place.Id): Int = current.placements.count((_, placed) => placed == id)
@@ -684,6 +698,8 @@ object PlaceService:
                 .using(_.updated(in.id, place))
                 .modify(_.placeMarks)
                 .using(marks => exchange.fold(marks)(site => marks.updated(in.id, site.fresh(creator))))
+                .modify(_.placePeriods)
+                .using(_.updated(in.id, in.period))
                 .modify(_.names)
                 .using(_ ++ added)
               syncExtent(in.id, Some(geom), period, contestedOf(place), Some(in.source))(placed)
@@ -942,6 +958,12 @@ object PlaceService:
                 .using(as =>
                   as.map((a, t) => a -> (if t == f then i else t)) + (Place.Alias.Alias.lifted(Place.Id.rawOf(f)) -> i)
                 )
+                .modify(_.placeAliasTimes)
+                .using(times =>
+                  exchange.fold(times)(site =>
+                    times.updated(Place.Alias.Alias.lift.carried(f), Bundle.Time.now(site.clock))
+                  )
+                )
                 .modify(_.placements)
                 .using(_.map((finding, placed) => finding -> (if placed == f then i else placed)))
                 .modify(_.names)
@@ -1057,6 +1079,8 @@ object PlaceService:
                     .using(marks =>
                       marks.get(o).fold(marks)(mark => marks.removed(o).updated(to, exchange.fold(mark)(_.touched(mark))))
                     )
+                    .modify(_.placePeriods)
+                    .using(periods => periods.get(o).fold(periods)(value => periods.removed(o).updated(to, value)))
                     .modify(_.names)
                     .using(_.map(n => if n.placeId == o then n.modify(_.placeId).setTo(to) else n))
                     .modify(_.relations)
@@ -1084,6 +1108,12 @@ object PlaceService:
                     )
                     .modify(_.placements)
                     .using(_.map((finding, placed) => finding -> (if placed == o then to else placed)))
+                    .modify(_.placeAliasTimes)
+                    .using(times =>
+                      exchange.fold(times)(site =>
+                        times.updated(Place.Alias.Alias.lift.carried(o), Bundle.Time.now(site.clock))
+                      )
+                    )
                     .modify(_.descriptions)
                     .using(_.map(d => if d.placeId == o then d.modify(_.placeId).setTo(to) else d))
                     .modify(_.types)

@@ -8,7 +8,7 @@ import domain.catalogue.maptiles.MapTileService
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.Carried
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.Record
 
@@ -20,6 +20,9 @@ import scala.annotation.tailrec
 final case class CatalogueState(
     places: Map[Place.Id, Place] = Map.empty,
     placeMarks: Map[Place.Id, Carried.Mark] = Map.empty,
+    placePeriods: Map[Place.Id, Option[Place.Period]] = Map.empty,
+    placeAliasTimes: Map[Place.Alias.Alias, Bundle.Time] = Map.empty,
+    siteTypeTimes: Map[Place.Id, Bundle.Time] = Map.empty,
     names: Vector[Place.Name] = Vector.empty,
     relations: Vector[Place.Relation] = Vector.empty,
     scopeRelations: Vector[Place.ScopeRelation] = Vector.empty,
@@ -40,12 +43,20 @@ final case class CatalogueState(
     mediaSites: Set[Place.Id] = Set.empty,
     events: Map[Event.Id, Event] = Map.empty,
     eventUids: Map[Event.Id, EntityId[Record]] = Map.empty,
+    eventMarks: Map[Event.Id, Carried.Mark] = Map.empty,
+    eventAliasTimes: Map[Event.Id, Bundle.Time] = Map.empty,
+    catalogueTimes: Map[Event.CatalogueRecord.Key, Bundle.Time] = Map.empty,
+    correctionTimes: Map[Event.Correction.Id, Bundle.Time] = Map.empty,
+    candidateTimes: Map[(Event.Id, Event.Citekey), Bundle.Time] = Map.empty,
+    eventCheckTimes: Map[Event.Id, Bundle.Time] = Map.empty,
     eventDatings: Vector[Event.Dating] = Vector.empty,
     eventEdges: Vector[Event.Edge] = Vector.empty,
     eventParticipants: Vector[Event.Participant] = Vector.empty,
     eventAliases: Map[String, Event.Id] = Map.empty,
     canonicalSources: Map[String, Event.Citekey] = Map.empty,
     attestations: Vector[Attestation] = Vector.empty,
+    attestationMarks: Map[Attestation.Id, Carried.Mark] = Map.empty,
+    attestationCreated: Map[Attestation.Id, Bundle.Time] = Map.empty,
     lastAttestationId: CatalogueState.LastAttestationId = CatalogueState.LastAttestationId.counted(0),
     linkChecks: Set[Event.Id] = Set.empty,
     corrections: Vector[Event.Correction] = Vector.empty,

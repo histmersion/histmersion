@@ -9,6 +9,7 @@ import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.Newtype
+import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
@@ -543,7 +544,8 @@ object EventLinkService:
       naming: Passage.Source.Name => Vector[Event.Citekey] = _ => Vector.empty,
       find: (Event.Citekey, Passage.Source.Search) => Vector[Passage] = (_, _) => Vector.empty,
       titles: Event.Citekey => Option[Event.Candidate.Title] = _ => None,
-      settings: Live[Settings]
+      settings: Live[Settings],
+      exchange: Option[Carried.Site] = None
   ) extends EventLinkService:
     private def catalogue: CatalogueState = state.get()
 
@@ -678,6 +680,22 @@ object EventLinkService:
       Right(ordered(rows))
     }
 
+    private def saved(s: CatalogueState, current: Event.Id, merged: Vector[Event.Candidate]): CatalogueState =
+      s.modify(_.candidates)
+        .setTo(s.candidates.updated(current, merged))
+        .modify(_.candidateTimes)
+        .using(times =>
+          exchange.fold(times)(site =>
+            merged.foldLeft(times)((kept, candidate) =>
+              kept.updated(current -> candidate.citekey, Bundle.Time.now(site.clock))
+            )
+          )
+        )
+        .modify(_.eventCheckTimes)
+        .using(times => exchange.fold(times)(site => times.updated(current, Bundle.Time.now(site.clock))))
+        .modify(_.linkChecks)
+        .setTo(s.linkChecks + current)
+
     def save(id: Event.Id, cs: Vector[Event.Candidate])(using
         creator: Creator
     )(using
@@ -705,10 +723,7 @@ object EventLinkService:
               )
             else acc :+ c.modify(_.eventId).setTo(current).modify(_.status).setTo(Event.Candidate.Status.Proposed)
           }
-          s.modify(_.candidates)
-            .setTo(s.candidates.updated(current, merged))
-            .modify(_.linkChecks)
-            .setTo(s.linkChecks + current)
+          saved(s, current, merged)
         };
         Right(())
       }
@@ -772,10 +787,7 @@ object EventLinkService:
           )
         else acc :+ c
       }
-      s.modify(_.candidates)
-        .setTo(s.candidates.updated(id, merged))
-        .modify(_.linkChecks)
-        .setTo(s.linkChecks + id)
+      saved(s, id, merged)
 
     def recompute(id: Event.Id)(using
         creator: Creator

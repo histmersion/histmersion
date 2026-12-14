@@ -21,6 +21,7 @@ import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
+import util.data.exchange.Carried
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -40,7 +41,8 @@ final class PostgresEventRepository(
     linksYears: EventService.Tolerance.Years,
     nearFindingsLimit: EventService.Limit,
     leadsKm: EventService.Tolerance.Km,
-    leadsYears: EventService.Tolerance.Years
+    leadsYears: EventService.Tolerance.Years,
+    exchange: Option[Carried.Site] = None
 ) extends EventService.Repository,
       EventReadService.Repository:
   def namesOf(id: Event.Id)(using ReadTx): Either[Problems, Option[Vector[String]]] =
@@ -736,11 +738,13 @@ final class PostgresEventRepository(
 
   def put(id: Event.Id, in: Event.Put, at: Event.CreatedAt)(using WriteTx, Creator): Either[Problems, Unit] =
     val creator = summon[Creator]
+    val mark = exchange.map(_.fresh(creator))
     val geom = in.geometry
     val scale = in.scale
     val _ =
       sql"""INSERT INTO events (id, label, kind, not_before, begin_by, end_from, not_after,
-                              historicity, geom, place_id, parent_id, description, citekey, scale, creator, created_at)
+                              historicity, geom, place_id, parent_id, description, citekey, scale, creator, created_at,
+                              uid, origin, updated_at)
           VALUES ($id, ${in.label}, ${in.kind},
                   ${in.timeSpan.notBefore}, ${in.timeSpan.beginBy},
                   ${in.timeSpan.endFrom}, ${in.timeSpan.notAfter},
@@ -748,7 +752,10 @@ final class PostgresEventRepository(
                   CASE WHEN $geom::text IS NULL THEN NULL
                        ELSE ST_SetSRID(ST_GeomFromGeoJSON($geom::text), 4326) END,
                   ${in.placeId}, ${in.parentId}, ${in.description}, ${in.citekey}, $scale,
-                  ${StoredCreator.written(creator)}::jsonb, $at::timestamptz)
+                  ${StoredCreator.written(creator)}::jsonb, $at::timestamptz,
+                  coalesce(${mark.map(_.uid)}::uuid, uuidv7()),
+                  coalesce(${mark.map(_.origin)}::uuid, histmersion_instance_id()),
+                  coalesce(${mark.map(_.updated)}::timestamptz, now()))
           ON CONFLICT (id) DO UPDATE SET
             label = EXCLUDED.label, kind = EXCLUDED.kind,
             not_before = EXCLUDED.not_before, begin_by = EXCLUDED.begin_by,

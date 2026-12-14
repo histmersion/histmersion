@@ -55,6 +55,7 @@ final case class PlaceLine(
         .transform
       PlaceExchange.Recorded(
         place,
+        period.map(_.into[Place.Period].transform),
         names.map(
           _.into[Place.Name]
             .withFieldConst(_.placeId, id)
@@ -123,7 +124,7 @@ object PlaceLine:
           .withFieldConst(_.uid, record.mark.uid)
           .withFieldConst(_.origin, record.mark.origin)
           .withFieldConst(_.geom, geom)
-          .withFieldComputed(_.period, value => Some(value.period.into[PeriodLine.Range].transform))
+          .withFieldConst(_.period, record.period.map(_.into[PeriodLine.Range].transform))
           .withFieldComputed(
             _.properties,
             value => value.properties.map(json => readFromString[Json](Place.Properties.rawOf(json)))

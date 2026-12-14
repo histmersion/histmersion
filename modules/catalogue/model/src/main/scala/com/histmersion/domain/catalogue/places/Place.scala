@@ -29,7 +29,7 @@ final case class Place(
     provenance: Place.Provenance = Place.Provenance.Curated,
     siteType: Option[Place.Entry.SiteType] = None,
     siteTypeAsked: Place.Asked = Place.Asked.Never
-):
+) derives CanEqual:
   private[places] def standing: Place.Standing =
     if properties.exists(_.contested) then Place.Standing.Contested else Place.Standing.Settled
 
@@ -159,7 +159,7 @@ object Place:
       importRef: Name.ImportRef,
       importVersion: Option[Name.ImportVersion],
       citation: Option[Name.Citation]
-  )
+  ) derives CanEqual
 
   object Name:
     type Value = Value.T
@@ -199,7 +199,7 @@ object Place:
       private[catalogue] def lifted(raw: String): Citation = carry(raw)
       private[catalogue] def rawOf(value: Citation.T): String = unwrap(value)
 
-  final case class Relation(childId: Id, parentId: Id, kind: Relation.Kind, period: Period)
+  final case class Relation(childId: Id, parentId: Id, kind: Relation.Kind, period: Period) derives CanEqual
 
   object Relation:
     type Kind = Kind.T
@@ -252,7 +252,7 @@ object Place:
       importSource: Link.ImportSource,
       importRef: Link.ImportRef,
       importVersion: Option[Link.ImportVersion]
-  )
+  ) derives CanEqual
 
   object Link:
     type Scheme = Scheme.T
@@ -440,6 +440,7 @@ object Place:
       private[catalogue] def rawOf(value: CreatedAt.T): String = unwrap(value)
 
   final case class Type(placeId: Id, typeLabel: Type.TypeLabel, period: Period, citekey: Option[Footprint.Citekey])
+      derives CanEqual
 
   object Type:
     type TypeLabel = TypeLabel.T
