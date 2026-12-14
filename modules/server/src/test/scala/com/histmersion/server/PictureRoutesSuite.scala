@@ -119,3 +119,12 @@ final class PictureRoutesSuite extends FunSuite:
       )
     )
     assertEquals(responses.map(_._1), Vector.fill(5)(404))
+
+  test("an empty wire page retains master's zero total and the requested offset"):
+    val responses = answered(TestComposition.owner, Vector("/api/media?offset=5"))
+    assertEquals(responses.head._1, 200)
+    val text = String(responses.head._2.toArray, "UTF-8")
+    assert(text.contains("\"items\":[]"), text)
+    assert(text.contains("\"total\":0"), text)
+    assert(text.contains("\"offset\":5"), text)
+    assert(text.contains("\"next\":null"), text)

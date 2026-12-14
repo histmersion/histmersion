@@ -33,7 +33,7 @@ final class PictureControllers(reads: ReadService, pictures: PictureService, lim
         Paging(size = size(limit, limits.list), from = from)
       )
     yield Picture.Page(
-      Picture.Count.lift.carried(found.total),
+      if found.items.isEmpty then Picture.Count(0) else Picture.Count.lift.carried(found.total),
       found.items.map(wire),
       Picture.Offset.lift.carried(from),
       Paging(size = size(limit, limits.list), from = from)

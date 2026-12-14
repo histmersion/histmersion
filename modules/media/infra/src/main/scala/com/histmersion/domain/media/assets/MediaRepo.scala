@@ -66,9 +66,14 @@ final private[assets] class MediaRepo extends ReadService.Repository:
           )
         )
       )
-      rows <- sql"""SELECT ${PictureRow.selected} FROM assets a WHERE $condition
+      rows <- sql"""WITH page AS MATERIALIZED (
+        SELECT a.uid FROM assets a WHERE $condition
         ORDER BY a.retrieved_at DESC NULLS LAST, a.citekey COLLATE "C" NULLS LAST, a.name COLLATE "C", a.uid
-        LIMIT ${paging.size} OFFSET ${paging.from}""".query[PictureRow.Columns].rows
+        LIMIT ${paging.size} OFFSET ${paging.from})
+        SELECT ${PictureRow.selected} FROM page p JOIN assets a ON a.uid = p.uid
+        ORDER BY a.retrieved_at DESC NULLS LAST, a.citekey COLLATE "C" NULLS LAST, a.name COLLATE "C", a.uid"""
+        .query[PictureRow.Columns]
+        .rows
       links <- targets(rows.map(_._1._1._1))
       pictures <- PictureRow.decoded(rows, links)
     yield Paging.Paged(pictures, total)
