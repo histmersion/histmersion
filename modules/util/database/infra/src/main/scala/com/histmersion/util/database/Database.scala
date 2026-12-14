@@ -17,7 +17,6 @@ import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
 import javax.sql.DataSource
 
-import scala.caps.SharedCapability
 import scala.util.Using
 import scala.util.control.NonFatal
 
@@ -36,10 +35,16 @@ final class Database private (
   val maintenance: Database.Maintenance = Database.Maintenance(pool, gate)
 
   def quiesce[A](patience: Duration)(work: Transactor => A): Either[Problems, A] =
-    gate.quiesce(patience)(work(PostgresTransactor(pool, None, observer, transactions)))
+    exclusively(patience)(work(summon[Database.Quiet].transactor))
 
   def exclusively[A](patience: Duration)(work: Database.Quiet ?=> A): Either[Problems, A] =
-    gate.quiesce(patience)(work(using Database.Quiet(this, PostgresTransactor(pool, None, observer))))
+    gate.quiesce(patience) {
+      val quietGate = QuietGate()
+      val quiet =
+        Database.Quiet(this, PostgresTransactor(pool, None, observer, transactions, Some(quietGate)), quietGate)
+      try work(using quiet)
+      finally quietGate.retire()
+    }
 
   def migrate(): Either[Problems, Schema.Version] = Migrator.migrate(pool).flatMap { version =>
     try
@@ -55,20 +60,37 @@ final class Database private (
 
   def worker(): Either[Problems, WriteGate.Lease] = gate.admit(gate.lease())
 
+  def workers: Writes.Admission = new Writes.Admission:
+    def lease(): Either[Problems, Writes.Lease] = worker()
+
   def restored(
       access: QueryAccess
   )(using quiet: Database.Quiet, held: Database.Held): Either[Problems, Schema.Version] =
     if !quiet.belongs(this) then Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
     else
-      try
-        pool.getHikariPoolMXBean.softEvictConnections()
-        for
-          version <- migrate()
-          _ <- restoredSettings()
-          _ <- access.restored()
-          _ <- held.check()
-        yield version
-      finally pool.getHikariPoolMXBean.softEvictConnections()
+      quiet {
+        try
+          pool.getHikariPoolMXBean.softEvictConnections()
+          val migrated = recovered(migrate())
+          val configured = recovered(restoredSettings())
+          val queries = recovered(access.restored())
+          val locked = recovered(held.check())
+          val problems =
+            Vector(
+              migrated.left.toOption,
+              configured.left.toOption,
+              queries.left.toOption,
+              locked.left.toOption
+            ).flatten
+          problems.headOption match
+            case Some(first) => Left(problems.drop(1).foldLeft(first)(_.concat(_)))
+            case None        => migrated
+        finally pool.getHikariPoolMXBean.softEvictConnections()
+      }.flatten
+
+  private def recovered[A](work: => Either[Problems, A]): Either[Problems, A] =
+    try work
+    catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
 
   private def restoredSettings(): Either[Problems, Unit] =
     try
@@ -97,10 +119,42 @@ final class Database private (
       )
 
 object Database:
-  final class Quiet private[Database] (database: Database, val transactor: Transactor) extends SharedCapability:
+  final class Quiet private[Database] (database: Database, val transactor: Transactor, guard: QuietGate)
+      extends Writes.Quiet:
     private[database] def belongs(other: Database): Boolean = database eq other
+    def apply[A](work: => A): Either[Problems, A] = guard(work)
 
   final class Maintenance private[database] (pool: DataSource, gate: WriteGate):
+    def tables(registered: Set[Schema.Table]): Either[Problems, Set[Schema.Table]] =
+      gate.admit {
+        try
+          Right(connect(pool) {
+            sql"""SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename COLLATE "C""""
+              .query[Schema.Table]
+              .run()
+              .toSet
+              .intersect(registered)
+          })
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+      }.flatten
+
+    def state(table: Schema.Table, registered: Set[Schema.Table]): Either[Problems, Schema.Statistics] =
+      if !registered.contains(table) then Left(NonEmptyVector.one(DatabaseProblem.UnregisteredMaintenanceTable(table)))
+      else
+        gate.admit {
+          try
+            connect(pool) {
+              sql"""SELECT n_dead_tup, pg_total_relation_size(relid) FROM pg_stat_user_tables
+                  WHERE schemaname = 'public' AND relname = $table ORDER BY relid"""
+                .query[(Schema.DeadRows, Schema.Bytes)]
+                .run()
+                .headOption
+                .map((dead, bytes) => Schema.Statistics(dead, bytes))
+                .toRight(NonEmptyVector.one(DatabaseProblem.MissingMaintenanceTable(table)))
+            }
+          catch case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.Disconnected(fault)))
+        }.flatten
+
     def vacuum(table: Schema.Table, registered: Set[Schema.Table], analyze: Schema.Analyze): Either[Problems, Unit] =
       if !registered.contains(table) then Left(NonEmptyVector.one(DatabaseProblem.UnregisteredMaintenanceTable(table)))
       else

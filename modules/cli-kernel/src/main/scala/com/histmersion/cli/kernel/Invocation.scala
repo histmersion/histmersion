@@ -59,7 +59,9 @@ object Invocation:
   private def supplied(command: Command, rest: Vector[String]): Either[Vector[Problem], Invocation] =
     val baseline = command.projection.flatMap(_.baseline).map(_.spelled)
     val switches =
-      command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ Option.when(baseline.isEmpty)("json")
+      command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ Option.when(baseline.isEmpty)("json") ++
+        Option.when(command.projection.exists(_.confirmation.nonEmpty))("yes") ++
+        command.projection.flatMap(_.job).map(_.noWait.spelled)
     val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty, switches)
     val captureNames = command.projection
       .flatMap(_.argument)

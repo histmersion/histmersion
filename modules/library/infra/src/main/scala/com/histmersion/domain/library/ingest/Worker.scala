@@ -4,18 +4,21 @@ package domain.library.ingest
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.Citekey
 import domain.library.sources.SourceService
 import kernel.Newtype
 import kernel.boundary.faults.Faults
+import util.database.Writes
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
+import util.runtime.Serial
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.caps.SharedCapability
 
@@ -25,34 +28,62 @@ final class Worker(
     originals: Originals,
     jobs: JobService,
     converter: Converter,
-    completion: Ingest.Completion = Ingest.Completion.none
+    completion: Ingest.Completion = Ingest.Completion.none,
+    admission: Writes.Admission = Writes.open
 ) extends Ingest.Queue:
   import Worker.*
   private val waiting = LinkedBlockingQueue[Work]()
+  private val stopped = AtomicBoolean(false)
+  private val registering = Serial()
 
   def enqueue(asked: Ingest, upload: Upload, creator: Creator)(using
       grant: Granted.LibraryWrite
   ): Either[Problems, Job] =
-    queue.enqueue(asked, upload, creator).map(job => submitted(job, grant))
+    registering {
+      if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
+      else
+        admission.lease() match
+          case Left(problems) => Left(problems)
+          case Right(lease)   => queue.enqueue(asked, upload, creator).map(job => submitted(job, grant, lease))
+    }
 
   def reocr(citekey: Citekey, quality: Converter.Quality, creator: Creator)(using
       grant: Granted.LibraryWrite
   ): Either[Problems, Job] =
-    queue.reocr(citekey, quality, creator).map(job => submitted(job, grant))
+    registering {
+      if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
+      else
+        admission.lease() match
+          case Left(problems) => Left(problems)
+          case Right(lease)   => queue.reocr(citekey, quality, creator).map(job => submitted(job, grant, lease))
+    }
 
   def context(job: Job): Option[Ingest.Context] = queue.context(job)
 
   def pending(job: Id[Job]): Option[Ingest.Queue.Pending] = queue.pending(job)
   def take(job: Id[Job]): Option[Ingest.Queue.Pending] = queue.take(job)
 
-  private def submitted(job: Job, grant: Granted.LibraryWrite): Job =
-    val _ = waiting.add(Work(job.id, grant))
+  private def submitted(job: Job, grant: Granted.LibraryWrite, lease: Writes.Lease): Job =
+    val _ = waiting.add(Work(job.id, grant, lease))
     job
 
   def run(): Unit =
-    while true do
-      val work = waiting.take()
-      val _ = process(work.job)(using work.grant)
+    try
+      while true do
+        val work = waiting.take()
+        val result = work.lease(processing(work.job)(using work.grant)).flatten
+        if result.isLeft then
+          val _ = queue.take(work.job)
+    finally
+      registering {
+        stopped.set(true)
+        var next = Option(waiting.poll())
+        while next.nonEmpty do
+          next.foreach { work =>
+            val _ = queue.take(work.job)
+          }
+          next = Option(waiting.poll())
+      }
 
   def recover(): Either[Problems, Job.Count] =
     for
@@ -61,6 +92,13 @@ final class Worker(
     yield Job.Count.total(Vector(ingests, reocrs))
 
   def process(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Job] =
+    if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
+    else
+      admission.lease() match
+        case Left(problems) => Left(problems)
+        case Right(lease)   => lease(processing(job)).flatten
+
+  private def processing(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Job] =
     for
       _ <- jobs.transition(job, expected = Stage.Queued, to = Stage.Running)
       _ <- jobs.progress(job, Job.Progress("converting"))
@@ -85,7 +123,12 @@ final class Worker(
     yield document
 
 object Worker:
-  final private class Work(val job: Id[Job], val grant: Granted.LibraryWrite) extends SharedCapability
+  enum Refused extends Problem derives CanEqual:
+    case Stopped
+    def outcome: Outcome = Outcome.Unavailable
+
+  final private class Work(val job: Id[Job], val grant: Granted.LibraryWrite, val lease: Writes.Lease)
+      extends SharedCapability
 
   private type Report = Report.T
   private object Report extends Newtype[String, Pure]:

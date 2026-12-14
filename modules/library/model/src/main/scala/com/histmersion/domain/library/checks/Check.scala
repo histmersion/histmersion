@@ -1,18 +1,22 @@
-package com.histmersion.domain.library.checks
+package com.histmersion
+package domain.library.checks
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.Edge
-import com.histmersion.domain.library.findings.Finding
-import com.histmersion.domain.library.formatting.Format
-import com.histmersion.domain.library.sources.{Body, Source}
-import com.histmersion.kernel.Newtype
+import domain.kernel.creator.Creator
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.citations.Edge
+import domain.library.findings.Finding
+import domain.library.formatting.Format
+import domain.library.sources.{Body, Source}
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 import java.util.regex.Pattern
+
 import scala.annotation.tailrec
 
 final case class Check(rule: Check.Rule, items: Vector[Check.Item])
@@ -61,6 +65,16 @@ object Check:
   type Budget = Budget.T
   object Budget extends Newtype[Long, Pure]:
     extension (budget: Budget) private[checks] def chars: Long = unwrap(budget)
+
+    def selected[A](budget: Budget, ordered: Vector[(A, Body.Chars)]): Vector[A] =
+      @tailrec def fitting(rest: List[(A, Body.Chars)], spent: Long, done: Vector[A]): Vector[A] = rest match
+        case (key, size) :: tail =>
+          val chars: Count = Count.lift.carried(size)
+          val next = spent + chars.size.toLong
+          if next <= unwrap(budget) then fitting(tail, next, done :+ key) else done
+        case Nil => done
+      val chosen = fitting(ordered.toList, 0L, Vector.empty)
+      if chosen.isEmpty then ordered.take(1).map(_._1) else chosen
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:

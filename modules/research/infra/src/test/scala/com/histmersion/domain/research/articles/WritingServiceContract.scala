@@ -12,6 +12,7 @@ import domain.library.Citekey
 import domain.library.formatting.Format
 import domain.library.search.Search
 import domain.research.articles.stored.Yaml
+import util.database.TestDatabase
 import util.identity.{Ids, Origin, Record}
 import util.nonempty.NonEmptyVector
 
@@ -29,6 +30,23 @@ abstract class WritingServiceContract extends FunSuite:
   protected def withServices[A](research: ResearchState)(use: (ArticleService, WritingService.Site) => A): A
 
   protected def writing(site: WritingService.Site): WritingService
+
+  test("article creation refreshes restored origin without changing earlier articles"):
+    given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    withServices(ResearchState.empty) { (articles, made) =>
+      val service = writing(made)
+      val first = service
+        .put(Slug("zr_before"), fresh, WritingService.Gate.Lenient, manual)
+        .fold(problems => fail(problems.toString), identity)
+      val restored = Id.v7[Origin](Instant.EPOCH, Id.Random(high = 19L, low = 20L))
+      assertEquals(TestDatabase.quiet(service.restored(restored)), Right(()))
+      assertEquals(
+        service.put(Slug("zr_after"), fresh, WritingService.Gate.Lenient, manual).map(_.origin),
+        Right(restored)
+      )
+      assertEquals(articles.load(first.slug), Right(Some(first)))
+    }
 
   test("export then parse then put preserves the article and atomically saves its replaced version on both twins"):
     withServices(ResearchState.empty) { (articles, made) =>

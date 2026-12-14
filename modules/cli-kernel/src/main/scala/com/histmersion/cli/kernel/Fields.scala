@@ -44,13 +44,28 @@ object Fields:
             (),
             "give exactly one of " + projection.alternatives.flatten.map(name => s"--${name.spelled}").mkString(", ")
           )
-          changed <- applied(projection, invocation.query, base, files)
+          positional = projection.argument.zip(invocation.captures.headOption).foldLeft(base) {
+            case (value, (name, text)) =>
+              set(value = value, path = Vector(name.spelled), replacement = Json.fromString(text))
+          }
+          switched = projection.switches
+            .filterNot(name => invocation.command.parameters.exists(_.name == name))
+            .foldLeft(positional) { (value, name) =>
+              invocation.query
+                .collectFirst { case (option, text) if option == name.spelled => text }
+                .fold(value)(text =>
+                  set(value = value, path = Vector(name.spelled), replacement = Json.fromBoolean(text == "true"))
+                )
+            }
+          changed <- applied(projection, invocation.query, switched, files)
         yield
           val local = projection.fields.map(_.option.spelled).toSet ++
             projection.switches
               .map(_.spelled)
               .filterNot(name => invocation.command.parameters.exists(_.name.spelled == name)) ++ projection.baseline
-              .map(_.spelled)
+              .map(_.spelled) ++ Option.when(projection.confirmation.nonEmpty)("yes") ++ projection.job.map(
+              _.noWait.spelled
+            )
           Invocation(
             invocation.command,
             invocation.captures,

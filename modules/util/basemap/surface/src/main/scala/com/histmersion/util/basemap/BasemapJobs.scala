@@ -6,7 +6,7 @@ import api.jobs.JobDetail
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Problem as KernelProblem, Problems}
 import kernel.boundary.text.Show.shown
-import util.database.DatabaseProblem
+import util.database.{DatabaseProblem, Writes}
 import util.jobs.{Job, JobService}
 import util.jobs.Job.{Control, Kinds}
 import util.jobs.verified.Stage
@@ -41,6 +41,15 @@ final class BasemapJobs(basemap: BasemapService, jobs: JobService) extends Contr
   private val resumable = ConcurrentHashMap[Id[Job], Work]()
 
   def definition: Kinds.Entry = Basemap.jobKind
+
+  def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet {
+    locked {
+      pending.clear()
+      current.set(None)
+      requested.clear()
+      resumable.clear()
+    }
+  }
 
   private def locked[A](body: => A): A =
     lifecycle.lock()

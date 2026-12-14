@@ -14,6 +14,7 @@ import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService}
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
+import util.data.maintenance.Maintenance
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import util.nonempty.NonEmptyVector
 
@@ -291,6 +292,8 @@ object Source:
         )
 
   trait Repository:
+    def guarded(using ReadTx): Either[Problems, Maintenance.Rows]
+    def bodySizes(after: Option[Maintenance.After])(using ReadTx): Either[Problems, Vector[Sized]]
     def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Isbn]]
     def holders(sha256: Sha256)(using ReadTx): Either[Problems, Vector[Citekey]]
     def holdingDois(dois: Vector[Doi])(using ReadTx): Either[Problems, Vector[(Doi, Citekey)]]
@@ -331,6 +334,7 @@ object Source:
     ): Either[Problems, Unit]
 
   final case class Mentioning(citekey: Citekey, summary: Option[Summary], notes: Option[Notes])
+  final case class Sized(citekey: Citekey, chars: Body.Chars)
 
   trait Referrer:
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using

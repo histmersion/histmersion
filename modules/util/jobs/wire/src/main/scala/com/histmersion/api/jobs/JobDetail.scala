@@ -8,6 +8,7 @@ import kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+import sttp.tapir.Schema.annotations.encodedName
 
 final case class JobDetail(
     about: Option[JobDetail.About],
@@ -21,12 +22,26 @@ final case class JobDetail(
     recheck: Option[JobDetail.RecheckJob],
     skippedPeriodCount: JobDetail.SkippedCount,
     skippedPeriods: Vector[SkippedPeriod],
-    vacuum: Option[JobDetail.Raw]
+    vacuum: Option[JobDetail.Vacuum]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema,
       CanEqual
 
 object JobDetail:
+  @encodedName("VacuumPlan")
+  final case class Vacuum(
+      analyze: Vacuum.Analyze,
+      tables: Vector[Vacuum.Table]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+
+  object Vacuum:
+    type Analyze = Analyze.T
+    object Analyze extends Newtype[Boolean, Pure]
+    type Table = Table.T
+    object Table extends Newtype[String, Pure]
+
   final case class RecheckJob(
       all: RecheckJob.All,
       upTo: RecheckJob.UpTo,

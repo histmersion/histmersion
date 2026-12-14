@@ -16,6 +16,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.PeriodDb.given
 import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
+import util.data.maintenance.Maintenance
 import util.database.Schema
 import util.database.Sql.rows
 import util.database.Sql.written
@@ -26,6 +27,17 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresSourceRepository extends Source.Repository:
+  def guarded(using ReadTx): Either[Problems, Maintenance.Rows] =
+    sql"SELECT count(*) FROM sources".query[Maintenance.Rows].rows.map(_.headOption.getOrElse(Maintenance.Rows(0L)))
+
+  def bodySizes(after: Option[Maintenance.After])(using ReadTx): Either[Problems, Vector[Source.Sized]] =
+    sql"""SELECT citekey, coalesce(length(ocr_markdown), 0) FROM sources
+          WHERE $after::text IS NULL OR citekey COLLATE "C" > $after::text COLLATE "C"
+          ORDER BY citekey COLLATE "C""""
+      .query[(Citekey, Body.Chars)]
+      .rows
+      .map(_.map((key, chars) => Source.Sized(key, chars)))
+
   def isbn(uid: Id[Record])(using ReadTx): Either[Problems, Option[Source.Isbn]] =
     sql"""SELECT value FROM source_identifiers WHERE source_uid = $uid AND scheme = 'isbn'
           ORDER BY value COLLATE "C" LIMIT 1""".query[Source.Isbn].rows.map(_.headOption)

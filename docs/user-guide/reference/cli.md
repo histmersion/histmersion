@@ -16,6 +16,13 @@ and `--limit`. All use the server's declared picture operations.
 `asset patch --citekey <key> --name <name> --body '{"revision":1,"caption":null}'` requires
 `media.write`; read the current revision before patching. These commands support `--json`.
 
+On `next`, `restore <file> [--force]` asks for confirmation; `--yes` confirms without an interactive
+terminal. `maintenance vacuum [--analyze] [--table <name>]...` follows the returned job unless
+`--no-wait` is supplied. `maintenance status` inspects the exclusive operation. Restore, vacuum and
+`reindex [--after <citekey>] [--limit <sources>]` require `settings.write`; status requires `settings.read`.
+Reindex returns a continuation cursor and remaining source count. Confirmation and job following use
+the server's command descriptors.
+
 On `next`, `histmersion article put file.md` deliberately imports one note with force,
 then reports its formatting. `--kind` supplies a fallback and `--strict` refuses formatting
 errors. `article import dir` visits sorted top-level and one-level child `.md` files,

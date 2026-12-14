@@ -11,10 +11,11 @@ import api.catalogue.periods.PeriodsOperations
 import api.catalogue.places.PlacesOperations
 import api.data.backup.BackupOperations
 import api.data.credits.CreditOperations
+import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
 import api.kernel.BuildId
-import api.kernel.operation.{Command, Operation}
+import api.kernel.operation.{Catalogue, Command, Operation}
 import api.kernel.time.Year
 import api.library.LibraryOperations
 import api.library.acquisition.DiscoveryOperations
@@ -67,7 +68,10 @@ import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesH
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
 import domain.catalogue.places.{PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.catalogue.places.refinement.Service
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
@@ -174,7 +178,7 @@ import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
-import operations.registry.{Mcp, Registry, Tool}
+import operations.registry.{Admission, Handlers, Mcp, Registry, Tool}
 import plugin.api.UpstreamBudget
 import server.data.Contributions
 import server.views.{
@@ -191,18 +195,21 @@ import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
+import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
+import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.registry.Registry as DataRegistry
 import util.data.storage.{StorageControllers, StorageReports}
 import util.data.storage.handlers.StorageHandlers
-import util.database.Schema
+import util.database.{Schema, Writes}
 import util.http.Http
-import util.identity.Origin
-import util.jobs.{Job, JobsControllers, JobService, JobsHandlers}
+import util.identity.{Origin, OriginService, PostgresOriginRepository}
+import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository}
 import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.{FetchChain, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope}
 import util.settings.Setting
 import util.settings.{Access, Restarter, Roles, SettingsControllers, SettingsHandlers, SettingsService, SettingsSource}
@@ -268,6 +275,7 @@ final class Composition(
     val credits: Credits,
     val storageReports: StorageReports,
     val backups: BackupWiring^,
+    val maintenance: MaintenanceWiring^,
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val noteLength: Live[Note.Length],
@@ -335,6 +343,7 @@ final class Composition(
       log.writer.run()
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
+      val _ = Scope.fork(vacuumJobs.run())
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run())
       }
@@ -411,6 +420,18 @@ final class Composition(
   lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
   lazy val registry: Registry = Registry(authentication, authorizer, log.answers(answers))
+  private lazy val requestAdmission: Admission = new Admission:
+    def apply[A](operation: Operation.Id)(work: => Either[Problems, A]): Either[Problems, A] =
+      if operation == MaintenanceOperations.operation(MaintenanceOperations.Restore).id ||
+        operation == MaintenanceOperations.operation(MaintenanceOperations.Status).id
+      then work
+      else maintenance.admission.lease().flatMap(lease => lease(work).flatten)
+
+  private def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    registry.rest(catalogue, Handlers.admitted(catalogue, handlers, requestAdmission), transport)
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[PluginsOperations](PluginsOperations) ++
@@ -425,6 +446,7 @@ final class Composition(
       registry.commands[JobsOperations](JobsOperations) ++
       registry.commands[CreditOperations](CreditOperations) ++
       registry.commands[BackupOperations](BackupOperations) ++
+      registry.commands[MaintenanceOperations](MaintenanceOperations) ++
       registry.commands[StorageOperations](StorageOperations) ++
       registry.commands[LibraryOperations](LibraryOperations) ++
       registry.commands[SearchOperations](SearchOperations) ++
@@ -455,6 +477,7 @@ final class Composition(
       JobsOperations.requirements ++
       CreditOperations.requirements ++
       BackupOperations.requirements ++
+      MaintenanceOperations.requirements ++
       StorageOperations.requirements ++
       LibraryOperations.requirements ++ IngestOperations.requirements ++
       SearchOperations.requirements ++
@@ -579,7 +602,7 @@ final class Composition(
   lazy val evidenceControllers: EvidenceControllers =
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
-  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner) ++ eventsRunner.controls)
+  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner, vacuumJobs) ++ eventsRunner.controls)
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
@@ -587,6 +610,62 @@ final class Composition(
   lazy val backupControllers: BackupControllers =
     BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
   lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
+  lazy val maintenanceService: MaintenanceService = maintenance.service(
+    new Maintenance.Owners:
+      def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded
+      def reindex(slice: Maintenance.Slice, creator: Creator)(using
+          Granted.SettingsWrite
+      ): Either[Problems, Maintenance.Reindexed] =
+        sources.reindexed(slice, maintenance.budget.current, creator)
+    ,
+    new Maintenance.Recovery:
+      def invalidate()(using quiet: Writes.Quiet): Vector[Problems] =
+        Vector(runner.restored(), refinement.restored(), basemapRunner.restored(), rechecking.restored())
+          .flatMap(_.left.toOption)
+      def reconcile(transactor: Transactor, creator: Creator)(using
+          granted: Granted.SettingsWrite,
+          quiet: Writes.Quiet
+      ): Vector[Problems] =
+        val _ = creator
+        val restored = JobService(transactor, PostgresJobRepository(), clock, ids)
+        val origins = OriginService(transactor, PostgresOriginRepository()).here() match
+          case Left(problems) => Vector(problems)
+          case Right(here)    =>
+            Vector(
+              sources.restored(here.id),
+              bookmarks.restored(here.id),
+              notes.restored(here.id),
+              reading.restored(here.id),
+              articleWriting.restored(here.id)
+            ).flatMap(_.left.toOption)
+        val kinds = Vector(
+          Job.Kind("ingest"),
+          Job.Kind("reocr"),
+          Job.Kind("init"),
+          Job.Kind("places-hierarchy"),
+          Job.Kind("site-types"),
+          Job.Kind("acquire_recheck"),
+          Job.Kind("places-fetch"),
+          Job.Kind("events-import"),
+          Job.Kind("events-candidates"),
+          Job.Kind("events-rederive"),
+          Job.Kind("media-import"),
+          Job.Kind("media-covers"),
+          Job.Kind("merge-apply")
+        ) ++ jobKinds.entries.map(_.kind)
+        origins ++ kinds.distinct.flatMap(kind => restored.interrupted(kind).left.toOption)
+  )
+  lazy val vacuumJobs: VacuumJobs = VacuumJobs(maintenanceService, jobs, maintenance.admission, answers)
+  lazy val maintenanceControllers: MaintenanceControllers =
+    MaintenanceControllers(
+      maintenanceService,
+      vacuumJobs,
+      backups.settings,
+      maintenance.settings,
+      answers,
+      JobsControllers.info
+    )
+  lazy val maintenanceHandlers: MaintenanceHandlers = MaintenanceHandlers(maintenanceControllers, authorizer)
   lazy val storageControllers: StorageControllers^ = DI.wire[StorageControllers]
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val runner: CatalogueJobs = new CatalogueJobs(
@@ -738,6 +817,7 @@ final class Composition(
       registry.documented[JobsOperations](JobsOperations) ++
       registry.documented[CreditOperations](CreditOperations) ++
       registry.documented[BackupOperations](BackupOperations) ++
+      registry.documented[MaintenanceOperations](MaintenanceOperations) ++
       registry.documented[StorageOperations](StorageOperations) ++
       registry.documented[LibraryOperations](LibraryOperations) ++
       registry.documented[SearchOperations](SearchOperations) ++
@@ -759,43 +839,46 @@ final class Composition(
       registry.documented[MapTilesOperations](MapTilesOperations) ++
       registry.documented[LogOperations](LogOperations)
 
-  private[server] def endpoints: Vector[ServerEndpoint[Any, Identity]] =
-    registry.rest[InstanceOperations](InstanceOperations, instanceHandlers) ++
-      registry.rest[PluginsOperations](PluginsOperations, pluginsHandlers) ++
-      registry.rest[SettingsOperations](SettingsOperations, settingsHandlers) ++
-      registry.rest[PersonalOperations](PersonalOperations, marksHandlers) ++
-      registry.rest[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
-      registry.rest[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
-      registry.rest[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
-      registry.rest[PlacesOperations](PlacesOperations, placesHandlers) ++
-      registry.rest[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
-      registry.rest[EventsOperations](EventsOperations, eventsHandlers) ++
-      registry.rest[JobsOperations](JobsOperations, jobsHandlers) ++
-      registry.rest[CreditOperations](CreditOperations, creditHandlers) ++
-      registry.rest[BackupOperations](BackupOperations, backupHandlers) ++
-      registry.rest[StorageOperations](StorageOperations, storageHandlers) ++
-      registry.rest[LibraryOperations](LibraryOperations, libraryHandlers) ++
-      registry.rest[SearchOperations](SearchOperations, searchHandlers) ++
-      registry.rest[QueryOperations](QueryOperations, queryHandlers) ++
-      registry.rest[PictureOperations](PictureOperations, pictureHandlers) ++
-      registry.rest[AssetOperations](AssetOperations, figureHandlers) ++
-      registry.rest[IiifOperations](IiifOperations, iiifHandlers) ++
-      registry.rest[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
-      registry.rest[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    admitted[InstanceOperations](InstanceOperations, instanceHandlers) ++
+      admitted[PluginsOperations](PluginsOperations, pluginsHandlers) ++
+      admitted[SettingsOperations](SettingsOperations, settingsHandlers) ++
+      admitted[PersonalOperations](PersonalOperations, marksHandlers) ++
+      admitted[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
+      admitted[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
+      admitted[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
+      admitted[PlacesOperations](PlacesOperations, placesHandlers) ++
+      admitted[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
+      admitted[EventsOperations](EventsOperations, eventsHandlers) ++
+      admitted[JobsOperations](JobsOperations, jobsHandlers) ++
+      admitted[CreditOperations](CreditOperations, creditHandlers) ++
+      admitted[BackupOperations](BackupOperations, backupHandlers) ++
+      admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
+      admitted[StorageOperations](StorageOperations, storageHandlers) ++
+      admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      admitted[SearchOperations](SearchOperations, searchHandlers) ++
+      admitted[QueryOperations](QueryOperations, queryHandlers) ++
+      admitted[PictureOperations](PictureOperations, pictureHandlers) ++
+      admitted[AssetOperations](AssetOperations, figureHandlers) ++
+      admitted[IiifOperations](IiifOperations, iiifHandlers) ++
+      admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
+      admitted[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
         val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
         Composition.BodyLimit.bounded(limit, endpoint)
       } ++
-      registry.rest[ArticleOperations](ArticleOperations, articleHandlers) ++
-      registry.rest[ResolveOperations](ResolveOperations, resolveHandlers) ++
-      registry.rest[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
-      registry.rest[RecheckOperations](RecheckOperations, recheckHandlers) ++
-      registry.rest[SweepOperations](SweepOperations, sweepHandlers) ++
-      registry.rest[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
-      registry.rest[AcquireOperations](AcquireOperations, acquireHandlers) ++
-      registry.rest[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
-      registry.rest[BasemapOperations](BasemapOperations, basemapHandlers) ++
-      registry.rest[MapTilesOperations](MapTilesOperations, mapTilesHandlers) ++
-      registry.rest[LogOperations](LogOperations, logHandlers)
+      admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
+      admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
+      admitted[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
+      admitted[RecheckOperations](RecheckOperations, recheckHandlers) ++
+      admitted[SweepOperations](SweepOperations, sweepHandlers) ++
+      admitted[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
+      admitted[AcquireOperations](AcquireOperations, acquireHandlers) ++
+      admitted[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
+      admitted[BasemapOperations](BasemapOperations, basemapHandlers) ++
+      admitted[MapTilesOperations](MapTilesOperations, mapTilesHandlers) ++
+      admitted[LogOperations](LogOperations, logHandlers)
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
@@ -812,6 +895,7 @@ final class Composition(
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
       registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
       registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
+      registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
       registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
       registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
@@ -828,7 +912,9 @@ final class Composition(
       registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations)) ++
       registry.tools[LogOperations](LogOperations, Tool.Rendering.of(LogOperations))
 
-  private[server] def served: Vector[ServerEndpoint[Any, Identity]] =
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
     val rest = endpoints
     (rest :+ registry.mcp(
       tools,

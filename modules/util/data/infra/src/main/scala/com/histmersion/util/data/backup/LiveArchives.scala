@@ -58,13 +58,17 @@ final class LiveArchives(
   private def existing(): Either[Problems, Files] = Files.existing(Location.Backups, settings.current.directory)
 
   private def executable(configured: Root): Either[Problems, Tool] =
-    val candidates = configured.specified.fold(search)(Vector(_))
-    candidates
-      .find(root => Files.existing(Location.Install, root).exists(_.executable(Key("pg_dump"))))
-      .map(root => Tool.lift.carried(root / Key("pg_dump")))
+    LiveArchives
+      .toolAt(configured, Key("pg_dump"), search)
       .toRight(NonEmptyVector.one(LiveArchives.Refused.ToolMissing))
 
 object LiveArchives:
+  private[backup] def toolAt(configured: Root, name: Key, search: Vector[Root]): Option[Tool] =
+    configured.specified
+      .fold(search)(Vector(_))
+      .find(root => Files.existing(Location.Install, root).exists(_.executable(name)))
+      .map(root => Tool.lift.carried(root / name))
+
   enum Refused extends Problem derives CanEqual:
     case ToolMissing, Timeout
     def outcome: Outcome = Outcome.Unavailable

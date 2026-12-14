@@ -10,8 +10,10 @@ object AddMethodAuthority:
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val signatures = tree.collect {
-      case definition: Defn.Def if definition.name.value == method => definition.decltpe.map(tpe => (definition.pos.start, tpe.pos.start))
-      case declaration: Decl.Def if declaration.name.value == method => Some((declaration.pos.start, declaration.decltpe.pos.start))
+      case definition: Defn.Def if definition.name.value == method =>
+        definition.decltpe.map(tpe => (definition.pos.start, tpe.pos.start))
+      case declaration: Decl.Def if declaration.name.value == method =>
+        Some((declaration.pos.start, declaration.decltpe.pos.start))
     }.flatten
     val positions = signatures.flatMap { case (start, end) =>
       val colon = source.lastIndexOf(':', end)
@@ -21,7 +23,9 @@ object AddMethodAuthority:
         require(!signature.contains("(using"), "an existing authority needs manual review")
         Some(colon)
     }
-    positions.sorted.reverse.foldLeft(source)((text, at) => text.substring(0, at) + "(using " + authority + ")" + text.substring(at))
+    positions.sorted.reverse.foldLeft(source)((text, at) =>
+      text.substring(0, at) + "(using " + authority + ")" + text.substring(at)
+    )
 
   def main(arguments: Array[String]): Unit =
     if arguments.toVector == Vector("--self-test") then

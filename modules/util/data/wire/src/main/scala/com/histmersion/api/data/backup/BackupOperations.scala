@@ -50,8 +50,8 @@ object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOper
   override def projection[I, O](declared: BackupOperations[I, O]): Option[Projection] = declared match
     case Create =>
       Some(
-        Projection(transfer =
-          Some(
+        Projection(
+          transfer = Some(
             Projection.Transfer(
               Command.Parameter.Name("output"),
               words(Download),
@@ -67,20 +67,24 @@ object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOper
               ),
               directory = Some(Command.Parameter.Name("download"))
             )
-          )
+          ),
+          confirmation = None,
+          job = None
         )
       )
     case Download =>
       Some(
-        Projection(transfer =
-          Some(
+        Projection(
+          transfer = Some(
             Projection.Transfer(
               Command.Parameter.Name("output"),
               Vector.empty,
               Vector.empty,
               None
             )
-          )
+          ),
+          confirmation = None,
+          job = None
         )
       )
     case Status | List => None

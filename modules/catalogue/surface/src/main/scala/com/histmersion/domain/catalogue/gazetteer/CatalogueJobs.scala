@@ -16,6 +16,7 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
+import util.database.Writes
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
@@ -50,6 +51,8 @@ final class CatalogueJobs(
     contributions: Gazetteer.Contributions^ = Gazetteer.Contributions.empty
 ) extends SharedCapability:
   private val pending = new ConcurrentLinkedQueue[Id[Job]]()
+
+  def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet(pending.clear())
 
   def enqueue(job: Id[Job]): Unit =
     pending.add(job)

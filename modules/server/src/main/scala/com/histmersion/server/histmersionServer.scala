@@ -122,6 +122,7 @@ import domain.research.articles.review.{LedgerService, PostgresLedgerRepository}
 import kernel.Secret
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin}
@@ -137,6 +138,7 @@ import util.basemap.{
   TerrainSampler
 }
 import util.data.credits.Credits
+import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Database, Instance}
 import util.http.Response
@@ -149,6 +151,7 @@ import util.plugins.Grants
 import util.plugins.ProviderCalled
 import util.plugins.guard.{Guarded, HostDownload}
 import util.process.Processes
+import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Scope, Serial}
 import util.settings.{Page, Reload, Setting}
 import util.storage.{Files, Key, Location, Root, Watcher}
@@ -290,6 +293,20 @@ import scala.jdk.CollectionConverters.*
       detected = Option
         .when(!environment.contains("HISTMERSION_RUNTIME") && install.executable(Key("pg/bin/pg_ctl")))(fallbackHome)
       runtime = runtimeConfig.runtime(fallbackHome = fallbackHome, fallbackData = fallbackData, detected = detected)
+      relocationSettings <- BackupsConfig.read(layers.resolved).left.map(_.toString)
+      relocated <- MaintenanceWiring
+        .relocate(
+          runtime,
+          relocationSettings,
+          if System.getProperty("os.name").contains("Mac") then Relocation.Mode.MacOs else Relocation.Mode.Portable
+        )
+        .left
+        .map(_.toString)
+      _ = relocated.foreach(report =>
+        Logger.root.info(
+          s"Postgres relocation: ${report.files.shown} files, ${report.signed.shown} signed, ${report.tooLong.shown} paths too long"
+        )
+      )
       converterSettings = runtime.fold(ocr.converter.settings)(local => ocr.converter.settings.at(local.url))
       originalFiles <- Files
         .mount(Location.IngestOriginals, runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")))
@@ -400,6 +417,7 @@ import scala.jdk.CollectionConverters.*
                           .Defaults(directory = local.data / Key("backups"), tools = local.home / Key("pg/bin"))
                       )
                     )
+                    maintenanceSettings <- MaintenanceWiring.nodes(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -418,7 +436,8 @@ import scala.jdk.CollectionConverters.*
                     eventComponents,
                     mapTiles,
                     imageSettings,
-                    backupSettings
+                    backupSettings,
+                    maintenanceSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -443,7 +462,8 @@ import scala.jdk.CollectionConverters.*
                           eventComponents,
                           mapTiles,
                           imageSettings,
-                          backupSettings
+                          backupSettings,
+                          maintenanceSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -605,7 +625,15 @@ import scala.jdk.CollectionConverters.*
                               )
                             val worklist = WorklistService(transactor, PostgresWorklistRepository(), clock)
                             val worker =
-                              Worker(ingestQueue, sources, originals, jobs, converter, Fulfilment(sources, worklist))
+                              Worker(
+                                ingestQueue,
+                                sources,
+                                originals,
+                                jobs,
+                                converter,
+                                Fulfilment(sources, worklist),
+                                admission = opened.workers
+                              )
                             val supervisor: ConverterSupervisor = runtime match
                               case None        => ConverterSupervisor.none
                               case Some(local) =>
@@ -745,6 +773,16 @@ import scala.jdk.CollectionConverters.*
                               jobs = jobs,
                               credits = Credits(dataConf.credits.map(_.defined)),
                               backups = backups,
+                              maintenance = MaintenanceWiring.live(
+                                maintenanceSettings,
+                                backups,
+                                opened,
+                                database,
+                                reader,
+                                held,
+                                environment.get("PATH"),
+                                clock
+                              ),
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
                                 Vector(StorageReports.Target(Location.Basemap, basemapRoot)),
@@ -1013,7 +1051,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"the database is no longer held: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueWrite, Principal.Local)(
                                           composition.mapTiles.current.rebuild
@@ -1035,7 +1073,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.error(s"a background job failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.retractions.drain())
                                         .flatMap(identity)
@@ -1044,7 +1082,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.warn(s"the Retraction Watch refresh failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.LibraryWrite, Principal.Local)(composition.rechecking.tick())
                                         .flatMap(identity)
@@ -1053,7 +1091,7 @@ import scala.jdk.CollectionConverters.*
                                           Logger.root.warn(s"the acquisition recheck failed: ${problems.toString}")
                                         )
                                     )
-                                    Scope.every(java.time.Duration.ofSeconds(1))(
+                                    Scope.every(java.time.Duration.ofSeconds(1), opened.workers)(
                                       composition.authorizer
                                         .lend(Grant.CatalogueRead, Principal.Local)(
                                           composition.authorizer
@@ -1105,7 +1143,9 @@ import scala.jdk.CollectionConverters.*
                                             }
                                     val options = composition.options
                                     val endpoints =
-                                      composition.served.toList ++ composition.pages.endpoints ++
+                                      composition
+                                        .served(using StreamResponse.Transport.within(summon[Scope]))
+                                        .toList ++ composition.pages.endpoints ++
                                         WebPage(index, loader, build, composition.authentication).endpoints
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(

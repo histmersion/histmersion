@@ -9,6 +9,6 @@ final class InMemoryReadingServiceSuite extends ReadingServiceContract:
     use(
       ReadingService.InMemory(
         state = SharedState(Map.empty[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]),
-        site = site
+        initial = site
       )
     )

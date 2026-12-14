@@ -2,6 +2,7 @@ package com.histmersion
 package util.runtime
 
 import domain.kernel.database.ReadTx
+import util.database.Writes
 
 import ox.{fork as forked, inScopeRunner, supervised as structured, InScopeRunner, Ox}
 
@@ -48,6 +49,16 @@ object Scope:
   def every(period: Duration)(tick: => Unit)(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
     val waiting = ReentrantLock()
     val _ = scope.started(ticking(period, waiting, waiting.newCondition())(() => tick))
+
+  def every(period: Duration, admission: Writes.Admission)(
+      tick: => Unit
+  )(using scope: Scope, outsideTransaction: NotGiven[ReadTx]): Unit =
+    every(period) {
+      admission.lease() match
+        case Left(_)      => ()
+        case Right(lease) =>
+          val _ = lease(tick)
+    }
 
   @tailrec private def ticking(period: Duration, waiting: ReentrantLock, never: Condition)(tick: () => Unit): Unit =
     waiting.lock()

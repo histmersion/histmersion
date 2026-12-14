@@ -46,7 +46,8 @@ import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import operations.registry.{Answers, RequestedCreator, Undecodable}
 import util.basemap.{Basemap, BasemapAnswers}
-import util.data.backup.{Backup, BackupControllers, LiveArchives, StoredArchives}
+import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
+import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Statement}
 import util.jobs.{Job, JobsAnswers}
 import util.log.{LogAnswers, LogProblem}
@@ -67,8 +68,69 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("NotPermitted"),
         WireProblem.Text("the request is not permitted to do this")
       )
-    case Undecodable(input, failure)        => ServerAnswers.undecodable(input, failure)
-    case refused: Backup.Refused            => ServerAnswers.backup(refused)
+    case Undecodable(input, failure)  => ServerAnswers.undecodable(input, failure)
+    case refused: Backup.Refused      => ServerAnswers.backup(refused)
+    case refused: Maintenance.Refused => ServerAnswers.maintenance(refused)
+    case Permit.Refused.Busy          =>
+      ServerAnswers.entry(
+        WireProblem.Group("maintenance"),
+        WireProblem.Case("Busy"),
+        WireProblem.Text("another backup or maintenance operation holds the exclusive permit")
+      )
+    case Restore.Notice(line) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Warning"),
+        WireProblem.Text.lift.carried(line)
+      )
+    case Permit.Refused.Reused | Restore.Refused.Reused =>
+      ServerAnswers.entry(
+        WireProblem.Group("maintenance"),
+        WireProblem.Case("Reused"),
+        WireProblem.Text("this prepared operation has already completed or was cancelled")
+      )
+    case Restore.Refused.Changed(_) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Changed"),
+        WireProblem.Text("the archive changed after validation; restore did not start")
+      )
+    case Restore.Refused.ToolFailed(_) =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("ToolFailed"),
+        WireProblem.Text("pg_restore failed; inspect the database and recovery problems before retrying")
+      )
+    case LiveRestore.Refused.ToolMissing =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("ToolMissing"),
+        WireProblem.Text("pg_restore was not found in the configured tool directory or search path")
+      )
+    case LiveRestore.Refused.Timeout =>
+      ServerAnswers.entry(
+        WireProblem.Group("restore"),
+        WireProblem.Case("Timeout"),
+        WireProblem.Text("the restore deadline must be positive")
+      )
+    case DatabaseProblem.Quiescing =>
+      ServerAnswers.entry(
+        WireProblem.Group("maintenance"),
+        WireProblem.Case("Quiescing"),
+        WireProblem.Text("the database is draining for maintenance; try again after it resumes")
+      )
+    case DatabaseProblem.Fenced =>
+      ServerAnswers.entry(
+        WireProblem.Group("maintenance"),
+        WireProblem.Case("Fenced"),
+        WireProblem.Text("this worker belongs to the database state before maintenance and cannot write")
+      )
+    case DatabaseProblem.WritesInFlight(_) =>
+      ServerAnswers.entry(
+        WireProblem.Group("maintenance"),
+        WireProblem.Case("WritesInFlight"),
+        WireProblem.Text("the drain deadline expired; restore did not start and database admission resumed")
+      )
     case BackupControllers.Problem.NoBackup =>
       ServerAnswers.entry(
         WireProblem.Group("backup"),
@@ -201,6 +263,23 @@ final class ServerAnswers extends Answers:
       )
 
 object ServerAnswers:
+  private def maintenance(problem: Maintenance.Refused): WireProblem =
+    val (name, message) = problem match
+      case Maintenance.Refused.Guarded(_) =>
+        (WireProblem.Case("Guarded"), WireProblem.Text("the database contains sources; pass force to replace them"))
+      case Maintenance.Refused.UnknownTable(_) =>
+        (
+          WireProblem.Case("UnknownTable"),
+          WireProblem.Text("vacuum accepts only registered tables that exist in the database")
+        )
+      case Maintenance.Refused.ReindexUnavailable =>
+        (WireProblem.Case("ReindexUnavailable"), WireProblem.Text("the source reindex owner is unavailable"))
+      case Maintenance.Refused.EmptyTables =>
+        (WireProblem.Case("EmptyTables"), WireProblem.Text("vacuum needs at least one registered table"))
+      case Maintenance.Refused.Stopped =>
+        (WireProblem.Case("Stopped"), WireProblem.Text("the maintenance worker has stopped taking jobs"))
+    entry(WireProblem.Group("maintenance"), name, message)
+
   private def backup(problem: Backup.Refused): WireProblem =
     val (name, message) = problem match
       case Backup.Refused.Busy        => (WireProblem.Case("Busy"), WireProblem.Text("a backup is still running"))

@@ -1,6 +1,7 @@
 package com.histmersion
 package util.database
 
+import domain.kernel.problem.Problems
 import kernel.Secret
 
 import munit.Assertions.fail
@@ -14,6 +15,13 @@ import java.util.{HexFormat, Locale}
 import scala.io.Source
 
 object TestDatabase:
+  def quiet[A](work: Writes.Quiet ?=> A): A =
+    val guard = QuietGate()
+    val quiet = new Writes.Quiet:
+      def apply[B](body: => B): Either[Problems, B] = guard(body)
+    try work(using quiet)
+    finally guard.retire()
+
   private val resource = "histmersion/test-database.tsv"
 
   private def table: Map[String, String] =

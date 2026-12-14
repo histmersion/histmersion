@@ -2,7 +2,6 @@ package com.histmersion
 package server
 
 import api.data.backup.Backup as WireBackup
-import api.data.backup.BackupOperations
 import config.settings.Layers
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -116,11 +115,7 @@ final class BackupWiringSuite extends FunSuite:
     assert(!composition.tools.exists(_.name.shown == "backup_download"))
     Scope.supervisedWith(composition) {
       val _ = Scope.fork(composition.backups.jobs.run())
-      val endpoints = composition.registry.rest(
-        BackupOperations,
-        composition.backupHandlers,
-        Response.Transport.within(summon[Scope])
-      )
+      val endpoints = composition.served(using Response.Transport.within(summon[Scope]))
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer()
           .host("127.0.0.1")

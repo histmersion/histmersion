@@ -105,7 +105,7 @@ object Backup:
 
   type Elapsed = Elapsed.T
   object Elapsed extends Newtype[Long, Pure]:
-    private[backup] def of(period: Duration): Elapsed = carry(period.toMillis)
+    private[data] def of(period: Duration): Elapsed = carry(period.toMillis)
 
   final case class Info(file: File, bytes: Bytes, createdAt: Time) derives CanEqual
   object Info:
@@ -151,4 +151,5 @@ object Backup:
   trait Prepared extends SharedCapability:
     def file: File
     def elapsed: Elapsed
+    def cancel(): Unit = ()
     def run(): Either[Problems, Result]

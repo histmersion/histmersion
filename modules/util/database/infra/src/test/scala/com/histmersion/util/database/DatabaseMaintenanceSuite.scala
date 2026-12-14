@@ -1,6 +1,7 @@
 package com.histmersion
 package util.database
 
+import domain.kernel.problem.Problem
 import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.sql
@@ -9,6 +10,16 @@ import munit.FunSuite
 import java.time.Duration
 
 final class DatabaseMaintenanceSuite extends FunSuite:
+  test("retained exclusive access is fenced after maintenance ends"):
+    TestDatabase.scratch("m8_retired_quiet") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("m8-retired-quiet")) { database =>
+        val retained = database.quiesce(Duration.ZERO)(identity).fold(problems => fail(problems.toString), identity)
+        assertEquals(retained.write(Right(1)).left.toOption.map(_.head), Some(DatabaseProblem.Fenced))
+        assertEquals(intercept[Problem.Raised](retained.read(1)).problems.head, DatabaseProblem.Fenced)
+        assertEquals(database.transactor.read(2), 2)
+      }
+    }
+
   test("real vacuum is autocommit, confines registration and existence, and takes the write gate"):
     TestDatabase.scratch("m8_vacuum") { settings =>
       TestDatabase.opened(settings, Instance.Holder("m8-vacuum")) { database =>
@@ -48,7 +59,7 @@ final class DatabaseMaintenanceSuite extends FunSuite:
               val queued = database.worker().fold(problems => fail(problems.toString), identity)
               val maintenance = database.exclusively(Duration.ZERO) {
                 val quiet = summon[Database.Quiet].transactor
-                val refused = intercept[PostgresTransactor.Refused](database.transactor.read(1))
+                val refused = intercept[Problem.Raised](database.transactor.read(1))
                 assertEquals(refused.problems.head, DatabaseProblem.Quiescing)
                 assertEquals(database.worker().left.toOption.map(_.head), Some(DatabaseProblem.Quiescing))
                 val query =
@@ -117,6 +128,42 @@ final class DatabaseMaintenanceSuite extends FunSuite:
             }
             .fold(problems => fail(problems.toString), identity)
           ordered()
+        }
+      }
+    }
+
+  test("migration failure still renews settings, query grants and the lock before reopening"):
+    TestDatabase.scratchQuery("m8_failed_migration") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("m8-failed-migration")) { database =>
+        assert(database.migrate().isRight)
+        database.queryAccess { access =>
+          database
+            .holding {
+              val result = database.exclusively(Duration.ZERO) {
+                val quiet = summon[Database.Quiet].transactor
+                assert(
+                  quiet
+                    .write(
+                      Right(sql"UPDATE flyway_schema_history SET checksum = 0 WHERE version = '116'".update.written)
+                    )
+                    .isRight
+                )
+                assert(quiet.write(Right(sql"CREATE TABLE recovered_after_failure (n integer)".update.written)).isRight)
+                database.restored(access)
+              }
+              assert(result.exists(_.isLeft))
+              assert(
+                database.transactor
+                  .write(Right(sql"INSERT INTO recovered_after_failure VALUES (7)".update.written))
+                  .isRight
+              )
+              val query = Statement
+                .single(Statement.Asked("SELECT n FROM recovered_after_failure ORDER BY n"))
+                .fold(problems => fail(problems.toString), identity)
+              assert(access.run(query).isRight)
+              assert(summon[Database.Held].check().isRight)
+            }
+            .fold(problems => fail(problems.toString), identity)
         }
       }
     }

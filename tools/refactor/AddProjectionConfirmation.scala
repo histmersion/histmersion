@@ -12,7 +12,7 @@ object AddProjectionConfirmation:
     val insertions = tree.collect {
       case application @ Term.Apply(Term.Name("Projection"), arguments) if !arguments.exists {
             case Term.Assign(Term.Name(name), _) if name == field => true
-            case _                                         => false
+            case _                                                => false
           } =>
         (application.pos.end - 1, (if arguments.isEmpty then "" else ", ") + field + " = None")
     }
@@ -33,7 +33,7 @@ object AddProjectionConfirmation:
     else
       val (field, paths) = arguments.toVector match
         case Vector("--field", name, rest*) => (name, rest.toVector)
-        case rest => ("confirmation", rest)
+        case rest                           => ("confirmation", rest)
       paths.foreach { file =>
         val path = Path.of(file)
         val before = Files.readString(path, UTF_8)

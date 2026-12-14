@@ -7,7 +7,8 @@ import scala.meta.*
 
 object AddOriginRefresh:
   private val services = Set("SourceService", "BookmarkService", "NoteService", "ReadingService", "WritingService")
-  private val signature = "def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]"
+  private val signature =
+    "def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]"
   private val implementation = """private val restoredSite = AtomicReference(site)
     private def currentSite: Site = restoredSite.get()
     def restored(
@@ -19,8 +20,17 @@ object AddOriginRefresh:
     """
 
   def rewritten(source: String): String =
-    add(source.replace("(using Granted.SettingsWrite, quiet: Writes.Quiet)", "(using granted: Granted.SettingsWrite, quiet: Writes.Quiet)")
-      .replace("restoredSite.updateAndGet(_.modify(_.origin).setTo(origin))", "restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))"))
+    add(
+      source
+        .replace(
+          "(using Granted.SettingsWrite, quiet: Writes.Quiet)",
+          "(using granted: Granted.SettingsWrite, quiet: Writes.Quiet)"
+        )
+        .replace(
+          "restoredSite.updateAndGet(_.modify(_.origin).setTo(origin))",
+          "restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))"
+        )
+    )
 
   private def add(source: String): String =
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
@@ -28,26 +38,31 @@ object AddOriginRefresh:
     val edits = tree.collect {
       case definition: Defn.Trait if services(definition.name.value) && !definition.templ.stats.exists {
             case method: Decl.Def => method.name.value == "restored"
-            case _ => false
+            case _                => false
           } =>
         val at = definition.templ.stats.head.pos.start
         Vector((at, at, signature + "\n  "))
-      case definition: Defn.Class if definition.templ.inits.exists(init => services(init.tpe.syntax)) &&
-          !definition.templ.stats.exists {
-            case value: Defn.Val => value.pats.exists(_.syntax == "restoredSite")
-            case _ => false
-          } =>
+      case definition: Defn.Class
+          if definition.templ.inits.exists(init => services(init.tpe.syntax)) &&
+            !definition.templ.stats.exists {
+              case value: Defn.Val => value.pats.exists(_.syntax == "restoredSite")
+              case _               => false
+            } =>
         val body = definition.templ.stats
-        require(!body.exists(_.collect {
-          case parameter: Term.Param if parameter.name.value == "site" => parameter
-          case binding: Pat.Var if binding.name.value == "site" => binding
-        }.nonEmpty), "a method shadows the site constructor argument")
+        require(
+          !body.exists(_.collect {
+            case parameter: Term.Param if parameter.name.value == "site" => parameter
+            case binding: Pat.Var if binding.name.value == "site"        => binding
+          }.nonEmpty),
+          "a method shadows the site constructor argument"
+        )
         val replacements = body.flatMap(_.collect {
           case name @ Term.Name("site") if !name.parent.exists {
-                case Term.Assign(left, _) if left eq name => true
+                case Term.Assign(left, _) if left eq name     => true
                 case Term.Select(_, member) if member eq name => true
-                case _ => false
-              } => (name.pos.start, name.pos.end, "currentSite")
+                case _                                        => false
+              } =>
+            (name.pos.start, name.pos.end, "currentSite")
         })
         (body.head.pos.start, body.head.pos.start, implementation) +: replacements
     }.flatten
@@ -62,16 +77,19 @@ object AddOriginRefresh:
       val expected = Files.readString(root.resolve("expected.scala"), UTF_8)
       require(rewritten(before) == expected)
       require(rewritten(expected) == expected)
-      require(rewritten(expected.replace("using granted: Granted.SettingsWrite", "using Granted.SettingsWrite")) == expected)
+      require(
+        rewritten(expected.replace("using granted: Granted.SettingsWrite", "using Granted.SettingsWrite")) == expected
+      )
       require(rewritten(expected.replace("(current: Site) => current.modify", "_.modify")) == expected)
       val shadowed = before.replace("def made =", "def made(site: Site) =")
       require(scala.util.Try(rewritten(shadowed)).isFailure)
       println("Origin refresh: fixture, shadow refusal and idempotence passed")
-    else arguments.foreach { file =>
-      val path = Path.of(file)
-      val before = Files.readString(path, UTF_8)
-      val after = rewritten(before)
-      if before != after then
-        val _ = Files.writeString(path, after, UTF_8)
-        println(s"made instance origin refresh explicit in $file")
-    }
+    else
+      arguments.foreach { file =>
+        val path = Path.of(file)
+        val before = Files.readString(path, UTF_8)
+        val after = rewritten(before)
+        if before != after then
+          val _ = Files.writeString(path, after, UTF_8)
+          println(s"made instance origin refresh explicit in $file")
+      }

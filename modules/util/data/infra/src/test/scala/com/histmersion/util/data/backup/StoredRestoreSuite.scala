@@ -42,7 +42,7 @@ final class StoredRestoreSuite extends FunSuite:
         assert(fresh.run().isRight)
         val target = PgTarget.from(settings.url).fold(problems => fail(problems.toString), identity)
         assert(target.arguments.map(Argument.lift.carried(_)).forall(calls.last.contains))
-        assert(calls.last.contains(Argument("--exit-on-error")))
+        assert(!calls.last.contains(Argument("--exit-on-error")))
         assertEquals(fresh.run().left.toOption.map(_.head), Some(Restore.Refused.Reused))
         val failed = StoredRestore(
           files,
@@ -55,6 +55,23 @@ final class StoredRestoreSuite extends FunSuite:
         assertEquals(failed.prepare(file).left.toOption.map(_.head), Some(Restore.Refused.ToolFailed(ExitCode(1))))
       contract(Files.inMemory(Location.Backups))
       Files.temporary(Location.Backups)(contract(summon[Files])).fold(problems => fail(problems.toString), identity)
+    }
+
+  test("a completed pg_restore summary retains warnings while a tool failure still refuses"):
+    TestDatabase.scratch("m8_restore_warnings") { settings =>
+      val files = Files.inMemory(Location.Backups)
+      assert(files.write(Backup.File.key(file), Content.utf8("PGDMP warning fixture")).isRight)
+      val warning =
+        "pg_restore: error: unrecognized configuration parameter transaction_timeout\npg_restore: warning: errors ignored on restore: 1\n"
+      val processes = Processes.scripted { (_, arguments) =>
+        if arguments.contains(Argument("--list")) then Right(Ran(ExitCode.Success, Content.utf8("directory")))
+        else Right(Ran(ExitCode(1), Content.utf8(warning)))
+      }
+      val source = StoredRestore(files, processes, Tool("pg_restore"), settings, clock, Files.Count(1024L))
+      val ready = source.prepare(file).fold(problems => fail(problems.toString), identity)
+      val restored = ready.restore().fold(problems => fail(problems.toString), identity)
+      assertEquals(restored.warnings.size, 2)
+      assertEquals(ready.restore().left.toOption.map(_.head), Some(Restore.Refused.Reused))
     }
 
   test("a real archive restores every application row and sequence losslessly into a separate test copy"):

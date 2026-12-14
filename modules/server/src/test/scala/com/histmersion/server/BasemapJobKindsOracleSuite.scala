@@ -5,10 +5,13 @@ import api.jobs.{InitPlan, JobDetail, JobInfo, JobsOperations}
 import kernel.boundary.text.Show.shown
 import util.jobs.Job
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
+
+import scala.util.Try
 
 final class BasemapJobKindsOracleSuite extends FunSuite:
   private def empty: JobDetail = JobDetail(
@@ -41,7 +44,16 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
         )
       ),
     "plan" -> empty.modify(_.planHash).setTo(Some(JobDetail.Raw("abc123"))),
-    "vacuum" -> empty.modify(_.vacuum).setTo(Some(JobDetail.Raw("""{"analyze":true,"tables":["sources","places"]}"""))),
+    "vacuum" -> empty
+      .modify(_.vacuum)
+      .setTo(
+        Some(
+          JobDetail.Vacuum(
+            JobDetail.Vacuum.Analyze(literal = true),
+            Vector(JobDetail.Vacuum.Table("sources"), JobDetail.Vacuum.Table("places"))
+          )
+        )
+      ),
     "media" -> empty.modify(_.media).setTo(Some(JobDetail.Raw("pictures of 3 places"))),
     "events" -> empty.modify(_.events).setTo(Some(JobDetail.Raw("gvp: 10 parts"))),
     "about" -> empty.modify(_.about).setTo(Some(JobDetail.About("the vector map of crete"))),
@@ -117,7 +129,9 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
     val cases = Vector(
       empty.modify(_.init).setTo(Some(nothing)) -> "nothing to import",
       empty.modify(_.init).setTo(Some(dry)) -> "dry run of land, water",
-      empty.modify(_.vacuum).setTo(Some(JobDetail.Raw("""{"analyze":false,"tables":[]}"""))) -> "VACUUM of ",
+      empty
+        .modify(_.vacuum)
+        .setTo(Some(JobDetail.Vacuum(JobDetail.Vacuum.Analyze(literal = false), Vector.empty))) -> "VACUUM of ",
       empty
         .modify(_.recheck)
         .setTo(
@@ -164,18 +178,16 @@ final class BasemapJobKindsOracleSuite extends FunSuite:
     cases.foreach((detail, expected) => assertEquals(subject(job(Some(detail), None)), expected))
     assertEquals(subject(job(None, None)), "-")
 
-  test("job subjects retain priority and ignore malformed structured metadata"):
+  test("job subjects retain priority and malformed vacuum metadata refuses decoding"):
     val fallback = empty.modify(_.about).setTo(Some(JobDetail.About("fallback")))
     val invalid = Vector(
-      JobDetail.Raw("not json"),
-      JobDetail.Raw("null"),
-      JobDetail.Raw("[]"),
-      JobDetail.Raw("{}"),
-      JobDetail.Raw("{\"analyze\":true,\"tables\":[1]}")
+      "not json",
+      "[]",
+      "{}",
+      "{\"analyze\":true,\"tables\":[1]}"
     )
     invalid.foreach { raw =>
-      val detail = fallback.modify(_.vacuum).setTo(Some(raw))
-      assertEquals(subject(job(Some(detail), None)), "fallback")
+      assert(Try(readFromString[JobDetail.Vacuum](raw)).isFailure)
     }
     val detail = fallback
       .modify(_.planHash)

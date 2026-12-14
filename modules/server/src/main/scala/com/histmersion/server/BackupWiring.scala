@@ -6,6 +6,7 @@ import config.settings.Layers
 import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
 import util.data.backup.{Backup, BackupJobs, BackupService, LiveArchives}
+import util.data.maintenance.Permit
 import util.database.DatabaseSettings
 import util.http.Http
 import util.nonempty.NonEmptyVector
@@ -23,7 +24,9 @@ final class BackupWiring(
     val service: BackupService,
     val jobs: BackupJobs,
     val settings: Live[Backup.Settings],
-    val chunks: Live[Response.ChunkSize]
+    val chunks: Live[Response.ChunkSize],
+    val fileChunks: Live[Files.Count],
+    val permit: Permit = Permit()
 ) extends SharedCapability
 
 object BackupWiring:
@@ -67,7 +70,8 @@ object BackupWiring:
       Composition.dataRegistry.contributions.flatMap(_.backup.rowsLeftOut),
       clock
     )
-    val service: BackupService = BackupService(archives)
+    val permit = Permit()
+    val service: BackupService = BackupService(archives, permit)
     val jobs: BackupJobs = BackupJobs(service, clock)
     BackupWiring(
       service,
@@ -75,6 +79,11 @@ object BackupWiring:
       settings,
       new Live[Response.ChunkSize]:
         def current: Response.ChunkSize = chunk.current.response
+      ,
+      new Live[Files.Count]:
+        def current: Files.Count = chunk.current.files
+      ,
+      permit
     )
 
   private def malformed: Problems = NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.backups")))

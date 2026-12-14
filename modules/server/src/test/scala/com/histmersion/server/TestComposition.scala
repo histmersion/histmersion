@@ -30,7 +30,9 @@ import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PlacesControllers, PlaceService}
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -55,6 +57,7 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
+import domain.library.checks.Check
 import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.findings.FindingService
 import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
@@ -110,12 +113,12 @@ import util.basemap.{
   StorageBasemapStore,
   TerrainSampler
 }
+import util.data.backup.Restore
 import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
 import util.data.credits.Credits
+import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.Schema
-import util.database.SharedMemory
-import util.database.SharedState
+import util.database.{Schema, SharedMemory, SharedState, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Ids, Origin, Record, RecordService, Referables, Reference}
@@ -165,7 +168,8 @@ final case class TestComposition(
     runtimeGraph: Option[Graph[Layers, Http^{}]] = None,
     runtimeSettings: Option[LayeredSettings] = None,
     tileService: Option[MapTileService] = None,
-    backupWiring: Option[BackupWiring^] = None
+    backupWiring: Option[BackupWiring^] = None,
+    maintenanceWiring: Option[MaintenanceWiring^] = None
 ):
   val transactions: SharedMemory = SharedMemory()
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
@@ -456,6 +460,9 @@ final case class TestComposition(
     val backups: BackupWiring^ = backupWiring match
       case Some(found) => found
       case None        => TestComposition.backups
+    val maintenance: MaintenanceWiring^ = maintenanceWiring match
+      case Some(found) => found
+      case None        => TestComposition.maintenance(sources, backups)
     Composition(
       assetLinks = storedAssetLinks.getOrElse(
         AssetLinkService.InMemory(
@@ -513,6 +520,7 @@ final case class TestComposition(
       ),
       schema = Schema.Version("116"),
       jobs = jobs,
+      maintenance = maintenance,
       ui = bundledUi,
       webBuild = TestComposition.build,
       sessions = TestComposition.sessions,
@@ -715,7 +723,8 @@ object TestComposition:
       clock,
       Files.Count(1024L)
     )
-    val service = BackupService.InMemory(archives)
+    val permit = Permit()
+    val service = BackupService.InMemory(archives, permit)
     BackupWiring(
       service,
       BackupJobs(service, clock),
@@ -729,7 +738,38 @@ object TestComposition:
           drain = Duration.ofSeconds(1)
         )
       ),
-      Live.fixed(StreamResponse.ChunkSize(1024))
+      Live.fixed(StreamResponse.ChunkSize(1024)),
+      Live.fixed(Files.Count(1024L)),
+      permit
+    )
+  def maintenance(sources: SourceService, backups: BackupWiring^): MaintenanceWiring^ =
+    val registered = Composition.dataRegistry.tables.map(_._2.name).toSet
+    val budget = Check.Budget(100000)
+    val site = new Maintenance.Site:
+      def prepare(file: Backup.File): Either[Problems, Restore.Prepared^] =
+        Left(NonEmptyVector.one(Backup.Refused.Missing(file)))
+      def guarded(): Either[Problems, Maintenance.Rows] = sources.citekeys.map(Maintenance.Rows.counted(_))
+      def exclusive[A](prepared: Restore.Prepared^, patience: Duration, creator: Creator)(
+          work: (Maintenance.Quiet^, Restore.Prepared^) -> Either[Problems, A]
+      )(using Granted.SettingsWrite): Either[Problems, A] = Left(NonEmptyVector.one(Maintenance.Refused.Stopped))
+      def tables(): Either[Problems, Set[Schema.Table]] = Right(registered)
+      def vacuum(table: Schema.Table, analyze: Schema.Analyze): Either[Problems, Maintenance.Vacuumed] =
+        val _ = analyze
+        val stats = Schema.Statistics(Schema.DeadRows(0L), Schema.Bytes(0L))
+        Right(Maintenance.Vacuumed(table, stats, stats, Backup.Elapsed(0L)))
+      def reindex(slice: Maintenance.Slice, creator: Creator)(using
+          Granted.SettingsWrite
+      ): Either[Problems, Maintenance.Reindexed] =
+        sources.reindexed(slice, budget, creator)
+    MaintenanceWiring(
+      Live.fixed(Maintenance.Settings(Vector(Schema.Table("sources")))),
+      Live.fixed(budget),
+      Writes.open,
+      new MaintenanceWiring.Factory:
+        def apply(owners: Maintenance.Owners, recovery: Maintenance.Recovery): MaintenanceService =
+          val _ = owners
+          val _ = recovery
+          MaintenanceService.InMemory(site, backups.permit, registered)
     )
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 

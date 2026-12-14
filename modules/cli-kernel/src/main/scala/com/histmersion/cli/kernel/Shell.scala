@@ -61,6 +61,9 @@ final class Shell(
         case Left(problems) =>
           problems.foreach(problem => console.problem(problem.sentence))
           Exit.Usage
+        case Right(invocation) if !confirmed(invocation) =>
+          console.problem("the operation was not confirmed")
+          Exit.Usage
         case Right(invocation) =>
           FileProjection(
             files,
@@ -116,6 +119,11 @@ final class Shell(
             case Left(problem) =>
               console.problem(problem.sentence)
               problem.exit
+
+    private def confirmed(invocation: Invocation): Boolean =
+      invocation.command.projection
+        .flatMap(_.confirmation)
+        .forall(prompt => invocation.query.contains("yes" -> "true") || console.confirm(prompt.spelled))
 
     private def sent(invocation: Invocation): Either[Transport.Unreachable, Transport.Answer] =
       transport.send(
@@ -254,6 +262,9 @@ object Shell:
         Option.when(projection.baseline.isEmpty)("[--json]").toVector ++
         projection.transfer.map(transfer => s"[--${transfer.output.spelled} <file>]").toVector ++
         projection.transfer.flatMap(_.directory).map(name => s"[--${name.spelled} <directory>]").toVector
+        ++ projection.confirmation.map(_ => "[--yes]").toVector ++ projection.job
+          .map(job => s"[--${job.noWait.spelled}]")
+          .toVector
     }
     val body = if command.projection.exists(_.files.isDefined) then Vector.empty
     else

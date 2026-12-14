@@ -115,6 +115,10 @@ object OpenApiContractSuite:
       "/api/backup/status",
       "/api/backups",
       "/api/backups/{file}",
+      "/api/restore",
+      "/api/reindex",
+      "/api/maintenance/vacuum",
+      "/api/maintenance/status",
       "/api/data/storage",
       "/api/jobs/{id}/pause",
       "/api/jobs/{id}/resume",
@@ -137,6 +141,10 @@ object OpenApiContractSuite:
         "/api/backup/status: only next serves it",
         "/api/backups: only next serves it",
         "/api/backups/{file}: only next serves it",
+        "/api/restore: only next serves it",
+        "/api/reindex: only next serves it",
+        "/api/maintenance/vacuum: only next serves it",
+        "/api/maintenance/status: only next serves it",
         "/api/data/storage: only next serves it"
       ) ++ basemap ++ jobControls
 
@@ -255,8 +263,6 @@ object OpenApiContractSuite:
       )
   def basemap: Vector[String] = Vector(
     "schema InitPlan: only next has required = [\"gazetteer\",\"periodPresets\",\"fetch\",\"check\"]",
-    "schema JobDetail.properties.vacuum: only master has anyOf = [{\"$ref\":\"#/components/schemas/VacuumPlan\"},{\"type\":\"null\"}]",
-    "schema JobDetail.properties.vacuum: only next has type = [\"string\",\"null\"]",
     "schema JobDetail.properties: only next has basemap = {\"type\":[\"string\",\"null\"]}",
     "schema JobDetail: only next has required = [\"skippedPeriodCount\",\"skippedPeriods\"]",
     "schema JobInfo.properties.acquireItem.type: only master lists integer",

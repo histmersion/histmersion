@@ -9,16 +9,11 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import hearth.kindlings.jsoniterjson.Json
-import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.model.StatusCode
 import sttp.tapir.statusCode
-
-import scala.util.Try
 
 final case class JobInfo(
     id: JobInfo.Id,
@@ -49,7 +44,7 @@ object JobInfo:
           detail.init
             .map(initialization)
             .orElse(detail.planHash.map(hash => s"merge plan ${hash.shown}"))
-            .orElse(detail.vacuum.flatMap(vacuum))
+            .orElse(detail.vacuum.map(vacuum))
             .orElse(detail.recheck.map(recheck))
             .orElse(detail.about.map(_.shown))
             .orElse(detail.events.map(_.shown))
@@ -69,21 +64,9 @@ object JobInfo:
       val parts = bundled ++ fetched
       if parts.isEmpty then "nothing to import" else parts.mkString(", ")
 
-    private def document(raw: JobDetail.Raw): Option[Json] = Try(readFromString[Json](raw.shown)).toOption
-
-    private def strings(values: Vector[Json]): Option[Vector[String]] =
-      val texts: Vector[String] = values.flatMap(_.asString)
-      Option.when(texts.size == values.size)(texts)
-
-    private def vacuum(raw: JobDetail.Raw): Option[String] =
-      for
-        fields <- document(raw).flatMap(_.asObject)
-        analyze <- fields("analyze").flatMap(_.asBoolean)
-        listed <- fields("tables").flatMap(_.asArray)
-        tables <- strings(listed)
-      yield
-        val operation = if analyze then "VACUUM (ANALYZE)" else "VACUUM"
-        s"$operation of ${tables.mkString(", ")}"
+    private def vacuum(plan: JobDetail.Vacuum): String =
+      val operation = if plan.analyze == JobDetail.Vacuum.Analyze(literal = true) then "VACUUM (ANALYZE)" else "VACUUM"
+      s"$operation of ${plan.tables.map(_.shown).mkString(", ")}"
 
     private def recheck(plan: JobDetail.RecheckJob): String =
       val scope = if JobDetail.RecheckJob.All.enabled(plan.all) then "every open item with a DOI"

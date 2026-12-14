@@ -149,12 +149,14 @@ object Job:
     case MissingText(written: Written)
     case Moved(job: Id[Job])
     case Disallowed(job: Id[Job])
+    case MalformedDetail(job: Id[Job])
 
     def outcome: Outcome = this match
-      case Missing(_)     => Outcome.NotFound
-      case MissingText(_) => Outcome.NotFound
-      case Moved(_)       => Outcome.Conflict
-      case Disallowed(_)  => Outcome.Conflict
+      case Missing(_)         => Outcome.NotFound
+      case MissingText(_)     => Outcome.NotFound
+      case Moved(_)           => Outcome.Conflict
+      case Disallowed(_)      => Outcome.Conflict
+      case MalformedDetail(_) => Outcome.Fault
 
   trait Repository:
     def insert(job: Job)(using WriteTx): Either[Problems, Job]

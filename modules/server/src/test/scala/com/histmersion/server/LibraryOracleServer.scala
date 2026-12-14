@@ -4,6 +4,7 @@ package server
 import config.library.LibraryConfig
 import config.settings.Layers
 import domain.catalogue.places.{PlaceScopeService, PostgresPlaceScopeRepository}
+import domain.kernel.entity.Id
 import domain.library.Citekey
 import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
@@ -13,7 +14,7 @@ import domain.library.sources.{ArticleMentions, MediaReferrer, PostgresSourceRep
 import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
 import util.database.Database
-import util.identity.Ids
+import util.identity.{Ids, Origin}
 import util.runtime.Scope
 import util.settings.Access
 
@@ -101,7 +102,11 @@ object LibraryOracleServer:
       }
     }
 
-  def stored(database: Database): SourceService =
+  def stored(
+      database: Database,
+      origin: Id[Origin] = TestComposition.origin,
+      random: Random = Random(7)
+  ): SourceService =
     val library = settings
     SourceService(
       transactor = database.transactor,
@@ -121,8 +126,8 @@ object LibraryOracleServer:
             )
           )
         ),
-        ids = Ids(TestComposition.clock, Random(7)),
-        origin = TestComposition.origin
+        ids = Ids(TestComposition.clock, random),
+        origin = origin
       ),
       referrers = Source.Referrer.Registry(
         Vector(

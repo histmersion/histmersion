@@ -105,6 +105,8 @@ final class McpSuite extends FunSuite:
         "backup",
         "backup_status",
         "backups",
+        "vacuum",
+        "maintenance_status",
         "data_storage",
         "get_source",
         "passages",
@@ -236,6 +238,7 @@ final class McpSuite extends FunSuite:
         "data_credits",
         "backup_status",
         "backups",
+        "maintenance_status",
         "data_storage",
         "log"
       )

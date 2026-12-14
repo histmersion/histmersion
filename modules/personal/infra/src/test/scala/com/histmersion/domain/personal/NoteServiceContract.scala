@@ -4,12 +4,14 @@ package domain.personal
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
 import domain.kernel.principal.User
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Words
-import util.database.SharedState
+import util.database.{SharedState, TestDatabase}
 import util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
 
 import munit.FunSuite
@@ -67,6 +69,17 @@ abstract class NoteServiceContract extends FunSuite:
 
   private def added(target: Target, body: Note.Body): NoteService.Added =
     NoteService.Added(target = target, body = body, shown = None)
+
+  test("new notes use the restored origin and existing notes keep theirs"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    service { notes =>
+      val first =
+        notes.add(me, added(troyArticle, Note.Body("before")), cli).fold(problems => fail(problems.toString), identity)
+      val restored = Id.v7[Origin](Instant.EPOCH, Id.Random(high = 19L, low = 20L))
+      assertEquals(TestDatabase.quiet(notes.restored(restored)), Right(()))
+      assertEquals(notes.add(me, added(troyArticle, Note.Body("after")), cli).map(_.origin), Right(restored))
+      assert(records(notes.list(me, all)).exists(_.contains(first)))
+    }
 
   test("a note added is listed, the latest edited first, with what it was added with"):
     service { notes =>

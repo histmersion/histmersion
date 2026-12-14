@@ -21,7 +21,7 @@ final class InMemorySourceReferralSuite extends SourceReferralContract:
       World(
         sources = SourceService.InMemory(
           state = SharedState(LibraryState.empty),
-          site = SourceService.Site(
+          initial = SourceService.Site(
             clock = TestComposition.clock,
             passages = TestComposition.passages,
             fullText = Body.Length(60000),

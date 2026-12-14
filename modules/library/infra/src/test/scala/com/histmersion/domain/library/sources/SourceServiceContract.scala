@@ -9,17 +9,111 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.{Problem, Problems}
 import domain.kernel.time.Year
 import domain.library.{Citekey, LibraryState}
+import domain.library.checks.Check
 import domain.library.citations.Edge
 import domain.library.collections.Collection
 import domain.library.findings.Finding
-import util.database.SharedState
-import util.identity.{Readable, Record, RecordService, Referable, Reference}
+import util.data.maintenance.Maintenance
+import util.database.{SharedState, TestDatabase}
+import util.identity.{Origin, Readable, Record, RecordService, Referable, Reference}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
+import java.time.Instant
+
 abstract class SourceServiceContract extends FunSuite:
   protected def withService[A](seeded: LibraryState)(use: SourceService => A): A
+
+  test("restored origin applies to new sources and preserves existing provenance"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    withService(LibraryState.empty) { sources =>
+      val firstKey = Citekey("zr_before_restore")
+      val nextKey = Citekey("zr_after_restore")
+      val first = sources
+        .put(firstKey, Put.scanned(firstKey, Body.Text("before")), Samples.bare.creator)
+        .fold(problems => fail(problems.toString), identity)
+      val restored = Id.v7[Origin](Instant.EPOCH, Id.Random(high = 19L, low = 20L))
+      assertEquals(TestDatabase.quiet(sources.restored(restored)), Right(()))
+      assertEquals(
+        sources.put(nextKey, Put.scanned(nextKey, Body.Text("after")), Samples.bare.creator).map(_.origin),
+        Right(restored)
+      )
+      assertEquals(sources.get(firstKey), Right(first))
+    }
+
+  test("maintenance reindex resumes in binary citekey order, budgets code points and always makes progress"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+    withService(LibraryState.empty) { sources =>
+      val keys = Vector(Citekey("zq-a"), Citekey("zq.a"), Citekey("zq_a"), Citekey("zqa"))
+      val scans = Vector(Body.Text("𐐀𐐀"), Body.Text("x"), Body.Text("y"), Body.Text(""))
+      keys.zip(scans).reverse.foreach { (key, scan) =>
+        assert(sources.put(key, Put.scanned(key, scan), Samples.bare.creator).isRight)
+      }
+      val first = sources
+        .reindexed(Maintenance.Slice(None, None), Check.Budget(3L), Samples.bare.creator)
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        (first.sources, first.chunks, first.lastCitekey, first.remaining),
+        (
+          Maintenance.Reindexed.Sources(2),
+          Maintenance.Reindexed.Chunks(2),
+          Some(Maintenance.After("zq.a")),
+          Maintenance.Reindexed.Sources(2)
+        )
+      )
+      val next = sources
+        .reindexed(Maintenance.Slice(first.lastCitekey, None), Check.Budget(3L), Samples.bare.creator)
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        (next.sources, next.chunks, next.lastCitekey, next.remaining),
+        (
+          Maintenance.Reindexed.Sources(2),
+          Maintenance.Reindexed.Chunks(1),
+          Some(Maintenance.After("zqa")),
+          Maintenance.Reindexed.Sources(0)
+        )
+      )
+      val limited = sources
+        .reindexed(
+          Maintenance.Slice(Some(Maintenance.After("  ")), Some(Maintenance.Limit(1))),
+          Check.Budget(100L),
+          Samples.bare.creator
+        )
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        (limited.sources, limited.lastCitekey, limited.remaining),
+        (Maintenance.Reindexed.Sources(1), Some(Maintenance.After("zq-a")), Maintenance.Reindexed.Sources(3))
+      )
+      val progress = sources
+        .reindexed(
+          Maintenance.Slice(Some(Maintenance.After(" zq.a ")), Some(Maintenance.Limit(0))),
+          Check.Budget(0L),
+          Samples.bare.creator
+        )
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        (progress.sources, progress.lastCitekey, progress.remaining),
+        (Maintenance.Reindexed.Sources(1), Some(Maintenance.After("zq_a")), Maintenance.Reindexed.Sources(1))
+      )
+      keys.zip(scans).foreach { (key, scan) =>
+        assertEquals(sources.body(key).map(_.text), Right(Body.cut(scan, Body.Length(4000)).text))
+      }
+    }
+
+  test("maintenance reindex of an empty library returns an empty final slice"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    withService(LibraryState.empty) { sources =>
+      val result = sources
+        .reindexed(Maintenance.Slice(None, None), Check.Budget(0L), Samples.bare.creator)
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        (result.sources, result.chunks, result.lastCitekey, result.remaining),
+        (Maintenance.Reindexed.Sources(0), Maintenance.Reindexed.Chunks(0), None, Maintenance.Reindexed.Sources(0))
+      )
+    }
 
   test("ISBN reads have a total binary value order and follow a source's uid through a rename"):
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)

@@ -38,14 +38,14 @@ final class QueryAccess private (
     QueryAccess.evict(source)
     result
 
-  def run(statement: Statement): Either[Problems, Statement.Result] = gate.admit(allowed(statement)).flatten
+  def run(statement: Statement): Either[Problems, Statement.Result] = gate.connected(allowed(statement)).flatten
 
   private def allowed(statement: Statement): Either[Problems, Statement.Result] = role match
     case QueryAccess.Role.Dedicated(None)           => statements.run(statement)
     case QueryAccess.Role.Dedicated(Some(problems)) => Left(problems)
     case QueryAccess.Role.Application(problems)     => Left(problems)
 
-  def relations(): Either[Problems, Vector[Schema.Relation]] = gate.admit(allowedRelations()).flatten
+  def relations(): Either[Problems, Vector[Schema.Relation]] = gate.connected(allowedRelations()).flatten
 
   private def allowedRelations(): Either[Problems, Vector[Schema.Relation]] = role match
     case QueryAccess.Role.Dedicated(None)           => readableRelations()

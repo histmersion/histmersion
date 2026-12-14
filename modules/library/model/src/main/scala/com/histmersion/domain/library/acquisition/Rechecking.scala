@@ -9,6 +9,7 @@ import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.library.Citekey
 import domain.library.sources.SourceService
 import kernel.Newtype
+import util.database.Writes
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
@@ -37,6 +38,13 @@ final class Rechecking(
   private val serial = Serial()
   private val pending = AtomicReference(Option.empty[Rechecking.Pending])
   private val lastPass = AtomicReference(Option.empty[Worklist.Time])
+
+  def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet {
+    serial {
+      pending.set(None)
+      lastPass.set(None)
+    }
+  }
 
   def inspect()(using Granted.LibraryRead): Either[Problems, Recheck.Inspection] =
     val now = Worklist.Time.of(clock)

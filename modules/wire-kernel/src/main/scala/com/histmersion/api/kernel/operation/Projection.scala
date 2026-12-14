@@ -2,10 +2,12 @@ package com.histmersion
 package api.kernel.operation
 
 import api.kernel.WireConfig.given
+import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.encodedName
 
 final case class Projection(
@@ -16,11 +18,29 @@ final case class Projection(
     baseline: Option[Command.Parameter.Name] = None,
     alternatives: Vector[Vector[Command.Parameter.Name]] = Vector.empty,
     files: Option[Projection.Files] = None,
-    transfer: Option[Projection.Transfer] = None
+    transfer: Option[Projection.Transfer] = None,
+    confirmation: Option[Projection.Prompt],
+    job: Option[Projection.Job]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object Projection:
+  type Prompt = Prompt.T
+  object Prompt extends Newtype[String, Pure]
+
+  @encodedName("CliJobWorkflow")
+  final case class Job(
+      command: Vector[Command.Word],
+      id: Vector[Command.Parameter.Name],
+      state: Vector[Command.Parameter.Name],
+      pending: Vector[Command.Segment.Text],
+      done: Command.Segment.Text,
+      problems: Vector[Command.Parameter.Name],
+      noWait: Command.Parameter.Name
+  ) derives CanEqual,
+        KindlingsJsonValueCodec,
+        KindlingsSchema
+
   final case class Transfer(
       output: Command.Parameter.Name,
       download: Vector[Command.Word],

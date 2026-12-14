@@ -18,6 +18,10 @@ An unknown source returns an empty file table, matching the REST list operation.
 `revision` plus supplied metadata. Omission retains a field and null clears it. An inverted period and
 a stale revision leave the figure unchanged. Uploads and binary downloads use HTTP.
 
+On `next`, `vacuum` takes `body: {analyze?, tables?}` and requires `settings.write`. It returns a
+background job; inspect it with `job`. `maintenance_status` requires `settings.read` and reports
+the current exclusive operation. Restore and reindex are available through REST and the CLI.
+
 `event_catalogues` lists the registered event catalogues with their titles, licences, citations and home pages.
 It requires `catalogue.read` and uses the same operation as `GET /api/events/catalogues` and
 `histmersion events catalogues`.

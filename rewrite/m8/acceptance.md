@@ -1063,3 +1063,73 @@ writes. A missing file keeps the normal new-file permissions; symbolic links are
 (`target/m8-s3-permissions.log`). The mounted executable fixture verifies exact permission preservation and
 executable detection after replacement. All files belong to temporary test directories. The coherent prerequisite
 is `Preserve executable permissions during atomic replacement`: Files, MountedFilesSuite and this ledger.
+
+## 18. S3 maintenance service and lifecycle evidence (2026-12-14)
+
+The maintenance service and InMemory twin share the restore/vacuum/reindex protocol and a single exclusive
+reservation with backup preparation and queued vacuum jobs. Restore confines and inspects the archive before
+destruction, rechecks guarded source counts under exclusivity, and preserves master's completed-pg_restore warning
+semantics. A failed or thrown restore still attempts pool renewal, migration, settings, read-only-role provisioning,
+lock checking, queue invalidation and interrupted-job reconciliation before reopening admission. Migration and
+reconciliation problems remain inspectable; these operations do not pretend pg_restore can roll back partial work.
+
+Admission now drains in two phases: stop new request/worker leases while admitted workers finish their transactions,
+then close and drain application/read-only connections, then retire the epoch. Both waits share one deadline.
+Failed drains preserve the epoch. An exclusive transactor and its metadata authority also retire before admission
+reopens, so retained bypass access refuses after its bracket. OCR, catalogue/refinement, acquisition recheck,
+retraction and basemap work use the production admission boundary. Queued work from the retired epoch cannot write.
+Restored identity refreshes the existing source, bookmark, note, read-mark and article-writing services under the
+exclusive authority; earlier records retain their provenance.
+
+Reindex reads ordered source-size metadata, budgets Unicode code points, rebuilds one source at a time and returns
+the continuation cursor and remaining count. Its PostgreSQL comparison/order uses COLLATE "C". Vacuum validates
+registered existing public tables, normalizes and deduplicates CSV selections, runs autocommit one table at a time,
+and records typed job detail and physical statistics. The public operations are POST /api/restore,
+POST /api/maintenance/vacuum, POST /api/reindex and GET /api/maintenance/status. Restore/reindex remain absent from
+MCP; vacuum/status have explicit grants. CLI restore confirmation and vacuum following are descriptor-driven,
+including --yes, repeated --table, --no-wait, transient status errors, changed job IDs and follow deadlines.
+
+PostgreSQL relocation is confined to the configured bundled runtime's pg tree and uses util.storage/util.process.
+Its shared memory/disk contract covers text and NUL-padded paths, insufficient capacity, unchanged adjacent bytes,
+missing/malformed markers and retry after signing failure. The marker is published last; executable permission
+preservation is the prerequisite in §17. Tests use synthetic binaries and a scripted signer in temporary trees.
+Production binary responses now use the supervised response transport, exercised by the composed backup HTTP test.
+
+`target/m8-s3-drain.log` passes 6 suites / 38 cases: WriteGateSuite (9), DatabaseMaintenanceSuite (5),
+RelocationContractSuite (8), MaintenanceLifecycleSuite (2), MaintenanceContractSuite (10), JobProjectionSuite (4).
+The worker-drain case performs its real SQL write after external admission closes; the connection non-drain case
+proves epoch preservation and usability afterward. The database maintenance cases include ICU collation, restored
+grants/settings/lock, migration failure recovery and refusal of retained exclusive access.
+
+Root Test/compile passed, including a final rerun after the wire/test corrections. All required data/database/process,
+operations, CLI and architecture testOnly gates passed in `target/m8-s3-final-gates3.log`. Its server run exposed a
+VacuumPlan schema-name mismatch and a duplicate deterministic UID in the post-restore test fixture. Both were
+corrected; `target/m8-s3-final-rest.log` passes their focused rerun and the full server and affected owner suites.
+The required families total 147 suite executions / 1,040 cases, with the final server pass contributing 86 suites /
+749 cases. Library infra passes 35 suites / 305 cases, personal infra 11 / 71, research infra 29 / 211: together the
+completed gates are 222 suites / 1,627 cases, zero failed/ignored/cached suites. The two focused server reruns add
+four passing cases and are not double-counted there. Jobs wire JVM/JS testOnly targets also passed. The existing
+master answers were not re-recorded. The vacuum schema now matches master, removing two prior notYet schema
+differences rather than accepting a new shape.
+
+The compact restore replay compares every restored application row and sequence, then the unchanged master's
+restored-result section, before an additional owner write checks the restored instance identity. It replays the
+compact library subset and does not claim the full multi-owner DataOracle scenario. All database evidence uses
+isolated *_test databases at 55473; all archive, relocation and converter files are temporary fixtures. No live
+database, other database port, owner's backup directory or installed application is a test target.
+
+The committed origin-refresh and authority tools carry fixtures and idempotence checks apart from their results.
+ImportConventions mechanically changed package/import declarations in 23 of the initial 84 inspected product/test
+files, followed by four later test import updates and the lifecycle test update. Written auditing subsequently
+covered 87 changed Scala files with zero mismatches. The format script and strict documentation build passed.
+Existing tool deprecation, JVM Unsafe, Netty native-access and missing-SLF4J-provider warnings remain reported;
+no warning filter, dependency pin, enforcement file or immutable oracle answer changed.
+
+The coherent S3 product commit is `Complete restore and maintenance workflows`. Its files are the maintenance
+model/infra/config/wire/surface and their contracts; backup permit/restore/job integration; database gate, quiet
+authority, transactor/query-pool and maintenance tests; library reindex and worker changes; personal/research origin
+refresh and twin tests; catalogue/refinement/basemap invalidation; runtime and operation admission; typed vacuum job
+detail; generic CLI confirmation/job descriptors and tests; production server wiring, replay and surface contracts;
+the four user-guide pages and this ledger. The three already-committed refactor tools receive formatting only in
+that result. S4's bundle container, service and public upload/export work follows separately; this section does not
+claim S4 or the later full multi-owner and cross-application M8 acceptance.

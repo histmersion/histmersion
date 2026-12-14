@@ -6,6 +6,14 @@ import kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
 
 object Schema:
+  type DeadRows = DeadRows.T
+  object DeadRows extends Newtype[Long, Pure]
+
+  type Bytes = Bytes.T
+  object Bytes extends Newtype[Long, Pure]
+
+  final case class Statistics(deadRows: DeadRows, bytes: Bytes) derives CanEqual
+
   type Version = Version.T
   object Version extends Newtype[String, Pure]:
     private[database] def written(text: String): Version = carry(text)

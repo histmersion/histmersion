@@ -6,4 +6,4 @@ import util.database.SharedState
 
 final class InMemoryBookmarkServiceSuite extends BookmarkServiceContract:
   protected def withService[A](site: BookmarkService.Site)(use: BookmarkService => A): A =
-    use(BookmarkService.InMemory(state = SharedState(Map.empty[Id[Bookmark], Bookmark]), site = site))
+    use(BookmarkService.InMemory(state = SharedState(Map.empty[Id[Bookmark], Bookmark]), initial = site))

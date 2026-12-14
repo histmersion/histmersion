@@ -24,9 +24,17 @@ final class FileProjection(
     Fields.decoded(text).left.map(sentence => FileProjection.Failure(sentence, Exit.Fault))
 
   def run(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
-    invocation.command.projection.flatMap(_.transfer) match
-      case Some(transfer) => TransferProjection(exchange).run(invocation, listing, transfer)
-      case None           => notes(invocation, listing)
+    invocation.command.projection.flatMap(_.job) match
+      case Some(job) =>
+        val waiting = if invocation.query.contains(job.noWait.spelled -> "true") then JobProjection.Wait.Return
+        else JobProjection.Wait.Follow
+        local(Fields.projected(invocation, files)).flatMap(asked =>
+          JobProjection(exchange).run(asked, listing, job, waiting)
+        )
+      case None =>
+        invocation.command.projection.flatMap(_.transfer) match
+          case Some(transfer) => TransferProjection(exchange).run(invocation, listing, transfer)
+          case None           => notes(invocation, listing)
 
   private def notes(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
     invocation.command.projection.flatMap(_.files) match

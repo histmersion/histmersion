@@ -4,18 +4,23 @@ package domain.personal
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import kernel.Words
-import util.database.SharedState
+import util.database.{SharedState, Writes}
 import util.identity.{Origin, Referables}
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 
 trait BookmarkService:
+  def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
   def list(owner: Personal.Owner, asked: BookmarkService.Asked): Either[Problems, Vector[Listed[Bookmark]]]
   def add(owner: Personal.Owner, added: BookmarkService.Added, creator: Creator): Either[Problems, Bookmark] =
     addListed(owner, added, creator).map(_.record)
@@ -83,17 +88,25 @@ object BookmarkService:
 
   final private class Implementation(transactor: Transactor, repository: Bookmark.Repository, site: Site)
       extends BookmarkService:
+    private val restoredSite = AtomicReference(site)
+    private def currentSite: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
-      transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, asked, site))
+      transactor.read(repository.live(owner)).flatMap(bookmarks => listed(bookmarks, asked, currentSite))
 
     def addListed(owner: Personal.Owner, added: Added, creator: Creator): Either[Problems, Listed[Bookmark]] =
       for
-        bookmark <- made(owner = owner, added = added, creator = creator, site = site)
+        bookmark <- made(owner = owner, added = added, creator = creator, site = currentSite)
         previous <- transactor.read(ofItem(owner, bookmark.target))
         references = (Vector(bookmark) ++ previous.toVector)
           .flatMap(record => Target.item(record.target).map(_.reference))
           .toSet
-        described <- site.referables.describe(references)
+        described <- currentSite.referables.describe(references)
         listed <- transactor.write(
           ofItem(owner, bookmark.target)
             .flatMap {
@@ -115,7 +128,7 @@ object BookmarkService:
         bookmark: Id[Bookmark],
         label: Option[Bookmark.Label]
     ): Either[Problems, Bookmark] =
-      val at = Personal.Time.of(site.clock)
+      val at = Personal.Time.of(currentSite.clock)
       transactor.write(
         repository
           .find(owner, bookmark)
@@ -124,7 +137,7 @@ object BookmarkService:
       )
 
     def remove(owner: Personal.Owner, bookmark: Id[Bookmark]): Either[Problems, Bookmark] =
-      val at = Personal.Time.of(site.clock)
+      val at = Personal.Time.of(currentSite.clock)
       transactor.write(
         repository
           .find(owner, bookmark)
@@ -132,7 +145,15 @@ object BookmarkService:
           .flatMap(current => repository.remove(current, at).map(_ => current))
       )
 
-  final class InMemory(state: SharedState[Map[Id[Bookmark], Bookmark]], site: Site) extends BookmarkService:
+  final class InMemory(state: SharedState[Map[Id[Bookmark], Bookmark]], initial: Site) extends BookmarkService:
+    private val restoredSite = AtomicReference(initial)
+    private def site: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def list(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[Bookmark]]] =
       listed(state.get().values.filter(_.owner == owner).toVector.sorted(using Bookmark.newestFirst), asked, site)
 

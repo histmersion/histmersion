@@ -4,7 +4,7 @@ package operations.registry
 import api.kernel.operation.{Catalogue, Command, Operation, Output, Surface}
 import api.kernel.problem.Error
 import domain.kernel.principal.Principal
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
 import operations.grant.Authorizer
 import util.nonempty.NonEmptyVector
 import util.runtime.Response
@@ -17,7 +17,11 @@ import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.decodefailure.{DecodeFailureHandler, DefaultDecodeFailureHandler}
 import sttp.tapir.server.model.ValuedEndpointOutput
 
-final class Registry(authentication: Authentication, authorizer: Authorizer, answers: Answers):
+final class Registry(
+    authentication: Authentication,
+    authorizer: Authorizer,
+    answers: Answers
+):
   def rest[Op[_, _]](catalogue: Catalogue[Op], handlers: Handlers[Op]^): Vector[ServerEndpoint[Any, Identity]] =
     rest(catalogue, handlers, Response.Transport.unavailable)
 
@@ -72,8 +76,8 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
       .handleSecurity(request => authentication.principal(request).left.map(answers.error))
       .handle((principal: Principal) =>
         (input: I) =>
-          handlers
-            .answer(declared, input, principal)
+          Registry
+            .attempt(handlers.answer(declared, input, principal))
             .flatMap { answer =>
               val download = metadata(answer)
               Response.Size.lift
@@ -83,7 +87,7 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
                 .map { size =>
                   val producer = new Response.Producer:
                     def produce(response: Response^): Either[Problems, Unit] =
-                      handlers.stream(declared, input, principal, response)
+                      Registry.attempt(handlers.stream(declared, input, principal, response))
                   (
                     List(
                       Header("Content-Type", download.contentType),
@@ -114,7 +118,9 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
           .map(answers.error)
           .map(principal => Caller(principal, Calling.surface(request)))
       )
-      .handle((caller: Caller) => (input: I) => handlers.answerFrom(declared, input, caller).left.map(answers.error))
+      .handle((caller: Caller) =>
+        (input: I) => Registry.attempt(handlers.answerFrom(declared, input, caller)).left.map(answers.error)
+      )
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
     DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
@@ -135,5 +141,9 @@ final class Registry(authentication: Authentication, authorizer: Authorizer, ans
       case None           => ordinary(catalogue, handlers, declared)
 
 object Registry:
+  private def attempt[A](work: => Either[Problems, A]): Either[Problems, A] =
+    try work
+    catch case raised: Problem.Raised => Left(raised.problems)
+
   private def offers[Op[_, _], I, O](catalogue: Catalogue[Op], declared: Op[I, O], surface: Surface): Boolean =
     catalogue.operation(declared).surfaces.offered.contains(surface)

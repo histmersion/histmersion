@@ -8,6 +8,7 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import util.jobs.verified.Stage
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -18,15 +19,27 @@ import scala.util.Try
 
 final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^) extends SharedCapability:
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =
-    jobs.findWritten(Job.Written.lifted(id.shown)).map(JobsControllers.info)
+    jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(JobsControllers.checked).map(JobsControllers.info)
 
   def control(id: JobInfo.Id, action: Job.Control.Action)(using
       granted: Granted.SettingsWrite
   ): Either[Problems, JobInfo] =
     val _ = granted
-    jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(kinds.control(_, action)).map(JobsControllers.info)
+    jobs
+      .findWritten(Job.Written.lifted(id.shown))
+      .flatMap(JobsControllers.checked)
+      .flatMap(kinds.control(_, action))
+      .map(JobsControllers.info)
 
 object JobsControllers:
+  private def checked(job: Job): Either[Problems, Job] =
+    if job.detail.forall(raw =>
+        Try(readFromString[JobInfo.Ingest](raw.shown)).isSuccess ||
+          Try(readFromString[JobDetail](raw.shown)(using detailCodec)).isSuccess
+      )
+    then Right(job)
+    else Left(NonEmptyVector.one(Job.Problem.MalformedDetail(job.id)))
+
   def info(job: Job): JobInfo =
     val ingest = job.detail.flatMap(raw => Try(readFromString[JobInfo.Ingest](raw.shown)).toOption)
     JobInfo(

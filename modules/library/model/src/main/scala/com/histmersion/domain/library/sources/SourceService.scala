@@ -8,18 +8,26 @@ import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState}
+import domain.library.checks.Check
 import domain.library.citations.Edge
 import domain.library.findings.Finding
 import kernel.Words
-import util.database.SharedState
+import util.data.maintenance.Maintenance
+import util.database.{SharedState, Writes}
 import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
 
 trait SourceService:
+  def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
+  def guarded(using ReadTx): Either[Problems, Maintenance.Rows]
+  def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
+      Granted.SettingsWrite
+  ): Either[Problems, Maintenance.Reindexed]
   def isbn(citekey: Citekey): Either[Problems, Option[Source.Isbn]]
   def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]]
   def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]]
@@ -112,12 +120,51 @@ object SourceService:
 
   private def missing(citekey: Citekey): Problems = NonEmptyVector.one(Source.Problem.Missing(citekey))
 
+  private def reindexed(pending: Vector[Source.Sized], slice: Maintenance.Slice, budget: Check.Budget)(
+      rebuild: Citekey -> Either[Problems, Body]
+  ): Either[Problems, Maintenance.Reindexed] =
+    val budgeted = Check.Budget.selected(budget, pending.map(row => row.citekey -> row.chars))
+    val selected = slice.limit.fold(budgeted)(Maintenance.Limit.bounded(_, budgeted))
+    selected
+      .foldLeft[Either[Problems, Vector[Body]]](Right(Vector.empty)) { (done, key) =>
+        for
+          bodies <- done
+          body <- rebuild(key)
+        yield bodies :+ body
+      }
+      .map { written =>
+        Maintenance.Reindexed(
+          sources = Maintenance.Reindexed.Sources.counted(written),
+          chunks = Maintenance.Reindexed.Chunks.counted(written.flatMap(_.chunks)),
+          lastCitekey = selected.lastOption.map(Maintenance.After.lift.carried(_)),
+          remaining = Maintenance.Reindexed.Sources.counted(pending.drop(selected.size))
+        )
+      }
+
   final private class Implementation(
       transactor: Transactor,
       repository: Source.Repository,
       site: Site,
       referrers: Source.Referrer.Registry
   ) extends SourceService:
+    private val restoredSite = AtomicReference(site)
+    private def currentSite: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
+    def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = repository.guarded
+
+    def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
+        Granted.SettingsWrite
+    ): Either[Problems, Maintenance.Reindexed] =
+      val _ = creator
+      transactor
+        .read(repository.bodySizes(slice.after.flatMap(Maintenance.After.normalized)))
+        .flatMap(pending => SourceService.reindexed(pending, slice, budget)(rebuilding))
+
     def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] = transactor.read(repository.holders(sha256))
 
     def holdingDois(dois: Set[Source.Doi]): Either[Problems, Map[Source.Doi, Citekey]] =
@@ -144,16 +191,22 @@ object SourceService:
       transactor.read(found(citekey).flatMap(source => repository.findings(source.citekey)))
 
     def read(citekey: Citekey, asked: Body.Asked): Either[Problems, Body.Slice] =
-      body(citekey).map(_.read(asked, site.fullText))
+      body(citekey).map(_.read(asked, currentSite.fullText))
 
     def mentions(citekey: Citekey): Either[Problems, Vector[ArticleMentions.Mention]] =
-      transactor.read(found(citekey)).flatMap(source => site.mentions.of(source.citekey))
+      transactor.read(found(citekey)).flatMap(source => currentSite.mentions.of(source.citekey))
 
     def passages(citekey: Citekey, asked: Passages.Asked): Either[Problems, Passages] =
       transactor
         .read(found(citekey).flatMap(source => repository.body(source.citekey).map(source.citekey -> _)))
         .flatMap((current, body) =>
-          Passages.found(citekey = current, body = body, asked = asked, limits = site.passages, clock = site.clock)
+          Passages.found(
+            citekey = current,
+            body = body,
+            asked = asked,
+            limits = currentSite.passages,
+            clock = currentSite.clock
+          )
         )
 
     def citekeys: Either[Problems, Vector[Citekey]] =
@@ -181,7 +234,7 @@ object SourceService:
     def converted(citekey: Citekey, scan: Body.Text, sha256: Source.Sha256, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Source] =
-      val made = site.made(creator)
+      val made = currentSite.made(creator)
       transactor.write(
         for
           current <- located(citekey)
@@ -195,7 +248,7 @@ object SourceService:
             case Some(existing) => repository.rewrite(source, existing.updated)
             case None           => repository.insert(source)
           body = scan.written
-          _ <- repository.rescan(written.citekey, body, site.cut(body))
+          _ <- repository.rescan(written.citekey, body, currentSite.cut(body))
           _ <- repository.promote(written.citekey, written.updated)
         yield written
       )
@@ -217,7 +270,7 @@ object SourceService:
     private def putting(citekey: Citekey, current: Option[Source], put: Put, creator: Creator)(using
         WriteTx
     ): Either[Problems, Source] =
-      val made = site.made(creator)
+      val made = currentSite.made(creator)
       val key = current.fold(citekey)(_.citekey)
       for
         formers <- repository.formers(key)
@@ -225,7 +278,7 @@ object SourceService:
         written <- current match
           case Some(stored) => repository.rewrite(put.over(stored, made.at), stored.updated)
           case None         => repository.insert(put.fresh(citekey, made))
-        _ <- repository.rescan(written.citekey, put.body, site.cut(put.body))
+        _ <- repository.rescan(written.citekey, put.body, currentSite.cut(put.body))
         _ <- refound(written.citekey, Finding.Replaced.all(written.citekey, put.findings), creator)
         _ <- rewired(written, outgoing, creator)
       yield written
@@ -233,7 +286,7 @@ object SourceService:
     def patch(citekey: Citekey, patch: Patch, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Source] =
-      val at = Source.Time.of(site.clock)
+      val at = Source.Time.of(currentSite.clock)
       transactor.write(
         for
           current <- found(citekey)
@@ -241,7 +294,7 @@ object SourceService:
           patched <- patch.written(current, stored.outgoing, citekey, at)
           written <- repository.rewrite(patched.source, current.updated)
           _ <- patch.body.fold[Either[Problems, Unit]](Right(()))(scan =>
-            repository.rescan(written.citekey, Some(scan), site.cut(Some(scan)))
+            repository.rescan(written.citekey, Some(scan), currentSite.cut(Some(scan)))
           )
           _ <- patch.findings.fold[Either[Problems, Unit]](Right(()))(asked =>
             repository
@@ -255,7 +308,7 @@ object SourceService:
     def licensed(citekey: Citekey, licence: Source.Licence)(using
         Granted.LibraryWrite
     ): Either[Problems, Source.Licensed] =
-      val at = Source.Time.of(site.clock)
+      val at = Source.Time.of(currentSite.clock)
       transactor.write(
         found(citekey).flatMap(current =>
           Source.Licensed.of(current, licence) match
@@ -269,7 +322,7 @@ object SourceService:
       transactor.read(found(citekey).flatMap(source => repository.wired(source.citekey)))
 
     def resolve(creator: Creator)(using Granted.LibraryWrite): Either[Problems, Edge.Count] =
-      val at = Source.Time.of(site.clock)
+      val at = Source.Time.of(currentSite.clock)
       transactor.write(
         for
           parked <- repository.parked
@@ -281,11 +334,14 @@ object SourceService:
       )
 
     def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+      rebuilding(citekey)
+
+    private def rebuilding(citekey: Citekey): Either[Problems, Body] =
       transactor.write(
         for
           source <- found(citekey)
           scan <- repository.scan(source.citekey)
-          body = site.cut(scan)
+          body = currentSite.cut(scan)
           _ <- repository.rescan(source.citekey, scan, body)
         yield body
       )
@@ -293,7 +349,7 @@ object SourceService:
     def rename(citekey: Citekey, to: Citekey, creator: Creator)(using
         Granted.LibraryWrite
     ): Either[Problems, Rename.Done] =
-      val at = Source.Time.of(site.clock)
+      val at = Source.Time.of(currentSite.clock)
       transactor.write(
         for
           current <- found(citekey)
@@ -332,7 +388,7 @@ object SourceService:
     def delete(citekey: Citekey, mode: Deletion.Mode, creator: Creator, expected: Option[Deletion.Expected])(using
         Granted.LibraryWrite
     ): Either[Problems, Deletion] =
-      val at = Source.Time.of(site.clock)
+      val at = Source.Time.of(currentSite.clock)
       transactor.write(
         for
           current <- found(citekey)
@@ -390,7 +446,7 @@ object SourceService:
       val names = outgoing.flatMap(_.to.citekey).toSet
       for
         links <- if names.isEmpty then Right(Vector.empty) else repository.linked(names)
-        wired = site.wired(written.citekey, outgoing, links, creator, written.updated)
+        wired = currentSite.wired(written.citekey, outgoing, links, creator, written.updated)
         _ <- repository.rewire(written.citekey, wired, written.updated)
         _ <- repository.promote(written.citekey, written.updated)
       yield ()
@@ -400,7 +456,7 @@ object SourceService:
     ): Either[Problems, Unit] =
       repository
         .findings(citekey)
-        .flatMap(stored => repository.refind(citekey, site.settled(citekey, replaced, stored, creator)))
+        .flatMap(stored => repository.refind(citekey, currentSite.settled(citekey, replaced, stored, creator)))
 
     private def found(citekey: Citekey)(using ReadTx): Either[Problems, Source] =
       located(citekey).flatMap(_.toRight(missing(citekey)))
@@ -416,9 +472,34 @@ object SourceService:
 
   final class InMemory(
       state: SharedState[LibraryState],
-      site: Site,
+      initial: Site,
       referrers: Source.Referrer.Holding = Source.Referrer.Holding.none
   ) extends SourceService:
+    private val restoredSite = AtomicReference(initial)
+    private def site: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
+    def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = Right(
+      Maintenance.Rows.counted(state.get().sources.values.toVector)
+    )
+
+    def reindexed(slice: Maintenance.Slice, budget: Check.Budget, creator: Creator)(using
+        Granted.SettingsWrite
+    ): Either[Problems, Maintenance.Reindexed] =
+      val _ = creator
+      val library = state.get()
+      val after = slice.after.flatMap(Maintenance.After.normalized)
+      val pending = library.sources.keys.toVector.sorted
+        .filter(key =>
+          after.forall(cursor => summon[Ordering[Maintenance.After]].lt(cursor, Maintenance.After.lift.carried(key)))
+        )
+        .map(key => Source.Sized(key, library.scans.get(key).fold(Body.Chars(0))(_.chars)))
+      SourceService.reindexed(pending, slice, budget)(rebuilding)
+
     def holders(sha256: Source.Sha256): Either[Problems, Vector[Citekey]] =
       Right(state.get().sources.valuesIterator.filter(_.sha256.contains(sha256)).map(_.citekey).toVector.sorted)
 
@@ -627,6 +708,9 @@ object SourceService:
     }
 
     def reindexed(citekey: Citekey)(using Granted.LibraryWrite): Either[Problems, Body] =
+      rebuilding(citekey)
+
+    private def rebuilding(citekey: Citekey): Either[Problems, Body] =
       state.joined {
         val library = state.get()
         found(library, citekey).map { source =>

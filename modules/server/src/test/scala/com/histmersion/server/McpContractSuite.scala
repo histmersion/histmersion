@@ -142,6 +142,8 @@ object McpContractSuite:
     "backup: only next offers it" -> "M8 S2 registers backup creation; the frozen master excerpt predates data operations",
     "backup_status: only next offers it" -> "M8 S2 projects the shared backup status operation onto MCP",
     "backups: only next offers it" -> "M8 S2 lists archives; binary downloads remain explicitly excluded from MCP",
+    "vacuum: only next offers it" -> "M8 S3 registers vacuum; the frozen master excerpt predates maintenance operations",
+    "maintenance_status: only next offers it" -> "M8 S3 exposes the requested maintenance status without a write grant",
     "event_catalogues: only next offers it" ->
       "the read-only event catalogue listing projects the same operation as REST and the CLI (S7, G72)",
     "collection_list: only next offers it" -> "A3 exposes the collection catalogue through its typed descriptor",

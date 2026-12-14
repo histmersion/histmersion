@@ -8,15 +8,19 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.citations.{CitationService, Cited}
 import domain.library.sources.SourceService
+import util.database.Writes
 import util.identity.{Origin, Record, RecordService, Referable}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 
 trait WritingService:
+  def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
   def put(slug: Slug, asked: Article.Put.Asked, gate: WritingService.Gate, creator: Creator)(using
       Granted.ResearchWrite
   ): Either[Problems, Article]
@@ -46,30 +50,47 @@ object WritingService:
   def apply(site: Site): WritingService = Implementation(site)
 
   final private class Implementation(site: Site) extends WritingService:
+    private val restoredSite = AtomicReference(site)
+    private def currentSite: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def put(slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article] = putting(site, slug, asked, gate, creator)
+    ): Either[Problems, Article] = putting(currentSite, slug, asked, gate, creator)
     def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
+    ): Either[Problems, Article] = patching(currentSite, slug, asked, gate, creator)
     def rename(slug: Slug, to: Slug, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article.Rename.Done] = renaming(site, slug = slug, to = to, creator)
-    def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug] = deleting(site, slug).map(_.slug)
+    ): Either[Problems, Article.Rename.Done] = renaming(currentSite, slug = slug, to = to, creator)
+    def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug] =
+      deleting(currentSite, slug).map(_.slug)
 
   final class InMemory(site: Site, records: RecordService.InMemory) extends WritingService:
+    private val restoredSite = AtomicReference(site)
+    private def currentSite: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def put(slug: Slug, asked: Article.Put.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article] = putting(site, slug, asked, gate, creator)
+    ): Either[Problems, Article] = putting(currentSite, slug, asked, gate, creator)
     def patch(slug: Slug, asked: Article.Patch.Asked, gate: Gate, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article] = patching(site, slug, asked, gate, creator)
+    ): Either[Problems, Article] = patching(currentSite, slug, asked, gate, creator)
     def rename(slug: Slug, to: Slug, creator: Creator)(using
         Granted.ResearchWrite
-    ): Either[Problems, Article.Rename.Done] = renaming(site, slug = slug, to = to, creator)
+    ): Either[Problems, Article.Rename.Done] = renaming(currentSite, slug = slug, to = to, creator)
     def delete(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Slug] =
-      deleting(site, slug).map { gone =>
-        records.remove(gone.uid, Referable.Removed.of(site.clock))
+      deleting(currentSite, slug).map { gone =>
+        records.remove(gone.uid, Referable.Removed.of(currentSite.clock))
         gone.slug
       }
 

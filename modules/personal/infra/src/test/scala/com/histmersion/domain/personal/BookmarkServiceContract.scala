@@ -4,12 +4,14 @@ package domain.personal
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
 import domain.kernel.principal.User
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import kernel.Words
-import util.database.SharedState
+import util.database.{SharedState, TestDatabase}
 import util.identity.{Ids, Origin, Record, Referable, Referables, Reference}
 import util.nonempty.NonEmptyVector
 
@@ -68,6 +70,16 @@ abstract class BookmarkServiceContract extends FunSuite:
 
   private def added(target: Target): BookmarkService.Added =
     BookmarkService.Added(target = target, label = None, shown = None)
+
+  test("restored origin changes future bookmarks while retaining old provenance"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    service { bookmarks =>
+      val first = bookmarks.add(me, added(hittites), web).fold(problems => fail(problems.toString), identity)
+      val restored = Id.v7[Origin](Instant.EPOCH, Id.Random(high = 19L, low = 20L))
+      assertEquals(TestDatabase.quiet(bookmarks.restored(restored)), Right(()))
+      assertEquals(bookmarks.add(me, added(Target.Span(bronzeAge)), web).map(_.origin), Right(restored))
+      assert(records(bookmarks.list(me, all)).exists(_.contains(first)))
+    }
 
   test("a bookmark added is listed, newest first, with what it was added with"):
     service { bookmarks =>

@@ -13,6 +13,11 @@ object JobsAnswers:
       entry(WireProblem.Case("Moved"), WireProblem.Text("the job moved on; look again"))
     case Job.Problem.Disallowed(_) =>
       entry(WireProblem.Case("Disallowed"), WireProblem.Text("the job cannot make that transition"))
+    case Job.Problem.MalformedDetail(_) =>
+      entry(
+        WireProblem.Case("MalformedDetail"),
+        WireProblem.Text("the stored job detail cannot be read; it has been preserved for inspection")
+      )
 
   def wire(problem: Control.Problem): WireProblem = problem match
     case Control.Problem.Refused(_, _, reason) =>

@@ -13,6 +13,7 @@ import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import plugin.api.{Registry, SiteTypeRefiner, WikidataId}
+import util.database.Writes
 import util.http.Http
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -39,6 +40,8 @@ final class RefineSites(
     batch: GazetteerService.BatchSize
 ) extends SiteType.Runner:
   private val pending = ConcurrentLinkedQueue[RefineSites.Work]()
+
+  def restored()(using quiet: Writes.Quiet): Either[Problems, Unit] = quiet(pending.clear())
 
   def start(request: SiteType.Request)(using granted: Granted.CatalogueWrite): Either[Problems, Job] =
     for

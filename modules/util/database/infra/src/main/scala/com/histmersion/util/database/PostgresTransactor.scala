@@ -2,7 +2,7 @@ package com.histmersion
 package util.database
 
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Problem, Problems}
 
 import com.augustnagro.magnum.{DbTx, Transactor as Magnum}
 
@@ -18,7 +18,8 @@ final class PostgresTransactor private[database] (
     pool: DataSource,
     gate: Option[WriteGate],
     observer: Sql.Observer = Sql.Observer.none,
-    context: PostgresTransactor.Context = PostgresTransactor.Context()
+    context: PostgresTransactor.Context = PostgresTransactor.Context(),
+    quiet: Option[QuietGate] = None
 ) extends Transactor,
       SharedTransactor:
   private val reads = Magnum(pool, (connection: Connection) => connection.setReadOnly(true))
@@ -53,9 +54,12 @@ final class PostgresTransactor private[database] (
   def readOnly[A](work: => Either[Problems, A])(using NotGiven[ReadTx]): Either[Problems, A] =
     shared(PostgresTransactor.Mode.ReadOnly)(work)
 
-  private def admitted[A](work: => Either[Problems, A]): Either[Problems, A] = gate match
-    case Some(writesGate) => writesGate.admit(work).flatten
-    case None             => work
+  private def admitted[A](work: => Either[Problems, A]): Either[Problems, A] = quiet match
+    case Some(guard) => guard(work).flatten
+    case None        =>
+      gate match
+        case Some(writesGate) => writesGate.connected(work).flatten
+        case None             => work
 
   private def shared[A](mode: PostgresTransactor.Mode)(work: => Either[Problems, A]): Either[Problems, A] =
     if current.isBound then
@@ -89,9 +93,12 @@ final class PostgresTransactor private[database] (
   def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
     fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
 
-  private def fenced[A](work: => A): A = gate match
-    case None        => work
-    case Some(guard) => guard.admit(work).fold(problems => throw PostgresTransactor.Refused(problems), identity)
+  private def fenced[A](work: => A): A = quiet match
+    case Some(guard) => guard(work).fold(problems => throw Problem.Raised(problems), identity)
+    case None        =>
+      gate match
+        case None        => work
+        case Some(guard) => guard.connected(work).fold(problems => throw Problem.Raised(problems), identity)
 
   private def committed[A](work: WriteTx ?=> Either[Problems, A]): Either[Problems, A] =
     try
@@ -133,7 +140,5 @@ object PostgresTransactor:
         case NonFatal(error) =>
           val _ = exception.compareAndSet(None, Some(error))
           throw error
-
-  final class Refused(val problems: Problems) extends RuntimeException, NoStackTrace
 
   final private class RolledBack(val problems: Problems) extends RuntimeException, NoStackTrace

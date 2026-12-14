@@ -65,7 +65,9 @@ final class ProjectionSuite extends FunSuite:
                 Vector.empty,
                 None
               )
-            )
+            ),
+            confirmation = None,
+            job = None
           )
         )
       )
@@ -109,14 +111,16 @@ final class ProjectionSuite extends FunSuite:
         parameters = Vector.empty,
         body = Command.Body.Json,
         projection = Some(
-          Projection(fields =
-            Vector(
+          Projection(
+            fields = Vector(
               Projection.Field(
                 Command.Parameter.Name("attachment"),
                 Vector(Command.Parameter.Name("payload"), Command.Parameter.Name("contents")),
                 Projection.Encoding.TextFile
               )
-            )
+            ),
+            confirmation = None,
+            job = None
           )
         )
       )

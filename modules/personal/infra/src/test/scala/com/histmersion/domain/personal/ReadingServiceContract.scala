@@ -2,10 +2,12 @@ package com.histmersion
 package domain.personal
 
 import domain.kernel.entity.Id
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
 import domain.kernel.principal.User
 import domain.kernel.problem.Problems
-import util.database.SharedState
+import util.database.{SharedState, TestDatabase}
 import util.identity.{Ids, Origin, Readable, Readables, Record, Referable, Referables, Reference}
 
 import munit.FunSuite
@@ -75,6 +77,17 @@ abstract class ReadingServiceContract extends FunSuite:
 
   private def marked(item: Target.Item, change: ReadMark.Change): ReadingService.Marked =
     ReadingService.Marked(item = item, change = change, shown = None)
+
+  test("restored origin changes new read marks without rewriting existing marks"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    service { reading =>
+      val first =
+        stored(reading, me, marked(hittites, ReadMark.Change.Read)).fold(problems => fail(problems.toString), identity)
+      val restored = Id.v7[Origin](Instant.EPOCH, Id.Random(high = 19L, low = 20L))
+      assertEquals(TestDatabase.quiet(reading.restored(restored)), Right(()))
+      assertEquals(stored(reading, me, marked(troy, ReadMark.Change.Read)).map(_.origin), Right(restored))
+      assert(records(reading.marks(me, all)).exists(_.contains(first)))
+    }
 
   test("an item read is marked read, once, and listed"):
     service { reading =>

@@ -3,17 +3,20 @@ package domain.personal
 
 import domain.kernel.database.Transactor
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
-import util.database.SharedState
+import util.database.{SharedState, Writes}
 import util.identity.{Origin, Readable, Readables, Referable, Referables, Reference}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
 
 trait ReadingService:
+  def restored(origin: Id[Origin])(using Granted.SettingsWrite, Writes.Quiet): Either[Problems, Unit]
   def marks(owner: Personal.Owner, asked: ReadingService.Asked): Either[Problems, Vector[Listed[ReadMark]]]
   def mark(owner: Personal.Owner, marked: ReadingService.Marked): Either[Problems, Listed[ReadMark]]
   def unread(owner: Personal.Owner, kind: Reference.Kind, page: Paging): Either[Problems, Paging.Paged[Readable.Unread]]
@@ -93,9 +96,17 @@ object ReadingService:
 
   final private class Implementation(transactor: Transactor, repository: ReadMark.Repository, site: Site)
       extends ReadingService:
+    private val restoredSite = AtomicReference(site)
+    private def currentSite: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
       filtered(asked).flatMap(kept =>
-        transactor.read(repository.marks(owner)).flatMap(marks => listed(marks, kept, site))
+        transactor.read(repository.marks(owner)).flatMap(marks => listed(marks, kept, currentSite))
       )
 
     def unread(
@@ -104,25 +115,33 @@ object ReadingService:
         page: Paging
     ): Either[Problems, Paging.Paged[Readable.Unread]] =
       readable(kind).flatMap(_ =>
-        transactor.read(repository.marks(owner)).flatMap(marks => unreadOf(marks, kind, page, site))
+        transactor.read(repository.marks(owner)).flatMap(marks => unreadOf(marks, kind, page, currentSite))
       )
 
     def mark(owner: Personal.Owner, marked: Marked): Either[Problems, Listed[ReadMark]] =
-      val at = Personal.Time.of(site.clock)
-      resolved(marked, site)
+      val at = Personal.Time.of(currentSite.clock)
+      resolved(marked, currentSite)
         .flatMap(asked =>
           transactor.write(
             repository
               .find(owner, asked.item)
               .flatMap(found =>
-                repository.write(applied(owner = owner, marked = asked, found = found, site = site, at = at))
+                repository.write(applied(owner = owner, marked = asked, found = found, site = currentSite, at = at))
               )
           )
         )
-        .flatMap(shown(_, site))
+        .flatMap(shown(_, currentSite))
 
-  final class InMemory(state: SharedState[Map[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]], site: Site)
+  final class InMemory(state: SharedState[Map[(Personal.Owner, Reference.Kind, Target.Key), ReadMark]], initial: Site)
       extends ReadingService:
+    private val restoredSite = AtomicReference(initial)
+    private def site: Site = restoredSite.get()
+    def restored(
+        origin: Id[Origin]
+    )(using granted: Granted.SettingsWrite, quiet: Writes.Quiet): Either[Problems, Unit] =
+      quiet {
+        val _ = restoredSite.updateAndGet((current: Site) => current.modify(_.origin).setTo(origin))
+      }
     def marks(owner: Personal.Owner, asked: Asked): Either[Problems, Vector[Listed[ReadMark]]] =
       filtered(asked).flatMap(kept => listed(mine(owner), kept, site))
 

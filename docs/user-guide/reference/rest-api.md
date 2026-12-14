@@ -52,6 +52,13 @@ with `JobInfo`, as on master. Read `/api/jobs/{id}` for progress and completion.
 Refinement accepts `dryRun`, `refresh` and `limit`; its job subject identifies a
 dry run. These operations require `catalogue.write`.
 
+On `next`, `POST /api/restore` accepts `{file, force?}` and returns file, schema version, source counts,
+duration and warnings. `POST /api/maintenance/vacuum` accepts `{analyze?, tables?}` and returns a job;
+its stored detail records the normalized table plan. `POST /api/reindex?after=…&limit=…` returns
+`{sources, chunks, lastCitekey, remaining}`. These writes require `settings.write`.
+`GET /api/maintenance/status` requires `settings.read` and returns `{active}`, with `null` when idle.
+During restore, admitted work drains and new database operations refuse until admission reopens.
+
 On `next`, the acquire list uses `GET`/`POST /api/queue/acquire`,
 `PATCH`/`DELETE /api/queue/items/{id}`, `GET /api/queue/acquire/export` and
 `POST /api/queue/acquire/recheck`. Candidates use `GET /api/acquire/candidates`,

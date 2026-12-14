@@ -60,17 +60,40 @@ downloads preserve existing files and publish their `.part` file only after the 
 histmersion restore histmersion-20260825T145112Z.dump --force     # asks for confirmation unless --yes
 ```
 
-- The file must be one the server lists — no paths, no `..`; the name is validated against
-  `GET /api/backups` before it is opened.
+- Choose a file from `GET /api/backups`. Paths and `..` are refused. The server checks the archive
+  header, directory and digest before replacing any rows, and checks its digest again before running it.
 - Restoring **drops what is there** (`pg_restore --clean --if-exists`), so it refuses to run while the
   database still holds sources unless you pass `--force`. An empty database needs no flag.
-- While it runs, the server holds a **maintenance lock**: every write endpoint (`seed`, `put`,
-  `patch`, `import`, `reindex`, `edges/resolve`, `backup`) answers **503** until it finishes. Reads
-  keep working.
-- Afterwards the server re-runs **Flyway validate** and reports the schema version, so a dump from an
-  older schema cannot pass silently.
+- The server drains admitted requests, workers and database connections before replacing rows.
+  New database operations answer **503** during the drain and restore. `histmersion maintenance status`
+  remains available with `settings.read`. A drain deadline leaves the original database in use.
+- Afterwards the server validates the adopted migration chain, reapplies database settings and read-only
+  grants, evicts pooled connections, checks the instance lock and reconciles interrupted jobs.
+  Queued work from the previous database cannot write into the restored one.
 - `pg_restore` exits non-zero when it *skipped* a statement but otherwise completed (see the version
   note below); those lines come back as `warnings` rather than failing the restore.
+
+A failed tool can leave a partly restored database. The response includes recovery problems; inspect them
+before retrying. Recovery also runs after tool failure. A successful response reports the resulting source
+count and schema, together with tool and reconciliation warnings.
+
+### Vacuum and reindex
+
+```bash
+histmersion maintenance vacuum --analyze --table sources --table findings
+histmersion maintenance vacuum --no-wait
+histmersion maintenance status
+histmersion reindex --limit 100
+histmersion reindex --after zzalpha2001_storm --limit 100
+```
+
+Vacuum accepts registered tables that exist in the database, uses the configured table list when omitted,
+and runs one table at a time outside a transaction. The CLI follows its job by default. `--no-wait` returns
+the queued job immediately. Progress records dead rows, physical bytes and elapsed time for each table.
+Backup, restore, vacuum and reindex share one exclusive permit.
+
+Reindex rebuilds a bounded slice in citekey order. Continue from `lastCitekey` while `remaining` is positive.
+The character budget is `limits.reindex-chars`; a source larger than the budget still makes progress.
 
 To restore into a completely fresh database, set the old data directory aside and let the server
 create a new one. On macOS (`<data>` = `~/Library/Application Support/Histmersion`; Linux:

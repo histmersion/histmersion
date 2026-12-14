@@ -77,7 +77,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
               words(LintArticle),
               Some(Projection.Lookup(words(NotePlacement), Vector.empty, Vector(name("slug"))))
             )
-          )
+          ),
+          confirmation = None,
+          job = None
         )
       )
     case ImportArticle =>
@@ -86,7 +88,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
           argument = Some(name("dir")),
           switches = Vector(name("force")),
           files =
-            Some(Projection.Files.Import(words(ImportArticle), note, Projection.Mode.Directory, Vector.empty, None))
+            Some(Projection.Files.Import(words(ImportArticle), note, Projection.Mode.Directory, Vector.empty, None)),
+          confirmation = None,
+          job = None
         )
       )
     case ExportArticle =>
@@ -103,7 +107,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
               ),
               note
             )
-          )
+          ),
+          confirmation = None,
+          job = None
         )
       )
     case PatchArticle =>
@@ -134,7 +140,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             field("critique-reason", "critiqueReasons", Projection.Encoding.Pair)
           ),
           groups =
-            Vector(Projection.Group(name("tags"), None), Projection.Group(name("filter"), Some(name("clear-filter"))))
+            Vector(Projection.Group(name("tags"), None), Projection.Group(name("filter"), Some(name("clear-filter")))),
+          confirmation = None,
+          job = None
         )
       )
     case CheckDraft =>
@@ -145,7 +153,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             field("edits-file", "edits", Projection.Encoding.JsonArrayFile),
             field("body-file", "body", Projection.Encoding.BodyFile),
             field("kind", "kind", Projection.Encoding.Text)
-          )
+          ),
+          confirmation = None,
+          job = None
         )
       )
     case Slugs | SourceArticles | ListArticles | GetArticle | CoverageOf | LintArticle | FixArticleFormat |
