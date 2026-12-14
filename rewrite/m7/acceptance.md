@@ -2486,3 +2486,123 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `0887dd1e23` — `Read batched finding facts for media discovery` | library-model `domain/library/findings/{Finding,FindingService}.scala`; library-infra `domain/library/findings/PostgresFindingRepository.scala` and test `domain/library/findings/FindingServiceContract.scala` |
 | `2d8236f0fb` — `Assemble media import targets through owning services` | catalogue-model `domain/catalogue/gazetteer/Geocode.scala`, `domain/catalogue/places/PictureCatalogueService.scala`; catalogue-infra `domain/catalogue/places/PostgresPictureCatalogue.scala` and the three snapshot contract/suite files above (unknown-start regression and Chimney projections); media-model `domain/media/imports/{CollectionImport,ImportCheck,ImportSnapshot,ImportTarget,MediaRecord}.scala` and test `domain/media/imports/ImportSnapshotSuite.scala`; server `server/{Composition,ImportCatalogue,histmersionServer}.scala` and tests `server/{TestComposition,ImportCatalogueContract,InMemoryImportCatalogueSuite,PostgresImportCatalogueSuite}.scala` |
 | `Record the S7 catalogue snapshot continuation` | `rewrite/m7/acceptance.md` |
+
+## 59. S7 collection resolution and import boundary continuation (2026-12-14)
+
+This continuation adds retained collection resolution, import declarations/controllers and report rendering.
+It **does not complete S7 or start S8**. The declarations are exercised by real HTTP/MCP test servers but
+are not registered in the production `Composition`. Production policy/configuration and retry/backoff assembly, converter
+thumbnail assembly, worker/job-kind registration, generated production registry/CLI snapshots and the legacy
+positional import/apply/follow flow remain unfinished. Original import execution/final-row replay and
+restored-copy write/latency proofs also remain unfinished. These independent tasks have not been attributed
+to the held date grammar. No executable-ledger line or original answer was changed.
+
+`ImportProvider` preserves master's canonical names, aliases, first-party order and separate stored/check
+provider identities. Wikidata, depicts and Pleiades share `wikimedia-commons` assets while recording checks
+under `wikimedia-commons`, `wikimedia-commons-depicts` and `pleiades` respectively. Custom discovery ties use
+code-point order. `CollectionImport` now passes the separate check provider into the shared atomic store.
+The populated plugin import contract checks this on both twins. `PluginCollection` records only targets
+actually asked before an access refusal stops a searched batch, with the same shared regression.
+
+`RegisteredMedia` retains one `PluginSet`, guards metadata/check/search/completion, resolves the generation's
+keyring and declared grants, and supplies paced metadata HTTP plus bounded rendition HTTP. Host allowlists
+are explicit typed inputs, independent of plugin rights claims. This is a tested assembly adapter, not a
+completed production settings reader. Chimney projects catalogue facts to SPI places/events. Coordinates,
+external ids, bounded periods, host licence refusal and distinct checkpoint names run through one contract
+on PostgreSQL and memory. Domain/SPI year incompatibilities are refused rather than silently discarded.
+
+The shared import declarations cover provider discovery, synchronous preview/single-target apply and job
+start. HTTP job start uses `JobInfo.started`, returning **202 Accepted** with its queued job; MCP uses that
+same operation. Both mutations require `media.write`, discovery requires `media.read`, and strict Kindlings
+JSON decoding refuses unexpected keys by name. Missing provider/dry-run/refresh fields retain their defaults
+at the controller boundary. Bulk synchronous applies, dry-run jobs and simultaneous place/event targets
+are refused. The generated JSON-body CLI declarations are documented as awaiting registration, not as
+completion of master's positional import/follow action. MCP imports are the additional surface explicitly
+requested in this brief; master has no import tool.
+
+The new populated surface contract runs on both media/job implementations. It observes the queued
+acknowledgement before checkpoint writes, drains the worker, checks permission and unknown-key refusals,
+and checks requester provenance separately from the importing plugin's `media-import` workflow provenance.
+The latter stays internal/automated as on master; the queued job retains its requester.
+`MediaJobRunner.exclusive` reserves the same admission gate as queued imports and active covers jobs.
+Provider work runs outside the lifecycle lock, so a competing request is refused without waiting for it.
+The latch-driven regression also verifies that the reservation is released after completion; no sleeping test
+or timeout-policy change was introduced.
+
+Reports preserve Own read/file/statement accounting, licence/role/rejection tallies, matching samples,
+revoked-rights visibility, failures and pending counts. Tied tallies and revoked keys use code-point order.
+Licence-table allowedness follows the host policy independently of withheld or unmatched records. Refresh
+previews count genuinely unchecked targets as pending, rather than counting their refresh selection again.
+The report suite decodes and round-trips all **28 import reports** in the unchanged `imports.txt` and checks
+the first Commons preview's Markdown. The four Open Library cover reports belong to S8 and are not passed
+off as import reports. Schema round trips and that rendering check do not prove original import execution.
+
+### Holds and scope
+
+The owner's date-grammar decision remains unchanged: wait for a Kindlings release. The grammar-dependent
+replay lines in §53 remain held with the existing error:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The typed per-collection settings-map gap in §8 is also unchanged:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+No handwritten parser/config reader, raw-key substitution, dependency-pin change, compiler-option change
+or enforcement edit was added. Neither hold was reclassified as passed. S8's covers, illustration selection,
+figure discovery/converter integration, licence fill, ingest hooks, surfaces and equivalence proofs remain
+unimplemented by this continuation. No new owner decision or rule change is requested here.
+
+### Verification and commit ownership
+
+The final sweep passed all fifteen required tasks on the final Scala source state: root `Test/compile`
+and uncached `testOnly *` for all six media parts, all six catalogue parts, architecture and server.
+It executed **1,616 cases in 223 suite executions, zero test failures and zero ignores**.
+Evidence: `target/m7-s7-import-final-gates4.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media and six catalogue `testOnly *` tasks | 569 cases in 93 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,028 cases in 121 suites passed, including the enabled real-converter DB case |
+| shared `RegisteredMediaContract` and `ImportsSurfaceContract` | passed on PostgreSQL and memory, including HTTP/MCP, strict JSON, provenance and refresh-pending regressions |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-import-format-final2.log` |
+| package/import declarations | 29 changed Scala files inspected; none require changes; `target/m7-s7-continuation-imports-final3.log` |
+| whitespace, protected paths and original answers | clean; all five answer hashes still match §2 |
+
+The first broad server run found four failures across the two new surface suites. The unexpected-key case
+obtained `Vector(202, 400, 400, 409)` instead of `Vector(202, 400, 400, 400)`: permissive JSON decoding had
+let the request reach the busy gate. The import records now use the existing strict wire configuration.
+The refusal fixture obtained `Vector(403, 403)` instead of `Vector(200, 403)` because the existing reader
+role has catalogue grants but no media grants. The corrected contract tests a granted provider read as well
+as both refused operations. No role, permission or enforcement policy was widened. The second and third
+full sweeps passed; the final sweep above also includes the subsequent policy-versus-withholding correction.
+
+Early compile attempts rejected wire defaults/public primitive accessors, argument naming, capture/type
+errors and unused imports. They were corrected under the unchanged rules. An early thin-client run also
+logged cache storage `Operation not permitted`. An unrestricted sbt retry was rejected with
+`Rejected("approval request failed")`, without a reason supplied. The sandboxed foreground runs completed.
+The untagged clone still logs `fatal: No names found, cannot describe anything.` during successful loading.
+
+Database fixtures used scoped `_test` names on loopback port 55473. HTTP/MCP fixtures used loopback servers
+on port 0. The converter fixture ran from a temporary project directory, with offline model access; the
+server fork used headless AWT. The sbt foreground server used GraalVM Community Java 25.0.5.0.3 and explicit
+test environment variables. These were transient invocation settings, not tracked compiler/build changes.
+
+All source commits are local and signed on `m7-s7`. The incoming clean head was `5a55721cba`, ahead of the
+older head in the brief; no WIP commit was present. No push, reset, stash, merge, other-branch change, live
+provider traffic, paid provider, schema change, oracle re-recording or enforcement edit was performed.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `f2d0a7bfe7` — `Resolve media collections and guard import admission` | media-model `domain/media/imports/{CollectionImport,ImportProvider,ImportProviders,ImportTarget,MediaJobs}.scala` and test `domain/media/imports/ImportProviderSuite.scala`; media-infra `domain/media/imports/PluginCollection.scala`; media-surface `domain/media/imports/MediaJobRunner.scala`; server `server/RegisteredMedia.scala`; server tests `server/{CollectionImportSuite,InMemoryMediaStoreSuite,InMemoryRegisteredMediaSuite,MediaJobsSuite,MediaStoreContract,PluginMediaImportContract,PostgresMediaStoreSuite,PostgresRegisteredMediaSuite,RegisteredMediaContract}.scala` |
+| `b7bfe602b0` — `Declare media import operations and render their reports` | media-wire `api/media/imports/{ImportOperations,MediaImport}.scala`; media-surface `domain/media/imports/{ImportHandlers,ImportReports,ImportWording,ImportsControllers}.scala`; server `server/ServerAnswers.scala`; server tests `server/{ImportReportsSuite,ImportsSurfaceContract,InMemoryImportsSurfaceSuite,PostgresImportsSurfaceSuite}.scala`; `docs/user-guide/reference/{cli,mcp-tools,rest-api}.md` |
+| `Record the S7 import boundary checks and remaining scope` | `rewrite/m7/acceptance.md` |
