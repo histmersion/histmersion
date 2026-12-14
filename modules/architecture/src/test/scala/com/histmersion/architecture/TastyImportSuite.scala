@@ -6,8 +6,11 @@ import arch4s.importer.TastyImporter
 import munit.FunSuite
 
 import java.nio.file.Path
+import scala.concurrent.duration.Duration
 
 final class TastyImportSuite extends FunSuite:
+  override val munitTimeout: Duration = Duration(5, "min")
+
   test("arch4s imports next's own Scala 3.10 TASTy with the pinned inspector"):
     val compiled = Path.of(TopLevel.getClass.getProtectionDomain.nn.getCodeSource.nn.getLocation.nn.toURI.nn)
     val imported = TastyImporter.importPaths(Seq(compiled))

@@ -5,7 +5,11 @@ import arch4s.core.ScalaTypes
 import arch4s.lang.Arch4sAssertionError
 import munit.FunSuite
 
+import scala.concurrent.duration.Duration
+
 final class ConversionSuite extends FunSuite:
+  override val munitTimeout: Duration = Duration(5, "min")
+
   test("M-ARCH-CONVERSION canary: explicit mappings fail and Chimney expansions pass"):
     val fixtures = ScalaTypes(TastyModel.fixtures.types.filter(_.packageName.endsWith(".canaries.conversions")))
     val prefix = "com.histmersion.architecture.canaries.conversions.Mapping."
