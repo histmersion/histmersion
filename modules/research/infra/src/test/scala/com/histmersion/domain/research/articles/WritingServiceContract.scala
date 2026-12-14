@@ -532,6 +532,7 @@ object WritingServiceContract:
       articles.patched(patched, creator)
 
   abstract class Delegating(articles: ArticleService) extends ArticleService:
+    def inventory: Either[Problems, ResearchInventory] = articles.inventory
     def load(slug: Slug): Either[Problems, Option[Article]] = articles.load(slug)
     def canonical(slug: Slug): Either[Problems, Slug] = articles.canonical(slug)
     def slugs: Either[Problems, Vector[Slug]] = articles.slugs

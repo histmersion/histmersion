@@ -12,16 +12,37 @@ import domain.research.stored.{ArticleRow, CoverageStored, ListingRow, ReadingRo
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.PeriodDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.data.diagnostics.Figure
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
+import io.scalaland.chimney.dsl.*
 
 import scala.annotation.tailrec
 
 final class PostgresArticleRepository extends Article.Repository:
+  def inventory(using ReadTx): Either[Problems, ResearchInventory] =
+    sql"""SELECT c.*, a.alias, a.slug FROM (
+            SELECT (SELECT count(*) FROM articles), (SELECT count(*) FROM article_critique_reasons),
+                   (SELECT count(*) FROM article_links), (SELECT count(*) FROM article_versions),
+                   (SELECT count(*) FROM review_ledgers)
+          ) c LEFT JOIN article_aliases a ON true ORDER BY a.alias COLLATE "C" NULLS FIRST"""
+      .query[((Figure.Count, Figure.Count, Figure.Count), (Figure.Count, Figure.Count), (Option[Slug], Option[Slug]))]
+      .rows
+      .map { rows =>
+        val ((articles, critiques, links), (versions, ledgers), _) = rows.head
+        val aliases = rows.flatMap { case (_, _, (former, current)) =>
+          for
+            old <- former
+            now <- current
+          yield (old, now).transformInto[ResearchInventory.Alias]
+        }
+        ResearchInventory(articles, aliases, critiques, links, versions, ledgers)
+      }
+
   def load(slug: Slug)(using ReadTx): Either[Problems, Option[Article]] =
     sql"${ArticleRow.selected} WHERE slug = $slug"
       .query[ArticleRow.Tuple]

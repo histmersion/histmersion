@@ -16,6 +16,7 @@ import util.nonempty.NonEmptyVector
 import scala.annotation.tailrec
 
 trait ArticleService:
+  def inventory: Either[Problems, ResearchInventory]
   def load(slug: Slug): Either[Problems, Option[Article]]
   def canonical(slug: Slug): Either[Problems, Slug]
   def slugs: Either[Problems, Vector[Slug]]
@@ -44,6 +45,7 @@ object ArticleService:
     Implementation(transactor = transactor, repository = repository)
 
   final private class Implementation(transactor: Transactor, repository: Article.Repository) extends ArticleService:
+    def inventory: Either[Problems, ResearchInventory] = transactor.read(repository.inventory)
     def load(slug: Slug): Either[Problems, Option[Article]] = transactor.read(repository.load(slug))
     def canonical(slug: Slug): Either[Problems, Slug] = transactor.read(repository.canonical(slug))
     def slugs: Either[Problems, Vector[Slug]] = transactor.read(repository.slugs)
@@ -107,6 +109,7 @@ object ArticleService:
       transactor.write(repository.delete(slug))
 
   final class InMemory(state: SharedState[ResearchState]) extends ArticleService:
+    def inventory: Either[Problems, ResearchInventory] = Right(ResearchInventory.of(state.get()))
     def load(slug: Slug): Either[Problems, Option[Article]] =
       Right(state.get().articles.get(slug))
     def canonical(slug: Slug): Either[Problems, Slug] =

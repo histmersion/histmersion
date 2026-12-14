@@ -1,14 +1,123 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
+import domain.research.articles.review.ReviewWorld
 import domain.research.articles.stored.Yaml
+import util.data.diagnostics.Figure
+import util.database.SharedTransactor
+import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 abstract class ArticleServiceContract extends FunSuite:
   protected def withService[A](fixture: ResearchFixture)(use: ArticleService => A): A
+  protected def withAtomicService[A](fixture: ResearchFixture)(use: (ArticleService, SharedTransactor) => A): A
+
+  test("inventory sees ambient writes and rollback restores every count and alias on both twins"):
+    withAtomicService(ResearchFixture.kept) { (service, transaction) =>
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      val before = service.inventory.getOrElse(fail("inventory"))
+      val refusal: Problems = NonEmptyVector.one(Article.Problem.Missing(Slug("abort")))
+      val refused: Either[Problems, ResearchInventory] = transaction.atomically {
+        service.deleted(Slug("walls")).flatMap { _ =>
+          val staged = service.inventory.getOrElse(fail("staged inventory"))
+          assertEquals(staged.articles, Figure.Count(1L))
+          assertEquals(staged.aliases, Vector.empty)
+          Left(refusal)
+        }
+      }
+      assertEquals(refused, Left(refusal))
+      assertEquals(service.inventory, Right(before))
+      val committed = transaction
+        .atomically {
+          service.deleted(Slug("walls")).flatMap(_ => service.inventory)
+        }
+        .getOrElse(fail("commit"))
+      assertEquals(committed.articles, Figure.Count(1L))
+      assertEquals(committed.aliases, Vector.empty)
+      assertEquals(service.inventory, Right(committed))
+    }
+
+  test("the data contribution counts every owned table and orders aliases independently of database collation"):
+    val state = ResearchFixture.kept.state
+      .modify(_.aliases)
+      .setTo(
+        Map(
+          Slug("z-old") -> Slug("walls"),
+          Slug("a_old") -> Slug("index"),
+          Slug("a-old") -> Slug("walls"),
+          Slug("a.old") -> Slug("walls")
+        )
+      )
+    withService(ResearchFixture(state)) { service =>
+      val inventory = service.inventory.getOrElse(fail("inventory"))
+      assertEquals(inventory, ResearchInventory.of(state))
+      assertEquals(inventory.aliases.map(_.former), Vector(Slug("a-old"), Slug("a.old"), Slug("a_old"), Slug("z-old")))
+      assertEquals(
+        inventory.tables.map(_._2),
+        Vector(
+          Figure.Count(2L),
+          Figure.Count(4L),
+          Figure.Count(3L),
+          Figure.Count(5L),
+          Figure.Count(0L),
+          Figure.Count(0L)
+        )
+      )
+      assertEquals(
+        inventory.figures,
+        Vector(
+          Figure(
+            Figure.Noun("articles"),
+            Figure.Count(2L)
+          )
+        )
+      )
+      assertEquals(service.inventory, Right(inventory))
+    }
+
+  test("an empty research contribution retains all six zero table counts and the article figure"):
+    withService(ResearchFixture(ResearchState.empty)) { service =>
+      val inventory = service.inventory.getOrElse(fail("inventory"))
+      assertEquals(inventory, ResearchInventory.of(ResearchState.empty))
+      assertEquals(inventory.tables.size, 6)
+      assertEquals(inventory.figures.size, 1)
+    }
+
+  test("retained versions and populated review ledgers contribute counts and deletion removes both"):
+    val state = ResearchFixture.kept.state
+      .modify(_.ledgers)
+      .setTo(
+        Map(
+          Slug("walls") -> ReviewWorld.history.modify(_.slug).setTo(Slug("walls"))
+        )
+      )
+    withService(ResearchFixture(state)) { service =>
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      val rewrite = Article.Rewrite(
+        Slug("walls"),
+        Article.Body("The replacement."),
+        None,
+        Set.empty,
+        ResearchFixture.article.updated,
+        Article.Time.of(WritingServiceContract.putAt)
+      )
+      assert(service.rewritten(rewrite, Creator.Manual(Creator.Part.Unrecorded)).isRight)
+      val replaced = service.inventory.getOrElse(fail("inventory"))
+      assertEquals(replaced.versions, Figure.Count(1L))
+      assertEquals(replaced.ledgers, Figure.Count(1L))
+      assert(service.deleted(Slug("walls")).isRight)
+      val deleted = service.inventory.getOrElse(fail("inventory"))
+      assertEquals(deleted.versions, Figure.Count(0L))
+      assertEquals(deleted.ledgers, Figure.Count(0L))
+    }
 
   test("load retains every field, comma-bearing arrays, provenance and inclusive period bounds"):
     withService(ResearchFixture.kept) { service =>

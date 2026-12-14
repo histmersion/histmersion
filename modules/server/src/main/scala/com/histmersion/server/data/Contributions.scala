@@ -6,7 +6,7 @@ import domain.catalogue.data.CatalogueProtocol
 import domain.library.data.LibraryProtocol
 import domain.media.data.MediaProtocol
 import domain.personal.data.PersonalProtocol
-import domain.research.data.ResearchProtocol
+import domain.research.data.ResearchData
 import util.data.registry.{Contribution, DataProtocol, Registry}
 
 object Contributions:
@@ -15,7 +15,7 @@ object Contributions:
     CatalogueProtocol.contribution,
     MediaProtocol.contribution,
     LibraryProtocol.contribution,
-    ResearchProtocol.contribution,
+    ResearchData.contribution,
     PersonalProtocol.contribution,
     DataProtocol.contribution,
     JobsProtocol.contribution,
