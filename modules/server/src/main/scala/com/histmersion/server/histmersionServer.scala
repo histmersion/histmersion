@@ -109,7 +109,7 @@ import domain.media.assets.ReadService
 import domain.media.assets.{Asset, Bytes, DisplayedRepo, DisplayService, NewFigure, ProviderAsset}
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
 import domain.media.covers.{CoverFiles, CoverService}
-import domain.media.figures.FigureStore
+import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.links.AssetLinkRepo
 import domain.media.links.AssetLinkService
 import domain.media.links.{CatalogueLinkAliases, PostgresMediaReferences}
@@ -443,6 +443,7 @@ import scala.jdk.CollectionConverters.*
                     maintenanceSettings <- MaintenanceWiring.nodes(graph)
                     bundleSettings <- BundleWiring.nodes(graph)
                     coverSettings <- Composition.coverSettings(graph)
+                    illustrationRules <- Composition.illustrationSettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -464,7 +465,8 @@ import scala.jdk.CollectionConverters.*
                     backupSettings,
                     maintenanceSettings,
                     bundleSettings,
-                    coverSettings
+                    coverSettings,
+                    illustrationRules
                   )
                 hot match
                   case Left(problems) =>
@@ -492,7 +494,8 @@ import scala.jdk.CollectionConverters.*
                           backupSettings,
                           maintenanceSettings,
                           bundleSettings,
-                          coverSettings
+                          coverSettings,
+                          illustrationRules
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -767,6 +770,42 @@ import scala.jdk.CollectionConverters.*
                               ),
                               figureMeasure = FigureHeader,
                               figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
+                              illustrations = IllustrationService(
+                                opened.transactor,
+                                AssetService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  mediaSite
+                                ),
+                                PictureService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                DisplayService(
+                                  opened.transactor,
+                                  AssetRepo(),
+                                  DisplayedRepo(),
+                                  PostgresSourceFacts(PostgresSourceRepository()),
+                                  CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                  mediaSite
+                                ),
+                                SourceIllustrations(sources)
+                              ),
+                              illustrationRules = illustrationRules,
+                              illustrationThumbnails = new NewFigure.Thumbnails:
+                                def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+                                  val settings = coverSettings.current
+                                  converter
+                                    .thumbnails(
+                                      Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                      settings.thumbnailTimeoutSeconds
+                                    )
+                                    .thumbnail(figure)
+                              ,
                               covers = CoverService(
                                 opened.transactor,
                                 AssetService(

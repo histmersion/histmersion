@@ -8,7 +8,7 @@ import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.BundlesConfig
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
-import config.media.{IiifConfig, MediaConfig}
+import config.media.{IiifConfig, IllustrationConfig, MediaConfig}
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -87,7 +87,7 @@ import domain.media.assets.{
   TargetFacts
 }
 import domain.media.covers.{CoverFiles, CoverService}
-import domain.media.figures.FigureService
+import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
   Bookmark,
@@ -370,6 +370,7 @@ final case class TestComposition(
       citations: CitationService,
       storedAssets: Option[AssetService] = None,
       storedFigureLicences: Option[FigureService] = None,
+      storedIllustrations: Option[IllustrationService] = None,
       storedCovers: Option[CoverService] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
@@ -495,6 +496,27 @@ final case class TestComposition(
       figureMeasure = FigureHeader,
       figureLicences =
         storedFigureLicences.getOrElse(FigureService.InMemory(library, Source.Media(), TestComposition.clock)),
+      illustrations = storedIllustrations.getOrElse(
+        IllustrationService.InMemory(
+          transactions,
+          storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
+          storedPictures.getOrElse(
+            PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
+          ),
+          DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+          SourceIllustrations(sources)
+        )
+      ),
+      illustrationRules = Live.fixed(
+        IllustrationConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
+      illustrationThumbnails = storedCoverThumbnails match
+        case Some(found) => found
+        case None        =>
+          new NewFigure.Thumbnails:
+            def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+              Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+      ,
       covers = storedCovers.getOrElse(
         CoverService.InMemory(
           transactions,

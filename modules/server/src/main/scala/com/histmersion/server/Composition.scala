@@ -47,7 +47,7 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
-import config.media.{CoverConfig, IiifConfig}
+import config.media.{CoverConfig, IiifConfig, IllustrationConfig}
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -123,6 +123,7 @@ import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
 import domain.media.assets.{
+  Asset,
   AssetService,
   Bytes,
   FigureControllers,
@@ -139,7 +140,7 @@ import domain.media.assets.{
 }
 import domain.media.assets.IiifControllers.Handlers as IiifHandlers
 import domain.media.covers.{CoverControllers, CoverHandlers, CoverService}
-import domain.media.figures.{FigureService, LicenceControllers, LicenceHandlers}
+import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -297,6 +298,9 @@ final class Composition(
     val mediaReads: ReadService,
     val assets: AssetService,
     val figureLicences: FigureService,
+    val illustrations: IllustrationService,
+    val illustrationRules: Live[FigurePick.Rules],
+    val illustrationThumbnails: NewFigure.Thumbnails^,
     val covers: CoverService,
     val coverFiles: CoverService.Files^,
     val assetLinks: AssetLinkService,
@@ -345,6 +349,11 @@ final class Composition(
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None
 ) extends SharedCapability:
+  def illustrate(source: Asset.Source, mode: IllustrationService.Mode, creator: Creator)(using
+      Granted.MediaWrite
+  ): Either[Problems, IllustrationService.Selection] =
+    illustrations.choose(source, mode, illustrationRules.current, creator, illustrationThumbnails)
+
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
       _ <- recoverKinds(jobKinds.entries.toList)
@@ -956,6 +965,22 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  def illustrationSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[FigurePick.Rules]] =
+    graph
+      .node[FigurePick.Rules](
+        Plan.Name("media.illustrations"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.media.illustrations"))
+      )(building =>
+        IllustrationConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.illustrations"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def coverSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CoverConfig]] =
     graph
       .node[CoverConfig](
