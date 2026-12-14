@@ -7,9 +7,14 @@ on your computer has everything a plugin compiles against, in a Maven repository
 
 ## Where the plugin API comes from
 
-The rewrite's SPI generation 14 includes event catalogue, gazetteer and site-type refiner registries. A gazetteer declares
+The rewrite's SPI generation 17 includes media collection, event catalogue, gazetteer and site-type refiner registries. A gazetteer declares
 `gazetteer-sources` and its HTTP hosts in its grants manifest; a catalogue declares `event-catalogues` and its
 hosts. A site-type refiner declares `site-type-refiners`; its per-call HTTP uses its manifest and host pacing.
+Media collections declare `media-collections` and register through `context.mediaCollections`. Their metadata,
+readiness checks, place/event searches, Own batches and completion calls run through the guard with their generation's
+grants. A failed registration or unresolved credential publishes no contributions. The host decides matching,
+licence admission and writes; collection results carry SPI values and `Plugin.Failure`. The testkit's `searchMedia`,
+`mediaTargets` and `completeMedia` use that host path with offline HTTP fixtures.
 The host checks both grants and every call. `Zip.first`, `Json` and `Text` process supplied values in memory,
 so a plugin can decode a downloaded archive without acquiring filesystem access. First-party main sources compile
 in safe mode with capture checking, separation checking and explicit nulls. Their tests use the real host and replay

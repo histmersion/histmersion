@@ -219,3 +219,28 @@ final class PluginsConfigSuite extends FunSuite:
       case PluginSet.Reference.Revealed(secret) => secret.verifies(expected)(_ == _)
       case PluginSet.Reference.Vault(_, _)      => false
     }
+
+  test("media settings rebuild all ten readers while a plugin key targets only its owner"):
+    val ids = Set(
+      "media-wikidata",
+      "media-depicts",
+      "media-met",
+      "media-cleveland",
+      "media-aic",
+      "media-loc",
+      "media-pleiades",
+      "media-opencontext",
+      "media-smithsonian",
+      "media-europeana"
+    ).map(Plugin.Info.Id.of)
+    assertEquals(PluginsConfig.rebuild(Set(Plan.Key("histmersion.media.max-bytes"))), PluginSet.Rebuild.Only(ids))
+    assertEquals(
+      PluginsConfig.rebuild(Set(Plan.Key("histmersion.plugins.media-met.enabled"))),
+      PluginSet.Rebuild.Only(Set(Plugin.Info.Id("media-met")))
+    )
+    val fallback = FirstPartySettings
+      .of(Plugin.Info.Id("media-met"))
+      .get
+      .fallback(ConfigFactory.parseString("histmersion.media.max-bytes = 700\nhistmersion.acquire.default-limit = 10"))
+    assertEquals(fallback.getInt("media.max-bytes"), 700)
+    assert(!fallback.hasPath("acquire"))

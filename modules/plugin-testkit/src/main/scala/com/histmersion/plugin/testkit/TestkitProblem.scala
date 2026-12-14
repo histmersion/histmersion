@@ -38,6 +38,7 @@ enum TestkitProblem extends Problem derives CanEqual:
   case NoRefiner(refiner: Registry.Id)
 
   case NoCollection(collection: Registry.Id)
+  case NoMedia(collection: Registry.Id)
 
   /** `HISTMERSION_PLUGIN_HTTP` names no mode: `live`, `record` or `replay`. */
   case UnknownMode
@@ -46,8 +47,8 @@ enum TestkitProblem extends Problem derives CanEqual:
   case NothingRecorded(directory: Root)
 
   def outcome: Outcome = this match
-    case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NoCatalogue(_) | NoGazetteer(_) | NoRefiner(_) |
-        NothingRecorded(_) =>
+    case Missing(_) | NoVault(_) | NoFetcher(_) | NoCollection(_) | NoMedia(_) | NoCatalogue(_) | NoGazetteer(_) |
+        NoRefiner(_) | NothingRecorded(_) =>
       Outcome.NotFound
     case Unparsed(_) | UnknownMode     => Outcome.Usage
     case Unrecorded(_) | Unreadable(_) => Outcome.Fault

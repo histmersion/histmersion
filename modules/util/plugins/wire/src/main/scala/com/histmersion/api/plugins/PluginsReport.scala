@@ -51,10 +51,11 @@ object PluginsReport:
         case Kind.Catalogue  => "event-catalogue"
         case Kind.Gazetteer  => "gazetteer-source"
         case Kind.Refiner    => "site-type-refiner"
+        case Kind.Media      => "media-collection"
       carry(s"$prefix:${id.shown}")
 
   enum Kind:
-    case Vault, Fetcher, Collection, Catalogue, Gazetteer, Refiner
+    case Vault, Fetcher, Collection, Catalogue, Gazetteer, Refiner, Media
 
   final case class Entry(
       id: Id,

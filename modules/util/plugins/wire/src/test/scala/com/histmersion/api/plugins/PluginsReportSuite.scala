@@ -1,6 +1,7 @@
 package com.histmersion
 package api.plugins
 
+import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
@@ -13,3 +14,8 @@ final class PluginsReportSuite extends FunSuite:
       assertEquals(readFromString[PluginsReport.State](s"\"${state.wire.shown}\""), state)
     }
     intercept[JsonReaderException](readFromString[PluginsReport.State]("\"invented\""))
+
+  test("media contributions retain a distinct public kind"):
+    val value = PluginsReport.Provides.contribution(PluginsReport.Kind.Media, PluginsReport.Id("fixture"))
+    assertEquals(value.shown, "media-collection:fixture")
+    assertEquals(readFromString[PluginsReport.Provides](writeToString(value)), value)

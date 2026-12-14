@@ -11,6 +11,11 @@ import plugin.api.{
   EventCatalogue,
   GazetteerPlace,
   Http as ApiHttp,
+  MediaCompleted,
+  MediaEvent,
+  MediaFound,
+  MediaItem,
+  MediaPlace,
   Plugin,
   Registry,
   SecretVault,
@@ -32,7 +37,16 @@ import util.plugins.{
   PluginSet,
   ProviderCalled
 }
-import util.plugins.guard.{CatalogueCall, CollectionCall, GazetteerCall, GrantedHttp, Guarded, HostDownload, PluginLog}
+import util.plugins.guard.{
+  CatalogueCall,
+  CollectionCall,
+  GazetteerCall,
+  GrantedHttp,
+  Guarded,
+  HostDownload,
+  MediaCall,
+  PluginLog
+}
 import util.process.Processes
 
 import hearth.kindlings.sconfigderivation.ConfigWriter
@@ -101,6 +115,40 @@ final class PluginHarness private (
 
   def gazetteer(id: Registry.Id): Either[Problems, GazetteerCall] =
     set.gazetteers.find(_.id == id).map(guarded.gazetteer).toRight(NonEmptyVector.one(TestkitProblem.NoGazetteer(id)))
+
+  def media(id: Registry.Id): Either[Problems, MediaCall] =
+    set.media.find(_.id == id).map(guarded.media).toRight(NonEmptyVector.one(TestkitProblem.NoMedia(id)))
+
+  def searchMedia(id: Registry.Id, place: MediaPlace): Either[Problems, Vector[Either[Plugin.Failure, MediaItem]]] =
+    set.media.find(_.id == id) match
+      case Some(contribution) =>
+        val call = guarded.media(contribution)
+        call.check.flatMap(_ =>
+          guarded.mediaHttp(contribution, client(contribution.plugin))(http => call.search(place, http))
+        )
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoMedia(id)))
+
+  def mediaTargets(
+      id: Registry.Id,
+      places: Vector[MediaPlace],
+      events: Vector[MediaEvent]
+  ): Either[Problems, MediaFound] =
+    set.media.find(_.id == id) match
+      case Some(contribution) =>
+        val call = guarded.media(contribution)
+        call.check.flatMap(_ =>
+          guarded.mediaHttp(contribution, client(contribution.plugin))(http => call.searchTargets(places, events, http))
+        )
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoMedia(id)))
+
+  def completeMedia(id: Registry.Id, items: Vector[MediaItem]): Either[Problems, MediaCompleted] =
+    set.media.find(_.id == id) match
+      case Some(contribution) =>
+        val call = guarded.media(contribution)
+        call.check.flatMap(_ =>
+          guarded.mediaHttp(contribution, client(contribution.plugin))(http => call.completeAll(items, http))
+        )
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoMedia(id)))
 
   def readCatalogue(
       id: Registry.Id,

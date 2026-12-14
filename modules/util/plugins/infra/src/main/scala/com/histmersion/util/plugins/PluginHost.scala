@@ -8,6 +8,7 @@ import plugin.api.{
   EventCatalogue,
   GazetteerSource,
   Log,
+  MediaCollection,
   Plugin,
   Registry,
   SecretVault,
@@ -94,6 +95,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           catalogueIds = progress.resolution.accepted.flatMap(_.added.catalogues.map(_.id)).toSet,
           gazetteerIds = progress.resolution.accepted.flatMap(_.added.gazetteers.map(_.id)).toSet,
           refinerIds = progress.resolution.accepted.flatMap(_.added.refiners.map(_.id)).toSet,
+          mediaIds = progress.resolution.accepted.flatMap(_.added.media.map(_.id)).toSet,
           ownership = found.ownership
         )
         registered = context.lend(lent => guarded.register(found, block.settings, lent))
@@ -103,7 +105,8 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
           context.sourceCollections.staged,
           context.eventCatalogues.staged,
           context.gazetteerSources.staged,
-          context.siteTypeRefiners.staged
+          context.siteTypeRefiners.staged,
+          context.mediaCollections.staged
         )
         _ <- registered
         asked <- block.asked
@@ -134,6 +137,7 @@ final class PluginHost(guarded: Guarded, logs: Plugin.Info.Id => Log, outbound: 
       catalogues = kept.flatMap(_.added.catalogues),
       gazetteers = kept.flatMap(_.added.gazetteers),
       refiners = kept.flatMap(_.added.refiners),
+      media = kept.flatMap(_.added.media),
       notes = notes ++ progress.notes
     )
 
@@ -233,7 +237,8 @@ object PluginHost:
       collections: Vector[Staged.Contribution[SourceCollection]],
       catalogues: Vector[Staged.Contribution[EventCatalogue]],
       gazetteers: Vector[Staged.Contribution[GazetteerSource]],
-      refiners: Vector[Staged.Contribution[SiteTypeRefiner]]
+      refiners: Vector[Staged.Contribution[SiteTypeRefiner]],
+      media: Vector[Staged.Contribution[MediaCollection]]
   ):
     def admissible(plugin: Plugin.Info.Id, earlier: Vector[Added]): Either[Problems, Unit] =
       val occupied = conflicts(added = vaults, earlier = earlier.flatMap(_.vaults)) ||
@@ -241,7 +246,8 @@ object PluginHost:
         conflicts(added = collections, earlier = earlier.flatMap(_.collections)) ||
         conflicts(added = catalogues, earlier = earlier.flatMap(_.catalogues)) ||
         conflicts(added = gazetteers, earlier = earlier.flatMap(_.gazetteers)) ||
-        conflicts(added = refiners, earlier = earlier.flatMap(_.refiners))
+        conflicts(added = refiners, earlier = earlier.flatMap(_.refiners)) ||
+        conflicts(added = media, earlier = earlier.flatMap(_.media))
       Either.cond(
         !occupied,
         (),
@@ -318,7 +324,8 @@ object PluginHost:
             previous.collections.filter(_.plugin == info.id),
             previous.catalogues.filter(_.plugin == info.id),
             previous.gazetteers.filter(_.plugin == info.id),
-            previous.refiners.filter(_.plugin == info.id)
+            previous.refiners.filter(_.plugin == info.id),
+            previous.media.filter(_.plugin == info.id)
           ),
           Map.empty,
           previous.credentials.filter((held, _) => held.plugin == info.id)

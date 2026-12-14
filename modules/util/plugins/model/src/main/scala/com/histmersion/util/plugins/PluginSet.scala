@@ -7,6 +7,7 @@ import plugin.api.{
   Credential,
   EventCatalogue,
   GazetteerSource,
+  MediaCollection,
   Plugin,
   Registry,
   SecretVault,
@@ -27,7 +28,8 @@ final case class PluginSet(
     collections: Vector[Staged.Contribution[SourceCollection]] = Vector.empty,
     catalogues: Vector[Staged.Contribution[EventCatalogue]] = Vector.empty,
     gazetteers: Vector[Staged.Contribution[GazetteerSource]] = Vector.empty,
-    refiners: Vector[Staged.Contribution[SiteTypeRefiner]] = Vector.empty
+    refiners: Vector[Staged.Contribution[SiteTypeRefiner]] = Vector.empty,
+    media: Vector[Staged.Contribution[MediaCollection]] = Vector.empty
 ):
   def status(plugin: Plugin.Info.Id): Option[PluginSet.Status] = plugins.find(_.info.id == plugin).map(_.status)
 
