@@ -22,7 +22,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic import core, category write-back and stoppable runner implemented locally (§56); production adapters, surfaces and equivalence unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S7** imports and jobs | atomic core/job runner (§56) and guarded collection/rendition adapters (§57) implemented locally; production assembly, surfaces, reports and equivalence unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
@@ -2292,3 +2292,106 @@ All commits are local on `m7-s7`, created with signing enabled. No WIP commit wa
 | `Normalize imports after the transaction cherry-picks` — `87cd2451a1` | catalogue-infra test `domain/catalogue/places/InMemoryPlaceServiceSuite.scala`, one blank line; listed in `.git-blame-ignore-revs` |
 | `Guard media job resume with the shared admission check` — `2d00a1627c` | media-surface `domain/media/imports/MediaJobRunner.scala`; server test `server/MediaJobsSuite.scala` |
 | `Record the S7 atomic import and job continuation` | this acceptance record and `.git-blame-ignore-revs` |
+
+## 57. S7 guarded collection and rendition adapters (2026-12-14)
+
+This continuation adds infrastructure bridges for S7. It does **not** finish S7 or start S8. No original
+answer, dependency-ledger status or acceptance requirement was changed. The adapters are not yet assembled
+into the production server: catalogue snapshots, provider resolution/configuration, admission and background
+worker registration, HTTP surfaces and their 202 job response, generated surface records, import report
+rendering, original write replay and restored-copy write/latency proofs remain unfinished. Those independent
+implementation tasks are not attributed entirely to the parser hold below. S8 remains requested after S7.
+
+`PluginCollection` connects `CollectionImport.Collection` to a retained, guarded `MediaCall`. It handles Own
+batches and searched places/events, preserves statement roles/properties/items/ranks and category inputs,
+and completes the searched SPI items before downloading them. Searched links take their ranks from the
+host-kept provider order, so rejected records leave no rank gaps; Own statement ranks remain unchanged.
+A provider or per-item access refusal stops the searched batch; unanswered targets remain uncheckpointed.
+Completion results are processed in request
+order, independently of the plugin's result-map iteration order. Chimney maps the record, geography and
+external-id shapes. Invalid domain dates are reported rather than silently discarded. Provider rights
+failures retain their original typed problem, and reports retain asked targets, read counts, untaken notes
+and failure context. The populated `PluginMediaImportContract` is shared by the database store and memory
+twin; the database adapter suite uses its own scratch scope.
+
+`PluginRenditions` checks advertised and actual byte limits, image MIME, safe provider filenames and image
+headers. A provider thumbnail precedes the converter fallback port; failed thumbnails can leave the stored
+picture without a thumbnail, as master does. `NewFigure.Thumbnails` keeps that port in media-model so library
+infra can implement it through its permitted converter boundary. This is a fallback **port**, not the
+production converter adapter or S8 converter proof. The guarded host records rendition calls as
+`media.download`. `GrantedHttp` offers a
+bounded mode using the pinned downloader, checking the originating grants at every redirect and retaining
+the existing credential-stripping rule across hosts. No provider authority was widened. No external provider
+traffic, paid provider, schema change, oracle re-recording or enforcement edit was introduced.
+
+### Reconfirmed upstream prerequisite
+
+The committed grammar reproducer still fails against the build's pinned Kindlings 0.4.1 with capture checking:
+
+```text
+Exception occurred while executing macro expansion.
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+Command: `scala-cli compile tools/m7/probes/SafeGrammarAction.scala --scala 3.10.2-RC2
+--dependency com.kubuszok::kindlings-parser:0.4.1 --server=false
+--scalac-option -language:experimental.captureChecking`.
+Evidence: `target/m7-s7-grammar-prerequisite.log` (exit 1). The existing
+[upstream issue draft](../../tools/m7/probes/KindlingsGrammarAction-issue.md) remains the owner handoff.
+The grammar-dependent provider answers needed for complete import replay remain unproved. An upstream fix
+and a separately authorized dependency-pin change are needed; this task forbids enforcement edits. No parser
+substitute, compiler-option change or local dependency override was added. The collections-map hold in §8
+was not re-investigated or bypassed.
+
+### Verification
+
+The broad sweep passed all sixteen tasks: root `Test/compile`, `testOnly *` for all six media parts and all
+six catalogue parts, util-plugins-host, architecture and server. It executed **1,665 cases in 224 suite
+executions, zero failures and zero ignores** (`target/m7-s7-final-adapter-gates2.log`). After the final rank
+and thumbnail-port changes, root compilation and all media tests passed again. Architecture then hit its
+existing 30-second timeout while importing the compiled application/test models; the unchanged rerun passed,
+followed by the entire server suite. No timeout or enforcement setting was changed.
+
+| check on the final source state | result / local evidence |
+|---|---|
+| root `Test/compile` | passed; `target/m7-s7-final-adapter-affected.log` |
+| all six media `testOnly *` tasks | 88 cases in 27 suite executions passed; same log |
+| all six catalogue `testOnly *` tasks | 464 cases in 62 suite executions passed; broad-sweep log above; catalogue sources and dependencies were unchanged by the final media changes |
+| util-plugins-host `testOnly *` | 82 cases in twelve suite executions passed; broad-sweep log; host sources were unchanged by the final media changes |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed; `target/m7-s7-final-adapter-architecture-server.log` |
+| server `testOnly *` | 1,012 cases in 114 suite executions passed, including the enabled real-converter DB case; same log |
+| shared `PluginMediaImportContract` | seven cases on each twin, fourteen passed; same log |
+| `scripts/enforcement/format-check.sh` | negative canary rejected and all tracked sources formatted/parseable; `target/m7-s7-adapter-format-final.log` |
+| package/import declarations | 21 changed Scala files inspected, none require changes; `target/m7-s7-adapter-imports-final.log` |
+| whitespace, protected-path diffs and original answers | clean; all five answer hashes still match §2 |
+
+The timeout was `java.util.concurrent.TimeoutException: test timed out after 30 seconds` in
+`TastyImportSuite.the compiled inputs include application services and their contract suites`
+(`target/m7-s7-final-adapter-affected.log`). The unchanged retry completed that suite in 26.244 seconds.
+Comparison with master exposed the searched-rank gap. The shared regression now proves on both twins
+that rejecting an earlier provider record leaves the first kept picture at rank zero.
+The host journal expectation explicitly adds `media.download`; no snapshot or oracle was re-recorded.
+
+All database fixtures used the existing loopback port-55473 test cluster and scoped names ending `_test`.
+HTTP fixtures used loopback servers. The existing real converter was enabled from a temporary project
+directory; the server's fork used headless AWT. The sbt foreground server used the explicit test environment
+and the cached GraalVM 25.0.1 JDK. No tracked build settings or compiler flags were changed.
+
+Early thin-client runs disconnected after sbt logged cache-storage `Operation not permitted` errors.
+The request for an unrestricted retry was rejected with `approval request failed`, with no reason supplied.
+The sandboxed foreground runs above completed. Their launcher also reported a missing runtime `rt.jar`
+cache and the untagged clone's `fatal: No names found, cannot describe anything` before executing the
+successful build tasks; those diagnostics were not silenced. The source commits were created with
+`git commit -S` and both contain `gpgsig` headers. No WIP commit was present, and no push, merge, stash,
+verification bypass or other-branch change was used.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject | complete ownership |
+|---|---|
+| `4129350c7f` — `Bridge collection imports through the guarded media host` | media-model `domain/media/assets/DisplayedPicture.scala`, `domain/media/imports/{CollectionImport,MediaImporter,MediaRecord}.scala`; media-infra `domain/media/imports/PluginCollection.scala`; server tests `server/{CollectionImportSuite,PluginMediaImportContract,InMemoryPluginMediaImportSuite,PostgresPluginMediaImportSuite,PostgresMediaStoreSuite}.scala` |
+| `13ff204626` — `Bound granted media downloads and retain thumbnail fallbacks` | media-model `domain/media/assets/{Mime,Name,NewFigure}.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/imports/PluginRenditions.scala` and test `domain/media/imports/PluginRenditionsSuite.scala`; util-plugins-model `util/plugins/ProviderCalled.scala`; util-plugins-host `util/plugins/guard/{GrantedHttp,MediaCall}.scala` and tests `util/plugins/MediaHostSuite.scala`, `util/plugins/guard/GrantedHttpSuite.scala` |
+| `Record the S7 adapter checks and remaining parser hold` | `rewrite/m7/acceptance.md` |
