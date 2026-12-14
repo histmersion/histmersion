@@ -27,6 +27,7 @@ import util.settings.Access
 import util.storage.Content
 
 import org.ekrich.config.{ConfigFactory, ConfigValueFactory}
+import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Duration
@@ -126,7 +127,14 @@ object CopyCatalogue:
       )
     val options = composition.options
     val served = composition.served.toList
-    val server = NettySyncServer(options).host("127.0.0.1").port(port)
+    val requestTimeout = scala.concurrent.duration.Duration(
+      layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
+      java.util.concurrent.TimeUnit.SECONDS
+    )
+    val server =
+      NettySyncServer(options, NettyConfig.default.requestTimeout(requestTimeout).idleTimeout(requestTimeout))
+        .host("127.0.0.1")
+        .port(port)
     val binding = summon[Scope].lending(server.addEndpoints(served).start())
     println(s"M6 ready ${binding.port}")
     var line = Option(StdIn.readLine())

@@ -977,6 +977,10 @@ import scala.jdk.CollectionConverters.*
                                   _ => {
                                     val hosts = layers.resolved.getStringList("histmersion.server.host").asScala.toList
                                     val port = layers.resolved.getInt("histmersion.server.port")
+                                    val requestTimeout = scala.concurrent.duration.Duration(
+                                      layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
+                                      java.util.concurrent.TimeUnit.SECONDS
+                                    )
                                     Scope.every(database.lockCheck.every)(
                                       held
                                         .check()
@@ -1082,7 +1086,10 @@ import scala.jdk.CollectionConverters.*
                                     val binding = summon[Scope].lendingWith(composition)(
                                       NettySyncServer(
                                         options,
-                                        NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                        NettyConfig.default
+                                          .eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+                                          .requestTimeout(requestTimeout)
+                                          .idleTimeout(requestTimeout)
                                       )
                                         .host(hosts.headOption.getOrElse("127.0.0.1"))
                                         .port(port)
