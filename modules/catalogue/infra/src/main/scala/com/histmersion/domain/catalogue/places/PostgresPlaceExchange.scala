@@ -1,0 +1,103 @@
+package com.histmersion
+package domain.catalogue.places
+
+import domain.kernel.database.ReadTx
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.{Bundle, Carried}
+import util.database.{DatabaseProblem, Schema}
+import util.database.Sql.rows
+import util.database.stored.StoredCreator
+import util.identity.{Origin, Record}
+import util.nonempty.NonEmptyVector
+
+import com.augustnagro.magnum.sql
+
+final class PostgresPlaceExchange extends PlaceExchange.Repository:
+  private type Head = (
+      (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
+      (Option[Year], Option[Year], Option[Place.Source], Option[Place.Properties]),
+      (Id[Record], Id[Origin], Bundle.Time, String)
+  )
+
+  def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[PlaceExchange.Recorded]] =
+    sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
+                 source, properties::text, uid, origin, updated_at, creator::text
+          FROM places WHERE dataset = 'local'
+            AND (${scope.since}::timestamptz IS NULL OR updated_at > ${scope.since})
+            AND ($after::uuid IS NULL OR uid > $after::uuid)
+          ORDER BY uid LIMIT $size""".query[Head].rows.flatMap { heads =>
+      heads.foldLeft[Either[Problems, Vector[PlaceExchange.Recorded]]](Right(Vector.empty)) { (done, head) =>
+        val id = head._1._1
+        for
+          found <- done
+          creator <- StoredCreator
+            .read(head._3._4)
+            .toRight(
+              NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("places"), Schema.Column("creator")))
+            )
+          names <- sql"""SELECT name, lang, lower(period), upper(period) - 1 FROM place_names
+                         WHERE place_id = $id AND import_source = ''
+                         ORDER BY name COLLATE "C", lang COLLATE "C", import_ref COLLATE "C"
+                      """
+            .query[(Place.Name.Value, String, Option[Year], Option[Year])]
+            .rows
+          relations <- sql"""SELECT parent_id, kind, lower(period), upper(period) - 1 FROM place_relations
+                             WHERE child_id = $id ORDER BY parent_id COLLATE "C", kind COLLATE "C"
+                          """
+            .query[(Place.Id, Place.Relation.Kind, Option[Year], Option[Year])]
+            .rows
+          links <-
+            sql"""SELECT scheme, external_id, relation, import_source, import_ref, import_version FROM place_links
+                         WHERE place_id = $id ORDER BY scheme COLLATE "C", external_id COLLATE "C",
+                           relation COLLATE "C", import_source COLLATE "C", import_ref COLLATE "C"
+                      """
+              .query[
+                (
+                    (Place.Link.Scheme, Place.Link.ExternalId, Place.Link.Relation),
+                    (Place.Link.ImportSource, Place.Link.ImportRef, Option[Place.Link.ImportVersion])
+                )
+              ]
+              .rows
+          types <- sql"""SELECT type_label, lower(period), upper(period) - 1, citekey FROM place_types
+                         WHERE place_id = $id ORDER BY type_label COLLATE "C", lower(period) NULLS FIRST,
+                           upper(period) NULLS LAST, citekey COLLATE "C" NULLS FIRST"""
+            .query[(Place.Type.TypeLabel, Option[Year], Option[Year], Option[Place.Footprint.Citekey])]
+            .rows
+        yield found :+ PlaceExchange.Recorded(
+          Place(
+            id,
+            head._1._2,
+            head._1._3,
+            head._1._4,
+            Place.Period(start = head._2._1, end = head._2._2),
+            head._2._3,
+            head._2._4,
+            dataset = Some(Place.Dataset("local"))
+          ),
+          names.map((name, lang, lo, hi) =>
+            Place.Name(
+              id,
+              name,
+              Place.Name.Lang.stored(lang),
+              Place.Period(start = lo, end = hi),
+              Place.Name.Manual(false),
+              Place.Name.ImportSource(""),
+              Place.Name.ImportRef(""),
+              None,
+              None
+            )
+          ),
+          relations.map((parent, kind, lo, hi) => Place.Relation(id, parent, kind, Place.Period(start = lo, end = hi))),
+          links.map((label, provenance) =>
+            Place.Link(id, label._1, label._2, label._3, provenance._1, provenance._2, provenance._3)
+          ),
+          types.map((label, lo, hi, citekey) => Place.Type(id, label, Place.Period(start = lo, end = hi), citekey)),
+          Carried.Mark(head._3._1, head._3._2, head._3._3, creator)
+        )
+      }
+    }

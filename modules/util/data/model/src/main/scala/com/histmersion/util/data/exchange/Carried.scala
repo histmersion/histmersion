@@ -2,10 +2,14 @@ package com.histmersion
 package util.data.exchange
 
 import domain.kernel.creator.Creator
-import domain.kernel.entity.Id
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.problem.Problems
 import util.data.registry.Contribution
 import util.identity.{Origin, Record}
+
+import hearth.kindlings.optics.syntax.*
+
+import java.time.Clock
 
 import scala.caps.SharedCapability
 
@@ -24,5 +28,11 @@ trait Carried extends SharedCapability:
 
 object Carried:
   final case class Mark(uid: Id[Record], origin: Id[Origin], updated: Bundle.Time, creator: Creator)
+
+  final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin]):
+    def fresh(creator: Creator): Mark = Mark(ids.next[Record](), origin, Bundle.Time.now(clock), creator)
+
+    def touched(mark: Mark): Mark =
+      mark.modify(_.updated).setTo(Bundle.Time.now(clock))
 
   final case class Metadata(asOf: Option[Bundle.Time], reference: Option[Bundle.Reference]) derives CanEqual

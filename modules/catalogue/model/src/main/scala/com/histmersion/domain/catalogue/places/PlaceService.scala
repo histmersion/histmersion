@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
+import util.data.exchange.Carried
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
@@ -267,7 +268,8 @@ object PlaceService:
       state: SharedState[CatalogueState],
       geometry: Event.Geometry.Codec,
       tolerance: GazetteerService.ToleranceKm,
-      referrers: Referrers = Referrers.none
+      referrers: Referrers = Referrers.none,
+      exchange: Option[Carried.Site] = None
   ) extends PlaceService:
     private def current: CatalogueState = state.get()
 
@@ -663,7 +665,8 @@ object PlaceService:
               period = period,
               source = Some(in.source),
               properties = Some(Place.Properties.lifted("""{"added":true}""")),
-              importSource = None
+              importSource = None,
+              dataset = Some(Place.Dataset("local"))
             )
             val labelName =
               nameRow(
@@ -679,6 +682,8 @@ object PlaceService:
               val placed = st
                 .modify(_.places)
                 .using(_.updated(in.id, place))
+                .modify(_.placeMarks)
+                .using(marks => exchange.fold(marks)(site => marks.updated(in.id, site.fresh(creator))))
                 .modify(_.names)
                 .using(_ ++ added)
               syncExtent(in.id, Some(geom), period, contestedOf(place), Some(in.source))(placed)
@@ -1048,6 +1053,10 @@ object PlaceService:
                   st
                     .modify(_.places)
                     .using(ps => ps.removed(o).updated(to, ps(o).modify(_.id).setTo(to)))
+                    .modify(_.placeMarks)
+                    .using(marks =>
+                      marks.get(o).fold(marks)(mark => marks.removed(o).updated(to, exchange.fold(mark)(_.touched(mark))))
+                    )
                     .modify(_.names)
                     .using(_.map(n => if n.placeId == o then n.modify(_.placeId).setTo(to) else n))
                     .modify(_.relations)

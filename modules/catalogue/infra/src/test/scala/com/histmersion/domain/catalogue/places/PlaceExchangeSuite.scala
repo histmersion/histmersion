@@ -1,0 +1,134 @@
+package com.histmersion
+package domain.catalogue.places
+
+import domain.catalogue.stored.exchange.{GeometryHex, PlaceLine}
+import domain.kernel.creator.Creator
+import domain.kernel.database.ReadTx
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import util.data.exchange.{Bundle, Carried}
+import util.database.{Instance, TestDatabase}
+import util.identity.{Origin, Record}
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneId, ZoneOffset}
+import java.util.UUID
+import java.util.concurrent.atomic.{AtomicLong, AtomicReference}
+
+final class PlaceExchangeSuite extends FunSuite:
+  private enum Twin(val label: String):
+    case Memory extends Twin("memory")
+    case Postgres extends Twin("postgres")
+
+  private def withWorld[A](twin: Twin)(
+      use: (
+          PlaceService,
+          PlaceExchange,
+          [B] => (ReadTx ?=> Either[Problems, B]) => Either[Problems, B],
+          AtomicReference[Instant]
+      ) => A
+  ): A =
+    val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
+    val clock = new Clock:
+      def instant(): Instant = moment.get()
+      def getZone(): ZoneId = ZoneOffset.UTC
+      override def withZone(zone: ZoneId): Clock = Clock.fixed(instant(), zone)
+    val count = AtomicLong(0L)
+    val ids = new IdSource:
+      def next[E](): Id[E] =
+        Id.v7[E](clock.instant().plusMillis(count.incrementAndGet()), Id.Random(high = 1L, low = 2L))
+    val site = Carried.Site(clock, ids, Id.of[Origin](UUID.fromString("00000000-0000-7000-8000-000000000001")))
+    twin match
+      case Twin.Memory =>
+        val state = AtomicReference(CatalogueState.empty)
+        use(
+          PlaceService.InMemory(state, exchange = Some(site)),
+          PlaceExchange.InMemory(state),
+          [B] => (work: ReadTx ?=> Either[Problems, B]) => work(using new ReadTx {}),
+          moment
+        )
+      case Twin.Postgres =>
+        TestDatabase.scratch("m8_place_exchange", collation = TestDatabase.Collation.Linguistic) { settings =>
+          TestDatabase.opened(settings, Instance.Holder("place-exchange")) { database =>
+            val _ = database.migrate().fold(problems => fail(problems.toString), identity)
+            use(
+              PlaceService(database.transactor, PostgresPlaceRepository(Some(site)), PlaceService.Site(Year(1800L))),
+              PlaceExchange(PostgresPlaceExchange()),
+              [B] => (work: ReadTx ?=> Either[Problems, B]) => database.transactor.atomically(work),
+              moment
+            )
+          }
+        }
+
+  Twin.values.foreach { twin =>
+    test(s"${twin.label}: owner writes preserve place identity, strict scopes and archive projections"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      withWorld(twin) { (service, exchange, read, moment) =>
+        val input = Place.Add(
+          Place.Id("z_first"),
+          Place.Label("A site"),
+          Place.Kind("site"),
+          Place.Point(lat = Place.Lat(40.0), lon = Place.Lon(34.6)),
+          Place.Source("fixture"),
+          Vector(Place.Name.Value("𐐀"), Place.Name.Value("\uE000")),
+          None,
+          Some(Place.Period(start = None, end = Some(Year(-1100L))))
+        )
+        assert(service.add(input).isRight)
+        assert(service.add(input.modify(_.id).setTo(Place.Id("a_second"))).isRight)
+        def records(
+            scope: Bundle.Scope,
+            after: Option[Id[Record]],
+            size: Bundle.PageSize
+        ): Vector[PlaceExchange.Recorded] =
+          read(exchange.records(scope, after, size)).fold(problems => fail(problems.toString), identity)
+        val whole = records(Bundle.Scope(None), None, Bundle.PageSize(10))
+        assertEquals(whole.map(_.place.id), Vector(input.id, Place.Id("a_second")))
+        assert(whole.forall(_.mark.creator == summon[Creator]))
+        val first = records(Bundle.Scope(None), None, Bundle.PageSize(1))
+        assertEquals(first ++ records(Bundle.Scope(None), Some(first.head.mark.uid), Bundle.PageSize(1)), whole)
+        val line = PlaceLine.of(whole.head).fold(problems => fail(problems.toString), identity)
+        assertEquals(
+          line.names.map(_.name),
+          Vector(Place.Name.Value("A site"), Place.Name.Value("\uE000"), Place.Name.Value("𐐀"))
+        )
+        val decoded = readFromString[PlaceLine](writeToString(line))
+          .model(Bundle.File.Lines(1))
+          .fold(problems => fail(problems.toString), identity)
+        assertEquals(PlaceLine.of(decoded), Right(line))
+        assertEquals(decoded.place.period, input.period.get)
+        val cutoff = whole.map(_.mark.updated).max
+        assertEquals(records(Bundle.Scope(Some(cutoff)), None, Bundle.PageSize(10)), Vector.empty)
+        val _ = moment.updateAndGet(_.plusSeconds(1L))
+        assert(service.rename(input.id, Place.Id("renamed")).isRight)
+        val since = records(Bundle.Scope(Some(cutoff)), None, Bundle.PageSize(10))
+        assertEquals(since.map(_.place.id), Vector(Place.Id("renamed")))
+        assertEquals(since.head.mark.uid, whole.head.mark.uid)
+        assertEquals(since.head.mark.origin, whole.head.mark.origin)
+        assertEquals(since.head.mark.creator, whole.head.mark.creator)
+      }
+  }
+
+  test("EWKB geometry archives preserve each geometry family and reject malformed bytes"):
+    val samples = Vector(
+      """{"type":"Point","coordinates":[34.6,40]}""",
+      """{"type":"LineString","coordinates":[[0,0],[1,1]]}""",
+      """{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,0]]]}""",
+      """{"type":"MultiPoint","coordinates":[[0,0],[1,1]]}""",
+      """{"type":"MultiLineString","coordinates":[[[0,0],[1,1]]]}""",
+      """{"type":"MultiPolygon","coordinates":[[[[0,0],[1,0],[1,1],[0,0]]]]}""",
+      """{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[0,0]}]}"""
+    )
+    samples.foreach { sample =>
+      val encoded = GeometryHex.of(Place.Geometry.lifted(sample)).fold(problems => fail(problems.toString), identity)
+      assertEquals(GeometryHex.geometry(encoded).flatMap(GeometryHex.of), Right(encoded))
+    }
+    assert(GeometryHex.geometry(GeometryHex("0101")).isLeft)
+    assert(GeometryHex.of(Place.Geometry("broken")).isLeft)
