@@ -1,12 +1,57 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
+
+import domain.catalogue.gazetteer.GazetteerService
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import util.database.{Database, Instance, TestDatabase}
+import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Sql.written
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
 
 final class PostgresPlaceServiceSuite extends PlaceServiceContract:
+  test("an override rematerialises named findings in its transaction and reset restores them"):
+    withService { places =>
+      given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Rest))
+      val changed = places.setOverride(
+        hillId,
+        Place.OverrideEdit.Put(
+          kind = None,
+          period = Some((Some(Year(-2000L)), Some(Year(-1900L)))),
+          reason = Some(Place.Override.Reason("test the new period")),
+          point = None
+        )
+      )
+      assertEquals(
+        changed.map(answer =>
+          (
+            Place.OverrideChanged.Count.rawOf(answer.findingsBefore),
+            Place.OverrideChanged.Count.rawOf(answer.findingsAfter),
+            Place.OverrideChanged.Count.rawOf(answer.unlocated)
+          )
+        ),
+        Right((1, 0, 1))
+      )
+      assertEquals(places.counts(hillId).map(counts => Place.Hit.Findings.rawOf(counts.findings)), Right(0))
+      val reset = places.setOverride(hillId, Place.OverrideEdit.Reset)
+      assertEquals(
+        reset.map(answer =>
+          (
+            Place.OverrideChanged.Count.rawOf(answer.findingsBefore),
+            Place.OverrideChanged.Count.rawOf(answer.findingsAfter),
+            Place.OverrideChanged.Count.rawOf(answer.unlocated)
+          )
+        ),
+        Right((0, 1, 0))
+      )
+      assertEquals(places.counts(hillId).map(counts => Place.Hit.Findings.rawOf(counts.findings)), Right(1))
+    }
+
   private def application: Instance.Holder = Instance.Holder("place-service-suite")
 
   private def seed(database: Database): Unit =
@@ -53,7 +98,7 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
         val _ =
           sql"""INSERT INTO sources (citekey, title, creator) VALUES ('zzsrc', 'Zz source', '{"kind": "unattributed", "surface": "rest"}')""".update.written
         val _ =
-          sql"""INSERT INTO findings (id, citekey, claim, period, creator) VALUES ('zzf1', 'zzsrc', 'a claim', '[-1300,-1289)'::int8range, '{"kind": "unattributed", "surface": "rest"}')""".update.written
+          sql"""INSERT INTO findings (id, citekey, claim, region_name, period, creator) VALUES ('zzf1', 'zzsrc', 'a claim', 'Zzhill', '[-1300,-1289)'::int8range, '{"kind": "unattributed", "surface": "rest"}')""".update.written
         val _ = sql"INSERT INTO finding_places (finding_id, place_id) VALUES ('zzf1', $hillId)".update.written
         val _ = sql"""INSERT INTO events (id, label, kind, not_before, not_after, citekey, place_id, creator)
                     VALUES ('zzev', 'Zz event', 'battle', -1310, -1290, 'zzsrc', $hillId, '{"kind": "unattributed", "surface": "rest"}')""".update.written
@@ -73,7 +118,7 @@ final class PostgresPlaceServiceSuite extends PlaceServiceContract:
         use(
           PlaceService(
             transactor = database.transactor,
-            repository = PostgresPlaceRepository(),
+            repository = PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
             site = PlaceService.Site(modernFrom = Year(1500L)),
             referrers = referrers
           )

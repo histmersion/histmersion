@@ -51,7 +51,10 @@ object PlacesConfig:
     ConfigReader[Root].from(root.root).map(_.histmersion.places)
 
   type PointToleranceKm = PointToleranceKm.T
-  object PointToleranceKm extends Newtype[Double, Pure]
+  object PointToleranceKm extends Newtype[Double, Pure]:
+    given Transformer[PointToleranceKm, GazetteerService.ToleranceKm]:
+      def transform(value: PointToleranceKm): GazetteerService.ToleranceKm =
+        GazetteerService.ToleranceKm.lift.rewrapped(value)
 
   type SearchLimit = SearchLimit.T
   object SearchLimit extends Newtype[Int, Pure]

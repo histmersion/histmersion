@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.places
 
+import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
@@ -10,7 +11,7 @@ import util.database.Sql.rows
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresPlaceRepository extends PlaceService.Repository:
+final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm) extends PlaceService.Repository:
   def search(asked: Place.Search, modernFrom: Year)(using ReadTx): Either[Problems, Vector[Place.Hit]] =
     PlaceQueries.search(asked, modernFrom)
 
@@ -75,7 +76,7 @@ final class PostgresPlaceRepository extends PlaceService.Repository:
   def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
       WriteTx
   )(using Creator): Either[Problems, Place.OverrideChanged] =
-    PlaceWriteQueries.setOverride(id, edit)
+    PlaceWriteQueries.setOverride(id, edit, tolerance)
 
   def merge(from: Place.Id, into: Place.Id)(using WriteTx): Either[Problems, Place.Gone] =
     PlaceWriteQueries.merge(from = from, into = into)

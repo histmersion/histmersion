@@ -786,7 +786,9 @@ import scala.jdk.CollectionConverters.*
                                 PeriodoDataset.Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
                               places = PlaceService(
                                 transactor,
-                                PostgresPlaceRepository(),
+                                PostgresPlaceRepository(
+                                  placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm]
+                                ),
                                 PlaceService.Site(modernFrom = placesConf.modernFrom),
                                 referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
                               ),

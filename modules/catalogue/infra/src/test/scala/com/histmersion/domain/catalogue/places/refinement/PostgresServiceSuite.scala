@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.places.refinement
 
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
 import domain.kernel.time.Year
 import util.database.{Instance, TestDatabase}
@@ -41,7 +42,11 @@ final class PostgresServiceSuite extends ServiceContract:
         val _ = seeded.getOrElse(fail("seeding failed"))
         use(
           Service(database.transactor, PostgresRepository()),
-          PlaceService(database.transactor, PostgresPlaceRepository(), PlaceService.Site(Year(1800L)))
+          PlaceService(
+            database.transactor,
+            PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
+            PlaceService.Site(Year(1800L))
+          )
         )
       }
     }

@@ -2,6 +2,7 @@ package com.histmersion
 package domain.catalogue.maptiles
 
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
+import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
 import domain.kernel.time.Year
 import util.database.{Instance, TestDatabase}
@@ -38,7 +39,11 @@ final class PostgresMapTileServiceSuite extends MapTileServiceContract:
               MvtWriter(),
               MapTileServiceContract.live(settings)
             ),
-            PlaceService(database.transactor, PostgresPlaceRepository(), PlaceService.Site(Year(1500L))),
+            PlaceService(
+              database.transactor,
+              PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
+              PlaceService.Site(Year(1500L))
+            ),
             events,
             settings
           )

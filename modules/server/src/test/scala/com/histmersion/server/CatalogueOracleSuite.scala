@@ -344,7 +344,7 @@ final class CatalogueOracleSuite extends FunSuite:
       val places =
         PlaceService(
           database.transactor,
-          PostgresPlaceRepository(),
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
           PlaceService.Site(modernFrom = Year(1500L))
         )
       val sources = PeriodsSources(
@@ -702,7 +702,7 @@ final class CatalogueOracleSuite extends FunSuite:
       val places =
         PlaceService(
           database.transactor,
-          PostgresPlaceRepository(),
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
           PlaceService.Site(modernFrom = Year(1500L))
         )
       val sources = PeriodsSources(
@@ -1067,7 +1067,7 @@ final class CatalogueOracleSuite extends FunSuite:
       val places =
         PlaceService(
           database.transactor,
-          PostgresPlaceRepository(),
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
           PlaceService.Site(modernFrom = Year(1500L))
         )
       val gazetteer =

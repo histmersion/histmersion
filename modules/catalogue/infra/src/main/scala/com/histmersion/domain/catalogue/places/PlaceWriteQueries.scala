@@ -1,18 +1,22 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
+
+import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
+import domain.catalogue.places.stored.{LangText, SummaryRow}
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Sql.{rows, written}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, DbCodec, Frag}
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.database.{ReadTx, WriteTx}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.domain.catalogue.places.stored.{LangText, SummaryRow}
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 
 private[places] object PlaceWriteQueries:
@@ -215,7 +219,7 @@ private[places] object PlaceWriteQueries:
           )
     yield result
 
-  def setOverride(id: Place.Id, edit: Place.OverrideEdit)(using
+  def setOverride(id: Place.Id, edit: Place.OverrideEdit, tolerance: GazetteerService.ToleranceKm)(using
       WriteTx
   )(using
       creator: Creator
@@ -224,15 +228,16 @@ private[places] object PlaceWriteQueries:
       before <- rowOf(id)
       result <- before match
         case None      => Left(one(Place.Problem.Missing(id)))
-        case Some(row) => setOverrideOn(id, row, edit)
+        case Some(row) => setOverrideOn(id, row, edit, tolerance)
     yield result
 
-  private def setOverrideOn(id: Place.Id, row: Row, edit: Place.OverrideEdit)(using
-      WriteTx
+  private def setOverrideOn(id: Place.Id, row: Row, edit: Place.OverrideEdit, tolerance: GazetteerService.ToleranceKm)(
+      using WriteTx
   )(using Creator): Either[Problems, Place.OverrideChanged] =
     for
       had <- linkedFindings(id)
       _ <- applyEdit(id, row, edit)
+      _ <- PostgresGazetteerRepository().materialisePlaces(Vector(id), tolerance)
       after <- rowOf(id)
       now <- linkedFindings(id)
       lost <- stillLocated(had.map(FindingId.lifted))
