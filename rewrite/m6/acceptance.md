@@ -1655,3 +1655,152 @@ named in §11 differ; no additional enforcement or owner-protected file was chan
   the override fix. No latency waiver or acceptance of unproved tile changes
   is requested. The two authorized enforcement policy decisions remain the
   cherry-picks recorded in §11; no additional enforcement file was changed.
+
+## 13. Accepted job starts and cold tile closure (2026-12-14)
+
+This section supersedes §12's job-response proposals and cold-read blocker.
+The owner requires started jobs to return master's 202 response and first-read
+sites/events p95 to stay at or below 100 ms. Maxima remain recorded separately.
+
+### Started jobs and override classification
+
+`JobInfo.started` owns the typed Accepted output for catalogue import, event
+rederive, candidate search and site-type refinement. These are the four
+catalogue operations whose master declarations return 202. Gazetteer and
+basemap starts retain master's 200 declarations. Refinement returns the shared
+job envelope, including master's subject and dry-run suffix, instead of a
+pending-count wrapper. Its OpenAPI response differences are gone, and the
+import replay requires 202 while retaining `Same`; the corresponding
+200-versus-202 proposals are removed from `migration.md` §6. The frozen catalogue
+capture contains no refinement-start step; refinement is checked over HTTP and
+through the typed operation output.
+The copy harness requires 202 on both import starters. The original captured
+answers were not re-recorded.
+
+The remaining `Gone.unlocated` proposal concerns removal and merge. Period and
+point overrides now rematerialise findings, so the stale
+`OverrideChanged.unlocated` proposal has been removed. The seven completed
+write checks in §12 remain historical evidence; their old next-200 job-start
+observation is superseded by the new typed-output and HTTP replay checks.
+
+### Profile and fix
+
+Profiling used restored copies of `histmersion-20261214T025418Z.dump`, still the
+newest backup, exclusively on port 55473. `EXPLAIN (ANALYZE, BUFFERS)` of the
+previous slowest world-tile query shape took **1,069.85 ms**: the planner chose
+`places_kind`, rejected 1,676,418 rows and retained 114,184, despite the matching
+`places_site_map` partial index. It estimated 1,757,130 candidate rows and read
+114,771 shared buffers; materialized intermediates and the sort spilled to
+temporary files. Alternative range predicates and index-cost experiments did
+not remove the underlying repeated work. No planner setting or index was
+changed in production code.
+
+The undated-cell read used `site_undated_cells_pkey`, read 758 stored rows into
+162 world cells and took **6.79 ms** (25 shared reads). Its persisted build
+matched the undated generation, 16 cells per side and kept zoom 6. The existing
+build and indexed kept-cell read remain in use.
+
+Startup now prepares a generation-keyed projection of eligible sites: native
+range text, classification, numeric midpoint and PostgreSQL unit-square
+coordinates. A period-selection mask is shared across coordinates, site types
+and undated flags in the existing tile byte cache. PostgreSQL retains period
+and finding/event evidence selection. Places changes reload the projection;
+places, corpus and events generations invalidate masks. Cell grouping is
+shared with the InMemory twin, and singleton properties retain their existing
+repository decoding. ADR [0068](../../docs/adr/0068-share-site-tile-projections-and-period-selection.md)
+records the memory, startup and invalidation tradeoffs.
+
+An intermediate implementation repeated native array binding for every tile
+and still measured 238.96 ms p95. Sharing that selection produced a passing
+sites-only diagnostic (`target/close-m6/shared-selection-sites.json`): 360 first
+and 1,080 warm reads, **30.08 ms first p95 / 622.86 ms max**, with all 259 byte
+differences individually proved as ordering only and both changed-cell probes
+passing. Its next changed-cell read took 1,208.43 ms to rebuild the projection.
+This reused diagnostic copy omitted name rows and is not the final full-copy
+acceptance run.
+
+The backup contains 13 site ranges with a zero lower bound. Eager calendar
+decoding initially failed with `Unreadable(a computed value,lower)`; native
+range selection and numeric aggregate projections preserve the existing tile
+semantics. A PostgreSQL regression covers these ranges while asserting that
+`Year.fromLong(0)` remains refused. No stored range or calendar rule changed.
+
+### Full-copy acceptance measurement
+
+`target/close-m6/accepted-cold-full.json` and `accepted-cold-full.log` record the
+final fresh restore, complete name rows, template clone, SQL profiling and
+post-read invalidation probe. The corpus is unchanged from §12: 1,818,744
+places, 17,841,486 names, 4,247 events, 16,877 findings and 1,850,560
+finding/place links. The runner compares **726 first requests**, three warm
+reads per request and weak conditionals. It exits **0**, with
+`budget_failures: []`.
+
+| Next route | First p50 / p95 / max (ms) | Warm p95 / max (ms) |
+|---|---|---|
+| sites tiles (360 first reads) | 6.46 / **57.46** / **1,051.20** | 4.51 / 11.13 |
+| events tiles (360 first reads) | 7.14 / **61.55** / **1,835.18** | 20.54 / 86.14 |
+| findings feed (3 first reads) | 13.88 / 192.26 / 192.26 | 7.85 / 7.85 |
+| events-geo feed (3 first reads) | 11.17 / 21.29 / 21.29 | 8.67 / 8.67 |
+
+Master's sites/events first p95 is 174.45 / 50.95 ms, with maxima
+1,360.63 / 694.06 ms. Next's sites/events first-read p95 both meet the owner's
+100 ms gate. This is a p95 result: maxima remain above 100 ms. The slowest
+next requests are an events world tile scoped to `eastern_mediterranean`
+(1,835.18 ms) and an undated sites tile at z7/x28/y56, above the kept-cell zoom
+(1,051.20 ms). The first new period window at the world tile takes 727.86 ms.
+The three-sample findings feed measurement is retained separately and is not
+part of the specified sites/events tile p95 gate.
+
+All **258 sites and 83 events byte differences** are individually proved by
+the InMemory order runner. There are no semantic, decoded-feature-field,
+status, ETag, stability or conditional differences. Both changed-cell probes
+pass. Next's changed-cell read takes **1,780.38 ms**, including the places
+projection reload; its subsequent conditional response takes 6.06 ms.
+Master's changed-cell read takes 12.42 ms. This invalidation cost is reported
+separately from the first-read distribution.
+
+Both restored databases and scratch trees are dropped. A separate query of
+the two owned database names returns no rows. The live database, other ports
+and original master answers were not touched. The cold tile technical blocker
+from §12 is closed; landing and the remaining unrelated §6 proposals remain
+separate owner work. No latency waiver is needed for the specified tile p95
+gate.
+
+### Final validation
+
+Root `Test/compile` and uncached `testOnly *` pass for all six `catalogue-*`,
+all eight first-party `plugins-*`, all seven `util-plugins-*`, `plugin-api`,
+`plugin-testkit`, `server` and `architecture`. The final log is
+`target/close-m6/accepted-cold-required.log`: **26 successful tasks, 200 suite
+runs and 1,471 cases, zero failed and zero ignored**, exit 0. Suite runs count
+the JVM and JavaScript executions separately. `RealConverterDbSuite` executes
+its database case with the real converter enabled.
+
+sbt emits one non-fatal worker-thread diagnostic between successful tasks:
+
+```text
+java.util.ConcurrentModificationException: mutation occurred during iteration
+at sbt.internal.WorkerProxy.$init$$$anonfun$2(WorkerExchange.scala:297)
+```
+
+All requested tasks complete afterwards. The existing git-version probe also
+prints `fatal: No names found, cannot describe anything.` without failing the
+build. Neither diagnostic is suppressed or counted as a passing test.
+
+`scripts/enforcement/format-check.sh` passes its failing canary and complete
+tracked-source check (`target/close-m6/shared-selection-format-check.log`). The
+package/import audit checks all 26 changed Scala sources with zero changes
+needed (`shared-selection-imports.log`). The 19 tile-runner and five
+catalogue-copy Python tests pass. `git diff --check` passes, and the original
+catalogue captures have an empty diff against `next-base`. This continuation
+changes no enforcement or owner-protected file. No technical blocker remains
+for the two owner decisions in this task; the other migration proposals still
+need their existing owner review.
+
+### Commit/file map for this continuation
+
+| Commit subject | Files |
+|---|---|
+| `Return accepted job responses for catalogue starters` (`e7ee83846d`) | `util/jobs/wire/.../JobInfo.scala`; catalogue model `places/refinement/SiteType.scala`, surface `places/PlacesControllers.scala`, wire `events/EventsOperations.scala`, `places/{Place,PlacesOperations}.scala` and `events/StartedJobsSuite.scala`; server `RefineSites.scala`, `CatalogueOracleSuite.scala`, `CataloguePluginsHostSuite.scala`, `OpenApiContractSuite.scala`; `scripts/dev/catalogue-copy-equivalence.py`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` |
+| `Share site projections and period selection across tiles` (`e7270163b4`) | catalogue model `maptiles/{MapTileService,TileCell,TileCoord,GridCell}.scala` and `TileGeometrySuite.scala`; catalogue infra `maptiles/{TileRepo,SiteTileRepo}.scala`, `maptiles/stored/SiteTileRow.scala`, `places/{PlaceSql,SiteTypesSql}.scala`, tests `maptiles/{MapTileServiceContract,PostgresMapTileServiceSuite,SiteTileRowSuite}.scala`, `places/SiteTypesSqlSuite.scala` and `resources/maptiles/zero-period.sql`; server `MapTilesComponents.scala`; `docs/adr/0068-share-site-tile-projections-and-period-selection.md` and ADR index |
+| `Record accepted job starts and passing cold tile budgets` | `rewrite/m6/acceptance.md`, `rewrite/STATUS.md`; `rewrite/migration.md`'s stale import `NotYet(S7)` row is narrowed to the remaining early-refusal proposal |
