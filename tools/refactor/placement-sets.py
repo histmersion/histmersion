@@ -5,6 +5,9 @@ import unittest
 
 
 def transform(source):
+    source = re.sub(r'(PlaceService\.InMemory\((?:state|catalogue))(?=[,)])(?!, new domain\.catalogue\.events\.GeometryCodec)',
+                    r'\1, new domain.catalogue.events.GeometryCodec, '
+                    r'domain.catalogue.gazetteer.GazetteerService.ToleranceKm(10.0)', source)
     source = source.replace('placements: Map[String, Place.Id] = Map.empty',
                             'placements: Set[(String, Place.Id)] = Set.empty')
     source = re.sub(r'(placements\s*=\s*)Map(?=\(|\.empty)', r'\1Set', source)
@@ -23,6 +26,12 @@ class Fixtures(unittest.TestCase):
     def test_seed(self):
         self.assertEqual(transform('placements = Map("f" -> hill), places = Map(hill -> place)'),
                          'placements = Set("f" -> hill), places = Map(hill -> place)')
+
+    def test_constructor(self):
+        expected = ('PlaceService.InMemory(state, new domain.catalogue.events.GeometryCodec, '
+                    'domain.catalogue.gazetteer.GazetteerService.ToleranceKm(10.0), referrers)')
+        self.assertEqual(transform('PlaceService.InMemory(state, referrers)'), expected)
+        self.assertEqual(transform(expected), expected)
 
     def test_field(self):
         self.assertEqual(transform('placements: Map[String, Place.Id] = Map.empty'),
