@@ -1,34 +1,55 @@
-# Media dependency safe-mode reproducers
+# Media dependency reproducers
 
-`SafeMediaParser.scala` isolates the M7 S6 blocker with Scala 3.10.2-RC2 and
-`com.kubuszok:kindlings-parser_3:0.4.1`. It is a failing dependency probe, outside the
-application source directories, and supplies no application parser.
+`SafeMediaParser.scala` and `SafeMediaTransform.scala` retain the former M7 S6 safety
+blockers with Scala 3.10.2-RC2, Kindlings 0.4.1 and Chimney 2.1.2. They remain outside
+application source directories. The owner decision of 2026-12-14 now admits the reviewed
+entry points through `SafeLibraryPhase`; the enforcement fixtures exercise both APIs
+under the generated plugin policy, with unlisted and unrelated entries still refused.
 
-Place this source in `upstreams-media`'s main source directory and run
-`sbt --client "upstreams-media/compile"` under the generated flags. Compilation refuses
-both `Grammar.grammar` and the implicit `ParserEngine.option`:
+Before that trust phase, the parser probe refused both `Grammar.grammar` and the
+implicit `ParserEngine.option`:
 
 ```text
 Cannot refer to method grammar in object Grammar from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
 Cannot refer to value option in object ParserEngine from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
 ```
 
-The minimal probe independently reports these two errors in
-`target/m7-s6-safe-parser-probe.log`; the original date-grammar attempt reports them in
-`target/m7-s6-date-compile2.log`. The dependency must provide a reviewed Scala 3 safe-mode
-API upstream before this grammar can enter product sources. Removing safe mode, adding
-an Histmersion safety annotation or changing parsers would violate the lane's rules.
-The collections-map issue remains independently on hold. No dependency pin changes here.
+Historical logs: `target/m7-s6-safe-parser-probe.log` and
+`target/m7-s6-date-compile2.log`. No dependency pin changes here. The collections-map
+issue remains independently on hold.
 
-`SafeMediaTransform.scala` independently tests the approved Chimney 2.1.2 dependency by
-updating the SPI item's thumbnail field. Placed in `plugins-media`'s main source directory,
-`sbt --client "plugins-media/compile"` exits 1 with:
+The transformer probe updates the SPI item's thumbnail field. Its former refusal was:
 
 ```text
 Cannot refer to method into in the top-level definitions in package dsl from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
 Cannot refer to value default in object TransformerConfiguration from safe code since it is neither compiled in safe mode nor tagged with @assumedSafe
 ```
 
-The observed output is `target/m7-s6-safe-transform-probe.log`. This probe also remains
-outside product sources. Both dependency APIs need reviewed upstream safe-mode support;
-the library allowances alone do not make those calls admissible.
+Historical log: `target/m7-s6-safe-transform-probe.log`.
+
+## Grammar action compatibility
+
+`SafeGrammarAction.scala` isolates the next blocker reached after admitting the parser
+entry point: a single `.pure` action crashes in `GrammarExtractor.action`. It uses no
+Histmersion API or compiler plugin. The same source compiles without capture checking.
+
+```sh
+scala-cli compile tools/m7/probes/SafeGrammarAction.scala --scala 3.10.2-RC2 --dependency com.kubuszok::kindlings-parser:0.4.1 --server=false
+scala-cli compile tools/m7/probes/SafeGrammarAction.scala --scala 3.10.2-RC2 --dependency com.kubuszok::kindlings-parser:0.4.1 --server=false --scalac-option -language:experimental.captureChecking
+```
+
+The first command exits 0. The second exits 1 with:
+
+```text
+Exception occurred while executing macro expansion.
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+Safe mode with separation checking, explicit nulls and the reviewed trust phase also
+fails with that crash. The full free-text date draft fails in `upstreams-media/compile`
+at the same location. Logs: `target/m7-s6-action-without-capture.log`,
+`target/m7-s6-action-capture-only.log`, `target/m7-s6-safe-action-probe.log` and
+`target/m7-s6-date-grammar-gate.log`. No product parser or unfinished plugin sources
+are committed. The [upstream issue draft](KindlingsGrammarAction-issue.md) records the
+reproducer; nothing has been published on the owner's behalf.

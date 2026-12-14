@@ -21,7 +21,7 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S3** semantic links and identity | implemented and validated locally (§§41–45); migration §6 proposals remain unaccepted and loaded-host cold misses are retained | links' contract on both twins; five target kinds, repeated deletion and MCP reads/writes; conversion reconciliation; source/finding referrer tests, picture bookmark and library referrers oracle lines |
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
-| **S6** ten first-party plugins | library/scan prerequisites and host licence-reader connection committed; required parser/transform calls refused by safe mode (§51) | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
+| **S6** ten first-party plugins | library/scan prerequisites, host licence reader, reviewed external trust and URL decoder committed; Kindlings `.pure` actions crash under capture checking (§52) | all ten parser/testkit proofs and media traffic trace; manifests/grant refusal tests and E-PLUGINSCAN for every plugin; eight keyless defaults, two optional free-key controls |
 | **S7** imports and jobs | not started | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
 | **S8** covers, figures and ingest hooks | not started | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
@@ -1834,3 +1834,107 @@ only the committed prerequisites and existing behavior.
 
 There was no WIP commit to replace. Nothing was pushed, no stash or verification bypass was used,
 and only the task's named branches were changed.
+
+## 52. S6 reviewed external trust and grammar action compatibility (2026-12-14)
+
+`next-base` and the refreshed `origin/next` both resolve to `c307e0aa50`. The independent
+`enf-safe-library-trust` branch starts there. Its signed enforcement-only commit `f56e72ee8`
+implements the owner's 2026-12-14 decision, and is cherry-picked on `m7-s6` as `b9e3662cf0`.
+
+The pinned compiler supports external symbol annotations through its plugin API. A standard plugin
+phase runs after `typer` and before `posttyper`, where Scala checks safe references. For plugin and
+upstream main compilations, `SafeLibraryPhase` adds the compiler's safety annotation to exactly
+four module classes: `hearth.kindlings.parser.Grammar`, `hearth.kindlings.parser.ParserEngine`,
+`io.scalaland.chimney.dsl.dsl$package`, and `io.scalaland.chimney.dsl.TransformerConfiguration`.
+It neither edits library artifacts nor changes the right to write source annotations. No enclosing
+package prefix or other entry is admitted. No dependency pin or other enforcement policy changes.
+
+Real dependency fixtures compile the terminal grammar and transformer DSL with the generated plugin
+policy, and fail without the trust phase. Unlisted parser and Chimney entries and an unrelated
+ScalaCheck entry still fail in safe mode. The prerequisite passes root `Test/compile`, all 237
+enforcement-rule cases, all 158 enforcement canaries in four suites, all 13 architecture cases in
+six suites, all eight build canaries, and the format gate with its negative canary. The package/import
+audit passes for all eight changed Scala files. Logs: `target/m7-s6-trust-gate.log`,
+`target/m7-s6-trust-final-compile.log`, `target/m7-s6-trust-build-canaries.log`,
+`target/m7-s6-trust-format.log` and `target/m7-s6-trust-import-check.log`.
+
+Signed commit `8b0ac297e` adds `Text.decodeForm` to the existing reviewed pure API facility. It uses
+the JDK UTF-8 form decoder and returns `None` for malformed escapes, so Pleiades file names and
+Europeana preview parameters need no global Java decoder in safe plugin code. It obtains no host
+authority and retains no grant or callback. SPI generation 19 is recorded deliberately: the surface
+comparison with generation 18 adds only the instance method on `Text$` and its static forwarder on
+`Text`, two signature lines. All 20 API cases in seven suites pass, including Unicode, plus signs and
+malformed escapes (`target/m7-s6-url-api-gate.log`). Regeneration after the build reload matches all
+3,245 signature lines. Generation 18 and all older records remain unchanged.
+
+The full free-text date draft reaches macro expansion after the trust decision, then
+`upstreams-media/compile` exits 1 with:
+
+```text
+Exception occurred while executing macro expansion.
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+`tools/m7/probes/SafeGrammarAction.scala` reduces this to one production,
+`all(token).pure(value => value)`, with no Histmersion API or compiler plugin. On Scala 3.10.2-RC2
+and Kindlings 0.4.1/Hearth 0.4.6, the same source compiles without capture checking (exit 0) and
+crashes with capture checking alone (exit 1). Safe mode plus separation checking, explicit nulls and
+the reviewed trust phase also crashes at that line. This isolates an upstream compatibility gap;
+the simple terminal `.map` grammar used by the trust canary passes. Logs:
+`target/m7-s6-date-grammar-gate.log`, `target/m7-s6-action-without-capture.log`,
+`target/m7-s6-action-capture-only.log` and `target/m7-s6-safe-action-probe.log`.
+
+The library skill requires an upstream fix rather than an application workaround. The complete
+[issue draft](../../tools/m7/probes/KindlingsGrammarAction-issue.md) records the source, commands,
+expected result and actual stack. The connected issue searches for the crash text and parser/capture
+checking found no matches, including the Hearth type-argument search. The latest release queries
+still identify [Kindlings 0.4.1](https://github.com/kubuszok/kindlings/releases/tag/0.4.1) and
+[Hearth 0.4.6](https://github.com/kubuszok/hearth/releases/tag/0.4.6). Nothing was posted. No alternate
+parser, changed safety flag, local artifact replacement or pin change has been made; the task permits
+no other enforcement edits. Resuming the full S6 row needs an upstream fix/release and a separately
+authorized dependency-pin slice.
+The independent collections-map gap remains on hold. The unfinished grammar and plugin drafts were
+removed from product sources; only the minimal failing dependency probe is retained.
+
+The ten plugin implementations, manifests/defaults, native reachability, per-plugin parser/replay/grant
+suites and media traffic comparison remain unimplemented. Successful empty `plugins-media/testOnly *`
+tasks do not establish any of them. No provider traffic was captured, no keyed API was contacted,
+and no recording or oracle was re-recorded in this step.
+
+Both original dependency probes now compile in their real product scopes: `SafeMediaParser.scala`
+in `upstreams-media`, and `SafeMediaTransform.scala` in `plugins-media`, including its thumbnail
+field update. Each was temporarily added to that part's `Compile / unmanagedSources`; no compiler
+flag or source policy changed. A subsequent `reload` discarded those session settings, and root
+`Test/compile` and all 20 API cases passed again. Log: `target/m7-s6-trust-product-probes.log`.
+
+The lane regression passes root `Test/compile`, the media scopes and all remaining generated upstream,
+testkit, util-plugins and architecture scopes. Those non-server suites contain 267 cases in 70 suite
+executions. Both enforcement test scopes pass another 395 cases in seven suites (237 rules and 158
+canaries), without failures or ignores. The first command stopped after the successful media tasks
+because `upstreams-arxiv` is a source directory rather than a generated sbt project; no test failed.
+The corrected command runs all twelve generated upstream parts: `openalex`, `crossref`, `archiveorg`,
+`core`, `pmc`, `europepmc`, `wikidata`, `jats`, `landing`, `dating`, `media` and `unpaywall`.
+Logs: `target/m7-s6-trust-lane-regression.log` and
+`target/m7-s6-trust-lane-upstream-host-canaries.log`. The final format gate and its negative canary
+pass (`target/m7-s6-trust-lane-format.log`); all four additional Scala files pass the package/import
+audit (`target/m7-s6-trust-lane-imports.log`).
+
+The final server run exits 0: all 933 cases in 101 suites pass, with no failures or ignores,
+including the explicitly enabled real converter. Its environment enables headless AWT and disables
+Python bytecode writes to the converter checkout. Test database configuration was verified as
+`127.0.0.1:55473` with an admin database ending `_test`; scratch names retain that suffix. No oracle
+update variable was set. Log: `target/m7-s6-trust-lane-server.log`. Together, the requested project
+regression and both enforcement scopes pass 1,595 cases in 178 suite executions, without failures
+or ignores. The additional API checks pass 20 cases in seven suites. The final format gate and its
+negative canary also pass (`target/m7-s6-trust-lane-final-format.log`). These results validate the
+prerequisites and existing behavior, not the unimplemented S6 provider row.
+
+There was no WIP commit to replace. Nothing was pushed, no issue was published, no stash or verification
+bypass was used, and only the task's named branches were changed. The new commits are signed.
+
+| signed commit / proposed subject | complete file ownership |
+|---|---|
+| `f56e72ee8` / cherry-pick `b9e3662cf0` — `Trust reviewed library entries in safe plugin compilations` | `modules/enforcement-rules/src/main/scala/com/histmersion/enforcement/rules/{HistmersionRules,SafeLibraryPhase}.scala`; `modules/enforcement-canaries/src/test/scala/com/histmersion/enforcement/canaries/PluginSafetySuite.scala`; `modules/enforcement-canaries/canaries/plugin-safety/{TrustedParser/TrustedParser,TrustedTransformer/TrustedTransformer,UnlistedParser/UnlistedParser,UnlistedChimney/UnlistedChimney,UnrelatedLibrary/UnrelatedLibrary}.scala`; `rewrite/enforcement.md`; `rewrite/design/plugins.md` |
+| `8b0ac297e` — `Expose pure URL decoding to safe media plugins` | `modules/plugin-api/src/main/scala/com/histmersion/plugin/api/{Text,Plugin}.scala`; `modules/plugin-api/src/test/scala/com/histmersion/plugin/api/TextSuite.scala`; `modules/plugin-api/spi/{README.md,19/plugin-api-api.txt}` |
+| `Record safe-library trust and the grammar action blocker` | `rewrite/m7/acceptance.md`; `tools/m7/probes/{README.md,SafeGrammarAction.scala,KindlingsGrammarAction-issue.md}` |
