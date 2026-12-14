@@ -33,5 +33,13 @@ paths = [
 ]
 regexTarget = "match"
 regexes = [
-  '''(?i)^[a-z]*key"?\s*(?::|==)\s*"?(?:z[a-z]+[0-9]{4}_[a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["`]?$''',
+  '''(?i)^[a-z]*key"?\s*(?::|==|=)\s*"?(?:z[a-z]+[0-9]{4}_[a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})["`]?\s*$''',
 ]
+
+[[allowlists]]
+description = "A key field in a copied oracle answer file is recorded test data, not a secret"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''(^|/)src/test/resources/oracle/''']
+regexTarget = "match"
+regexes = ['''(?i)^[a-z_]*key"\s*:\s*"[^"]*"$''']
