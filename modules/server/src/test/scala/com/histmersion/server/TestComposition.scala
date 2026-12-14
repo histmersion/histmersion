@@ -8,7 +8,7 @@ import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.BundlesConfig
 import config.data.DataConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
-import config.media.{IiifConfig, IllustrationConfig, MediaConfig}
+import config.media.{IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -86,8 +86,9 @@ import domain.media.assets.{
   ReadService,
   TargetFacts
 }
-import domain.media.covers.{CoverFiles, CoverService}
+import domain.media.covers.{CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
+import domain.media.imports.ImportService
 import domain.media.links.{AssetLinkService, LinkAliases}
 import domain.personal.{
   Bookmark,
@@ -478,6 +479,16 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
+      openLibrary = OpenLibraryService.InMemory(
+        transactions,
+        AssetService.InMemory(library, Source.Media(), mediaSite),
+        PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
+        DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+        ImportService.InMemory(library, Source.Media(), TestComposition.clock)
+      ),
+      openLibrarySettings = Live.fixed(
+        OpenLibraryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
       assetLinks = storedAssetLinks.getOrElse(
         AssetLinkService.InMemory(
           library,
