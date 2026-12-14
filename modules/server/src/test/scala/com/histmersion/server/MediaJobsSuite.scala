@@ -199,6 +199,16 @@ final class MediaJobsSuite extends FunSuite:
       assertEquals(paused.stage, Stage.Paused)
       assert(paused.progress.nonEmpty)
       assertEquals(rig.checks.size, 40)
+      val queued = loaded(rig.runner.start(rig.request))
+      assertEquals(
+        rig.runner.control.control(paused, Job.Control.Action.Resume).left.map(_.toVector),
+        Left(Vector(Job.Control.Problem.Refused(paused.id, Job.Control.Action.Resume, Job.Control.Refusal.Busy)))
+      )
+      assertEquals(loaded(rig.service.find(paused.id)).stage, Stage.Paused)
+      val _ = loaded(rig.runner.control.control(queued, Job.Control.Action.Cancel))
+      val covers = loaded(rig.service.create(Job.Kind("media-covers"), Creator.unrecorded, None))
+      assert(rig.runner.control.control(paused, Job.Control.Action.Resume).isLeft)
+      val _ = loaded(rig.service.stop(covers.id, expected = Stage.Queued, stop = Job.Stop.Cancel))
       val resumed = loaded(rig.runner.control.control(paused, Job.Control.Action.Resume))
       assertEquals(resumed.stage, Stage.Running)
       assert(rig.runner.control.control(resumed, Job.Control.Action.Resume).isLeft)
