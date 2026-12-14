@@ -21,6 +21,7 @@ object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     Digest.of(digest.digest().map(b => f"${b & 0xff}%02x").mkString)
   private[media] def admitted(bytes: Bytes, limit: Limit): Boolean =
     unwrap(bytes).nonEmpty && unwrap(bytes).length.toLong <= Limit.long(limit)
+  private[media] def exceeds(bytes: Bytes, limit: Limit): Boolean = unwrap(bytes).length.toLong > Limit.long(limit)
 
   type Limit = Limit.T
   object Limit extends Newtype[Long, Pure]:

@@ -9,6 +9,15 @@ import munit.FunSuite
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class AssetSuite extends FunSuite:
+  test("byte caps distinguish empty renditions from oversized bodies and retain the inclusive boundary"):
+    val empty = Bytes.from(Vector.empty)
+    val full = Bytes.from(Vector[Byte](1, 2))
+    assert(!Bytes.exceeds(empty, Bytes.Limit(2L)))
+    assert(!Bytes.admitted(empty, Bytes.Limit(2L)))
+    assert(!Bytes.exceeds(full, Bytes.Limit(2L)))
+    assert(Bytes.admitted(full, Bytes.Limit(2L)))
+    assert(Bytes.exceeds(full, Bytes.Limit(1L)))
+
   test("figure updates advance at least one microsecond under a fixed or earlier clock"):
     val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
     val stored = Asset.Time.of(clock)
