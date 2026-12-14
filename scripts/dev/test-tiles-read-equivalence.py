@@ -57,6 +57,12 @@ class TileCoordinates(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'timed out'):
                 tiles.checked_order(checker, b'master', b'next', 1)
 
+    def test_requested_coordinate_reaches_the_scala_grid_proof(self):
+        checker = types.SimpleNamespace(stdin=io.StringIO(), stdout=io.StringIO('intended\n'))
+        with mock.patch.object(tiles.select, 'select', return_value=([checker.stdout], [], [])):
+            self.assertTrue(tiles.checked_order(checker, b'master', b'next', 1, '/api/tiles/sites/6/37/23'))
+        self.assertEqual(checker.stdin.getvalue(), '6/37/23 bWFzdGVy bmV4dA==\n')
+
     def test_captured_hill(self):
         self.assertEqual(tiles.coordinate(34.6, 40.0, 11), (11, 1220, 775))
 

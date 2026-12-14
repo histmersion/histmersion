@@ -64,7 +64,7 @@ class Equivalence:
         self.sql('CREATE DATABASE histmersion_l3s8_test', 'postgres')
         try:
             restore = [self.args.pg_bin / 'pg_restore', *self.connection, '-d', self.database,
-                       '--no-owner', '--exit-on-error']
+                       '--no-owner', '--no-acl', '--exit-on-error']
             self.command([*restore, '--schema-only', self.args.backup], timeout=1800)
             self.command([*restore, '--data-only', '--disable-triggers',
                           *['--table=' + table for table in tables], self.args.backup], timeout=3600)
@@ -370,6 +370,10 @@ class Equivalence:
         return 1 if differences else 0
 
     def run(self):
+        self.runtime_classpath(self.args.classpath_file)
+        order_classpath = getattr(self.args, 'order_classpath_file', None)
+        if order_classpath is not None:
+            self.runtime_classpath(order_classpath)
         self.restore()
         processes = []
         try:

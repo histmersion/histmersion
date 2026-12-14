@@ -10,6 +10,17 @@ import scala.util.control.NonFatal
   Source.stdin.getLines().foreach { line =>
     val answer = try
       line.split(" ", 2).toList match
+        case coordinate :: rest :: Nil if coordinate.matches("[0-9]+/[0-9]+/[0-9]+") =>
+          val pair = rest.split(" ", 2)
+          val master = Base64.getDecoder.decode(pair(0)).toVector
+          val next = Base64.getDecoder.decode(pair(1)).toVector
+          val verdict = CapturedTileOrder
+            .verdict(next, master)
+            .orElse(GridTileOrder.verdict(next, master, coordinate, TestComposition.tileSettings.grid))
+          verdict match
+            case Some(CatalogueOracle.Verdict.Same)        => "same"
+            case Some(CatalogueOracle.Verdict.Intended(_)) => "intended"
+            case _                                         => "different"
         case before :: after :: Nil =>
           val master = Base64.getDecoder.decode(before).toVector
           val next = Base64.getDecoder.decode(after).toVector

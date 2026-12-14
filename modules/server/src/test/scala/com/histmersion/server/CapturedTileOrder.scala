@@ -186,11 +186,7 @@ object CapturedTileOrder:
     else
       val actual = decoded(next)
       val expected = decoded(master)
-      val equivalent = actual.metadata == expected.metadata && actual.layers.size == expected.layers.size &&
-        actual.layers.zip(expected.layers).forall { (a, b) =>
-          a.metadata == b.metadata && a.keys == b.keys && a.values == b.values &&
-          a.features.groupMapReduce(identity)(_ => 1)(_ + _) == b.features.groupMapReduce(identity)(_ => 1)(_ + _)
-        }
+      val equivalent = sameFields(actual = actual, expected = expected)
       val ordered = actual.layers.forall { layer =>
         val keys = layer.features.flatMap(_.itemKey)
         keys.size == layer.features.size && keys == itemOrder(keys)
@@ -201,6 +197,13 @@ object CapturedTileOrder:
           "owner-approved 2026-12-12: identical decoded MVT layers, metadata and feature multisets; item order equals InMemory's TileCell key order"
         )
       )
+
+  def sameFields(actual: Tile, expected: Tile): Boolean =
+    actual.metadata == expected.metadata && actual.layers.size == expected.layers.size &&
+      actual.layers.zip(expected.layers).forall { (a, b) =>
+        a.metadata == b.metadata && a.keys == b.keys && a.values == b.values &&
+        a.features.groupMapReduce(identity)(_ => 1)(_ + _) == b.features.groupMapReduce(identity)(_ => 1)(_ + _)
+      }
 
   def itemOrder(keys: Vector[String]): Vector[String] =
     val candidates = keys.map(key =>

@@ -261,8 +261,9 @@ def captured_orders(log):
     return dict(checked=len(captures), matched=len(matched), unmatched=unmatched)
 
 
-def checked_order(checker, master, next_tile, timeout):
-    checker.stdin.write(' '.join(base64.b64encode(tile).decode('ascii') for tile in (master, next_tile)) + '\n')
+def checked_order(checker, master, next_tile, timeout, path=None):
+    coordinate = '/'.join(path.split('/')[-3:]) + ' ' if path else ''
+    checker.stdin.write(coordinate + ' '.join(base64.b64encode(tile).decode('ascii') for tile in (master, next_tile)) + '\n')
     checker.stdin.flush()
     if not select.select([checker.stdout], [], [], timeout)[0]:
         raise RuntimeError('the InMemory tile-order checker timed out')
@@ -310,9 +311,14 @@ class Tiles(events.Equivalence):
             for database in self.names.values():
                 if self.sql("SELECT datname FROM pg_database WHERE datname = '" + database + "'", 'postgres').strip():
                     raise RuntimeError('a requested test copy already exists; refusing to replace it')
+                if getattr(self.args, 'template_copy', False) and database == self.names['next']:
+                    self.sql('CREATE DATABASE ' + database + ' TEMPLATE ' + self.names['master'], 'postgres')
+                    self.created.add(database)
+                    continue
                 self.sql('CREATE DATABASE ' + database, 'postgres')
                 self.created.add(database)
-                restore = [self.args.pg_bin / 'pg_restore', *self.connection, '-d', database, '--no-owner', '--exit-on-error']
+                restore = [self.args.pg_bin / 'pg_restore', *self.connection, '-d', database,
+                           '--no-owner', '--no-acl', '--exit-on-error']
                 self.command([*restore, '--schema-only', '--use-list=' + str(schema_list), self.args.backup], timeout=1800)
                 if database == self.names['master'] and not self.args.probe_only:
                     self.samples()
@@ -321,6 +327,15 @@ class Tiles(events.Equivalence):
                 self.command([*restore, '--data-only', '--use-list=' + str(sequences), self.args.backup], timeout=600)
                 self.command([*restore, '--schema-only', '--jobs=2', '--use-list=' + str(index_list), self.args.backup], timeout=1800)
                 self.sql('ANALYZE', database)
+            if getattr(self.args, 'profile_sql', False):
+                for database in self.names.values():
+                    for setting, value in (('session_preload_libraries', "'auto_explain'"),
+                                           ('auto_explain.log_min_duration', '100'),
+                                           ('auto_explain.log_analyze', 'on'),
+                                           ('auto_explain.log_buffers', 'on'),
+                                           ('auto_explain.log_format', "'json'"),
+                                           ('auto_explain.log_level', "'log'")):
+                        self.sql('ALTER DATABASE ' + database + ' SET ' + setting + '=' + value, 'postgres')
             self.database = self.names['master']
         except BaseException:
             self.drop()
@@ -333,7 +348,8 @@ class Tiles(events.Equivalence):
         if self.scratch_owned and self.scratch.exists():
             shutil.rmtree(self.scratch)
         self.scratch_owned = False
-        remaining = self.sql("SELECT datname FROM pg_database WHERE datname IN ('histmersion_l3s11_master_test', 'histmersion_l3s11_next_test')", 'postgres').strip()
+        names = ', '.join("'" + name + "'" for name in self.names.values())
+        remaining = self.sql('SELECT datname FROM pg_database WHERE datname IN (' + names + ')', 'postgres').strip()
         if remaining:
             raise RuntimeError('test copies remain after cleanup')
         print('both test copies and scratch removed', flush=True)
@@ -474,7 +490,7 @@ class Tiles(events.Equivalence):
                 if before.get('feature_fields_sha256') and all(before[field] == after[field] for field in before if field not in ('sha256', 'length')):
                     order_only[case['group']] += 1
                     if checker is not None:
-                        if checked_order(checker, self.last_tiles['master'], self.last_tiles['next'], self.args.timeout):
+                        if checked_order(checker, self.last_tiles['master'], self.last_tiles['next'], self.args.timeout, case['path']):
                             approved_order[case['group']] += 1
             observed.append(dict(case=case, answers=answers, first_ms=times))
             if number % 25 == 0:
@@ -550,6 +566,8 @@ def main():
     parser.add_argument('--probe-only', action='store_true', help='restore without place_names data and check a changed cell on both copies')
     parser.add_argument('--sites-only', action='store_true', help='measure sites with their full-density tables; omit unused place_names data')
     parser.add_argument('--probe-after', action='store_true', help='check a changed cell after the read measurements')
+    parser.add_argument('--template-copy', action='store_true', help='clone the completed master test copy before starting either server')
+    parser.add_argument('--profile-sql', action='store_true', help='log slow plans with auto_explain only for the owned test copies')
     args = parser.parse_args()
     if root / 'target' not in args.report.resolve().parents or args.report.resolve().is_relative_to(args.scratch.resolve()):
         raise ValueError('the report must stay in target/ outside the scratch tree')

@@ -45,6 +45,18 @@ class ComparisonTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'no complete runtime classpath'):
                 runner.runtime_classpath(exported)
 
+    def test_bad_classpath_fails_before_the_copy_restore(self):
+        root = path.resolve().parents[2]
+        with tempfile.TemporaryDirectory(dir=root / 'target') as scratch:
+            exported = pathlib.Path(scratch) / 'classpath.log'
+            exported.write_text('[error] export failed\n')
+            runner = self.runner(scratch)
+            runner.args.classpath_file = exported
+            runner.args.coursier_cache = pathlib.Path(scratch)
+            runner.restore = lambda: self.fail('an invalid classpath reached the database restore')
+            with self.assertRaisesRegex(ValueError, 'no complete runtime classpath'):
+                runner.run()
+
     def test_unlisted_fields_order_and_numbers_remain_exact(self):
         runner = self.runner(path.resolve().parents[2] / 'target/equivalence-unit')
         before = dict(status=200, body=dict(items=[dict(km=1.00000001, createdAt='one'), dict(id='second')]))
