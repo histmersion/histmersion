@@ -36,11 +36,16 @@ final class MediaJobRunner(
 
   def control: Job.Control = Controlled()
 
-  def start(request: MediaJobs.Request): Either[Problems, Job] = locked {
+  private def active: Either[Problems, Vector[Job]] =
     for
       imports <- jobs.pending(MediaJobRunner.imports.kind)
       covers <- jobs.pending(MediaJobRunner.covers)
-      started <- (imports ++ covers).headOption match
+    yield imports ++ covers
+
+  def start(request: MediaJobs.Request): Either[Problems, Job] = locked {
+    for
+      pending <- active
+      started <- pending.headOption match
         case Some(existing) =>
           Left(
             NonEmptyVector.one(
@@ -88,10 +93,14 @@ final class MediaJobRunner(
             case (Job.Control.Action.Resume, Stage.Paused) =>
               if !cursors.containsKey(fresh.id) then refused(Job.Control.Refusal.PausedBeforeRestart)
               else
-                jobs.transition(fresh.id, expected = Stage.Paused, to = Stage.Running).map { running =>
-                  val _ = stops.remove(fresh.id)
-                  val _ = queue.add(fresh.id)
-                  running
+                active.flatMap { pending =>
+                  if pending.nonEmpty then refused(Job.Control.Refusal.Busy)
+                  else
+                    jobs.transition(fresh.id, expected = Stage.Paused, to = Stage.Running).map { running =>
+                      val _ = stops.remove(fresh.id)
+                      val _ = queue.add(fresh.id)
+                      running
+                    }
                 }
             case (Job.Control.Action.Resume, _)             => refused(Job.Control.Refusal.NotPaused)
             case (Job.Control.Action.Cancel, Stage.Running) =>
