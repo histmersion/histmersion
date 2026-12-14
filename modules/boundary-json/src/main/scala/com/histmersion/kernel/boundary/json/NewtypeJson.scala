@@ -1,13 +1,16 @@
-package com.histmersion.kernel.boundary.json
+package com.histmersion
+package kernel.boundary.json
+
+import kernel.{Newtype, Refusal}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{JsonKeyCodec, JsonReader, JsonValueCodec, JsonWriter}
-import com.histmersion.kernel.{Newtype, Refusal}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.JsonValueCodecExtensions.*
 import io.github.iltotore.iron.constraint.any.Pure
+import sttp.tapir.{Codec, CodecFormat, Schema}
+
 import java.time.{Instant, LocalDate}
 import java.util.UUID
-import sttp.tapir.{Codec, CodecFormat, Schema}
 
 object NewtypeJson:
   given value: [T, A, C] => (lift: Newtype.Lift[T, A, C], base: JsonValueCodec[A]) => JsonValueCodec[T] =
@@ -35,6 +38,8 @@ object NewtypeJson:
   given long: JsonValueCodec[Long] = summon[KindlingsJsonValueCodec[Long]]
 
   given double: JsonValueCodec[Double] = summon[KindlingsJsonValueCodec[Double]]
+
+  given decimal: JsonValueCodec[BigDecimal] = summon[KindlingsJsonValueCodec[BigDecimal]]
 
   given boolean: JsonValueCodec[Boolean] = summon[KindlingsJsonValueCodec[Boolean]]
 

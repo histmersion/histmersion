@@ -3,6 +3,10 @@ package server
 
 import config.data.BundlesConfig
 import config.settings.Layers
+import domain.automation.data.{AutomationExchange, AutomationReferences}
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
+import domain.automation.subjects.{Goal, Subject}
+import domain.automation.worklists.{PostgresQueueRepository, QueueItem, QueueService}
 import domain.catalogue.events.{Event, EventExchange, PostgresEventExchange}
 import domain.catalogue.evidence.{Attestation, AttestationExchange, PostgresAttestationExchange}
 import domain.catalogue.exchange.{CatalogueExchange, CatalogueReferences, PostgresCatalogueAuxiliary}
@@ -19,6 +23,8 @@ import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.SourceService
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import domain.research.articles.{ArticleService, Slug}
+import server.data.IdentityContribution
 import util.data.exchange.{
   Bundle,
   BundleEncoding,
@@ -33,8 +39,8 @@ import util.data.maintenance.Permit
 import util.data.registry.{Contribution, Registry}
 import util.database.{Schema, SharedTransactor}
 import util.http.Http
-import util.identity.OriginService
 import util.identity.Record
+import util.identity.{IdentityExchange, OriginService, PostgresIdentityExchange}
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
 import util.settings.Setting
@@ -52,6 +58,41 @@ final class BundleWiring(
 ) extends SharedCapability
 
 object BundleWiring:
+  def identity(transactor: Transactor): Carried = IdentityContribution(
+    IdentityExchange(transactor, PostgresIdentityExchange())
+  )
+
+  def automation(
+      transactor: Transactor,
+      shared: SharedTransactor,
+      sources: SourceService,
+      articles: ArticleService,
+      site: Carried.Site
+  ): Carried =
+    val goals = GoalService(transactor, PostgresGoalRepository())
+    val queue = QueueService(transactor, PostgresQueueRepository(), site)
+    AutomationExchange(goals, queue, automationReferences(sources, articles, queue), shared)
+
+  def automationReferences(
+      sources: SourceService,
+      articles: ArticleService,
+      queue: QueueService
+  ): AutomationReferences = new AutomationReferences:
+    def uid(kind: Goal.Link.Kind, ref: Subject): Either[Problems, Option[Id[Record]]] = kind match
+      case Goal.Link.Kind.Source =>
+        Citekey.lift.parsed(ref).toOption match
+          case None      => Right(None)
+          case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+      case Goal.Link.Kind.Article =>
+        Slug.lift.parsed(ref).toOption match
+          case None       => Right(None)
+          case Some(slug) => articles.known(Set(slug), Set.empty).map(_.articles.headOption.map(_.uid))
+      case Goal.Link.Kind.QueueItem =>
+        queue.snapshot.map(
+          _.find(row => QueueItem.Id.fromReference(QueueItem.Text.lift.carried(ref)).contains(row.id)).map(_.mark.uid)
+        )
+      case Goal.Link.Kind.Query => Right(None)
+
   def catalogue(
       transactor: Transactor,
       shared: SharedTransactor,

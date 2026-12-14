@@ -1,0 +1,91 @@
+package com.histmersion
+package domain.automation.worklists
+
+import domain.automation.goals.GoalService
+import domain.kernel.creator.Creator
+import domain.kernel.database.{ReadTx, Transactor, WriteTx}
+import domain.kernel.problem.Problems
+import util.data.exchange.{Bundle, Carried}
+import util.database.SharedState
+import util.nonempty.NonEmptyVector
+
+import hearth.kindlings.optics.syntax.*
+
+trait QueueService:
+  def snapshot: Either[Problems, Vector[QueueItem]]
+  def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem]
+  def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
+
+object QueueService:
+  trait Repository:
+    def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def insert(value: QueueItem)(using WriteTx): Either[Problems, QueueItem]
+    def put(value: QueueItem, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
+
+  def apply(transactor: Transactor, repository: Repository, site: Carried.Site): QueueService =
+    Implementation(transactor, repository, site)
+
+  private def fresh(value: QueueItem.Add, site: Carried.Site)(using creator: Creator): QueueItem =
+    val mark = site.fresh(creator)
+    QueueItem(
+      QueueItem.Id(0),
+      mark,
+      value.list,
+      value.text,
+      value.topic,
+      QueueItem.Status.Open,
+      value.reason,
+      mark.updated,
+      None,
+      Some(if value.topic.contains(QueueItem.Topic("agent review")) then QueueItem.Actor.Agents
+      else QueueItem.Actor.Person),
+      None,
+      createdJob = None,
+      closedJob = None
+    )
+
+  final private class Implementation(transactor: Transactor, repository: Repository, site: Carried.Site)
+      extends QueueService:
+    def snapshot: Either[Problems, Vector[QueueItem]] = transactor.read(repository.snapshot)
+    def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem] =
+      transactor.write(repository.insert(fresh(value, site)))
+    def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] =
+      transactor.write(repository.put(value, expected))
+
+  final class InMemory(state: SharedState[Vector[QueueItem]], site: Carried.Site) extends QueueService:
+    private val sequence = SharedState(QueueItem.Id.next(state.get()))
+
+    def snapshot: Either[Problems, Vector[QueueItem]] = Right(
+      state.get().sortWith((a, b) => a.mark.uid.precedes(b.mark.uid))
+    )
+    def add(value: QueueItem.Add)(using Creator): Either[Problems, QueueItem] = state.atomically {
+      val row = fresh(value, site).modify(_.id).setTo(sequence.getAndUpdate(QueueItem.Id.advance))
+      if state.get().exists(_.mark.uid == row.mark.uid) then Left(NonEmptyVector.one(GoalService.Refused.Concurrent))
+      else
+        val _ = state.updateAndGet(_ :+ row)
+        Right(row)
+    }
+    def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit] = state.atomically {
+      val before = state.get()
+      val held = before.find(_.mark.uid == value.mark.uid)
+      val inserted = Option.when(expected.isEmpty)(sequence.getAndUpdate(QueueItem.Id.advance))
+      if held.map(_.mark.updated) != expected then Left(NonEmptyVector.one(GoalService.Refused.Concurrent))
+      else
+        val kept = held.fold(value.modify(_.id).setTo(inserted.getOrElse(value.id)))(old =>
+          value
+            .modify(_.id)
+            .setTo(old.id)
+            .modify(_.mark.creator)
+            .setTo(old.mark.creator)
+            .modify(_.goal)
+            .setTo(old.goal)
+            .modify(_.createdJob)
+            .setTo(old.createdJob)
+            .modify(_.closedJob)
+            .setTo(old.closedJob)
+            .modify(_.actor)
+            .setTo(old.actor)
+        )
+        state.set(before.filterNot(_.mark.uid == kept.mark.uid) :+ kept)
+        Right(())
+    }

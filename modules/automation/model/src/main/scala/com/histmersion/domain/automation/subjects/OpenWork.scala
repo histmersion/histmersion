@@ -33,8 +33,8 @@ object OpenWork:
       queries: Vector[Text],
       works: Vector[Work],
       dropped: Vector[Text]
-  )
-  final case class SubGoal(slug: Subject, title: Text, notes: Option[Text], tags: Vector[Text])
+  ) derives CanEqual
+  final case class SubGoal(slug: Subject, title: Text, notes: Option[Text], tags: Vector[Text]) derives CanEqual
   final case class Work(
       doi: Subject,
       title: Option[Text],
@@ -44,7 +44,7 @@ object OpenWork:
       inCorpus: Flag,
       isOa: Flag,
       why: Text
-  )
+  ) derives CanEqual
 
   final case class Decision(
       id: ApprovalId,
