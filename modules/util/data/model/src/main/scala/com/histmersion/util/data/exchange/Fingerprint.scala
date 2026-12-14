@@ -141,7 +141,11 @@ object Fingerprint extends Newtype[String, Pure]:
           val parts = unwrap(name).split(",").toVector.map(_.trim).filter(_.nonEmpty)
           val ordered = parts match
             case _ +: rest if rest.exists(part => tokens(carry(part)).nonEmpty) =>
-              rest.flatMap(part => tokens(carry(part)))
+              rest
+                .flatMap(part => tokens(carry(part)))
+                .filterNot(word =>
+                  unwrap(word).forall(_.isDigit) || Set("jr", "sr", "ii", "iii", "iv").contains(unwrap(word))
+                )
             case _ =>
               val words = tokens(name).filterNot(word =>
                 unwrap(word).forall(_.isDigit) || Set("jr", "sr", "ii", "iii", "iv").contains(unwrap(word))

@@ -12,8 +12,14 @@ final class FingerprintSuite extends FunSuite:
     assertEquals(Fingerprint.of(Fingerprint.Text(" / -- ")), None)
 
   test("richer labels retain accents and additional words with stable left ties"):
-    assertEquals(Fingerprint.Text.richer(Fingerprint.Text("Lodz"), Fingerprint.Text("Łódź")), Fingerprint.Text("Łódź"))
-    assertEquals(Fingerprint.Text.richer(Fingerprint.Text("One"), Fingerprint.Text("Two")), Fingerprint.Text("One"))
+    assertEquals(
+      Fingerprint.Text.richer(left = Fingerprint.Text("Lodz"), right = Fingerprint.Text("Łódź")),
+      Fingerprint.Text("Łódź")
+    )
+    assertEquals(
+      Fingerprint.Text.richer(left = Fingerprint.Text("One"), right = Fingerprint.Text("Two")),
+      Fingerprint.Text("One")
+    )
 
   test("name and tag unions keep the first spelling in encounter order"):
     assertEquals(
@@ -40,4 +46,13 @@ final class FingerprintSuite extends FunSuite:
       Fingerprint.Text
         .authors(left = Vector(Fingerprint.Text("Alpha, A.")), right = Vector(Fingerprint.Text("Bravo, B."))),
       Vector(Fingerprint.Text("Alpha, A."))
+    )
+
+  test("author dates and suffixes do not outweigh fuller forenames"):
+    assertEquals(
+      Fingerprint.Text.authors(
+        left = Vector(Fingerprint.Text("Lopez, Carolina")),
+        right = Vector(Fingerprint.Text("Lopez, C., 1965–2020, Jr."))
+      ),
+      Vector(Fingerprint.Text("Lopez, Carolina"))
     )

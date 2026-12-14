@@ -64,6 +64,14 @@ object Source:
 
   type Isbn = Isbn.T
   object Isbn extends Newtype[String, Pure]:
+    def codepoint: Ordering[Isbn] = Ordering.fromLessThan { (left, right) =>
+      val a = unwrap(left).codePoints().iterator()
+      val b = unwrap(right).codePoints().iterator()
+      var result = 0
+      while result == 0 && a.hasNext && b.hasNext do result = Integer.compare(a.nextInt(), b.nextInt())
+      if result != 0 then result < 0 else !a.hasNext && b.hasNext
+    }
+
     def isbn13(isbn: Isbn): Option[Isbn] =
       val digits = unwrap(isbn).filter(c => c.isDigit || c == 'X' || c == 'x').toUpperCase(Locale.ROOT)
       if digits.length == 13 && digits.forall(_.isDigit) then
