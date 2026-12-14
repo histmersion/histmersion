@@ -1,15 +1,19 @@
-package com.histmersion.config.plugins
+package com.histmersion
+package config.plugins
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.plugin.api.{Files, Plugin, Processes}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.Url
-import com.histmersion.util.plugins.{Grants, PluginSet}
-import com.histmersion.util.runtime.Plan
+import domain.kernel.problem.Problems
+import kernel.boundary.config.NewtypeConfig.given
+import plugin.api.{Files, Plugin, Processes}
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.plugins.{Grants, PluginSet}
+import util.runtime.Plan
+
 import hearth.kindlings.sconfigderivation.{ConfigReader, ConfigWriter}
 import org.ekrich.config.{Config, ConfigException, ConfigFactory, ConfigResolveOptions, ConfigUtil, ConfigValueFactory}
+
 import java.util.HashMap
+
 import scala.jdk.CollectionConverters.*
 
 final class PluginsConfig private (root: Config, environment: Map[String, String]) extends PluginSet.Configuration:
@@ -33,7 +37,7 @@ final class PluginsConfig private (root: Config, environment: Map[String, String
       Right(
         PluginBlock(
           plugin.id,
-          user.withFallback(defaults).withFallback(host),
+          user.withFallback(host).withFallback(defaults),
           PluginsConfig.unknown(user = user, defaults = defaults),
           environment
         )
