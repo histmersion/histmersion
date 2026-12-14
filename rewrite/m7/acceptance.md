@@ -2395,3 +2395,94 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `4129350c7f` — `Bridge collection imports through the guarded media host` | media-model `domain/media/assets/DisplayedPicture.scala`, `domain/media/imports/{CollectionImport,MediaImporter,MediaRecord}.scala`; media-infra `domain/media/imports/PluginCollection.scala`; server tests `server/{CollectionImportSuite,PluginMediaImportContract,InMemoryPluginMediaImportSuite,PostgresPluginMediaImportSuite,PostgresMediaStoreSuite}.scala` |
 | `13ff204626` — `Bound granted media downloads and retain thumbnail fallbacks` | media-model `domain/media/assets/{Mime,Name,NewFigure}.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/imports/PluginRenditions.scala` and test `domain/media/imports/PluginRenditionsSuite.scala`; util-plugins-model `util/plugins/ProviderCalled.scala`; util-plugins-host `util/plugins/guard/{GrantedHttp,MediaCall}.scala` and tests `util/plugins/MediaHostSuite.scala`, `util/plugins/guard/GrantedHttpSuite.scala` |
 | `Record the S7 adapter checks and remaining parser hold` | `rewrite/m7/acceptance.md` |
+
+## 58. S7 catalogue snapshot continuation (2026-12-14)
+
+This continuation supplies catalogue snapshots and assembles media's import-target reader in the production
+composition. S7 is still incomplete, and S8 has not been implemented. No original answer or executable-ledger
+status was changed. The grammar-dependent replay lines in §53 remain held for a Kindlings release, with the
+known `java.lang.UnsupportedOperationException: init of empty list` in `GrammarExtractor` unchanged. The typed
+collections-map gap in §8 is also unchanged. No parser substitute, handwritten config reader, dependency-pin
+change or enforcement edit was introduced.
+
+`PictureCatalogueService` owns one batched snapshot of places, events, names, external links and finding
+placements. Its PostgreSQL repository reads catalogue-owned tables only. Its shared populated contract runs
+on PostgreSQL and the memory twin, including an ICU database collation and private-use/supplementary Unicode
+ties. Every result query has an explicit total `COLLATE "C"` order, matched by code-point ordering in memory.
+Names are deduplicated across language rows. Place points use clipped geometry before the original geometry;
+invalid memory geometry is reported. The snapshot preserves open periods and the `start_unknown` flag, so
+a stored lower bound hidden by that flag cannot become a picture's known start date.
+
+Library's `FindingService.forIds` supplies finding records in one owner query, deduplicating requested ids and
+omitting missing ids. Both library read methods now match PostgreSQL's code-point order in memory. The existing
+shared contract includes duplicate/missing requests and supplementary Unicode ids.
+
+`ImportCatalogue` composes those two services inside the ambient shared read-only transaction. Both the main
+server composition and the test composition receive this adapter. Its shared server contract runs against
+PostgreSQL and memory. `ImportSnapshot` derives distinct source/finding counts, mapped eligibility, exact and
+owned gazetteer ids, Wikidata preference, name-key ambiguity sets and effective dates. A fully bounded place
+period precedes the bounded finding span; a partially open place uses the finding span. Unmapped places do not
+enter the global name/id matching maps. Empty normalized names are excluded, preserving master's refusal
+to match punctuation-only geography. Events retain their own Wikidata and bounded outer dates. Seven pure
+tests cover these decisions. Chimney handles the derivable snapshot and evidence projections.
+
+The context now carries target facts for the collection bridge. Production provider resolution/settings,
+retained-generation collection assembly, rendition/converter assembly, background-worker registration,
+HTTP/MCP import operations and the 202 job response, generated registry/CLI snapshots, report rendering,
+original replay and restored-copy write/latency proofs remain unfinished. S8's covers, illustration selection,
+figure discovery/converter integration, licence fill, surfaces and proofs all remain unfinished. These tasks
+are independent work still to do; they have not been attributed to the grammar hold.
+
+### Verification
+
+The focused gate passed root `Test/compile`, six `ImportSnapshotSuite` cases, twelve finding-service cases
+across both twins (including the PostgreSQL decode cases), and the two server import-catalogue contract cases.
+Evidence: `target/m7-s7-assembled-snapshot-gate.log`. The earlier snapshot-owner gate passed all six cases on
+both twins (`target/m7-s7-owner-snapshot-contracts4.log`); the final sweep below includes the unknown-start
+regression added afterward.
+
+The final sweep passed all fifteen requested tasks on the committed source state: root `Test/compile` and
+uncached `testOnly *` for all six media parts, all six catalogue parts, architecture and server. It executed
+**1,598 cases in 217 suite executions, zero failures and zero ignores**. Evidence:
+`target/m7-s7-snapshot-final-gates3.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media and six catalogue `testOnly *` tasks | 565 cases in 92 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,014 cases in 116 suites passed; the enabled real-converter DB case ran and passed |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-snapshot-format-final4.log` |
+| package/import declarations | 25 changed Scala files inspected, none require changes; `target/m7-s7-snapshot-imports-final3.log` |
+| whitespace and protected enforcement/oracle paths | clean |
+
+The server fork used headless AWT and the enabled converter fixture from a temporary project directory.
+The foreground sbt server used GraalVM Community Java 25.0.5.1 and the explicit test-database environment.
+These were transient invocation settings. The untagged clone still reports
+`fatal: No names found, cannot describe anything.` while loading the successful build.
+
+Earlier sweeps stopped at formatting checks, an incorrect `placeNameId` projection (the field is `citation`),
+and `[E-PRIMITIVE] a public definition of a model part takes or returns Boolean for a concept: use a newtype`.
+The final key filter returns an optional key. These code errors were corrected under the unchanged rules;
+no suppression, compiler-option change or enforcement adjustment was used.
+
+An initial formatter process under Java 22 failed with `UnsupportedClassVersionError` (class-file version
+67.0 versus runtime maximum 66.0) and remained waiting. Stopping that process was denied with
+`operation not permitted`; the escalation request returned `Rejected("approval request failed")` without a
+reason. It could not be cleaned up. The later formatter and final format check above completed with the
+newer JDK. No new owner decision or rule change is requested by these commits.
+
+All database fixtures use scoped names ending `_test` on the existing loopback port-55473 cluster. No live
+provider traffic, paid provider, schema change, oracle re-recording, push, stash or other-branch change occurred.
+No WIP commit was present. Commits use `git commit -S`.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `3f7e6b58e9` — `Expose catalogue snapshots for media imports` | catalogue-model `domain/catalogue/places/{FindingPlaces,PictureCatalogue,PictureCatalogueService}.scala`; catalogue-infra `domain/catalogue/places/PostgresPictureCatalogue.scala` and tests `domain/catalogue/places/{PictureCatalogueContract,InMemoryPictureCatalogueSuite,PostgresPictureCatalogueSuite}.scala` |
+| `0887dd1e23` — `Read batched finding facts for media discovery` | library-model `domain/library/findings/{Finding,FindingService}.scala`; library-infra `domain/library/findings/PostgresFindingRepository.scala` and test `domain/library/findings/FindingServiceContract.scala` |
+| `2d8236f0fb` — `Assemble media import targets through owning services` | catalogue-model `domain/catalogue/gazetteer/Geocode.scala`, `domain/catalogue/places/PictureCatalogueService.scala`; catalogue-infra `domain/catalogue/places/PostgresPictureCatalogue.scala` and the three snapshot contract/suite files above (unknown-start regression and Chimney projections); media-model `domain/media/imports/{CollectionImport,ImportCheck,ImportSnapshot,ImportTarget,MediaRecord}.scala` and test `domain/media/imports/ImportSnapshotSuite.scala`; server `server/{Composition,ImportCatalogue,histmersionServer}.scala` and tests `server/{TestComposition,ImportCatalogueContract,InMemoryImportCatalogueSuite,PostgresImportCatalogueSuite}.scala` |
+| `Record the S7 catalogue snapshot continuation` | `rewrite/m7/acceptance.md` |
