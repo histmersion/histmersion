@@ -14,10 +14,13 @@ final class CritiqueLawSuite extends FunSuite:
   private def kinds: Gen[Kind] =
     Gen.oneOf(Kind.Challenges, Kind.Refutes, Kind.Updates, Kind.SupersededBy, Kind.Unrelated)
   private def links: Gen[Vector[Link]] =
-    Gen.listOfN(8, Gen.zip(works, works, kinds)).map(_.toVector.map((src, dst, kind) => Link(src, dst, kind)))
+    Gen
+      .listOfN(8, Gen.zip(works, works, kinds))
+      .map(_.toVector.map((src, dst, kind) => Link(src = src, dst = dst, kind)))
   private def unit: Gen[Vector[Work]] = Gen.listOfN(3, works).map(_.toVector)
   private def units: Gen[Vector[Vector[Work]]] = Gen.listOfN(3, unit).map(_.toVector)
-  private def pairs: Gen[Vector[Pair]] = Gen.listOfN(2, Gen.zip(works, works)).map(_.toVector.map(Pair(_, _)))
+  private def pairs: Gen[Vector[Pair]] =
+    Gen.listOfN(2, Gen.zip(works, works)).map(_.toVector.map((src, dst) => Pair(src = src, dst = dst)))
 
   private def holds(property: Prop): Unit =
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(2_000), property)
@@ -101,10 +104,13 @@ final class CritiqueLawSuite extends FunSuite:
           .distinct
           .filter(partner => !here(partner) && critics(partner).nonEmpty && first(partner).nonEmpty)
           .sorted
-        val decided = Repairs.of(proved(cited), proved(anywhere), proved(names), proved(all), proved(found))
+        val decided =
+          Repairs.of(unit = proved(cited), anywhere = proved(anywhere), proved(names), proved(all), proved(found))
         val listed = Vector
           .range(0, Repairs.count(decided).toInt)
-          .map(index => Repairs.at(decided, BigInt(index), Hit(Work(-1), Work(-1), Name(-1), false)))
+          .map(index =>
+            Repairs.at(decided, BigInt(index), Hit(partner = Work(-1), critic = Work(-1), Name(-1), mechanical = false))
+          )
         listed.map(_.partner.id) == partners && listed.forall { hit =>
           val partner = hit.partner.id
           val evidenced = first(partner).get

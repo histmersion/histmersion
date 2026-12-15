@@ -105,7 +105,10 @@ final class PairingSuite extends FunSuite:
     val units = repair.body.paragraphs.map(_.text.targets.flatMap(resolve).toSet)
     val checklist = Critique.checklist(units, edges, Vector.empty, Map.empty)
     Vector((bachvarova, latacz), (kelly, bachvarova), (fantuzzi, west2011)).foreach { (critic, criticised) =>
-      assertEquals(Critique.find(checklist, critic, criticised).map(_.state), Some(Critique.State.Addressed))
+      assertEquals(
+        Critique.find(checklist, one = critic, other = criticised).map(_.state),
+        Some(Critique.State.Addressed)
+      )
     }
     assertEquals(
       Pairing(Vector.empty).repaired(PairingSuite.excerpt),

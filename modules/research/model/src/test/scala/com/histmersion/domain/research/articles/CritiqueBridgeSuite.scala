@@ -37,7 +37,8 @@ final class CritiqueBridgeSuite extends FunSuite:
       .sorted
       .map { (src, dst) =>
         val grouped = relevant.filter(edge => edge.from == src && edge.to == dst)
-        val stored = reasons.find(reason => reason.pairs(src, dst) && Article.Rationale.stated(reason.text))
+        val stored =
+          reasons.find(reason => reason.pairs(one = src, other = dst) && Article.Rationale.stated(reason.text))
         val state =
           if units.exists(unit => unit(src) && unit(dst)) then Critique.State.Addressed
           else if stored.isDefined then Critique.State.Reasoned
@@ -144,7 +145,7 @@ final class CritiqueBridgeSuite extends FunSuite:
               Pairing.Prose
                 .mention(prose, name, work.year)
                 .filterNot(_ == Pairing.Mention.Conflict)
-                .map(mention => Candidate(critic, partner, links, name, mention))
+                .map(mention => Candidate(critic = critic, partner = partner, links, name, mention))
             )
             .headOption
         }

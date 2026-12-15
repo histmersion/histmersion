@@ -196,7 +196,7 @@ object Repairs:
       partner = partner
     ) && offeredEligible(links = links, unit = unit, evidence = evidence, partner = partner)
   }.ensuring(result =>
-    result && holds(hits = of(unit, anywhere, names, links, evidence).hits, partner = partner) ==
+    result && holds(hits = of(unit = unit, anywhere = anywhere, names, links, evidence).hits, partner = partner) ==
       eligible(all = links, unit = unit, evidence = evidence, partner = partner)
   )
 

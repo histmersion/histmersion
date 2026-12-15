@@ -73,7 +73,8 @@ object Article:
 
     def kept(title: Title): Option[Title] = Option(unwrap(title).trim).filter(_.nonEmpty).map(carry)
 
-    def listed: Ordering[Title] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
+    def listed: Ordering[Title] =
+      Ordering.fromLessThan((one, other) => before(one = unwrap(one), other = unwrap(other)))
 
     private[articles] def tokens(title: Title): Vector[Listing.Token] = Listing.Token.split(unwrap(title))
 
@@ -452,7 +453,7 @@ object Article:
       val anchored = tidy.query.nonEmpty || tidy.topics.nonEmpty || tidy.tags.nonEmpty || tidy.status.nonEmpty ||
         tidy.places.nonEmpty || tidy.authors.nonEmpty || tidy.from.nonEmpty || tidy.to.nonEmpty
       val inverted =
-        tidy.from.zip(tidy.to).collect { case (from, to) if from.follows(to) => Problem.Inverted(from, to) }
+        tidy.from.zip(tidy.to).collect { case (from, to) if from.follows(to) => Problem.Inverted(from = from, to = to) }
       NonEmptyVector.from(status.filterNot(Status.known)).map(Problem.UnknownStatus(_)).orElse(inverted) match
         case Some(problem)                                   => Left(NonEmptyVector.one(problem))
         case None if !anchored && tidy.extraQueries.nonEmpty => Left(NonEmptyVector.one(Problem.Unanchored))
@@ -726,7 +727,7 @@ object Article:
       for
         title <- Title.stated(asked.title)
         kind <- Kind.written(asked.kind)
-        period <- spanned(asked.start, asked.end)
+        period <- spanned(start = asked.start, end = asked.end)
         stated <- asked.summary.fold[Either[Problems, Option[Summary]]](Right(None))(Summary.stated)
         filter <- asked.filter.fold[Either[Problems, Option[Filter]]](Right(None))(Filter.normalised)
         reasons <- explained(asked.reasons, most)

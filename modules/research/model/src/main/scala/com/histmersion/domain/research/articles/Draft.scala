@@ -404,9 +404,9 @@ object Draft:
       else
         val ends = sentenceEnd.findAllMatchIn(trimmed).count { found =>
           val next = Option(found.group(2)).flatMap(_.headOption)
-          val word = Option(found.group(1)).getOrElse("").replaceAll("^[(\"“]+", "").toLowerCase(Locale.ROOT)
+          val word = Option(found.group(1)).map(_.replaceAll("^[(\"“]+", "").toLowerCase(Locale.ROOT))
           next.exists(char => char.isUpper || "[“\"(".contains(char)) &&
-          !(abbreviations.contains(word) || (word.length == 1 && word.head.isLetter))
+          !word.exists(text => abbreviations.contains(text) || (text.length == 1 && text.headOption.exists(_.isLetter)))
         }
         ends + 1
 

@@ -116,7 +116,7 @@ abstract class CritiqueServiceContract extends FunSuite:
       assertEquals(
         repaired
           .flatMap(critiques.checklist)
-          .map(found => Critique.find(found, gamma.citekey, beta.citekey).map(_.state)),
+          .map(found => Critique.find(found, one = gamma.citekey, other = beta.citekey).map(_.state)),
         Right(Some(Critique.State.Addressed))
       )
       assertEquals(repaired.flatMap(critiques.pairing).map(_.hits), Right(Vector.empty))

@@ -21,6 +21,7 @@ import util.nonempty.NonEmptyVector
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
+
 import scala.annotation.tailrec
 
 final case class Critique(
@@ -139,7 +140,7 @@ object Critique:
     def loop(rest: List[Change], kept: Vector[Reason]): Vector[Reason] = rest match
       case Nil                                => kept
       case Change.Cleared(one, other) :: tail =>
-        loop(tail, kept.filterNot(reason => reason.slug == slug && reason.pairs(one, other)))
+        loop(tail, kept.filterNot(reason => reason.slug == slug && reason.pairs(one = one, other = other)))
       case Change.Stated(src, dst, text, by) :: tail =>
         val others = kept.filterNot(reason =>
           reason.slug == slug && ((reason.src == dst && reason.dst == src) || (reason.src == src && reason.dst == dst))
@@ -155,7 +156,7 @@ object Critique:
     Vector(Edge.Kind.Challenges, Edge.Kind.Refutes, Edge.Kind.Updates, Edge.Kind.SupersededBy)
 
   def find(pairs: Vector[Critique], one: Citekey, other: Citekey): Option[Critique] =
-    pairs.find(_.joins(one, other))
+    pairs.find(_.joins(one = one, other = other))
 
   def ranked(pairs: Vector[Critique]): Vector[Critique] =
     def tier(pair: Critique): Int =
@@ -189,9 +190,9 @@ object Critique:
   def bearing(pairs: Vector[Critique]): Vector[Critique] =
     @tailrec
     def loop(rest: List[Critique], kept: Vector[Critique]): Vector[Critique] = rest match
-      case Nil                                                                      => kept
-      case pair :: tail if kept.exists(_.joins(pair.src.citekey, pair.dst.citekey)) => loop(tail, kept)
-      case pair :: tail                                                             => loop(tail, kept :+ pair)
+      case Nil                                                                                    => kept
+      case pair :: tail if kept.exists(_.joins(one = pair.src.citekey, other = pair.dst.citekey)) => loop(tail, kept)
+      case pair :: tail => loop(tail, kept :+ pair)
     loop(ranked(pairs).filter(_.criticised.citing == Citing.Cited).toList, Vector.empty)
 
   def checklist(
@@ -241,7 +242,7 @@ object Critique:
           case ProvedState.Addressed => State.Addressed
           case ProvedState.Reasoned  => State.Reasoned
           case ProvedState.Open      => State.Open,
-        reason = stated.find(reason => reason.pairs(src, dst))
+        reason = stated.find(reason => reason.pairs(one = src, other = dst))
       )
     }
 

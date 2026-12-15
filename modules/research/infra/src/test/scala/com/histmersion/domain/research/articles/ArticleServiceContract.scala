@@ -106,8 +106,8 @@ abstract class ArticleServiceContract extends FunSuite:
         Article.Body("The replacement."),
         None,
         Set.empty,
-        ResearchFixture.article.updated,
-        Article.Time.of(WritingServiceContract.putAt)
+        expected = ResearchFixture.article.updated,
+        at = Article.Time.of(WritingServiceContract.putAt)
       )
       assert(service.rewritten(rewrite, Creator.Manual(Creator.Part.Unrecorded)).isRight)
       val replaced = service.inventory.getOrElse(fail("inventory"))

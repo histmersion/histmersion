@@ -30,7 +30,11 @@ final class ImportControllers(articles: ArticleService, writing: WritingService,
       parsed <- read(asked)
       slug <- Slug.parsed(parsed.slug).left.map(PutControllers.refused)
       current <- articles.canonical(slug)
-      _ <- Either.cond(current == slug, (), NonEmptyVector.one(ImportControllers.Problem.OldSlug(slug, current)))
+      _ <- Either.cond(
+        current == slug,
+        (),
+        NonEmptyVector.one(ImportControllers.Problem.OldSlug(slug = slug, current = current))
+      )
       stored <- articles.load(slug)
       skipped = !asked.force.contains(Import.Force(literal = true)) && asked.mtime.exists(mtime =>
         stored.exists(article =>
