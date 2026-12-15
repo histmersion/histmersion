@@ -102,7 +102,8 @@ final class PluginCollection(
           target(use.target),
           value,
           selected,
-          use.basis.map(MediaMatch.Basis.lift.carried(_))
+          use.basis.map(MediaMatch.Basis.lift.carried(_)),
+          use.note.map(MediaImporter.Note.lift.carried(_))
         ),
         use.statement.map(DisplayedPicture.Property.lift.carried(_)),
         use.wikidata.map(DisplayedPicture.Item.lift.carried(_)),

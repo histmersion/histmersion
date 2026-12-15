@@ -168,8 +168,10 @@ final class RegisteredMedia(
           described.provider.stored,
           renditionHttp,
           largest,
-          PluginRenditions.Fallback.Converter,
-          thumbnails
+          if described.metadata.matchRule == MediaMatchRule.Own then PluginRenditions.Fallback.None
+          else PluginRenditions.Fallback.Converter,
+          thumbnails,
+          described.metadata.matchRule
         )
       )
       importer = MediaImporter(

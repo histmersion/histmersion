@@ -92,10 +92,14 @@ object MediaImporter:
       target: PictureTarget,
       record: MediaRecord,
       role: MediaRole,
-      basis: Option[MediaMatch.Basis]
+      basis: Option[MediaMatch.Basis],
+      note: Option[MediaImporter.Note] = None
   ):
     private[imports] def withRecord(record: MediaRecord): Use =
       this.modify(_.record).setTo(record)
+
+  type Note = Note.T
+  object Note extends Newtype[String, Pure]
 
   final case class Accepted(use: Use, rights: StatedAttribution, basis: Option[MediaMatch.Basis])
 

@@ -31,6 +31,8 @@ object Name extends Newtype[String, Pure]:
     val joined = s"${unwrap(Name.lift.carried(provider))}-${unwrap(Name.lift.carried(key))}-${unwrap(title)}"
     providerSafe(joined)
 
+  private[media] def own(key: Asset.Key): Name = providerSafe(unwrap(Name.lift.carried(key)))
+
   private def providerSafe(joined: String): Name =
     val safe = joined
       .stripPrefix("File:")
