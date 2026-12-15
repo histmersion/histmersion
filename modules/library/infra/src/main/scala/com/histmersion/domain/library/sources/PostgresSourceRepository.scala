@@ -221,9 +221,9 @@ final class PostgresSourceRepository extends Source.Repository:
                     ${source.year}, ${source.venue}, ${SourceRow.word(source.status)}, ${source.topics},
                     ${source.regions}, ${source.tags}, ${source.period}, ${source.citedBy}, ${source.influential},
                     ${source.summary}, ${source.notes}, ${source.provenance}, ${source.calibre}, ${source.added},
-                    ${source.updated}, ${StoredCreator.written(
+                    ${source.updated}, ${StoredCreator.column(
           source.creator
-        )}::jsonb, ${source.origin}, ${source.sha256})""".update.written
+        )}, ${source.origin}, ${source.sha256})""".update.written
     )
 
   def rewrite(source: Source, stored: Source.Time)(using WriteTx): Either[Problems, Source] =
