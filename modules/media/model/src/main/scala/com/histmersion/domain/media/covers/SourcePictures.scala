@@ -3,7 +3,7 @@ package domain.media.covers
 
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.media.assets.{Asset, AssetService}
 
 import scala.caps.SharedCapability
@@ -21,6 +21,10 @@ trait SourcePictures:
   )(using Granted.MediaWrite): Either[Problems, SourcePictures.Result]
 
 object SourcePictures:
+  enum Problem extends KernelProblem derives CanEqual:
+    case Changed(source: Asset.Source)
+    def outcome: Outcome = Outcome.Conflict
+
   enum Result:
     case Preview(pick: CoverChoice.Pick)
     case Stored(asset: Asset)
@@ -37,7 +41,7 @@ object SourcePictures:
 
   object Local:
     enum Result:
-      case Missing
+      case Missing(isbns: Vector[CoverChoice.Isbn], oclc: Option[CoverChoice.Oclc], check: OpenLibraryService.Check)
       case Preview(key: Asset.Key)
       case Stored(asset: Asset)
 
@@ -74,12 +78,22 @@ object SourcePictures:
         result <- acquired match
           case Local.Result.Preview(key) =>
             Right(Result.Preview(CoverChoice.Pick.Calibre(CoverChoice.Local.lift.carried(key))))
-          case Local.Result.Stored(asset) => Right(Result.Stored(asset))
-          case Local.Result.Missing       =>
-            remote.acquire(current, isbns, oclc, mode, creator, fetch).map {
-              case OpenLibraryService.Result.Preview(key)     => Result.Preview(CoverChoice.Pick.OpenLibrary(key))
-              case OpenLibraryService.Result.Stored(asset)    => Result.Stored(asset)
-              case OpenLibraryService.Result.Skipped(reason)  => Result.Skipped(reason)
-              case OpenLibraryService.Result.Failed(problems) => Result.Failed(problems)
-            }
+          case Local.Result.Stored(asset)                         => Right(Result.Stored(asset))
+          case Local.Result.Missing(localIsbns, localOclc, check) =>
+            remote
+              .acquireChecked(
+                current,
+                localIsbns ++ isbns,
+                localOclc.flatMap(CoverChoice.Oclc.normalised).orElse(oclc),
+                mode,
+                creator,
+                fetch,
+                check
+              )
+              .map {
+                case OpenLibraryService.Result.Preview(key)     => Result.Preview(CoverChoice.Pick.OpenLibrary(key))
+                case OpenLibraryService.Result.Stored(asset)    => Result.Stored(asset)
+                case OpenLibraryService.Result.Skipped(reason)  => Result.Skipped(reason)
+                case OpenLibraryService.Result.Failed(problems) => Result.Failed(problems)
+              }
       yield result

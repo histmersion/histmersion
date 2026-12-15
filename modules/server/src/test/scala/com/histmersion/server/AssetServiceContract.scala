@@ -80,6 +80,15 @@ abstract class AssetServiceContract extends FunSuite:
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
 
+  test("locking source admission preserves the source and refuses a missing source"):
+    admitted() { world =>
+      val before = loaded(world.sources.get(key))
+      assertEquals(world.assets.locked(source), Right(source))
+      assertEquals(world.sources.get(key), Right(before))
+      assert(world.assets.locked(Asset.Source("missing")).isLeft)
+      assertEquals(figures(world), Vector.empty)
+    }
+
   test("the ingest worker and re-OCR publish converted figures through the same owning services"):
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -653,6 +662,34 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
     }
 
+  test("single-source cover selection uses the same exact numeric Calibre-id rule as batch candidates"):
+    Vector(Source.CalibreId(" 42 "), Source.CalibreId("١٢")).foreach { id =>
+      admitted() { world =>
+        given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+        val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(id)), creator))
+        val feed = LocalCollection(Right(Some(coverCopy)))
+        val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+        loaded(
+          world.sourcePictures.cover(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Preview,
+            creator,
+            calibre(world, feed),
+            CoverFiles(Bytes.Limit(1024L), unavailable),
+            remote
+          )
+        ) match
+          case SourcePictures.Result.Preview(pick) => assertEquals(pick, CoverChoice.Pick.OpenLibrary(remoteKey))
+          case other                               => fail(other.toString)
+        assertEquals(feed.ids, Vector.empty)
+        assertEquals(feed.metadataIds, Vector.empty)
+        assertEquals(remote.keys, Vector.empty)
+        assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+      }
+    }
+
   test("a local cover refusal stops the source cover action instead of acquiring a remote substitute"):
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -698,6 +735,149 @@ abstract class AssetServiceContract extends FunSuite:
       )
       assertEquals(feed.ids, Vector.empty)
       assertEquals(remote.keys, Vector.empty)
+    }
+
+  test("a missing local cover uses the retained collection's ISBN before the source fallback keys"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val metadata = collectionItem(isbn = Some(SourceCollection.Value("978-1-234567-89-0")), oclc = None)
+      val feed = LocalCollection(Right(None), Right(Some(metadata)))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9780000000009")),
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Stored(asset) => assertEquals(asset.figure, remotePicture.figure)
+        case other                               => fail(other.toString)
+      assertEquals(feed.metadataIds, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector(remoteKey))
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(1))
+      )
+    }
+
+  test("a missing local cover previews the collection's OCLC after unusable ISBNs without remote I/O"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val metadata = collectionItem(
+        isbn = Some(SourceCollection.Value("invalid")),
+        oclc = Some(SourceCollection.Value("(OCoLC)00042"))
+      )
+      val feed = LocalCollection(Right(None), Right(Some(metadata)))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector.empty,
+          Some(CoverChoice.Oclc("73")),
+          OpenLibraryService.Mode.Preview,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Preview(pick) =>
+          assertEquals(pick, CoverChoice.Pick.OpenLibrary(CoverChoice.Key.Oclc(CoverChoice.Oclc("42"))))
+        case other => fail(other.toString)
+      assertEquals(feed.metadataIds, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("collection metadata refusals stop fallback while an available local cover does not read metadata"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val missing = LocalCollection(Right(None), Left(Plugin.Failure.NotFound))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      assert(
+        world.sourcePictures
+          .cover(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            calibre(world, missing),
+            CoverFiles(Bytes.Limit(1024L), unavailable),
+            remote
+          )
+          .isLeft
+      )
+      assertEquals(missing.metadataIds, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      val present = LocalCollection(Right(Some(coverCopy)), Left(Plugin.Failure.NotFound))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector.empty,
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, present),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Stored(_) => ()
+        case other                           => fail(other.toString)
+      assertEquals(present.metadataIds, Vector.empty)
+      assertEquals(remote.keys, Vector.empty)
+    }
+
+  test("changing the Calibre link during fallback download refuses picture and zero-result checkpoint publication"):
+    val downloads: Vector[Either[Problems, OpenLibrary.Download]] = Vector(
+      Right(OpenLibrary.Download.Picture(remotePicture)),
+      Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Missing)),
+      Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+    )
+    downloads.foreach { downloaded =>
+      admitted() { world =>
+        given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+        val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+        val race = IllustrationRace(world.sources, summon[Granted.LibraryWrite])
+        val remote = new OpenLibrary.Fetch:
+          def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+            val _ = loaded(
+              race.sources.put(
+                AssetServiceContract.key,
+                written.modify(_.calibre).setTo(Some(Source.CalibreId("43"))),
+                creator
+              )(using race.library)
+            )
+            downloaded
+        val feed = LocalCollection(Right(None))
+        assertEquals(
+          world.sourcePictures.cover(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            calibre(world, feed),
+            CoverFiles(Bytes.Limit(1024L), unavailable),
+            remote
+          ),
+          Left(NonEmptyVector.one(SourcePictures.Problem.Changed(source)))
+        )
+        assertEquals(loaded(world.sources.get(key)).calibre, Some(Source.CalibreId("43")))
+        assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+        assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+        assertEquals(loaded(world.pictures.known(remotePicture.provider, Vector(remotePicture.key))), Map.empty)
+      }
     }
 
   test("the actual Calibre collection reads a granted temporary cover and publishes no local path"):
@@ -1867,9 +2047,35 @@ object AssetServiceContract:
     Some(Asset.Url("https://covers.example.test/b/isbn/9781234567890-L.jpg")),
     Some(Asset.Kind.Photo)
   )
-  final class LocalCollection(result: Either[Plugin.Failure, Option[SourceFetcher.File]]) extends SourceCollection:
+  def collectionItem(
+      isbn: Option[SourceCollection.Value],
+      oclc: Option[SourceCollection.Value]
+  ): SourceCollection.Item =
+    SourceCollection.Item(
+      SourceCollection.Id("42"),
+      SourceCollection.Metadata(
+        title = None,
+        authors = Vector.empty,
+        published = None,
+        publisher = None,
+        description = None,
+        tags = Vector.empty,
+        identifiers = (isbn
+          .map(SourceCollection.Name("isbn") -> _)
+          .toVector ++ oclc.map(SourceCollection.Name("oclc") -> _).toVector).toMap
+      ),
+      Vector.empty,
+      SourceCollection.HasCover(literal = false)
+    )
+
+  final class LocalCollection(
+      result: Either[Plugin.Failure, Option[SourceFetcher.File]],
+      metadata: Either[Plugin.Failure, Option[SourceCollection.Item]] = Right(None)
+  ) extends SourceCollection:
     private val requested = AtomicReference(Vector.empty[SourceCollection.Id])
+    private val described = AtomicReference(Vector.empty[SourceCollection.Id])
     def ids: Vector[SourceCollection.Id] = requested.get()
+    def metadataIds: Vector[SourceCollection.Id] = described.get()
     def options: SourceCollection.Options = SourceCollection.Options(
       SourceCollection.Title("Calibre fixture"),
       SourceCollection.Description("Fixture covers"),
@@ -1882,7 +2088,8 @@ object AssetServiceContract:
     def search(query: SourceCollection.Query): Either[Plugin.Failure, Vector[SourceCollection.Item]] =
       Assertions.fail("cover lookup searched the collection")
     def item(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceCollection.Item]] =
-      Assertions.fail("cover lookup read a collection item")
+      val _ = described.updateAndGet(_ :+ id)
+      metadata
     def original(
         id: SourceCollection.Id,
         format: Option[SourceFetcher.File.Extension]
