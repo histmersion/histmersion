@@ -3558,3 +3558,132 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `5b0ac518db` — `Run retained media imports in the production worker scope` | media-surface `domain/media/imports/{MediaJobRunner,ImportsControllers}.scala`; server `server/Composition.scala`; server tests `server/{MediaJobsContract,MediaJobsSuite,PostgresMediaJobsSuite,ImportsSurfaceContract}.scala` |
 | `286d0b6595` — `Prepare source-note files and publish additive figures atomically` | library-model `domain/library/notes/NoteImportService.scala`; library-infra `domain/library/notes/NoteFiles.scala` and test `NoteFilesSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
 | `Record media worker and source-note publication evidence` | this acceptance record |
+
+## 67. S7 CLI job projection and S8 single-source cover selection (2026-12-15)
+
+The incoming clean head was `094307185f` on `m7-s7`, newer than the continuation brief. No WIP commit
+was present. This continuation adds the descriptor-driven import action and Calibre-first single-source
+cover selection. **S7 and S8 remain incomplete.** No original answer, capture, registry snapshot or
+executable-ledger status was changed.
+
+### S7 import action and report rendering
+
+The shared `Projection.Job` declares the apply switch, preview body field, target command, following
+switch and defaults. `JobProjection` selects a command from the server's permitted listing, requires
+the same permission on both declarations, projects the positional argument into the request body and
+delegates following to the existing bounded follower. It refuses incompatible preview/apply settings,
+a follow without an applied job, and an unavailable or differently authorized target before sending
+a mutation. Local switches do not become HTTP query parameters. The existing transport carries the
+same authentication key on dispatch and progress reads; no feature HTTP implementation was added.
+
+`ImportOperations` uses that projection for `media import <provider>`. Master's defaults are retained:
+the action starts and follows a job, `--dry-run` previews synchronously and `--no-wait` returns its
+acknowledgement. `--apply` and `--follow` can state the action explicitly. Limit, place, event and
+refresh retain their wire inputs. JSON output and the operation catalogue's Markdown work for both
+the report and job acknowledgement. `CatalogueRendering` also registers the existing picture, asset,
+link and figure operation renderers. The provider and import operations still await production
+registration; these CLI proofs use their actual declarations in a supplied command listing.
+
+Six shared projection cases, one generic bounded-follower case and five media-action cases exercise
+the declared inputs, default job behavior, preview, acknowledgement, JSON, following, no-wait,
+permission mismatch and missing destinations. They complement the existing HTTP/MCP contract's queued
+**202 Accepted** response; they do not establish production HTTP/MCP availability or original import
+sequence/final-row equivalence.
+
+### S8 Calibre-first single-source selection
+
+`SourcePictures.cover` admits the source through its media owner, asks the supplied retained Calibre
+collection first and uses Open Library only when the local cover is absent. Local refusals stop the
+action. `CalibreCover.acquire` adds a preview that checks the guarded collection without preparing a
+thumbnail, publishing a picture or recording a checkpoint. Its apply path retains the existing shared
+transaction and Calibre-id recheck. The old `store` entry delegates to the same apply path.
+
+`Composition.acquireSourceCover` assembles the current plugin generation, guarded Calibre adapter,
+owning services and live cover files/remote settings. Filesystem/provider preparation stays before
+the publishing transaction. No grant is minted. Missing local ids and covers leave the supplied
+ISBN/OCLC fallback available; the Open Library owner still normalizes the keys and publishes its
+picture, display link and checkpoint atomically.
+
+Six new populated cases run in all four existing database/memory and collation variants of
+`AssetServiceContract`: local preview, local apply taking precedence, absent-cover fallback, OCLC
+preview with no local id, local refusal and missing-source admission. The production composition
+test now exercises this fallback entry point. This is a single-source dispatch over supplied fallback
+keys, not a completed covers batch/job or a Calibre-metadata discovery proof.
+
+### Unchanged holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 remain held with the previously captured Kindlings 0.4.1 diagnostic:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing captured failures, not new reproducer runs. No parser substitute, handwritten settings
+reader, raw-key substitution, dependency-pin change, compiler-option change or enforcement edit was made.
+No additional owner decision or rule change is requested by these commits.
+
+S7 still needs production provider-policy/pacing/retry settings, registration of its HTTP/MCP/CLI declarations
+and production registry/CLI snapshots, original import report/trace/final-row execution and restored-copy
+write/latency proofs. The positional import action and CLI report rendering are now supplied. The remaining
+original replay and restored-copy proofs are not represented as passing because these action tests pass.
+
+S8 still needs covers-run/job surfaces and batch orchestration, Calibre-only candidate selection and
+fallback keys from collection metadata, seed/CLI/HTTP assembly of note-file publication, the original-body
+file route through that flow, and post-ingest illustration/cover selection. Original covers/imports sequence
+execution, stored-row comparisons, bounded oversized-cover classification/wording and restored-copy
+write/latency proofs remain required. These independent tasks have not been attributed entirely to either
+library hold.
+
+### Verification and commit ownership
+
+The focused four-task gate passed **377 cases in 22 suite executions, zero failures and zero ignores**:
+CLI-kernel, media-wire, CLI and all four 65-case asset-service variants. Evidence:
+`target/m7-s7-s8-action-source-cover-gate.log`.
+
+All fifteen required gates passed on the committed Scala source state: root `Test/compile`, uncached
+`testOnly *` for all six media parts and all six catalogue parts, architecture and server. They executed
+**1,861 cases in 245 suite executions, zero failures and zero ignores**. Evidence:
+`target/m7-s7-s8-cli-source-covers-final-gates.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 131 cases in 38 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,241 cases in 134 suites passed, including all four 65-case asset variants, the composition fallback and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-s8-cli-source-covers-format.log` |
+| package/import declarations | twenty changed Scala files inspected; none require changes; `target/m7-s7-s8-cli-source-covers-imports.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+Initial focused invocations caught an unsupported direct JSON equality, a test-only optics import unavailable
+in CLI-kernel, dynamic uses of literal-only newtype constructors, a JSON object field-order assertion and
+`[E-ARG] pass place by name` / `pass event by name`. The fixtures now use literal declarations, compare
+object fields by key and name both target arguments. No response array was sorted and no library boundary
+or enforcement rule changed. Staging the new files also exposed their formatting differences; the ordinary
+formatter corrected them before the successful gate.
+
+All database fixtures use scoped `_test` names on loopback port 55473. Provider traffic is scripted. The
+foreground sbt server uses GraalVM Community Java 25.0.5.1 and headless AWT. The full server gate enables
+the existing converter fixture from its temporary project with offline model access. No update-oracle
+environment variable is set. No live provider request, paid provider, schema change, oracle re-recording,
+push, merge, reset, stash, other-branch change or Metals session was used. The three source commits contain
+`gpgsig` headers and were created with `git commit -S`.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `14d4ff4212` — `Project preview and apply actions through listed job commands` | wire-kernel `api/kernel/operation/Projection.scala`; cli-kernel `cli/kernel/{FileProjection,Invocation,JobProjection,Shell}.scala` and test `JobProjectionSuite.scala`; cli `cli/JobFollowing.scala` and test `JobFollowingSuite.scala` |
+| `a7af9ab384` — `Project media import jobs and render their CLI reports` | wire-kernel `api/kernel/operation/Projection.scala`; cli-kernel `cli/kernel/JobProjection.scala` and test `JobProjectionSuite.scala`; media-wire `api/media/imports/ImportOperations.scala`; cli `cli/CatalogueRendering.scala` and test `MediaImportCommandSuite.scala`; `docs/media-providers.md`; `docs/user-guide/how-to/open-data.md` |
+| `a27fd1d292` — `Prefer guarded Calibre covers before remote acquisition` | media-model `domain/media/covers/SourcePictures.scala`; server `server/{CalibreCover,Composition,histmersionServer}.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite,OpenLibraryCompositionSuite,TestComposition}.scala` |
+| `Record media CLI and source-cover continuation evidence` | this acceptance record |
