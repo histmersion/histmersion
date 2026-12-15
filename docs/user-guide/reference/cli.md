@@ -9,6 +9,8 @@ On `next`, `media covers` starts and follows a source pictures job with `media.w
 `--dry-run` previews its candidates; `--no-wait` returns the queued job. `--citekey`, `--isbn`, `--limit`
 and `--refresh` restrict the request. `--no-covers` and `--no-illustrations` exclude either role;
 `--no-calibre` and `--no-open-library` select the cover providers independently.
+With a nonblank `--citekey`, an apply answers synchronously with the detailed report; `--follow` explicitly
+selects the job instead. Bulk applies still start a job.
 Calibre covers precede Open Library fallback; illustrations come from the source's stored figures.
 The report and acknowledgement support `--json`. `media covers-job --body '<request JSON>'` exposes
 the underlying job operation directly. Collection reads use the server's retained plugin authority.

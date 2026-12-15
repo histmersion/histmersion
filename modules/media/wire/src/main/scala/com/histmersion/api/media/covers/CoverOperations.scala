@@ -117,7 +117,8 @@ object CoverOperations extends Catalogue[CoverOperations], Rendered[CoverOperati
               words(Start),
               Command.Parameter.Name("follow"),
               Projection.Action.Mode.Apply,
-              Projection.Action.Following.Automatic
+              Projection.Action.Following.Automatic,
+              single = Vector(Command.Parameter.Name("citekey"))
             )
           )
         )
