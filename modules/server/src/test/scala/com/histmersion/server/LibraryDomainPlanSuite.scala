@@ -1,0 +1,383 @@
+package com.histmersion
+package server
+
+import api.library.Citekey as WireCitekey
+import api.library.sources.{Patch as WirePatch, Put as WirePut, Rename as WireRename}
+import domain.automation.data.{AutomationExchange, AutomationProtocol}
+import domain.automation.goals.GoalService
+import domain.automation.worklists.{PostgresQueueRepository, QueueItem, QueueService}
+import domain.kernel.creator.Creator
+import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import domain.kernel.problem.Problems
+import domain.library.{Citekey, LibraryState, WritingControllers}
+import domain.library.acquisition.{AssessmentService, PostgresAssessmentRepository}
+import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
+import domain.library.data.LibraryProtocol
+import domain.library.exchange.LibraryExchange
+import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
+import domain.library.sources.{Deletion, PostgresSourceRepository, Samples, Source, SourceService}
+import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchState}
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import server.data.{IdentityContribution, IdentityProtocol}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  BundlePlan,
+  Carried,
+  ContributedBundles,
+  Kind,
+  ManifestEncoding,
+  MergePlanner,
+  MergePlans,
+  MergeRule,
+  PlanQuestions,
+  PlanRelabels,
+  StoredBundles
+}
+import util.data.registry.Registry
+import util.database.{Instance, Schema, SharedMemory, TestDatabase}
+import util.identity.{IdentityExchange, Origin, OriginService, PostgresIdentityExchange, Record, Tombstone}
+import util.storage.{Files, Location, Root}
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
+import java.util.UUID
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+
+import scala.caps.SharedCapability
+
+final class LibraryDomainPlanSuite extends FunSuite:
+  private enum Twin(val label: String):
+    case Memory extends Twin("memory")
+    case Database extends Twin("postgres")
+
+  private val codec = BundleEncoding.withManifests(ManifestEncoding())
+  private val registry = Registry
+    .from(Vector(LibraryProtocol.contribution, IdentityProtocol.contribution, AutomationProtocol.contribution))
+    .fold(problem => fail(problem.toString), identity)
+  private val decisions = MergeOracleFixture().settings
+  private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+  private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
+
+  private def section(heading: String): String =
+    val lines = DataOracle.resource("library/exchange.txt").linesIterator.toVector
+    val start = lines.indexOf(heading)
+    assert(start >= 0, heading)
+    lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
+
+  private trait World extends SharedCapability:
+    def sources(site: SourceService.Site): SourceService
+    val exchange: LibraryExchange
+    val identities: IdentityExchange
+    val automation: AutomationExchange
+    val queue: QueueService
+    def planner(snapshots: MergePlanner.Snapshots): MergePlanner
+
+  private def fixture[A](twin: Twin, name: String, site: SourceService.Site)(use: World => A): A = twin match
+    case Twin.Memory =>
+      val memory = SharedMemory()
+      val state = memory.cell(LibraryState.empty)
+      val plans = memory.cell(())
+      val source = SourceService.InMemory(state, site)
+      val contribution = LibraryExchange.inMemory(
+        state,
+        AssessmentService.InMemory(memory.cell(AssessmentService.State.empty), source, site.clock),
+        Files.inMemory(Location.IngestOriginals),
+        codec,
+        Bundle.PageSize(2),
+        Bundle.Chunk(4096),
+        site.chunk
+      )
+      val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
+      val queueSite = Carried.Site(TestComposition.clock, site.ids, site.origin)
+      val worklist = QueueService.InMemory(memory.cell(Vector.empty), queueSite)
+      val automated = AutomationExchange(
+        GoalService.InMemory(memory.cell(GoalService.State.empty), identity, queueSite),
+        worklist,
+        BundleWiring.automationReferences(source, ArticleService.InMemory(memory.cell(ResearchState.empty)), worklist),
+        memory,
+        codec
+      )
+      use(new World:
+        def sources(site: SourceService.Site): SourceService = SourceService.InMemory(state, site)
+        val exchange: LibraryExchange = contribution
+        val identities: IdentityExchange = identity
+        val automation: AutomationExchange = automated
+        val queue: QueueService = worklist
+        def planner(snapshots: MergePlanner.Snapshots): MergePlanner = MergePlanner.InMemory(plans, snapshots))
+    case Twin.Database =>
+      TestDatabase.scratch(name) { settings =>
+        TestDatabase.opened(settings, Instance.Holder("library-domain-plan")) { database =>
+          val _ = accepted(database.migrate())
+          val contribution = LibraryExchange(
+            database.transactor,
+            SourceExchange(PostgresSourceExchange()),
+            FindingExchange(PostgresFindingExchange()),
+            CitationExchange(PostgresCitationExchange()),
+            AssessmentService(database.transactor, PostgresAssessmentRepository(), site.clock),
+            Files.inMemory(Location.IngestOriginals),
+            codec,
+            Bundle.PageSize(2),
+            Bundle.Chunk(4096),
+            site.chunk
+          )
+          val identity = IdentityExchange(database.transactor, PostgresIdentityExchange())
+          val queueSite = Carried.Site(TestComposition.clock, site.ids, site.origin)
+          val worklist = QueueService(database.transactor, PostgresQueueRepository(), queueSite)
+          val automated = BundleWiring.automation(
+            database.transactor,
+            database.transactor,
+            SourceService(database.transactor, PostgresSourceRepository(), site, Source.Referrer.Registry.none),
+            ArticleService(database.transactor, PostgresArticleRepository()),
+            queueSite
+          )
+          use(new World:
+            def sources(site: SourceService.Site): SourceService =
+              SourceService(database.transactor, PostgresSourceRepository(), site, Source.Referrer.Registry.none)
+            val exchange: LibraryExchange = contribution
+            val identities: IdentityExchange = identity
+            val automation: AutomationExchange = automated
+            val queue: QueueService = worklist
+            def planner(snapshots: MergePlanner.Snapshots): MergePlanner = MergePlanner(database.transactor, snapshots))
+        }
+      }
+
+  final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
+    private val at = AtomicInteger(0)
+    def next(): Either[Problems, Option[Vector[Byte]]] =
+      val offset = at.getAndAdd(4096)
+      Right(Option.when(offset < bytes.size)(bytes.slice(offset, offset + 4096)))
+
+  private def archives(world: World, instance: Bundle.Instance, clock: Clock): StoredBundles =
+    val source = ContributedBundles(
+      registry,
+      Vector(world.exchange, IdentityContribution(world.identities, codec), world.automation),
+      OriginService.InMemory(
+        Some(Origin(instance.id, instance.label, Record.Time.lift.carried(Source.Time.of(clock))))
+      ),
+      Schema.Version("116"),
+      codec,
+      Bundle.PageSize(2)
+    )
+    StoredBundles(
+      Files.inMemory(Location.Bundles),
+      source,
+      Bundle.Settings(
+        Root("bundles"),
+        Duration.ofDays(1),
+        Bundle.PageSize(2),
+        Bundle.Chunk(4096),
+        upload = Bundle.Bytes(10485760L),
+        record = Bundle.Bytes(1048576L),
+        manifest = Bundle.Bytes(1048576L)
+      ),
+      Schema.Version("116"),
+      codec,
+      clock
+    )
+
+  private def exported(archives: StoredBundles): Vector[Byte] =
+    val bytes = Vector.newBuilder[Byte]
+    val output = new Bundle.Output:
+      def write(part: Vector[Byte]): Either[Problems, Unit] =
+        bytes ++= part
+        Right(())
+    val _ = accepted(archives.write(Bundle.Scope(None), output))
+    bytes.result()
+
+  private def request(archives: StoredBundles, bytes: Vector[Byte]): MergePlanner.Request = accepted(
+    archives.read(Input(bytes)) { opened =>
+      Right(
+        MergePlanner.Request(opened.manifest, opened.entries, Vector.empty, None, decisions, problems = opened.problems)
+      )
+    }
+  )
+
+  Twin.values.foreach { twin =>
+    test(s"${twin.label}: both library plan rounds consume the owners' actual shared and divergent exports") {
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      val requests = DataReplay.requests("LibraryOracleSuite")
+      def response(index: Int): Json = DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
+      val from = Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(response(1), "source"), "origin")))
+      val into = Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(response(24), "into"), "id")))
+      val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
+      val clock = new Clock:
+        def instant(): Instant = moment.get()
+        def getZone(): ZoneId = ZoneOffset.UTC
+        override def withZone(zone: ZoneId): Clock = Clock.fixed(instant(), zone)
+      val offered = AtomicReference(Vector.empty[UUID])
+      val ids = new IdSource:
+        def next[E](): Id[E] =
+          Id.of[E](offered.getAndUpdate(_.drop(1)).headOption.getOrElse(fail("no source identity input")))
+      val site = Samples.site.modify(_.clock).setTo(clock).modify(_.ids).setTo(ids).modify(_.origin).setTo(from)
+      val homeSite = site.modify(_.origin).setTo(into)
+      fixture(twin, "m8_s6_library_work", site) { work =>
+        fixture(twin, "m8_s6_library_home", site) { home =>
+          def execute(index: Int, world: World, active: SourceService.Site): Unit =
+            val source = world.sources(active)
+            val request = requests(index)
+            val key = Citekey.lift
+              .parsed(
+                readFromString[WireCitekey]("\"" + request.path.stripPrefix("/api/sources/").takeWhile(_ != '/') + "\"")
+              )
+              .fold(problem => fail(problem.toString), identity)
+            val body = String(request.input.toArray, UTF_8)
+            val _ = moment.updateAndGet(_.plusSeconds(1L))
+            if request.method == "PUT" then
+              val row = DataOracle.field(response(index), "source")
+              val existing =
+                accepted(source.citekeys).flatMap(key => accepted(source.findings(key))).map(_.uid.shown).toSet
+              offered.set(
+                Vector(UUID.fromString(DataOracle.text(row, "uid"))) ++
+                  DataOracle
+                    .array(response(index), "findings")
+                    .map(row => DataOracle.text(row, "uid"))
+                    .filterNot(existing)
+                    .map(UUID.fromString)
+              )
+              val _ = accepted(
+                source.put(key, accepted(WritingControllers.domain(readFromString[WirePut](body))), summon[Creator])
+              )
+              assertEquals(offered.get(), Vector.empty)
+            else if request.method == "PATCH" then
+              val _ = accepted(
+                source.patch(key, accepted(WritingControllers.domain(readFromString[WirePatch](body))), summon[Creator])
+              )
+            else if request.path.endsWith("/rename") then
+              val to = Citekey.lift
+                .parsed(readFromString[WireRename](body).newCitekey)
+                .fold(problem => fail(problem.toString), identity)
+              val _ = accepted(source.rename(key, to, summon[Creator]))
+            else if request.path.endsWith("/delete") then
+              val before = accepted(source.get(key))
+              val done = accepted(source.delete(key, Deletion.Mode.Apply, summon[Creator]))
+              accepted(
+                world.identities.bury(
+                  Tombstone(
+                    before.uid,
+                    Kind.Source.record,
+                    before.origin,
+                    Record.Time.lift.carried(Source.Time.of(clock))
+                  )
+                )
+              )
+              offered.set(Vector(UUID.nameUUIDFromBytes("library-deletion-log".getBytes(UTF_8))))
+              val _ = accepted(
+                world.queue.add(
+                  QueueItem.Add(
+                    QueueItem.List.Log,
+                    readFromString[QueueItem.Text](
+                      writeToString(
+                        s"deleted ${before.citekey.shown} (${before.title.shown}): ${done.edgesIn.size} edges in (parked), ${done.aliases.size} aliases"
+                      )
+                    ),
+                    Some(QueueItem.Topic("2026-01-02")),
+                    None
+                  )
+                )(using Creator.Manual(Creator.Part.Known(Creator.Surface.Internal)))
+              )
+              assertEquals(offered.get(), Vector.empty)
+            else fail(s"unsupported library setup request $index")
+          Vector(1, 2, 3, 4).foreach(index => execute(index, work, site))
+          val reader = archives(work, Bundle.Instance(from, Some(Origin.Label("zxlib"))), clock)
+          val initial = request(reader, exported(reader))
+          val firstRun = accepted(
+            LibraryExchange.planned(
+              initial,
+              LibraryExchange.Snapshot(Vector.empty, Vector.empty, Vector.empty, Map.empty),
+              codec,
+              site.chunk
+            )
+          )
+          val ledger = firstRun.foreign
+            .map(line =>
+              line.foreign -> MergePlanner.LedgerEntry(line.uid, BundlePlan.Ledger(line.foreignRev, Some(line.rev)))
+            )
+            .toMap
+          Vector(1, 2, 3, 4).foreach(index => execute(index, home, site))
+          Vector(8, 10, 12, 14, 16, 18).foreach(index => execute(index, work, site))
+          Vector(9, 11, 13, 15, 17).foreach(index => execute(index, home, homeSite))
+          val bundle = exported(reader)
+          val foundation = new MergeRule.Set.Foundation:
+            def detached: Either[Problems, MergeRule.Set.Base] = home.identities
+              .snapshot(None)
+              .map(state =>
+                MergeRule.Set.Base(
+                  Bundle.Instance(into, None),
+                  state.redirects.map(row => row.retired -> row.current).toMap,
+                  ledger,
+                  state.tombstones.map(_.record).toSet,
+                  Set.empty,
+                  Map.empty,
+                  Vector.empty
+                )
+              )
+          val snapshots = accepted(
+            MergeRule.Set.of(
+              registry,
+              Vector(home.exchange, IdentityContribution(home.identities, codec), home.automation),
+              foundation
+            )
+          )
+          val plans = twin match
+            case Twin.Memory   => MergePlans.InMemory(home.planner(snapshots), snapshots, reader)
+            case Twin.Database => MergePlans(home.planner(snapshots), snapshots, reader)
+          def plan(answers: Vector[PlanQuestions.Answer]): MergePlanner.Result =
+            accepted(plans.planFile(Input(bundle), MergePlans.Resolutions(answers, None), decisions)(using readGrant))
+          val before = exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock))
+          val first = plan(Vector.empty)
+          assertEquals(
+            first.issues.issues.map(_.issue.id.shown),
+            DataOracle.array(response(24), "issues").map(DataOracle.text(_, "id"))
+          )
+          val answers = first.issues.issues
+            .filter(_.decision.isEmpty)
+            .map(value =>
+              val choice = if value.issue.kind == PlanQuestions.Kind.CitekeyCollision then
+                PlanQuestions
+                  .Choice(PlanQuestions.Alternative.RenameRight, Some(PlanRelabels.Label("zxtaken2020_xlib")))
+              else PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None)
+              PlanQuestions.Answer(value.issue.id, choice, None)
+            )
+          val second = plan(answers)
+          assertEquals(
+            second.issues.issues.map(_.issue.id.shown),
+            DataOracle.array(response(25), "issues").map(DataOracle.text(_, "id"))
+          )
+          val local = home.sources(homeSite)
+          val foreign = work.sources(site)
+          val names = (accepted(local.citekeys).map(key => accepted(local.get(key))) ++ accepted(foreign.citekeys).map(
+            key => accepted(foreign.get(key))
+          ))
+            .map(source => source.uid.shown -> s"source:${source.citekey.shown}")
+            .toMap ++
+            Map(from.shown -> "instance:lib", into.shown -> "instance:home")
+          Vector(
+            ("# home merges lib: the first plan", first, Vector.empty[PlanQuestions.Answer]),
+            ("# home merges lib: the plan, every issue answered", second, answers)
+          ).foreach { (heading, result, answers) =>
+            val golden = section(heading)
+            assertEquals(
+              DomainPlanOracle(names).answer(result, answers),
+              "200 " + golden.stripSuffix("\n"),
+              heading + "\n" + MergeOracleView.rows(result).mkString("\n") + "\n" + MergeOracleView
+                .effects(result)
+                .toString
+            )
+            assertEquals(plan(answers).hash, result.hash)
+          }
+          assertEquals(exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock)), before)
+        }
+      }
+    }
+  }

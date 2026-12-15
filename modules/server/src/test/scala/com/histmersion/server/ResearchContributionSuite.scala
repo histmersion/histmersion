@@ -613,7 +613,7 @@ final class ResearchContributionSuite extends FunSuite:
           val expected = DataOracle.json(String(DataReplay.expected(request).body.toArray, UTF_8))
           if request.path.startsWith("/api/sources/") then
             val row = DataOracle.field(expected, "source")
-            moment.set(Instant.parse(DataOracle.text(row, "updatedAt")))
+            moment.set(TestComposition.clock.instant())
             offered.set(Some(UUID.fromString(DataOracle.text(row, "uid"))))
             val key = readFromString[api.library.Citekey](
               writeToString(Json.fromString(request.path.stripPrefix("/api/sources/")))
@@ -770,6 +770,11 @@ final class ResearchContributionSuite extends FunSuite:
             model.input(asked, incoming, local, ancestry).modify(_.here).setTo(Bundle.Instance(homeOrigin, None))
           val before = accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot)
           val first = accepted(MergePlanner.decide(input, Vector.empty, None))
+          val originalPlan = DataOracle.json(String(DataReplay.expected(requests(24)).body.toArray, UTF_8))
+          assertEquals(
+            first.issues.issues.map(_.issue.id.shown),
+            DataOracle.array(originalPlan, "issues").map(DataOracle.text(_, "id"))
+          )
           val answers = first.issues.issues
             .filter(_.decision.isEmpty)
             .map(value =>
