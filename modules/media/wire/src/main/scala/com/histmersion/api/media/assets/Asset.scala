@@ -2,11 +2,11 @@ package com.histmersion
 package api.media.assets
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.creator.Creation
 import api.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -141,7 +141,7 @@ object Asset:
     )
 
   object Write:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
 
     final case class Patch(
         revision: Revision,

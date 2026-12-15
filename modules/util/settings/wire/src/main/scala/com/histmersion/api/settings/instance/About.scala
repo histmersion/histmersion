@@ -1,10 +1,10 @@
 package com.histmersion
 package api.settings.instance
 
-import api.kernel.WireConfig.given
 import api.settings.Field
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

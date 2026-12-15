@@ -3,7 +3,6 @@ package api.catalogue.places
 
 import api.jobs.JobInfo
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Command,
@@ -21,6 +20,7 @@ import api.kernel.operation.{
 import api.kernel.time.Year
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 

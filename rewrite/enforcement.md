@@ -268,7 +268,7 @@ capture checking, separation checking and every rule other than E-CONST remain e
 | Secrets cannot be printed or serialised | G73 | M-TYPE (`Secret` has no `Show`, codec or `CanEqual`; `toString` constant) + E-DERIVE refuses a codec for it | compile | — |
 | One markup type; markup reaches the DOM only through the sink | G96, ADR 0016 | M-TYPE (`Html` only from `html"…"`) + M-RULES E-HTML (`innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`, Laminar's `htmlProp`, `htmlAttr` and `foreign…Element` outside `web-kernel`, where the sink lives; any other `…Html` newtype) | compile | HtmlSink, HtmlNewtype |
 | The page sends every request through one type | G105, G107, W3 | M-RULES E-RAWREQ (`fetch`, `XMLHttpRequest`, `WebSocket`, scala-js-dom's `Ajax` outside `web-kernel`) | compile | — |
-| Schemas from Kindlings annotations; one Jsoniter config for codecs and schemas | G48, ADR 0026 | M-DERIVE + M-RULES E-SCHEMA (a `Schema` built by hand or a second `JsoniterConfig`) | compile | G48, SchemaConfig |
+| Schemas from Kindlings annotations; one Jsoniter config home in boundary-json for wire and stored codecs and schemas | G48, ADR 0026 | M-DERIVE + M-RULES E-SCHEMA (a `Schema` built by hand or a `JsoniterConfig` given outside boundary-json) | compile | G48, SchemaConfig |
 | `NonEmptyVector` for "at least one" | G66 | M-RULES E-NONEMPTY (`.head` on a `List`/`Vector`; a pattern on a `NonEmptyVector`'s structure) | compile | NonEmptyPattern |
 
 ### 5.3 Problems

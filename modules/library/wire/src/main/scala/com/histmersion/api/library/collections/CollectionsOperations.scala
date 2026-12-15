@@ -2,7 +2,6 @@ package com.histmersion
 package api.library.collections
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Command,
@@ -20,6 +19,7 @@ import api.kernel.operation.{
 import api.library.Citekey
 import api.library.acquisition.Ingested
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

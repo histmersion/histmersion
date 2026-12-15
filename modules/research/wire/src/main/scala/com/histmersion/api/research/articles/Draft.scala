@@ -2,11 +2,11 @@ package com.histmersion
 package api.research.articles
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.problem.Problem
 import api.library.formatting.FormatIssue
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -172,7 +172,7 @@ object Draft:
       case Flaw.Empty => "the body is empty"
 
   object Asked:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
 
     final case class Edit(op: Op, anchor: Anchor, text: Option[Passage])
         derives KindlingsJsonValueCodec,

@@ -2,7 +2,6 @@ package com.histmersion
 package api.library.sources
 
 import api.catalogue.pictures.CardPicture
-import api.kernel.WireConfig.given
 import api.kernel.creator.Creation
 import api.kernel.time.Year
 import api.library.Citekey
@@ -10,6 +9,7 @@ import api.library.findings.Finding
 import api.library.formatting.FormatIssue
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named

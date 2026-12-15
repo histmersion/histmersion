@@ -2,7 +2,6 @@ package com.histmersion
 package api.library.search
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Exchange,
@@ -19,6 +18,7 @@ import api.kernel.operation.{
 import api.kernel.time.Year
 import api.library.findings.Finding
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec

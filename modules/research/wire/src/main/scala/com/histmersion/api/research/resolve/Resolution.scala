@@ -1,13 +1,13 @@
 package com.histmersion
 package api.research.resolve
 
-import api.kernel.WireConfig.given
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.sources.Source as LibrarySource
 import api.research.articles.{Article as ResearchArticle, Slug}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

@@ -1,12 +1,15 @@
-package com.histmersion.api.personal
+package com.histmersion
+package api.personal
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.time.Instant
 
 final case class ReadMark(

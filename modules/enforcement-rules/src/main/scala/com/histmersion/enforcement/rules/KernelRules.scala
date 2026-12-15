@@ -64,8 +64,8 @@ final class KernelRules(placement: Placement, testSources: Boolean):
 
   def given_(symbol: Symbol, result: Type, position: SrcPos)(using Context): Unit =
     if symbol.is(Flags.Given) && Names.qualified(result.widenDealias.typeSymbol).endsWith(".JsoniterConfig") &&
-      !placement.inArea("wire-kernel")
-    then error(Rule.Schema, "a second JsoniterConfig: codecs and schemas share the one in wire-kernel", position)
+      !placement.inArea("boundary-json")
+    then error(Rule.Schema, "a second JsoniterConfig: codecs and schemas share the one in boundary-json", position)
 
   def classDefinition(cls: ClassSymbol, position: SrcPos)(using Context): Unit =
     if !testSources then

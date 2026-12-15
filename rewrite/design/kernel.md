@@ -198,11 +198,15 @@ own, `boundary-http` (M4). `EntityLawSuite`, `SecretSuite` and the capture canar
   `com.histmersion.config` (config) — deriving one anywhere else is a compile error (`../enforcement.md` E-DERIVE).
   The plugin testkit (M4, lane 2) adds one scope of its own, `com.histmersion.plugin.testkit.recorded`: the JSON of a
   recorded HTTP exchange, which a plugin's test writes and replays (`plugins.md` §1, the testkit).
-- One `JsoniterConfig` for codecs and schemas (ADR 0026), given in the wire kernel.
+- One `JsoniterConfig` home for codecs and schemas (ADR 0026), given in `boundary-json`.
 
-**As built (M0, `wire-kernel`, first slice).** `WireConfig.json` is the one `JsoniterConfig` (circe-like objects, enums
+**As built (M0; shared home in `boundary-json`, owner decision 2026-12-15).**
+`kernel.boundary.json.WireConfig.json` is the shared default `JsoniterConfig` (circe-like objects, enums
 of words as strings, collections required and empty as empty, unknown fields skipped; E-SCHEMA refuses a second one); a
-wire record imports `WireConfig.given` and `derives KindlingsJsonValueCodec, KindlingsSchema`. `Outcome` on the wire
+wire record imports `kernel.boundary.json.WireConfig.given` and `derives KindlingsJsonValueCodec, KindlingsSchema`.
+Wire and stored-row codecs share this home, already visible to every infra part and `wire-kernel`;
+E-SCHEMA refuses configuration givens elsewhere. Stored rows that must refuse unknown keys import
+`kernel.boundary.json.WireConfig.Strict.given`, without a local configuration or fallback. `Outcome` on the wire
 (`api.kernel.problem`) is written as its case's name, and `OutcomeWireSuite` proves the schema enumerates exactly the
 strings the codec writes. **As built (M4 W1, owner decision 2026-12-05):** a write input (`Source.Put`, `Source.Patch`
 and its parts) is decoded strictly: its records live in files of their own (`api.library.sources.Put`, `Patch`, exported

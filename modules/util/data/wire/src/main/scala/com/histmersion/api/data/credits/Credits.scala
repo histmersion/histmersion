@@ -1,7 +1,7 @@
 package com.histmersion
 package api.data.credits
 
-import api.kernel.WireConfig.given
+import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

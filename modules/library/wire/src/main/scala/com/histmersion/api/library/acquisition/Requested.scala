@@ -1,9 +1,9 @@
 package com.histmersion
 package api.library.acquisition
 
-import api.kernel.WireConfig.Strict.given
 import api.kernel.time.Year
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.Strict.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

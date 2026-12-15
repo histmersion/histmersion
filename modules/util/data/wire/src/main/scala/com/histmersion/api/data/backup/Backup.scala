@@ -3,10 +3,10 @@ package api.data.backup
 
 import api.data.storage.StorageReport
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 

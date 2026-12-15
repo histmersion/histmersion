@@ -1,6 +1,8 @@
-package com.histmersion.api.catalogue.periods
+package com.histmersion
+package api.catalogue.periods
 
-import com.histmersion.api.kernel.WireConfig.given
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

@@ -2,13 +2,13 @@ package com.histmersion
 package api.research.articles
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.citations.Edge as WireEdge
 import api.library.sources.Source as WireSource
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}

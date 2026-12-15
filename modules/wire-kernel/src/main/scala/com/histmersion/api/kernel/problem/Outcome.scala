@@ -1,6 +1,8 @@
-package com.histmersion.api.kernel.problem
+package com.histmersion
+package api.kernel.problem
 
-import com.histmersion.api.kernel.WireConfig.given
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 

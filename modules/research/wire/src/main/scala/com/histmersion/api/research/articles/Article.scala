@@ -2,7 +2,6 @@ package com.histmersion
 package api.research.articles
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.creator.Creation
 import api.kernel.time.Year
 import api.library.Citekey
@@ -10,6 +9,7 @@ import api.library.formatting.{FormatIssue, FormatMarkdown}
 import api.library.sources.Source as WireSource
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{writeToString, JsonValueCodec}
@@ -324,7 +324,7 @@ object Article:
   export Asked.{Import, Patch, Put, Rename}
 
   object Asked:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
 
     final case class Import(
         text: Import.Text,

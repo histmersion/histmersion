@@ -1,5 +1,5 @@
 package com.histmersion
-package api.kernel
+package kernel.boundary.json
 
 import hearth.kindlings.jsoniterderivation.JsoniterConfig
 

@@ -1,10 +1,10 @@
 package com.histmersion
 package api.library.acquisition
 
-import api.kernel.WireConfig.given
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

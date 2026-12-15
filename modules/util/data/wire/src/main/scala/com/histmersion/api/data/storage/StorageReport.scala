@@ -1,10 +1,11 @@
 package com.histmersion
 package api.data.storage
 
-import api.kernel.{Markdown, WireConfig}
-import WireConfig.given
+import api.kernel.Markdown
 import kernel.Newtype
+import kernel.boundary.json.WireConfig
 import kernel.boundary.json.NewtypeJson.given
+import WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

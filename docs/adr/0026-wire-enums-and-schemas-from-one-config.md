@@ -43,6 +43,14 @@ which is the problem body (`Api.Error`).
 
 ## Consequences
 
+On `next`, owner decision 2026-12-15 places both `WireConfig.json` and `WireConfig.Strict.json` in
+`kernel.boundary.json`, part `boundary-json`. Wire codecs and stored-row codecs already depend on that part.
+E-SCHEMA admits configuration givens only there. Strict stored decoding uses the same strict configuration
+as wire write inputs; it defines no local configuration and has no permissive fallback.
+
+Owner decision 2026-12-16 keeps this relocation and E-SCHEMA's new home together in PR #569.
+The base branch's old E-SCHEMA may fail `integrity-base-rules` once for that PR; every other check must pass.
+
 Wire output changed for every enum of words that had no `WireEnum` codec (unreleased: allowed). A new file deriving a
 schema without the config fails the contract rule instead of silently deriving with Kindlings' default.
 

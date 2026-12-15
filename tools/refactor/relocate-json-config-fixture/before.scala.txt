@@ -1,0 +1,13 @@
+package com.histmersion
+package api.sample
+
+import com.histmersion.api.kernel.WireConfig.given
+import api.kernel.WireConfig.Strict.given
+import api.kernel.{Markdown, WireConfig}
+import WireConfig.given
+
+object Sample:
+  val text = "api.kernel.WireConfig"
+  def strict: Unit =
+    import api.kernel.WireConfig.Strict.given
+    ()

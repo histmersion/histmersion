@@ -2,7 +2,6 @@ package com.histmersion
 package api.media.assets
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Command,
@@ -18,6 +17,7 @@ import api.kernel.operation.{
   Surfaces
 }
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 

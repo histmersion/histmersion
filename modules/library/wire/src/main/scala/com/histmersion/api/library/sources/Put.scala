@@ -1,11 +1,13 @@
-package com.histmersion.api.library.sources
+package com.histmersion
+package api.library.sources
 
-import com.histmersion.api.kernel.WireConfig.Strict.given
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.api.library.citations.Edge
-import com.histmersion.api.library.findings.Finding
-import com.histmersion.api.library.sources.Source.*
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.time.Year
+import api.library.citations.Edge
+import api.library.findings.Finding
+import api.library.sources.Source.*
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.Strict.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 

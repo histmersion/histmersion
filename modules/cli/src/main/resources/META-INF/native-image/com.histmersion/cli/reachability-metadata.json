@@ -2380,7 +2380,7 @@
       ]
     },
     {
-      "type": "com.histmersion.api.kernel.WireConfig$",
+      "type": "com.histmersion.kernel.boundary.json.WireConfig$",
       "fields": [
         {
           "name": "json$lzy1"
@@ -2388,7 +2388,7 @@
       ]
     },
     {
-      "type": "com.histmersion.api.kernel.WireConfig$Strict$",
+      "type": "com.histmersion.kernel.boundary.json.WireConfig$Strict$",
       "fields": [
         {
           "name": "json$lzy2"

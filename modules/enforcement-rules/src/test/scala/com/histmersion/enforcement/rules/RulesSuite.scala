@@ -785,6 +785,19 @@ final class RulesSuite extends munit.FunSuite:
       )
     )
     admits(tapir, Map(schema, "src/main/scala/A.scala" -> (wireHeader + "final class A\n")))
+    val configuration = Map(
+      config,
+      "src/main/scala/A.scala" -> ("package com.histmersion.kernel.boundary.json\n\n" +
+        "import hearth.kindlings.jsoniterderivation.JsoniterConfig\n\n" +
+        "object A:\n  given JsoniterConfig = JsoniterConfig()\n")
+    )
+    val configRoots = List("com.histmersion.kernel.boundary.json", "hearth.kindlings.jsoniterderivation")
+    admits(Placement("boundary-json", "boundary", configRoots), configuration)
+    refuses(
+      Rule.Schema,
+      Placement("wire-kernel", "kernel", configRoots),
+      configuration
+    )
 
   test("E-NULL: .nn and null literals outside the boundaries and the util infra parts"):
     refuses(Rule.Null, infra, file(header + "object A:\n  def text(s: String | Null): String = s.nn\n"))

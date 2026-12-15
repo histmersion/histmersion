@@ -2,7 +2,7 @@ package com.histmersion
 package api.kernel
 
 import api.kernel.PatchCodecSuite.Input
-import api.kernel.WireConfig.Strict.given
+import kernel.boundary.json.WireConfig.Strict.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

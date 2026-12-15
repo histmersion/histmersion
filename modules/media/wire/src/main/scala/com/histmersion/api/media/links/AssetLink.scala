@@ -2,11 +2,11 @@ package com.histmersion
 package api.media.links
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.creator.Creation
 import api.media.assets.Asset
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -99,7 +99,7 @@ object AssetLink:
     object Value extends Newtype[Boolean, Pure]
 
   object Write:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
 
     final case class Create(
         citekey: Asset.Source,

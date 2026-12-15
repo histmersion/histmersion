@@ -1,11 +1,11 @@
 package com.histmersion
 package api.jobs
 
-import api.kernel.WireConfig.given
 import api.kernel.operation.{Operation, Output}
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 

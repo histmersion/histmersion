@@ -1,9 +1,9 @@
-package com.histmersion.api.catalogue.gazetteer
+package com.histmersion
+package api.catalogue.gazetteer
 
-import com.histmersion.api.jobs.JobInfo
-import com.histmersion.api.kernel.Markdown
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{
+import api.jobs.JobInfo
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -17,13 +17,15 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
-import io.github.iltotore.iron.constraint.any.Pure
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
+import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.{query, stringBody, EndpointIO}
 
 sealed trait GazetteerOperations[I, O]

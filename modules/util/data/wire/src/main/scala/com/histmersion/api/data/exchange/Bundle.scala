@@ -3,10 +3,10 @@ package api.data.exchange
 
 import api.data.backup.Backup
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.problem.Problem
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -32,7 +32,7 @@ object Bundle:
   object Time extends Newtype[Instant, Pure]
   type Label = Label.T
   object Label extends Newtype[String, Pure]:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
     @encodedName("BundleLabel")
     final case class Change(expected: Option[Label], label: Option[Label])
         derives KindlingsJsonValueCodec,

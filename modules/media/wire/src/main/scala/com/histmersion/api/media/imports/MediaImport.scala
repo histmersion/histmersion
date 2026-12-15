@@ -2,9 +2,9 @@ package com.histmersion
 package api.media.imports
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.Strict.given
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.Strict.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

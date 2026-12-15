@@ -2,7 +2,6 @@ package com.histmersion
 package api.catalogue.events
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Command,
@@ -15,6 +14,7 @@ import api.kernel.operation.{
   Requires,
   Surfaces
 }
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

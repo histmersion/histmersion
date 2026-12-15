@@ -1,8 +1,10 @@
-package com.histmersion.api.library.sources
+package com.histmersion
+package api.library.sources
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.library.findings.Finding
-import com.histmersion.kernel.Newtype
+import api.library.findings.Finding
+import kernel.Newtype
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

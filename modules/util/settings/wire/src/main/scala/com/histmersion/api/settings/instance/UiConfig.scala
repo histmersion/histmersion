@@ -1,10 +1,12 @@
-package com.histmersion.api.settings.instance
+package com.histmersion
+package api.settings.instance
 
-import com.histmersion.api.kernel.BuildId
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.kernel.BuildId
+import api.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure

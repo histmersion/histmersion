@@ -2,7 +2,6 @@ package com.histmersion
 package api.research.articles
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.given
 import api.kernel.operation.{
   Catalogue,
   Command,
@@ -26,6 +25,7 @@ import api.library.search.Search
 import api.research.articles.Article.Import
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 import util.nonempty.NonEmptyVector
 

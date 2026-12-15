@@ -1,9 +1,9 @@
 package com.histmersion
 package api.kernel.creator
 
-import api.kernel.WireConfig.given
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -25,7 +25,7 @@ object Creation:
   export Request.By
 
   object Request:
-    import api.kernel.WireConfig.Strict.given
+    import kernel.boundary.json.WireConfig.Strict.given
 
     final case class By(
         plugin: Option[Plugin],

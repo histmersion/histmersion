@@ -2,11 +2,11 @@ package com.histmersion
 package api.media.covers
 
 import api.kernel.Markdown
-import api.kernel.WireConfig.Strict.given
 import api.media.assets.Asset
 import api.media.pictures.Picture
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.Strict.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

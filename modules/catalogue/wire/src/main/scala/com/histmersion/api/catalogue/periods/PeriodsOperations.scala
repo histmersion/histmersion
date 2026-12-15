@@ -1,9 +1,8 @@
-package com.histmersion.api.catalogue.periods
+package com.histmersion
+package api.catalogue.periods
 
-import com.histmersion.api.kernel.Markdown
-import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.kernel.operation.{
+import api.kernel.Markdown
+import api.kernel.operation.{
   Catalogue,
   Command,
   Exchange,
@@ -17,10 +16,13 @@ import com.histmersion.api.kernel.operation.{
   Surface,
   Surfaces
 }
-import com.histmersion.api.kernel.time.Year
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.time.Year
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
+import util.nonempty.NonEmptyVector
+
+import com.github.plokhotnyuk.jsoniter_scala.core.JsonValueCodec
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterderivation.annotations.named
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema

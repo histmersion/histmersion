@@ -1,19 +1,23 @@
-package com.histmersion.api.library.ingest
+package com.histmersion
+package api.library.ingest
 
-import com.histmersion.api.kernel.WireConfig.given
-import com.histmersion.api.library.Citekey
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
+import api.library.Citekey
+import kernel.Newtype
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
+
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
+import sttp.model.Part as Multipart
+import sttp.tapir.{DecodeResult, RawPart}
+
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.UUID
+
 import scala.collection.immutable.ArraySeq
 import scala.reflect.Typeable
-import sttp.model.Part as Multipart
-import sttp.tapir.{DecodeResult, RawPart}
 
 object Ingest:
   type Bytes = Bytes.T

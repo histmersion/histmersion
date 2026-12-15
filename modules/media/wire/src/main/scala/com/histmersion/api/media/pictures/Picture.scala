@@ -2,11 +2,11 @@ package com.histmersion
 package api.media.pictures
 
 import api.catalogue.pictures.CardPicture.Role
-import api.kernel.WireConfig.given
 import api.kernel.time.Year
 import api.media.assets.Asset
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 import kernel.boundary.text.Show.shown
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec

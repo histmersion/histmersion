@@ -1,11 +1,11 @@
 package com.histmersion
 package api.research.exchange
 
-import api.kernel.WireConfig.given
 import api.kernel.time.Year
 import api.research.articles.{Article as Record, Slug}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.given
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.Json
