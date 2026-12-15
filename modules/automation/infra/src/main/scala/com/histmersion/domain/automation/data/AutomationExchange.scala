@@ -281,7 +281,7 @@ object AutomationExchange:
           Kind.QueueItem,
           foreign = row.uid,
           uid = row.uid,
-          PlanRelabels.Label.lift.carried(row.text),
+          Text.label(row.text),
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Presence.Live,
@@ -346,6 +346,8 @@ object AutomationExchange:
       .withZone(ZoneOffset.UTC)
       .format(unwrap(lift.carried(value)))
   private object Text extends Newtype[String, Pure]:
+    def label(value: QueueItem.Text): PlanRelabels.Label =
+      PlanRelabels.Label.lift.carried(carry(unwrap(lift.carried(value)).take(60)))
     def subject(value: String): Subject = Subject.lift.carried(carry(value))
     def cursor(value: String): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(value))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
