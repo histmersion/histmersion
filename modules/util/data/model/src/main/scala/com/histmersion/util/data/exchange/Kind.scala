@@ -2,11 +2,26 @@ package com.histmersion
 package util.data.exchange
 
 import kernel.Newtype
+import util.identity.Record
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 enum Kind derives CanEqual:
   case Source, Finding, Article, ArticleVersion, Asset, AssetLink, Attestation, Event, Goal, QueueItem, Place, Period
+
+  def record: Record.Kind = this match
+    case Source         => Record.Kind("source")
+    case Finding        => Record.Kind("finding")
+    case Article        => Record.Kind("article")
+    case ArticleVersion => Record.Kind("article-version")
+    case Asset          => Record.Kind("asset")
+    case AssetLink      => Record.Kind("asset-link")
+    case Attestation    => Record.Kind("attestation")
+    case Event          => Record.Kind("event")
+    case Goal           => Record.Kind("goal")
+    case QueueItem      => Record.Kind("queue-item")
+    case Place          => Record.Kind("place")
+    case Period         => Record.Kind("period")
 
   def name: Kind.Name = this match
     case Source         => Kind.Name("Source")
@@ -37,5 +52,6 @@ enum Kind derives CanEqual:
     case Period         => Entry.Name("entities/periods.ndjson")
 
 object Kind:
+  def fromRecord(value: Record.Kind): Option[Kind] = values.find(_.record == value)
   type Name = Name.T
   object Name extends Newtype[String, Pure]
