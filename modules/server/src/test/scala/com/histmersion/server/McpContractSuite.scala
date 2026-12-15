@@ -129,6 +129,8 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "media_covers: only next offers it" -> "D6 projects the source pictures run through its shared REST operation",
+    "media_covers_job: only next offers it" -> "D6 projects the source pictures job through its shared REST operation",
     "asset_links: only next offers it" -> "M7 restores semantic link reads absent from this frozen M2 excerpt",
     "create_asset_link: only next offers it" -> "D6 declares semantic link creation separately from its read operation",
     "delete_asset_link: only next offers it" -> "M7 restores semantic link deletion absent from this frozen M2 excerpt",

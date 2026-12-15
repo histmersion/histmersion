@@ -130,6 +130,8 @@ final class McpSuite extends FunSuite:
         "assets",
         "get_asset",
         "patch_asset",
+        "media_covers",
+        "media_covers_job",
         "asset_links",
         "create_asset_link",
         "delete_asset_link",
