@@ -94,7 +94,7 @@ final class MediaRegistriesSuite extends FunSuite:
       Vector(Operation.Id("media_covers"), Operation.Id("media_covers_job"))
     )
     assertEquals(
-      CoverOperations.command(CoverOperations.Run).projection.flatMap(_.job).map(_.target),
+      CoverOperations.command(CoverOperations.Run).projection.flatMap(_.action).map(_.target),
       Some(CoverOperations.words(CoverOperations.Start))
     )
     assertEquals(composition.jobKinds.entries.count(_.kind == MediaJobRunner.covers.kind), 1)

@@ -468,9 +468,7 @@ import scala.jdk.CollectionConverters.*
                     backupSettings,
                     maintenanceSettings,
                     bundleSettings,
-                    coverSettings,
-                    illustrationRules,
-                    openLibrarySettings
+                    (coverSettings, illustrationRules, openLibrarySettings)
                   )
                 hot match
                   case Left(problems) =>
@@ -498,9 +496,7 @@ import scala.jdk.CollectionConverters.*
                           backupSettings,
                           maintenanceSettings,
                           bundleSettings,
-                          coverSettings,
-                          illustrationRules,
-                          openLibrarySettings
+                          (coverSettings, illustrationRules, openLibrarySettings)
                         )
                       ) =>
                     GazetteerMounts.of(

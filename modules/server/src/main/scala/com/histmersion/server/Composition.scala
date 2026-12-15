@@ -709,7 +709,9 @@ final class Composition(
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
   lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
   lazy val jobKinds: Job.Kinds[?]^ =
-    new Job.Kinds(Vector(basemapRunner, vacuumJobs, mediaRunner.control, mediaRunner.coverControl) ++ eventsRunner.controls)
+    new Job.Kinds(
+      Vector(basemapRunner, vacuumJobs, mediaRunner.control, mediaRunner.coverControl) ++ eventsRunner.controls
+    )
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]

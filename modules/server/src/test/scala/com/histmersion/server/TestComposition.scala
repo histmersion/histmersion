@@ -469,7 +469,8 @@ final case class TestComposition(
     val worklist = acquireItems.getOrElse(
       WorklistService.InMemory(transactions.cell(WorklistService.State.empty), TestComposition.clock)
     )
-    val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist), storedConversion)
+    val queue =
+      Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist), publication = storedConversion)
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
     val media = MediaConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
     val mediaMaximum =
