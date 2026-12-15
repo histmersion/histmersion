@@ -47,7 +47,8 @@ final case class LibraryPlan(
     aliases: Vector[LibraryPlan.Alias] = Vector.empty,
     rawSources: Vector[Source.Matcher.Candidate] = Vector.empty,
     related: Vector[PlanMerge.Entry] = Vector.empty,
-    override val fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
+    override val fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty,
+    override val relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty
 ) extends PlanRun:
   import LibraryPlan.*
   import PlanQuestions.{Alternative as Alt, Kind as IssueKind}
@@ -453,20 +454,28 @@ final case class LibraryPlan(
     val nextSources = sources.right.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
       (done, candidate) =>
         val uid = mapped.getOrElse(candidate.value.uid, candidate.value.uid)
-        val citekey = labels.get(uid).flatMap(Citekey.lift.parsed(_).toOption).getOrElse(candidate.value.citekey)
+        val citekey = Option
+          .when(uid != candidate.value.uid)(uid)
+          .flatMap(labels.get)
+          .flatMap(Citekey.lift.parsed(_).toOption)
+          .getOrElse(candidate.value.citekey)
         for
           found <- done
           next <- encoding.source(candidate.value.modify(_.uid).setTo(uid).modify(_.citekey).setTo(citekey), candidate)
         yield found :+ next
     }
-    val sourceKeys = sources.right.map(value => value.line.uid -> value.value.citekey).toMap ++
-      sources.left.map(value => value.line.uid -> value.value.citekey)
     for
       incoming <- nextSources
+      sourceKeys = sources.left.map(value => value.line.uid -> value.value.citekey).toMap ++
+        incoming.map(value => value.line.uid -> value.value.citekey)
       nextFindings <- findings.right.foldLeft[Either[Problems, Vector[Found]]](Right(Vector.empty)) { (done, finding) =>
         val source = finding.line.source.map(uid => mapped.getOrElse(uid, uid))
-        val key =
-          source.flatMap(uid => labels.get(uid).flatMap(Citekey.lift.parsed(_).toOption).orElse(sourceKeys.get(uid)))
+        val preferred = mapped
+          .get(finding.value.uid)
+          .filter(_ != finding.value.uid)
+          .flatMap(labels.get)
+          .flatMap(Finding.Id.lift.parsed(_).toOption)
+        val key = preferred.flatMap(Finding.Id.source).orElse(source.flatMap(sourceKeys.get))
         val value = finding.value.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))
         val renamed = key.fold(value)(key =>
           value
@@ -477,7 +486,7 @@ final case class LibraryPlan(
         )
         for
           found <- done
-          next <- encoding.finding(renamed, finding, source)
+          next <- encoding.finding(preferred.fold(renamed)(id => renamed.modify(_.id).setTo(id)), finding, source)
         yield found :+ next
       }
       nextRelated <- related.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
@@ -598,7 +607,28 @@ final case class LibraryPlan(
                   omitted(alias.former) || context.fates.get(alias.foreign).contains(SourceFate.Deleted)
                 )
               )
-          oldNames(held, merge)
+          val offered = if rawSources.nonEmpty then rawSources else sources.right
+          val relabels = offered.flatMap { raw =>
+            val current = held.sources.right.find(_.line.foreign == raw.line.foreign).map(_.value.citekey)
+            val key = context.fates.get(raw.line.foreign) match
+              case Some(SourceFate.Same(uid, _))
+                  if !context.rows.exists(row =>
+                    row.line.foreign == raw.line.foreign &&
+                      (row.decision == BundlePlan.Decision.Insert || row.decision == BundlePlan.Decision.FastForward)
+                  ) =>
+                sources.left.find(_.line.uid == uid).map(_.value.citekey).orElse(current)
+              case Some(
+                    SourceFate.Same(_, _) | SourceFate.Auto(_) | SourceFate.Gate(_, _) | SourceFate.Deleted |
+                    SourceFate.New
+                  ) | None =>
+                current
+            key
+              .filter(_ != raw.value.citekey)
+              .map(value =>
+                PlanRelabels.Label.lift.carried(raw.value.citekey) -> PlanRelabels.Label.lift.carried(value)
+              )
+          }.toMap
+          oldNames(held.modify(_.relabels).setTo(relabels), merge)
         )
       )
 

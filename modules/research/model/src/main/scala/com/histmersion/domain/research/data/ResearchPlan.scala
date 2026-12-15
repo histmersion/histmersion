@@ -202,8 +202,9 @@ final case class ResearchPlan(
       next <- articles.right.foldLeft[Either[Problems, Vector[Row]]](Right(Vector.empty)) { (done, row) =>
         for
           found <- done
-          name <- labels
-            .get(uid(row.line.uid))
+          name <- Option
+            .when(uid(row.line.uid) != row.line.uid)(uid(row.line.uid))
+            .flatMap(labels.get)
             .fold[Either[Problems, Slug]](Right(row.value.slug))(value =>
               Slug.lift.parsed(value).left.map(_ => NonEmptyVector.one(Refused.Slug(value)))
             )

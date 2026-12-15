@@ -150,7 +150,9 @@ final case class AutomationPlan(
       .modify(_.mark.uid)
       .setTo(nextUid)
       .modify(_.goal.slug)
-      .using(slug => labels.get(nextUid).fold(slug)(Goal.Slug.lift.carried(_)))
+      .using(slug =>
+        Option.when(nextUid != row.line.uid)(nextUid).flatMap(labels.get).fold(slug)(Goal.Slug.lift.carried(_))
+      )
       .modify(_.parentUid)
       .using(_.map(uid))
       .modify(_.links)
