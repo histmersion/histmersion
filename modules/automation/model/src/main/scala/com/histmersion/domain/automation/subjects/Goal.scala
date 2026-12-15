@@ -12,6 +12,8 @@ final case class Goal(slug: Goal.Slug, title: Goal.Title, status: Goal.Status) d
 object Goal:
   type Slug = Slug.T
   object Slug extends Newtype[String, Pure]:
+    def stated(slug: Slug): Option[Slug] = Option(unwrap(slug).trim).filter(_.nonEmpty).map(carry)
+
     def listed: Ordering[Slug] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
 
     private def before(one: String, other: String): Boolean =

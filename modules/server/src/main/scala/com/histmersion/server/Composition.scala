@@ -529,7 +529,7 @@ final class Composition(
   )
   lazy val researchData: ResearchData = ResearchData(articles, audits, coverage, Yaml(), ArticleFormatWording())
   lazy val auditControllers: AuditControllers = researchData.checks
-  lazy val listings: ListingService = ListingService(ListingService.Site(articles, search))
+  lazy val listings: ListingService = ListingService(ListingService.Site(articles, search, subjects))
   lazy val listControllers: ListControllers =
     ListControllers(listings, reviews, ArticleFilters(), searchLimits)
   lazy val getControllers: GetControllers = GetControllers(articlesControllers, putControllers)

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.automation.subjects.Goal
 import domain.kernel.paging.Paging
 import domain.kernel.time.Period
 import domain.library.Citekey
@@ -109,6 +110,7 @@ object Listing:
       text: Option[Text],
       title: Option[TitlePart],
       sources: Filter,
+      goal: Option[Goal.Slug],
       page: Paging
   ):
     def query(citing: Option[Set[Citekey]]): Query =

@@ -61,6 +61,9 @@ object Listing:
   type Text = Text.T
   object Text extends Newtype[String, Pure]
 
+  type Goal = Goal.T
+  object Goal extends Newtype[String, Pure]
+
   final case class Row(
       slug: Slug,
       title: Article.Title,
@@ -77,7 +80,7 @@ object Listing:
 
   final case class Tally(kind: Article.Kind, count: Count) derives KindlingsJsonValueCodec, KindlingsSchema
 
-  final case class Asked(sources: Search.Asked, kind: Option[Article.Kind], text: Option[Text])
+  final case class Asked(sources: Search.Asked, kind: Option[Article.Kind], text: Option[Text], goal: Option[Goal])
 
   def markdown(listing: Listing): Markdown =
     val page = Page(offset = listing.offset, shown = Count.of(listing.articles), total = listing.total)

@@ -6,9 +6,10 @@ records 162 `same`, 65 owner-decided `intended`, 200 `notYet`: of 225 R-owned en
 entries are 24 M4 source-wire/integration entries and 176 M8 exchange/mirror/global-lint sections, each named in
 the checked R17 handoff. The complete article scenario produces its own three final row checkpoints without
 restoring later master states. `migration.md` §6's December 14 decision accepts the earlier proposed R2/R6/R7/
-R9/R16 differences; the older slice paragraphs below predate that decision. The help audit additionally finds
-master's functional `article list --goal` filter missing from next's declaration; it needs implementation or an
-owner decision and is not exercised by the crafted oracle. Full restored-copy/density/cross-read and native-image
+R9/R16 differences; the older slice paragraphs below predate that decision. The owner's December 15 decision
+restores master's `article list --goal` filter through automation's public `SubjectService.links` and library's
+source-membership port. The shared listing contract runs on both twins; the crafted oracle has no goal-filter
+answer. Full restored-copy/density/cross-read and native-image
 acceptance remain unmeasured by R17. See [the complete R17 handoff and audit](r17-handoff.md).
 
 The sections below preserve each lane's original evidence and its limitations at the time. The R17 section at
@@ -1106,9 +1107,12 @@ Remaining acceptance and owner questions:
 - `articles:835`: accepted intended difference, owner decision 2026-12-15, recorded in migration §6. Next keeps
   its tool result marked as an error with problem sentences, where master returned JSON-RPC `error` code
   `-32602`. The unchanged master call replays as `intended`; the refusal writes nothing.
-- The help audit discovers the missing functional `article list --goal` filter. Master filters cited sources
-  through the goal's `goal_links`; next has no declared goal parameter. This needs the missing service-backed
-  implementation or an owner decision before accepting its removal. The crafted oracle does not exercise it.
+- `article list --goal` is restored with master's source-link semantics, owner decision 2026-12-15. Automation's
+  public `SubjectService.links` supplies links; library's membership port intersects the goal and other source
+  criteria on the same existing source. REST, MCP and CLI share the declared optional `goal` parameter. The
+  contract on both listing twins pins trimmed/blank/unknown/case-sensitive goals, source-only links, dangling
+  sources, combined criteria, deduplication, kind counts and pagination. The crafted oracle has no goal-filter
+  answer, so no master answer was re-recorded. The help snapshot changes only by adding `--goal <value>`.
 - The new repair spelling `article lint fix <slug>` versus master's `article lint <slug> --fix` is a new
   December 15 proposal, recorded in migration §6. The typed separate write remains fully guarded and tested.
 - M8 still owns S5c and every named import/merge/apply/ledger/mirror/global-lint join, including final rows in
