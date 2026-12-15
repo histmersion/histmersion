@@ -96,8 +96,8 @@ final private[histmersion] class MediaRepo extends ReadService.Repository:
         ORDER BY n DESC, key COLLATE "C"
         """.query[(MediaItem.Facet.Key, Paging.Total)].rows
     yield MediaItem.Facets(
-      providers.map((key, count) => MediaItem.Facet(key, count)),
-      licences.map((key, count) => MediaItem.Facet(key, count))
+      providers = providers.map((key, count) => MediaItem.Facet(key, count)),
+      licences = licences.map((key, count) => MediaItem.Facet(key, count))
     )
 
   def geo(query: MediaItem.GeoQuery, limit: Paging.Size)(using ReadTx): Either[Problems, Vector[MediaItem.Geo]] =

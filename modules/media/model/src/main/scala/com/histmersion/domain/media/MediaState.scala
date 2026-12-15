@@ -41,8 +41,9 @@ final case class MediaState(
   def renamed(from: Asset.Source, to: Asset.Source, at: Asset.Time): MediaState =
     val movedAssets = assets.map { (uid, asset) =>
       val origin = asset.origin match
-        case Asset.Origin.Source(key, page, original) if key == from => Asset.Origin.Source(to, page, original)
-        case other                                                   => other
+        case Asset.Origin.Source(key, page, original) if key == from =>
+          Asset.Origin.Source(to, page = page, original = original)
+        case other @ (Asset.Origin.Source(_, _, _) | Asset.Origin.Provider(_, _, _, _)) => other
       uid -> (if origin == asset.origin then asset
               else
                 asset
@@ -62,7 +63,8 @@ final case class MediaState(
           input.target.key
             .renamedFinding(from = from, to = to)
             .fold(input.target)(key => input.target.modify(_.key).setTo(key))
-        case _ => input.target
+        case AssetLink.Kind.Source | AssetLink.Kind.Place | AssetLink.Kind.Event | AssetLink.Kind.Article =>
+          input.target
       val updated = input
         .modify(_.source)
         .setTo(if input.source == from then to else input.source)
@@ -74,7 +76,7 @@ final case class MediaState(
     val movedPictures = pictures.map { picture =>
       picture.target match
         case PictureTarget.Source(key) if key == from => picture.modify(_.target).setTo(PictureTarget.Source(to))
-        case _                                        => picture
+        case PictureTarget.Source(_) | PictureTarget.Place(_) | PictureTarget.Event(_) => picture
     }
     this
       .modify(_.assets)
