@@ -9,6 +9,8 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
+import java.time.Instant
+
 final class MergePlanOracleSuite extends FunSuite:
   final private case class Answer(kind: Option[PlanQuestions.Kind], label: String, choice: String)
   final private case class Scenario(name: String, answers: Vector[Answer], editions: Option[PlanQuestions.Editions])
@@ -119,6 +121,20 @@ final class MergePlanOracleSuite extends FunSuite:
       val expectedPlan = DataOracle.json(block.split("-- plan\n")(1).split("-- rows\n")(0))
       val actualPlan = MergeOracleView.plan(result, request.answers)
       same(actual = actualPlan, expected = expectedPlan, path = "plan")
+      val finalLines = block
+        .split("-- final lines\n")(1)
+        .trim
+        .linesIterator
+        .map { line =>
+          val at = line.indexOf(' ')
+          line.take(at) -> DataOracle.json(line.drop(at + 1))
+        }
+        .toVector
+      val actualLines = MergeOracleView.lines(result)
+      assertEquals(actualLines.map(_._1), finalLines.map(_._1), "final entry order")
+      actualLines.zip(finalLines).zipWithIndex.foreach { case (((_, actual), (_, expected)), index) =>
+        same(actual = actual, expected = expected, path = s"final[$index]")
+      }
     }
   }
 
@@ -136,6 +152,8 @@ final class MergePlanOracleSuite extends FunSuite:
             actual.asArray.get.zip(values).zipWithIndex.foreach { case ((one, other), index) =>
               same(actual = one, expected = other, path = s"$path[$index]")
             }
+          case None if Vector(".updatedAt", ".createdAt", ".deletedAt").exists(path.endsWith) =>
+            assertEquals(actual.asString.map(Instant.parse), expected.asString.map(Instant.parse), path)
           case None => assertEquals(actual, expected, path)
 
   private object Text extends Newtype[String, Pure]:

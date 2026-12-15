@@ -66,7 +66,9 @@ object MergePlanner:
       lines: Vector[BundlePlan.Line],
       manifest: Bundle.Manifest,
       here: Bundle.Instance,
-      matches: PlanMatches
+      matches: PlanMatches,
+      preview: Vector[PlanMerge.Entry],
+      skippedAliases: Set[PlanRelabels.Label]
   ):
     def changes: Changes = Changes.of(
       rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
@@ -209,6 +211,7 @@ object MergePlanner:
         contributions.renames.map(rename => rename.uid -> rename.to)).toMap
       folded <- changed.next.localized(folds.folds.map(fold => fold.from -> fold.to).toMap, renamed)
       projected <- folded.projected
+      preview <- folded.preview
     yield
       val emitted = contributions
         .modify(_.entries)
@@ -319,7 +322,11 @@ object MergePlanner:
         folded.foreign.filter(_.presence == BundlePlan.Presence.Live),
         input.manifest,
         input.here,
-        PlanMatches.of(input, fates)
+        PlanMatches.of(input, fates),
+        folded.foreign
+          .filter(_.presence == BundlePlan.Presence.Live)
+          .map(line => PlanMerge.Entry(line.kind.entry, line.payload)) ++ preview,
+        folded.runs.flatMap(_.skippedAliases).toSet
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =

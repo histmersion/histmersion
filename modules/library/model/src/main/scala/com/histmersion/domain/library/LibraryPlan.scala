@@ -48,7 +48,9 @@ final case class LibraryPlan(
     rawSources: Vector[Source.Matcher.Candidate] = Vector.empty,
     related: Vector[PlanMerge.Entry] = Vector.empty,
     override val fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty,
-    override val relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty
+    override val relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty,
+    rawAliases: Vector[LibraryPlan.Alias] = Vector.empty,
+    override val skippedAliases: Set[PlanRelabels.Label] = Set.empty
 ) extends PlanRun:
   import LibraryPlan.*
   import PlanQuestions.{Alternative as Alt, Kind as IssueKind}
@@ -57,8 +59,12 @@ final case class LibraryPlan(
   def foreign: Vector[BundlePlan.Line] = sources.right.map(_.line) ++ findings.right.map(_.line)
   def local: Vector[BundlePlan.Line] = sources.left.map(_.line) ++ findings.left.map(_.line)
   override def identities: Set[Id[Record]] = aliases.map(_.uid).toSet
-  override def projected: Either[Problems, Vector[PlanMerge.Entry]] =
-    aliases
+  override def projected: Either[Problems, Vector[PlanMerge.Entry]] = aliased(aliases)
+  override def preview: Either[Problems, Vector[PlanMerge.Entry]] = aliased(
+    (rawAliases ++ aliases).distinctBy(_.former)
+  )
+  private def aliased(values: Vector[Alias]): Either[Problems, Vector[PlanMerge.Entry]] =
+    values
       .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, alias) =>
         for
           found <- done
@@ -502,7 +508,8 @@ final case class LibraryPlan(
       sources = sources.copy(right = incoming),
       findings = findings.copy(right = nextFindings),
       aliases = aliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))),
-      related = nextRelated
+      related = nextRelated,
+      rawAliases = rawAliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid)))
     )
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
@@ -604,6 +611,10 @@ final case class LibraryPlan(
         replaced(merge.replacements).map(next =>
           val held =
             next
+              .modify(_.rawAliases)
+              .setTo(if rawAliases.nonEmpty then rawAliases else aliases)
+              .modify(_.skippedAliases)
+              .setTo(omitted.map(PlanRelabels.Label.lift.carried(_)))
               .modify(_.aliases)
               .using(
                 _.filterNot(alias =>
@@ -637,11 +648,10 @@ final case class LibraryPlan(
 
   private def oldNames(next: LibraryPlan, merge: PlanMerge): PlanRun.Changed =
     val offered = if rawSources.nonEmpty then rawSources else sources.right
-    val folded = merge.folds.flatMap(fold =>
-      offered
-        .find(_.line.foreign == fold.from)
-        .zip(next.sources.right.find(_.line.foreign == fold.from))
-    )
+    val foldedIds = merge.folds.map(_.from).toSet
+    val current = next.sources.right.map(value => value.line.foreign -> value).toMap
+    val folded =
+      offered.filter(raw => foldedIds(raw.line.foreign)).flatMap(raw => current.get(raw.line.foreign).map(raw -> _))
     val primary = sources.left.map(_.value.citekey).toSet ++ next.sources.right.map(_.value.citekey)
     val owners = sources.left
       .sortWith((one, other) => one.line.uid.precedes(other.line.uid))

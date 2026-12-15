@@ -16,6 +16,8 @@ trait PlanRun:
   def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty
   def identities: Set[Id[Record]] = Set.empty
   def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
+  def preview: Either[Problems, Vector[PlanMerge.Entry]] = projected
+  def skippedAliases: Set[PlanRelabels.Label] = Set.empty
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed]
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun]
   def localized(
