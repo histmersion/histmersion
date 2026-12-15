@@ -1963,3 +1963,48 @@ The principal file groups are:
 | Research and automation | research-model `data/ResearchPlan.scala`, `articles/TextMerge.scala`; research-infra `data/ResearchExchange.scala`, `stored/ResearchLine.scala`; automation-model `data/AutomationPlan.scala`; automation-infra `data/AutomationExchange.scala`, `stored/{GoalLine,QueueLine}.scala`; shared native server suites |
 | Live composition and unchanged replay | server `BundleWiring.scala`, `histmersionServer.scala`, identity contribution/protocol; test `MergeOracleFixture.scala`, `MergeOracleView.scala`, `MergePlanOracleSuite.scala`, `DomainPlanOracle.scala`, `DataOracle.scala`, `DataOracleSuite.scala`, native domain suites; only resource metadata `oracle/m8/ledger.jsonl` |
 | Final report commit | `rewrite/m8/acceptance.md`, `rewrite/m8/s6-verification.md` — subject: `Record S6 planner and cache-off verification evidence` |
+
+## 38. S6 — rebase onto landed S5 and current next
+
+On 2026-12-15, the 53 commits after `4748534f4d` were rebased onto `next-base`
+`f40908037a6385b17eab47d1c78a017a53e54517` with `git rebase --gpg-sign --onto next-base 4748534f4d m8-s6`.
+The resulting source tip is `1ca85f3dea880b44387f21df5b8e4caf87b17af9`. There were no conflicts or code
+adaptations: `git range-diff 4748534f4d..1c332afe10 next-base..1ca85f3dea` marks every patch equal.
+All 53 commits contain PGP signature packets. Local cryptographic verification could not open the GPG trust
+database (`Operation not permitted`); the escalation returned `approval request failed`.
+
+The diff from `next-base` is empty for `project/enforcement`, `modules/enforcement-rules`,
+`modules/enforcement-canaries` and `.github`. No original oracle answer changed. The only post-rebase edit
+in this evidence commit is this section of `rewrite/m8/acceptance.md`.
+
+Root `Test/compile` passed under pinned GraalVM 25.6.5.1, Java 25.0.5.1, sbt 2.1.2 and Scala 3.10.2-RC2.
+The fresh server inherited `-Djava.awt.headless=true -Dhistmersion.verify.fresh=true`. Cache-off verification
+passed for kernel (149 Valid, one Trivial), jobs (207 Valid, six Trivial), util-data (282 Valid, 14 Trivial),
+library (498 Valid, 23 Trivial) and research (1,008 Valid, 24 Trivial). Every report has zero cached, invalid,
+unknown or timed-out verdicts. Automation passed with zero verified declarations. The production law suites
+also ran in the following matrix; the Stainless pins and solver configuration remain those in the S6 report.
+
+`testOnly *` passed for every generated part of util-data, library, catalogue, research and automation,
+including all JVM and Scala.js wire parts, then architecture and the complete server. Library-infra ran
+serially through `set LocalProject("library-infra") / Test / parallelExecution := false`. The real converter
+was enabled and passed in the full server invocation, using the existing prepared temporary project with
+offline dependencies and Python bytecode writes disabled. Database targets were exclusively scratch
+`*_test` databases on `127.0.0.1:55473`.
+
+| Area | Fresh suite reports | Cases | Failures/errors/skips |
+|---|---:|---:|---:|
+| util-data | 37 | 187 | 0 |
+| library | 103 | 689 | 0 |
+| catalogue | 68 | 483 | 0 |
+| research | 57 | 386 | 0 |
+| automation | 3 | 4 | 0 |
+| architecture | 11 | 23 | 0 |
+| server | 132 | 1,128 | 0 |
+| Total | **411** | **2,900** | **0** |
+
+Only reports written by this invocation are counted; older reports from removed suites are excluded.
+The log independently records the same 411 suite completions and 2,900 cases, with zero failed or ignored.
+`MergePlanOracleSuite` passed all 17 cases, the native library planning contract passed 28 and catalogue
+planning passed 14. `bash scripts/enforcement/format-check.sh` passed its parse-error canary and tracked
+source check with the pinned JDK; `git diff --check` passed. No test or enforcement setting was disabled.
+CI was not run and nothing was pushed. S5d media dependencies retain the exact pending headings in §37.
