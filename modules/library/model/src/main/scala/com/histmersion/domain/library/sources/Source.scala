@@ -17,7 +17,7 @@ import domain.media.covers.{CoverCandidates, CoverChoice}
 import domain.media.figures.FigureService
 import domain.media.links.{AssetLink, LinkAliases as SemanticAliases}
 import kernel.Newtype
-import util.data.exchange.Fingerprint
+import util.data.exchange.{Bundle, BundlePlan, Fingerprint, MatchWeights, MergeSettings, MinHash, PlanQuestions}
 import util.data.maintenance.Maintenance
 import util.identity.{Origin, Readable as Unreads, Record, Referable as References, Reference}
 import util.nonempty.NonEmptyVector
@@ -767,3 +767,245 @@ object Source:
 
     object Holding:
       def none: Holding = Holding(Vector.empty)
+
+  final case class Matcher(settings: MergeSettings, sketches: Map[Bundle.Digest, MinHash]):
+    import Matcher.*
+
+    def evidence(right: Candidate, left: Candidate): Compared =
+      val w = settings.weights
+      val r = right.value
+      val l = left.value
+      val known = l.evidence(
+        r,
+        isbns = left.isbns,
+        offeredIsbns = right.isbns,
+        aliases = left.aliases,
+        offeredAliases = right.aliases
+      )
+      val fullRight = Fingerprint.Text.lift.carried(r.title)
+      val fullLeft = Fingerprint.Text.lift.carried(l.title)
+      val titleRight = Fingerprint.of(fullRight)
+      val titleLeft = Fingerprint.of(fullLeft)
+      val mainRight = Fingerprint.of(Fingerprint.Text.mainTitle(fullRight))
+      val mainLeft = Fingerprint.of(Fingerprint.Text.mainTitle(fullLeft))
+      val jaro = Fingerprint.Text.jaroWinkler(left = fullLeft, right = fullRight)
+      val overlap = Fingerprint.Text.jaccard(
+        left = Fingerprint.Text.tokens(fullLeft).toSet,
+        right = Fingerprint.Text.tokens(fullRight).toSet
+      )
+      val similarity = summon[Ordering[Fingerprint.Similarity]]
+      val weightOrder = summon[Ordering[MatchWeights.Weight]]
+      val title =
+        if titleRight.nonEmpty && titleRight == titleLeft then Part(Reason.TitleSame, w.titleFingerprint)
+        else if mainRight.nonEmpty && (mainRight == mainLeft || mainRight == titleLeft || titleRight == mainLeft) then
+          Part(Reason.MainTitleSame, w.titleMain)
+        else if similarity.gteq(jaro, w.titleSimilarAtLeast) then Part(Reason.TitlesSimilar(jaro), w.titleSimilar)
+        else if similarity.gteq(overlap, w.titleTokensAtLeast) then
+          Part(Reason.TitleWordsOverlap(overlap), w.titleTokens)
+        else Part(Reason.TitlesDiffer, w.titleDiffers)
+      val authors = Fingerprint.Text.authorsAgreement(
+        left = l.authors.map(Fingerprint.Text.lift.carried(_)),
+        right = r.authors.map(Fingerprint.Text.lift.carried(_))
+      )
+      val authorPart = authors match
+        case Fingerprint.AuthorAgreement.Same        => Some(Part(Reason.AuthorsSame, w.authorsSame))
+        case Fingerprint.AuthorAgreement.FirstAuthor => Some(Part(Reason.FirstAuthorSame, w.authorsFirst))
+        case Fingerprint.AuthorAgreement.Overlap     => Some(Part(Reason.AuthorsOverlap, w.authorsOverlap))
+        case Fingerprint.AuthorAgreement.Disjoint    => Some(Part(Reason.NoAuthorInCommon, w.authorsDisjoint))
+        case Fingerprint.AuthorAgreement.Unknown     => None
+      val years = r.year.zip(l.year)
+      val gap = years.map((one, other) => (one.signed - other.signed).abs)
+      val yearPart = years.map { (one, other) =>
+        if one == other then Part(Reason.YearSame, w.yearEqual)
+        else if (one.signed - other.signed).abs == 1L then Part(Reason.YearsOneApart, w.yearNear)
+        else if Text.reprint(one = right, other = left) then
+          Part(Reason.YearsReprint(right = one, left = other), w.yearReprint)
+        else Part(Reason.YearsApart(right = one, left = other), w.yearFar)
+      }
+      val venue = r.venue
+        .flatMap(value => Fingerprint.of(Fingerprint.Text.lift.carried(value)))
+        .zip(l.venue.flatMap(value => Fingerprint.of(Fingerprint.Text.lift.carried(value))))
+        .map((one, other) =>
+          if one == other then Part(Reason.VenueSame, w.venueEqual) else Part(Reason.VenuesDiffer, w.venueDiffers)
+        )
+      val body = right.body.zip(left.body).flatMap { (one, other) =>
+        if one == other then Some(Part(Reason.BodySame, w.bodySame))
+        else
+          sketches.get(one).zip(sketches.get(other)).map((a, b) => a.similarity(b)).flatMap { value =>
+            if similarity.gteq(value, w.bodySameAtLeast) then Some(Part(Reason.BodiesAlike(value), w.bodySame))
+            else if similarity.gteq(value, w.bodyEditionAtLeast) then
+              Some(Part(Reason.BodiesPartlyAlike(value), w.bodyEdition))
+            else if similarity.lt(value, w.bodyDiffersBelow) then Some(Part(Reason.BodiesDiffer(value), w.bodyDiffers))
+            else None
+          }
+      }
+      val shared = (right.aliases.intersect(left.aliases + l.citekey) ++ left.aliases.intersect(
+        right.aliases + r.citekey
+      )).toVector.sorted
+      val alias = shared.headOption.map(label => Part(Reason.OldCitekey(label), w.alias))
+      val doiConflict = r.doi.flatMap(_.normalized).zip(l.doi.flatMap(_.normalized)).exists(_ != _)
+      Compared(
+        known.strong.toVector.sortBy(_.ordinal),
+        concerns = Set(
+          Option.when(doiConflict)(Concern.Doi),
+          Option.when(gap.exists(_ > 1L))(Concern.Year),
+          Option.when(weightOrder.lt(title.weight, MatchWeights.Weight(0d)))(Concern.Title)
+        ).flatten,
+        authors = authors,
+        parts = Vector(Some(title), authorPart, yearPart, venue, body, alias).flatten
+      )
+
+    def assigned(
+        right: Vector[Candidate],
+        left: Vector[Candidate],
+        editions: Option[PlanQuestions.Editions]
+    ): Matching =
+      val indexed = left.flatMap(candidate => Blocking.of(candidate).map(_ -> candidate)).groupMap(_._1)(_._2)
+      val weights = summon[Ordering[MatchWeights.Weight]]
+      val scored = right
+        .flatMap { offered =>
+          Blocking
+            .of(offered)
+            .toVector
+            .flatMap(key => indexed.getOrElse(key, Vector.empty))
+            .distinctBy(_.value.uid)
+            .flatMap { local =>
+              val compared = evidence(right = offered, left = local)
+              val strong = compared.strong.nonEmpty
+              val concerns = compared.concerns.filter(_ != Concern.Title)
+              val flags = if strong then Set.empty[Concern]
+              else concerns.filter(concern => concern != Concern.Year || editions.isEmpty)
+              val tier =
+                if strong then Some(Tier.Strong)
+                else if compared.concerns(Concern.Year) && editions.contains(PlanQuestions.Editions.Separate) ||
+                  weights.lteq(compared.score, settings.newAtMost)
+                then None
+                else if weights.gteq(compared.score, settings.autoMerge) && flags.isEmpty then Some(Tier.Automatic)
+                else Some(Tier.Question)
+              tier.map(value => Scored(right = offered, left = local, compared, value, flags))
+            }
+        }
+        .sortWith { (one, other) =>
+          if one.tier != other.tier then one.tier.ordinal < other.tier.ordinal
+          else if one.compared.score != other.compared.score then weights.gt(one.compared.score, other.compared.score)
+          else if one.right.value.uid != other.right.value.uid then one.right.value.uid.precedes(other.right.value.uid)
+          else one.left.value.uid.precedes(other.left.value.uid)
+        }
+      @tailrec def take(
+          rest: List[Scored],
+          found: Vector[Scored],
+          rights: Set[Id[Record]],
+          lefts: Set[Id[Record]]
+      ): Vector[Scored] = rest match
+        case Nil                                                                        => found
+        case head :: tail if rights(head.right.value.uid) || lefts(head.left.value.uid) =>
+          take(tail, found, rights = rights, lefts = lefts)
+        case head :: tail =>
+          take(tail, found :+ head, rights = rights + head.right.value.uid, lefts = lefts + head.left.value.uid)
+      val selected = take(scored.toList, Vector.empty, rights = Set.empty, lefts = Set.empty)
+      val pairs = selected.map(pair =>
+        Pair(
+          right = pair.right,
+          left = pair.left,
+          compared = pair.compared,
+          tier = pair.tier,
+          flags = pair.flags,
+          alsoLike = scored
+            .filter(other =>
+              other.right.value.uid == pair.right.value.uid &&
+                other.left.value.uid != pair.left.value.uid
+            )
+            .map(other => Alternative(other.left, other.compared.score))
+        )
+      )
+      val matched = pairs.map(_.right.value.uid).toSet
+      Matching(pairs, right.filterNot(candidate => matched(candidate.value.uid)))
+
+  object Matcher:
+    final case class Candidate(
+        value: Source,
+        line: BundlePlan.Line,
+        aliases: Set[Citekey],
+        isbns: Vector[Isbn],
+        body: Option[Bundle.Digest]
+    )
+    enum Concern derives CanEqual:
+      case Doi, Year, Title
+    enum Tier derives CanEqual:
+      case Strong, Automatic, Question
+    enum Reason derives CanEqual:
+      case TitleSame, MainTitleSame, TitlesDiffer, AuthorsSame, FirstAuthorSame, AuthorsOverlap, NoAuthorInCommon,
+        YearSame, YearsOneApart, VenueSame, VenuesDiffer, BodySame
+      case TitlesSimilar(value: Fingerprint.Similarity)
+      case TitleWordsOverlap(value: Fingerprint.Similarity)
+      case YearsReprint(right: Year, left: Year)
+      case YearsApart(right: Year, left: Year)
+      case BodiesAlike(value: Fingerprint.Similarity)
+      case BodiesPartlyAlike(value: Fingerprint.Similarity)
+      case BodiesDiffer(value: Fingerprint.Similarity)
+      case OldCitekey(label: Citekey)
+    final case class Part(reason: Reason, weight: MatchWeights.Weight)
+    final case class Compared(
+        strong: Vector[Key],
+        concerns: Set[Concern],
+        authors: Fingerprint.AuthorAgreement,
+        parts: Vector[Part]
+    ):
+      def score: MatchWeights.Weight = MatchWeights.Weight.total(parts.map(_.weight))
+    final case class Alternative(candidate: Candidate, score: MatchWeights.Weight)
+    final case class Pair(
+        right: Candidate,
+        left: Candidate,
+        compared: Compared,
+        tier: Tier,
+        flags: Set[Concern],
+        alsoLike: Vector[Alternative]
+    )
+    final case class Matching(pairs: Vector[Pair], unmatched: Vector[Candidate])
+    final private case class Scored(
+        right: Candidate,
+        left: Candidate,
+        compared: Compared,
+        tier: Tier,
+        flags: Set[Concern]
+    )
+
+    private type Blocking = Blocking.T
+    private object Blocking extends Newtype[String, Pure]:
+      def of(candidate: Candidate): Set[Blocking] =
+        val source = candidate.value
+        val title = unwrap(lift.carried(Fingerprint.Text.titleKey(Fingerprint.Text.lift.carried(source.title))))
+        val labels = candidate.aliases + source.citekey
+        val stems = labels
+          .map(key => unwrap(lift.carried(key)).takeWhile(character => !character.isDigit).filter(_.isLetter))
+          .filter(_.length >= 3)
+          .map("c:" + _)
+        val authors = source.authors.headOption.toSet
+          .flatMap(author => Fingerprint.Text.surnameKeys(Fingerprint.Text.lift.carried(author)))
+          .map(word => "a:" + unwrap(lift.carried(word)))
+        val doi = source.doi.flatMap(_.normalized).map(value => "d:" + unwrap(lift.carried(value)))
+        val hash = source.sha256.flatMap(Source.Sha256.normalized).map(value => "h:" + unwrap(lift.carried(value)))
+        val isbns = candidate.isbns.flatMap(Source.Isbn.isbn13).map(value => "i:" + unwrap(lift.carried(value)))
+        (Option.when(title.nonEmpty)("t:" + title).toSet ++ authors ++ stems ++
+          labels.map(value => "k:" + unwrap(lift.carried(value))) ++ doi ++ hash ++ isbns).map(carry)
+
+    private object Text extends Newtype[String, Pure]:
+      private[Matcher] def reprint(one: Candidate, other: Candidate): Boolean =
+        val year = "(1[0-9]{3}|20[0-9]{2})".r
+        def years(candidate: Candidate): Set[Long] = (candidate.aliases + candidate.value.citekey).flatMap(label =>
+          year.findAllIn(unwrap(lift.carried(label))).map(_.toLong)
+        )
+        def says(candidate: Candidate): Boolean =
+          val source = candidate.value
+          val title = unwrap(lift.carried(source.title))
+          val text = Fingerprint.Text.lift.carried(
+            carry(
+              (Vector(title) ++ source.venue.map(value => unwrap(lift.carried(value))) ++
+                source.notes.map(value => unwrap(lift.carried(value)))).mkString(" ")
+            )
+          )
+          val folded = unwrap(lift.carried(Fingerprint.Text.folded(text)))
+          Vector("reprint", "edition", "transl", "neuauflage", "nachdruck", "facsimile").exists(folded.contains)
+        other.value.year.exists(value => years(one)(value.rawValue)) || one.value.year.exists(value =>
+          years(other)(value.rawValue)
+        ) || says(one) || says(other)
