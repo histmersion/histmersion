@@ -68,11 +68,11 @@ final class Worker(
     val _ = waiting.add(Work(job.id, grant, lease))
     job
 
-  def run(): Unit =
+  def run(pictures: Ingest.Pictures^ = Ingest.Pictures.none): Unit =
     try
       while true do
         val work = waiting.take()
-        val result = work.lease(processing(work.job)(using work.grant)).flatten
+        val result = work.lease(processing(work.job, pictures)(using work.grant)).flatten
         if result.isLeft then
           val _ = queue.take(work.job)
     finally
@@ -92,27 +92,31 @@ final class Worker(
       reocrs <- jobs.interrupted(Job.Kind("reocr"))
     yield Job.Count.total(Vector(ingests, reocrs))
 
-  def process(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Job] =
+  def process(job: Id[Job], pictures: Ingest.Pictures^ = Ingest.Pictures.none)(using Granted.LibraryWrite): Either[Problems, Job] =
     if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
     else
       admission.lease() match
         case Left(problems) => Left(problems)
-        case Right(lease)   => lease(processing(job)).flatten
+        case Right(lease)   => lease(processing(job, pictures)).flatten
 
-  private def processing(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Job] =
+  private def processing(job: Id[Job], pictures: Ingest.Pictures^)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Job] =
     for
       _ <- jobs.transition(job, expected = Stage.Queued, to = Stage.Running)
       _ <- jobs.progress(job, Job.Progress("converting"))
       result <-
-        val convertedResult = try converted(job)
+        val convertedResult = try converted(job, pictures)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
         convertedResult match
-          case Right(document) => jobs.done(job, Job.Progress.lift.carried(Report.done(document)))
-          case Left(problems)  =>
+          case Right(published) => jobs.done(job, Job.Progress.lift.carried(Report.done(published)))
+          case Left(problems)   =>
             jobs.failed(job, Job.Progress.lift.carried(Report.failed(problems)), WorkerErrors.of(problems))
     yield result
 
-  private def converted(job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Converter.Document] =
+  private def converted(job: Id[Job], pictures: Ingest.Pictures^)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Published] =
     for
       work <- queue.take(job).toRight(NonEmptyVector.one(Converter.Problem.OriginalMissing))
       original <- originals.read(work.original.sha256)
@@ -125,7 +129,10 @@ final class Worker(
           sources.converted(work.asked.citekey, document.body, work.original.sha256, work.creator).map(_ => ())
         case None => Left(NonEmptyVector.one(ConversionService.Problem.Unconfigured))
       _ <- completion.stored(work.asked.citekey, work.asked.acquireItem, job)
-    yield document
+      notes =
+        try pictures.stored(work.asked.citekey, work.creator)
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
+    yield Published(document, notes)
 
 object Worker:
   enum Refused extends Problem derives CanEqual:
@@ -134,12 +141,17 @@ object Worker:
 
   final private class Work(val job: Id[Job], val grant: Granted.LibraryWrite, val lease: Writes.Lease)
       extends SharedCapability
+  final private case class Published(document: Converter.Document, pictures: Either[Problems, Option[Ingest.Note]])
 
   private type Report = Report.T
   private object Report extends Newtype[String, Pure]:
-    def done(document: Converter.Document): Report =
-      val pages: Number = Number.lift.carried(document.pages)
-      carry(s"${pages.text} page(s)")
+    def done(published: Published): Report =
+      val pages: Number = Number.lift.carried(published.document.pages)
+      val extra = published.pictures match
+        case Right(None)       => ""
+        case Right(Some(note)) => s" · ${unwrap(lift.carried(note))}"
+        case Left(problems)    => s" · pictures unavailable: ${problems.toString}"
+      carry(s"${pages.text} page(s)$extra")
     def failed(problems: Problems): Report = carry(s"conversion failed: ${problems.toString}")
 
   private type Number = Number.T

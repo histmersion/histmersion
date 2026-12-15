@@ -9,6 +9,12 @@ are normalized to `assets/<safe-name>`, whose original bytes are served at `/sou
 The source Markdown view makes these image addresses absolute under `histmersion.server.public-url` for
 body excerpts and whole views. The stored body and JSON source retain their canonical relative addresses.
 
+After a successful ingest or re-OCR publishes its body and figures, the worker selects an illustration and
+then attempts a missing Open Library cover. Re-OCR reselects the illustration from the replacement figures;
+an existing cover is reused. Selection checks `media.write` for the job's original caller. Its notes join
+the completed job's page count. A picture refusal or failure leaves the completed conversion available and
+adds a `pictures unavailable` note; a failed conversion never starts picture selection.
+
 On `next`, `POST /api/media/covers` previews source covers and illustrations by default. An apply
 sets `dryRun: false` and names one nonblank `citekey`; bulk applies use `POST /api/media/covers/job`,
 which answers **202 Accepted** with a queued `JobInfo`. Both require `media.write`, accept `limit`,

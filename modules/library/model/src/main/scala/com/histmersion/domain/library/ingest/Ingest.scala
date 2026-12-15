@@ -23,6 +23,17 @@ import scala.caps.SharedCapability
 final case class Ingest(citekey: Citekey, force: Ingest.Force, acquireItem: Option[Ingest.Item])
 
 object Ingest:
+  trait Pictures extends SharedCapability:
+    def stored(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Option[Note]]
+
+  object Pictures:
+    def none: Pictures = new Pictures:
+      def stored(citekey: Citekey, creator: Creator)(using Granted.LibraryWrite): Either[Problems, Option[Note]] =
+        Right(None)
+
+  type Note = Note.T
+  object Note extends Newtype[String, Pure]
+
   trait Completion:
     def stored(citekey: Citekey, item: Option[Item], job: Id[Job])(using Granted.LibraryWrite): Either[Problems, Unit]
 

@@ -117,7 +117,7 @@ import domain.library.collections.{Collections, CollectionsControllers, PluginCo
 import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.Worker
-import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Originals, Upload}
+import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
 import domain.library.notes.{NoteImportService, NotePublication, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
@@ -417,6 +417,16 @@ final class Composition(
   ): Either[Problems, IllustrationService.Selection] =
     illustrations.choose(source, mode, illustrationRules.current, creator, illustrationThumbnails)
 
+  private def ingestPictures(): Ingest.Pictures^ = IngestPictures(
+    illustrations,
+    coverCandidates,
+    openLibrary,
+    illustrationRules,
+    illustrationThumbnails,
+    remoteCovers,
+    authorizer
+  )
+
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
       _ <- recoverKinds(jobKinds.entries.toList)
@@ -429,8 +439,9 @@ final class Composition(
       val _ = Scope.fork(backups.jobs.run())
       val _ = Scope.fork(vacuumJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
+      val pictures = ingestPictures()
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
-        val _ = Scope.fork(ingestQueue.run())
+        val _ = Scope.fork(ingestQueue.run(pictures))
       }
 
   @tailrec private def recoverKinds(entries: List[Job.Kinds.Entry]): Either[Problems, Unit] = entries match
