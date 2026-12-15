@@ -6,6 +6,7 @@ import domain.kernel.geo.{Latitude, LatLon, Longitude}
 import domain.kernel.time.{Period, Year}
 import domain.library.Citekey
 import domain.library.sources.Samples
+import util.data.exchange.Fingerprint
 import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
@@ -49,7 +50,7 @@ final class FindingFoldSuite extends FunSuite:
         .modify(_.period)
         .setTo(Period.from(start = Year(-500L), end = Year(-400L)).toOption)
     )
-    val matches = Finding.matches(left = left, right = right, Finding.Kilometres(50.0), Finding.Similarity(0.6))
+    val matches = Finding.matches(left = left, right = right, Finding.Kilometres(50.0), Fingerprint.Similarity(0.6))
     assertEquals(matches.collect { case Finding.Match.Same(r, l) => r.id -> l.id }, Vector(right(0).id -> left(0).id))
     assertEquals(
       matches.collect { case Finding.Match.Near(r, l, _) => r.id -> l.id },
@@ -57,7 +58,8 @@ final class FindingFoldSuite extends FunSuite:
     )
     assertEquals(matches.collect { case Finding.Match.Unmatched(r) => r.id }, Vector(right(2).id, right(3).id))
     assertEquals(
-      Finding.matches(left = left.reverse, right = right.reverse, Finding.Kilometres(50.0), Finding.Similarity(0.6)),
+      Finding
+        .matches(left = left.reverse, right = right.reverse, Finding.Kilometres(50.0), Fingerprint.Similarity(0.6)),
       matches
     )
     val far = right.head
@@ -69,6 +71,16 @@ final class FindingFoldSuite extends FunSuite:
     assertEquals(
       left.head.samePlace(far.modify(_.region).setTo(Some(Finding.Region("anatolia"))), Finding.Kilometres(50.0)),
       Finding.Threshold.Met
+    )
+
+  test("empty claim word sets are near duplicates rather than an exact claim match"):
+    val left = finding(Citekey("home2000_work"), 1, Finding.Claim(""))
+    val right = finding(Citekey("work2000_work"), 2, Finding.Claim(""))
+    val matches =
+      Finding.matches(left = Vector(left), right = Vector(right), Finding.Kilometres(50.0), Fingerprint.Similarity(0.6))
+    assertEquals(
+      matches.collect { case Finding.Match.Near(r, l, score) => (r.uid, l.uid, score) },
+      Vector((right.uid, left.uid, Finding.Similarity(1d)))
     )
 
   test("folds retain the local claim and provenance, choose cautious confidence and narrower dates"):

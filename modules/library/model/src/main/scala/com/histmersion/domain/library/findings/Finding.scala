@@ -110,7 +110,7 @@ object Finding:
   object Similarity extends Newtype[Double, Interval.Closed[0.0, 1.0]]:
     def of(left: Set[Fingerprint.Text], right: Set[Fingerprint.Text]): Similarity =
       val union = left.union(right)
-      refine(if union.isEmpty then 0.0 else left.intersect(right).size.toDouble / union.size.toDouble)
+      refine(if union.isEmpty then 1.0 else left.intersect(right).size.toDouble / union.size.toDouble)
         .fold(refusal => throw IllegalStateException(refusal.toString), identity)
     extension (value: Similarity)
       def atLeast(limit: Similarity): Threshold =
@@ -131,7 +131,12 @@ object Finding:
       def within(limit: Kilometres): Threshold =
         if unwrap(value) <= unwrap(limit) then Threshold.Met else Threshold.Missed
 
-  def matches(left: Vector[Finding], right: Vector[Finding], within: Kilometres, near: Similarity): Vector[Match] =
+  def matches(
+      left: Vector[Finding],
+      right: Vector[Finding],
+      within: Kilometres,
+      near: Fingerprint.Similarity
+  ): Vector[Match] =
     def ordered(values: Vector[Finding]): Vector[Finding] = values.sortWith { (a, b) =>
       val label = summon[Ordering[Id]].compare(a.id, b.id)
       label < 0 || (label == 0 && a.uid.precedes(b.uid))
@@ -167,7 +172,9 @@ object Finding:
           .filterNot(value => taken(value.uid))
           .filter(kept => kept.period.nonEmpty && offered.period.nonEmpty && overlap(a = kept, b = offered))
           .map(kept => kept -> Similarity.of(left = words(kept), right = words(offered)))
-          .filter((_, score) => score.atLeast(near) == Threshold.Met)
+          .filter((_, score) =>
+            summon[Ordering[Fingerprint.Similarity]].gteq(Fingerprint.Similarity.lift.carried(score), near)
+          )
           .sortBy((kept, score) => (score, kept.id))(using
             Ordering.Tuple2(using Similarity.descending, summon[Ordering[Id]])
           )
