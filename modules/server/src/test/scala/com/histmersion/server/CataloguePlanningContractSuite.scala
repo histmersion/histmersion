@@ -33,10 +33,10 @@ import util.data.exchange.{
 }
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Schema}
-import util.identity.{Ids, Origin}
+import util.identity.{Ids, Origin, Record}
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
@@ -167,6 +167,98 @@ final class CataloguePlanningContractSuite extends FunSuite:
     .transform
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: an absent optional event target remains a detached reference for omission"):
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, site(53L), "m8_catalogue_optional_edges") { home =>
+        fixture(Twin.Memory, site(59L)) { work =>
+          val _ = accepted(work.events.put(Event.Id("incoming"), event(None)))
+          val asked = request(work)
+          val unknown = Id.of[Record](UUID(0L, 222L))
+          val definition = work.carried.entries.find(_.record.contains(Kind.Event)).get
+          val altered = asked
+            .modify(_.entries)
+            .using(
+              _.map(row =>
+                if row.name == Kind.Event.entry then
+                  val dto = readFromString[EventLine](Text.raw(row.payload))
+                    .modify(_.edges)
+                    .setTo(
+                      Vector(
+                        EventLine
+                          .Edge(unknown, Event.Edge.Kind("before"), Event.Citekey("unresolved2000_literal"), None, None)
+                      )
+                    )
+                  PlanMerge.Entry(
+                    row.name,
+                    accepted(codec.stamped(definition, Text.payload(writeToString(dto)), Bundle.File.Lines(1)))
+                  )
+                else row
+              )
+            )
+          val before = entries(home) -> entries(work)
+          val result = accepted(planner(home).plan(altered)(using readGrant))
+          assertEquals(result.problems, Vector.empty)
+          assertEquals(result.omitted.map(_.target), Vector(unknown))
+          val planned =
+            result.lines.find(_.kind == Kind.Event).map(row => readFromString[EventLine](Text.raw(row.payload))).get
+          assertEquals(planned.edges.map(_.dstUid), Vector(unknown))
+          assertEquals(entries(home) -> entries(work), before)
+        }
+      }
+
+    test(s"${twin.label}: folded event metadata retains the selected side's source UIDs under equal citation text"):
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+      given Creator = Creator.Unattributed(Creator.Surface.Rest)
+      fixture(twin, site(61L), "m8_catalogue_event_sources") { home =>
+        fixture(Twin.Memory, site(67L)) { work =>
+          val key = Citekey("shared2000_label")
+          val left = accepted(
+            home.sources.put(key, source(Body.Text("A tower guarded the road beside the sea")), summon[Creator])
+          )
+          val _ = accepted(
+            work.sources.put(
+              key,
+              source(Body.Text("Smoke rose over the valley beyond the hills"))
+                .modify(_.title)
+                .setTo(Source.Title("A different work"))
+                .modify(_.doi)
+                .setTo(Some(Source.Doi("10.9999/other-event-work"))),
+              summon[Creator]
+            )
+          )
+          val input = event(None)
+            .modify(_.citekey)
+            .setTo(Some(Event.Citekey.lift.carried(key)))
+            .modify(_.datings)
+            .setTo(
+              Vector(Event.Dating(Event.Id("both"), Event.Citekey.lift.carried(key), event(None).timeSpan, None, None))
+            )
+            .modify(_.participants)
+            .setTo(
+              Vector(
+                Event.Participant(
+                  Event.Id("both"),
+                  Event.Participant.Actor("actor"),
+                  Event.Participant.Role("role"),
+                  Some(Event.Citekey.lift.carried(key))
+                )
+              )
+            )
+          val _ = accepted(home.events.put(Event.Id("both"), input))
+          val _ = accepted(work.events.put(Event.Id("both"), input))
+          val before = entries(home) -> entries(work)
+          val result = accepted(planner(home).plan(request(work))(using readGrant))
+          val planned =
+            result.lines.find(_.kind == Kind.Event).map(row => readFromString[EventLine](Text.raw(row.payload))).get
+          assertEquals(planned.sourceUid, Some(left.uid))
+          assertEquals(planned.datings.flatMap(_.sourceUid), Vector(left.uid))
+          assertEquals(planned.participants.flatMap(_.sourceUid), Vector(left.uid))
+          assertEquals(entries(home) -> entries(work), before)
+        }
+      }
+
     test(
       s"${twin.label}: real source contributions enumerate body-conditional anchors and plan drops or unanchored retention"
     ):
@@ -455,4 +547,5 @@ final class CataloguePlanningContractSuite extends FunSuite:
 
   private object Text extends Newtype[String, Pure]:
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
+    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
     def bytes(value: Body.Text): Vector[Byte] = unwrap(lift.carried(value)).getBytes(UTF_8).toVector

@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.exchange
 
 import domain.catalogue.data.CatalogueProtocol
-import domain.catalogue.events.{Event, EventExchange, EventPlan}
+import domain.catalogue.events.{Event, EventPlan}
 import domain.catalogue.evidence.{Attestation, AttestationPlan}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodPlan, StoredPeriod}
 import domain.catalogue.places.{Place, PlaceExchange, PlacePlan}
@@ -167,20 +167,12 @@ final private[exchange] case class CatalogueEncoding(
     )
 
   def event(
-      value: EventExchange.Recorded,
+      value: EventPlan.Snapshot,
       shape: Option[PlacePlan.Shape],
       template: BundlePlan.Line
   ): Either[Problems, EventPlan.Row] = for
     previous <- read[EventLine](template)
-    sources = eventTemplates
-      .flatMap(row =>
-        row.citekey.zip(row.sourceUid).toVector ++ row.datings
-          .flatMap(value => value.sourceUid.map(value.citekey -> _)) ++
-          row.edges.flatMap(value => value.sourceUid.map(value.citekey -> _)) ++
-          row.participants.flatMap(value => value.citekey.zip(value.sourceUid))
-      )
-      .toMap
-    dto <- EventLine.of(value, sources)
+    dto <- EventLine.of(value)
     next <- event(dto.modify(_.creator).setTo(previous.creator.map(_ => dto.creator).flatten))
   yield next.modify(_.shape).setTo(shape).modify(_.line).using(retained(_, template))
 

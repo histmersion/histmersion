@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.stored.exchange
 
-import domain.catalogue.events.{Event, EventExchange, EventPrecision, EventScale}
+import domain.catalogue.events.{Event, EventExchange, EventPlan, EventPrecision, EventScale}
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -14,6 +14,7 @@ import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
 
 final case class EventLine(
@@ -47,24 +48,14 @@ final case class EventLine(
     rev: Option[Bundle.Digest],
     creator: Option[StoredCreator]
 ) derives KindlingsJsonValueCodec:
-  def model(ids: Map[Id[Record], Event.Id], line: Bundle.File.Lines): Either[Problems, EventExchange.Recorded] =
+  def model(ids: Map[Id[Record], Event.Id], line: Bundle.File.Lines): Either[Problems, EventPlan.Snapshot] =
     val span = Event.TimeSpan(notBefore = notBefore, beginBy = beginBy, endFrom = endFrom, notAfter = notAfter)
     for
       geometry <- geom.fold[Either[Problems, Option[Event.Geometry]]](Right(None))(value =>
         GeometryHex.geometry(value).map(value => Some(Event.Geometry.lift.carried(value)))
       )
       by <- creator.fold[Option[Creator]](Some(Creator.unrecorded))(_.creator).toRight(EventLine.invalid(line))
-      related <- edges.foldLeft[Either[Problems, Vector[(Event.Edge, Id[Record])]]](Right(Vector.empty)) { (done, edge) =>
-        for
-          found <- done
-          target <- ids.get(edge.dstUid).toRight(EventLine.invalid(line))
-        yield found :+ (edge
-          .into[Event.Edge]
-          .withFieldConst(_.srcId, id)
-          .withFieldConst(_.dstId, target)
-          .transform -> edge.dstUid)
-      }
-    yield EventExchange.Recorded(
+    yield EventPlan.Snapshot(
       this
         .into[Event]
         .withFieldConst(_.timeSpan, span)
@@ -88,7 +79,7 @@ final case class EventLine(
         .withFieldConst(_.createdAt, None)
         .transform,
       Carried.Mark(uid, origin, updatedAt, by),
-      parentUid,
+      parentUid = parentUid,
       datings.map(value =>
         value
           .into[Event.Dating]
@@ -104,13 +95,32 @@ final case class EventLine(
           )
           .transform
       ),
-      related,
-      participants.map(_.into[Event.Participant].withFieldConst(_.eventId, id).transform)
+      edges.map(_.into[EventPlan.Edge].withFieldRenamed(_.dstUid, _.target).transform),
+      participants.map(_.into[Event.Participant].withFieldConst(_.eventId, id).transform),
+      sourceUid = sourceUid,
+      datings.map(value => value.citekey -> value.sourceUid).toMap,
+      participants.map(value => (value.actor -> value.role) -> value.sourceUid).toMap
     )
 
 object EventLine:
   private def invalid(line: Bundle.File.Lines): Problems =
     NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Event.entry, line))
+
+  def of(record: EventPlan.Snapshot): Either[Problems, EventLine] = of(record.fields, Map.empty).map { value =>
+    value
+      .modify(_.sourceUid)
+      .setTo(record.sourceUid)
+      .modify(_.datings)
+      .using(_.map(value => value.modify(_.sourceUid).setTo(record.datingSources.get(value.citekey).flatten)))
+      .modify(_.edges)
+      .setTo(record.edges.map(_.into[Edge].withFieldRenamed(_.target, _.dstUid).transform))
+      .modify(_.participants)
+      .using(
+        _.map(value =>
+          value.modify(_.sourceUid).setTo(record.participantSources.get(value.actor -> value.role).flatten)
+        )
+      )
+  }
   final case class Dating(
       citekey: Event.Citekey,
       sourceUid: Option[Id[Record]],
