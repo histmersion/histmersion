@@ -84,7 +84,8 @@ final class LibraryExchange private (
               _ <- done
               body <- sources.scan(source.citekey)
               isbns <- sources.isbns(source.uid)
-            yield captured :+= LibraryExchange.Captured.Scanned(source, body, isbns)
+              wired <- citations.wired(source.citekey)
+            yield captured :+= LibraryExchange.Captured.Scanned(source, body, isbns, wired)
           }
           .map { _ =>
             at = selected.lastOption.map(_.uid)
@@ -141,6 +142,31 @@ final class LibraryExchange private (
                   .toRight(NonEmptyVector.one(Source.Problem.Missing(row.citekey)))
               yield found :+ FindingLine.of(row, source)
           }
+          localCitations <- captured.sources
+            .foldLeft[Either[Problems, Vector[LibraryPlan.Citation]]](Right(Vector.empty)) { (done, row) =>
+              row.wired.resolved
+                .foldLeft(done) { (done, edge) =>
+                  for
+                    found <- done
+                    target <- localSources
+                      .find(_.citekey == edge.to)
+                      .toRight(NonEmptyVector.one(Source.Problem.Missing(edge.to)))
+                  yield found :+ LibraryPlan.Citation(
+                    row.value.uid,
+                    LibraryPlan.Citation.Target.Record(target.uid),
+                    LibraryPlan.Citation.Kind.lift.carried(KindWord.of(edge.kind))
+                  )
+                }
+                .map(
+                  _ ++ row.wired.parked.map(edge =>
+                    LibraryPlan.Citation(
+                      row.value.uid,
+                      LibraryPlan.Citation.Target.Name(edge.to),
+                      LibraryPlan.Citation.Kind.lift.carried(KindWord.of(edge.kind))
+                    )
+                  )
+                )
+            }
           run <- LibraryExchange.planned(
             request,
             LibraryExchange.Snapshot(
@@ -150,7 +176,8 @@ final class LibraryExchange private (
               captured.sources
                 .flatMap(_.body)
                 .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
-                .toMap
+                .toMap,
+              citations = localCitations
             ),
             codec,
             bodyLength
@@ -481,7 +508,8 @@ object LibraryExchange:
       sources: Vector[SourceLine],
       findings: Vector[FindingLine],
       aliases: Vector[LibraryLine.Alias],
-      bodies: Map[Bundle.Digest, Diff3.Text]
+      bodies: Map[Bundle.Digest, Diff3.Text],
+      citations: Vector[LibraryPlan.Citation] = Vector.empty
   )
 
   def planned(
@@ -494,12 +522,38 @@ object LibraryExchange:
       incomingSources <- read[SourceLine](request, Kind.Source.entry, codec)
       incomingFindings <- read[FindingLine](request, Kind.Finding.entry, codec)
       incomingAliases <- read[LibraryLine.Alias](request, Entry.Name("entities/aliases.ndjson"), codec)
+      resolved <- read[LibraryLine.Resolved](request, Entry.Name("entities/edges.ndjson"), codec)
+      parked <- read[LibraryLine.Unresolved](request, Entry.Name("entities/unresolved-edges.ndjson"), codec)
+      references <- (resolved.map(row =>
+        LibraryPlan.Citation(
+          row.srcUid,
+          LibraryPlan.Citation.Target.Record(row.dstUid),
+          LibraryPlan.Citation.Kind.lift.carried(row.kind)
+        )
+      ) ++
+        parked.map(row =>
+          LibraryPlan.Citation(
+            row.srcUid,
+            LibraryPlan.Citation.Target.Name(row.dst),
+            LibraryPlan.Citation.Kind.lift.carried(row.kind)
+          )
+        ))
+        .foldLeft[Either[Problems, Vector[LibraryPlan.Citation]]](Right(Vector.empty)) { (done, reference) =>
+          val name = reference.target match
+            case LibraryPlan.Citation.Target.Record(_) => Entry.Name("entities/edges.ndjson")
+            case LibraryPlan.Citation.Target.Name(_)   => Entry.Name("entities/unresolved-edges.ndjson")
+          for
+            found <- done
+            _ <- KindWord.lift
+              .carried(reference.kind)
+              .kind
+              .toRight(NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, Bundle.File.Lines(1))))
+          yield found :+ reference
+        }
       encoding = Encoding(codec, snapshot.sources ++ incomingSources, snapshot.findings ++ incomingFindings)
       related <- request.entries
         .filter(entry =>
           Set(
-            Entry.Name("entities/edges.ndjson"),
-            Entry.Name("entities/unresolved-edges.ndjson"),
             Entry.Name("entities/assessments.ndjson")
           )(entry.name)
         )
@@ -554,6 +608,7 @@ object LibraryExchange:
             .transform
         ),
         rawSources = foreign,
+        citations = LibraryPlan.Sides(right = references, left = snapshot.citations),
         related = related,
         fragments = bodies
           .filter((digest, _) => wanted(digest))
@@ -573,7 +628,7 @@ object LibraryExchange:
   ) extends PlanRules.Detached
 
   private object Captured:
-    final case class Scanned(value: Source, body: Option[Body.Text], isbns: Vector[Source.Isbn])
+    final case class Scanned(value: Source, body: Option[Body.Text], isbns: Vector[Source.Isbn], wired: Edge.Wired)
 
   private def read[A: JsonValueCodec](
       request: MergePlanner.Request,
@@ -601,6 +656,18 @@ object LibraryExchange:
       templates: Vector[SourceLine],
       findingTemplates: Vector[FindingLine]
   ) extends LibraryPlan.Encoding:
+    def citation(value: LibraryPlan.Citation): Either[Problems, PlanMerge.Entry] =
+      val (name, payload) = value.target match
+        case LibraryPlan.Citation.Target.Record(uid) =>
+          Entry.Name("entities/edges.ndjson") -> Text.payload(
+            writeToString(LibraryLine.Resolved(value.source, uid, KindWord.lift.carried(value.kind)))
+          )
+        case LibraryPlan.Citation.Target.Name(target) =>
+          Entry.Name("entities/unresolved-edges.ndjson") -> Text.payload(
+            writeToString(LibraryLine.Unresolved(value.source, target, KindWord.lift.carried(value.kind)))
+          )
+      val definition = LibraryProtocol.contribution.carried.find(_.name == name).get
+      codec.stamped(definition, payload, Bundle.File.Lines(1)).map(PlanMerge.Entry(name, _))
     private def entry(kind: Kind): Entry = LibraryProtocol.contribution.carried.find(_.record.contains(kind)).get
     def removed(alias: LibraryPlan.Alias, at: Bundle.Time): PlanQuestions.Text = Text.removed(alias, at)
     def related(

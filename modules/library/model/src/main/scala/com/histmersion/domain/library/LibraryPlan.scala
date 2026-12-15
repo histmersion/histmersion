@@ -4,6 +4,7 @@ package domain.library
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.kernel.time.Period
+import domain.library.citations.Edge
 import domain.library.data.LibraryProtocol
 import domain.library.findings.Finding
 import domain.library.sources.Source
@@ -50,7 +51,8 @@ final case class LibraryPlan(
     override val fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty,
     override val relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty,
     rawAliases: Vector[LibraryPlan.Alias] = Vector.empty,
-    override val skippedAliases: Set[PlanRelabels.Label] = Set.empty
+    override val skippedAliases: Set[PlanRelabels.Label] = Set.empty,
+    citations: LibraryPlan.Sides[LibraryPlan.Citation] = LibraryPlan.Sides(right = Vector.empty, left = Vector.empty)
 ) extends PlanRun:
   import LibraryPlan.*
   import PlanQuestions.{Alternative as Alt, Kind as IssueKind}
@@ -58,7 +60,7 @@ final case class LibraryPlan(
   def owner: Contribution.Owner = LibraryProtocol.contribution.owner
   def foreign: Vector[BundlePlan.Line] = sources.right.map(_.line) ++ findings.right.map(_.line)
   def local: Vector[BundlePlan.Line] = sources.left.map(_.line) ++ findings.left.map(_.line)
-  override def identities: Set[Id[Record]] = aliases.map(_.uid).toSet
+  override def identities: Set[Id[Record]] = aliases.map(_.uid).toSet ++ citations.right.flatMap(_.identities)
   override def sketchesWanted(input: MergePlanner.Input): Set[Bundle.Digest] =
     val available = matchSides(input)
     Source.Matcher.sketchesWanted(right = available.right, left = available.left)
@@ -74,7 +76,12 @@ final case class LibraryPlan(
           next <- encoding.alias(alias)
         yield found :+ next
       }
-      .map(_ ++ related)
+      .flatMap { entries =>
+        citations.right.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(entries ++ related)) {
+          (done, citation) =>
+            for found <- done; next <- encoding.citation(citation) yield found :+ next
+        }
+      }
   def labels: Map[Kind, Set[PlanRelabels.Label]] = Map(
     Kind.Source -> ((sources.left ++ rawSources ++ sources.right)
       .flatMap(value => value.aliases + value.value.citekey)
@@ -514,7 +521,8 @@ final case class LibraryPlan(
       findings = findings.copy(right = nextFindings),
       aliases = aliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))),
       related = nextRelated,
-      rawAliases = rawAliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid)))
+      rawAliases = rawAliases.map(alias => alias.modify(_.uid).using(uid => mapped.getOrElse(uid, uid))),
+      citations = citations.modify(_.right).using(_.map(_.localized(mapped)))
     )
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
@@ -649,9 +657,34 @@ final case class LibraryPlan(
                 PlanRelabels.Label.lift.carried(raw.value.citekey) -> PlanRelabels.Label.lift.carried(value)
               )
           }.toMap
-          oldNames(held.modify(_.relabels).setTo(relabels), merge)
+          referencesMerged(held.modify(_.relabels).setTo(relabels), merge)
         )
       )
+
+  private def referencesMerged(next: LibraryPlan, merge: PlanMerge): PlanRun.Changed =
+    val targets = merge.folds.map(_.to).toSet
+    val mapped = merge.folds.map(value => value.from -> value.to).toMap
+    val joined = (next.citations.right.map(_.localized(mapped)) ++ next.citations.left.filter(value =>
+      targets(value.source)
+    )).distinct.sorted(using Citation.listed)
+    val loops = joined.filter(value => value.target == Citation.Target.Record(value.source))
+    val retained = joined.filterNot(loops.contains)
+    val grown =
+      targets.filter(uid => retained.filter(_.source == uid).toSet != next.citations.left.filter(_.source == uid).toSet)
+    val writes = merge.replacements
+      .filter(line => line.kind == Kind.Source && grown(line.uid))
+      .map(line => line.foreign -> BundlePlan.Decision.FastForward)
+      .toMap
+    oldNames(
+      next.modify(_.citations.right).setTo(retained),
+      merge
+        .modify(_.overrides)
+        .using(_ ++ writes)
+        .modify(_.notices)
+        .using(_ ++ loops.map(value => Text.selfLoop(value.kind)))
+        .modify(_.effects.tally)
+        .using(_ ++ Vector.fill(loops.size)(PlanMerge.Count.SelfLoopsDropped))
+    )
 
   private def confidenceNotices(context: PairQuestions): Vector[PlanQuestions.Text] =
     val pairs = matching(context.input).pairs.map(pair => pair.right.line.foreign -> pair).toMap
@@ -870,12 +903,47 @@ final case class LibraryPlan(
     }
 
 object LibraryPlan:
+  final case class Citation(source: Id[Record], target: Citation.Target, kind: Citation.Kind) derives CanEqual:
+    def identities: Vector[Id[Record]] = Vector(source) ++ (target match
+      case Citation.Target.Record(uid) => Vector(uid)
+      case Citation.Target.Name(_)     => Vector.empty)
+    def localized(mapped: Map[Id[Record], Id[Record]]): Citation =
+      val next = target match
+        case Citation.Target.Record(uid) => Citation.Target.Record(mapped.getOrElse(uid, uid))
+        case Citation.Target.Name(value) => Citation.Target.Name(value)
+      Citation(mapped.getOrElse(source, source), next, kind)
+
+  object Citation:
+    import util.identity.Record as Identity
+
+    enum Target derives CanEqual:
+      case Record(uid: Id[Identity])
+      case Name(value: Edge.Name)
+    type Kind = Kind.T
+    object Kind extends Newtype[String, Pure]
+
+    def listed: Ordering[Citation] = Ordering.fromLessThan { (one, other) =>
+      if one.source != other.source then one.source.precedes(other.source)
+      else if one.target != other.target then
+        (one.target, other.target) match
+          case (Target.Record(left), Target.Record(right)) => left.precedes(right)
+          case (Target.Name(left), Target.Name(right))     =>
+            PlanRelabels.Label.codepoint
+              .lt(PlanRelabels.Label.lift.carried(left), PlanRelabels.Label.lift.carried(right))
+          case (Target.Record(_), Target.Name(_)) => true
+          case (Target.Name(_), Target.Record(_)) => false
+      else
+        PlanRelabels.Label.codepoint
+          .lt(PlanRelabels.Label.lift.carried(one.kind), PlanRelabels.Label.lift.carried(other.kind))
+    }
+
   final case class Sides[A](right: Vector[A], left: Vector[A])
   final case class Found(value: Finding, line: BundlePlan.Line)
   final case class Alias(former: Citekey, foreign: Id[Record], uid: Id[Record], created: Bundle.Time)
   private enum Ownership derives CanEqual:
     case Current, Former
   trait Encoding:
+    def citation(value: Citation): Either[Problems, PlanMerge.Entry]
     def source(value: Source, template: Source.Matcher.Candidate): Either[Problems, Source.Matcher.Candidate]
     def source(line: BundlePlan.Line, template: Source.Matcher.Candidate): Either[Problems, Source.Matcher.Candidate]
     def finding(value: Finding, template: Found, source: Option[Id[Record]]): Either[Problems, Found]
@@ -905,6 +973,9 @@ object LibraryPlan:
     def outcome: Outcome = Outcome.Conflict
 
   private object Text extends Newtype[String, Pure]:
+    def selfLoop(kind: Citation.Kind): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
+      carry(s"edge ${unwrap(lift.carried(kind))} from a source to itself (both ends merged into one) — left out")
+    )
     def cautious(left: Finding.Id, right: Finding.Id): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
       carry(
         s"finding ${unwrap(lift.carried(left))}: the same claim as the bundle's ${unwrap(lift.carried(right))} at another confidence — the more cautious is kept"
