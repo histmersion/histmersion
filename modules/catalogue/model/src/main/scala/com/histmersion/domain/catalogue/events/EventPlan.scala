@@ -2,13 +2,14 @@ package com.histmersion
 package domain.catalogue.events
 
 import domain.catalogue.data.{CataloguePlan, CatalogueProtocol}
-import domain.catalogue.places.PlacePlan
+import domain.catalogue.places.{Place, PlacePlan}
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.data.exchange.{
   Bundle,
   BundlePlan,
+  Carried,
   Diff3,
   Kind,
   MergePlanner,
@@ -26,6 +27,7 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 final case class EventPlan(
     events: CataloguePlan.Sides[EventPlan.Row],
@@ -235,8 +237,57 @@ final case class EventPlan(
     yield PlanRun.Changed(this.modify(_.events.right).setTo(renamed._1), renamed._2)
 
 object EventPlan:
+  final case class Edge(
+      target: Id[Record],
+      kind: Event.Edge.Kind,
+      citekey: Event.Citekey,
+      sourceUid: Option[Id[Record]],
+      note: Option[Event.Edge.Note]
+  )
+  final case class Snapshot(
+      event: Event,
+      mark: Carried.Mark,
+      parentUid: Option[Id[Record]],
+      datings: Vector[Event.Dating],
+      edges: Vector[Edge],
+      participants: Vector[Event.Participant],
+      sourceUid: Option[Id[Record]],
+      datingSources: Map[Event.Citekey, Option[Id[Record]]],
+      participantSources: Map[(Event.Participant.Actor, Event.Participant.Role), Option[Id[Record]]]
+  ):
+    private[catalogue] def fields: EventExchange.Recorded = EventExchange.Recorded(
+      event = event,
+      mark = mark,
+      parentUid = parentUid,
+      datings = datings,
+      edges = Vector.empty,
+      participants = participants
+    )
+    def matches(other: Snapshot, geometry: Place.Geometry.Equality): Either[Problems, EventExchange.Match] =
+      fields.matches(other.fields, geometry)
+    def folded(other: Snapshot): Snapshot =
+      fields
+        .folded(other.fields)
+        .into[Snapshot]
+        .withFieldConst(
+          _.edges,
+          (edges ++ other.edges.filterNot(value =>
+            edges.exists(kept => kept.target == value.target && kept.kind == value.kind)
+          ))
+            .sortBy(value => (value.target.toString, Bundle.Cursor.lift.carried(value.kind)))(using
+              Ordering.Tuple2(using Ordering.String, Bundle.Cursor.codepoint)
+            )
+        )
+        .withFieldConst(_.sourceUid, if event.citekey.nonEmpty then sourceUid else other.sourceUid)
+        .withFieldConst(_.datingSources, other.datingSources ++ datingSources)
+        .withFieldConst(_.participantSources, other.participantSources ++ participantSources)
+        .transform
+    def chosen(other: Snapshot, choice: EventExchange.Choice): Snapshot = choice match
+      case EventExchange.Choice.Local    => this
+      case EventExchange.Choice.Incoming =>
+        other.modify(_.mark).setTo(mark).modify(_.event.id).setTo(event.id).folded(this)
   final case class Row(
-      value: EventExchange.Recorded,
+      value: Snapshot,
       shape: Option[PlacePlan.Shape],
       line: BundlePlan.Line,
       references: Set[Id[Record]]
@@ -249,7 +300,7 @@ object EventPlan:
       case Same, Across, Incoming
   trait Encoding:
     def event(
-        value: EventExchange.Recorded,
+        value: Snapshot,
         shape: Option[PlacePlan.Shape],
         template: BundlePlan.Line
     ): Either[Problems, Row]
