@@ -161,8 +161,31 @@ object MergePlanner:
         )
         .toMap
       resolved = questions.resolved(answers, input.remembered, editions, invalid)
-      changed <- runs.merged(owning, resolved)
-      contributions = changed.merge
+      first <- runs.first(owning, resolved)
+      firstFolds <- PlanFolds.of(first.merge.folds)
+      _ <- validRenames(input, raw, first.merge.renames)
+      firstLabels = (first.merge.replacements.map(line => line.uid -> line.label) ++ first.merge.renames.map(rename =>
+        rename.uid -> rename.to
+      )).toMap
+      parents <- first.next.localized(firstFolds.folds.map(fold => fold.from -> fold.to).toMap, firstLabels)
+      parentLines = parents.foreign.map(line => line.foreign -> line).toMap
+      citekeys = raw
+        .filter(line => line.kind == Kind.Source && line.presence == BundlePlan.Presence.Live)
+        .sortWith((one, other) => one.foreign.precedes(other.foreign))
+        .flatMap(line =>
+          parentLines.get(line.foreign).filter(_.label != line.label).map(next => line.label -> next.label)
+        )
+        .toMap
+      relinked <- parents.relinked(citekeys)
+      remaining = PairQuestions(
+        input,
+        initial.map(row => row.modify(_.line).setTo(parentLines.getOrElse(row.line.foreign, row.line))),
+        fates,
+        pairs,
+        sources ++ owned
+      )
+      changed <- relinked.merged(remaining, resolved)
+      contributions = first.merge.followedBy(changed.merge)
       folds <- PlanFolds.of(contributions.folds)
       _ <- validRenames(input, raw, contributions.renames)
       renamed = (contributions.replacements.map(line => line.uid -> line.label) ++
