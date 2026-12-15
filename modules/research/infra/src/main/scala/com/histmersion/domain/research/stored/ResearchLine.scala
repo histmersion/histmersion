@@ -6,6 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import domain.research.articles.{Article as Record, ArticleExchange, Slug}
+import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.{Bundle, Kind}
 import util.database.stored.StoredCreator
@@ -13,7 +14,14 @@ import util.identity.{Origin, Record as Identity}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
+
+import java.time.{Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+import scala.util.Try
 
 sealed trait ResearchLine
 
@@ -73,13 +81,26 @@ object ResearchLine:
       articleUid: Id[Identity],
       bodySha256: Bundle.Digest,
       summary: Option[Record.Summary],
-      versionOf: Record.Time,
+      versionOf: Version.Time,
       updatedAt: Record.Time,
       rev: Option[Bundle.Digest],
       creator: Option[StoredCreator]
   ) derives KindlingsJsonValueCodec
 
   object Version:
+    type Time = Time.T
+    object Time extends Newtype[String, Pure]:
+      extension (value: Time)
+        def time: Option[Record.Time] = Try(Instant.parse(unwrap(value))).toOption.map(Moment.time)
+      def of(value: Record.Time): Time = carry(Moment.written(value))
+
+    private object Moment extends Newtype[Instant, Pure]:
+      def time(value: Instant): Record.Time = Record.Time.lift.carried(carry(value))
+      def written(value: Record.Time): String = DateTimeFormatter
+        .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.ROOT)
+        .withZone(ZoneOffset.UTC)
+        .format(unwrap(lift.carried(value)))
+
     def of(version: ArticleExchange.Version, digest: Bundle.Digest): Version =
       version.saved.version
         .into[Version]
@@ -87,7 +108,7 @@ object ResearchLine:
         .withFieldConst(_.origin, version.mark.origin)
         .withFieldConst(_.articleUid, version.articleUid)
         .withFieldConst(_.bodySha256, digest)
-        .withFieldRenamed(_.updated, _.versionOf)
+        .withFieldComputed(_.versionOf, value => Time.of(value.updated))
         .withFieldRenamed(_.replaced, _.updatedAt)
         .withFieldComputed(_.creator, value => Some(StoredCreator.of(value.creator)))
         .withFieldConst(_.rev, None)

@@ -868,6 +868,14 @@ final class ResearchContributionSuite extends FunSuite:
         assertEquals(version.articleUid.shown, first.uid.shown)
         assertEquals(version.versionOf.shown, saved.saved.version.updated.shown)
         assertEquals(version.updatedAt.shown, saved.saved.version.replaced.shown)
+        val definition = world.carried.entries.find(_.record.contains(Kind.ArticleVersion)).get
+        val captured = versions.head.payload.shown.replace("2026-01-02T03:04:04Z", "2026-01-02T03:04:04.000000Z")
+        val payload = readFromString[Bundle.Payload](writeToString[Json](Json.fromString(captured)))
+        val incoming =
+          readFromString[ResearchLine.Version](accepted(codec.stamped(definition, payload, Bundle.File.Lines(1))).shown)
+        val empty = ResearchExchange.Snapshot(Vector.empty, Vector.empty, Vector.empty, Map.empty)
+        val run = accepted(ResearchExchange.planned(empty, empty.copy(versions = Vector(incoming)), codec))
+        assertEquals(run.foreign.map(_.foreignRev), Vector(BundlePlan.Rev.lift.carried(incoming.rev.get)))
         val bytes = Vector.newBuilder[Byte]
         val blob = versions.head.blobs.head
         assertEquals(
