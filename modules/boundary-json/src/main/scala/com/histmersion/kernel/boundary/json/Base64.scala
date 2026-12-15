@@ -19,7 +19,7 @@ object Base64 extends Newtype[String, Pure]:
     val encoder = JavaBase64.getEncoder.wrap(result)
     try bytes.foreach(byte => encoder.write(byte.toInt))
     finally encoder.close()
-    carry(result.toString(US_ASCII))
+    carry(String(result.toByteArray, US_ASCII))
 
   def decoded(value: Base64): Either[Failure, ArraySeq[Byte]] =
     try Right(ArraySeq.from(JavaBase64.getDecoder.decode(unwrap(value).trim).iterator))
