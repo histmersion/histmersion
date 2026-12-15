@@ -36,7 +36,16 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
-import domain.media.covers.{CoverChoice, CoverFiles, CoverService, OpenLibrary, OpenLibraryService, SourcePictures}
+import domain.media.covers.{
+  CoverCandidates,
+  CoverChoice,
+  CoverFiles,
+  CoverRun,
+  CoverService,
+  OpenLibrary,
+  OpenLibraryService,
+  SourcePictures
+}
 import domain.media.figures.{FigurePick, FigureService, IllustrationService}
 import domain.media.imports.{ImportCheck, ImportService}
 import kernel.Like
@@ -79,6 +88,144 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
+    CoverCandidates.Query(Some(source), CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(20)),
+    mode,
+    covers = CoverRun.Include.Yes,
+    illustrations = CoverRun.Include.Yes,
+    Some(CoverChoice.Isbn("9781234567890")),
+    creator
+  )
+
+  private def coverRun(world: World, fetch: OpenLibrary.Fetch^) =
+    val local = new SourcePictures.Local:
+      def acquire(source: Asset.Source, mode: OpenLibraryService.Mode, creator: Creator, files: CoverService.Files^)(
+          using Granted.MediaWrite
+      ): Either[Problems, SourcePictures.Local.Result] =
+        Right(SourcePictures.Local.Result.Missing(Vector.empty, None, OpenLibraryService.Check.none))
+    CoverRun(
+      world.coverCandidates,
+      world.assets,
+      world.displays,
+      world.sourcePictures,
+      world.illustrations,
+      local,
+      CoverFiles(Bytes.Limit(1024L), unavailable),
+      fetch,
+      illustrationRules,
+      unavailable
+    )
+
+  private def coverControl = new CoverRun.Control:
+    def stop: Option[CoverRun.Stop] = None
+    def progress(report: CoverRun.Report): Either[Problems, Unit] = Right(())
+
+  test("a covers preview includes the explicit ISBN and illustration without downloads or writes"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] = fail("preview downloaded a cover")
+      val result = loaded(coverRun(world, fetch).run(coverRequest(OpenLibraryService.Mode.Preview), coverControl))
+      result match
+        case CoverRun.Outcome.Finished(report) =>
+          assertEquals(report.entries.size, 2)
+          report.entries.head match
+            case CoverRun.Entry.Cover(_, SourcePictures.Result.Preview(_)) => ()
+            case _ => fail("the explicit ISBN was not previewed")
+        case _ => fail("preview stopped")
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("covers pause after publication and resume the retained illustration without repeating the cover"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
+      val asked = AtomicReference(Vector.empty[CoverChoice.Key])
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          val _ = asked.updateAndGet(_ :+ key)
+          Right(OpenLibrary.Download.Picture(provider(Asset.Provider("open-library"), OpenLibrary.Key.stored(key), 2)))
+      val stopped = AtomicReference(Option.empty[CoverRun.Stop])
+      val control = new CoverRun.Control:
+        def stop: Option[CoverRun.Stop] = stopped.get()
+        def progress(report: CoverRun.Report): Either[Problems, Unit] =
+          stopped.set(Some(CoverRun.Stop.Pause))
+          Right(())
+      val run = coverRun(world, fetch)
+      loaded(run.run(coverRequest(OpenLibraryService.Mode.Apply), control)) match
+        case CoverRun.Outcome.Paused(cursor) =>
+          assertEquals(cursor.remaining.size, 1)
+          assertEquals(cursor.report.entries.size, 1)
+          assert(loaded(world.displays.sourcePicture(source, MediaRole.Cover)).nonEmpty)
+          assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+          loaded(run.resume(cursor, coverControl)) match
+            case CoverRun.Outcome.Finished(report) => assertEquals(report.entries.size, 2)
+            case _                                 => fail("resume stopped")
+        case _ => fail("the cover batch did not pause")
+      assertEquals(asked.get().size, 1)
+      assert(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).nonEmpty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))).size, 1)
+    }
+
+  test("a failed cover retains its checkpoint and the batch still selects an illustration"):
+    admitted() { world =>
+      val _ = loaded(world.assets.addFigures(source, Vector(fitting(Name("fit.png"), 1)), creator))
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+      loaded(coverRun(world, fetch).run(coverRequest(OpenLibraryService.Mode.Apply), coverControl)) match
+        case CoverRun.Outcome.Finished(report) =>
+          assertEquals(report.entries.size, 2)
+          report.entries.head match
+            case CoverRun.Entry.Cover(_, SourcePictures.Result.Failed(_)) => ()
+            case _                                                        => fail("the failed cover was not reported")
+        case _ => fail("the failed cover stopped the run")
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assert(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).nonEmpty)
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(0))
+      )
+    }
+
+  test("cancelling a cover batch before its first item publishes no state"):
+    admitted() { world =>
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] = fail("cancelled run downloaded")
+      val control = new CoverRun.Control:
+        def stop: Option[CoverRun.Stop] = Some(CoverRun.Stop.Cancel)
+        def progress(report: CoverRun.Report): Either[Problems, Unit] = fail("cancelled run made progress")
+      loaded(coverRun(world, fetch).run(coverRequest(OpenLibraryService.Mode.Apply), control)) match
+        case CoverRun.Outcome.Cancelled(report) => assertEquals(report.entries.size, 0)
+        case _                                  => fail("the run ignored cancellation")
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("disabling Open Library retains Calibre candidates and performs no remote request or checkpoint"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val fetch = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          fail("disabled Open Library was called")
+      val request =
+        coverRequest(OpenLibraryService.Mode.Apply).modify(_.providers.openLibrary).setTo(CoverRun.Include.No)
+      loaded(coverRun(world, fetch).run(request, coverControl)) match
+        case CoverRun.Outcome.Finished(report) =>
+          assertEquals(report.entries.size, 1)
+          report.entries.head match
+            case CoverRun.Entry.Cover(_, SourcePictures.Result.Skipped(reason)) =>
+              assertEquals(reason, OpenLibrary.Reason.NoKey)
+            case _ => fail("the missing local cover was not reported")
+        case _ => fail("the local-only run stopped")
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+    }
 
   test("locking source admission preserves the source and refuses a missing source"):
     admitted() { world =>
@@ -2128,7 +2275,8 @@ object AssetServiceContract:
       imports: ImportService,
       openLibrary: OpenLibraryService,
       sourcePictures: SourcePictures,
-      cover: CoverService
+      cover: CoverService,
+      coverCandidates: CoverCandidates
   ):
     def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using
         Granted.MediaWrite
