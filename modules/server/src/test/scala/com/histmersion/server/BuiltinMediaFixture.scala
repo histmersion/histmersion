@@ -104,6 +104,8 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
     world.store,
     provider => Right(BuiltinMediaFixture.policy(provider)),
     PluginRenditions.Limit(1048576L),
+    MediaTrafficFixture.settings,
+    MediaTrafficFixture.waiting,
     thumbnails
   )
   def take(): String = requests.getAndSet(Vector.empty).mkString

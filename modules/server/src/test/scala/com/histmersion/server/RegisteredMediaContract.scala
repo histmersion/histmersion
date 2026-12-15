@@ -122,6 +122,8 @@ abstract class RegisteredMediaContract extends FunSuite:
       world.store,
       _ => Right(policy),
       PluginRenditions.Limit(1024L),
+      MediaTrafficFixture.settings,
+      MediaTrafficFixture.waiting,
       thumbnails
     )
 

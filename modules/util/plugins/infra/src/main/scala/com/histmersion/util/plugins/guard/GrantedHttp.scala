@@ -1,18 +1,24 @@
 package com.histmersion
 package util.plugins.guard
 
+import domain.kernel.problem.Problems
 import plugin.api.{Http, Plugin}
-import util.http.{Header, Http as Outbound, Method, Request, Response, Status, Url}
+import util.http.{Client, Header, Http as Outbound, HttpProblem, Method, Request, Response, Status, Url}
+import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Keyring}
 
+import hearth.kindlings.optics.syntax.*
+
 import scala.annotation.tailrec
+import scala.caps.SharedCapability
 
 final class GrantedHttp(
     grants: Grants,
     keyring: Keyring,
     outbound: Outbound,
     largest: Option[Response.Largest] = None,
-    diagnostics: GrantedHttp.Diagnostics = GrantedHttp.Diagnostics.General
+    diagnostics: GrantedHttp.Diagnostics = GrantedHttp.Diagnostics.General,
+    transport: GrantedHttp.Transport = GrantedHttp.Transport.direct
 ) extends Http:
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] =
     for
@@ -29,16 +35,20 @@ final class GrantedHttp(
     grants.reaches(request.url) match
       case Url.Coverage.Outside => Left(GrantedHttp.ungranted)
       case Url.Coverage.Within  =>
-        val response: Either[Plugin.Failure, Response] = largest match
-          case None        => outbound.send(request).left.map(_ => Plugin.Failure.Unreachable)
-          case Some(limit) =>
-            request.url.host
-              .toRight(Plugin.Failure.Unreachable)
-              .flatMap(host => outbound.addresses(host).left.map(_ => Plugin.Failure.Unreachable))
-              .flatMap {
-                case first +: _ => outbound.download(request, first, limit).left.map(_ => Plugin.Failure.Unreachable)
-                case _          => Left(Plugin.Failure.Unreachable)
-              }
+        val network = outbound
+        val bound = largest
+        val send = new GrantedHttp.Getter:
+          def get(timeout: Option[Client.Seconds]): Either[Problems, Response] =
+            val asked = request.modify(_.timeout).setTo(timeout.orElse(request.timeout))
+            bound match
+              case None        => network.send(asked)
+              case Some(limit) =>
+                val malformed = NonEmptyVector.one(HttpProblem.Malformed(asked.url))
+                asked.url.host.toRight(malformed).flatMap(network.addresses).flatMap {
+                  case first +: _ => network.download(asked, first, limit)
+                  case _          => Left(malformed)
+                }
+        val response = transport.get(send).left.map(_ => Plugin.Failure.Unreachable)
         response match
           case Left(_)       => Left(Plugin.Failure.Unreachable)
           case Right(answer) =>
@@ -48,6 +58,16 @@ final class GrantedHttp(
               case Some(next)                              => followed(GrantedHttp.hop(request, next), hops + 1)
 
 object GrantedHttp:
+  trait Getter extends SharedCapability:
+    def get(timeout: Option[Client.Seconds]): Either[Problems, Response]
+
+  trait Transport extends SharedCapability:
+    def get(called: Getter^): Either[Problems, Response]
+
+  object Transport:
+    def direct: Transport = new Transport:
+      def get(called: Getter^): Either[Problems, Response] = called.get(None)
+
   enum Diagnostics derives CanEqual:
     case General, Missing
 

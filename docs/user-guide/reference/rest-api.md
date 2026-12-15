@@ -49,6 +49,10 @@ remain part of unfinished M7 assembly; these declarations do not establish their
 Own collections retain filenames derived from statement keys and use their supplied thumbnails.
 Their report samples show statement notes separately from the basis stored on display links.
 The `linked` count reports newly inserted links; refreshing an existing link does not increase it.
+Retained collections apply the host's request timeout and retry budget to metadata and bounded renditions.
+Every attempt respects both the collection's interval and the host's minimum interval. Retry-After beyond
+the configured cap retains the final refusal; redirects continue to check host grants and strip cross-host
+credentials. These components do not remove the production policy-reader prerequisite described above.
 
 On `next`, `POST /api/media/fill-licences` requires `media.write`. Without `apply=true`, it previews eligible
 source figures. Applying copies each nonblank source licence into its figures' blank licences in one atomic

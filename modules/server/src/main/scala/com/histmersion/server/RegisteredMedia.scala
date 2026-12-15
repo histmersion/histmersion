@@ -12,9 +12,12 @@ import domain.media.imports.{
   ImportProvider,
   ImportProviders,
   ImportTarget,
+  ImportTransport,
   LicencePolicy,
+  MediaHttp,
   MediaImporter,
   MediaRecord,
+  MediaRequests,
   MediaStore,
   PluginCollection,
   PluginRenditions
@@ -38,8 +41,8 @@ import plugin.api.{
 import util.http.{Http, Response}
 import util.nonempty.NonEmptyVector
 import util.plugins.{Keyring, PluginSet}
-import util.plugins.guard.{GrantedHttp, Guarded, MediaCall, PacedHttp, PluginCall}
-import util.runtime.RateGate
+import util.plugins.guard.{GrantedHttp, Guarded, MediaCall, PluginCall}
+import util.runtime.{Live, RateGate}
 
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.Transformer
@@ -58,11 +61,30 @@ final class RegisteredMedia(
     store: MediaStore,
     policies: ImportProvider -> Either[Problems, Licence.AllowList],
     largest: PluginRenditions.Limit,
+    requests: Live[MediaRequests],
+    waiting: MediaHttp.Wait,
     thumbnails: NewFigure.Thumbnails^
 ) extends ImportProviders:
   import RegisteredMedia.*
 
-  private val gates = ConcurrentHashMap[(Registry.Id, MediaCollection.RequestIntervalMs), RateGate]()
+  private val gates = ConcurrentHashMap[Registry.Id, Pace]()
+
+  private def pacing(provider: Registry.Id, declared: Duration): ImportTransport.Pacing =
+    val shared = gates
+    val time = clock
+    new ImportTransport.Pacing:
+      def enter(settings: MediaRequests): Unit =
+        val interval = ImportTransport.gap(settings, declared)
+        shared
+          .compute(
+            provider,
+            (_, previous) =>
+              Option(previous)
+                .filter(_.interval.compareTo(interval) == 0)
+                .getOrElse(Pace(interval, RateGate(time, interval)))
+          )
+          .gate
+          .enter()
 
   def list: Either[Problems, Vector[ImportProvider.Info]] =
     providers.flatMap(_.foldLeft[Either[Problems, Vector[ImportProvider.Info]]](Right(Vector.empty)) {
@@ -147,15 +169,22 @@ final class RegisteredMedia(
       facts <- facts(targets, context, contribution.plugin)
       keyring = Keyring(contribution.plugin)
       _ = keyring.settle(generation)
-      gate = gates.computeIfAbsent(
-        (contribution.id, described.metadata.requestIntervalMs),
-        _ => RateGate(clock, Duration.ofMillis(described.metadata.requestIntervalMs.plain.toLong))
-      )
+      pace = pacing(contribution.id, Duration.ofMillis(described.metadata.requestIntervalMs.plain.toLong))
+      transport = ImportTransport(requests, pace, clock, waiting)
       called = guarded.media(contribution)
-      metadataHttp = PacedHttp(GrantedHttp(grants, keyring, http, diagnostics = GrantedHttp.Diagnostics.Missing), gate)
-      renditionHttp = PacedHttp(
-        GrantedHttp(grants, keyring, http, Some(Response.Largest.lift.carried(largest))),
-        gate
+      metadataHttp = GrantedHttp(
+        grants,
+        keyring,
+        http,
+        diagnostics = GrantedHttp.Diagnostics.Missing,
+        transport = transport
+      )
+      renditionHttp = GrantedHttp(
+        grants,
+        keyring,
+        http,
+        Some(Response.Largest.lift.carried(largest)),
+        transport = transport
       )
       collection = PluginCollection(
         contribution.plugin,
@@ -185,6 +214,7 @@ final class RegisteredMedia(
     yield report
 
 object RegisteredMedia:
+  final private class Pace(val interval: Duration, val gate: RateGate)
   final case class Description(
       provider: ImportProvider,
       plugin: Plugin.Info.Id,

@@ -1,17 +1,17 @@
 package com.histmersion
 package util.plugins.guard
 
-import domain.kernel.problem.Fault
+import domain.kernel.problem.{Fault, Problems}
 import kernel.Secret
 import plugin.api.{Credential, Http, Plugin, SecretVault}
-import util.http.{Address, Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
+import util.http.{Address, Client, Header, Http as Outbound, HttpProblem, Request, Response, Status, Url}
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Keyring, PluginSet}
 import util.storage.Content
 
 import munit.FunSuite
 
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 final class GrantedHttpSuite extends FunSuite:
   private val grants = Grants(
@@ -29,6 +29,11 @@ final class GrantedHttpSuite extends FunSuite:
 
   test("bounded rendition reads use the pinned downloader and reject oversized bodies"):
     val sent = AtomicReference(Vector.empty[Request])
+    val calls = AtomicInteger(0)
+    val transport = new GrantedHttp.Transport:
+      def get(called: GrantedHttp.Getter^): Either[Problems, Response] =
+        val _ = calls.incrementAndGet()
+        called.get(Some(Client.Seconds(37L)))
     val outbound = Outbound.scripted(
       request => fail(s"unbounded request: ${request.url}"),
       _ => Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)))),
@@ -37,9 +42,26 @@ final class GrantedHttpSuite extends FunSuite:
         Right(Response(Status(200), Vector.empty, Content.utf8("1234")))
     )
     val url = Http.Url("https://api.zq.example/image")
-    assert(GrantedHttp(grants, keyring, outbound, Some(Response.Largest(4L))).get(url, Vector.empty).isRight)
-    assert(GrantedHttp(grants, keyring, outbound, Some(Response.Largest(3L))).get(url, Vector.empty).isLeft)
+    assert(
+      GrantedHttp(grants, keyring, outbound, Some(Response.Largest(4L)), transport = transport)
+        .get(url, Vector(credential))
+        .isRight
+    )
+    assert(
+      GrantedHttp(grants, keyring, outbound, Some(Response.Largest(3L)), transport = transport)
+        .get(url, Vector.empty)
+        .isLeft
+    )
+    assert(
+      GrantedHttp(grants, keyring, outbound, transport = transport)
+        .get(Http.Url("https://denied.example/image"), Vector.empty)
+        .isLeft
+    )
     assertEquals(sent.get().size, 2)
+    assertEquals(calls.get(), 2)
+    assertEquals(sent.get().map(_.timeout), Vector.fill(2)(Some(Client.Seconds(37L))))
+    assertEquals(sent.get().map(_.url), Vector.fill(2)(Url.lift.rewrapped(url)))
+    assertEquals(sent.get().map(_.hidden.size), Vector(1, 0))
 
   test("bounded redirects check grants at every hop and never download an ungranted URL"):
     val sent = AtomicReference(Vector.empty[Request])
