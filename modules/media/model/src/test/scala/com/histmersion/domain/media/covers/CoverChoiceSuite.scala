@@ -4,6 +4,20 @@ package domain.media.covers
 import munit.FunSuite
 
 final class CoverChoiceSuite extends FunSuite:
+  test("linked Calibre candidates require master's exact ASCII numeric identifier"):
+    Vector(CoverCandidates.Calibre("0"), CoverCandidates.Calibre("42"), CoverCandidates.Calibre("00042")).foreach { id =>
+      assertEquals(CoverCandidates.Calibre.numeric(id), Some(id))
+    }
+    Vector(
+      CoverCandidates.Calibre(""),
+      CoverCandidates.Calibre(" 42 "),
+      CoverCandidates.Calibre("-1"),
+      CoverCandidates.Calibre("12x"),
+      CoverCandidates.Calibre("١٢")
+    ).foreach { id =>
+      assertEquals(CoverCandidates.Calibre.numeric(id), None)
+    }
+
   test("an available nonblank Calibre cover precedes external identifiers"):
     assertEquals(
       CoverChoice.choose(

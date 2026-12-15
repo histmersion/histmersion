@@ -27,6 +27,71 @@ abstract class CoverCandidatesContract extends FunSuite:
 
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
+  test(
+    "Calibre candidates include identifier-free sources and preserve the original numeric-id filter and total order"
+  ):
+    fixture { world =>
+      val selected = loaded(world.candidates.calibre(query))
+      assertEquals(selected.map(_.source), localNames)
+      assertEquals(
+        selected.map(_.calibre),
+        Vector(
+          Some(CoverCandidates.Calibre("42")),
+          Some(CoverCandidates.Calibre("99")),
+          Some(CoverCandidates.Calibre("7"))
+        )
+      )
+      assertEquals(selected.last.isbn, None)
+      assertEquals(selected.last.oclc, None)
+      assertEquals(
+        loaded(world.candidates.calibre(query.modify(_.limit).setTo(CoverCandidates.Limit(1)))).map(_.source),
+        localNames.take(1)
+      )
+      assertEquals(loaded(world.candidates.covers(query)).map(_.source), names)
+    }
+
+  test("Calibre selection ignores remote checkpoints and excludes selected covers unless refreshed"):
+    fixture { world =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      val source = localNames.head
+      val _ = loaded(
+        world.imports
+          .checked(Asset.Provider("open-library"), PictureTarget.Source(source), ImportCheck.Count(0), None, creator)
+      )
+      assertEquals(loaded(world.candidates.calibre(query)).map(_.source), localNames)
+      val _ =
+        loaded(world.assets.addFigures(source, Vector(AssetServiceContract.figure(Name("cover.png"), 1)), creator))
+      val figure = loaded(world.assets.figures(source)).head
+      val _ = loaded(world.displays.setSourcePicture(source, figure.uid, MediaRole.Cover, None, creator))
+      assertEquals(loaded(world.candidates.calibre(query)).map(_.source), localNames.tail)
+      assertEquals(loaded(world.candidates.calibre(query.modify(_.only).setTo(Some(source)))), Vector.empty)
+      assertEquals(
+        loaded(world.candidates.calibre(query.modify(_.refresh).setTo(CoverCandidates.Refresh.Refresh))).map(_.source),
+        localNames
+      )
+    }
+
+  test("Calibre source candidates join publication in the ambient transaction and observe rollback"):
+    fixture { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.candidates.calibre(query))
+      val refusal = NonEmptyVector.one(Asset.Problem.MissingSource(Asset.Source("refused")))
+      val result = world.transactions.atomically {
+        for
+          _ <- world.sources.put(
+            Citekey("zq_new_local"),
+            AssetServiceContract.written.modify(_.calibre).setTo(Some(Source.CalibreId("12"))),
+            creator
+          )
+          selected <- world.candidates.calibre(query.modify(_.only).setTo(Some(Asset.Source("zq_new_local"))))
+          _ = assertEquals(selected.map(_.calibre), Vector(Some(CoverCandidates.Calibre("12"))))
+          stopped <- Left(refusal)
+        yield stopped
+      }
+      assertEquals(result, Left(refusal))
+      assertEquals(loaded(world.candidates.calibre(query)), before)
+    }
+
   test("cover keys retain the first binary identifier and totally order source names"):
     fixture { world =>
       assertEquals(loaded(world.candidates.covers(query)).map(_.source), names)
@@ -211,6 +276,7 @@ object CoverCandidatesContract:
     Asset.Source("zq_aa"),
     Asset.Source("zq_z")
   )
+  def localNames: Vector[Asset.Source] = Vector(names.head, names(2), Asset.Source("zq_no_key"))
   def query: CoverCandidates.Query =
     CoverCandidates.Query(None, CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(100))
 
@@ -223,6 +289,17 @@ object CoverCandidatesContract:
         .setTo(Id.v7[Record](Instant.parse("2026-12-05T09:00:01Z"), Id.Random(high = index.toLong + 3L, low = 20L)))
         .modify(_.sha256)
         .setTo(None)
+        .modify(_.calibre)
+        .setTo(
+          Vector(
+            Some(Source.CalibreId("42")),
+            Some(Source.CalibreId(" 9 ")),
+            Some(Source.CalibreId("99")),
+            Some(Source.CalibreId("١٢")),
+            None,
+            Some(Source.CalibreId("7"))
+          )(index)
+        )
     }
     LibraryState.empty
       .modify(_.sources)
