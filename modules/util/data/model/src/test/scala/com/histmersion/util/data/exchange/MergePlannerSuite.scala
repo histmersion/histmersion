@@ -19,6 +19,56 @@ final class MergePlannerSuite extends FunSuite:
   private def accepted(result: Either[Problems, MergePlanner.Result]): MergePlanner.Result =
     result.fold(problems => fail(problems.toString), identity)
 
+  test("live rows retain the master's kind and UID order before ordered tombstones"):
+    val source = line(uid(9), PlanRelabels.Label("live"), BundlePlan.Rev("live"))
+    val article =
+      line(uid(2), PlanRelabels.Label("article"), BundlePlan.Rev("article")).modify(_.kind).setTo(Kind.Article)
+    val first = line(uid(8), PlanRelabels.Label("first deleted"), BundlePlan.Rev.deleted)
+      .modify(_.presence)
+      .setTo(BundlePlan.Presence.Deleted)
+    val second = line(uid(3), PlanRelabels.Label("second deleted"), BundlePlan.Rev.deleted)
+      .modify(_.presence)
+      .setTo(BundlePlan.Presence.Deleted)
+    val input = in(Vector(new Run(foreign = Vector(first, article, second, source))))
+    val result = accepted(MergePlanner.decide(input, Vector.empty, None))
+    assertEquals(
+      result.rows.map(_.line.foreign),
+      Vector(source.foreign, article.foreign, first.foreign, second.foreign)
+    )
+
+  test("owner effects survive both phases and informational projections do not change the plan hash"):
+    val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
+    val snapshots = PlanMerge.empty
+      .modify(_.effects.snapshots)
+      .setTo(Set(uid(2)))
+      .modify(_.effects.touch)
+      .setTo(Set(uid(2)))
+    val review = PlanMerge.empty
+      .modify(_.effects.reviews)
+      .setTo(Vector(PlanRelabels.Label("review")))
+      .modify(_.effects.tally)
+      .setTo(Vector(PlanMerge.Count.ArticlesBoth))
+    val input = in(Vector(new Run(foreign = Vector(row), early = snapshots, merge = review)))
+    val result = accepted(MergePlanner.decide(input, Vector.empty, None))
+    assertEquals(result.merge.effects.snapshots, Set(uid(2)))
+    assertEquals(result.merge.effects.touch, Set(uid(2)))
+    assertEquals(result.merge.effects.reviews, Vector(PlanRelabels.Label("review")))
+    assertEquals(result.merge.effects.tally, Vector(PlanMerge.Count.ArticlesBoth))
+    val described = review
+      .modify(_.information)
+      .setTo(Vector(PlanQuestions.Text("informational")))
+      .modify(_.entries)
+      .setTo(Vector(PlanMerge.Entry(Entry.Name("entities/aliases.ndjson"), Bundle.Payload("{}"))))
+    val again = accepted(
+      MergePlanner.decide(
+        in(Vector(new Run(foreign = Vector(row), early = snapshots, merge = described))),
+        Vector.empty,
+        None
+      )
+    )
+    assertEquals(again.hash, result.hash)
+    assertEquals(result.changes, MergePlanner.Changes(1))
+
   test("identity follows redirects before ledger ancestry and stops at redirect cycles"):
     val a = uid(1)
     val b = uid(2)

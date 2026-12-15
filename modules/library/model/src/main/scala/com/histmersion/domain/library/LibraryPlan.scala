@@ -560,6 +560,11 @@ final case class LibraryPlan(
             .followedBy(owned)
             .followedBy(
               PlanMerge.empty
+                .modify(_.effects.tally)
+                .setTo(
+                  Vector(PlanMerge.Count.SourcesMerged) ++
+                    Option.when(pair.tier != Source.Matcher.Tier.Strong)(PlanMerge.Count.SourcesByScore)
+                )
                 .modify(_.folds)
                 .setTo(Vector(PlanFolds.Fold(pair.right.line.foreign, pair.left.line.uid)))
                 .modify(_.replacements)
@@ -628,7 +633,17 @@ final case class LibraryPlan(
         .flatMap(uid => sources.left.find(_.line.uid == uid))
         .map(owner => Text.keptName(raw = raw, current = current, owner = owner))
     }
-    PlanRun.Changed(next.modify(_.aliases).using(_ ++ added), merge.modify(_.information).using(_ ++ notices))
+    val handovers = folded.count((_, current) =>
+      sources.left.find(_.line.uid == current.line.uid).exists(_.value.citekey != current.value.citekey)
+    )
+    PlanRun.Changed(
+      next.modify(_.aliases).using(_ ++ added),
+      merge
+        .modify(_.information)
+        .using(_ ++ notices)
+        .modify(_.effects.tally)
+        .using(_ ++ Vector.fill(added.size + handovers)(PlanMerge.Count.Aliases))
+    )
 
   private def ownedMerged(
       pair: Source.Matcher.Pair,
@@ -670,6 +685,8 @@ final case class LibraryPlan(
         val folds = local.toVector.map(left => PlanFolds.Fold(from = template.line.foreign, to = left.uid))
         accumulated.followedBy(
           PlanMerge.empty
+            .modify(_.effects.tally)
+            .setTo(Vector.fill(folds.size)(PlanMerge.Count.FindingsMerged))
             .modify(_.folds)
             .setTo(folds)
             .modify(_.replacements)
@@ -718,10 +735,19 @@ final case class LibraryPlan(
           yield
             val renames = Vector(
               PlanMerge
-                .Rename(candidate.line.uid, Kind.Source, candidate.line.label, PlanRelabels.Label.lift.carried(key))
+                .Rename(
+                  candidate.line.uid,
+                  Kind.Source,
+                  candidate.line.label,
+                  PlanRelabels.Label.lift.carried(key),
+                  if resolved.decision.exists(_.choice.kind == Alt.RenameLeft) then PlanMerge.Side.Local
+                  else PlanMerge.Side.Incoming
+                )
             )
             accumulated.followedBy(
               PlanMerge.empty
+                .modify(_.effects.tally)
+                .setTo(Vector(PlanMerge.Count.SourcesRenamed))
                 .modify(_.renames)
                 .setTo(renames)
                 .modify(_.replacements)

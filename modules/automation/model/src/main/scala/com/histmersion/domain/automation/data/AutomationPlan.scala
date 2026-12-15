@@ -228,6 +228,10 @@ final case class AutomationPlan(
             .setTo(links.map(_.value))
           next <- encoding.goal(value, links, right.line)
           changed = PlanMerge.empty
+            .modify(_.effects.tally)
+            .setTo(Vector(PlanMerge.Count.GoalsMerged))
+            .modify(_.effects.touch)
+            .setTo(Set(left.line.uid))
             .modify(_.overrides)
             .setTo(Map(right.line.foreign -> (if next.line.rev == left.line.rev then Decision.Unchanged
                                               else Decision.FastForward)))
@@ -251,6 +255,10 @@ final case class AutomationPlan(
             previous <- done
             next <- encoding.queued(QueueItem.folded(local = left.value, incoming = right.value), right.line)
             changed = PlanMerge.empty
+              .modify(_.effects.tally)
+              .setTo(Vector(PlanMerge.Count.QueueMerged))
+              .modify(_.effects.touch)
+              .setTo(Set(left.line.uid))
               .modify(_.overrides)
               .setTo(Map(right.line.foreign -> (if next.line.rev == left.line.rev then Decision.Unchanged
                                                 else Decision.FastForward)))
