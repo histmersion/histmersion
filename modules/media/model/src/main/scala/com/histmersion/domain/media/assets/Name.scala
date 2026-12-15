@@ -33,6 +33,8 @@ object Name extends Newtype[String, Pure]:
 
   private[media] def own(key: Asset.Key): Name = providerSafe(unwrap(Name.lift.carried(key)))
 
+  private[media] def importThumbnail(key: Asset.Key): Name = carry(s"${unwrap(own(key))}.jpg")
+
   private def providerSafe(joined: String): Name =
     val safe = joined
       .stripPrefix("File:")

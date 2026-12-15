@@ -66,6 +66,8 @@ final class PluginRenditionsSuite extends FunSuite:
     val converter = new NewFigure.Thumbnails:
       def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
         val _ = conversions.incrementAndGet()
+        assertEquals(figure.name, Name.importThumbnail(Asset.Key.lift.carried(record.key)))
+        assertEquals(Bytes.vector(figure.bytes), bytes)
         if conversion == Conversion.Failed then Left(NonEmptyVector.one(PluginRenditions.Problem.NoImage(key)))
         else Right(PluginRenditionsSuite.this.thumbnail)
     val collection = new MediaCollection:

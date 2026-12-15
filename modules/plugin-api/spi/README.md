@@ -57,3 +57,7 @@ Generation 19 adds `Text.decodeForm` for percent-encoded public API URL componen
 uses the JDK UTF-8 form decoder, returns `None` for malformed escapes, and obtains or retains no authority.
 It extends the existing reviewed `Text` facility so safe plugins can read Pleiades file names and Europeana
 preview parameters. Generation 18's record remains unchanged.
+
+Generation 20 adds `Plugin.Failure.Unreadable(reason)` for an individual upstream record that cannot be read.
+It retains the plugin's diagnostic through the guard, separate from an access refusal or a broken plugin.
+The host reports a fault and continues other records and targets. Previous generation records remain unchanged.

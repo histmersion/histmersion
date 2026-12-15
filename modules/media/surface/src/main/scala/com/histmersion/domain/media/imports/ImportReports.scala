@@ -60,7 +60,7 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
       )
     }
     val rejections = unique.flatMap(decision =>
-      decision.result.left.toOption.map(reason => rejected(reason, decision.use.record, request.query.provider))
+      decision.result.left.toOption.map(reason => rejected(reason, decision.use.record, request.query.provider, rule))
     ) ++ parts.parts.flatMap(_.found.notTaken.map(_.shown))
     MediaImport.Report(
       provider = MediaImport.Provider.lift.carried(request.query.provider),
@@ -98,11 +98,17 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
       Vector(s"${key.shown}: the collection did not complete the record")
     case CollectionImport.Failure.Rejected(key, reason) => Vector(s"${key.shown}: ${rejected(reason)}")
 
-  private def rejected(reason: MediaImporter.Rejection, record: MediaRecord, provider: Asset.Provider): String =
+  private def rejected(
+      reason: MediaImporter.Rejection,
+      record: MediaRecord,
+      provider: Asset.Provider,
+      rule: MediaImporter.Rule
+  ): String =
     reason match
       case MediaImporter.Rejection.Licence(_) =>
         val family = record.rights.toOption.fold("unknown")(rights => Licence.Family.wire(rights.licence.family).shown)
-        s"licence $family not allowed for ${provider.shown}"
+        if rule == MediaImporter.Rule.Own then s"licence $family not allowed for ${provider.shown}"
+        else s"licence $family not allowed"
       case MediaImporter.Rejection.Withheld(_) | MediaImporter.Rejection.Attribution(_) |
           MediaImporter.Rejection.Match(_) | MediaImporter.Rejection.MissingPlace(_) |
           MediaImporter.Rejection.ChangedKey(_) =>

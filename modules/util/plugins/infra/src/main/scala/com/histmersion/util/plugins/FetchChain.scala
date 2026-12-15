@@ -67,9 +67,10 @@ object FetchChain:
     case FetchOutcome.Said.Failed(_)           => Log.Line("the plugin's guarded call failed")
 
   private def failed(failure: Plugin.Failure): Log.Line = failure match
-    case Plugin.Failure.Unreachable       => Log.Line("the upstream could not be reached")
-    case Plugin.Failure.RateLimited(_, _) => Log.Line("the upstream asked to slow down")
-    case Plugin.Failure.Refused(reason)   => Log.Line.of(reason.plain)
-    case Plugin.Failure.NotFound          => Log.Line("the upstream holds no copy")
-    case Plugin.Failure.Invalid(field)    => Log.Line.of(s"${field.plain} is required")
-    case Plugin.Failure.Broken(kind)      => Log.Line.of(s"the plugin could not do its work: ${kind.toString}")
+    case Plugin.Failure.Unreachable        => Log.Line("the upstream could not be reached")
+    case Plugin.Failure.RateLimited(_, _)  => Log.Line("the upstream asked to slow down")
+    case Plugin.Failure.Refused(reason)    => Log.Line.of(reason.plain)
+    case Plugin.Failure.NotFound           => Log.Line("the upstream holds no copy")
+    case Plugin.Failure.Invalid(field)     => Log.Line.of(s"${field.plain} is required")
+    case Plugin.Failure.Broken(kind)       => Log.Line.of(s"the plugin could not do its work: ${kind.toString}")
+    case Plugin.Failure.Unreadable(reason) => Log.Line.of(reason.plain)

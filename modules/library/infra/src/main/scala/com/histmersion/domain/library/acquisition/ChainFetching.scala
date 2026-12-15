@@ -105,3 +105,4 @@ object ChainFetching:
     case Plugin.Failure.NotFound          => Fetching.Failure.NotFound
     case Plugin.Failure.Invalid(field)    => Fetching.Failure.Invalid(Fetching.Field.lift.carried(field))
     case Plugin.Failure.Broken(_)         => Fetching.Failure.Broken
+    case Plugin.Failure.Unreadable(_)     => Fetching.Failure.Broken

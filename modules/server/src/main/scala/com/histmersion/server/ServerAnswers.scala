@@ -48,6 +48,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import operations.registry.{Answers, RequestedCreator, Undecodable}
+import plugin.api.Plugin
 import util.basemap.{Basemap, BasemapAnswers}
 import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
 import util.data.exchange.{Bundle, BundleAnswers}
@@ -56,6 +57,7 @@ import util.database.{DatabaseProblem, Statement}
 import util.identity.Origin
 import util.jobs.{Job, JobsAnswers}
 import util.log.{LogAnswers, LogProblem}
+import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
 import util.settings.{Access, Restarter, Setting, Write}
@@ -64,6 +66,8 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case PluginCall.Problem.Failed(_, Plugin.Failure.Unreadable(reason)) =>
+      ServerAnswers.entry(WireProblem.Group("plugin"), WireProblem.Case("Unreadable"), ServerAnswers.text(reason.plain))
     case request: CoversControllers.Problem =>
       val (kind, message) = request match
         case CoversControllers.Problem.DryJob =>

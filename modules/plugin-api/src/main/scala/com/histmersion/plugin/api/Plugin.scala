@@ -42,7 +42,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(19)
+    def current: Spi = Spi(20)
 
   trait Generation extends SharedCapability
 
@@ -89,6 +89,8 @@ object Plugin:
 
     /** The plugin cannot do its work for a reason of its own; the host logs the plugin as broken. */
     case Broken(kind: Failure.Breakage)
+
+    case Unreadable(reason: Failure.Reason)
 
   object Failure:
     type Seconds = Seconds.T

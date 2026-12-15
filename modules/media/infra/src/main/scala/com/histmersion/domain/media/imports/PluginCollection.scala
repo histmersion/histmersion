@@ -183,7 +183,7 @@ object PluginCollection:
   private def accessRefused(failure: Plugin.Failure): Boolean = failure match
     case Plugin.Failure.Refused(_) => true
     case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.NotFound |
-        Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) =>
+        Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) | Plugin.Failure.Unreadable(_) =>
       false
 
   private def target(id: MediaTarget.Id): PictureTarget = id.kind match

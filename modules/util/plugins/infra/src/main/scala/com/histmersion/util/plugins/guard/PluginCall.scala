@@ -56,5 +56,6 @@ object PluginCall:
       case Failed(_, Plugin.Failure.NotFound)           => Outcome.NotFound
       case Failed(_, Plugin.Failure.Invalid(_))         => Outcome.Usage
       case Failed(_, Plugin.Failure.Broken(_))          => Outcome.Fault
+      case Failed(_, Plugin.Failure.Unreadable(_))      => Outcome.Fault
       case Overran(_, _)                                => Outcome.Unavailable
       case Threw(_, _) | Unlinked(_, _) | Unanswered(_) => Outcome.Fault
