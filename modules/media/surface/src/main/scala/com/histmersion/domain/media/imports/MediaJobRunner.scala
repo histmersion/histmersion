@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.imports
 
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
@@ -13,7 +14,7 @@ import util.nonempty.NonEmptyVector
 import io.scalaland.chimney.dsl.*
 
 import java.util.concurrent.{ConcurrentHashMap, LinkedBlockingQueue}
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 import java.util.concurrent.locks.ReentrantLock
 
 import scala.annotation.tailrec
@@ -25,9 +26,8 @@ final class MediaJobRunner(
     answers: Answers
 ) extends SharedCapability:
   private val queue = LinkedBlockingQueue[Id[Job]]()
-  final private class Pending(val request: MediaJobs.Request, val worker: MediaJobs, val grant: Granted.MediaWrite)
+  final private class Pending(val work: MediaJobRunner.Work, val grant: Granted.MediaWrite)
   private val requests = ConcurrentHashMap[Id[Job], Pending]()
-  private val cursors = ConcurrentHashMap[Id[Job], MediaJobs.Cursor]()
   private val stops = ConcurrentHashMap[Id[Job], Job.Stop]()
   private val lifecycle = ReentrantLock()
   private val synchronous = AtomicBoolean(false)
@@ -37,7 +37,8 @@ final class MediaJobRunner(
     try use
     finally lifecycle.unlock()
 
-  def control: Job.Control = Controlled()
+  def control: Job.Control = Controlled(MediaJobRunner.imports)
+  def coverControl: Job.Control = Controlled(MediaJobRunner.covers)
 
   def exclusive[A](use: => Either[Problems, A]): Either[Problems, A] =
     val admitted = locked {
@@ -65,17 +66,26 @@ final class MediaJobRunner(
   private def active: Either[Problems, Vector[Job]] =
     for
       imports <- jobs.pending(MediaJobRunner.imports.kind)
-      covers <- jobs.pending(MediaJobRunner.covers)
+      covers <- jobs.pending(MediaJobRunner.covers.kind)
     yield imports ++ covers
 
   def start(request: MediaJobs.Request, worker: MediaJobs)(using grant: Granted.MediaWrite): Either[Problems, Job] =
+    enqueue(MediaJobRunner.imports.kind, request.requester, Importing(request, worker))
+
+  def startCovers(requester: Creator, work: MediaJobRunner.Work)(using
+      Granted.MediaWrite
+  ): Either[Problems, Job] = enqueue(MediaJobRunner.covers.kind, requester, work)
+
+  private def enqueue(kind: Job.Kind, requester: Creator, work: MediaJobRunner.Work)(using
+      grant: Granted.MediaWrite
+  ): Either[Problems, Job] =
     locked {
       for
         _ <- available
         started <- jobs
-          .create(MediaJobRunner.imports.kind, request.requester, Some(presentation.detail(request, None)))
+          .create(kind, requester, Some(work.detail))
           .map { job =>
-            val _ = requests.put(job.id, Pending(request, worker, grant))
+            val _ = requests.put(job.id, Pending(work, grant))
             val _ = queue.add(job.id)
             job
           }
@@ -97,8 +107,7 @@ final class MediaJobRunner(
   def run(failed: Problems => Unit): Unit =
     while true do next().left.foreach(failed)
 
-  final private class Controlled extends Job.Control:
-    def definition: Job.Kinds.Entry = MediaJobRunner.imports
+  final private class Controlled(val definition: Job.Kinds.Entry) extends Job.Control:
 
     def control(job: Job, action: Job.Control.Action): Either[Problems, Job] = locked {
       jobs.find(job.id).flatMap { fresh =>
@@ -116,7 +125,7 @@ final class MediaJobRunner(
             case (Job.Control.Action.Pause, Stage.Paused)  => refused(Job.Control.Refusal.AlreadyPaused)
             case (Job.Control.Action.Pause, _)             => refused(Job.Control.Refusal.NotStarted)
             case (Job.Control.Action.Resume, Stage.Paused) =>
-              if !cursors.containsKey(fresh.id) then refused(Job.Control.Refusal.PausedBeforeRestart)
+              if !requests.containsKey(fresh.id) then refused(Job.Control.Refusal.PausedBeforeRestart)
               else
                 active.flatMap { pending =>
                   if pending.nonEmpty || synchronous.get() then refused(Job.Control.Refusal.Busy)
@@ -139,13 +148,34 @@ final class MediaJobRunner(
       }
     }
 
-  final private class Steered(id: Id[Job]) extends MediaJobs.Control:
-    def stop: Option[MediaJobs.Stop] = Option(stops.get(id)).map {
-      case Job.Stop.Pause  => MediaJobs.Stop.Pause
-      case Job.Stop.Cancel => MediaJobs.Stop.Cancel
-    }
-    def progress(report: MediaJobs.Report): Either[Problems, Unit] =
-      jobs.progress(id, presentation.progress(report)).map(_ => ())
+  final private class Steered(id: Id[Job]) extends MediaJobRunner.Steering:
+    def stop: Option[Job.Stop] = Option(stops.get(id))
+    def progress(summary: Job.Progress): Either[Problems, Unit] = jobs.progress(id, summary).map(_ => ())
+
+  final private class Importing(request: MediaJobs.Request, worker: MediaJobs) extends MediaJobRunner.Work:
+    private val cursor = AtomicReference(Option.empty[MediaJobs.Cursor])
+    def detail: Job.Detail = presentation.detail(request, None)
+    def failure: Job.Progress = presentation.failure
+    def execute(control: MediaJobRunner.Steering)(using Granted.MediaWrite): Either[Problems, MediaJobRunner.Result] =
+      val steering = new MediaJobs.Control:
+        def stop: Option[MediaJobs.Stop] = control.stop.map {
+          case Job.Stop.Pause  => MediaJobs.Stop.Pause
+          case Job.Stop.Cancel => MediaJobs.Stop.Cancel
+        }
+        def progress(report: MediaJobs.Report): Either[Problems, Unit] = control.progress(presentation.progress(report))
+      val result = cursor.get() match
+        case None        => worker.run(request, steering)
+        case Some(saved) => worker.resume(saved, steering)
+      result.map {
+        case MediaJobs.Outcome.Finished(report) =>
+          MediaJobRunner.Result.Finished(presentation.detail(request, Some(report)), presentation.progress(report))
+        case MediaJobs.Outcome.Cancelled(report) =>
+          MediaJobRunner.Result.Cancelled(presentation.detail(request, Some(report)), presentation.progress(report))
+        case MediaJobs.Outcome.Paused(saved) =>
+          cursor.set(Some(saved))
+          val report = MediaJobs.Report(saved.parts)
+          MediaJobRunner.Result.Paused(presentation.detail(request, Some(report)), presentation.progress(report))
+      }
 
   private def run(id: Id[Job]): Either[Problems, Unit] =
     val claimed = locked {
@@ -163,12 +193,8 @@ final class MediaJobRunner(
       case None                 => Right(())
       case Some((job, pending)) =>
         given Granted.MediaWrite = pending.grant
-        val request = pending.request
         val steering = Steered(id)
-        val result = try
-          Option(cursors.get(id)) match
-            case None         => pending.worker.run(request, steering)
-            case Some(cursor) => pending.worker.resume(cursor, steering)
+        val result = try pending.work.execute(steering)
         catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
         locked {
           val saved = result match
@@ -182,23 +208,24 @@ final class MediaJobRunner(
                   .withFieldComputed(_.text, p => Job.Entry.Text.lift.carried(p.text))
                   .transform
               )
-              jobs.failed(id, presentation.failure, entries)
-            case Right(MediaJobs.Outcome.Finished(report)) =>
+              jobs.failed(id, pending.work.failure, entries)
+            case Right(MediaJobRunner.Result.Finished(detail, progress)) =>
               for
-                _ <- jobs.detail(id, presentation.detail(request, Some(report)))
-                done <- jobs.done(id, presentation.progress(report))
+                _ <- jobs.detail(id, detail)
+                done <- jobs.done(id, progress)
               yield done
-            case Right(MediaJobs.Outcome.Cancelled(report)) =>
+            case Right(MediaJobRunner.Result.Cancelled(detail, progress)) =>
               for
-                _ <- jobs.detail(id, presentation.detail(request, Some(report)))
+                _ <- jobs.detail(id, detail)
+                _ <- jobs.progress(id, progress)
                 stopped <- jobs.stop(id, expected = Stage.Running, stop = Job.Stop.Cancel)
               yield stopped
-            case Right(MediaJobs.Outcome.Paused(cursor)) =>
+            case Right(MediaJobRunner.Result.Paused(detail, progress)) =>
               for
-                _ <- jobs.detail(id, presentation.detail(request, Some(MediaJobs.Report(cursor.parts))))
+                _ <- jobs.detail(id, detail)
+                _ <- jobs.progress(id, progress)
                 stopped <- jobs.stop(id, expected = Stage.Running, stop = Job.Stop.Pause)
               yield
-                val _ = cursors.put(id, cursor)
                 val _ = stops.remove(id)
                 stopped
           saved.map { stored =>
@@ -210,7 +237,6 @@ final class MediaJobRunner(
 
   private def forget(id: Id[Job]): Unit =
     val _ = requests.remove(id)
-    val _ = cursors.remove(id)
     val _ = stops.remove(id)
     val _ = queue.remove(id)
     ()
@@ -222,7 +248,26 @@ object MediaJobRunner:
 
   def imports: Job.Kinds.Entry =
     Job.Kinds.Entry(Job.Kind("media-import"), Job.Kinds.Name("Import pictures"), Job.Kinds.Stoppable.Yes)
-  private def covers: Job.Kind = Job.Kind("media-covers")
+  def covers: Job.Kinds.Entry =
+    Job.Kinds.Entry(
+      Job.Kind("media-covers"),
+      Job.Kinds.Name("Fetch source covers"),
+      Job.Kinds.Stoppable.Yes
+    )
+
+  trait Work extends SharedCapability:
+    def detail: Job.Detail
+    def failure: Job.Progress
+    def execute(control: Steering)(using Granted.MediaWrite): Either[Problems, Result]
+
+  trait Steering extends SharedCapability:
+    def stop: Option[Job.Stop]
+    def progress(summary: Job.Progress): Either[Problems, Unit]
+
+  enum Result:
+    case Finished(detail: Job.Detail, progress: Job.Progress)
+    case Paused(detail: Job.Detail, progress: Job.Progress)
+    case Cancelled(detail: Job.Detail, progress: Job.Progress)
 
   trait Presentation:
     def detail(request: MediaJobs.Request, report: Option[MediaJobs.Report]): Job.Detail

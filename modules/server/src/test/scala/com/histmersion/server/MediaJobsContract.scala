@@ -280,6 +280,43 @@ abstract class MediaJobsContract extends FunSuite:
       assertEquals(rig.searched.size, 300)
     }
 
+  test("covers share admission and queued cancellation with imports, and resume their retained work once"):
+    admitted { (rig, grant) =>
+      given Granted.MediaWrite = grant
+      val passes = AtomicReference(0)
+      val work = new MediaJobRunner.Work:
+        def detail: Job.Detail = Job.Detail("{\"media\":\"covers fixture\"}")
+        def failure: Job.Progress = Job.Progress("covers fixture failed")
+        def execute(control: MediaJobRunner.Steering)(using
+            Granted.MediaWrite
+        ): Either[Problems, MediaJobRunner.Result] =
+          val n = passes.updateAndGet(_ + 1)
+          val progress = Job.Progress("covers fixture progress")
+          control.progress(progress).map { _ =>
+            if n == 1 then MediaJobRunner.Result.Paused(detail, progress)
+            else MediaJobRunner.Result.Finished(detail, progress)
+          }
+      val cancelled = loaded(rig.runner.startCovers(Creator.unrecorded, work))
+      assertEquals(cancelled.kind, MediaJobRunner.covers.kind)
+      assert(rig.start().isLeft)
+      val _ = loaded(rig.runner.coverControl.control(cancelled, Job.Control.Action.Cancel))
+      loaded(rig.drain())
+      assertEquals(passes.get(), 0)
+      val started = loaded(rig.runner.startCovers(Creator.unrecorded, work))
+      loaded(rig.drain())
+      val paused = loaded(rig.service.find(started.id))
+      assertEquals(paused.stage, Stage.Paused)
+      assert(paused.progress.nonEmpty)
+      val importJob = loaded(rig.start())
+      assert(rig.runner.coverControl.control(paused, Job.Control.Action.Resume).isLeft)
+      val _ = loaded(rig.runner.control.control(importJob, Job.Control.Action.Cancel))
+      val _ = loaded(rig.runner.coverControl.control(paused, Job.Control.Action.Resume))
+      loaded(rig.drain())
+      assertEquals(loaded(rig.service.find(started.id)).stage, Stage.Done)
+      assertEquals(passes.get(), 2)
+      assertEquals(rig.checks.size, 0)
+    }
+
   test("pause takes effect after a complete part and resume retains the exact remaining targets"):
     admitted { (rig, grant) =>
       given Granted.MediaWrite = grant
