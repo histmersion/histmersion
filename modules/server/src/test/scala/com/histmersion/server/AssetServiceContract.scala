@@ -47,11 +47,12 @@ import domain.media.covers.{
   SourcePictures
 }
 import domain.media.figures.{FigurePick, FigureService, IllustrationService}
-import domain.media.imports.{ImportCheck, ImportService}
+import domain.media.imports.{ImportCheck, ImportService, MediaHttp, MediaRequests}
 import kernel.Like
 import kernel.boundary.text.Show.shown
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
 import util.database.{SharedState, SharedTransactor}
+import util.http.{Client, Http, Response, Status}
 import util.identity.Ids
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -574,6 +575,56 @@ abstract class AssetServiceContract extends FunSuite:
             OpenLibraryService.Result.Stored(_) =>
           fail("expected a failed acquisition")
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(prior))
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(0))
+      )
+    }
+
+  test("an oversized bounded cover is skipped and retains existing bytes and selection with a zero checkpoint"):
+    admitted() { world =>
+      val prior = acquired(world, RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))) match
+        case OpenLibraryService.Result.Stored(asset) => asset
+        case other                                   => fail(other.toString)
+      val calls = AtomicReference(Vector.empty[String])
+      val http = Http.scripted { request =>
+        val _ = calls.updateAndGet(_ :+ request.url.shown)
+        Right(Response(Status(200), Vector.empty, Content.from(Vector.fill[Byte](1025)(1).iterator)))
+      }
+      val waiting = new MediaHttp.Wait:
+        def pause(period: Duration): Unit = Assertions.fail("an oversized cover must not retry")
+      val remote = CoverFiles.Remote(
+        OpenLibrary.Settings(
+          OpenLibrary.BaseUrl("https://covers.example.test"),
+          OpenLibrary.BaseUrl("https://pages.example.test"),
+          OpenLibrary.Size("L"),
+          OpenLibrary.Size("M")
+        ),
+        Bytes.Limit(1024L),
+        MediaHttp(
+          http,
+          MediaRequests(
+            MediaRequests.Interval(0L),
+            Client.Seconds(30L),
+            MediaRequests.Attempt(5),
+            MediaRequests.Seconds(60L),
+            MediaRequests.Redirects(5)
+          ),
+          TestComposition.clock,
+          waiting
+        )
+      )
+      acquired(world, remote) match
+        case OpenLibraryService.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.DownloadLimit)
+        case other                                     => fail(other.toString)
+      assertEquals(calls.get(), Vector("https://covers.example.test/b/isbn/9781234567890-L.jpg?default=false"))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(prior))
+      assertEquals(
+        loaded(world.pictures.known(Asset.Provider("open-library"), Vector(remotePicture.key))).values
+          .map(_.revision)
+          .toVector,
+        Vector(prior.revision)
+      )
       assertEquals(
         loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
         Vector(ImportCheck.Count(0))

@@ -63,6 +63,7 @@ final class CoverReports(answers: Answers):
       Some(text("cover: " + (reason match
         case OpenLibrary.Reason.NoKey           => "no usable ISBN or OCLC number"
         case OpenLibrary.Reason.Missing         => "Open Library has no cover"
+        case OpenLibrary.Reason.DownloadLimit   => "cover is larger than media.max-bytes"
         case OpenLibrary.Reason.Oversized(size) => s"cover of ${size.shown} bytes is larger than media.max-bytes"
         case OpenLibrary.Reason.NotImage(mime)  => s"Open Library answered ${mime.shown}, not an image")))
     case CoverRun.Entry.Illustration(_, IllustrationService.Selection.Skipped(reason)) =>

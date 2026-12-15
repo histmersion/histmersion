@@ -5,7 +5,8 @@ import domain.kernel.problem.Problems
 import domain.kernel.rights.Attribution
 import domain.media.assets.{Asset, Bytes, Mime, NewFigure, ProviderAsset}
 import domain.media.imports.{MediaHttp, MediaRequests}
-import util.http.{Client, Header, Http, Response, Status, Url}
+import util.http.{Client, Header, Http, HttpProblem, Response, Status, Url}
+import util.nonempty.NonEmptyVector
 import util.storage.Content
 
 import munit.{Assertions, FunSuite}
@@ -110,14 +111,38 @@ final class RemoteCoverSuite extends FunSuite:
     assertEquals(value.figure.bytes, Bytes.from("original".getBytes(UTF_8).toVector))
     assertEquals(value.thumbnail, None)
 
-  test("upstream errors and bounded original-byte refusals publish no downloaded picture"):
+  test("upstream errors fail while bounded originals retain the oversized skip category without thumbnails"):
     val refused =
       files(Http.scripted(_ => Right(Response(Status(403), Vector.empty, Content.utf8("refused"))))).picture(key)
     assert(refused.isLeft)
-    val large = files(
-      Http.scripted(_ => Right(Response(Status(200), Vector.empty, Content.from(Vector.fill[Byte](1025)(1).iterator))))
-    ).picture(key)
-    assert(large.isLeft)
+    val requests = AtomicReference(Vector.empty[Url])
+    val large = files(Http.scripted { request =>
+      val _ = requests.updateAndGet(_ :+ request.url)
+      Right(Response(Status(200), Vector.empty, Content.from(Vector.fill[Byte](1025)(1).iterator)))
+    }).picture(key)
+    large match
+      case Right(OpenLibrary.Download.Skipped(reason)) => assertEquals(reason, OpenLibrary.Reason.DownloadLimit)
+      case other                                       => fail(other.toString)
+    assertEquals(requests.get(), Vector(Url("https://covers.example.test/b/oclc/42-L.jpg?default=false")))
+
+  test("a bounded thumbnail refusal keeps its original and a mixed failure is not mislabeled oversized"):
+    val requests = AtomicReference(Vector.empty[Url])
+    val value = picture(files(Http.scripted { request =>
+      val asked = requests.updateAndGet(_ :+ request.url)
+      Right(
+        Response(
+          Status(200),
+          Vector.empty,
+          if asked.size == 1 then Content.utf8("original") else Content.from(Vector.fill[Byte](1025)(1).iterator)
+        )
+      )
+    }).picture(key))
+    assertEquals(value.figure.bytes, Bytes.from("original".getBytes(UTF_8).toVector))
+    assertEquals(value.thumbnail, None)
+    assertEquals(requests.get().size, 2)
+    val url = Url("https://covers.example.test/b/oclc/42-L.jpg?default=false")
+    val problems = NonEmptyVector.of(HttpProblem.Oversized(url), HttpProblem.Malformed(url))
+    assertEquals(files(Http.scripted(_ => Left(problems))).picture(key), Left(problems))
 
   test("blank MIME uses the JPEG fallback and an empty original is not mislabeled oversized"):
     val http = Http.scripted(_ =>

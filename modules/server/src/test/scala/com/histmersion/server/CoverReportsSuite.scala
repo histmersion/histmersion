@@ -96,3 +96,20 @@ final class CoverReportsSuite extends FunSuite:
     assertEquals(report.skipped, original.skipped)
     assertEquals(report.covers, MediaCovers.Count(0))
     assertEquals(report.failed, Vector.empty)
+
+  test("a bounded oversized download is skipped without inventing its unread length"):
+    val report = CoverReports(ServerAnswers()).report(
+      request,
+      CoverRun.Report(
+        Vector(
+          CoverRun.Entry.Cover(
+            Asset.Source("one"),
+            SourcePictures.Result.Skipped(OpenLibrary.Reason.DownloadLimit)
+          )
+        )
+      )
+    )
+    assertEquals(report.skipped.map(_.key.shown), Vector("cover: cover is larger than media.max-bytes"))
+    assertEquals(report.skipped.map(_.n), Vector(MediaCovers.Count(1)))
+    assertEquals(report.covers, MediaCovers.Count(0))
+    assertEquals(report.failed, Vector.empty)

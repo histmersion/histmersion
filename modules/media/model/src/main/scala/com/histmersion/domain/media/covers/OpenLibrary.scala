@@ -24,7 +24,7 @@ object OpenLibrary:
     case Skipped(reason: Reason)
 
   enum Reason derives CanEqual:
-    case NoKey, Missing
+    case NoKey, Missing, DownloadLimit
     case Oversized(size: Bytes.Size)
     case NotImage(mime: Mime)
 
