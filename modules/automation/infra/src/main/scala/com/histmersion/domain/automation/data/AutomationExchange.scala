@@ -74,21 +74,20 @@ final class AutomationExchange(
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
     detached match
       case captured: AutomationExchange.Captured =>
-        val encoding = AutomationExchange.Encoding(codec)
         for
           incomingGoals <- read[GoalLine](request, Kind.Goal.entry)
           incomingQueue <- read[QueueLine](request, Kind.QueueItem.entry)
           incomingAliases <- read[GoalLine.Alias](request, aliases)
-          localGoals <- traverse(captured.goals)(row => encoding.goalLine(GoalLine.of(row.value, row.links)))
-          localQueue <- traverse(captured.queue)(value => encoding.queueLine(QueueLine.of(value)))
-          rightGoals <- traverse(incomingGoals)(encoding.goalLine)
-          rightQueue <- traverse(incomingQueue)(encoding.queueLine)
-        yield AutomationPlan(
-          AutomationPlan.Sides(right = rightGoals, left = localGoals),
-          AutomationPlan.Sides(right = rightQueue, left = localQueue),
-          AutomationPlan.Sides(right = incomingAliases.map(_.transformInto[StoredGoal.Alias]), left = captured.aliases),
-          encoding
-        )
+          run <- AutomationExchange.planned(
+            local = AutomationExchange.Snapshot(
+              captured.goals.map(row => GoalLine.of(row.value, row.links)),
+              captured.queue.map(QueueLine.of),
+              captured.aliases.map(GoalLine.alias)
+            ),
+            incoming = AutomationExchange.Snapshot(incomingGoals, incomingQueue, incomingAliases),
+            codec
+          )
+        yield run
       case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
 
   private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
@@ -216,6 +215,29 @@ final class AutomationExchange(
       Bundle.File.Lines.lift.parsed(carry(value)).left.map(_ => NonEmptyVector.one(Bundle.Refused.SizeExceeded))
 
 object AutomationExchange:
+  final case class Snapshot(goals: Vector[GoalLine], queue: Vector[QueueLine], aliases: Vector[GoalLine.Alias])
+
+  def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
+    val encoding = Encoding(codec)
+    def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
+      values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
+        for found <- done; next <- read(value) yield found :+ next
+      )
+    for
+      localGoals <- rows(local.goals)(encoding.goalLine)
+      localQueue <- rows(local.queue)(encoding.queueLine)
+      rightGoals <- rows(incoming.goals)(encoding.goalLine)
+      rightQueue <- rows(incoming.queue)(encoding.queueLine)
+    yield AutomationPlan(
+      AutomationPlan.Sides(right = rightGoals, left = localGoals),
+      AutomationPlan.Sides(right = rightQueue, left = localQueue),
+      AutomationPlan.Sides(
+        right = incoming.aliases.map(_.transformInto[StoredGoal.Alias]),
+        left = local.aliases.map(_.transformInto[StoredGoal.Alias])
+      ),
+      encoding
+    )
+
   final private case class Captured(
       goals: Vector[Captured.Goal],
       queue: Vector[QueueItem],

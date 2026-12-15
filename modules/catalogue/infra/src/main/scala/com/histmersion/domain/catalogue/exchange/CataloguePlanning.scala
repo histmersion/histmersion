@@ -9,7 +9,7 @@ import domain.catalogue.places.{Place, PlaceExchange, PlacePlan}
 import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, GeometryHex, PeriodLine, PlaceLine}
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.{Bundle, Entry, Kind, MergePlanner, PlanMerge, PlanRelabels, PlanRules, PlanRun, PlanRuns}
+import util.data.exchange.{Bundle, Entry, Kind, MergePlanner, PlanMerge, PlanRelabels, PlanRun, PlanRuns}
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException, JsonValueCodec}
@@ -20,7 +20,7 @@ final private[exchange] case class CataloguePlanning(
     entries: Vector[PlanMerge.Entry],
     places: Vector[Place],
     periods: Vector[StoredPeriod]
-) extends PlanRules.Detached:
+):
   import CataloguePlanning.*
 
   def materialized(request: MergePlanner.Request, codec: Bundle.Codec): Either[Problems, PlanRun] =

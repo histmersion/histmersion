@@ -4,8 +4,8 @@ package domain.catalogue.exchange
 import domain.catalogue.data.CatalogueProtocol
 import domain.catalogue.events.{Event, EventExchange}
 import domain.catalogue.evidence.{Attestation, AttestationExchange}
-import domain.catalogue.periods.PeriodExchange
-import domain.catalogue.places.PlaceExchange
+import domain.catalogue.periods.{PeriodExchange, StoredPeriod}
+import domain.catalogue.places.{Place, PlaceExchange}
 import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, PeriodLine, PlaceLine}
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.Id
@@ -61,13 +61,13 @@ final class CatalogueExchange(
       rows <- captured
       knownPlaces <- places.candidates
       knownPeriods <- periods.candidates
-    yield CataloguePlanning(rows, knownPlaces, knownPeriods)
+    yield CatalogueExchange.Snapshot(rows, knownPlaces, knownPeriods)
   }
 
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
     detached match
-      case captured: CataloguePlanning => captured.materialized(request, codec)
-      case _                           => refused(Bundle.Refused.ConcurrentSnapshot)
+      case captured: CatalogueExchange.Snapshot => CatalogueExchange.planned(request, captured, codec)
+      case _                                    => refused(Bundle.Refused.ConcurrentSnapshot)
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
     var latest = Option.empty[Bundle.Time]
@@ -313,6 +313,12 @@ final class CatalogueExchange(
   private def refused[A](problem: Bundle.Refused): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
 object CatalogueExchange:
+  final case class Snapshot(entries: Vector[PlanMerge.Entry], places: Vector[Place], periods: Vector[StoredPeriod])
+      extends PlanRules.Detached
+
+  def planned(request: MergePlanner.Request, snapshot: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
+    CataloguePlanning(snapshot.entries, snapshot.places, snapshot.periods).materialized(request, codec)
+
   trait Reader:
     def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A]
 
