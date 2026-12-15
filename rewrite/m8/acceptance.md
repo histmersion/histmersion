@@ -2186,3 +2186,66 @@ operations, CLI file/flag projections, read equivalence and S7 ledger credit. Un
 were removed. No original answer or execution-ledger row changed. Media's `media/exchange.txt` headings
 `# the plan, round 1` and `# the plan, round 2` remain pending on S5d exactly as recorded in §37.
 No enforcement source, library allowance, canary or suppression changed, and nothing was pushed.
+
+## 40. S7 — shared strict decoding adopted; YAML boundary prerequisite
+
+Owner decision 2026-12-15 adopts one shared configuration home. The signed `shared-json-config` commit
+`d8c0bb66af` moves the existing default and strict givens to `kernel.boundary.json.WireConfig` in
+`boundary-json`, already depended on by every infra part and `wire-kernel`. Consumer imports and native
+metadata point directly there; E-SCHEMA admits configuration givens only in that part. Its unit case proves
+the new home is admitted and the old home refused, and a new wire-kernel canary refuses another config.
+The original Kindlings separation compatibility fixture remains unchanged: that probe deliberately disables
+the Histmersion plugin and needs its literal configuration to reproduce the compiler failure.
+
+The prerequisite branch starts at `next-base` `3d21bd1b99`. Validation with the pinned GraalVM Java 25.0.5.1
+and sbt 2.1.2 passed root `Test/compile`; `testOnly *` for all importing parts on JVM and Scala.js
+(`boundary-json`, `wire-kernel`, catalogue/library/media/personal/research wire, and util
+basemap/data/jobs/log/plugins/settings wire); all eleven architecture suites; all 237 enforcement-rule
+cases; all 160 cases across the four canary suites; and all eight build canaries (E-ALTERNATIVE,
+E-ASSETCOMMENT, E-FORMAT, E-GRAPH, E-LIB, E-MIG, E-PLUGINSCAN, E-STYLESHEET). The staged-file format check,
+the import refactor's fixture/idempotence check, the 122-file written-import audit and `git diff --check`
+also passed. Initial test-fixture placement and compatibility-fixture attempts were corrected before the
+commit; no compatibility assertion or compiler flag was changed.
+
+`m8-s7` was rebased onto that prerequisite with GPG signing. `git range-diff` matches all 56 original
+patches unchanged; the former S7 heads become `fc152f2cf6` and `c10fb23112`. There was no WIP commit to
+replace and no conflict. Stored `ResolutionRow` and its nested answer/policy shapes now import
+`WireConfig.Strict.given`. `SessionRow` delegates to this decoder. The regression checks both the resolution
+and session-row paths for malformed input and unknown keys at the root and within nested objects; `{}`
+still decodes as the schema's empty resolution. There is no local config or decode fallback.
+
+Fresh `util-data-model/compile` and `util-data-infra/compile` passed. `util-data-model/testOnly *` passed
+all 103 cases across sixteen suites. `util-data-infra/testOnly *` passed all 89 cases across seventeen
+suites, including both `ResolutionRowSuite` cases and the ten shared session contract cases. Database
+tests used only scratch names ending `_test` on `127.0.0.1:55473`; the real backup and volume cases ran.
+The new pure session-row check uses `Time.now` with a fixed clock; attempts to use private constructors
+were corrected before this successful run.
+
+Final root `Test/compile` and all eleven architecture suites passed on the rebased tree after the probe
+was removed and a fresh sbt server discarded its source setting. The staged-file format check, the
+two-file written-import audit and `git diff --check` passed. No further enforcement files changed.
+
+**S7 remains incomplete and stops at another enforcement prerequisite.** Its resolution-file adapter belongs
+to util-data-infra, which cannot currently see the existing YAML boundary. A temporary source probe added
+only to that part's unmanaged source directories produced this sbt diagnostic:
+
+```text
+[E008] Not Found Error
+import kernel.boundary.yaml.Document
+value yaml is not a member of com.histmersion.kernel.boundary
+(util-data-infra / Compile / compileIncremental) Compilation failed
+```
+
+`Architecture.yamlWriters` contains only library and research. `YamlEdgesSuite` asserts exactly
+library-infra, research-infra and CLI as boundary consumers. A separate enforcement-only change must admit
+util-data-infra and update the matching architecture assertion before the data-owned YAML resolution-file
+adapter can be built. Proposed subject: `Allow data resolution files to use the YAML boundary`.
+This task forbids further enforcement edits, so those files were left unchanged. The temporary probe was
+removed and its transient sbt setting discarded before final validation.
+
+The strict-row change owns only util-data-infra `stored/exchange/ResolutionRow.scala`, its
+`ResolutionRowSuite.scala`, and this evidence section. Proposed subject:
+`Decode stored merge resolutions with the shared strict config`. History services, resolution-file
+parsing, production plan/session/history surfaces, CLI projections and S7 replay credit are not claimed.
+The original master answers and execution ledger are unchanged. Media's `# the plan, round 1` and
+`# the plan, round 2` headings remain pending on S5d. Nothing was pushed.

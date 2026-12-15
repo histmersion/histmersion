@@ -1,9 +1,11 @@
 package com.histmersion
 package util.data.stored.exchange
 
-import util.data.exchange.{Diff3, PlanQuestions, PlanRelabels, Resolution}
+import util.data.exchange.{Bundle, Diff3, PlanQuestions, PlanRelabels, Resolution}
 
 import munit.FunSuite
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 final class ResolutionRowSuite extends FunSuite:
   test("stored resolutions round-trip full text and retain the schema's empty object"):
@@ -33,4 +35,12 @@ final class ResolutionRowSuite extends FunSuite:
       ResolutionRow.Json("{\"resolve\":[{\"issue\":\"S-x\",\"decision\":\"map:\"}]}"),
       ResolutionRow.Json("{\"resolve\":[{\"issue\":\"S-x\",\"decision\":\"unknown\"}]}"),
       ResolutionRow.Json("{\"resolve\":[{\"issue\":\"S-x\",\"decision\":\"keep-left\",\"unknown\":1}]}")
-    ).foreach(json => assert(ResolutionRow.Json.parsed(json).isLeft, json.toString))
+    ).foreach { json =>
+      assert(ResolutionRow.Json.parsed(json).isLeft, json.toString)
+      val session = SessionRow(
+        Bundle.Digest("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        json,
+        Bundle.Time.now(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC))
+      )
+      assert(session.model.isLeft, json.toString)
+    }

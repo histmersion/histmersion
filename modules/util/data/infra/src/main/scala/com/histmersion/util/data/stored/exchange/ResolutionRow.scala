@@ -5,6 +5,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.WireConfig.Strict.given
 import util.data.exchange.{Bundle, Diff3, PlanQuestions, Resolution}
 import util.database.{DatabaseProblem, Schema}
 import util.nonempty.NonEmptyVector
