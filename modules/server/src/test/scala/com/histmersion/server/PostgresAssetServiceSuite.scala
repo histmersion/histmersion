@@ -3,6 +3,7 @@ package server
 
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
+import domain.library.ingest.ConversionService
 import domain.library.sources.{
   ArticleMentions,
   Body,
@@ -93,6 +94,7 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
         use(
           AssetServiceContract.World(
             sources = sources,
+            conversion = ConversionService(database.transactor, sources, assets),
             assets = assets,
             pictures = pictures,
             displays = displays,

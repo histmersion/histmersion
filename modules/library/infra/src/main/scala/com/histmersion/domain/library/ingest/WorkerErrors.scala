@@ -1,11 +1,13 @@
-package com.histmersion.domain.library.ingest
+package com.histmersion
+package domain.library.ingest
 
-import com.histmersion.domain.kernel.problem.{Fault, Problem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.converter.Conversion
-import com.histmersion.util.http.HttpProblem
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Fault, Problem, Problems}
+import kernel.Newtype
+import kernel.boundary.converter.Conversion
+import util.http.HttpProblem
+import util.jobs.Job
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 object WorkerErrors:
@@ -48,10 +50,11 @@ object WorkerErrors:
           "Unexpected",
           Vector("failure" -> fault.failure.toString, "detail" -> fault.detail.fold("no detail")(_.toString))
         )
-      case Converter.Problem.Refused         => ("Converter", "Refused", Vector.empty)
-      case Converter.Problem.Unreadable      => ("Converter", "Unreadable", Vector.empty)
-      case Converter.Problem.OriginalMissing => ("Converter", "OriginalMissing", Vector.empty)
-      case _                                 => ("Stored", "Unrecognised", Vector("text" -> problem.toString))
+      case Converter.Problem.Refused              => ("Converter", "Refused", Vector.empty)
+      case Converter.Problem.Unreadable           => ("Converter", "Unreadable", Vector.empty)
+      case Converter.Problem.OriginalMissing      => ("Converter", "OriginalMissing", Vector.empty)
+      case ConversionService.Problem.Unconfigured => ("Converter", "Unconfigured", Vector.empty)
+      case _                                      => ("Stored", "Unrecognised", Vector("text" -> problem.toString))
     val detail = fields.map((key, value) => s"$key: $value").mkString("; ")
     Job.Entry(
       Text.group(group),
