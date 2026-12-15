@@ -4,6 +4,7 @@ package server
 import api.library.sources.Put as WireSourcePut
 import api.research.articles.Article as WireArticle
 import api.research.exchange.Payload
+import config.data.MergeConfig
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
@@ -29,11 +30,27 @@ import domain.research.articles.{
   TextMerge,
   WritingService
 }
-import domain.research.data.ResearchExchange
+import domain.research.data.{ResearchExchange, ResearchProtocol}
+import domain.research.stored.ResearchLine
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
-import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding}
-import util.database.{Instance, SharedMemory, SharedTransactor, TestDatabase}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  BundlePlan,
+  Carried,
+  Diff3,
+  Entry,
+  Kind,
+  ManifestEncoding,
+  MergePlanner,
+  MergeRule,
+  PlanMerge,
+  PlanQuestions,
+  PlanRelabels
+}
+import util.data.registry.Registry
+import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, PostgresIdentityExchange, Record}
 import util.nonempty.NonEmptyVector
 
@@ -42,6 +59,7 @@ import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
+import org.ekrich.config.ConfigFactory
 
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -61,7 +79,7 @@ final class ResearchContributionSuite extends FunSuite:
       sources: SourceService,
       identities: IdentityExchange,
       transaction: SharedTransactor,
-      carried: Carried^,
+      carried: ResearchExchange,
       citations: CitationService
   ):
     def writer(site: Carried.Site): WritingService = WritingService(
@@ -253,7 +271,208 @@ final class ResearchContributionSuite extends FunSuite:
   private def projection(json: Json, names: Map[String, String]): String =
     OracleAnswer(names).of(200, writeToString(json)).replaceAll("[0-9a-f]{64}", "DIGEST")
 
+  private def carried(world: World^): Vector[PlanMerge.Entry] = world.carried.entries.flatMap(entry =>
+    rows(world, entry.name).map(row =>
+      PlanMerge.Entry(entry.name, accepted(codec.stamped(entry, row.payload, Bundle.File.Lines(1))))
+    )
+  )
+
+  private def request(work: World^): MergePlanner.Request = MergePlanner.Request(
+    Bundle.Manifest(
+      Bundle.Format.current,
+      Bundle.Version.current,
+      Schema.Version("116"),
+      Id.of[Bundle](UUID(0L, 77L)),
+      Bundle.Instance(Id.of[Origin](UUID(0L, 88L)), Some(Origin.Label("work"))),
+      since = None,
+      asOf = None,
+      Vector.empty,
+      Bundle.Blobs(Bundle.Blobs.Count(0), Bundle.Bytes(0L)),
+      Bundle.Reference(
+        places = Bundle.Reference.Count(0),
+        placesDigest = None,
+        periods = Bundle.Reference.Count(0),
+        periodsDigest = None
+      )
+    ),
+    carried(work),
+    Vector.empty,
+    None,
+    MergeConfig
+      .read(
+        ConfigFactory
+          .parseResources("reference.conf")
+          .getConfig("histmersion.merge")
+          .resolve()
+          .atPath("histmersion.merge")
+      )
+      .fold(error => fail(error.toString), identity)
+  )
+
+  private def planner(home: World^): MergePlanner^ =
+    val registry = Registry.from(Vector(ResearchProtocol.contribution)).fold(error => fail(error.toString), identity)
+    val identities = home.identities
+    val foundation = new MergeRule.Set.Foundation:
+      def detached: Either[Problems, MergeRule.Set.Base] = identities
+        .snapshot(None)
+        .map(state =>
+          MergeRule.Set.Base(
+            Bundle.Instance(TestComposition.origin, Some(Origin.Label("home"))),
+            state.redirects.map(row => row.retired -> row.current).toMap,
+            Map.empty,
+            state.tombstones.map(_.record).toSet,
+            Set.empty,
+            Map.empty,
+            Vector.empty
+          )
+        )
+    MergePlanner(home.transaction, accepted(MergeRule.Set.of(registry, Vector(home.carried), foundation)))
+
+  private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+  private def plannedArticle(result: MergePlanner.Result): ResearchLine.Article =
+    readFromString[ResearchLine.Article](result.rows.find(_.line.kind == Kind.Article).get.line.payload.shown)
+
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: native planning merges retained history and previews its effects without writes"):
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory) { work =>
+          val base = article.modify(_.body).setTo(Article.Body("a\nb\nc"))
+          val incomingBase = article.modify(_.body).setTo(base.body)
+          val _ = accepted(home.articles.written(Article.Written(base, Set.empty), creator))
+          val _ = accepted(work.articles.written(Article.Written(incomingBase, Set.empty), creator))
+          val local = base
+            .modify(_.body)
+            .setTo(Article.Body("A\nb\nc"))
+            .modify(_.updated)
+            .setTo(Article.Time.of(Clock.fixed(clock.instant().plusSeconds(1L), ZoneOffset.UTC)))
+          val incoming =
+            incomingBase.modify(_.body).setTo(Article.Body("a\nb\nC")).modify(_.updated).setTo(local.updated)
+          val _ = accepted(home.articles.written(Article.Written(local, Set.empty), creator))
+          val _ = accepted(work.articles.written(Article.Written(incoming, Set.empty), creator))
+          val before = carried(home) -> carried(work)
+          val service = planner(home)
+          val asked = request(work)
+          val result = accepted(service.plan(asked)(using readGrant))
+          assertEquals(result.problems, Vector.empty)
+          assertEquals(result.issues.issues, Vector.empty)
+          assertEquals(plannedArticle(result).uid, local.uid)
+          assertEquals(plannedArticle(result).body, Article.Body("A\nb\nC"))
+          assert(result.merge.folds.exists(fold => fold.from == incoming.uid && fold.to == local.uid))
+          assertEquals(result.merge.effects.snapshots, Set(local.uid))
+          assertEquals(result.merge.effects.versions.map(_.body), Vector(Diff3.Text.lift.carried(incoming.body)))
+          assertEquals(result.merge.effects.reviews, Vector(PlanRelabels.Label.lift.carried(local.slug)))
+          assertEquals(result.merge.effects.tally.count(_ == PlanMerge.Count.ArticlesThreeWay), 1)
+          assertEquals(accepted(service.plan(asked)(using readGrant)).hash, result.hash)
+          assertEquals(carried(home) -> carried(work), before)
+          val refused: Either[Problems, Unit] = Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+          val aborted = home.transaction.atomically {
+            for
+              _ <- home.exchange.stored(local.modify(_.body).setTo(Article.Body("staged")), Some(local.updated))
+              staged <- service.plan(asked)(using readGrant)
+              _ = assert(staged.issues.issues.nonEmpty)
+              _ <- refused
+            yield ()
+          }
+          assertEquals(aborted, refused)
+          assertEquals(carried(home), before._1)
+          accepted(
+            work.exchange.stored(incoming.modify(_.body).setTo(Article.Body("other\nb\nc")), Some(incoming.updated))
+          )
+          val conflictingBefore = carried(home) -> carried(work)
+          val conflict = accepted(service.plan(request(work))(using readGrant))
+          assertEquals(conflict.issues.issues.head.issue.kind, PlanQuestions.Kind.ArticleDiverged)
+          assertEquals(
+            conflict.issues.issues.head.issue.detail.flatMap(_.text).flatMap(_.base),
+            Some(Diff3.Text.lift.carried(base.body))
+          )
+          assertEquals(carried(home) -> carried(work), conflictingBefore)
+        }
+      }
+
+    test(s"${twin.label}: native article questions preserve the comparison and accept both or file answers"):
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory) { work =>
+          val local = article.modify(_.body).setTo(Article.Body("local"))
+          val incoming = article.modify(_.body).setTo(Article.Body("incoming"))
+          accepted(home.exchange.stored(local, None))
+          accepted(work.exchange.stored(incoming, None))
+          val service = planner(home)
+          val asked = request(work)
+          val open = accepted(service.plan(asked)(using readGrant))
+          val issue = open.issues.issues.head.issue
+          assertEquals(issue.kind, PlanQuestions.Kind.ArticleDiverged)
+          assertEquals(issue.detail.flatMap(_.text).map(_.base), Some(None))
+          assertEquals(issue.detail.flatMap(_.text).map(_.left), Some(Diff3.Text("local")))
+          assertEquals(issue.detail.flatMap(_.text).map(_.right), Some(Diff3.Text("incoming")))
+          val both = accepted(
+            service.plan(
+              asked
+                .modify(_.answers)
+                .setTo(
+                  Vector(
+                    PlanQuestions.Answer(issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.Both, None), None)
+                  )
+                )
+            )(using readGrant)
+          )
+          assertEquals(plannedArticle(both).slug, Slug("walls-work"))
+          assertEquals(plannedArticle(both).uid, incoming.uid)
+          assertEquals(both.rows.head.decision, BundlePlan.Decision.Insert)
+          assertEquals(both.merge.effects.copies, Vector.empty)
+          val file = asked
+            .modify(_.answers)
+            .setTo(
+              Vector(
+                PlanQuestions.Answer(
+                  issue.id,
+                  PlanQuestions.Choice(PlanQuestions.Alternative.File, Some(PlanRelabels.Label("answer.md"))),
+                  Some(Diff3.Text("resolved"))
+                )
+              )
+            )
+          val resolved = accepted(service.plan(file)(using readGrant))
+          assertEquals(plannedArticle(resolved).body, Article.Body("resolved"))
+          assertEquals(plannedArticle(resolved).uid, local.uid)
+          assertEquals(resolved.merge.effects.snapshots, Set(local.uid))
+          assertEquals(resolved.merge.effects.versions.map(_.body), Vector(Diff3.Text("incoming")))
+          assertEquals(resolved.merge.effects.tally.count(_ == PlanMerge.Count.ArticlesFromFile), 1)
+          assertEquals(accepted(home.exchange.snapshot).articles.head.body, local.body)
+          assertEquals(accepted(work.exchange.snapshot).articles.head.body, incoming.body)
+        }
+      }
+
+    test(s"${twin.label}: both of a concurrent article creates a detached copy with a repeatable UID"):
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory) { work =>
+          val local = article.modify(_.body).setTo(Article.Body("local"))
+          val incoming = local.modify(_.body).setTo(Article.Body("incoming"))
+          accepted(home.exchange.stored(local, None))
+          accepted(work.exchange.stored(incoming, None))
+          val service = planner(home)
+          val asked = request(work)
+          val issue = accepted(service.plan(asked)(using readGrant)).issues.issues.head.issue
+          assertEquals(issue.kind, PlanQuestions.Kind.ChangedBothSides)
+          val answered = asked
+            .modify(_.answers)
+            .setTo(
+              Vector(PlanQuestions.Answer(issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.Both, None), None))
+            )
+          val first = accepted(service.plan(answered)(using readGrant))
+          val second = accepted(service.plan(answered)(using readGrant))
+          assertEquals(first.rows.head.decision, BundlePlan.Decision.Kept)
+          assertEquals(first.merge.effects.copies.size, 1)
+          assertEquals(first.merge.effects.copies, second.merge.effects.copies)
+          val copy = readFromString[ResearchLine.Article](first.merge.effects.copies.head.payload.shown)
+          assertEquals(copy.slug, Slug("walls-work"))
+          assert(copy.uid != local.uid)
+          assertEquals(copy.body, incoming.body)
+          assertEquals(first.merge.folds, Vector.empty)
+        }
+      }
+
     test(s"${twin.label}: tied clocks and reverse insertion retain total record and alias pagination order"):
       given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
       withWorld(twin) { world =>

@@ -59,7 +59,7 @@ final class BundleWiring(
 ) extends SharedCapability
 
 object BundleWiring:
-  def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): Carried =
+  def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): ResearchExchange =
     ResearchExchange(
       ArticleExchange(transactor, PostgresArticleExchange()),
       shared,

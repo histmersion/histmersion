@@ -1,18 +1,34 @@
 package com.histmersion
 package domain.research.data
 
+import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Period
-import domain.research.articles.{Article, ArticleExchange}
+import domain.research.articles.{Article, ArticleExchange, ArticlePlan}
 import domain.research.stored.ResearchLine
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind}
+import util.data.exchange.{
+  Bundle,
+  BundlePlan,
+  Carried,
+  Entry,
+  Kind,
+  MergePlanner,
+  MergeRule,
+  PlanMerge,
+  PlanRelabels,
+  PlanRules,
+  PlanRun
+}
 import util.data.registry.Contribution
 import util.database.SharedTransactor
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.atomic.AtomicReference
@@ -22,10 +38,72 @@ final class ResearchExchange(
     shared: SharedTransactor,
     codec: Bundle.Codec,
     chunk: Bundle.Chunk
-) extends Carried:
+) extends Carried,
+      PlanRules:
+  import ResearchExchange.Text
   def owner: Contribution.Owner = ResearchProtocol.contribution.owner
   def entries: Vector[Entry] = ResearchProtocol.contribution.carried
   private def aliases: Entry.Name = Entry.Name("entities/article-aliases.ndjson")
+
+  def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] =
+    shared.readOnly(articles.snapshot).map(ResearchExchange.Captured(_))
+
+  def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
+    detached match
+      case captured: ResearchExchange.Captured =>
+        val encoding = ResearchExchange.Encoding(codec)
+        val snapshot = captured.snapshot
+        for
+          incoming <- read[ResearchLine.Article](request, Kind.Article.entry)
+          incomingVersions <- read[ResearchLine.Version](request, Kind.ArticleVersion.entry)
+          incomingAliases <- read[ResearchLine.Alias](request, aliases)
+          left <- traverse(snapshot.articles)(value => encoding.articleLine(ResearchLine.Article.of(value)))
+          right <- traverse(incoming)(encoding.articleLine)
+          leftVersions <- traverse(snapshot.versions)(value =>
+            encoding.versionLine(ResearchLine.Version.of(value, codec.sha256(Text.bytes(value.saved.version.body))))
+          )
+          rightVersions <- traverse(incomingVersions)(encoding.versionLine)
+        yield
+          val history = snapshot.versions.groupMap(_.articleUid)(value =>
+            ArticlePlan.Version(
+              value.mark.uid,
+              value.saved.version.updated,
+              ArticlePlan.Text(value.saved.version.body, codec.sha256(Text.bytes(value.saved.version.body)))
+            )
+          )
+          ResearchPlan(
+            ResearchPlan.Sides(right = right, left = left),
+            ResearchPlan.Sides(right = rightVersions, left = leftVersions),
+            ResearchPlan
+              .Sides(right = incomingAliases.map(_.transformInto[ArticleExchange.Alias]), left = snapshot.aliases),
+            history,
+            encoding,
+            right
+          )
+      case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
+
+  private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
+    request.entries.filter(_.name == name).zipWithIndex.foldLeft[Either[Problems, Vector[A]]](Right(Vector.empty)) {
+      (done, row) =>
+        val (entry, index) = row
+        for
+          found <- done
+          line <- Number.line(index + 1)
+          _ <- checked(entries.find(_.name == name).get, entry.payload, line)
+          _ <- codec.checked(entries.find(_.name == name).get, entry.payload, line)
+          parsed <-
+            try Right(readFromString[A](Text.raw(entry.payload)))
+            catch case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, line)))
+        yield found :+ parsed
+    }
+
+  private def traverse[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
+    values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
+      for
+        found <- done
+        next <- read(value)
+      yield found :+ next
+    )
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] = shared.readOnly {
     articles.snapshot.map { snapshot =>
@@ -142,13 +220,9 @@ final class ResearchExchange(
             work(input).map(Some(_))
     }
 
-  private object Text extends Newtype[String, Pure]:
-    def cursor(value: String): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(value))
-    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
-    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
-    def bytes(value: Article.Body): Vector[Byte] = unwrap(lift.carried(value)).getBytes(UTF_8).toVector
-
   private object Number extends Newtype[Int, Pure]:
+    def line(value: Int): Either[Problems, Bundle.File.Lines] =
+      Bundle.File.Lines.lift.parsed(carry(value)).left.map(_ => NonEmptyVector.one(Bundle.Refused.SizeExceeded))
     def page(value: Bundle.PageSize): Int = unwrap(lift.carried(value))
     def chunk(value: Bundle.Chunk): Int = unwrap(lift.carried(value))
 
@@ -156,3 +230,98 @@ final class ResearchExchange(
     def bytes(value: Long): Bundle.Bytes = Bundle.Bytes.lift
       .parsed(carry(value))
       .fold(refusal => throw IllegalStateException(refusal.toString), identity)
+
+object ResearchExchange:
+  final private case class Captured(snapshot: ArticleExchange.Snapshot) extends PlanRules.Detached
+  final private case class Encoding(codec: Bundle.Codec) extends ResearchPlan.Encoding:
+    private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
+      codec.stamped(
+        ResearchProtocol.contribution.carried.find(_.record.contains(kind)).get,
+        payload,
+        Bundle.File.Lines(1)
+      )
+    def articleLine(value: ResearchLine.Article): Either[Problems, ResearchPlan.Row] =
+      for
+        payload <- stamped(Kind.Article, Text.payload(writeToString(value)))
+        row = readFromString[ResearchLine.Article](Text.raw(payload))
+        model <- row.model(Bundle.File.Lines(1))
+        revision <- row.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Article.entry, Bundle.File.Lines(1)))
+        )
+      yield ResearchPlan.Row(
+        model,
+        ArticlePlan.Text(model.body, codec.sha256(Text.bytes(model.body))),
+        BundlePlan.Line(
+          Kind.Article,
+          foreign = row.uid,
+          uid = row.uid,
+          PlanRelabels.Label.lift.carried(row.slug),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Presence.Live,
+          None,
+          Vector.empty,
+          payload
+        )
+      )
+    def versionLine(value: ResearchLine.Version): Either[Problems, ResearchPlan.Version] =
+      for
+        payload <- stamped(Kind.ArticleVersion, Text.payload(writeToString(value)))
+        row = readFromString[ResearchLine.Version](Text.raw(payload))
+        revision <- row.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.ArticleVersion.entry, Bundle.File.Lines(1)))
+        )
+      yield ResearchPlan.Version(
+        row.articleUid,
+        row.bodySha256,
+        BundlePlan.Line(
+          Kind.ArticleVersion,
+          foreign = row.uid,
+          uid = row.uid,
+          Text.label(row.articleUid),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Presence.Live,
+          None,
+          Vector(BundlePlan.Dependency(row.uid, row.articleUid, BundlePlan.Requirement.Required)),
+          payload
+        )
+      )
+    def article(value: Article, template: BundlePlan.Line): Either[Problems, ResearchPlan.Row] =
+      articleLine(ResearchLine.Article.of(value)).map(
+        _.modify(_.line).using(line =>
+          line
+            .modify(_.foreign)
+            .setTo(template.foreign)
+            .modify(_.foreignRev)
+            .setTo(template.foreignRev)
+        )
+      )
+    def version(
+        value: ResearchPlan.Version,
+        uid: Id[Record],
+        article: Id[Record]
+    ): Either[Problems, ResearchPlan.Version] =
+      val row = readFromString[ResearchLine.Version](Text.raw(value.line.payload))
+        .modify(_.uid)
+        .setTo(uid)
+        .modify(_.articleUid)
+        .setTo(article)
+      versionLine(row).map(
+        _.modify(_.line).using(line =>
+          line.modify(_.foreign).setTo(value.line.foreign).modify(_.foreignRev).setTo(value.line.foreignRev)
+        )
+      )
+    def alias(value: ArticleExchange.Alias): Either[Problems, PlanMerge.Entry] =
+      val entry =
+        ResearchProtocol.contribution.carried.find(_.name == Entry.Name("entities/article-aliases.ndjson")).get
+      codec
+        .stamped(entry, Text.payload(writeToString(ResearchLine.Alias.of(value))), Bundle.File.Lines(1))
+        .map(PlanMerge.Entry(entry.name, _))
+
+  private object Text extends Newtype[String, Pure]:
+    def label(uid: Id[Record]): PlanRelabels.Label = PlanRelabels.Label.lift.carried(carry(uid.toString))
+    def cursor(value: String): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(value))
+    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
+    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
+    def bytes(value: Article.Body): Vector[Byte] = unwrap(lift.carried(value)).getBytes(UTF_8).toVector
