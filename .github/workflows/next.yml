@@ -15,10 +15,6 @@ concurrency:
   group: next-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  SBT_OPTS: -Dsbt.override.build.repos=true -Dsbt.repository.config=${{ github.workspace }}/.github/sbt-repositories
-  COURSIER_MIRRORS: ${{ github.workspace }}/.github/coursier-mirrors.properties
-
 jobs:
   format:
     runs-on: ubuntu-24.04
@@ -26,11 +22,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: coursier/cache-action@v6
       - name: the scalafmt version .scalafmt.conf pins
         id: scalafmt
         run: echo "version=$(sed -n 's/^version *= *//p' .scalafmt.conf)" >> "$GITHUB_OUTPUT"
-      - uses: coursier/setup-action@v1
+      - uses: kubuszok/github-actions/setup-scala@main
         with:
           apps: scalafmt:${{ steps.scalafmt.outputs.version }}
       - name: every tracked source formatted and parseable (an unparseable one fails, its canary first)
@@ -48,12 +43,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: kubuszok/github-actions/setup-scala@main
         with:
-          distribution: temurin
-          java-version: "25"
-      - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
+          jvm: temurin:25
+          apps: sbt
       - name: jsdom, the DOM the Scala.js suites of a DOM part run on (package-lock.json)
         run: npm ci --no-audit --no-fund --ignore-scripts
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
@@ -73,12 +66,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: kubuszok/github-actions/setup-scala@main
+        with:
+          apps: sbt
       - name: the pinned GraalVM CE, its SHA-256 checked (scripts/bundle/graalvm-pins.txt)
         run: |
           bash scripts/bundle/toolchain.sh install
           echo "JAVA_HOME=$(bash scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
-      - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
       - name: the hello CLI and server build as native images, capture-checked and with kernel-verified linked, and run
         run: sbt -batch "cli/nativeHello; server/nativeHello"
 
@@ -90,12 +84,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: kubuszok/github-actions/setup-scala@main
         with:
-          distribution: temurin
-          java-version: "25"
-      - uses: sbt/setup-sbt@v1
-      - uses: coursier/cache-action@v6
+          jvm: temurin:25
+          apps: sbt
       - name: every build rule fails its canary with its own id
         run: scripts/enforcement/build-canaries.sh
       - name: E-GRAPH admits only setup-scala's global mirror resolvers, nothing else written by hand
