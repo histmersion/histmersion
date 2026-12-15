@@ -10,7 +10,15 @@ import domain.catalogue.places.{
 }
 import domain.kernel.time.Year
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository}
-import domain.media.assets.{AssetRepo, AssetService, DisplayedRepo, DisplayService, PictureService, TargetFacts}
+import domain.media.assets.{
+  AssetRepo,
+  AssetService,
+  DisplayedRepo,
+  DisplayService,
+  PictureService,
+  PictureTarget,
+  TargetFacts
+}
 import domain.media.imports.{ImportStore, MediaStore}
 import util.database.{Instance, TestDatabase}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -25,7 +33,10 @@ final class PostgresMediaStoreSuite extends MediaStoreContract:
     PostgresMediaStoreSuite.fixture("media_store")(use)
 
 object PostgresMediaStoreSuite extends Assertions:
-  def fixture[A](suite: String)(use: MediaStoreContract.Fixture => A): A =
+  def fixture[A](
+      suite: String,
+      locations: Map[PictureTarget, TargetFacts.Location] = MediaStoreContract.locations
+  )(use: MediaStoreContract.Fixture => A): A =
     TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, Instance.Holder("media-store-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
@@ -33,7 +44,7 @@ object PostgresMediaStoreSuite extends Assertions:
           .here()
           .fold(problems => fail(problems.toString), _.id)
         val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), origin)
-        val targets = TargetFacts.Known[Unit](MediaStoreContract.locations)
+        val targets = TargetFacts.Known[Unit](locations)
         val sources = PostgresSourceFacts(PostgresSourceRepository())
         val pictures = PictureService(database.transactor, AssetRepo(), sources, targets, site)
         val displays = DisplayService(database.transactor, AssetRepo(), DisplayedRepo(), sources, targets, site)

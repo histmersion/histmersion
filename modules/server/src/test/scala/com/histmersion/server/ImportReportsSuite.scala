@@ -117,7 +117,7 @@ final class ImportReportsSuite extends FunSuite:
       creator = Creator.unrecorded,
       requester = Creator.unrecorded
     )
-    val report = ImportReports(ServerAnswers(), ImportReports.Samples(3)).report(
+    val report = new ImportReports(ServerAnswers(), ImportReports.Samples(3)).report(
       request,
       MediaJobs.Report(Vector(CollectionImport.Report(found, plan, None, Vector.empty, Vector.empty))),
       MediaImporter.Rule.Own,

@@ -40,7 +40,12 @@ final class CollectionImport(
       else
         store.known(provider, found.statements.map(_.use.record.key).distinct).flatMap { known =>
           val fresh = plan.kept.filterNot(item => known.contains(item.use.record.key))
-          val records = fresh.map(_.use.record).distinctBy(_.key)
+          val byKey = fresh.map(_.use.record).distinctBy(_.key)
+          val records = importer.rule match
+            case MediaImporter.Rule.Own =>
+              val indexed = byKey.map(record => record.key -> record).toMap
+              Asset.Key.ordered(byKey.map(_.key)).flatMap(indexed.get)
+            case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) => byKey
           val completed = collection.complete(records) match
             case Right(answer)  => answer
             case Left(problems) => Completed(Map.empty, Vector(Failure.Operation(None, problems)))
@@ -69,7 +74,10 @@ final class CollectionImport(
     @tailrec def loop(rest: List[Asset.Key], before: Prepared): Prepared = rest match
       case Nil         => before
       case key :: tail => loop(tail, prepareOne(key, before, kept, ranks, found, known, completed, context, refresh))
-    loop(plan.files.toList, Prepared(Vector.empty, Vector.empty, found.failed ++ completed.failed))
+    val files = importer.rule match
+      case MediaImporter.Rule.Own => Asset.Key.ordered(plan.files)
+      case MediaImporter.Rule.Museum | MediaImporter.Rule.Map(_) | MediaImporter.Rule.PlaceIds(_) => plan.files
+    loop(files.toList, Prepared(Vector.empty, Vector.empty, found.failed ++ completed.failed))
 
   private def prepareOne(
       key: Asset.Key,

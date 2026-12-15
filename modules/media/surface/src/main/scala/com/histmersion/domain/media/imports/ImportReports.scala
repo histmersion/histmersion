@@ -4,7 +4,7 @@ package domain.media.imports
 import api.media.imports.MediaImport
 import domain.catalogue.places.PictureCategoryService
 import domain.kernel.rights.Licence
-import domain.media.assets.Asset
+import domain.media.assets.{Asset, DisplayedPicture}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
 import operations.registry.Answers
@@ -44,7 +44,9 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
     val samples = parts.parts.flatMap(_.plan.kept).flatMap { accepted =>
       val use = accepted.use
       for
-        basis <- accepted.basis
+        basis <-
+          if own then use.note.map(MediaImport.Text.lift.carried(_))
+          else accepted.basis.map(MediaImport.Text.lift.carried(_))
         facts <- context.facts.get(use.target)
       yield MediaImport.Sample(
         targetType = text(use.target.word),
@@ -53,7 +55,7 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
         key = MediaImport.Text.lift.carried(use.record.key),
         title = MediaImport.Text.lift.carried(use.record.title),
         license = text(accepted.rights.licence.id.fold("")(_.shown)),
-        basis = MediaImport.Text.lift.carried(basis),
+        basis = basis,
         url = MediaImport.Text.lift.carried(use.record.page)
       )
     }
@@ -74,7 +76,7 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
       rejected = tallies(rejections.map(_ -> true)),
       stored = count(saved.count(_.change == Asset.Saved.Change.Inserted)),
       updated = count(saved.count(_.change == Asset.Saved.Change.Updated)),
-      linked = count(written.map(_.linked.size).sum),
+      linked = count(written.flatMap(_.linked).count(_ == DisplayedPicture.Change.Inserted)),
       categories = count(written.flatMap(_.categories).count(_ == PictureCategoryService.Change.Added)),
       revoked = parts.parts
         .flatMap(_.revoked.map(_.use.record.key))

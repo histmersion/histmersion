@@ -115,7 +115,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
       world.imports,
       targets,
       runner,
-      ImportReports(composition.answers, ImportReports.Samples(3)),
+      new ImportReports(composition.answers, ImportReports.Samples(3)),
       ImportsControllers
         .Limits(defaultLimit = ImportTarget.Limit(50), maxLimit = ImportTarget.Limit(500), batch = MediaJobs.Batch(1)),
       JobsControllers.info

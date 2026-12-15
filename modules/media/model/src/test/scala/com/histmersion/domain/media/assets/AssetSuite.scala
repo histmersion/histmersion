@@ -9,6 +9,13 @@ import munit.FunSuite
 import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class AssetSuite extends FunSuite:
+  test("Own provider keys are ordered by code point before completion and download"):
+    val keys = Vector(Asset.Key("\uD800\uDC00"), Asset.Key("z"), Asset.Key("\uE000"), Asset.Key("Z"), Asset.Key("z-"))
+    assertEquals(
+      Asset.Key.ordered(keys),
+      Vector(Asset.Key("Z"), Asset.Key("z"), Asset.Key("z-"), Asset.Key("\uE000"), Asset.Key("\uD800\uDC00"))
+    )
+
   test("byte caps distinguish empty renditions from oversized bodies and retain the inclusive boundary"):
     val empty = Bytes.from(Vector.empty)
     val full = Bytes.from(Vector[Byte](1, 2))

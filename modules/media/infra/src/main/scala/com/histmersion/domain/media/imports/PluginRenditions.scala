@@ -4,7 +4,7 @@ package domain.media.imports
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.media.assets.{Asset, Bytes, FigureHeader, Mime, Name, NewFigure}
 import kernel.Newtype
-import plugin.api.{Http, MediaItem}
+import plugin.api.{Http, MediaItem, MediaMatchRule}
 import util.nonempty.NonEmptyVector
 import util.plugins.guard.MediaCall
 
@@ -16,13 +16,17 @@ final class PluginRenditions(
     http: Http^,
     largest: PluginRenditions.Limit,
     fallback: PluginRenditions.Fallback,
-    thumbnails: NewFigure.Thumbnails^
+    thumbnails: NewFigure.Thumbnails^,
+    rule: MediaMatchRule = MediaMatchRule.Museum
 ) extends PluginCollection.Renditions:
   import PluginRenditions.*
 
   def download(item: MediaItem): Either[Problems, CollectionImport.Downloaded] =
     val key = Asset.Key.lift.carried(item.key)
-    val name = Name.provider(provider, key, Name.lift.carried(item.title))
+    val name = rule match
+      case MediaMatchRule.Own                                                         => Name.own(key)
+      case MediaMatchRule.Museum | MediaMatchRule.Map(_) | MediaMatchRule.PlaceIds(_) =>
+        Name.provider(provider, key, Name.lift.carried(item.title))
     if item.rendition.flatMap(_.bytes).exists(size => Limit.exceeds(largest, size.plain)) then
       Left(NonEmptyVector.one(Problem.Oversized(key)))
     else

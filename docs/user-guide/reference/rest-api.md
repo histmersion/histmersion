@@ -31,6 +31,9 @@ bulk applies use the job route, which returns **202 Accepted** with the queued j
 A competing import or active covers job refuses admission. Reports retain licence refusals, revoked rights,
 failures, role counts and matching samples. Production enablement and the legacy import/follow CLI flow
 remain part of unfinished M7 assembly; these declarations do not establish their availability.
+Own collections retain filenames derived from statement keys and use their supplied thumbnails.
+Their report samples show statement notes separately from the basis stored on display links.
+The `linked` count reports newly inserted links; refreshing an existing link does not increase it.
 
 On `next`, `POST /api/media/fill-licences` requires `media.write`. Without `apply=true`, it previews eligible
 source figures. Applying copies each nonblank source licence into its figures' blank licences in one atomic

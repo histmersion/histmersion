@@ -56,6 +56,8 @@ object Asset:
   type Key = Key.T
   object Key extends Newtype[String, Pure]:
     def nonblank(key: Key): Option[Key] = Option(unwrap(key).trim).filter(_.nonEmpty).map(carry)
+    private[media] def ordered(keys: Vector[Key]): Vector[Key] =
+      Name.ordered(keys.map(Name.lift.carried(_))).map(Key.lift.carried(_))
     private[assets] def text(key: Key): String = unwrap(key)
 
   type Url = Url.T

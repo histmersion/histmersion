@@ -8,6 +8,7 @@ import plugin.api.{
   Licence,
   MediaCollection,
   MediaItem,
+  MediaMatchRule,
   MediaPlace,
   MediaRendition,
   MediaRights,
@@ -45,7 +46,8 @@ final class PluginRenditionsSuite extends FunSuite:
       limit: PluginRenditions.Limit = PluginRenditions.Limit(3L),
       fallback: PluginRenditions.Fallback = PluginRenditions.Fallback.Converter,
       brokenThumbnail: Boolean = false,
-      conversion: Conversion = Conversion.Working
+      conversion: Conversion = Conversion.Working,
+      rule: MediaMatchRule = MediaMatchRule.Museum
   )(check: (Either[Problems, CollectionImport.Downloaded], Int, Int) => Unit): Unit =
     val requests = AtomicInteger(0)
     val conversions = AtomicInteger(0)
@@ -73,7 +75,8 @@ final class PluginRenditionsSuite extends FunSuite:
         Right(Vector.empty)
     val called = Guarded(Duration.ofSeconds(5), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), ProviderCalled.Journal.none)
       .media(Staged.Contribution(Plugin.Info.Id("fixture-media"), Registry.Id("fixture"), collection))
-    val answer = PluginRenditions(called, Asset.Provider("fixture"), http, limit, fallback, converter).download(record)
+    val answer =
+      PluginRenditions(called, Asset.Provider("fixture"), http, limit, fallback, converter, rule).download(record)
     check(answer, requests.get(), conversions.get())
 
   test("renditions retain bytes and normalized MIME and use converter fallback"):
@@ -84,6 +87,13 @@ final class PluginRenditionsSuite extends FunSuite:
       assertEquals(Bytes.vector(found.figure.bytes), bytes)
       assertEquals(found.thumbnail, Some(thumbnail))
       assertEquals((requests, conversions), (1, 1))
+    }
+
+  test("Own filenames use the safe statement key independently of provider and title"):
+    run(record = item.modify(_.key).setTo(MediaItem.Key("File:Gate / à Rome.jpg")), rule = MediaMatchRule.Own) {
+      (answer, requests, conversions) =>
+        assertEquals(answer.map(_.figure.name), Right(Name("Gate_Rome.jpg")))
+        assertEquals((requests, conversions), (1, 1))
     }
 
   test("advertised and actual oversized renditions are refused before conversion"):
