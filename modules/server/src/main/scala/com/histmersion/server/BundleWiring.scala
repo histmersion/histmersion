@@ -80,7 +80,13 @@ object BundleWiring:
   ): Carried =
     val goals = GoalService(transactor, PostgresGoalRepository())
     val queue = QueueService(transactor, PostgresQueueRepository(), site)
-    AutomationExchange(goals, queue, automationReferences(sources, articles, queue), shared)
+    AutomationExchange(
+      goals,
+      queue,
+      automationReferences(sources, articles, queue),
+      shared,
+      BundleEncoding.withManifests(ManifestEncoding())
+    )
 
   def automationReferences(
       sources: SourceService,
