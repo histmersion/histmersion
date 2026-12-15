@@ -5410,3 +5410,299 @@ unit selection `python3 -m unittest discover -s scripts/dev/tests -p
 'test_media_restored*.py'` passes **47 tests**. An early Array capture error is
 fixed through the standard ByteBuffer API; no suppression/enforcement change
 is made. Final complete-part validation and cleanup follow below.
+
+## S9 latency follow-up: share place count work (2026-12-15)
+
+`Share descendant facts across place hover counts` changes the existing
+`PlaceQueries.counts` projection in `catalogue-infra` and this evidence. One
+statement walks the same descendants and materializes distinct placed findings
+and their existing sources once. Article counts reuse those source keys;
+direct and attested event ids are unioned before counting, retaining the
+original deduplication. The endpoint uses **17 rather than 18 queries**. The
+service/ambient transaction and the existing table read set are unchanged; no
+new cross-feature access or cache is introduced. There is no migration or
+enforcement change.
+
+On all 20 restored benchmark places the old and new SQL answers are equal.
+The paired plans' median execution time is **9.386 versus 6.917 ms**, and
+maximum is **16.644 versus 9.460 ms**. The old figure excludes its separate
+descendant query; the new figure includes the traversal. Median shared-buffer
+hits fall from **9,001.5 to 2,096.5**. Median planning is 4.560 versus 5.792 ms,
+so this is not a planning-time claim. Custom and generic prepared plans on the
+third benchmark place execute in 12.358/10.474 ms
+in a later, more loaded session. These warm plans alone do not justify an
+index change.
+
+The first unprofiled process immediately following the full rebuild **fails**:
+hover cold p50/p95/max is **29.134/333.877/629.909 ms**, warm p95 12.636 ms,
+at end load averages 17.780/25.588/20.185. Six cold hovers exceed 100 ms,
+with SQL accounting for 626.326 of the slowest request's 629.909 ms. The two
+remaining requested JVMs are closed without measurement to investigate this
+failure; that aborted cohort is not represented as a three-run pass.
+
+A fresh SQL-site-profiled process on the **same sources** passes every cold
+and warm p95 check, with every cold maximum below 100 ms (slowest 98.675 ms).
+Its hover cold p95/max is **23.925/98.310 ms**, warm p95 16.285 ms. The count
+site's 420 calls take **1,945.796 ms total, 27.874 ms maximum**, versus the
+earlier profile's 6,482.940/52.497 ms. No SQL site exceeds 31.266 ms in this
+profile. The earlier hundreds-of-milliseconds cold SQL delay is not reproduced
+by the prepared plans or this profile. End load is 15.748/19.467/18.936; load
+averages alone do not establish its cause. Both the failure and passing profile
+are retained here; further unprofiled repetition follows.
+
+The uncached focused gate passes **152 cases in five suites**:
+`catalogue-infra/testOnly *PlaceServiceSuite` (33 cases across both twins) and
+`server/testOnly *CardServiceSuite *MediaOracleReadSuite` (22 card cases and
+97 unchanged original read answers). The initial unformatted rewrite is
+rejected with `[E-FORMAT] catalogue-infra (compile): a source is not formatted`;
+formatting it and rerunning passes. No rule is suppressed or changed.
+
+The subsequent three unprofiled fresh JVMs use the identical 20 targets per
+card kind and 68 tiles each. Their complete cohort, including the failing
+second run, is:
+
+| endpoint | cold samples | cold p50/p95/max ms | warm samples | warm p50/p95/max ms |
+|---|---:|---|---:|---|
+| place card | 60 | 5.896/47.803/383.472 | 1,200 | 4.560/22.683/67.015 |
+| place hover | 60 | 15.165/**122.243**/184.154 | 1,200 | 10.827/43.923/145.240 |
+| event card | 60 | 7.352/44.041/150.269 | 1,200 | 6.528/12.526/35.168 |
+| source card | 60 | 4.954/21.732/64.586 | 1,200 | 4.549/13.897/50.843 |
+| tiles | 204 | 4.337/20.826/194.703 | 4,080 | 2.478/4.988/59.429 |
+
+Hover cold p95 per process is 71.590, **122.243**, 38.288 ms. End load averages
+(one/five/fifteen minutes) are 24.169/20.933/19.558,
+12.048/16.611/18.143 and 23.577/19.356/18.905. The second process follows the
+full hash-audit run and its two slow hovers spend 119.043/125.965 SQL ms in
+122.243/129.211 HTTP ms. All three launch/readiness/shutdown checks complete
+normally with distinct JVM ids. Combining these three runs with the earlier
+unprofiled post-rebuild failure gives **80 cold hovers, p95 224.441 ms,
+maximum 629.909 ms**; neither cohort meets the 100 ms cold-hover target.
+
+The final query's 5,255,970-byte figure stress run retains the original byte
+digest and restores the original caption after each 201-request write phase.
+The write-only patch p50/p95/max is **61.534/94.171/267.562 ms** (200 measured
+patches); overlapping patch p50/p95/max is **57.369/79.709/155.571 ms**.
+The longer final contention sample is:
+
+| phase | samples per endpoint | tile p50/p95/max ms | hover p50/p95/max ms |
+|---|---:|---|---|
+| writes only | 684 | 3.169/14.338/87.305 | 11.773/23.747/113.610 |
+| 20 whole-media hash audits only, 178.212 s | 14,858 | 1.508/3.676/55.056 | 8.030/19.651/364.882 |
+| writes and 20 audits, whole phase (audits take 166.327 s) | 16,273 | 1.345/2.421/322.871 | 7.510/12.470/969.161 |
+| requests wholly inside both-active windows | 879 | 1.677/9.696/35.286 | 8.541/19.612/118.141 |
+
+All reads return 200 and tile invalidation passes. Each phase validates media
+rows, schema and byte totals under the same rules as the earlier separated
+run. The faster endpoint permits substantially more requests in this closed
+loop, so maxima from 16,273 requests and earlier 3,522 requests have different
+sample sizes. The 969.161 ms hover and 322.871 ms tile are not wholly contained
+in the both-active windows. They may span a worker boundary or occur in the
+audit tail; these summaries cannot attribute them specifically to the writer.
+During audits, sampled database activity shows active execution and later
+`IO/DataFileRead`, without a lock wait in either sample. This establishes
+resource contention during the audit, not the precise cause of each outlier.
+Maxima wholly inside both-active windows are below the earlier mixed-run
+216/808 ms. Requests spanning a worker boundary are outside that subset;
+>100 ms requests and the whole-phase tails remain bugs.
+
+A final fresh **profiled** process is measured after one complete media row/
+byte fingerprint, with no preceding application reads. This reproduces the
+cold problem: hover cold p95/max **223.062/244.003 ms**, warm p95 22.504 ms.
+`PlaceQueries.counts` reaches **199.744 ms**, versus the next-slowest site's
+55.374 ms (picture equivalents). Its 420 calls total 2,706.813 ms. The query
+is faster when resident but still fails on cold requests after hashing; the
+remaining failure is not accepted as harmless startup noise.
+
+### Stop at migration discovery
+
+The plan for the third benchmark place includes 1,005 finding index/heap
+lookups (3,015 buffer hits when resident), and the place-to-finding scan reads
+1,005 rows with 853 buffer hits. The next concrete experiment is library-owned
+covering indexes on `finding_places(place_id, finding_id)` and
+`findings(id) INCLUDE (citekey)`, followed by cold/warm plan comparison and the
+same restored-copy matrix. Their benefit is **unmeasured**; no index is created
+outside a migration.
+
+That experiment has a prerequisite in the enforcement code:
+[MigrationIndex.scala](../../project/enforcement/MigrationIndex.scala) generates
+`db/migration/index.txt` only from `util-database-infra`'s resource directory;
+[PartExtras.scala](../../project/enforcement/PartExtras.scala) installs that
+generator only there. Runtime `Migrator.names` consumes that single resource.
+New migrations must name and live in their owning area (`Migrations.firstNew`
+is 117); these indexes belong to library. A library-owned migration would not
+be included in the runtime index. Putting it in the bootstrap area would
+violate migration ownership.
+
+The task explicitly says **"no further enforcement edits (stop and report if
+one is needed)"**. Index implementation stops here. The owner decision is to
+authorize an enforcement-only prerequisite that discovers all area-owned
+migrations in the generated runtime index and tests their inclusion, then a
+separate library index migration/measurement step. Proposed subjects are
+**`Discover area-owned migrations in the runtime index`** and
+**`Cover placed finding identities for cold hover counts`**. No migration,
+enforcement, dependency, original answer or snapshot is edited for this stop.
+S9 latency is **not accepted**: cold hover and >100 ms tails remain. S10's
+owner contribution is complete; planning, apply and ledger remain with M8.
+Both Kindlings release gaps and the M9 attribution hold remain unchanged.
+
+The sole restored copy is dropped after all servers close normally. Database
+inspection confirms `histmersion_m7_s9_latency_test` is absent while the
+pre-existing `histmersion_test` and `m8_s5b_ewkb_test` remain present. Free space
+is 62,249,320,448 bytes after removal. The source backup is retained.
+
+### Local commit map
+
+- `74664015b8` — **Let media infra encode geometry through boundary-geometry**:
+  `project/enforcement/Architecture.scala`,
+  `modules/architecture/src/test/scala/com/histmersion/architecture/GeometryEdgesSuite.scala`,
+  `rewrite/design/modules.md`, `rewrite/enforcement.md`. This is the approved
+  prerequisite cherry-pick only.
+- `e8599ffe58` — **Contribute media figures and semantic links to exchange**:
+  under `modules/media/model/src/main/scala/com/histmersion/domain/media/`,
+  `MediaExchange.scala`, `assets/AssetMergeRules.scala`, `assets/AssetService.scala`,
+  `assets/LicenceCheck.scala`, `data/MediaProtocol.scala`, `data/MediaReferences.scala`,
+  `links/AssetLinkMergeRules.scala`; under the corresponding media **infra**
+  main-source root, `PostgresMediaExchange.scala`, `assets/AssetsCarried.scala`,
+  `assets/PostgresLicenceCheck.scala`, `data/MediaCarried.scala`,
+  `links/AssetLinkRepo.scala`, `links/AssetLinksCarried.scala`,
+  `stored/exchange/AssetLine.scala`, `stored/exchange/AssetLinkLine.scala`,
+  `stored/exchange/GeometryHex.scala`; the infra test
+  `stored/exchange/GeometryHexSuite.scala`; server main `BundleWiring.scala`,
+  `histmersionServer.scala`, test `MediaContributionSuite.scala`; this file and
+  `rewrite/m8/acceptance.md`.
+- `e6d612268a` — **Measure cold cards and separate restored contention**:
+  server test `mediaRestoredServer.scala`, `scripts/dev/media-restored-serve.py`,
+  `scripts/dev/media-restored-latency.py`,
+  `scripts/dev/tests/test_media_restored_latency.py`.
+- `5bdf6a309e` — **Avoid image rewrites on metadata patches**: media infra
+  `assets/AssetRepo.scala`; media model `assets/Asset.scala`,
+  `assets/AssetService.scala`, `assets/Bytes.scala`, test `assets/BytesSuite.scala`;
+  server test `AssetServiceContract.scala`; `scripts/dev/media-restored-latency.py`,
+  `scripts/dev/tests/test_media_restored_latency.py`; this file.
+- `9fab959495` — **Reuse media reference and geometry concepts**: media model
+  `links/MediaReferences.scala` and deletion of `data/MediaReferences.scala`;
+  media infra `PostgresMediaExchange.scala`, `assets/AssetsCarried.scala`,
+  `data/MediaCarried.scala`, `links/AssetLinksCarried.scala`,
+  `stored/exchange/AssetLine.scala` and deletion of
+  `stored/exchange/GeometryHex.scala`; infra test `AssetLineSuite.scala`
+  replaces `GeometryHexSuite.scala` in `stored/exchange/`; server main
+  `BundleWiring.scala` and test `MediaContributionSuite.scala`.
+- **Share descendant facts across place hover counts**: catalogue infra
+  `places/PlaceQueries.scala` and this file, including final validation and
+  the owner stop above. No index migration belongs to this commit.
+
+All Scala roots in this map use the repository's existing
+`src/{main,test}/scala/com/histmersion/` layout: media/catalogue paths continue
+under `domain/media/` and `domain/catalogue/`; server paths under `server/`.
+Each step is committed locally with a signature and a why body. Nothing is
+pushed and PR #565 remains unchanged remotely.
+
+### Final S10 concept consolidation
+
+The first final architecture selection rejects two S10 definitions with
+`E-CONCEPT`: `GeometryHex` duplicates catalogue infra's top-level concept,
+and the exchange `MediaReferences` duplicates media model's existing link
+reference port. The rule is unchanged. `AssetLine.geom` now uses the shared
+`Ewkb.Hex` directly and the asset-to-boundary adapter lives in
+`AssetLine.Geometry`, removing the duplicate media newtype. The existing
+`links.MediaReferences` companion owns the exchange lookup interface as
+`MediaReferences.Exchange`; its original rename/delete interface is retained.
+The duplicate data-port file is removed. Database projections and production
+wiring consume these shared definitions.
+
+The committed `RenameType.scala --self-test` fixture/idempotence check passes.
+That existing tool updates the five consumer type references; companion
+composition, imports and geometry conversions require manual edits. The
+three geometry vector/refusal tests now belong to `AssetLineSuite` and retain
+their original assertions. The contribution contract still compares the same
+master archives. No original answer or rule is changed. Latency measurements
+precede this representation-only consolidation; the measured card/hover/query
+and metadata-patch implementations are unchanged by it.
+
+The first full matrix also exposes an omitted test environment entry:
+seven backup/restore/maintenance cases fail with
+`Cannot run program "pg_dump": Exec failed, error: 2 (No such file or directory)`.
+Adding the same PostgreSQL binaries used for the restored-copy proof to
+`PATH` makes all util-data selections pass. The architecture failure above
+then stops that continuation before server tests. The complete matrix is
+restarted after the concept consolidation, with `PATH="$PG_BIN:$PATH"`, the
+pinned JDK, the scratch database URL on port 55473, the real converter and
+headless Java image support. No check is weakened for either failure.
+
+### Final validation on the consolidated sources
+
+The final complete matrix (`target/m7-s9-latency-final-gates3.log`, exit 0)
+passes root **`Test/compile`**, then uncached **`testOnly *`** for each of:
+
+```text
+media-model; media-infra; media-wire; media-wire-js; media-surface; media-config
+catalogue-model; catalogue-infra; catalogue-wire; catalogue-wire-js; catalogue-surface; catalogue-config
+util-data-model; util-data-infra; util-data-wire; util-data-wire-js; util-data-surface; util-data-config; util-data-verified
+architecture; server
+```
+
+These are separate `<project>/testOnly *` commands in one
+`sbt --server -batch` session, after `Test/compile`. The environment uses
+`JAVA_HOME="$PINNED_JDK"`, `PATH="$PG_BIN:$PATH"`,
+`HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55473/histmersion_test`,
+`HISTMERSION_TEST_DB_USER=histmersion`,
+`HISTMERSION_TEST_CONVERTER_DIR="$CONVERTER"` and
+`JAVA_TOOL_OPTIONS=-Djava.awt.headless=true`.
+
+| selections | suites | executed cases | failures |
+|---|---:|---:|---:|
+| media, six parts | 48 | 170 | 0 |
+| catalogue, six parts | 73 | 496 | 0 |
+| util-data, seven parts | 26 | 114 | 0 |
+| architecture | 11 | 22 | 0 |
+| server | 167 | 1,525 | 0 |
+| matrix total | 325 | 2,327 | 0 |
+
+Util-data surface and verified selections contain no suites; they succeed and
+remain selected. The matrix's one ignored suite is the pre-existing opt-in
+`RealConverterDbSuite`: setting its project directory does not enable its
+separate `HISTMERSION_TEST_CONVERTER` flag. It contributes zero executed cases
+to the matrix table and is run explicitly with that flag below. No database
+implementation of a media contract is skipped: all four asset variants pass,
+as do `MediaContributionSuite`'s four cases and the original media oracle
+read/write suites' 97/1 cases. `ConceptSuite`'s five cases pass without changing
+the architecture rule.
+
+`bash scripts/enforcement/format-check.sh` passes with the new files staged,
+including the unparseable-source canary. The committed import audit checks
+**27 changed module Scala sources**, with zero changes needed. The committed
+rename tool's fixture/idempotence test passes. The restored helper unit
+selection passes **47 tests**, separately from the Scala matrix. No CI or
+remote PR update is performed.
+
+With `HISTMERSION_TEST_CONVERTER=true` and the same environment, the explicit
+`server/testOnly *RealConverterDbSuite` selection passes **one case, zero
+failures, zero ignores**, exit 0 (`target/m7-s9-latency-real-converter.log`).
+Final executed Scala coverage is therefore **2,328 cases**. The previously
+ignored converter is exercised, alongside every database/memory contract in
+the requested selections. The 47 Python tests are additional.
+
+### Scratch cleanup blocked by automatic approval review
+
+The restored database is removed as recorded above. Deleting this task's
+scratch files under `target/` is attempted with `rm -f`, then with an explicit
+elevated request. Both tool calls return
+`Rejected("approval request failed")`; no further reason is supplied. No
+alternative deletion route is used after that approval rejection. The files
+remain, so scratch cleanup is **not complete**. Final inspection finds
+**121 files, 5,859,604 bytes** in the requested deletion set:
+
+```text
+target/m7-s9-latency-*
+target/MediaHashTiming.java
+target/m7-s10-compile*.log
+target/m7-s10-contract*.log
+target/m7-s10-format*.log
+target/m7-s10-imports*.log
+target/m7-s10-test-compile*.log
+target/m7-s10-concepts*
+target/m7-s10-s9-backup.sha256
+```
+
+This set contains only files created during this task. Pre-existing S10 pure
+plan logs and the pinned master worktree are outside the deletion set.

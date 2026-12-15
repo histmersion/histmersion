@@ -235,47 +235,46 @@ private[places] object PlaceQueries:
       )
 
   def counts(id: Place.Id)(using ReadTx): Either[Problems, Place.Entry.Counts] =
-    for
-      ids <- sql"""WITH RECURSIVE d(id) AS (
-                    SELECT $id
-                    UNION
-                    SELECT r.child_id FROM place_relations r JOIN d ON r.parent_id = d.id
-                    JOIN places c ON c.id = r.child_id
-                    WHERE NOT ${importedSql(sql"c")}
-                  )
-                  SELECT d.id FROM d JOIN places p ON p.id = d.id"""
-        .query[Place.Id]
-        .rows
-      counted <- sql"""SELECT
-                (SELECT count(*)::int FROM sources s WHERE EXISTS (
-                  SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
-                  WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[]))),
-                (SELECT count(*)::int FROM findings f JOIN sources s ON s.citekey = f.citekey
-                  WHERE f.id IN (SELECT fp.finding_id FROM finding_places fp WHERE fp.place_id = ANY($ids::text[]))),
+    sql"""WITH RECURSIVE descendants(id) AS (
+                SELECT $id
+                UNION
+                SELECT r.child_id FROM place_relations r JOIN descendants d ON r.parent_id = d.id
+                JOIN places c ON c.id = r.child_id
+                WHERE NOT ${importedSql(sql"c")}
+              ), matched AS MATERIALIZED (
+                SELECT DISTINCT f.id, f.citekey FROM descendants d
+                JOIN places p ON p.id = d.id
+                JOIN finding_places fp ON fp.place_id = p.id
+                JOIN findings f ON f.id = fp.finding_id
+                JOIN sources s ON s.citekey = f.citekey
+              ), source_keys AS MATERIALIZED (
+                SELECT DISTINCT citekey FROM matched
+              )
+              SELECT
+                (SELECT count(*)::int FROM source_keys),
+                (SELECT count(*)::int FROM matched),
                 (SELECT count(*)::int FROM articles a WHERE EXISTS (
-                  SELECT 1 FROM article_links al WHERE al.src_slug = a.slug AND al.target_kind = 'source'
-                    AND al.target = ANY(SELECT s.citekey FROM sources s WHERE EXISTS (
-                      SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
-                      WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[]))))),
-                (SELECT count(*)::int FROM events e WHERE e.citekey = ANY(SELECT s.citekey FROM sources s WHERE EXISTS (
-                      SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
-                      WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[])))
-                  OR EXISTS (SELECT 1 FROM attestations ea WHERE ea.target_type = 'event' AND ea.target_id = e.id
-                             AND ea.citekey = ANY(SELECT s.citekey FROM sources s WHERE EXISTS (
-                               SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
-                               WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[])))))"""
-        .query[CountsRow.Tuple]
-        .rows
-        .map(_.map(CountsRow.fromTuple))
-        .map(_.headOption.getOrElse(CountsRow(0, 0, 0, 0)))
-    yield
-      val CountsRow(sources, findings, articles, events) = counted
-      Place.Entry.Counts(
-        findings = Place.Hit.Findings.lifted(findings),
-        events = Place.Entry.Counts.Events.lifted(events),
-        articles = Place.Entry.Counts.Articles.lifted(articles),
-        sources = Place.Entry.Counts.Sources.lifted(sources)
-      )
+                  SELECT 1 FROM article_links al JOIN source_keys s ON s.citekey = al.target
+                  WHERE al.src_slug = a.slug AND al.target_kind = 'source')),
+                (SELECT count(*)::int FROM (
+                  SELECT e.id FROM events e JOIN source_keys s ON s.citekey = e.citekey
+                  UNION
+                  SELECT e.id FROM attestations ea JOIN source_keys s ON s.citekey = ea.citekey
+                  JOIN events e ON e.id = ea.target_id WHERE ea.target_type = 'event'
+                ) found_events)"""
+      .query[CountsRow.Tuple]
+      .rows
+      .map(_.map(CountsRow.fromTuple))
+      .map(_.headOption.getOrElse(CountsRow(0, 0, 0, 0)))
+      .map { counted =>
+        val CountsRow(sources, findings, articles, events) = counted
+        Place.Entry.Counts(
+          findings = Place.Hit.Findings.lifted(findings),
+          events = Place.Entry.Counts.Events.lifted(events),
+          articles = Place.Entry.Counts.Articles.lifted(articles),
+          sources = Place.Entry.Counts.Sources.lifted(sources)
+        )
+      }
 
   def footprints(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Vector[Place.Footprint]] =
     sql"""SELECT f.id, f.place_id, f.role, lower(f.period), upper(f.period) - 1,
