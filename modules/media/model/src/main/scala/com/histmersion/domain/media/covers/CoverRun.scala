@@ -54,6 +54,7 @@ final class CoverRun(
           SourcePictures.Result.Preview(CoverChoice.Pick.Calibre(CoverChoice.Local.lift.carried(key)))
         case SourcePictures.Local.Result.Stored(asset)    => SourcePictures.Result.Stored(asset)
         case SourcePictures.Local.Result.Missing(_, _, _) => SourcePictures.Result.Skipped(OpenLibrary.Reason.NoKey)
+        case SourcePictures.Local.Result.Unavailable(reason, _) => SourcePictures.Result.LocalSkipped(reason)
 
   def run(request: Request, control: Control)(using Granted.MediaWrite): Either[Problems, Outcome] =
     for

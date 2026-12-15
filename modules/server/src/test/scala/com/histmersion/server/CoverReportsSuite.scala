@@ -15,7 +15,10 @@ import domain.media.covers.{
 import domain.media.figures.IllustrationService
 import kernel.boundary.text.Show.shown
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import munit.FunSuite
+
+import scala.io.Source
 
 final class CoverReportsSuite extends FunSuite:
   private def request = CoverRun.Request(
@@ -71,4 +74,25 @@ final class CoverReportsSuite extends FunSuite:
       )
     )
     assertEquals(report.skipped.map(_.n), Vector(MediaCovers.Count(2), MediaCovers.Count(1), MediaCovers.Count(1)))
+    assertEquals(report.failed, Vector.empty)
+
+  test("Calibre missing-book and missing-cover categories match the unchanged original report"):
+    val source = Source.fromResource("oracle/media/covers.txt")
+    val oracle = try source.mkString
+    finally source.close()
+    val body = oracle.substring(oracle.indexOf("report: ") + 8, oracle.indexOf("\nasks:"))
+    val original = readFromString[MediaCovers.Report](body)
+    val report = CoverReports(ServerAnswers()).report(
+      request,
+      CoverRun.Report(
+        Vector(
+          CoverRun.Entry
+            .Cover(Asset.Source("one"), SourcePictures.Result.LocalSkipped(SourcePictures.Local.Reason.MissingCover)),
+          CoverRun.Entry
+            .Cover(Asset.Source("two"), SourcePictures.Result.LocalSkipped(SourcePictures.Local.Reason.MissingBook))
+        )
+      )
+    )
+    assertEquals(report.skipped, original.skipped)
+    assertEquals(report.covers, MediaCovers.Count(0))
     assertEquals(report.failed, Vector.empty)

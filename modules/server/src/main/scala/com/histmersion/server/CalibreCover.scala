@@ -25,8 +25,10 @@ final class CalibreCover(
       Granted.MediaWrite
   ): Either[Problems, Option[Asset]] =
     read(source, OpenLibraryService.Mode.Apply, creator, files, CalibreCover.Metadata.Ignore).map {
-      case SourcePictures.Local.Result.Stored(asset)                                             => Some(asset)
-      case SourcePictures.Local.Result.Missing(_, _, _) | SourcePictures.Local.Result.Preview(_) => None
+      case SourcePictures.Local.Result.Stored(asset) => Some(asset)
+      case SourcePictures.Local.Result.Missing(_, _, _) | SourcePictures.Local.Result.Unavailable(_, _) |
+          SourcePictures.Local.Result.Preview(_) =>
+        None
     }
 
   def acquire(
@@ -61,11 +63,14 @@ final class CalibreCover(
               case None if metadata == CalibreCover.Metadata.Include =>
                 call.item(SourceCollection.Id.lift.carried(id)).map { item =>
                   val identifiers = item.map(_.metadata.identifiers).getOrElse(Map.empty)
-                  SourcePictures.Local.Result.Missing(
-                    identifiers.get(SourceCollection.Name("isbn")).toVector.map(CoverChoice.Isbn.lift.carried(_)),
-                    identifiers.get(SourceCollection.Name("oclc")).map(CoverChoice.Oclc.lift.carried(_)),
-                    check
-                  )
+                  val isbns =
+                    identifiers.get(SourceCollection.Name("isbn")).toVector.map(CoverChoice.Isbn.lift.carried(_))
+                  val oclc = identifiers.get(SourceCollection.Name("oclc")).map(CoverChoice.Oclc.lift.carried(_))
+                  if item.isEmpty then
+                    SourcePictures.Local.Result.Unavailable(SourcePictures.Local.Reason.MissingBook, check)
+                  else if CoverChoice.choose(None, isbns, oclc).isEmpty then
+                    SourcePictures.Local.Result.Unavailable(SourcePictures.Local.Reason.MissingCover, check)
+                  else SourcePictures.Local.Result.Missing(isbns, oclc, check)
                 }
               case None => Right(SourcePictures.Local.Result.Missing(Vector.empty, None, check))
               case Some(_) if mode == OpenLibraryService.Mode.Preview =>

@@ -29,6 +29,7 @@ object SourcePictures:
     case Preview(pick: CoverChoice.Pick)
     case Stored(asset: Asset)
     case Skipped(reason: OpenLibrary.Reason)
+    case LocalSkipped(reason: Local.Reason)
     case Failed(problems: Problems)
 
   trait Local extends SharedCapability:
@@ -40,10 +41,14 @@ object SourcePictures:
     )(using Granted.MediaWrite): Either[Problems, Local.Result]
 
   object Local:
+    enum Reason derives CanEqual:
+      case MissingBook, MissingCover
+
     enum Result:
       case Missing(isbns: Vector[CoverChoice.Isbn], oclc: Option[CoverChoice.Oclc], check: OpenLibraryService.Check)
       case Preview(key: Asset.Key)
       case Stored(asset: Asset)
+      case Unavailable(reason: Reason, check: OpenLibraryService.Check)
 
   def apply(assets: AssetService, remote: OpenLibraryService): SourcePictures = Implementation(assets, remote)
 
@@ -78,7 +83,11 @@ object SourcePictures:
         result <- acquired match
           case Local.Result.Preview(key) =>
             Right(Result.Preview(CoverChoice.Pick.Calibre(CoverChoice.Local.lift.carried(key))))
-          case Local.Result.Stored(asset)                         => Right(Result.Stored(asset))
+          case Local.Result.Stored(asset)              => Right(Result.Stored(asset))
+          case Local.Result.Unavailable(reason, check) =>
+            remote
+              .acquireChecked(current, isbns, oclc, mode, creator, fetch, check)
+              .map(result => completed(result, Some(reason)))
           case Local.Result.Missing(localIsbns, localOclc, check) =>
             remote
               .acquireChecked(
@@ -90,10 +99,12 @@ object SourcePictures:
                 fetch,
                 check
               )
-              .map {
-                case OpenLibraryService.Result.Preview(key)     => Result.Preview(CoverChoice.Pick.OpenLibrary(key))
-                case OpenLibraryService.Result.Stored(asset)    => Result.Stored(asset)
-                case OpenLibraryService.Result.Skipped(reason)  => Result.Skipped(reason)
-                case OpenLibraryService.Result.Failed(problems) => Result.Failed(problems)
-              }
+              .map(result => completed(result, None))
       yield result
+
+  private def completed(result: OpenLibraryService.Result, local: Option[Local.Reason]): Result = (result, local) match
+    case (OpenLibraryService.Result.Skipped(OpenLibrary.Reason.NoKey), Some(reason)) => Result.LocalSkipped(reason)
+    case (OpenLibraryService.Result.Preview(key), _)     => Result.Preview(CoverChoice.Pick.OpenLibrary(key))
+    case (OpenLibraryService.Result.Stored(asset), _)    => Result.Stored(asset)
+    case (OpenLibraryService.Result.Skipped(reason), _)  => Result.Skipped(reason)
+    case (OpenLibraryService.Result.Failed(problems), _) => Result.Failed(problems)

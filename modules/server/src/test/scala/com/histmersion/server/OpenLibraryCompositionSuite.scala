@@ -70,7 +70,8 @@ final class OpenLibraryCompositionSuite extends FunSuite:
           )
         )
         assertEquals(composition.pictures.thumbnail(asset.uid).map(_.bytes), Right(asset.figure.bytes))
-      case SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) | SourcePictures.Result.Failed(_) =>
+      case SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) | SourcePictures.Result.LocalSkipped(_) |
+          SourcePictures.Result.Failed(_) =>
         fail("the assembled acquisition did not store the cover")
     assertEquals(
       requests.get(),
