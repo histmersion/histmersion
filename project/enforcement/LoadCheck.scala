@@ -118,10 +118,18 @@ object LoadCheck {
     Option.when(absolute.startsWith(base))(base.relativize(absolute).toString.replace('\\', '/'))
   }
 
+  private val mirrorFile = "maven-central-mirror.sbt"
+  private val mirrorKeys = Set("externalResolvers", "sbtResolvers")
+
+  def admittedMirrorSetting(path: String, key: String, base: Path): Boolean =
+    file(path.stripPrefix("file:")).getName == mirrorFile && relative(base, path).isEmpty && mirrorKeys.contains(key)
+
   private def settings(structure: sbt.internal.BuildStructure, base: Path): Seq[String] =
     structure.settings.flatMap { setting =>
       setting.pos match {
-        case position: FilePosition if position.path.endsWith(".sbt") =>
+        case position: FilePosition
+            if position.path.endsWith(".sbt") &&
+              !admittedMirrorSetting(position.path, setting.key.key.label, base) =>
           Some(s"[E-GRAPH] ${position.path}:${position.startLine} sets ${setting.key.key.label} by hand")
         case _ => None
       }

@@ -98,3 +98,5 @@ jobs:
       - uses: coursier/cache-action@v6
       - name: every build rule fails its canary with its own id
         run: scripts/enforcement/build-canaries.sh
+      - name: E-GRAPH admits only setup-scala's global mirror resolvers, nothing else written by hand
+        run: scripts/enforcement/tests/egraph-mirror-test.sh
