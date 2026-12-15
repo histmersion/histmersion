@@ -11,4 +11,4 @@ final class InMemoryGazetteerServiceSuite extends GazetteerServiceContract:
     val state = SharedState(
       CatalogueState.empty.modify(_.placements).using(_ + ("zzf1" -> Place.Id.lifted("zz_rebuild_point")))
     )
-    use(GazetteerService.InMemory(state, site), gazetteerFiles())
+    use(GazetteerService.InMemory(state, site), gazetteerFiles(manifest = """{"extracts":[]}""", answerBody = ""))
