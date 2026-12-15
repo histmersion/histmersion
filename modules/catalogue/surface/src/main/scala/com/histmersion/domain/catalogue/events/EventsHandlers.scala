@@ -33,9 +33,9 @@ final class EventsHandlers(
       case EventsOperations.Leads =>
         authorizer.lend(Grant.CatalogueRead, principal)(current.leads(input)).flatten
       case EventsOperations.Put =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.put(input)).flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.put(input))).flatten
       case EventsOperations.Patch =>
-        authorizer.lend(Grant.CatalogueWrite, principal)(current.patch(input)).flatten
+        authorizer.lend(Grant.CatalogueWrite, principal)(presentation.write(current.patch(input))).flatten
       case EventsOperations.Rename =>
         authorizer.lend(Grant.CatalogueWrite, principal)(current.rename(input)).flatten
       case EventsOperations.Delete =>

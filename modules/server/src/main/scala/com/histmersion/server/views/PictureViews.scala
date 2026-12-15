@@ -23,9 +23,11 @@ final class PictureViews(cards: CardService, settings: Live[CardConfig], transac
     cards.cards(target, current.sameSiteKm, current.cardPictures).map(_.map(PictureViews.wire))
 
   def places: Presentation[WirePlace.Detail] = projection(found =>
-    shown(PictureTarget.Place(PictureTarget.Id.lift.carried(found.place.id))).map(pictures =>
-      found.modify(_.media).setTo(pictures)
-    )
+    if found.counts.isEmpty then Right(found)
+    else
+      shown(PictureTarget.Place(PictureTarget.Id.lift.carried(found.place.id))).map(pictures =>
+        found.modify(_.media).setTo(pictures)
+      )
   )
 
   def events: Presentation[WireEvent.Entry] = projection(found =>

@@ -4941,8 +4941,9 @@ unchanged. S9 and S10 are not claimed by this rebase evidence.
 
 The implementation is on `m7-s9`, branched from the validated `m7-s7` at
 `28c5b6845b`. S9 is not accepted yet: the current restored-data proof and its
-100 ms gate are still being collected. The recorded backup was found and its hash
-verified; a fresh restore is running. S10 has not started.
+100 ms gate fails on two first requests and on the concurrent stress workload
+below. Restored card/tile answers now match. S10's contribution and M8 handoff
+remain undone.
 
 Media supplies card selection and the media map layer through owning services.
 Catalogue supplies aliases, exact Wikidata references and same-name point or
@@ -5024,10 +5025,10 @@ comparator's media-identity canary passes. Six original card/page cases pass,
 including the nonempty source cover projection and actual full-page figure URLs.
 The complete touched-part sweep passes media, catalogue and library parts,
 including their JS/verified parts, operations and util-settings-config. Architecture
-passes 22 cases in 11 suites. The final server sweep passes 1,512 cases in 165
+passes 22 cases in 11 suites. The final server sweep passes 1,518 cases in 166
 suites, zero failures or ignores, including the real converter. The full format
 check passes its negative canary and every tracked source; the final package/import
-audit inspects 64 Scala sources and reports zero changes. Evidence is under
+audit inspects 69 Scala sources and reports zero changes. Evidence is under
 `target/m7-s9-{gates,gates-final,server-final,format-check,imports-final}.log`.
 
 Source replay now compares the original illustration field rather than dropping
@@ -5053,17 +5054,113 @@ that behavior. Compiler refusals concerning imports, type re-exports, named
 arguments, type tests, interpolation and capture declarations were resolved
 without suppressions or enforcement changes.
 
-### Remaining data dependency
+### Restored S9 proof and remaining acceptance hold
 
 The earlier restored `histmersion_m7_*_test` copies were removed after S8.
 The recorded `histmersion-20261215T025420Z.dump` was found in the application's
 backup directory after the repository and indexed searches missed it. Its SHA-256
 is `906a4631a4965f17c480032deaf1cfe1c3dff257a337bba38229b06dec5a895e`, matching
-S8. A fresh restore to `histmersion_m7_s9_master_test` on port 55473 is running
-with the unchanged 10 GiB reserve; the next copy will be a quiescent clone.
+S8. A fresh restore to `histmersion_m7_s9_master_test` on port 55473 completed
+in 907.573 seconds, with a logical size of 19,055,556,287 bytes and the unchanged
+10 GiB reserve. A quiescent `CLONE FILE_COPY` created the next copy. Initial
+vacuuming caused copy-on-write growth; both servers were stopped, the next copy
+dropped, and master vacuumed with `FREEZE, ANALYZE` before cloning again. All
+four media-table fingerprints match after that maintenance.
 
-This run does not claim restored-density card/tile equivalence, mutation
-invalidation under real concurrent work, or the 100 ms budget. S9 remains held
-on that evidence, and S10's exchange contribution and M8 handoff remain undone.
+| restored state | count or bytes |
+|---|---:|
+| assets | 26,349: 23,023 source figures and 3,326 provider pictures |
+| original / thumbnail bytes | 6,078,153,574 / 172,588,613 |
+| display links / semantic links / checks | 4,841 / 0 / 60,800 |
+| sources / events | 1,406 / 4,247 |
+| places / names / links / aliases | 1,818,744 / 17,841,486 / 2,647,893 / 23 |
+
+The comparison uses pinned master `4bbd94b987` and the S9 code from `5539798e0c`
+with the follow-up files below. The media and view sources were also checked
+against `origin/master` at `411ba5c21f`; those relevant sources have no difference.
+The SHA-256 of `git diff --binary m7-s7 -- modules scripts tools` for the tested
+code is `f447fc4520d7effc9f69ea44d95c48a27bf946549bf4443ce6a8f32bfdbd43ed`.
+The runtime is the pinned GraalVM CE 25.6.5.1, Java 25.0.5.1, on Darwin arm64
+with 14 logical CPUs. Operating-system caches were not evicted. Load averages
+are retained in the artifact.
+
+The first 103-case comparison found five default place reads with extra pictures.
+Master includes place pictures only with `counts=true`. The presentation now
+keeps uncounted responses empty and the probe explicitly samples populated
+hovers. Event PUT and PATCH also use the presentation's write transaction,
+matching master's event-card responses. A route regression checks both writes.
+
+The final **88 cases all match**: five ordinary place reads, five populated
+place hovers, five events, five source illustrations and 68 media tiles across
+data-derived dense points, zooms and filters. All 68 conditional requests match.
+Thirty-three raw tile differences satisfy the existing owner-approved decoded
+field, dictionary, multiplicity, geometry and item/grid ordering rules. No answer
+or capture was re-recorded.
+
+The comparison exits **1** because `within_100ms` is false:
+
+| measurement | result |
+|---|---:|
+| first ordinary place read | 114.447 ms; 13 SQL calls, 55.952 ms in SQL |
+| first populated hover | 140.850 ms; 18 SQL calls, 103.636 ms in SQL |
+| largest per-case warm p50 / p95 / max, 20 samples each | 23.153 / 28.009 / 37.186 ms |
+
+A separate equivalent-place query plan measured 23.463 ms planning and 1.645 ms
+execution, without a JIT section. That diagnostic does not establish the cause
+of every first-request miss. Further per-query and application profiling is
+needed; the cold budget is not accepted on warm measurements.
+
+The original nine figure upload/patch requests also match master. Each copy gains
+three probe figures; all preexisting assets and unrelated owned tables remain
+unchanged. The comparison normalizes only generated probe UID, origin and update
+time, and permits the selected source's touch time. Refusals preserve state;
+ordered map effects agree. The final normalized asset digest is
+`54d2e7cb91c2a86e67674757c839bb05998aeb5dbb8d946fa54aeb7c4f69846a` on both copies.
+Both tiles invalidate and six distinct next media tags are observed.
+
+The concurrent reader runs throughout the write replay **and its full row/byte
+hash audits**. All 39,668 reads return 200 without read errors. This stress probe
+also exits **1** because the maximum exceeds 100 ms:
+
+| read | samples | p50 | p95 | max |
+|---|---:|---:|---:|---:|
+| world media tile | 19,834 | 0.893 ms | 1.895 ms | 216.310 ms |
+| populated place hover | 19,834 | 19.171 ms | 30.739 ms | 807.626 ms |
+
+This is not a completed production-provider import or licence/thumbnail-update
+latency proof. Production import assembly still waits on Kindlings. Rights,
+thumbnail dimensions, polar/open-date figure updates, deletion and no-op display
+generation behavior pass the shared 22-case database/memory contract.
+
+Evidence is under `target/m7-s9-{restore-master,clone-frozen-next,master-freeze}.log`,
+`m7-s9-{backup.sha256,density.json,frozen-fingerprints.json,restored-final.json,concurrent-writes.json,equivalence-plan.json}`
+and the server launch artifacts. Final gates are `m7-s9-final-gates.log`
+(root compile; catalogue-surface 69 cases; architecture 22 cases; server 1,518
+cases), `m7-s9-hover-gates.log` (media-model 70 cases),
+`m7-s9-final-formatted.log` and `m7-s9-imports-complete.log`. All test suites
+have zero failures or ignores on their final runs. The real converter passes.
+One earlier converter run failed with `set HISTMERSION_TEST_CONVERTER_DIR to the
+converter project` because the thin client retained a cleaned scratch path;
+the fresh server-mode reruns use the correct environment. The proof tool's
+36 tests pass in `m7-s9-proof-tools-complete.log`.
+
+Both comparison servers exit 0. Both owned restored databases and both owned
+converter scratch directories are removed; the final database-name query
+returns zero. Approximately 54 GiB is free. The earlier pinned master worktree
+and its preexisting capture patch are retained.
+
+The signed S9 follow-up subject is **Match card response boundaries and measure
+restored media**. Its files are:
+
+| part | files |
+|---|---|
+| catalogue-surface | `events/EventsHandlers.scala` |
+| server main | `views/PictureViews.scala` |
+| server tests | `CardServiceContract.scala`; `PictureViewsSuite.scala` |
+| proof tooling | `scripts/dev/media-restored-cards.py`; `scripts/dev/tests/test_media_restored_cards.py` |
+| evidence | this acceptance record |
+
+S9 remains held on cold and concurrent latency and the remaining production
+mutation coverage. S10's exchange contribution and M8 handoff remain undone.
 The two Kindlings release holds and M9 attribution hold recorded earlier remain
 unchanged.

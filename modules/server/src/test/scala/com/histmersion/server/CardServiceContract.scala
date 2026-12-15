@@ -257,6 +257,80 @@ abstract class CardServiceContract extends FunSuite, SharedCapability:
       assertEquals(after.etag, before.etag)
     }
 
+  test("rights and thumbnail writes invalidate tiles and refresh card dimensions"):
+    fixture { world =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      val saved = save(world, Asset.Key("updated"), own, MediaRole.Image, DisplayedPicture.Rank(0))
+      val before = loaded(world.tiles.tile(query))
+      val refreshed = loaded(
+        world.pictures.refreshRights(
+          saved.uid,
+          saved.revision,
+          rights.modify(_.statement).setTo(Some(Licence.Statement("CC0"))),
+          Creator.unrecorded
+        )
+      )
+      val changed = loaded(world.tiles.tile(query))
+      assertNotEquals(changed.etag, before.etag)
+      assertNotEquals(changed.bytes, before.bytes)
+      assertEquals(cards(world).head.picture.rights.statement, Some(Licence.Statement("CC0")))
+      val _ = loaded(
+        world.pictures.setThumbnail(
+          saved.uid,
+          refreshed.revision,
+          thumb.modify(_.width).setTo(Some(NewFigure.Width(19))),
+          Creator.unrecorded
+        )
+      )
+      val resized = loaded(world.tiles.tile(query))
+      assertNotEquals(resized.etag, changed.etag)
+      assertEquals(resized.bytes, changed.bytes)
+      assertEquals(cards(world).head.picture.width, Some(NewFigure.Width(19)))
+    }
+
+  test("polar figures with open dates enter filtered tiles and deletion invalidates them"):
+    fixture { world =>
+      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val source = Asset.Source("zq_polar")
+      val name = Name("polar.png")
+      val _ = loaded(world.sources.put(Citekey("zq_polar"), AssetServiceContract.written, Creator.unrecorded))
+      val _ = loaded(
+        world.assets.addFigures(source, Vector(AssetServiceContract.figure(name, 7)), Creator.unrecorded)
+      )
+      val before = loaded(world.tiles.tile(query))
+      val figure = loaded(world.assets.detail(source, name))
+      val _ = loaded(
+        world.assets.patch(
+          source,
+          name,
+          Asset.Patch(
+            figure.revision,
+            kind = Some(Some(Asset.Kind.Figure)),
+            caption = None,
+            statement = None,
+            geometry = Some(Some(Asset.Geometry.point(Place.Point(lat = Place.Lat(90.0), lon = Place.Lon(180.0))))),
+            start = None,
+            end = Some(Some(Year(-1200L)))
+          ),
+          Creator.unrecorded
+        )
+      )
+      val changed = loaded(world.tiles.tile(query))
+      assertNotEquals(changed.etag, before.etag)
+      val properties = cut(world).points.head.properties.toMap
+      assertEquals(properties(TileFeatures.Key.PeriodEnd), TileFeatures.Value.Whole(TileFeatures.Whole(-1200L)))
+      assert(!properties.contains(TileFeatures.Key.PeriodStart))
+      assert(!properties.contains(TileFeatures.Key.ThumbUrl))
+      assertEquals(cut(world, query.modify(_.events.filter.from).setTo(Some(Year(-1200L)))).points.size, 1)
+      assertEquals(cut(world, query.modify(_.events.filter.from).setTo(Some(Year(-1199L)))).points, Vector.empty)
+      assertEquals(cut(world, query.modify(_.provider).setTo(Some(TileFeatures.Text("source")))).points.size, 1)
+      val _ = loaded(world.assets.replaceFigures(source, Vector.empty, Creator.unrecorded))
+      val removed = loaded(world.tiles.tile(query))
+      assertNotEquals(removed.etag, changed.etag)
+      assertEquals(removed.bytes, before.bytes)
+    }
+
 object CardServiceContract:
   final case class World(
       cards: CardService,
