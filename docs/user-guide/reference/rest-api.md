@@ -8,6 +8,9 @@ acquisition use the server's owning services. The job shares admission with medi
 pause, resume and cancel between complete source operations through the jobs endpoints.
 Reports distinguish a Calibre book missing from the collection from a book without a cover or usable
 identifier. Source ISBN/OCLC fallback remains available; unsuccessful local selection alone writes no checkpoint.
+An Open Library response exceeding `media.max-bytes` is skipped with a zero-result checkpoint;
+the existing cover is retained. A bounded refusal reports `cover is larger than media.max-bytes`
+without claiming the length of unread bytes. An oversized thumbnail retains the downloaded original.
 
 `PUT /api/media/sources/{citekey}/cover?key=...` requires `media.write` and accepts binary image bytes.
 Its optional `provider` defaults to `calibre`; other providers are refused. The source must already exist.
