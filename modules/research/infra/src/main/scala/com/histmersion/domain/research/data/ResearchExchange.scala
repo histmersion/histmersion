@@ -283,6 +283,9 @@ object ResearchExchange:
       )
     def versionLine(value: ResearchLine.Version): Either[Problems, ResearchPlan.Version] =
       for
+        _ <- value.versionOf.time.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.ArticleVersion.entry, Bundle.File.Lines(1)))
+        )
         payload <- stamped(Kind.ArticleVersion, Text.payload(writeToString(value)))
         row = readFromString[ResearchLine.Version](Text.raw(payload))
         revision <- row.rev.toRight(
