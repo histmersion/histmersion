@@ -6,7 +6,7 @@ import munit.FunSuite
 import scala.io.Source
 
 final class GeometryEdgesSuite extends FunSuite:
-  test("only the catalogue infra encodes binary geometry through the geometry boundary"):
+  test("only the catalogue and media infra encode binary geometry through the geometry boundary"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val encoders = try
       source
@@ -18,4 +18,4 @@ final class GeometryEdgesSuite extends FunSuite:
         }
         .toSet
     finally source.close()
-    assertEquals(encoders, Set("catalogue-infra"))
+    assertEquals(encoders, Set("catalogue-infra", "media-infra"))

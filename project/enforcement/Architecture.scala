@@ -154,7 +154,7 @@ object Architecture {
 
   val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue", "media")
 
-  val geometryWriters: Seq[String] = Seq("catalogue")
+  val geometryWriters: Seq[String] = Seq("catalogue", "media")
 
   private val modelLibraries = Seq(L.iron, L.optics, L.parser, L.chimney)
   private val modelAllowed = Seq(L.scala, L.iron, L.ox, L.optics, L.parser, L.chimney)

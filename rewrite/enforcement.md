@@ -223,7 +223,8 @@ Ids `E-…` are the compiler plugin's or the build's error ids. "Current check" 
 `plugin-resolver`, `compiler-plugin`, `tool` and `third-party`. The `format` kind is a boundary for binary file
 formats only (owner decision 2026-12-07): its first part, `boundary-raster`, is reserved for WebP, GeoTIFF and MVT
 codecs; its second, `boundary-geometry` (owner decision 2026-12-14), is reserved for binary geometry codecs (EWKB and
-WKB, as master's bundle archives carry them) and is used by `catalogue-infra` only. Each depends only on `newtype` and `domain-kernel`, with the model-level Scala, Iron and optics libraries;
+WKB, as master's bundle archives carry them) and is used by `catalogue-infra` and, since the owner's decision of 2026-12-15, `media-infra` (located figures in
+bundles) only. Each depends only on `newtype` and `domain-kernel`, with the model-level Scala, Iron and optics libraries;
 capture checking, separation checking and every rule other than E-CONST remain enabled.
 
 | rule | source | mechanism | class | current check |
