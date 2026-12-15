@@ -30,16 +30,20 @@ package cli {
     def followed(invocation: Invocation, body: String, asking: Shell.Asking, json: Shell.Asked)(using
         console: Console
     ): Option[Exit] =
-      Option.when(starting.contains(invocation.command.words))(body).map { started =>
-        decoded[JobInfo](started) match
-          case None =>
-            console.line(started)
-            console.problem("the job the command started cannot be read, so it is not followed")
-            Exit.Fault
-          case Some(job) =>
-            if json == Shell.Asked.No then console.problem(s"job ${job.id.shown} started: ${stateLine(job)}")
-            follow(job.id, asking, json, waited = Duration.ZERO, failures = Cli.Following.Failures.none, last = job)
-      }
+      Option
+        .when(starting.contains(invocation.command.words) || invocation.following == Invocation.Following.Requested)(
+          body
+        )
+        .map { started =>
+          decoded[JobInfo](started) match
+            case None =>
+              console.line(started)
+              console.problem("the job the command started cannot be read, so it is not followed")
+              Exit.Fault
+            case Some(job) =>
+              if json == Shell.Asked.No then console.problem(s"job ${job.id.shown} started: ${stateLine(job)}")
+              follow(job.id, asking, json, waited = Duration.ZERO, failures = Cli.Following.Failures.none, last = job)
+        }
 
     @tailrec private def follow(
         id: JobInfo.Id,

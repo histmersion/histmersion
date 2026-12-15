@@ -21,11 +21,21 @@ final case class Projection(
     transfer: Option[Projection.Transfer] = None,
     verdict: Option[Vector[Command.Parameter.Name]] = None,
     confirmation: Option[Projection.Prompt],
-    job: Option[Projection.Job]
+    job: Option[Projection.Job],
+    action: Option[Projection.Action] = None
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object Projection:
+  final case class Action(
+      apply: Command.Parameter.Name,
+      preview: Command.Parameter.Name,
+      target: Vector[Command.Word],
+      follow: Command.Parameter.Name
+  ) derives CanEqual,
+        KindlingsJsonValueCodec,
+        KindlingsSchema
+
   type Prompt = Prompt.T
   object Prompt extends Newtype[String, Pure]
 

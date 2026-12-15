@@ -13,7 +13,8 @@ final case class Invocation(
     captures: Vector[String],
     query: Vector[(String, String)],
     body: Option[String],
-    output: Invocation.Output = Invocation.Output.Plain
+    output: Invocation.Output = Invocation.Output.Plain,
+    following: Invocation.Following = Invocation.Following.Default
 ):
   def asked: Asked = Asked(captures = captures, parameters = query, body = body)
 
@@ -26,6 +27,9 @@ final case class Invocation(
     server.addPath(Invocation.filled(command.path.toList, captures.toList, Vector.empty)).addParams(sent*)
 
 object Invocation:
+  enum Following derives CanEqual:
+    case Default, Requested, Disabled
+
   enum Output derives CanEqual:
     case Plain, Json
 

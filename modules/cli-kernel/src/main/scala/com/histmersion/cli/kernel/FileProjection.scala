@@ -42,7 +42,10 @@ final class FileProjection(
 
   private def notes(invocation: Invocation, listing: Command.Listing): Either[FileProjection.Failure, Exit] =
     invocation.command.projection.flatMap(_.files) match
-      case None => local(Fields.projected(invocation, files)).map(exchange.show)
+      case None =>
+        local(Fields.projected(invocation, files))
+          .flatMap(prepared => local(ActionProjection(listing).projected(original = invocation, prepared = prepared)))
+          .map(exchange.show)
       case Some(Projection.Files.Import(target, note, mode, follow, identity)) =>
         imported(invocation, listing, target = target, note = note, mode = mode, follow = follow, identity = identity)
       case Some(Projection.Files.Export(index, placement, note)) =>
