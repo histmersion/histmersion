@@ -23,10 +23,11 @@ decided, how a record is tied to a place, and which providers are not in yet and
 - **Originals stay at the provider.** The stored file is the provider's own web rendition (at most
   `media.max-bytes`), the card's thumbnail is the provider's small rendition or one made locally by
   the converter, and the original's URL is recorded.
-- **One import, many providers:** `histmersion media import <provider> [--dry-run] [--limit n]
-  [--place id | --event id] [--refresh] [--no-wait]`. A dry run reads one batch and stores nothing;
+- **One import, many providers:** `histmersion media import <provider> [--dry-run | --apply] [--limit n]
+  [--place id | --event id] [--refresh] [--follow] [--no-wait]`. A dry run reads one batch and stores nothing;
   otherwise a server job asks every target not asked yet, batch by batch, records each batch before
   the next (a stopped job resumes), and reports a failed item as a line, not the end of the job.
+  The job is followed within the configured CLI time limit; `--no-wait` prints its acknowledgement immediately.
 
 | `media import …` | asks about | role | licence read from | stored when |
 |---|---|---|---|---|

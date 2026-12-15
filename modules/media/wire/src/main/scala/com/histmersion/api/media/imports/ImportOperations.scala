@@ -12,6 +12,7 @@ import api.kernel.operation.{
   Operation,
   Output,
   Permission,
+  Projection,
   Rendered,
   Requires,
   Surfaces
@@ -40,6 +41,60 @@ object ImportOperations extends Catalogue[ImportOperations], Rendered[ImportOper
     case Providers => Vector(Command.Word("media"), Command.Word("providers"))
     case Run       => Vector(Command.Word("media"), Command.Word("import"))
     case Start     => Vector(Command.Word("media"), Command.Word("import-job"))
+
+  override def projection[I, O](declared: ImportOperations[I, O]): Option[Projection] = declared match
+    case Providers | Start => None
+    case Run               =>
+      Some(
+        Projection(
+          argument = Some(Command.Parameter.Name("provider")),
+          switches = Vector(
+            Command.Parameter.Name("apply"),
+            Command.Parameter.Name("dry-run"),
+            Command.Parameter.Name("follow"),
+            Command.Parameter.Name("refresh")
+          ),
+          fields = Vector(
+            Projection.Field(
+              Command.Parameter.Name("limit"),
+              Vector(Command.Parameter.Name("limit")),
+              Projection.Encoding.Json
+            ),
+            Projection.Field(
+              Command.Parameter.Name("place"),
+              Vector(Command.Parameter.Name("place")),
+              Projection.Encoding.Trimmed
+            ),
+            Projection.Field(
+              Command.Parameter.Name("event"),
+              Vector(Command.Parameter.Name("event")),
+              Projection.Encoding.Trimmed
+            ),
+            Projection.Field(
+              Command.Parameter.Name("refresh"),
+              Vector(Command.Parameter.Name("refresh")),
+              Projection.Encoding.Json
+            ),
+            Projection.Field(
+              Command.Parameter.Name("dry-run"),
+              Vector(Command.Parameter.Name("dryRun")),
+              Projection.Encoding.Json
+            )
+          ),
+          confirmation = None,
+          job = None,
+          action = Some(
+            Projection.Action(
+              apply = Command.Parameter.Name("apply"),
+              preview = Command.Parameter.Name("dryRun"),
+              target = words(Start),
+              follow = Command.Parameter.Name("follow"),
+              mode = Projection.Action.Mode.Apply,
+              following = Projection.Action.Following.Automatic
+            )
+          )
+        )
+      )
 
   def markdown[I, O](declared: ImportOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Providers => MediaImport.providersMarkdown(answer)

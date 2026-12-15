@@ -31,10 +31,19 @@ object Projection:
       apply: Command.Parameter.Name,
       preview: Command.Parameter.Name,
       target: Vector[Command.Word],
-      follow: Command.Parameter.Name
+      follow: Command.Parameter.Name,
+      mode: Action.Mode = Action.Mode.Preview,
+      following: Action.Following = Action.Following.Requested
   ) derives CanEqual,
         KindlingsJsonValueCodec,
         KindlingsSchema
+
+  object Action:
+    enum Mode derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+      case Preview, Apply
+
+    enum Following derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+      case Automatic, Requested
 
   type Prompt = Prompt.T
   object Prompt extends Newtype[String, Pure]

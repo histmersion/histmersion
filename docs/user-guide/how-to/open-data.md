@@ -148,7 +148,7 @@ be resumed; it never overwrites an event someone compiled or corrected.
 histmersion media providers                       # what this server can import, with licences and terms
 histmersion media import wikidata --dry-run       # counts per licence; stores nothing
 histmersion media import met --dry-run --limit 5  # a museum: try a few places first
-histmersion media import loc --place <place-id>
+histmersion media import loc --place <place-id> --apply --follow
 ```
 
 | `media import …` | asks about | stores |
@@ -161,6 +161,10 @@ histmersion media import loc --place <place-id>
 | `opencontext` | places on the map | excavation photographs and drawings, each under its own Creative Commons licence (records flagged as human remains are left out) |
 | `smithsonian` | places on the map | Smithsonian Open Access objects whose image is CC0 — **off by default**: needs your own free api.data.gov key ([Credentials](credentials.md#where-you-need-credentials)) |
 | `europeana` | places on the map | Europeana's openly licensed images (CC0, public domain, CC BY, CC BY-SA) — **off by default**: needs your own free Europeana personal key ([Credentials](credentials.md#where-you-need-credentials)) |
+
+An import starts and follows a server job by default. `--dry-run` previews one batch without writes;
+`--apply` and `--follow` may state the job action explicitly. `--no-wait` prints the acknowledgement
+and returns immediately. Following is bounded by the configured CLI time limit.
 
 The rules every provider follows:
 

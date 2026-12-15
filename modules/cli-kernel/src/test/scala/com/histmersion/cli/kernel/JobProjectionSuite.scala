@@ -114,7 +114,11 @@ final class JobProjectionSuite extends FunSuite:
     assertEquals(immediate.followed.toVector, Vector.empty)
 
   test("a follow without apply and a body conflicting with preview are refused before a mutation"):
-    Vector(Vector("--follow"), Vector("--body", "{\"dryRun\":false}"), Vector("--apply", "--body", "{\"dryRun\":true}"))
+    Vector(
+      Vector("--follow"),
+      Vector("--apply=false", "--body", "{\"dryRun\":false}"),
+      Vector("--apply", "--body", "{\"dryRun\":true}")
+    )
       .foreach { options =>
         val rig = Rig(listing)
         assertEquals(rig.run(options*), Exit.Usage)
