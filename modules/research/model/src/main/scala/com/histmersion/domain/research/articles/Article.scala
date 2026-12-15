@@ -229,17 +229,21 @@ object Article:
         }
 
       def retargeted(from: Target, to: Target): Option[Body] =
+        retargeted(Map(from -> to))
+
+      def retargeted(targets: Map[Target, Target]): Option[Body] =
         val text = unwrap(body)
-        val next = unwrap(lift.carried(to))
-        def moving(found: Regex.Match): Option[String] =
+        def moving(found: Regex.Match): Option[(String, Target)] =
           Option(found.group(2))
-            .filter(raw => !Option(found.group(1)).exists(_.nonEmpty) && normalised(raw).contains(from))
+            .filter(_ => !Option(found.group(1)).exists(_.nonEmpty))
+            .flatMap(raw => normalised(raw).flatMap(targets.get).map(raw -> _))
         Option.when(link.findAllMatchIn(text).exists(moving(_).nonEmpty))(
           carry(
             link.replaceSomeIn(
               text,
               found =>
-                moving(found).map { raw =>
+                moving(found).map { (raw, target) =>
+                  val next = unwrap(lift.carried(target))
                   val matched = text.substring(found.start, found.end)
                   val name = raw.takeWhile(char => char != '|' && char != '#')
                   val lead = name.takeWhile(_.isWhitespace)

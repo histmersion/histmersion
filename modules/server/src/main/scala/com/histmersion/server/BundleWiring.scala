@@ -23,7 +23,8 @@ import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.SourceService
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
-import domain.research.articles.{ArticleService, Slug}
+import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
+import domain.research.data.ResearchExchange
 import server.data.IdentityContribution
 import util.data.exchange.{
   Bundle,
@@ -58,6 +59,14 @@ final class BundleWiring(
 ) extends SharedCapability
 
 object BundleWiring:
+  def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): Carried =
+    ResearchExchange(
+      ArticleExchange(transactor, PostgresArticleExchange()),
+      shared,
+      BundleEncoding.withManifests(ManifestEncoding()),
+      chunk
+    )
+
   def identity(transactor: Transactor): Carried = IdentityContribution(
     IdentityExchange(transactor, PostgresIdentityExchange())
   )

@@ -804,10 +804,12 @@ import scala.jdk.CollectionConverters.*
                                       articles,
                                       Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                                     ),
-                                    BundleWiring.identity(transactor),
                                     BundleWiring
                                       .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
-                                    BundleWiring.library(transactor, assessments, originalFiles, bundleSettings.current)
+                                    BundleWiring
+                                      .library(transactor, assessments, originalFiles, bundleSettings.current),
+                                    BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
+                                    BundleWiring.identity(transactor)
                                   ),
                                   OriginService(opened.transactor, PostgresOriginRepository()),
                                   schema,

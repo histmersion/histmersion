@@ -15,23 +15,26 @@ final case class TextMerge(base: Article.Body, left: Article.Body, right: Articl
   )
 
 object TextMerge:
+  type Line = Line.T
+  object Line extends Newtype[String, Pure]
+
   enum Hunk derives CanEqual:
-    case Agreed(body: Article.Body)
-    case Conflict(base: Article.Body, left: Article.Body, right: Article.Body)
+    case Agreed(lines: Vector[Line])
+    case Conflict(base: Vector[Line], left: Vector[Line], right: Vector[Line])
 
   final case class Result(hunks: Vector[Hunk]) derives CanEqual:
     def body: Option[Article.Body] =
-      val agreed = hunks.collect { case Hunk.Agreed(body) => body }
-      Option.when(agreed.size == hunks.size)(Text.joined(agreed))
+      val agreed = hunks.collect { case Hunk.Agreed(lines) => lines }
+      Option.when(agreed.size == hunks.size)(Text.joined(agreed.flatten))
 
   private type Text = Text.T
   private object Text extends Newtype[String, Pure]:
-    def joined(bodies: Vector[Article.Body]): Article.Body =
-      Article.Body.lift.carried(carry(bodies.map(body => unwrap(lift.carried(body))).mkString("\n")))
+    def joined(lines: Vector[Line]): Article.Body =
+      Article.Body.lift.carried(carry(lines.map(line => unwrap(lift.carried(line))).mkString("\n")))
 
     def merged(base: Text, left: Text, right: Text): Result =
-      def body(lines: Vector[String]): Article.Body = Article.Body.lift.carried(carry(lines.mkString("\n")))
-      def agreed(text: Text): Result = Result(Vector(Hunk.Agreed(Article.Body.lift.carried(text))))
+      def lines(values: Vector[String]): Vector[Line] = values.map(value => Line.lift.carried(carry(value)))
+      def agreed(text: Text): Result = Result(Vector(Hunk.Agreed(lines(unwrap(text).split("\n", -1).toVector))))
       if left == right then agreed(left)
       else if left == base then agreed(right)
       else if right == base then agreed(left)
@@ -44,15 +47,15 @@ object TextMerge:
         val output = Vector.newBuilder[Hunk]
         val pending = Vector.newBuilder[String]
         def flush(): Unit =
-          val lines = pending.result()
+          val kept = pending.result()
           pending.clear()
-          if lines.nonEmpty then output += Hunk.Agreed(body(lines))
+          if kept.nonEmpty then output += Hunk.Agreed(lines(kept))
         def changed(before: Vector[String], one: Vector[String], other: Vector[String]): Unit =
           if one == other || other == before then pending ++= one
           else if one == before then pending ++= other
           else
             flush()
-            output += Hunk.Conflict(base = body(before), left = body(one), right = body(other))
+            output += Hunk.Conflict(base = lines(before), left = lines(one), right = lines(other))
         @tailrec def walk(start: Int, here: Int, there: Int): Unit =
           val anchor = (start until original.size).find(index => a.contains(index) && b.contains(index))
           anchor match

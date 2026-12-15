@@ -6,6 +6,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.{Deletion, Rename, Source}
+import util.data.exchange.Carried
 import util.database.SharedState
 
 import java.time.Clock
@@ -41,7 +42,9 @@ object ResearchReferrer:
     def deleting(source: Source, keys: Vector[Citekey])(using WriteTx): Either[Problems, Unit] =
       repository.naming(needles(keys)).flatMap(found => repository.reasoned(uncovered(found, keys.toSet, clock)))
 
-  final class InMemory(state: SharedState[ResearchState], clock: Clock) extends ResearchReferrer, Source.Referrer.Held:
+  final class InMemory(state: SharedState[ResearchState], clock: Clock, site: Option[Carried.Site] = None)
+      extends ResearchReferrer,
+        Source.Referrer.Held:
     def saved: Source.Referrer.Saved = Restore(state, state.get())
 
     def renamed(rename: Rename, shorts: Set[Citekey], creator: Creator)(using
@@ -56,7 +59,9 @@ object ResearchReferrer:
           repointed.retextedAll(retexts.map(_._1).toList, creator) match
             case Left(problems) => Left(problems)
             case Right(written) =>
-              if state.compareAndSet(before = kept, after = written) then Right(referred(moved, retexts)) else attempt()
+              if state.compareAndSet(before = kept, after = site.fold(written)(written.recorded(kept, _))) then
+                Right(referred(moved, retexts))
+              else attempt()
         attempt()
       }
 

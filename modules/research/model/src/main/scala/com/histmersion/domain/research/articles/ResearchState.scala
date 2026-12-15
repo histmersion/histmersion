@@ -1,13 +1,17 @@
-package com.histmersion.domain.research.articles
+package com.histmersion
+package domain.research.articles
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.research.articles.review.Ledger
-import com.histmersion.util.identity.Record
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.research.articles.review.Ledger
+import util.data.exchange.{Bundle, Carried}
+import util.identity.Record
+import util.nonempty.NonEmptyVector
+
 import hearth.kindlings.optics.syntax.*
+
 import scala.annotation.tailrec
 
 final case class ResearchState(
@@ -17,8 +21,31 @@ final case class ResearchState(
     critiques: Vector[Critique.Reason],
     versions: Vector[Article.Version.Saved],
     issued: Option[Article.Version.Id],
-    ledgers: Map[Slug, Ledger] = Map.empty
+    ledgers: Map[Slug, Ledger] = Map.empty,
+    versionMarks: Map[Article.Version.Id, Carried.Mark] = Map.empty,
+    aliasTimes: Map[Slug, Article.Time] = Map.empty
 ):
+  def recorded(before: ResearchState, site: Carried.Site): ResearchState =
+    val marks = versions.filterNot(saved => before.versions.exists(_.id == saved.id)).flatMap { saved =>
+      Option.when(articles.contains(saved.version.slug))(
+        saved.id -> Carried.Mark(
+          site.ids.next[Record](),
+          site.origin,
+          Bundle.Time.lift.carried(saved.version.replaced),
+          saved.version.creator
+        )
+      )
+    }
+    val added = aliases.keySet -- before.aliases.keySet
+    this
+      .modify(_.versionMarks)
+      .using(_ ++ marks)
+      .modify(_.aliasTimes)
+      .using(times =>
+        (times -- (before.aliases.keySet -- aliases.keySet)) ++
+          added.toVector.map(_ -> Article.Time.of(site.clock))
+      )
+
   def canonical(slug: Slug): Slug =
     if articles.contains(slug) then slug else aliases.getOrElse(slug, slug)
 
@@ -106,7 +133,7 @@ final case class ResearchState(
       Article.Rename.Done(from = rename.from, to = rename.to, rewritten = planned.retexts.map(_.slug).sorted)
     )
 
-  private def moved(rename: Article.Rename, article: Article): ResearchState =
+  private[articles] def moved(rename: Article.Rename, article: Article): ResearchState =
     val (from, to) = (Article.Target.lift.carried(rename.from), Article.Target.lift.carried(rename.to))
     this
       .modify(_.articles)
