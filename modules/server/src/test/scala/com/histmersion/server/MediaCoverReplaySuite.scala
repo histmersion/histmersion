@@ -134,3 +134,51 @@ final class MediaCoverReplaySuite extends FunSuite:
         assertEquals(snapshot(settings), before)
       }
     }
+
+  test("the original source picture preview, illustration apply and bulk refusal retain their answers and rows"):
+    val captures = MediaOracle.captures
+    val start = captures.indexWhere(_.request.path == "/api/media/covers")
+    assert(start >= 0)
+    val sequence = captures.slice(start, start + 3)
+    assert(sequence.forall(_.request.path == "/api/media/covers"))
+    val expected = TestDatabase.scratch("media_pictures_expected") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("media-pictures-expected")) { database =>
+        val _ = database.migrate().getOrElse(fail("migration failed"))
+        captures.slice(start, start + 4).map { capture =>
+          MediaOracle.restore("media_pictures_expected", capture.checkpoint)
+          snapshot(settings)
+        }
+      }
+    }
+    TestDatabase.scratch("media_pictures_replay") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("media-pictures-replay")) { database =>
+        val _ = database.migrate().getOrElse(fail("migration failed"))
+        MediaOracle.restore("media_pictures_replay", sequence.head.checkpoint)
+        MediaOracleServer.served(database) { (client, port) =>
+          sequence.zipWithIndex.foreach { (capture, index) =>
+            val response = basicRequest
+              .post(Uri.unsafeParse(s"http://127.0.0.1:$port${capture.request.path}"))
+              .header("Content-Type", "application/json")
+              .body(MediaOracle.checked(capture.request.body).toArray)
+              .send(client)
+            assertEquals(response.code.code, capture.response.status)
+            val actual = parsed(response.body.merge)
+            val original = parsed(String(MediaOracle.checked(capture.response.body).toArray, UTF_8))
+            if response.code.code >= 400 then assertEquals(errors(actual), errors(original))
+            else assertNoDiff(encoded(actual), encoded(original))
+            assertEquals(snapshot(settings).map(encoded), expected(index + 1).map(encoded))
+          }
+        }
+        MediaOracleServer.served(database, role = TestComposition.reader) { (client, port) =>
+          sequence.take(2).foreach { capture =>
+            val response = basicRequest
+              .post(Uri.unsafeParse(s"http://127.0.0.1:$port${capture.request.path}"))
+              .header("Content-Type", "application/json")
+              .body(MediaOracle.checked(capture.request.body).toArray)
+              .send(client)
+            assertEquals(response.code.code, 403)
+          }
+        }
+        assertEquals(snapshot(settings).map(encoded), expected.last.map(encoded))
+      }
+    }

@@ -89,6 +89,12 @@ abstract class AssetServiceContract extends FunSuite:
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
 
+  test("the original Open Library sequence retains its reports, requests, bytes, links and checkpoints"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      OpenLibraryOracle.replay(world, illustrationRules)
+    }
+
   private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
     CoverCandidates.Query(Some(source), CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(20)),
     mode,
