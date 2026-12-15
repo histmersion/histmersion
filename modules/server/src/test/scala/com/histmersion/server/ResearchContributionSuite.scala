@@ -14,6 +14,7 @@ import domain.library.{Citekey, LibraryState, WritingControllers}
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.sources.{PostgresSourceRepository, Samples, Source, SourceService}
+import domain.library.stored.exchange.SourceLine
 import domain.research.articles.{
   Article,
   ArticleExchange,
@@ -119,7 +120,11 @@ final class ResearchContributionSuite extends FunSuite:
     updated = at
   )
 
-  private def withWorld[A](twin: Twin, site: Carried.Site = Carried.Site(clock, ids, TestComposition.origin))(
+  private def withWorld[A](
+      twin: Twin,
+      site: Carried.Site = Carried.Site(clock, ids, TestComposition.origin),
+      name: String = "m8_research_contribution"
+  )(
       use: World^ => A
   ): A =
     val sourceSite =
@@ -152,7 +157,7 @@ final class ResearchContributionSuite extends FunSuite:
           )
         )
       case Twin.Postgres =>
-        TestDatabase.scratch("m8_research_contribution", collation = TestDatabase.Collation.Linguistic) { settings =>
+        TestDatabase.scratch(name, collation = TestDatabase.Collation.Linguistic) { settings =>
           TestDatabase.opened(settings, Instance.Holder("research-contribution")) { database =>
             val _ = database.migrate().fold(problems => fail(problems.toString), identity)
             val repository = PostgresArticleRepository()
@@ -582,7 +587,7 @@ final class ResearchContributionSuite extends FunSuite:
         )
       }
 
-    test(s"${twin.label}: original exporter mutations reproduce the recorded research whole and since projections"):
+    test(s"${twin.label}: shared research history reproduces exports and both recorded plan rounds"):
       given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       val requests = DataReplay.requests("ResearchOracleSuite")
@@ -600,9 +605,9 @@ final class ResearchContributionSuite extends FunSuite:
       val origin = Id.of[Origin](UUID.fromString(DataOracle.text(firstSource, "origin")))
       val site = Carried.Site(replayClock, replayIds, origin)
       withWorld(twin, site) { world =>
-        val writing = world.writer(site)
         val author = Creator.Unattributed(Creator.Surface.Rest)
-        def execute(index: Int): Unit =
+        def execute(index: Int, target: World^, writingSite: Carried.Site): Unit =
+          val writing = target.writer(writingSite)
           val request = requests(index)
           val body = String(request.input.toArray, UTF_8)
           val expected = DataOracle.json(String(DataReplay.expected(request).body.toArray, UTF_8))
@@ -615,7 +620,8 @@ final class ResearchContributionSuite extends FunSuite:
             )
             val put = accepted(WritingControllers.domain(readFromString[WireSourcePut](body)))
             val _ = accepted(
-              world.sources.put(Citekey.lift.parsed(key).fold(problem => fail(problem.toString), identity), put, author)
+              target.sources
+                .put(Citekey.lift.parsed(key).fold(problem => fail(problem.toString), identity), put, author)
             )
           else
             val name = request.path.stripPrefix("/api/articles/").takeWhile(_ != '/')
@@ -681,12 +687,117 @@ final class ResearchContributionSuite extends FunSuite:
               assertEquals(actual.map(projection(_, names)), wanted.map(projection(_, Map.empty)), heading)
             }
           }
-        (0 to 7).foreach(execute)
+        (0 to 7).foreach(index => execute(index, world, site))
         compare(8, Bundle.Scope(None), None)
         val cutoff = accepted(world.carried.metadata(Bundle.Scope(None))).asOf.get
-        Vector(11, 14, 15, 17).foreach(execute)
-        compare(19, Bundle.Scope(None), Some("# lib, whole"))
-        compare(20, Bundle.Scope(Some(cutoff)), Some("# lib, since the shared history"))
+        val shared = accepted(world.exchange.snapshot)
+        withWorld(twin, site, "m8_research_plan_home") { home =>
+          (0 to 4).foreach(index => execute(index, home, site))
+          shared.articles.foreach(row => accepted(home.exchange.stored(row, None)))
+          shared.versions.foreach(row => accepted(home.exchange.retained(row)))
+          shared.aliases.foreach(row => accepted(home.exchange.aliased(row)))
+          accepted(ArticleExchange.Derivation(home.exchange, home.sources, home.transaction).rebuilt)
+          val model = MergeOracleFixture()
+          def frame(target: World^): model.Frame =
+            val sources = accepted(target.sources.citekeys).map(key => accepted(target.sources.get(key)))
+            val bodies = sources
+              .flatMap(source => accepted(target.sources.scan(source.citekey)))
+              .map(body => codec.sha256(body.shown.getBytes(UTF_8).toVector) -> Diff3.Text.lift.carried(body))
+              .toMap
+            val records = carried(target)
+            val history = accepted(target.exchange.snapshot).versions.groupMap(_.articleUid)(value =>
+              ArticlePlan.Version(
+                value.mark.uid,
+                value.saved.version.updated,
+                ArticlePlan.Text(
+                  value.saved.version.body,
+                  codec.sha256(value.saved.version.body.shown.getBytes(UTF_8).toVector)
+                )
+              )
+            )
+            model.Frame(
+              sources = sources.map(source =>
+                SourceLine.of(
+                  source,
+                  accepted(target.sources.scan(source.citekey)).map(body =>
+                    codec.sha256(body.shown.getBytes(UTF_8).toVector)
+                  ),
+                  None,
+                  None,
+                  Vector.empty
+                )
+              ),
+              articles = records
+                .filter(_.name == Kind.Article.entry)
+                .map(row => readFromString[ResearchLine.Article](row.payload.shown)),
+              versions = records
+                .filter(_.name == Kind.ArticleVersion.entry)
+                .map(row => readFromString[ResearchLine.Version](row.payload.shown)),
+              articleAliases = records
+                .filter(_.name == Entry.Name("entities/article-aliases.ndjson"))
+                .map(row => readFromString[ResearchLine.Alias](row.payload.shown)),
+              bodies = bodies,
+              history = history
+            )
+          val initial = frame(home)
+          val ancestry = model
+            .input(model.request(initial), initial, initial, Map.empty)
+            .runs
+            .foreign
+            .map(line =>
+              line.foreign -> MergePlanner.LedgerEntry(line.uid, BundlePlan.Ledger(line.foreignRev, Some(line.rev)))
+            )
+            .toMap
+          Vector(11, 14, 15, 17).foreach(index => execute(index, world, site))
+          compare(19, Bundle.Scope(None), Some("# lib, whole"))
+          compare(20, Bundle.Scope(Some(cutoff)), Some("# lib, since the shared history"))
+          val homeRecord =
+            DataOracle.field(DataOracle.json(String(DataReplay.expected(requests(24)).body.toArray, UTF_8)), "into")
+          val homeOrigin = Id.of[Origin](UUID.fromString(DataOracle.text(homeRecord, "id")))
+          val homeSite = site.modify(_.origin).setTo(homeOrigin)
+          Vector(12, 13, 16, 18).foreach(index => execute(index, home, homeSite))
+          val incoming = frame(world)
+          val local = frame(home)
+          val asked = model
+            .request(incoming)
+            .modify(_.manifest.schemaVersion)
+            .setTo(Schema.Version("116"))
+            .modify(_.manifest.instance)
+            .setTo(Bundle.Instance(origin, None))
+            .modify(_.manifest.asOf)
+            .setTo(accepted(world.carried.metadata(Bundle.Scope(None))).asOf)
+          val input =
+            model.input(asked, incoming, local, ancestry).modify(_.here).setTo(Bundle.Instance(homeOrigin, None))
+          val before = accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot)
+          val first = accepted(MergePlanner.decide(input, Vector.empty, None))
+          val answers = first.issues.issues
+            .filter(_.decision.isEmpty)
+            .map(value =>
+              PlanQuestions
+                .Answer(value.issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
+            )
+          val second = accepted(MergePlanner.decide(input, answers, None))
+          val names = (incoming.sources ++ local.sources)
+            .map(source => source.uid.shown -> s"source:${source.citekey.shown}")
+            .toMap ++
+            (incoming.articles ++ local.articles)
+              .map(article => article.uid.shown -> s"article:${article.slug.shown}")
+              .toMap ++
+            Map(origin.shown -> "instance:lib", homeOrigin.shown -> "instance:home")
+          Vector(
+            ("# home merges lib: the first plan", first, Vector.empty[PlanQuestions.Answer]),
+            ("# home merges lib: the plan, every issue answered", second, answers)
+          ).foreach { (heading, planned, resolved) =>
+            val golden = ResearchOracle.blocks("exchange").find(_.heading == heading).getOrElse(fail(heading)).body
+            assertEquals(
+              DomainPlanOracle(names).answer(planned, resolved),
+              "200 " + golden.stripSuffix("\n"),
+              heading
+            )
+            assertEquals(accepted(MergePlanner.decide(input, resolved, None)).hash, planned.hash)
+          }
+          assertEquals(accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot), before)
+        }
       }
 
     test(s"${twin.label}: carried owner writes retain identities, versions, alias clocks and strict cutoffs"):

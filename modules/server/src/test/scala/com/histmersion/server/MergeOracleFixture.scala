@@ -15,6 +15,7 @@ import domain.library.exchange.LibraryExchange
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Source}
 import domain.library.stored.exchange.{FindingLine, LibraryLine, SourceLine}
+import domain.research.articles.ArticlePlan
 import domain.research.data.{ResearchData, ResearchExchange}
 import domain.research.stored.ResearchLine
 import kernel.Newtype
@@ -609,7 +610,8 @@ final class MergeOracleFixture extends Assertions:
       queue: Vector[QueueLine] = Vector.empty,
       goalAliases: Vector[GoalLine.Alias] = Vector.empty,
       tombstones: Vector[TombstoneLine] = Vector.empty,
-      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
+      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
+      history: Map[Id[Record], Vector[ArticlePlan.Version]] = Map.empty
   ):
     def entries: Vector[PlanMerge.Entry] =
       def carried[A: JsonValueCodec](name: Entry.Name, rows: Vector[A]): Vector[PlanMerge.Entry] =
@@ -925,7 +927,7 @@ final class MergeOracleFixture extends Assertions:
     )
     val research = accepted(
       ResearchExchange.planned(
-        local = ResearchExchange.Snapshot(here.articles, here.versions, here.articleAliases, Map.empty),
+        local = ResearchExchange.Snapshot(here.articles, here.versions, here.articleAliases, here.history),
         incoming = ResearchExchange.Snapshot(incoming.articles, incoming.versions, incoming.articleAliases, Map.empty),
         codec
       )
