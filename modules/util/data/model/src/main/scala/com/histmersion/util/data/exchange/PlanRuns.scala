@@ -39,7 +39,26 @@ final case class PlanRuns(runs: Vector[PlanRun]):
           case Right(next)    => loop(tail, found :+ next)
     loop(runs.toList, Vector.empty)
 
+  def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRuns] =
+    @tailrec def loop(rest: List[PlanRun], found: Vector[PlanRun]): Either[Problems, PlanRuns] = rest match
+      case Nil         => Right(PlanRuns(found))
+      case run :: tail =>
+        run.relinked(citekeys) match
+          case Left(problems) => Left(problems)
+          case Right(next)    => loop(tail, found :+ next)
+    loop(runs.toList, Vector.empty)
+
+  def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRuns.Changed] =
+    decided(PlanRuns.Phase.First, context, answers)
+
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRuns.Changed] =
+    decided(PlanRuns.Phase.Remaining, context, answers)
+
+  private def decided(
+      phase: PlanRuns.Phase,
+      context: PairQuestions,
+      answers: PlanQuestions.Result
+  ): Either[Problems, PlanRuns.Changed] =
     @tailrec def loop(
         rest: List[PlanRun],
         runs: Vector[PlanRun],
@@ -47,10 +66,15 @@ final case class PlanRuns(runs: Vector[PlanRun]):
     ): Either[Problems, PlanRuns.Changed] = rest match
       case Nil         => Right(PlanRuns.Changed(PlanRuns(runs), found))
       case run :: tail =>
-        run.merged(context, answers) match
+        val next = phase match
+          case PlanRuns.Phase.First     => run.first(context, answers)
+          case PlanRuns.Phase.Remaining => run.merged(context, answers)
+        next match
           case Left(problems) => Left(problems)
           case Right(next)    => loop(tail, runs :+ next.next, found.followedBy(next.merge))
     loop(runs.toList, Vector.empty, PlanMerge.empty)
 
 object PlanRuns:
+  private enum Phase:
+    case First, Remaining
   final case class Changed(next: PlanRuns, merge: PlanMerge)

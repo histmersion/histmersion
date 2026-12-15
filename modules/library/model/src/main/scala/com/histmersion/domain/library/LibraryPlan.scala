@@ -501,6 +501,11 @@ final case class LibraryPlan(
     )
 
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
+    Right(PlanRun.Changed(this, PlanMerge.empty))
+
+  def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
+
+  def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     val sourceMerges = matching(context.input).pairs.foldLeft[Either[Problems, PlanMerge]](Right(PlanMerge.empty)) {
       (done, pair) =>
         val selected = gate(pair).flatMap(answers.decision)

@@ -13,6 +13,8 @@ trait PlanRun:
   def labels: Map[Kind, Set[PlanRelabels.Label]]
   def bodies: Map[Bundle.Digest, Diff3.Text]
   def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
+  def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed]
+  def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun]
   def localized(
       mapped: Map[Id[Record], Id[Record]],
       labels: Map[Id[Record], PlanRelabels.Label]

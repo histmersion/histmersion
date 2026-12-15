@@ -193,6 +193,9 @@ final class MergePlannerContractSuite extends FunSuite:
     ): Either[Problems, PlanRun] = Right(this)
     def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
       Right(PlanRun.Changed(this, PlanMerge.empty))
+    def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
+      Right(PlanRun.Changed(this, PlanMerge.empty))
+    def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
 
   Twin.values.foreach { twin =>
     val name = twin match

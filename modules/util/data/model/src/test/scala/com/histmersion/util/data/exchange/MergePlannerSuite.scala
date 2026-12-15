@@ -108,6 +108,29 @@ final class MergePlannerSuite extends FunSuite:
       Some(Vector(PlanFolds.Refused.Invalid))
     )
 
+  test("source-dependent owners merge after the verified parent folds are localized"):
+    val source = line(uid(1), PlanRelabels.Label("offered"), BundlePlan.Rev("offered"))
+    val here = line(uid(2), PlanRelabels.Label("here"), BundlePlan.Rev("here"))
+    val child = line(uid(3), PlanRelabels.Label("child"), BundlePlan.Rev("child"))
+      .modify(_.kind)
+      .setTo(Kind.Goal)
+      .modify(_.source)
+      .setTo(Some(source.uid))
+    val early = PlanMerge.empty
+      .modify(_.folds)
+      .setTo(Vector(PlanFolds.Fold(from = source.uid, to = here.uid)))
+      .modify(_.replacements)
+      .setTo(Vector(source.modify(_.uid).setTo(here.uid).modify(_.label).setTo(here.label)))
+    val parents = new Run(foreign = Vector(source), local = Vector(here), early = early)
+    val children = new Run(
+      foreign = Vector(child),
+      sourceInfo = Run.Info.SourceUids
+    )
+    val first = accepted(MergePlanner.decide(in(Vector(children, parents)), Vector.empty, None))
+    assertEquals(first.merge.information, Vector(PlanQuestions.Text.read(here.uid.toString)))
+    assertEquals(first.rows.find(_.line.foreign == child.foreign).flatMap(_.line.source), Some(here.uid))
+    assertEquals(first.merge.folds, early.folds)
+
   test("merged native replacements pass through final fold and label localization"):
     val source = line(uid(1), PlanRelabels.Label("offered"), BundlePlan.Rev("offered"))
     val here = line(uid(2), PlanRelabels.Label("here"), BundlePlan.Rev("here"))
@@ -294,6 +317,8 @@ object MergePlannerSuite:
       owned: Vector[PlanQuestions.Issue] = Vector.empty,
       rows: Vector[PlanQuestions.Issue] = Vector.empty,
       merge: PlanMerge = PlanMerge.empty,
+      early: PlanMerge = PlanMerge.empty,
+      sourceInfo: Run.Info = Run.Info.Quiet,
       validation: Option[Problems] = None
   ) extends PlanRun:
     def labels: Map[Kind, Set[PlanRelabels.Label]] = local.groupMap(_.kind)(_.label).view.mapValues(_.toSet).toMap
@@ -309,6 +334,8 @@ object MergePlannerSuite:
           owned = owned,
           rows = rows,
           merge = merge,
+          early = early,
+          sourceInfo = sourceInfo,
           validation = validation
         )
       )
@@ -319,7 +346,13 @@ object MergePlannerSuite:
     override def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
       validation.map(Left(_))
     def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
-      replaced(merge.replacements).map(next => PlanRun.Changed(next, merge))
+      val info = sourceInfo match
+        case Run.Info.Quiet      => Vector.empty
+        case Run.Info.SourceUids => foreign.flatMap(_.source).map(uid => PlanQuestions.Text.read(uid.toString))
+      replaced(merge.replacements).map(next => PlanRun.Changed(next, merge.modify(_.information).using(_ ++ info)))
+    def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
+    def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
+      replaced(early.replacements).map(next => PlanRun.Changed(next, early))
     def localized(
         mapped: Map[Id[Record], Id[Record]],
         labels: Map[Id[Record], PlanRelabels.Label]
@@ -353,6 +386,12 @@ object MergePlannerSuite:
           owned = owned,
           rows = rows,
           merge = merge,
+          early = early,
+          sourceInfo = sourceInfo,
           validation = validation
         )
       )
+
+  object Run:
+    enum Info:
+      case Quiet, SourceUids
