@@ -1,20 +1,37 @@
 package com.histmersion
 package server
 
-import domain.automation.data.{AutomationExchange, AutomationReferences}
+import config.data.MergeConfig
+import domain.automation.data.{AutomationExchange, AutomationProtocol, AutomationReferences}
 import domain.automation.goals.{GoalService, PostgresGoalRepository, StoredGoal}
 import domain.automation.stored.{GoalLine, GoalWatch, QueueLine}
-import domain.automation.subjects.{Goal, Subject}
+import domain.automation.subjects.{Goal, OpenWork, Subject}
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import server.data.IdentityContribution
 import util.data.backup.Backup
-import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding, Span}
-import util.database.{Instance, SharedMemory, SharedTransactor, TestDatabase}
+import util.data.exchange.{
+  Bundle,
+  BundleEncoding,
+  BundlePlan,
+  Carried,
+  Entry,
+  Kind,
+  ManifestEncoding,
+  MergePlanner,
+  MergeRule,
+  PlanMerge,
+  PlanQuestions,
+  Span
+}
+import util.data.registry.Registry
+import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
 import util.identity.{IdentityExchange, Origin, PostgresIdentityExchange, Record}
 import util.nonempty.NonEmptyVector
 
@@ -22,6 +39,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
+import org.ekrich.config.ConfigFactory
 
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.UUID
@@ -40,7 +58,7 @@ final class AutomationContributionSuite extends FunSuite:
       site: Carried.Site,
       moment: AtomicReference[Instant]
   ):
-    def exchange: Carried = AutomationExchange(
+    def exchange: AutomationExchange = AutomationExchange(
       goals,
       queue,
       new AutomationReferences:
@@ -53,20 +71,21 @@ final class AutomationContributionSuite extends FunSuite:
               )
             case Goal.Link.Kind.Source | Goal.Link.Kind.Article | Goal.Link.Kind.Query => Right(None)
       ,
-      shared
+      shared,
+      BundleEncoding.withManifests(ManifestEncoding())
     )
 
-  private def withWorld[A](twin: Twin)(use: World => A): A =
+  private def withWorld[A](twin: Twin, start: Long = 0L)(use: World => A): A =
     val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
     val clock = new Clock:
       def instant(): Instant = moment.get()
       def getZone(): ZoneId = ZoneOffset.UTC
       override def withZone(zone: ZoneId): Clock = Clock.fixed(instant(), zone)
-    val sequence = AtomicLong(0L)
+    val sequence = AtomicLong(start)
     val ids = new IdSource:
       def next[E](): Id[E] =
         Id.v7[E](clock.instant().plusMillis(sequence.incrementAndGet()), Id.Random(high = 1L, low = 2L))
-    val site = Carried.Site(clock, ids, Id.of[Origin](UUID(1L, 1L)))
+    val site = Carried.Site(clock, ids, Id.of[Origin](UUID(1L, start + 1L)))
     twin match
       case Twin.Memory =>
         val shared = SharedMemory()
@@ -143,7 +162,240 @@ final class AutomationContributionSuite extends FunSuite:
   private def normalized(document: String, names: Map[String, String]): String =
     OracleAnswer(names).of(200, document).replaceAll("[0-9a-f]{64}", "DIGEST")
 
+  private def carried(world: World): Vector[PlanMerge.Entry] =
+    val exchange = world.exchange
+    exchange.entries.flatMap(entry =>
+      rows(exchange, entry.name, Bundle.Scope(None)).map(row =>
+        PlanMerge.Entry(entry.name, value(codec.stamped(entry, row.payload, Bundle.File.Lines(1))))
+      )
+    )
+
+  private def request(work: World): MergePlanner.Request = MergePlanner.Request(
+    Bundle.Manifest(
+      Bundle.Format.current,
+      Bundle.Version.current,
+      Schema.Version("116"),
+      Id.of[Bundle](UUID(0L, 77L)),
+      Bundle.Instance(work.site.origin, Some(Origin.Label("work"))),
+      since = None,
+      asOf = None,
+      Vector.empty,
+      Bundle.Blobs(Bundle.Blobs.Count(0), Bundle.Bytes(0L)),
+      Bundle.Reference(
+        places = Bundle.Reference.Count(0),
+        placesDigest = None,
+        periods = Bundle.Reference.Count(0),
+        periodsDigest = None
+      )
+    ),
+    carried(work),
+    Vector.empty,
+    None,
+    MergeConfig
+      .read(
+        ConfigFactory
+          .parseResources("reference.conf")
+          .getConfig("histmersion.merge")
+          .resolve()
+          .atPath("histmersion.merge")
+      )
+      .fold(error => fail(error.toString), identity)
+  )
+
+  private def planner(home: World): MergePlanner =
+    val registry = Registry.from(Vector(AutomationProtocol.contribution)).fold(error => fail(error.toString), identity)
+    val foundation = new MergeRule.Set.Foundation:
+      def detached: Either[Problems, MergeRule.Set.Base] = home.identity
+        .snapshot(None)
+        .map(state =>
+          MergeRule.Set.Base(
+            Bundle.Instance(home.site.origin, Some(Origin.Label("home"))),
+            state.redirects.map(row => row.retired -> row.current).toMap,
+            Map.empty,
+            state.tombstones.map(_.record).toSet,
+            Set.empty,
+            Map.empty,
+            Vector.empty
+          )
+        )
+    MergePlanner(home.shared, value(MergeRule.Set.of(registry, Vector(home.exchange), foundation)))
+
+  private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: worklist assignment uses total UID ties independently of incoming entry order") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val left = Vector(
+            add(home, QueueItem.List.Tasks, QueueItem.Text("same item")),
+            add(home, QueueItem.List.Tasks, QueueItem.Text("SAME ITEM"))
+          )
+          val right = Vector(
+            add(work, QueueItem.List.Tasks, QueueItem.Text(" Same  Item ")),
+            add(work, QueueItem.List.Tasks, QueueItem.Text("same ITEM"))
+          )
+          val service = planner(home)
+          val asked = request(work)
+          val expected = right.zip(left).map((right, left) => right.mark.uid -> left.mark.uid).toSet
+          val original = value(service.plan(asked)(using readGrant))
+          assertEquals(original.merge.folds.map(fold => fold.from -> fold.to).toSet, expected)
+          val random = scala.util.Random(6006L)
+          (0 until 40).foreach { _ =>
+            val reordered = value(service.plan(asked.modify(_.entries).using(random.shuffle(_)))(using readGrant))
+            assertEquals(reordered.hash, original.hash)
+            assertEquals(reordered.merge.folds, original.merge.folds)
+          }
+        }
+      }
+    }
+
+    test(s"${twin.label}: a known goal folds its concurrent changes and conflicting old slugs stay local") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val left = goal(home, Goal.Slug("walls"), Goal.Title("Walls"))
+          val occupied = goal(home, Goal.Slug("former"), Goal.Title("Another goal"))
+          value(home.goals.put(left, None)(using internal))
+          value(home.goals.put(occupied, None)(using internal))
+          val right = goal(work, Goal.Slug("walls"), Goal.Title("Walls"))
+            .modify(_.mark.uid)
+            .setTo(left.mark.uid)
+            .modify(_.goal.status)
+            .setTo(Goal.Status.Done)
+          value(work.goals.put(right, None)(using internal))
+          value(
+            work.goals.alias(StoredGoal.Alias(Goal.Slug("former"), right.mark.uid, right.mark.updated))(using internal)
+          )
+          value(
+            work.goals.alias(StoredGoal.Alias(Goal.Slug("travelling"), right.mark.uid, right.mark.updated))(using
+              internal
+            )
+          )
+          val result = value(planner(home).plan(request(work))(using readGrant))
+          assertEquals(result.issues.issues, Vector.empty)
+          assertEquals(result.merge.folds, Vector.empty)
+          assertEquals(result.rows.map(_.decision), Vector(BundlePlan.Decision.FastForward))
+          val aliases = result.merge.entries.map(row => readFromString[GoalLine.Alias](Text.raw(row.payload)))
+          assertEquals(aliases.map(_.alias), Vector(Goal.Slug("travelling")))
+          assertEquals(
+            result.merge.notes,
+            Vector(PlanQuestions.Text("old goal slug former: names another goal here — the bundle's is left out"))
+          )
+          assertEquals(
+            value(home.goals.snapshot).goals.find(_.mark.uid == left.mark.uid).map(_.goal.status),
+            Some(Goal.Status.Planned)
+          )
+        }
+      }
+    }
+
+    test(s"${twin.label}: native planning folds goals and worklists, retargets links and leaves stores unchanged") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val localItem = add(home, QueueItem.List.Tasks, QueueItem.Text("inspect walls"))
+          val rightItem = add(work, QueueItem.List.Tasks, QueueItem.Text("  inspect   WALLS  "))
+          val _ = add(home, QueueItem.List.Log, QueueItem.Text("inspected walls"))
+          val log = add(work, QueueItem.List.Log, QueueItem.Text("inspected walls"))
+          def linked(world: World, item: QueueItem, notes: StoredGoal.Notes): StoredGoal =
+            goal(world, Goal.Slug("walls"), Goal.Title("Study walls"))
+              .modify(_.notes)
+              .setTo(Some(notes))
+              .modify(_.links)
+              .setTo(
+                Vector(
+                  StoredGoal.Link(
+                    Goal.Link.Kind.QueueItem,
+                    Text.subject(item.id),
+                    None,
+                    item.createdAt
+                  )
+                )
+              )
+          val localGoal = linked(home, localItem, StoredGoal.Notes("local"))
+          val rightGoal =
+            linked(work, rightItem, StoredGoal.Notes("incoming")).modify(_.goal.status).setTo(Goal.Status.Done)
+          value(home.goals.put(localGoal, None)(using internal))
+          value(work.goals.put(rightGoal, None)(using internal))
+          val before = carried(home) -> carried(work)
+          val service = planner(home)
+          val asked = request(work)
+          val result = value(service.plan(asked)(using readGrant))
+          assertEquals(result.problems, Vector.empty)
+          assertEquals(result.issues.issues, Vector.empty)
+          assertEquals(
+            result.merge.folds.map(fold => fold.from -> fold.to).toSet,
+            Set(rightGoal.mark.uid -> localGoal.mark.uid, rightItem.mark.uid -> localItem.mark.uid)
+          )
+          val row = result.rows.find(_.line.kind == Kind.Goal).getOrElse(fail("goal row"))
+          assertEquals(row.decision, BundlePlan.Decision.FastForward)
+          val found = readFromString[GoalLine](Text.raw(row.line.payload))
+          assertEquals(found.uid, localGoal.mark.uid)
+          assertEquals(found.status, Goal.Status.Done.wire)
+          assertEquals(found.notes, Some(StoredGoal.Notes("local\n\n### From work\n\nincoming")))
+          assertEquals(found.links.toVector.flatten.map(_.refUid), Vector(Some(localItem.mark.uid)))
+          assertEquals(
+            result.rows.find(_.line.foreign == log.mark.uid).map(_.decision),
+            Some(BundlePlan.Decision.Insert)
+          )
+          assertEquals(value(service.plan(asked)(using readGrant)).hash, result.hash)
+          assertEquals(carried(home) -> carried(work), before)
+          val refused: Either[Problems, Unit] = Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+          val rolledBack = home.shared.atomically {
+            for
+              _ <- home.goals.put(
+                localGoal.modify(_.notes).setTo(Some(StoredGoal.Notes("staged"))),
+                Some(localGoal.mark.updated)
+              )(using internal)
+              planned <- service.plan(asked)(using readGrant)
+              _ = assert(Text.raw(planned.rows.find(_.line.kind == Kind.Goal).get.line.payload).contains("staged"))
+              _ <- refused
+            yield ()
+          }
+          assertEquals(rolledBack, refused)
+          assertEquals(carried(home), before._1)
+        }
+      }
+    }
+
+    test(s"${twin.label}: competing approved goal plans remain a stable question and accept either side") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val leftPlan = OpenWork.Plan(
+            Subject("walls"),
+            OpenWork.Text("inspect local walls"),
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            Vector.empty
+          )
+          val rightPlan = leftPlan.modify(_.rationale).setTo(OpenWork.Text("inspect incoming walls"))
+          val left = goal(home, Goal.Slug("walls"), Goal.Title("Walls")).modify(_.plan).setTo(Some(leftPlan))
+          val right = goal(work, Goal.Slug("walls"), Goal.Title("Walls")).modify(_.plan).setTo(Some(rightPlan))
+          value(home.goals.put(left, None)(using internal))
+          value(work.goals.put(right, None)(using internal))
+          val service = planner(home)
+          val asked = request(work)
+          val open = value(service.plan(asked)(using readGrant))
+          val issue = open.issues.issues.head.issue
+          assertEquals(issue.kind, PlanQuestions.Kind.GoalPlanDiffers)
+          assertEquals(issue.options, Vector(PlanQuestions.Alternative.KeepLeft, PlanQuestions.Alternative.KeepRight))
+          assertEquals(value(service.plan(asked)(using readGrant)).issues.issues.head.issue.id, issue.id)
+          Vector(PlanQuestions.Alternative.KeepLeft -> leftPlan, PlanQuestions.Alternative.KeepRight -> rightPlan)
+            .foreach { (alternative, expected) =>
+              val answered = asked
+                .modify(_.answers)
+                .setTo(Vector(PlanQuestions.Answer(issue.id, PlanQuestions.Choice(alternative, None), None)))
+              val result = value(service.plan(answered)(using readGrant))
+              assertEquals(result.issues.errors, Vector.empty)
+              val model = value(
+                readFromString[GoalLine](Text.raw(result.rows.find(_.line.kind == Kind.Goal).get.line.payload))
+                  .model(Bundle.File.Lines(1))
+              )
+              assertEquals(model.plan, Some(expected))
+            }
+        }
+      }
+    }
+
     test(s"${twin.label}: original data setup, deletion and task insertion match whole and since projections") {
       withWorld(twin) { world =>
         val kept = goal(world, Goal.Slug("zz_goal"), Goal.Title("Know the storm gods"))
@@ -354,4 +606,5 @@ final class AutomationContributionSuite extends FunSuite:
   }
 
   private object Text extends Newtype[String, Pure]:
+    def subject(value: QueueItem.Id): Subject = Subject.lift.carried(carry(value.toString))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))

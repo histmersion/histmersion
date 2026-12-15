@@ -1,29 +1,110 @@
 package com.histmersion
 package domain.automation.data
 
-import domain.automation.goals.GoalService
+import domain.automation.goals.{GoalService, StoredGoal}
 import domain.automation.stored.{GoalLine, QueueLine}
-import domain.automation.subjects.{Goal, Subject}
-import domain.automation.worklists.QueueService
+import domain.automation.subjects.{Goal, OpenWork, Subject}
+import domain.automation.worklists.{QueueItem, QueueService}
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind}
+import util.data.exchange.{
+  Bundle,
+  BundlePlan,
+  Carried,
+  Entry,
+  Kind,
+  MergePlanner,
+  MergeRule,
+  PlanMerge,
+  PlanQuestions,
+  PlanRelabels,
+  PlanRules,
+  PlanRun
+}
 import util.data.registry.Contribution
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
+
+import java.time.{Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
 
 final class AutomationExchange(
     goals: GoalService,
     queue: QueueService,
     references: AutomationReferences,
-    shared: SharedTransactor
-) extends Carried:
+    shared: SharedTransactor,
+    codec: Bundle.Codec
+) extends Carried,
+      PlanRules:
+  import AutomationExchange.Text
   def owner: Contribution.Owner = AutomationProtocol.contribution.owner
   def entries: Vector[Entry] = AutomationProtocol.contribution.carried
   private def aliases: Entry.Name = Entry.Name("entities/goal-aliases.ndjson")
+
+  private def linked(value: StoredGoal): Either[Problems, Vector[GoalLine.Link]] = traverse(value.links)(link =>
+    references
+      .uid(link.kind, link.ref)
+      .map(uid =>
+        GoalLine.Link(
+          link.kind.wire,
+          if link.kind == Goal.Link.Kind.QueueItem then uid.fold(link.ref)(value => Text.subject(value.toString))
+          else link.ref,
+          uid,
+          link.note,
+          link.createdAt
+        )
+      )
+  )
+
+  def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = shared.readOnly {
+    for
+      state <- goals.snapshot
+      linkedGoals <- traverse(state.goals)(value =>
+        linked(value).map(links => AutomationExchange.Captured.Goal(value, links))
+      )
+      items <- queue.snapshot
+    yield AutomationExchange.Captured(linkedGoals, items, state.aliases)
+  }
+
+  def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
+    detached match
+      case captured: AutomationExchange.Captured =>
+        val encoding = AutomationExchange.Encoding(codec)
+        for
+          incomingGoals <- read[GoalLine](request, Kind.Goal.entry)
+          incomingQueue <- read[QueueLine](request, Kind.QueueItem.entry)
+          incomingAliases <- read[GoalLine.Alias](request, aliases)
+          localGoals <- traverse(captured.goals)(row => encoding.goalLine(GoalLine.of(row.value, row.links)))
+          localQueue <- traverse(captured.queue)(value => encoding.queueLine(QueueLine.of(value)))
+          rightGoals <- traverse(incomingGoals)(encoding.goalLine)
+          rightQueue <- traverse(incomingQueue)(encoding.queueLine)
+        yield AutomationPlan(
+          AutomationPlan.Sides(right = rightGoals, left = localGoals),
+          AutomationPlan.Sides(right = rightQueue, left = localQueue),
+          AutomationPlan.Sides(right = incomingAliases.map(_.transformInto[StoredGoal.Alias]), left = captured.aliases),
+          encoding
+        )
+      case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
+
+  private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
+    request.entries.filter(_.name == name).zipWithIndex.foldLeft[Either[Problems, Vector[A]]](Right(Vector.empty)) {
+      (done, row) =>
+        val (entry, index) = row
+        for
+          found <- done
+          line <- Size.line(index + 1)
+          _ <- checked(entries.find(_.name == name).get, entry.payload, line)
+          _ <- codec.checked(entries.find(_.name == name).get, entry.payload, line)
+          parsed <-
+            try Right(readFromString[A](Text.raw(entry.payload)))
+            catch case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(name, line)))
+        yield found :+ parsed
+    }
 
   private def rows(entry: Entry.Name, scope: Bundle.Scope): Either[Problems, Vector[(Bundle.Time, Bundle.Row)]] =
     shared.readOnly {
@@ -129,10 +210,160 @@ final class AutomationExchange(
   private def traverse[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
     val found = values.map(read)
     NonEmptyVector.from(found.flatMap(_.left.toOption.toVector.flatMap(_.toVector))).toLeft(found.flatMap(_.toOption))
-  private object Text extends Newtype[String, Pure]:
-    def subject(value: String): Subject = Subject.lift.carried(carry(value))
-    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
-    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
-    def cursor(value: String): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(value))
   private object Size extends Newtype[Int, Pure]:
     def raw(value: Bundle.PageSize): Int = unwrap(lift.carried(value))
+    def line(value: Int): Either[Problems, Bundle.File.Lines] =
+      Bundle.File.Lines.lift.parsed(carry(value)).left.map(_ => NonEmptyVector.one(Bundle.Refused.SizeExceeded))
+
+object AutomationExchange:
+  final private case class Captured(
+      goals: Vector[Captured.Goal],
+      queue: Vector[QueueItem],
+      aliases: Vector[StoredGoal.Alias]
+  ) extends PlanRules.Detached
+
+  private object Captured:
+    final case class Goal(value: StoredGoal, links: Vector[GoalLine.Link])
+
+  final private case class Encoding(codec: Bundle.Codec) extends AutomationPlan.Encoding:
+    private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
+      codec.stamped(
+        AutomationProtocol.contribution.carried.find(_.record.contains(kind)).get,
+        payload,
+        Bundle.File.Lines(1)
+      )
+
+    def goalLine(value: GoalLine): Either[Problems, AutomationPlan.GoalRow] =
+      for
+        payload <- stamped(Kind.Goal, Text.payload(writeToString(value)))
+        row = readFromString[GoalLine](Text.raw(payload))
+        model <- row.model(Bundle.File.Lines(1))
+        revision <- row.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Goal.entry, Bundle.File.Lines(1)))
+        )
+      yield
+        val links =
+          model.links.zip(row.links.toVector.flatten).map((value, raw) => AutomationPlan.Link(value, raw.refUid))
+        val dependencies = model.parentUid.toVector.map(uid =>
+          BundlePlan.Dependency(model.mark.uid, uid, BundlePlan.Requirement.Optional)
+        ) ++
+          links.flatMap(_.uid).map(uid => BundlePlan.Dependency(model.mark.uid, uid, BundlePlan.Requirement.Optional))
+        AutomationPlan.GoalRow(
+          model,
+          links,
+          BundlePlan.Line(
+            Kind.Goal,
+            foreign = row.uid,
+            uid = row.uid,
+            PlanRelabels.Label.lift.carried(row.slug),
+            BundlePlan.Rev.lift.carried(revision),
+            BundlePlan.Rev.lift.carried(revision),
+            BundlePlan.Presence.Live,
+            None,
+            dependencies,
+            payload
+          )
+        )
+
+    def queueLine(value: QueueLine): Either[Problems, AutomationPlan.QueueRow] =
+      for
+        payload <- stamped(Kind.QueueItem, Text.payload(writeToString(value)))
+        row = readFromString[QueueLine](Text.raw(payload))
+        model <- row.model.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.QueueItem.entry, Bundle.File.Lines(1)))
+        )
+        revision <- row.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.QueueItem.entry, Bundle.File.Lines(1)))
+        )
+      yield AutomationPlan.QueueRow(
+        model,
+        BundlePlan.Line(
+          Kind.QueueItem,
+          foreign = row.uid,
+          uid = row.uid,
+          PlanRelabels.Label.lift.carried(row.text),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Presence.Live,
+          None,
+          Vector.empty,
+          payload
+        )
+      )
+
+    def goal(
+        value: StoredGoal,
+        links: Vector[AutomationPlan.Link],
+        template: BundlePlan.Line
+    ): Either[Problems, AutomationPlan.GoalRow] =
+      val carried = links.map(link =>
+        link.value
+          .into[GoalLine.Link]
+          .withFieldComputed(_.kind, _.kind.wire)
+          .withFieldConst(_.refUid, link.uid)
+          .transform
+      )
+      goalLine(GoalLine.of(value, carried)).map(
+        _.modify(_.line).using(line =>
+          line
+            .modify(_.foreign)
+            .setTo(template.foreign)
+            .modify(_.foreignRev)
+            .setTo(template.foreignRev)
+        )
+      )
+
+    def queued(value: QueueItem, template: BundlePlan.Line): Either[Problems, AutomationPlan.QueueRow] =
+      queueLine(QueueLine.of(value)).map(
+        _.modify(_.line).using(line =>
+          line
+            .modify(_.foreign)
+            .setTo(template.foreign)
+            .modify(_.foreignRev)
+            .setTo(template.foreignRev)
+        )
+      )
+
+    def alias(value: StoredGoal.Alias): Either[Problems, PlanMerge.Entry] =
+      val entry = AutomationProtocol.contribution.carried.find(_.name == Entry.Name("entities/goal-aliases.ndjson")).get
+      codec
+        .stamped(entry, Text.payload(writeToString(GoalLine.alias(value))), Bundle.File.Lines(1))
+        .map(PlanMerge.Entry(entry.name, _))
+    def approved(value: StoredGoal): Vector[PlanQuestions.Text] = value.planApprovedAt.toVector.map(Text.approved)
+    def plans(left: StoredGoal, right: StoredGoal): Vector[PlanQuestions.Field] = Vector(
+      PlanQuestions
+        .Field(PlanQuestions.Text("plan"), left = left.plan.map(Text.plan), right = right.plan.map(Text.plan)),
+      PlanQuestions.Field(
+        PlanQuestions.Text("approved"),
+        left = left.planApprovedAt.map(Text.time),
+        right = right.planApprovedAt.map(Text.time)
+      )
+    )
+
+  private object Moment extends Newtype[Instant, Pure]:
+    def written(value: Bundle.Time): String = DateTimeFormatter
+      .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'")
+      .withZone(ZoneOffset.UTC)
+      .format(unwrap(lift.carried(value)))
+  private object Text extends Newtype[String, Pure]:
+    def subject(value: String): Subject = Subject.lift.carried(carry(value))
+    def cursor(value: String): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(value))
+    def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
+    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
+    def approved(value: Bundle.Time): PlanQuestions.Text =
+      PlanQuestions.Text.lift.carried(carry(s"approved ${Moment.written(value)}"))
+    def time(value: Bundle.Time): PlanQuestions.Text = PlanQuestions.Text.lift.carried(carry(Moment.written(value)))
+    def plan(value: OpenWork.Plan): PlanQuestions.Text =
+      val rationale = unwrap(lift.carried(value.rationale)).trim.replaceAll("\\s+", " ")
+      val clipped = if rationale.length <= 160 then rationale else rationale.take(159) + "…"
+      val lines = Vector(
+        Option.when(clipped.nonEmpty)(clipped),
+        Option.when(value.subGoals.nonEmpty)(
+          s"sub-goals: ${value.subGoals.map(row => unwrap(lift.carried(row.slug))).mkString(", ")}"
+        ),
+        Option.when(value.queries.nonEmpty)(
+          s"queries: ${value.queries.map(row => unwrap(lift.carried(row))).mkString("; ")}"
+        ),
+        Option.when(value.works.nonEmpty)(s"${value.works.size} ${if value.works.size == 1 then "work" else "works"}")
+      ).flatten
+      PlanQuestions.Text.lift.carried(carry(lines.mkString(" · ")))
