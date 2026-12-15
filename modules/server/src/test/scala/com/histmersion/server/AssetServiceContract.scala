@@ -36,7 +36,7 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
-import domain.media.covers.{CoverChoice, CoverFiles, CoverService, OpenLibrary, OpenLibraryService}
+import domain.media.covers.{CoverChoice, CoverFiles, CoverService, OpenLibrary, OpenLibraryService, SourcePictures}
 import domain.media.figures.{FigurePick, FigureService, IllustrationService}
 import domain.media.imports.{ImportCheck, ImportService}
 import kernel.Like
@@ -539,6 +539,165 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
       assertEquals(loaded(service.store(source, creator, files)).map(_.uid), Some(stored.uid))
       assertEquals(feed.ids, Vector(SourceCollection.Id("42"), SourceCollection.Id("42")))
+    }
+
+  test("source cover previews prefer the guarded Calibre cover without preparing or publishing image bytes"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val files = new CoverService.Files:
+        def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] = fail("preview prepared a cover")
+        def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] = fail("preview made a thumbnail")
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Preview,
+          creator,
+          calibre(world, feed),
+          files,
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Preview(pick) =>
+          assertEquals(pick, CoverChoice.Pick.Calibre(CoverChoice.Local("42")))
+        case other => fail(other.toString)
+      assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("source cover applies prefer Calibre and do not request or checkpoint the remote fallback"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Stored(asset) =>
+          assertEquals(asset.figure.name, Name("cover-calibre-42.png"))
+          assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(asset))
+        case other => fail(other.toString)
+      assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("a missing Calibre cover falls back to normalized Open Library keys and publishes one remote checkpoint"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(None))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("978-1-234567-89-0")),
+          Some(CoverChoice.Oclc("00042")),
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Stored(asset) =>
+          assertEquals(asset.figure, remotePicture.figure)
+          assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(asset))
+        case other => fail(other.toString)
+      assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
+      assertEquals(remote.keys, Vector(remoteKey))
+      assertEquals(
+        loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
+        Vector(ImportCheck.Count(1))
+      )
+    }
+
+  test("a missing local id previews the OCLC fallback without either acquisition"):
+    admitted() { world =>
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("invalid")),
+          Some(CoverChoice.Oclc("00042")),
+          OpenLibraryService.Mode.Preview,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Preview(pick) =>
+          assertEquals(pick, CoverChoice.Pick.OpenLibrary(CoverChoice.Key.Oclc(CoverChoice.Oclc("42"))))
+        case other => fail(other.toString)
+      assertEquals(feed.ids, Vector.empty)
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("a local cover refusal stops the source cover action instead of acquiring a remote substitute"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Left(Plugin.Failure.Invalid(Plugin.Failure.Field("cover"))))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      assert(
+        world.sourcePictures
+          .cover(
+            source,
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            calibre(world, feed),
+            CoverFiles(Bytes.Limit(1024L), unavailable),
+            remote
+          )
+          .isLeft
+      )
+      assertEquals(remote.keys, Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+      assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+    }
+
+  test("source cover admission refuses a missing source before asking either provider"):
+    admitted() { world =>
+      val feed = LocalCollection(Right(Some(coverCopy)))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      assert(
+        world.sourcePictures
+          .cover(
+            Asset.Source("missing"),
+            Vector(CoverChoice.Isbn("9781234567890")),
+            None,
+            OpenLibraryService.Mode.Apply,
+            creator,
+            calibre(world, feed),
+            CoverFiles(Bytes.Limit(1024L), unavailable),
+            remote
+          )
+          .isLeft
+      )
+      assertEquals(feed.ids, Vector.empty)
+      assertEquals(remote.keys, Vector.empty)
     }
 
   test("the actual Calibre collection reads a granted temporary cover and publishes no local path"):
@@ -1761,6 +1920,7 @@ object AssetServiceContract:
       transactions: SharedTransactor,
       imports: ImportService,
       openLibrary: OpenLibraryService,
+      sourcePictures: SourcePictures,
       cover: CoverService
   ):
     def upload(source: Asset.Source, provider: Asset.Provider, key: Asset.Key, bytes: Bytes, creator: Creator)(using

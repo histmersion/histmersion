@@ -4,7 +4,7 @@ package server
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.media.assets.{Asset, Bytes, Mime}
-import domain.media.covers.{CoverChoice, OpenLibraryService}
+import domain.media.covers.{CoverChoice, OpenLibraryService, SourcePictures}
 import util.http.{Header, Http, Response, Status, Url}
 import util.storage.Content
 
@@ -38,7 +38,7 @@ final class OpenLibraryCompositionSuite extends FunSuite:
       .put(AssetServiceContract.key, AssetServiceContract.written, creator)
       .fold(problems => fail(problems.toString), identity)
     val result = composition
-      .acquireCover(
+      .acquireSourceCover(
         AssetServiceContract.source,
         Vector(CoverChoice.Isbn("9781234567890")),
         None,
@@ -47,7 +47,7 @@ final class OpenLibraryCompositionSuite extends FunSuite:
       )
       .fold(problems => fail(problems.toString), identity)
     result match
-      case OpenLibraryService.Result.Stored(asset) =>
+      case SourcePictures.Result.Stored(asset) =>
         assertEquals(asset.figure.bytes, Bytes.from(Vector[Byte](1, 2, 3)))
         assertEquals(asset.figure.mime, Mime("image/jpeg"))
         assertEquals(
@@ -60,8 +60,7 @@ final class OpenLibraryCompositionSuite extends FunSuite:
           )
         )
         assertEquals(composition.pictures.thumbnail(asset.uid).map(_.bytes), Right(asset.figure.bytes))
-      case OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
-          OpenLibraryService.Result.Failed(_) =>
+      case SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) | SourcePictures.Result.Failed(_) =>
         fail("the assembled acquisition did not store the cover")
     assertEquals(
       requests.get(),

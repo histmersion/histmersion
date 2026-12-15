@@ -765,6 +765,7 @@ import scala.jdk.CollectionConverters.*
                             )
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val composition = Composition(
+                              mediaTransactions = opened.transactor,
                               assetLinks = AssetLinkService(
                                 transactor = opened.transactor,
                                 sources = PostgresSourceFacts(PostgresSourceRepository()),
