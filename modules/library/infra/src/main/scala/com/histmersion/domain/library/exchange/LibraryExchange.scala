@@ -129,97 +129,31 @@ final class LibraryExchange private (
           }
         for
           localSources <- existing
-          incomingSources <- LibraryExchange.read[SourceLine](request, Kind.Source.entry, codec)
-          incomingFindings <- LibraryExchange.read[FindingLine](request, Kind.Finding.entry, codec)
-          incomingAliases <- LibraryExchange
-            .read[LibraryLine.Alias](request, Entry.Name("entities/aliases.ndjson"), codec)
-          encoding = LibraryExchange.Encoding(codec, localSources ++ incomingSources)
-          related <- request.entries
-            .filter(entry =>
-              Set(
-                Entry.Name("entities/edges.ndjson"),
-                Entry.Name("entities/unresolved-edges.ndjson"),
-                Entry.Name("entities/assessments.ndjson")
-              )(entry.name)
-            )
-            .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
-              for
-                found <- done
-                next <- encoding.related(entry, Map.empty)
-              yield found :+ next
-            }
-          locals <- localSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
+          localFindings <- captured.findings.foldLeft[Either[Problems, Vector[FindingLine]]](Right(Vector.empty)) {
             (done, row) =>
               for
                 found <- done
-                next <- encoding.candidate(row, captured.aliases.filter(_.uid == row.uid).map(_.value.former).toSet)
-              yield found :+ next
-          }
-          foreign <- incomingSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
-            (done, row) =>
-              for
-                found <- done
-                next <- encoding.candidate(row, incomingAliases.filter(_.sourceUid == row.uid).map(_.alias).toSet)
-              yield found :+ next
-          }
-          keys = (locals ++ foreign).map(value => value.value.uid -> value.value.citekey).toMap
-          localFindings <- captured.findings.foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) {
-            (done, row) =>
-              for
-                found <- done
-                source <- locals
-                  .find(_.value.citekey == row.citekey)
-                  .map(_.value.uid)
+                source <- localSources
+                  .find(_.citekey == row.citekey)
+                  .map(_.uid)
                   .toRight(NonEmptyVector.one(Source.Problem.Missing(row.citekey)))
-                next <- encoding.found(FindingLine.of(row, source), keys)
-              yield found :+ next
+              yield found :+ FindingLine.of(row, source)
           }
-          foreignFindings <- incomingFindings
-            .foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) { (done, row) =>
-              for
-                found <- done
-                next <- encoding.found(row, keys)
-              yield found :+ next
-            }
-        yield
-          val wanted = (locals ++ foreign).flatMap(_.body).toSet
-          val bodies = request.bodies ++ captured.sources
-            .flatMap(_.body)
-            .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
-            .toMap
-          LibraryPlan(
-            LibraryPlan.Sides(right = foreign, left = locals),
-            LibraryPlan.Sides(right = foreignFindings, left = localFindings),
-            request.settings,
-            request.editions,
-            bodies.view
-              .mapValues(body =>
-                MinHash.Text.sketch(MinHash.Text.lift.carried(body), request.settings.minhashSize, MinHash.Shingle(5))
-              )
-              .toMap,
-            bodies,
-            encoding,
-            aliases = incomingAliases.map(value =>
-              value
-                .into[LibraryPlan.Alias]
-                .withFieldRenamed(_.alias, _.former)
-                .withFieldRenamed(_.sourceUid, _.uid)
-                .withFieldComputed(_.foreign, _.sourceUid)
-                .withFieldRenamed(_.createdAt, _.created)
-                .transform
+          run <- LibraryExchange.planned(
+            request,
+            LibraryExchange.Snapshot(
+              localSources,
+              localFindings,
+              captured.aliases.map(LibraryLine.Alias.of),
+              captured.sources
+                .flatMap(_.body)
+                .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
+                .toMap
             ),
-            rawSources = foreign,
-            related = related,
-            fragments = bodies
-              .filter((digest, _) => wanted(digest))
-              .view
-              .mapValues(body =>
-                bodyLength.positive.toVector.flatMap(size =>
-                  Body.cut(Body.Text.lift.carried(body), size).chunks.map(chunk => Diff3.Text.lift.carried(chunk.text))
-                )
-              )
-              .toMap
+            codec,
+            bodyLength
           )
+        yield run
       case _ => refused(Bundle.Refused.ConcurrentSnapshot)
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
@@ -541,6 +475,95 @@ final class LibraryExchange private (
   private def refused[A](problem: Bundle.Refused): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
 object LibraryExchange:
+  final case class Snapshot(
+      sources: Vector[SourceLine],
+      findings: Vector[FindingLine],
+      aliases: Vector[LibraryLine.Alias],
+      bodies: Map[Bundle.Digest, Diff3.Text]
+  )
+
+  def planned(
+      request: MergePlanner.Request,
+      snapshot: Snapshot,
+      codec: Bundle.Codec,
+      bodyLength: Body.Length
+  ): Either[Problems, PlanRun] =
+    for
+      incomingSources <- read[SourceLine](request, Kind.Source.entry, codec)
+      incomingFindings <- read[FindingLine](request, Kind.Finding.entry, codec)
+      incomingAliases <- read[LibraryLine.Alias](request, Entry.Name("entities/aliases.ndjson"), codec)
+      encoding = Encoding(codec, snapshot.sources ++ incomingSources)
+      related <- request.entries
+        .filter(entry =>
+          Set(
+            Entry.Name("entities/edges.ndjson"),
+            Entry.Name("entities/unresolved-edges.ndjson"),
+            Entry.Name("entities/assessments.ndjson")
+          )(entry.name)
+        )
+        .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
+          for found <- done; next <- encoding.related(entry, Map.empty) yield found :+ next
+        }
+      locals <- snapshot.sources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
+        (done, row) =>
+          for
+            found <- done
+            next <- encoding.candidate(row, snapshot.aliases.filter(_.sourceUid == row.uid).map(_.alias).toSet)
+          yield found :+ next
+      }
+      foreign <- incomingSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
+        (done, row) =>
+          for
+            found <- done
+            next <- encoding.candidate(row, incomingAliases.filter(_.sourceUid == row.uid).map(_.alias).toSet)
+          yield found :+ next
+      }
+      keys = (locals ++ foreign).map(value => value.value.uid -> value.value.citekey).toMap
+      localFindings <- snapshot.findings.foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) {
+        (done, row) =>
+          for found <- done; next <- encoding.found(row, keys) yield found :+ next
+      }
+      foreignFindings <- incomingFindings.foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) {
+        (done, row) =>
+          for found <- done; next <- encoding.found(row, keys) yield found :+ next
+      }
+    yield
+      val wanted = (locals ++ foreign).flatMap(_.body).toSet
+      val bodies = request.bodies ++ snapshot.bodies
+      LibraryPlan(
+        LibraryPlan.Sides(right = foreign, left = locals),
+        LibraryPlan.Sides(right = foreignFindings, left = localFindings),
+        request.settings,
+        request.editions,
+        bodies.view
+          .mapValues(body =>
+            MinHash.Text.sketch(MinHash.Text.lift.carried(body), request.settings.minhashSize, MinHash.Shingle(5))
+          )
+          .toMap,
+        bodies,
+        encoding,
+        aliases = incomingAliases.map(value =>
+          value
+            .into[LibraryPlan.Alias]
+            .withFieldRenamed(_.alias, _.former)
+            .withFieldRenamed(_.sourceUid, _.uid)
+            .withFieldComputed(_.foreign, _.sourceUid)
+            .withFieldRenamed(_.createdAt, _.created)
+            .transform
+        ),
+        rawSources = foreign,
+        related = related,
+        fragments = bodies
+          .filter((digest, _) => wanted(digest))
+          .view
+          .mapValues(body =>
+            bodyLength.positive.toVector.flatMap(size =>
+              Body.cut(Body.Text.lift.carried(body), size).chunks.map(chunk => Diff3.Text.lift.carried(chunk.text))
+            )
+          )
+          .toMap
+      )
+
   final private case class Captured(
       sources: Vector[Captured.Scanned],
       findings: Vector[Finding],
