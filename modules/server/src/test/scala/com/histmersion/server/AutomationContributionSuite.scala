@@ -32,7 +32,7 @@ import util.data.exchange.{
   Span
 }
 import util.data.registry.Registry
-import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
+import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.identity.{IdentityExchange, Origin, PostgresIdentityExchange, Record}
 import util.nonempty.NonEmptyVector
 
@@ -57,7 +57,8 @@ final class AutomationContributionSuite extends FunSuite:
       identity: IdentityExchange,
       shared: SharedTransactor,
       site: Carried.Site,
-      moment: AtomicReference[Instant]
+      moment: AtomicReference[Instant],
+      planning: Option[SharedState[Unit]]
   ):
     def exchange: AutomationExchange = AutomationExchange(
       goals,
@@ -98,7 +99,8 @@ final class AutomationContributionSuite extends FunSuite:
             identity,
             shared,
             site,
-            moment
+            moment,
+            Some(shared.cell(()))
           )
         )
       case Twin.Postgres =>
@@ -112,7 +114,8 @@ final class AutomationContributionSuite extends FunSuite:
                 IdentityExchange(database.transactor, PostgresIdentityExchange()),
                 database.transactor,
                 site,
-                moment
+                moment,
+                None
               )
             )
           }
@@ -219,7 +222,10 @@ final class AutomationContributionSuite extends FunSuite:
             Vector.empty
           )
         )
-    MergePlanner(home.shared, value(MergeRule.Set.of(registry, Vector(home.exchange), foundation)))
+    val snapshots = value(MergeRule.Set.of(registry, Vector(home.exchange), foundation))
+    home.planning match
+      case Some(state) => MergePlanner.InMemory(state, snapshots)
+      case None        => MergePlanner(home.shared, snapshots)
 
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
 
