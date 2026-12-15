@@ -152,23 +152,23 @@ content, links, aliases, critique attribution and the relationship between delet
 Queries have total orders; canonical row projections retain duplicate rows. R8 independently proves history
 ordering. No later checkpoint replaces next's state. This closes all 36 combined row/section entries.
 
-The resulting ledger is 162 `same`, 64 `intended`, 201 `notYet`. Of 225 entries owned by R slices, 161 are
-`same`, 63 `intended`, **one remains `notYet`**: `articles:835`, the JSON-RPC envelope question below.
+The resulting ledger is 162 `same`, 65 `intended`, 200 `notYet`. Of 225 entries owned by R slices, 161 are
+`same`, 64 `intended`; `articles:835` is accepted by the owner's December 15 decision in migration §6.
 A further 24 open entries belong to M4 source setup/referrers; 176 belong to M8. Four empty branch section
 markers are structural equality only: their local writes have separate replay, and no marker is counted as
 proof of an M8 import. A bijection test checks these exact four empty markers. R17 does not certify the full
 restored-copy/native M5 acceptance gates complete.
 
 The explicit unresolved-heading audit is `oracle/research/r17-audit.tsv`, checked against every non-M8
-`notYet` entry. It distinguishes missing evidence from a refusal whose exact protocol-envelope policy is still
-unclear. Decisions already recorded on December 14 are not returned to the owner as new questions.
+`notYet` entry. All 24 now belong to M4. Decisions already recorded on December 14 and 15 are not returned
+to the owner as new questions.
 
 | recorded decision / remaining question | master | next / affected evidence |
 |---|---|---|
 | attribution and operation arguments (R6/R7/R9; accepted December 14) | puts record `unattributed` with REST/MCP surface; tool arguments are `article`/`patch`; replacement/rename versions preserve master's creator conventions | `manual` with unrecorded surface; tools use `body`. Successful put replies retain and normalize the actual stored UID instead of dropping it, compare all other answer fields, and assert the accepted creator separately. The complete scenario compares every original final-row projection |
 | conditional patch status (R7; accepted December 14) | both stale and malformed `ifUpdatedAt` answer 412 `precondition_failed`, comparing master's rendered text | stale answers 409 `article/Stale`, malformed answers 400; instants compare by value. `articles:4327` and `4344` are `intended` with real refusal/no-write replay |
 | missing article MCP refusal (R2; accepted December 14) | italic refusal followed by `Find a slug with list_articles.` | error tool result without that hint; `articles:1700` is `intended` under the exact R2 migration row |
-| JSON-RPC envelope question (`articles:835`) | refused `put_article` is a JSON-RPC `error` with code -32602 | next's error tool result carries problem sentences. R6's accepted body/argument/attribution row does not explicitly settle this change of JSON-RPC envelope; it stays `notYet`, not a newly invented `intended` |
+| JSON-RPC envelope (`articles:835`; accepted December 15) | refused `put_article` is a JSON-RPC `error` with code -32602 | next keeps its tool result marked as an error with problem sentences. Migration §6 records the owner decision 2026-12-15; the unchanged recorded call replays as `intended` |
 | goal-filter omission, not exercised by the oracle | `article list --goal` restricts cited sources through the goal's source links | no goal parameter/filter is declared. This needs the missing service-backed implementation or an explicit owner decision; the CLI snapshot alone does not accept its removal |
 | article page shell and review refusal (R16; accepted December 14) | original favicon/theme/page scripts and class hooks; unknown review words tolerated in the synthetic page fixture | shared CSP/build-versioned shell and generated classes; unreadable review/unknown goal stage refuses. Six page entries are `intended` under the exact shell/class projection; immutable raw answers remain unchanged |
 

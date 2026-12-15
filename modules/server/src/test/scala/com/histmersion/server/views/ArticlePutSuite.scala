@@ -146,7 +146,9 @@ final class ArticlePutSuite extends FunSuite:
       }
       val call = step("tool put_article refused (an unknown key)")
       val refused = send(Method.POST, "/mcp", call.body.replace("\"article\":", "\"body\":"))
-      assert(refused.contains("\"isError\" : true") || refused.contains("\"error\""), refused)
+      assert(refused.startsWith("200 ") && refused.contains("\"isError\" : true"), refused)
+      assert(refused.contains("nope"), refused)
+      assert(!refused.contains("-32602"), refused)
     }
     assertEquals(state.get(), ResearchState.empty)
 
