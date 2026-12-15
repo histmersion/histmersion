@@ -97,7 +97,8 @@ final case class PlanQuestions(drafts: Vector[PlanQuestions.Issue]):
       ),
       errors.result().distinct,
       applied = applied.result(),
-      used = supplied.values.toVector.filter(answer => included(answer.issue)).sortBy(_.issue)
+      used = supplied.values.toVector.filter(answer => included(answer.issue)).sortBy(_.issue),
+      declaration = live
     )
 
 object PlanQuestions:
@@ -275,8 +276,16 @@ object PlanQuestions:
       issues: Vector[Resolved],
       errors: Vector[Problems],
       applied: Vector[Answer],
-      used: Vector[Answer]
+      used: Vector[Answer],
+      declaration: Vector[Resolved]
   ):
+    def remember: Vector[(Id, Choice)] = declaration
+      .filter(_.condition.isEmpty)
+      .flatMap(value =>
+        value.decision
+          .filter(decision => decision.by == DecidedBy.Resolution || decision.by == DecidedBy.Policy)
+          .map(decision => value.issue.id -> decision.choice)
+      )
     def decision(id: Id): Option[Choice] =
       issues.find(value => value.issue.id == id && value.condition.isEmpty).flatMap(_.decision).map(_.choice)
 

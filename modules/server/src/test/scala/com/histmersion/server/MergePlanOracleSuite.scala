@@ -121,6 +121,23 @@ final class MergePlanOracleSuite extends FunSuite:
       val expectedPlan = DataOracle.json(block.split("-- plan\n")(1).split("-- rows\n")(0))
       val actualPlan = MergeOracleView.plan(result, request.answers)
       same(actual = actualPlan, expected = expectedPlan, path = "plan")
+      val sections = block
+        .split("(?m)^-- ")
+        .toVector
+        .drop(1)
+        .map { part =>
+          val lines = part.linesIterator.toVector
+          lines.head -> lines.tail.reverse.dropWhile(_.isEmpty).reverse
+        }
+        .toMap
+      MergeOracleView.effects(result).toVector.sortBy(_._1).foreach { (section, actual) =>
+        assertEquals(actual, sections(section), section)
+      }
+      same(
+        actual = MergeOracleView.tally(result),
+        expected = DataOracle.json(sections("apply: tally").mkString("\n")),
+        path = "apply.tally"
+      )
       val finalLines = block
         .split("-- final lines\n")(1)
         .trim

@@ -4,7 +4,7 @@ package server
 import domain.kernel.problem.Problem
 import domain.library.LibraryPlan
 import kernel.Newtype
-import util.data.exchange.{Bundle, Diff3, Entry, MatchWeights, MergePlanner, PlanMatches, PlanQuestions}
+import util.data.exchange.{Bundle, Diff3, Entry, MatchWeights, MergePlanner, PlanMatches, PlanMerge, PlanQuestions}
 
 import hearth.kindlings.jsoniterjson.Json
 import io.github.iltotore.iron.constraint.any.Pure
@@ -14,6 +14,41 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object MergeOracleView:
+  def effects(value: MergePlanner.Result): Map[String, Vector[String]] =
+    val effects = value.merge.effects
+    val kinds = value.rows.map(row => row.line.foreign -> row.line.kind).toMap
+    Map(
+      "notes" -> value.merge.notes.map(Text.raw(_)),
+      "old citekeys left out" -> value.skippedAliases.toVector.map(Text.raw(_)).sorted,
+      "apply: folds" -> value.merge.folds
+        .sortBy(fold => (kinds(fold.from).ordinal, fold.from.toString))
+        .map(fold => s"Fold(${kinds(fold.from).toString},${fold.from.toString},${fold.to.toString})"),
+      "apply: renames" -> value.merge.renames
+        .filter(_.side == PlanMerge.Side.Local)
+        .map(rename => s"(${rename.uid.toString},${Text.raw(rename.from)},${Text.raw(rename.to)})"),
+      "apply: snapshots" -> effects.snapshots.toVector.map(_.toString).sorted,
+      "apply: versions" -> effects.versions.map(version =>
+        s"ExtraVersion(${version.article.toString},${Text.raw(version.body)},${version.summary.map(Text.raw(_)).toString},${Moment.written(version.versionOf)})"
+      ),
+      "apply: copies" -> effects.copies.map(line => Text.raw(line.payload)),
+      "apply: attestations" -> effects.anchors.map { anchor =>
+        val location = anchor.anchor.fold("None")(at => s"Some(Anchor(${at.start.toString},${at.end.toString}))")
+        s"AttestationFix(${anchor.uid.toString},$location,${anchor.chunk.toString},${anchor.action == PlanMerge.AnchorAction.Drop})"
+      },
+      "apply: tombstones" -> effects.tombstones.map(_.toString),
+      "apply: body renames" -> effects.bodyRenames.toVector.map { (uid, renames) =>
+        s"(${uid.toString},${renames.map(rename => s"(${Text.raw(rename.from)},${Text.raw(rename.to)})").mkString("List(", ", ", ")")})"
+      }.sorted,
+      "apply: reviews" -> effects.reviews.map(Text.raw(_)),
+      "apply: remember" -> value.issues.remember.map((id, choice) => s"${Text.raw(id)} = ${Text.raw(choice.wire)}"),
+      "apply: touch" -> effects.touch.toVector.map(_.toString).sorted
+    )
+
+  def tally(value: MergePlanner.Result): Json = Json.obj(PlanMerge.Count.values.toVector.map { count =>
+    val name = count.toString
+    (name.take(1).toLowerCase(Locale.ROOT) + name.drop(1)) -> Json.fromInt(value.merge.effects.tally.count(_ == count))
+  }*)
+
   def lines(value: MergePlanner.Result): Vector[(String, Json)] =
     val records = value.preview
     records.zipWithIndex.sortBy((entry, index) => (Entry.bundleOrder.indexOf(entry.name), index)).map { (entry, _) =>
@@ -207,9 +242,9 @@ object MergeOracleView:
   private object Weight extends Newtype[Double, Pure]:
     def json(value: MatchWeights.Weight): Json = Json.fromDouble(unwrap(lift.carried(value))).get
   private object Moment extends Newtype[Instant, Pure]:
-    def json(value: Bundle.Time): Json = Json.fromString(
+    def json(value: Bundle.Time): Json = Json.fromString(written(value))
+    def written(value: Bundle.Time): String =
       DateTimeFormatter
         .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.ROOT)
         .withZone(ZoneOffset.UTC)
         .format(unwrap(lift.carried(value)))
-    )

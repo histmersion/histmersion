@@ -44,6 +44,21 @@ final class PlanQuestionsSuite extends FunSuite:
   )
   private def gate: Issue = issue(Id("S-gate"), PlanQuestions.Kind.SameWork, Vector(Alt.Map, Alt.Both))
 
+  test("remembered answers keep declaration order independently of display and supplied order") {
+    val first = issue(Id("S-z"), PlanQuestions.Kind.NotesDiffers, Vector(Alt.KeepLeft, Alt.KeepRight))
+    val second = issue(Id("S-a"), PlanQuestions.Kind.SummaryDiffers, Vector(Alt.KeepLeft, Alt.KeepRight))
+    val answers = Vector(second, first).map(value => PlanQuestions.Answer(value.id, choice(Alt.KeepRight), None))
+    val result = PlanQuestions(Vector(first, second)).resolved(answers, Map.empty, None)
+    assertEquals(result.issues.map(_.issue.id), Vector(second.id, first.id))
+    assertEquals(result.remember.map(_._1), Vector(first.id, second.id))
+    assertEquals(
+      PlanQuestions(Vector(first, second))
+        .resolved(Vector.empty, answers.map(answer => answer.issue -> answer.choice).toMap, None)
+        .remember,
+      Vector.empty
+    )
+  }
+
   test("persisted decisions round-trip every alternative and reject malformed arguments"):
     Alt.values.foreach { alternative =>
       val value = choice(alternative)
