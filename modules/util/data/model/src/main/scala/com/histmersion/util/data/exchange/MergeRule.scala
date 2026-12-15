@@ -81,24 +81,35 @@ object MergeRule:
               case Right(run)     => gathered(tail, found :+ run)
       detached match
         case pending: Pending if pending.request == request =>
-          gathered(pending.captured.toList, Vector.empty).map { runs =>
+          gathered(pending.captured.toList, Vector.empty).flatMap { runs =>
+            val missing = runs.foreign
+              .map(_.kind)
+              .distinct
+              .sortBy(_.ordinal)
+              .find(kind =>
+                registry.mergeRules.exists((owner, rule) => rule.kind == kind && !bindings.exists(_.owner == owner))
+              )
             val base = pending.base
             val labels = runs.runs.flatMap(_.labels.toVector).groupMapReduce(_._1)(_._2)(_ ++ _)
-            MergePlanner.Input(
-              request.manifest,
-              base.here,
-              runs,
-              base.aliases,
-              base.ledger,
-              tombstoned = base.tombstoned,
-              live = base.live ++ runs.local.map(_.uid),
-              labels = labels,
-              remembered = base.remembered,
-              problems = base.problems,
-              bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
-              removedAliases = base.removedAliases,
-              fragments = runs.runs.flatMap(_.fragments.toVector).toMap
-            )
+            missing
+              .map(kind => NonEmptyVector.one(Refused.MissingBinding(kind.entry)))
+              .toLeft(
+                MergePlanner.Input(
+                  request.manifest,
+                  base.here,
+                  runs,
+                  base.aliases,
+                  base.ledger,
+                  tombstoned = base.tombstoned,
+                  live = base.live ++ runs.local.map(_.uid),
+                  labels = labels,
+                  remembered = base.remembered,
+                  problems = base.problems,
+                  bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
+                  removedAliases = base.removedAliases,
+                  fragments = runs.runs.flatMap(_.fragments.toVector).toMap
+                )
+              )
           }
         case _: Pending => Left(NonEmptyVector.one(Refused.ChangedRequest))
         case _          => Left(NonEmptyVector.one(Refused.UnexpectedSnapshot))
