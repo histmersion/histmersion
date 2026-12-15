@@ -33,7 +33,8 @@ object Projection:
       target: Vector[Command.Word],
       follow: Command.Parameter.Name,
       mode: Action.Mode = Action.Mode.Preview,
-      following: Action.Following = Action.Following.Requested
+      following: Action.Following = Action.Following.Requested,
+      single: Vector[Command.Parameter.Name] = Vector.empty
   ) derives CanEqual,
         KindlingsJsonValueCodec,
         KindlingsSchema

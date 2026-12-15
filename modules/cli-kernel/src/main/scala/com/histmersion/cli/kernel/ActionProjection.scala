@@ -21,12 +21,14 @@ final class ActionProjection(listing: Command.Listing):
             value.asBoolean.map(value => Some(value)).toRight(s"${job.preview.spelled} must be true or false")
           )
           apply = explicit.orElse(preview.map(!_)).getOrElse(job.mode == Projection.Action.Mode.Apply)
-          follow = original.query
+          requested = original.query
             .collectFirst { case (name, value) if name == job.follow.spelled => value == "true" }
-            .getOrElse(apply && job.following == Projection.Action.Following.Automatic)
+          single = job.single.exists(name => fields(name.spelled).flatMap(_.asString).exists(_.trim.nonEmpty))
+          asynchronous = apply && (!single || requested.contains(true))
+          follow = requested.getOrElse(asynchronous && job.following == Projection.Action.Following.Automatic)
           _ <- Either.cond(!follow || apply, (), s"--${job.follow.spelled} needs an applied job")
           destination <-
-            if !apply then Right(prepared.command)
+            if !asynchronous then Right(prepared.command)
             else
               listing.commands
                 .find(_.words == job.target)
