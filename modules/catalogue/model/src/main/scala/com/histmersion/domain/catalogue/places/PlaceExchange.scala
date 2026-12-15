@@ -14,6 +14,7 @@ import hearth.kindlings.optics.syntax.*
 import java.util.Locale
 
 trait PlaceExchange:
+  def candidates(using ReadTx): Either[Problems, Vector[Place]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[PlaceExchange.Recorded]]
@@ -97,6 +98,7 @@ object PlaceExchange:
         )
 
   trait Repository:
+    def candidates(using ReadTx): Either[Problems, Vector[Place]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]]
@@ -104,11 +106,20 @@ object PlaceExchange:
   def apply(repository: Repository): PlaceExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PlaceExchange:
+    def candidates(using ReadTx): Either[Problems, Vector[Place]] = repository.candidates
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[CatalogueState]) extends PlaceExchange:
+    def candidates(using ReadTx): Either[Problems, Vector[Place]] = Right(
+      state
+        .get()
+        .places
+        .values
+        .toVector
+        .sortBy(value => Bundle.Cursor.lift.carried(value.id))(using Bundle.Cursor.codepoint)
+    )
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[Recorded]] =

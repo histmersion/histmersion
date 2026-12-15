@@ -10,12 +10,14 @@ import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 trait PeriodExchange:
+  def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[StoredPeriod]]
 
 object PeriodExchange:
   trait Repository:
+    def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]]
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]]
@@ -23,11 +25,15 @@ object PeriodExchange:
   def apply(repository: Repository): PeriodExchange = Implementation(repository)
 
   final private class Implementation(repository: Repository) extends PeriodExchange:
+    def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] = repository.candidates
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]] = repository.records(scope, after, size)
 
   final class InMemory(state: SharedState[PeriodService.State]) extends PeriodExchange:
+    def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] = Right(
+      state.get().periods.sortBy(value => Bundle.Cursor.lift.carried(value.period.id))(using Bundle.Cursor.codepoint)
+    )
     def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
         ReadTx
     ): Either[Problems, Vector[StoredPeriod]] =

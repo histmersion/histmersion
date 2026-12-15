@@ -99,6 +99,10 @@ final class PeriodExchangeSuite extends FunSuite:
         assert(world.service.write(Vector(seed), Dataset.Seed).isRight)
         assert(world.service.write(Vector(first, second), Dataset.Local).isRight)
         assertEquals(
+          world.read(world.exchange.candidates).map(_.map(value => value.period.id -> value.dataset)),
+          Right(Vector(second.id -> Dataset.Local, seed.id -> Dataset.Seed, first.id -> Dataset.Local))
+        )
+        assertEquals(
           world.service.search(PeriodSearch(None, None, None, None)).map(_.map(_.id)),
           Right(Vector(seed.id, second.id, first.id))
         )

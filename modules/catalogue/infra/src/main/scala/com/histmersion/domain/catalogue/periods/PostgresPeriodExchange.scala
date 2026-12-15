@@ -19,6 +19,23 @@ import hearth.kindlings.optics.syntax.*
 final class PostgresPeriodExchange extends PeriodExchange.Repository:
   private type Columns = (PeriodRow.Tuple, (Id[Record], Id[Origin], Bundle.Time, String))
 
+  def candidates(using ReadTx): Either[Problems, Vector[StoredPeriod]] =
+    sql"""${PeriodRow.selected} ORDER BY id COLLATE "C"
+       """.query[PeriodRow.Tuple].rows.flatMap { tuples =>
+      val decoded = tuples.map(value =>
+        PeriodRow
+          .fromTuple(value)
+          .stored
+          .left
+          .map(problem =>
+            NonEmptyVector.one(DatabaseProblem.Unreadable(table = Schema.Table("periods"), column = problem.column))
+          )
+      )
+      NonEmptyVector
+        .from(decoded.flatMap(_.left.toOption.toVector.flatMap(_.toVector)))
+        .toLeft(decoded.flatMap(_.toOption))
+    }
+
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
   ): Either[Problems, Vector[StoredPeriod]] =

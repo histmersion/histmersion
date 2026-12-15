@@ -94,6 +94,10 @@ final class PlaceExchangeSuite extends FunSuite:
         )
         assert(service.add(input).isRight)
         assert(service.add(input.modify(_.id).setTo(Place.Id("a_second"))).isRight)
+        assertEquals(
+          read(exchange.candidates).map(_.map(_.id)),
+          Right(Vector(Place.Id("a_second"), input.id))
+        )
         def records(
             scope: Bundle.Scope,
             after: Option[Id[Record]],
