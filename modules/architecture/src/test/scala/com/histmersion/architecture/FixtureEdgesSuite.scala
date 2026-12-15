@@ -24,6 +24,28 @@ final class FixtureEdgesSuite extends FunSuite:
       Set("plugin-testkit" -> "plugin-fixtures-testkit-probe", "server" -> "plugin-fixtures-media-trace")
     )
 
+  test("every test-only edge is one of the owner's: the two fixtures and the server's tests' console"):
+    val source = Source.fromResource("histmersion/project-edges.tsv")
+    val edges = try
+      source
+        .getLines()
+        .toVector
+        .map(_.split("\t").toVector)
+        .collect {
+          case Vector(part, _, "test", target) if !(part.startsWith("plugins-") && target == "plugin-testkit") =>
+            part -> target
+        }
+        .toSet
+    finally source.close()
+    assertEquals(
+      edges,
+      Set(
+        "plugin-testkit" -> "plugin-fixtures-testkit-probe",
+        "server" -> "plugin-fixtures-media-trace",
+        "server" -> "console"
+      )
+    )
+
   test("no main or runtime edge reaches a plugin fixture"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val reached = try

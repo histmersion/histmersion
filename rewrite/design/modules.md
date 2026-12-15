@@ -47,7 +47,7 @@ Composition and clients:
 | `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
 | `boundary-raster` | binary raster and vector-tile codecs; fixed file-format identifiers and algorithm constants belong here under the owner's format-part decision; `util-basemap-infra` uses it at the tile and elevation-file boundary | newtype, domain-kernel; no HTTP, storage or application area | JVM |
 | `boundary-geometry` | binary geometry codecs (EWKB and WKB, as master's bundle archives carry them); fixed format masks, flags and SRIDs belong here under the owner's format-part decision; only `catalogue-infra` uses it | newtype, domain-kernel; no HTTP, storage or application area | JVM |
-| `console` | the `Console` interface and stream adapters (as today) | — | JVM |
+| `console` | the `Console` interface and stream adapters (as today); also on the server's test class path only, for test programs whose stdout is a protocol a dev script reads (owner decision 2026-12-15, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`) | — | JVM |
 | `cli-kernel` | the CLI's runtime: command tree from operation descriptors, exit codes from outcomes, job following | wire-kernel, console, sttp client | JVM |
 | `web-kernel` | the page's runtime: the one request type, typed state keys, the DOM facade, entitlements | wire-kernel (JS), Laminar | JS |
 | `enforcement-rules` | the compiler plugin (`../enforcement.md` §3); a build input, never a run-time dependency | the Scala 3 compiler | JVM |
