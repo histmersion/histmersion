@@ -22,7 +22,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S4** bundle container/export/verify/upload | container, service/twins and public transport implemented; local evidence §20; nonempty owner replay remains unproved | whole/since manifest/entry/blob equality; bounded-memory streaming; corruption/confinement/cleanup tests and export-action surface decision |
 | **S5a** library contribution | owner export and decision scope audited in §32; registered canonical exports, compact whole/since equality and populated evidence handoff on both twins | S6/S8/S9 retain import-dependent home mutations, planning, apply and final-row execution; no complete exchange-scenario acceptance |
 | **S5b** catalogue contribution | registered four-kind and seven-auxiliary contribution; canonical owner decisions, twin contracts and compact whole/since replay; §34 | S6/S7 execute all three planning rounds; S8/S9 imports/apply/ledger/final rows remain pending |
-| **S5c** research contribution | copied exchange/lint answers present | actual Article/ArticleVersion/aliases/history/derived link adapters; M5 R17 integration and final rows on both twins |
+| **S5c** research contribution | registered article/version/alias owner adapter, retained history, pure decisions and shared twin replay; §36 | S6/S8/S9 retain import/plan/apply/ledger/final-state execution; no complete exchange-scenario acceptance |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
 | **S6** planner/proofs | not started | complete 24,602-line planner answer, production decision adapters, generated laws and valid cache-off Stainless rename/fold/determinism verdicts |
@@ -1753,3 +1753,91 @@ audit inspected all 30 changed Scala files with zero mismatches; `git diff --che
 prerequisite is needed for these S5e owner data paths. Work remains local on `m8-s5ce`, without a push.
 Code commits are `d8fa5fbf17` (identity ports), `7f7754fdba` (automation services/adapters) and
 `2fc517a88b` (identity composition and production registration). CI was not run.
+
+## 36. S5c research owner exchange contribution (2026-12-15)
+
+The research owner now supplies Article, ArticleVersion and article-alias entries through the existing
+util-data carried port. Production composition registers its reader after library, preserving the declared
+owner order. M5 R17's `ResearchData` declaration, typed payloads, goldens and pending handoff remain intact.
+No media adapter or S5d prerequisite was needed.
+
+`ArticlePlan` owns same-text, keep-local, fast-forward, absent-ancestor, clean three-way and conflicting
+three-way decisions. Retained common versions have a unique clock/UID order. Article folds preserve local
+identity, creator and ordinary fields, retaining the local summary/period when present and joining tags and
+regions with the existing normalized unions. Source relabels apply simultaneously, preserving link suffixes,
+escaped prose and figure syntax. `TextMerge` preserves blank lines, Unicode and trailing newlines, and exposes
+the original text and both alternatives for each conflict.
+
+`ArticleExchange` supplies detached, ordered owner snapshots and carried article/version/alias writes. Article
+updates refuse a stale expected clock; retained versions keep their UID, origin, parent UID, creator, body,
+summary, version-of clock and replacement clock. Renames retain history identity and update its parent slug.
+Aliases keep their independently recorded creation clocks and existing conflicting aliases. Historical UTF-8
+bodies are content-addressed blobs; readers supply configured chunks outside the snapshot transaction.
+Archive projections use Chimney and the existing Kindlings codecs, with the R17 wire payloads decoded in the
+shared contract. No review-ledger carried kind, disk store, schema or migration was added.
+
+The memory owner records history identities and alias clocks in its existing `SharedState`, using the supplied
+identity source, local origin and clock. Incomplete fixture metadata refuses a snapshot rather than fabricating
+an identity or clock. Ordinary article replacements and library source referrers retain this metadata. Source
+renames update article body/reason text and derived links through their existing owner services. The derived
+rebuild reads canonical source identities through `SourceService`; a reference becomes a source citation once
+its source is present. Research writes, history, aliases and identity redirects join the ambient transaction.
+UID redirects remain identity-owned; no identity SQL moved into research or util-data.
+
+| Assignment | Executable evidence | Boundary |
+|---|---|---|
+| Original exporter setup and later article mutations | `ResearchContributionSuite`, memory and PostgreSQL; compact requests 0–7, 11, 14, 15 and 17 | Actual source and article services; no imported or later checkpoint state |
+| Initial whole, changed whole and since projections | Same suite, compact archive requests 8/19/20 and unchanged `research/exchange.txt` whole/since entries | Ordered article/version/alias comparisons with existing identity/time/digest normalization; raw revision equivalence is not claimed |
+| Clean and conflicting three-way text, retained common versions | Same shared suite plus `ArticlePlanSuite` and `TextMergeSuite` | Owner-created and owner-retained history on both twins; S6 composes questions and resolutions |
+| Renamed slugs, retained versions and UID redirects | Same shared suite | Identity/parent/history preservation, independently clocked aliases, atomic commit/rollback; S9 selects and applies global folds |
+| Source mutations and derived links/reasons | Same shared suite | Ordinary library rename invokes the research referrer; derived rebuilding calls the public source service |
+| Total order and strict cutoffs | Same shared suite | Reverse insertion, tied clocks, unsigned UID ordering, punctuation in aliases, one-row pages and cutoff equality |
+
+All import, plan, apply, ledger and final-state sections retain their S6/S8/S9 assignments in the unchanged
+M5 R17 handoff and M8 replay ledgers. The home/inc/copy branches are not seeded or claimed here. Full mirror,
+public lint, restored-copy density/budgets, cross-reading and global equivalence retain their other M8 slices.
+No master answer, capture, ledger classification, enforcement file or suppression was changed. CI was not run.
+
+Final validation used the pinned GraalVM JDK 25.0.5.1, sbt 2.1.2 and product Scala 3.10.2-RC2. Root
+`Test/compile` passed on the final source tree. Every test selection used `<project>/testOnly *` to bypass
+result caching. The selected parts for each area were model, infra, wire, wire-js, surface, config and verified.
+
+| Check | Suite runs | Cases | Result |
+|---|---:|---:|---|
+| All seven util-data parts | 26 | 114 | Passed |
+| All seven research parts | 57 | 386 | Passed |
+| All seven library parts | 102 | 683 | Passed |
+| Architecture | 10 | 20 | Passed |
+| Complete server | 126 | 1,040 | Passed |
+| Total | **321** | **2,243** | **Zero failed or ignored** |
+
+The final research contribution suite passed 15 cases, including all three original export boundaries on both
+twins, successful redirects, retained-history rollback, duplicate-slug refusal, distinct history clocks and
+ordered one-row pagination. The pure text tests also distinguish an insertion's empty base vector from
+replacement of an actual blank line. The first full matrix passed every non-server selection, then its server
+format gate observed an unfinished test edit and returned `[E-FORMAT] server (test)`. After formatting and freezing
+the source, root compilation, every research part, architecture and the complete server suite passed again.
+The final source contains the reviewed typed duplicate-slug refusal and lossless conflict-line vectors.
+
+The invocations used `sbt --server -batch` to retain the test environment. All databases were scratch names
+ending `_test` on `127.0.0.1:55473`. Library-infra suites ran serially through a transient sbt setting; server
+forks used transient `-Djava.awt.headless=true`. No timeout, assertion, test or enforcement setting was disabled.
+The enabled real converter test passed from a temporary project using the prepared interpreter, with bytecode
+writes disabled and offline dependencies. No Python package was installed or upgraded.
+
+`scripts/enforcement/format-check.sh` passed its parse-error canary and tracked-source check. The written-import
+audit inspected all 15 changed Scala files with zero mismatches; `git diff --check` passed. Logs are
+`target/m8-s5c-final-gates.log`, `target/m8-s5c-final-recheck.log`, `target/m8-s5c-format-last.log` and
+`target/m8-s5c-imports-last.log`. No further implementation blocker or owner decision is needed for S5c.
+The work remains local on `m8-s5c`, without a push. Commits contain PGP signature packets. Local verification
+could not read the GPG trust database (`Operation not permitted`); escalation returned `approval request failed`.
+
+Commit boundaries, with paths relative to each named part's Scala source/test root:
+
+| Subject | Files |
+|---|---|
+| Add research ancestry and three-way text decisions | research-model `articles/ArticlePlan.scala`, `articles/TextMerge.scala`; model tests `ArticlePlanSuite.scala`, `TextMergeSuite.scala` |
+| Carry research exchange records through owner services | research-model `articles/{Article,ArticleExchange,ArticlePlan,ArticleService,ResearchReferrer,ResearchState,TextMerge}.scala`, model test `TextMergeSuite.scala`; research-infra `articles/PostgresArticleExchange.scala`, `data/ResearchExchange.scala`, `stored/ResearchLine.scala`; server `BundleWiring.scala`, `histmersionServer.scala`, test `ResearchContributionSuite.scala` |
+| Record S5c research owner acceptance | `rewrite/m8/acceptance.md` |
+
+Code commits are `d3798ac73b` (pure decisions) and `50bbcaca13` (owner integration and shared evidence).
