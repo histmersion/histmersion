@@ -190,7 +190,7 @@ object MergePlanner:
         .flatMap(line =>
           parentLines.get(line.foreign).filter(_.label != line.label).map(next => line.label -> next.label)
         )
-        .toMap
+        .toMap ++ parents.relabels
       relinked <- parents.relinked(citekeys)
       remaining = PairQuestions(
         input,
@@ -203,7 +203,9 @@ object MergePlanner:
       contributions = first.merge.followedBy(changed.merge)
       folds <- PlanFolds.of(contributions.folds)
       _ <- validRenames(input, raw, contributions.renames)
-      renamed = (contributions.replacements.map(line => line.uid -> line.label) ++
+      renamed = (changed.next.foreign.map(line => line.uid -> line.label) ++ contributions.replacements.map(line =>
+        line.uid -> line.label
+      ) ++
         contributions.renames.map(rename => rename.uid -> rename.to)).toMap
       folded <- changed.next.localized(folds.folds.map(fold => fold.from -> fold.to).toMap, renamed)
       projected <- folded.projected

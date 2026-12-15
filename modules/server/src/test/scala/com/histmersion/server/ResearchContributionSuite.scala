@@ -339,6 +339,35 @@ final class ResearchContributionSuite extends FunSuite:
     readFromString[ResearchLine.Article](result.rows.find(_.line.kind == Kind.Article).get.line.payload.shown)
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: taking a concurrent article preserves its renamed slug under the same UID"):
+      given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory) { work =>
+          val local = article.modify(_.body).setTo(Article.Body("local"))
+          val incoming =
+            local.modify(_.slug).setTo(Slug("renamed-walls")).modify(_.body).setTo(Article.Body("incoming"))
+          accepted(home.exchange.stored(local, None))
+          accepted(work.exchange.stored(incoming, None))
+          val service = planner(home)
+          val asked = request(work)
+          val issue = accepted(service.plan(asked)(using readGrant)).issues.issues.head.issue
+          val before = carried(home) -> carried(work)
+          val answered = asked
+            .modify(_.answers)
+            .setTo(
+              Vector(
+                PlanQuestions.Answer(issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
+              )
+            )
+          val result = accepted(service.plan(answered)(using readGrant))
+          assertEquals(plannedArticle(result).uid, local.uid)
+          assertEquals(plannedArticle(result).slug, incoming.slug)
+          assertEquals(plannedArticle(result).body, incoming.body)
+          assertEquals(result.rows.head.decision, BundlePlan.Decision.FastForward)
+          assertEquals(carried(home) -> carried(work), before)
+        }
+      }
+
     test(s"${twin.label}: native planning merges retained history and previews its effects without writes"):
       given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)
       withWorld(twin) { home =>

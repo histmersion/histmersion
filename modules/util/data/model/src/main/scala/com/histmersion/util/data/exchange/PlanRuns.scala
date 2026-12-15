@@ -10,6 +10,7 @@ import scala.annotation.tailrec
 final case class PlanRuns(runs: Vector[PlanRun]):
   def foreign: Vector[BundlePlan.Line] = runs.flatMap(_.foreign)
   def local: Vector[BundlePlan.Line] = runs.flatMap(_.local)
+  def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = runs.flatMap(_.relabels.toVector).toMap
   def matches(input: MergePlanner.Input): Vector[SourcePair] = runs.flatMap(_.matches(input))
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = runs.flatMap(_.sourceQuestions(context))
   def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = runs.flatMap(_.ownedQuestions(context))

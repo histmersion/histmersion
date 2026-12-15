@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.kernel.entity.Id
+import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -39,7 +39,7 @@ import util.data.exchange.{
 }
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
-import util.identity.{Ids, Origin}
+import util.identity.{Ids, Origin, Record}
 import util.nonempty.NonEmptyVector
 import util.storage.{Files, Location}
 
@@ -51,6 +51,7 @@ import munit.FunSuite
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, ZoneOffset}
 import java.util.{SplittableRandom, UUID}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -135,10 +136,15 @@ final class LibraryPlanningContractSuite extends FunSuite:
     def shared: SharedTransactor
     def planner(snapshots: MergePlanner.Snapshots): MergePlanner
 
-  final private class MemoryWorld(memory: SharedMemory, seed: Long) extends World:
+  final private class MemoryWorld(memory: SharedMemory, seed: Long, first: Option[Id[Record]] = None) extends World:
     private val state = memory.cell(LibraryState.empty)
     private val planning = memory.cell(())
-    private val location = site(seed)
+    private val offered = AtomicReference(first)
+    private val fallback = site(seed)
+    private val assigned = new IdSource:
+      def next[E](): Id[E] =
+        offered.getAndSet(None).fold(fallback.ids.next[E]())(value => Id.of[E](UUID.fromString(value.toString)))
+    private val location = fallback.modify(_.ids).setTo(assigned)
     val sources: SourceService = SourceService.InMemory(state, location)
     private val assessments =
       AssessmentService.InMemory(memory.cell(AssessmentService.State.empty), sources, location.clock)
@@ -252,6 +258,33 @@ final class LibraryPlanningContractSuite extends FunSuite:
     val label = twin match
       case Twin.Memory   => "memory"
       case Twin.Database => "database"
+
+    test(s"$label: a known source keeps an incoming rename and its finding prefix when that side is taken") {
+      fixture(twin) { home =>
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val work = MemoryWorld(SharedMemory(), 77L, Some(left.uid))
+        val right = insert(work, Citekey("zzwork1995_history"), put)
+        assertEquals(right.uid, left.uid)
+        val service = planner(home)
+        val asked = request(work)
+        val open = result(service.plan(asked)(using readGrant))
+        val issue = open.issues.issues.find(_.issue.kind == PlanQuestions.Kind.ChangedBothSides).get.issue
+        val answered = asked
+          .modify(_.answers)
+          .setTo(
+            Vector(
+              PlanQuestions.Answer(issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
+            )
+          )
+        val before = entries(home) -> entries(work)
+        val plan = result(service.plan(answered)(using readGrant))
+        val source = plan.rows.find(_.line.kind == Kind.Source).get.line
+        assertEquals(readFromString[SourceLine](Text.raw(source.payload)).citekey, right.citekey)
+        val finding = plan.rows.find(_.line.kind == Kind.Finding).get.line
+        assertEquals(Finding.Id.source(readFromString[FindingLine](Text.raw(finding.payload)).id), Some(right.citekey))
+        assertEquals(entries(home) -> entries(work), before)
+      }
+    }
 
     test(s"$label: native source and owned finding folds keep payload references and leave both stores unchanged") {
       fixture(twin) { home =>
