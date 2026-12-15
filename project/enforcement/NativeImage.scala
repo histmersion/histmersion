@@ -25,7 +25,16 @@ object NativeImage {
       val out = binary((ThisBuild / baseDirectory).value, name)
       IO.createDirectory(out.getParentFile)
       val command =
-        Seq(tool.getAbsolutePath, "--no-fallback", "-cp", classpath, "-o", out.getAbsolutePath, mainClassName)
+        Seq(
+          tool.getAbsolutePath,
+          "--no-fallback",
+          "-J-Xmx7g",
+          "-cp",
+          classpath,
+          "-o",
+          out.getAbsolutePath,
+          mainClassName
+        )
       val exit = Process(command).!(ProcessLogger(line => log.info(line), line => log.warn(line)))
       if exit != 0 then sys.error(s"[M-NATIVE] native-image failed for $name (exit $exit)")
       log.info(s"[M-NATIVE] $name: ${out.length / 1024 / 1024} MiB")
