@@ -520,6 +520,13 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val kept = result(service.plan(resolved)(using readGrant))
         assertEquals(kept.issues.errors, Vector.empty)
         assert(!kept.merge.entries.exists(_.name == Entry.Name("entities/aliases.ndjson")))
+        assertEquals(kept.skippedAliases, Set(PlanRelabels.Label.lift.carried(old)))
+        assertEquals(
+          kept.preview
+            .filter(_.name == Entry.Name("entities/aliases.ndjson"))
+            .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)).alias),
+          Vector(old)
+        )
         assert(kept.rows.exists(_.line.foreign == right.uid))
         assertEquals(result(home.sources.current(old)), Some(Citekey("zzhome1995_walls")))
       }
@@ -560,6 +567,12 @@ final class LibraryPlanningContractSuite extends FunSuite:
           .filter(_.name == Entry.Name("entities/aliases.ndjson"))
           .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)))
         assertEquals(aliases.map(_.alias), Vector(Citekey("zzwork1995_walls")))
+        assertEquals(plan.skippedAliases, Set(PlanRelabels.Label.lift.carried(former)))
+        assert(
+          plan.preview
+            .filter(_.name == Entry.Name("entities/aliases.ndjson"))
+            .exists(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)).alias == former)
+        )
         assertEquals(plan.merge.notes.size, 1)
         assert(plan.issues.issues.forall(_.issue.kind != PlanQuestions.Kind.AliasConflict))
         val earlier = Bundle.Time.now(Clock.fixed(Samples.site.clock.instant().minusSeconds(1L), ZoneOffset.UTC))

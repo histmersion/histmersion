@@ -4,7 +4,7 @@ package server
 import domain.kernel.problem.Problem
 import domain.library.LibraryPlan
 import kernel.Newtype
-import util.data.exchange.{Bundle, Diff3, MatchWeights, MergePlanner, PlanMatches, PlanQuestions}
+import util.data.exchange.{Bundle, Diff3, Entry, MatchWeights, MergePlanner, PlanMatches, PlanQuestions}
 
 import hearth.kindlings.jsoniterjson.Json
 import io.github.iltotore.iron.constraint.any.Pure
@@ -14,6 +14,12 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 object MergeOracleView:
+  def lines(value: MergePlanner.Result): Vector[(String, Json)] =
+    val records = value.preview
+    records.zipWithIndex.sortBy((entry, index) => (Entry.bundleOrder.indexOf(entry.name), index)).map { (entry, _) =>
+      Text.raw(entry.name) -> DataOracle.json(Text.raw(entry.payload))
+    }
+
   def plan(value: MergePlanner.Result, answers: Vector[PlanQuestions.Answer]): Json = Json.obj(
     "bundleId" -> Json.fromString(value.manifest.bundleId.toString),
     "from" -> instance(value.manifest.instance),
@@ -89,7 +95,8 @@ object MergeOracleView:
           id,
           kind = "Stale",
           Json.obj(),
-          sentence = s"${Text.raw(id)}: not an issue of this plan — stale (the records changed since it was decided) or never one"
+          sentence =
+            s"${Text.raw(id)}: not an issue of this plan — stale (the records changed since it was decided) or never one"
         )
       case _ => Json.fromString(value.toString)
 

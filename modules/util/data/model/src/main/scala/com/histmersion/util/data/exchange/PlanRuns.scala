@@ -19,12 +19,17 @@ final case class PlanRuns(runs: Vector[PlanRun]):
   def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
     runs.iterator.flatMap(_.checked(issue, choice)).nextOption()
 
-  def projected: Either[Problems, Vector[PlanMerge.Entry]] =
+  def projected: Either[Problems, Vector[PlanMerge.Entry]] = projected(PlanRuns.Projection.Import)
+  def preview: Either[Problems, Vector[PlanMerge.Entry]] = projected(PlanRuns.Projection.Preview)
+  private def projected(projection: PlanRuns.Projection): Either[Problems, Vector[PlanMerge.Entry]] =
     @tailrec def loop(rest: List[PlanRun], found: Vector[PlanMerge.Entry]): Either[Problems, Vector[PlanMerge.Entry]] =
       rest match
         case Nil         => Right(found)
         case run :: tail =>
-          run.projected match
+          val entries = projection match
+            case PlanRuns.Projection.Import  => run.projected
+            case PlanRuns.Projection.Preview => run.preview
+          entries match
             case Left(problems) => Left(problems)
             case Right(next)    => loop(tail, found ++ next)
     loop(runs.toList, Vector.empty)
@@ -77,6 +82,8 @@ final case class PlanRuns(runs: Vector[PlanRun]):
     loop(runs.toList, Vector.empty, PlanMerge.empty)
 
 object PlanRuns:
+  private enum Projection:
+    case Import, Preview
   private enum Phase:
     case First, Remaining
   final case class Changed(next: PlanRuns, merge: PlanMerge)
