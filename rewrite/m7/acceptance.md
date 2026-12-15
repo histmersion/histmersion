@@ -22,8 +22,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; provider settings, operation registration and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; four original Own reports and checked rendition/store projections pass on both twins in §71; provider settings, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -4118,3 +4118,136 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `5b5d5f2ea9` — `Replay source picture and Open Library writes against master` | server tests `server/{MediaCoverReplaySuite,OpenLibraryOracle,AssetServiceContract}.scala`, including the shared Open Library replay entry |
 | `32f982be96` — `Retain Calibre skip categories in source picture batches` | media-model `domain/media/covers/{SourcePictures,CoverRun}.scala`; media-surface `domain/media/covers/CoverReports.scala`; server `server/CalibreCover.scala`; server tests `server/{AssetServiceContract,CalibreOracle,CoverReportsSuite,OpenLibraryCompositionSuite}.scala`, including the shared Calibre replay and missing-local regressions; `docs/user-guide/reference/rest-api.md` |
 | `Record import refusal and source picture replay evidence` | this acceptance record |
+
+## 71. S7 Own report/store parity and S8 bounded cover refusals (2026-12-15)
+
+The incoming clean head was `d0a152a705` on `m7-s7`, newer than the handoff revision. No WIP commit was
+present. **S7 and S8 remain incomplete.** Two signed source steps restore Own import behavior and the
+oversized-cover skip category. No original answer, captured artifact, registry snapshot or executable-ledger
+status was changed. The required final sweep passed on source head `b5d9bb4877`.
+
+### Own collection reports and checked stored projections
+
+`CollectionImport` completes and downloads Own records in total key order. The ordering uses code points,
+including supplementary Unicode, and retains the distinct provider order for searched records. Own
+filenames derive from their statement keys, including master's `File:` stripping and ASCII safe-name rule.
+`RegisteredMedia` selects that naming behavior and supplied thumbnails for Own collections; searched
+collections retain their converter fallback.
+
+`MediaImporter.Use` carries a statement note separately from its matching basis. Own report samples show
+the note, while display links retain the basis. A refresh reports newly inserted display links only;
+updating an existing link no longer increases `linked`.
+
+`OwnImportOracleContract` runs the original preview, named-place apply, named-event apply and named-place
+refresh on PostgreSQL and the memory twin. All four complete reports match the unchanged `imports.txt`,
+including sample order, licence/role/rejection tallies, pending counts and the refresh's zero new links.
+The contract also compares rendition request order, filenames, MIME, byte digests, licence statements,
+credits and creator values with the original stored projections. It checks display ranks/properties,
+positive checkpoints and retention of identities and figure bytes on refresh. The target-facts and
+collection-search inputs are scripted fixtures; this does not establish production catalogue/provider
+assembly, full metadata HTTP traces or complete sequence SQL fingerprints.
+
+The first attempt to put the fixture's metadata HTTP call in the server suite was rejected:
+
+```text
+[E-PLUGINCALL] com.histmersion.plugin.api.Http.get calls into a plugin outside the guard:
+make the call inside util.plugins.guard.PluginCall.guarded
+```
+
+The final contract scripts collection search and exercises rendition calls through the existing guarded
+host. It makes no claim to the missing batch metadata GET. A faithful HTTP-using fixture belongs in the
+API-only plugin-fixture part; the proposed server test dependency on that part requires an enforcement
+change. This task forbids that edit, so the complete fixture metadata trace remains blocked for owner
+review. No package impersonation, reflection, suppression or enforcement edit was used.
+
+### Bounded oversized covers
+
+`CoverFiles.Remote` classifies the bounded downloader's oversized-original refusal as a skipped cover.
+The shared asset contract runs that actual downloader path on both stores, proving a zero-result
+checkpoint, retention of the previous cover's bytes/identity/selection, one original request and no
+retry or thumbnail request. Oversized thumbnails retain the downloaded original. Mixed failures retain
+their original problems rather than being mislabeled oversized.
+
+When the transport stops before the full length is known, the report says
+`cover is larger than media.max-bytes`. It does not invent the number of unread bytes. Master's fully
+downloaded oversized-body sentence remains available when the length is known. The wording difference
+is proposed explicitly in migration §6 for owner review; no original answer was updated.
+
+### Existing holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The §53 grammar-dependent
+replay lines stay held with their previously captured Kindlings 0.4.1 diagnostic:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The separate §8 production policy-reader hold also remains:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun. No parser substitute, handwritten settings reader, raw-key substitution,
+dependency-pin change or compiler-option change was introduced.
+
+S7 still needs production provider-policy/pacing/retry assembly, import operation registration and its
+production registry/CLI snapshots, complete builtin and Own/searched metadata/report/final-row execution,
+and restored-copy write/latency proofs. The existing two-store queued HTTP/MCP 202 proof does not make
+the unregistered production import operations available. The four matching Own reports above are
+additional scoped evidence, not acceptance of the full import sequence.
+
+S8 still needs seed/CLI/HTTP assembly of source-note file publication, the original-body file route through
+that flow and post-ingest illustration/cover selection. Complete sequence SQL fingerprints, the combined
+real collection/converter acquisition flow and restored-copy write/latency proofs also remain required.
+These independent implementation tasks are not marked passing or attributed to the date-grammar hold.
+The bounded oversized-cover classification/wording gap recorded in §70 is resolved by this continuation.
+
+### Verification and commit ownership
+
+Every required final gate passed: root `Test/compile` and uncached `testOnly *` for all six media parts,
+all six catalogue parts, architecture and server. The fifteen-task sweep executed **1,960 cases in
+251 suite executions, zero failures and zero ignores**. Evidence:
+`target/m7-s7-s8-final-original-cover-gates.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 144 cases in forty suite executions passed, including JavaScript |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,327 cases in 138 suites passed, including all four 81-case asset variants, both Own contracts and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-s8-final-original-cover-format.log` |
+| package/import declarations | all 23 changed Scala files inspected; none require changes; `target/m7-s7-s8-final-imports.log` and `target/m7-s7-s8-final-imports-additional.log` |
+| captured fixtures | all 209 HTTP exchanges and every artifact digest verified unchanged; `target/m7-s7-s8-final-fixtures.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+
+The bounded-cover focused gate passed 171 cases in four suite executions, zero failures and ignores
+(`target/m7-s7-s8-bounded-cover-focused2.log`). The final Own focused gate passed 22 cases in seven suite
+executions, zero failures and ignores (`target/m7-s7-own-original-focused4.log`).
+
+Early invocations exposed a mistaken `Asset.Known`/`Asset` assertion and test-fixture errors under
+E-INIT, E-FQN, E-WILDCARD and E-ARG. The final code uses revision assertions, definitions for fixture
+construction, imported names, exhaustive cases and named period bounds. Two existing test sites now
+construct `ImportReports` explicitly after diagnostics that its companion did not take parameters.
+An invocation whose model compilation preceded the added statement-note field was cancelled and rerun
+on the stable source set. None of these diagnostics required a suppression or rule change.
+
+All database fixtures used scoped `_test` names on loopback port 55473. Provider traffic was scripted;
+converter fixtures used a temporary project directory with model downloads disabled. The foreground sbt
+server used GraalVM Community Java 25.0.5.1 and transient headless AWT for the server test fork. Successful
+loads still print the untagged clone's `fatal: No names found, cannot describe anything.` diagnostic.
+No timeout, compiler, dependency, formatter or authorization setting changed. No update-oracle variable,
+live provider request, paid provider, schema change, push, merge, reset, stash, other-branch change or
+Metals session was used. No Scala source changed after the successful full sweep.
+
+Both source commits contain signature headers. The final acceptance record is a separate signed
+documentation commit. Paths below omit `src/main/scala/com/histmersion/` or
+`src/test/scala/com/histmersion/` where the owning part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `83fe83ca3f` — `Classify bounded oversized covers as skipped acquisitions` | media-model `domain/media/covers/OpenLibrary.scala`; media-infra `domain/media/covers/CoverFiles.scala` and test `RemoteCoverSuite.scala`; media-surface `domain/media/covers/CoverReports.scala`; server tests `server/{AssetServiceContract,CoverReportsSuite}.scala`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` §6 |
+| `b5d9bb4877` — `Restore Own import names, samples and refresh reports` | media-model `domain/media/assets/{Asset,Name}.scala`, `domain/media/imports/{CollectionImport,MediaImporter}.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/imports/{PluginCollection,PluginRenditions}.scala` and test `PluginRenditionsSuite.scala`; media-surface `domain/media/imports/ImportReports.scala`; server `server/RegisteredMedia.scala`; server tests `server/{ImportReportsSuite,ImportsSurfaceContract,InMemoryMediaStoreSuite,PostgresMediaStoreSuite,OwnImportOracleContract,InMemoryOwnImportOracleSuite,PostgresOwnImportOracleSuite}.scala`; `docs/user-guide/reference/rest-api.md` |
+| `Record Own replay and bounded cover verification` | this acceptance record |
