@@ -140,7 +140,7 @@ final class ImportsControllers(
       }
     }
 
-  def start(input: MediaImport.Request, creator: Creator): Either[Problems, JobInfo] =
+  def start(input: MediaImport.Request, creator: Creator)(using Granted.MediaWrite): Either[Problems, JobInfo] =
     for
       prepared <- prepared(input, creator, Mode.Job)
       _ <- prepared.request.query.target match

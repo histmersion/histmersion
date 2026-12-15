@@ -5,7 +5,6 @@ import api.jobs.JobInfo
 import api.media.imports.{ImportOperations, MediaImport}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
 import domain.media.assets.Asset
@@ -108,7 +107,6 @@ abstract class ImportsSurfaceContract extends FunSuite:
     val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
     val runner: MediaJobRunner^ = MediaJobRunner(
       world.jobs,
-      MediaJobs(world.imports, providers, targets),
       ImportJobPresentation(),
       composition.answers
     )
@@ -178,7 +176,6 @@ abstract class ImportsSurfaceContract extends FunSuite:
         Creator.Unattributed(Creator.Surface.Rest)
       )
       assertEquals(world.imports.checks(rig.provider.check), Right(Vector.empty))
-      given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
       loaded(rig.runner.drain())
       val finished = JobsControllers.info(loaded(world.jobs.findWritten(Job.Written.lift.carried(started.id))))
       assertEquals(finished.status.shown, "done")

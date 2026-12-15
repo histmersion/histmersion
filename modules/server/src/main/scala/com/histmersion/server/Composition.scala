@@ -150,7 +150,7 @@ import domain.media.covers.{
   OpenLibraryService
 }
 import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
-import domain.media.imports.{MediaHttp, MediaRequests}
+import domain.media.imports.{ImportJobPresentation, MediaHttp, MediaJobRunner, MediaRequests}
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import domain.personal.{
@@ -397,6 +397,7 @@ final class Composition(
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
       val _ = Scope.fork(vacuumJobs.run())
+      val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
       OcrConfig.Parallelism.workers(ocrParallelism).foreach { _ =>
         val _ = Scope.fork(ingestQueue.run())
       }
@@ -661,7 +662,8 @@ final class Composition(
   lazy val evidenceControllers: EvidenceControllers =
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
-  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner, vacuumJobs) ++ eventsRunner.controls)
+  lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
+  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner, vacuumJobs, mediaRunner.control) ++ eventsRunner.controls)
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
