@@ -14,7 +14,9 @@ import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
 import domain.library.Citekey
 import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Upload, Worker}
-import domain.library.sources.{Body, Put, Source, SourceService}
+import domain.library.notes.{NoteFiles, NoteImportService, SourceNote}
+import domain.library.notes.stored.NoteYaml
+import domain.library.sources.{Body, Import, Put, Source, SourceService}
 import domain.library.stored.StoredIngest
 import domain.media.assets.{
   Asset,
@@ -211,6 +213,109 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.sources.get(key)), before)
       assertEquals(loaded(world.sources.scan(key)), None)
       assertEquals(figures(world), Vector.empty)
+    }
+
+  private def importedNote(
+      figures: Vector[NewFigure],
+      edited: Option[Import.Edited] = None
+  ): NoteImportService.Prepared =
+    val text = SourceNote.Text("---\ncitekey: zqfig2001_tell\ntitle: Imported note\n---\nSource notes.")
+    val format = NoteYaml()
+    val read = format.read(text).getOrElse(fail("the fixture note did not parse"))
+    NoteImportService.Prepared(
+      loaded(read.imported(text, None, Some(Body.Text("# Imported note\n![Map](figures/a%20b.png)\n")), edited)),
+      figures
+    )
+
+  test("a source note publishes its normalized body and additive figures in one shared operation"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val existing = figure(Name("existing.png"), 1)
+      val incoming = figure(Name("a-b.png"), 2)
+      val _ = loaded(world.assets.addFigures(source, Vector(existing), creator))
+      val before = loaded(world.assets.detail(source, existing.name))
+      val corpus = Files.inMemory(Location.Scratch)
+      val path = Key("wiki/sources/zqfig2001_tell.md")
+      val _ = loaded(
+        corpus.write(
+          path,
+          Content.utf8("---\ntitle: Imported note\nmd_path: md/converted/paper.md\n---\nSource notes.")
+        )
+      )
+      val _ =
+        loaded(corpus.write(Key("md/converted/paper.md"), Content.utf8("# Imported note\n![Map](figures/a%20b.png)\n")))
+      val _ = loaded(corpus.write(Key("md/converted/figures/a b.png"), Content.ofVector(Bytes.vector(incoming.bytes))))
+      val measure = new NewFigure.Measure:
+        def file(name: Name, bytes: Bytes): NewFigure.File =
+          NewFigure.File(name, bytes, incoming.width, incoming.height)
+      val prepared =
+        loaded(NoteFiles(corpus, NoteYaml(), measure, Bytes.Limit(1024L)).read(path, NoteFiles.Overwrite.Replace))
+      val written = loaded(world.notes.publish(prepared, creator))
+      val current = loaded(world.sources.get(key))
+      assertEquals(written, Import.Done.Written(current))
+      assertEquals(current.title, Source.Title("Imported note"))
+      assertEquals(loaded(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
+      assertEquals(loaded(world.assets.detail(source, incoming.name)).figure.bytes, incoming.bytes)
+      assertEquals(loaded(world.assets.detail(source, existing.name)), before)
+      val format = NoteYaml()
+      val text = format.written(SourceNote.of(current, Vector.empty, Vector.empty))
+      val roundTrip = format.read(text).getOrElse(fail("the exported note did not parse"))
+      val planned = loaded(roundTrip.imported(text, None, loaded(world.sources.scan(key)), None))
+      val _ = loaded(world.notes.publish(NoteImportService.Prepared(planned, Vector(incoming)), creator))
+      assertEquals(figures(world).map(_.figure.name).toSet, Set(existing.name, incoming.name))
+      assertEquals(loaded(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
+    }
+
+  test("a stale source note skips its metadata, body and figure publication together"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.sources.get(key))
+      val planned = importedNote(Vector(figure(Name("skipped.png"), 1)), Some(Import.Edited(0L)))
+      assertEquals(world.notes.publish(planned, creator), Right(Import.Done.Skipped(key)))
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(loaded(world.sources.scan(key)), None)
+      assertEquals(figures(world), Vector.empty)
+    }
+
+  test("a new source and its note figures become visible through their owners in the same transaction"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val created = Citekey("zq_note_created")
+      val incoming = figure(Name("a-b.png"), 2)
+      val planned = importedNote(Vector(incoming)).modify(_.source.citekey).setTo(created)
+      val written = loaded(world.notes.publish(planned, creator))
+      assertEquals(written, Import.Done.Written(loaded(world.sources.get(created))))
+      assertEquals(loaded(world.sources.scan(created)), Some(Body.Text("![Map](assets/a-b.png)")))
+      assertEquals(loaded(world.assets.detail(Asset.Source.lift.carried(created), incoming.name)).figure, incoming)
+    }
+
+  test("a refused source-note figure write rolls back its imported metadata and normalized body"):
+    admitted(refusing = true) { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.sources.get(key))
+      assert(world.notes.publish(importedNote(Vector(figure(Name("refused.png"), 1))), creator).isLeft)
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(loaded(world.sources.scan(key)), None)
+      assertEquals(figures(world), Vector.empty)
+    }
+
+  test("source-note publication joins an enclosing transaction and an empty batch preserves figures"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val existing = figure(Name("existing.png"), 1)
+      val _ = loaded(world.assets.addFigures(source, Vector(existing), creator))
+      val before = loaded(world.sources.get(key))
+      val stored = figures(world)
+      val refused = NonEmptyVector.one(Asset.Problem.MissingSource(Asset.Source("missing")))
+      val result = world.transactions.atomically {
+        world.notes.publish(importedNote(Vector(figure(Name("tentative.png"), 2))), creator).flatMap(_ => Left(refused))
+      }
+      assertEquals(result, Left(refused))
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(loaded(world.sources.scan(key)), None)
+      assertEquals(figures(world), stored)
+      val _ = loaded(world.notes.publish(importedNote(Vector.empty), creator))
+      assertEquals(figures(world), stored)
     }
 
   private def acquired(
@@ -1646,6 +1751,7 @@ object AssetServiceContract:
   final case class World(
       sources: SourceService,
       conversion: ConversionService,
+      notes: NoteImportService,
       assets: AssetService,
       pictures: PictureService,
       displays: DisplayService,
