@@ -22,8 +22,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; provider settings, operation registration and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); scoped note-file discovery and atomic additive note publication supplied (§66); covers-run/jobs, seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; provider settings, operation registration and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -3968,3 +3968,153 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `bb4b6461c8` — `Preserve code point tally ordering in shared wire builds` | media-wire `api/media/covers/MediaCovers.scala` and shared test `MediaCoversSuite.scala` |
 | `18404732e1` — `Record source picture tools in the MCP surface contracts` | server tests `server/{McpContractSuite,McpSuite}.scala`; `rewrite/migration.md` §6 |
 | `Record source picture batch and surface verification` | this acceptance record |
+
+## 70. S7 refusal parity and S8 named actions and original sequences (2026-12-15)
+
+The incoming clean head was `d3c195a3fa` on `m7-s7`, newer than the handoff revision. No WIP commit was
+present. **S7 and S8 remain incomplete.** These steps restore an import refusal, project named cover applies
+synchronously and extend original source-picture, Open Library and Calibre replay. No original answer,
+captured artifact, registry snapshot or executable-ledger status was changed.
+
+### Import refusal and shared CLI projection
+
+`RegisteredMedia` distinguishes an unknown name from a known collection that is unavailable. Unknown-name
+errors retain master's complete builtin catalogue followed by the registered additional names in code-point
+order; aliases do not duplicate entries. This path does not describe plugins, read licence policies or send
+HTTP requests. The shared `RegisteredMediaContract` compares its sentence with the unchanged `imports.txt`
+refusal on PostgreSQL and memory, and retains the separate unavailable-Wikidata result for `commons`.
+Pure tests cover canonical names, all ten builtins and supplementary-character ordering.
+
+`Projection.Job.single` lets a declaration name fields whose nonblank text makes an apply synchronous.
+The shared `JobProjection` selects that declaration's report operation without requiring a job descriptor;
+bulk work keeps the job target, permission check and following behavior. An explicit `--follow` selects
+the job even for one target. Null, blank and nontext values do not qualify as a named target. This changes
+no command's behavior until its declaration supplies the field. The covers declaration supplies `citekey`.
+Its generated CLI now returns the detailed report for a named apply in plain text and JSON, with no polling;
+bulk applies still start and follow jobs. The CLI reference documents that behavior. No feature argument
+parser, filesystem walker or HTTP client was introduced.
+
+### Original source-picture and acquisition sequences
+
+`MediaCoverReplaySuite` restores the checkpoint before master's source-picture preview once, then executes
+the original preview, named illustration apply and bulk refusal through the assembled HTTP server. The two
+successful bodies match the unchanged captures; the refusal retains its original sentence under the accepted
+problem envelope. After each request, actual asset, source, semantic-link, display-link and checkpoint rows
+and map-change counts match master's next checkpoint. Reader-role preview and apply requests both refuse
+with 403 and preserve those rows. This adds to the existing original local-upload/four-refusal sequence.
+
+`OpenLibraryOracle` runs the four `imports.txt` cover scenarios through `CoverRun`, the real remote downloader,
+owning services and report renderer in the shared asset contract. Every report and requested URL matches the
+original, including the missing-cover result and explicitly named ISBN. Original JPEG input bytes are supplied
+by a scripted HTTP port. The final image/thumbnail digests, names, MIME, rights, URLs, geography, creator,
+display-link roles/properties/ranks and positive/zero checkpoints are asserted on both stores. Preview sends
+no request and publishes no cover or checkpoint; source metadata remains unchanged. Candidate keys for this
+test are fixture facts supplied through the candidate port; it does not prove production identifier loading
+or the full builtin-import sequence's SQL fingerprints.
+
+`CalibreCover` now retains distinct missing-book and missing-cover outcomes from the guarded collection.
+They reach the original report categories instead of collapsing into a generic no-key skip. Usable source
+ISBN/OCLC fallback remains available; remote preview, success, missing-cover and failure outcomes retain
+their meaning. Local failure to select a cover alone publishes no asset, display link or remote checkpoint.
+Shared contracts cover both reasons in preview/apply and source-identifier fallback. The pure report case
+compares both categories and their order with the unchanged `covers.txt` report.
+
+`CalibreOracle` runs that file's original preview, every-linked-source apply, repeated apply and named refresh
+through the retained guarded collection and the real candidate services on both stores. Its cover inputs
+come from the unchanged captured Calibre upload bodies. Report counts, source order, success lines and skip
+categories match the four original reports. Repeating leaves the stored covers unchanged; refreshing retains
+their identities. Final image/thumbnail digests, metadata, creator and complete display-link values match the
+original rows, and no Open Library checkpoint or request is produced. The collection and thumbnail ports
+are scripted fixtures; this does not replace the real collection filesystem/converter or restored-copy proofs.
+
+### Unchanged upstream holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The §53 grammar-dependent replay
+lines stay held with their previously captured Kindlings 0.4.1 diagnostic:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The separate §8 production policy-reader hold remains:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun. No parser substitute, handwritten settings reader, raw-key substitution,
+dependency-pin change, compiler-option change or enforcement edit was made. The repository's
+[libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never worked
+around”; the typed-map production reader still requires the upstream prerequisite described in §8.
+No additional owner decision or rule change is requested by these completed steps.
+
+S7 still needs production provider-policy/pacing/retry assembly, import operation registration and its
+production registry/CLI snapshots, original builtin and Own/searched report/trace/final-row execution, and
+restored-copy write/latency proofs. The existing HTTP/MCP contract's queued 202 proof does not establish
+availability of an unregistered production import operation. The restored refusal is one independent line,
+not acceptance of the entire import oracle.
+
+S8 still needs seed/CLI/HTTP assembly of source-note file publication, the original-body file route through
+that flow and post-ingest illustration/cover selection. Complete sequence SQL fingerprints, the real
+collection/converter acquisition flow, bounded oversized-cover classification/wording and restored-copy
+write/latency proofs remain required. These independent tasks are not marked passing or attributed to the
+library holds. The named-source CLI and Calibre report-category gaps recorded in §69 are resolved here.
+
+### Verification environment and commit ownership
+
+The foreground sbt server used GraalVM Community Java 25.0.5.1 and headless AWT, with the converter
+enabled from a temporary project directory and model downloads disabled. Database scopes end in `_test`
+on loopback port 55473; HTTP fixtures bind port zero. Provider and collection traffic in the new cases is
+scripted. No update-oracle variable, live provider request, paid provider, schema change, push, merge,
+reset, stash, other-branch change or Metals session was used.
+
+The first focused invocation passed the five provider tests, then stopped at `[E-FORMAT] server (test)`.
+Formatting corrected that failure. An early CLI test fixture used record `copy`, which failed with
+`[E-COPY] Projection.copy rebuilds a record`; trying the optics import reported
+`value optics is not a member of hearth.kindlings`. The final fixture constructs its declared variants
+directly, without adding a dependency or changing enforcement. Two original-row URL assertions initially
+failed with `No given instance of type ... Newtype.Lift[String, String, D]`; comparing their existing typed
+values' shown text corrected those assertions. A focused invocation whose source discovery preceded the
+new Calibre helper reported `Not found: CalibreOracle`; the subsequent stable source set contains the helper.
+Successful sbt loads still print the untagged clone's `fatal: No names found, cannot describe anything.`
+diagnostic; it was not silenced. None of these diagnostics required a rule change or suppression.
+
+The earlier completed focused run passed 162 cases in five suite executions, zero failures and ignores
+(`target/m7-s7-s8-focused-continuation-gate4.log`): both registered-provider contracts, both 77-case asset
+contracts and the two captured HTTP replay cases. The final gate below includes the later Calibre additions.
+The shared CLI projection's nine cases and covers command's five cases also passed separately in
+`target/m7-s7-s8-focused-continuation-gate3.log` before that invocation's original-row assertion compile error.
+
+Every required final gate passed on the completed source state. The seventeen-task sweep in
+`target/m7-s7-s8-continuation-final-gates.log` passed root `Test/compile`, uncached tests for cli-kernel and
+cli, all six media parts, all six catalogue parts, architecture and server. It executed **2,061 cases in
+264 suite executions, zero failures and zero ignores**:
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| cli-kernel and cli `testOnly *` | 111 cases in fifteen suite executions passed |
+| six media `testOnly *` tasks | 141 cases in forty suite executions passed, including JavaScript |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,320 cases in 136 suites passed, including all four 80-case asset variants, both provider contracts, the original HTTP replay and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-s8-continuation-format-final.log` |
+| package/import declarations | twenty changed Scala files inspected; none require changes; `target/m7-s7-s8-continuation-imports-final.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+No timeout, compiler, library, formatter or authorization setting was changed. All five source commits
+were created with `git commit -S` and contain signature headers. The final acceptance record is a separate
+signed documentation commit. No source was changed after the successful full sweep.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `c36d529eeb` — `Preserve the original unknown media provider refusal` | media-model `domain/media/imports/ImportProvider.scala` and test `ImportProviderSuite.scala`; media-surface `domain/media/imports/ImportWording.scala`; server `server/RegisteredMedia.scala` and test `RegisteredMediaContract.scala` |
+| `c068f46e09` — `Project named actions through synchronous listed operations` | wire-kernel `api/kernel/operation/Projection.scala`; cli-kernel `cli/kernel/JobProjection.scala` and test `JobProjectionSuite.scala` |
+| `2d1fdbb5f9` — `Return named source cover reports synchronously in the CLI` | media-wire `api/media/covers/CoverOperations.scala`; cli test `cli/MediaCoversCommandSuite.scala`; `docs/user-guide/reference/cli.md` |
+| `5b5d5f2ea9` — `Replay source picture and Open Library writes against master` | server tests `server/{MediaCoverReplaySuite,OpenLibraryOracle,AssetServiceContract}.scala`, including the shared Open Library replay entry |
+| `32f982be96` — `Retain Calibre skip categories in source picture batches` | media-model `domain/media/covers/{SourcePictures,CoverRun}.scala`; media-surface `domain/media/covers/CoverReports.scala`; server `server/CalibreCover.scala`; server tests `server/{AssetServiceContract,CalibreOracle,CoverReportsSuite,OpenLibraryCompositionSuite}.scala`, including the shared Calibre replay and missing-local regressions; `docs/user-guide/reference/rest-api.md` |
+| `Record import refusal and source picture replay evidence` | this acceptance record |
