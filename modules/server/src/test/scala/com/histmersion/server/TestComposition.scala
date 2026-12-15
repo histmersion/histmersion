@@ -494,6 +494,7 @@ final case class TestComposition(
     Composition(
       mediaTransactions = transactions,
       coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
+      sourceDisplays = DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
       openLibrary = OpenLibraryService.InMemory(
         transactions,
         AssetService.InMemory(library, Source.Media(), mediaSite),

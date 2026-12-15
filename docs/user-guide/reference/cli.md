@@ -1,10 +1,17 @@
 # Command line (CLI)
 
-M7 defines generated `media providers`, `media import --body '<request JSON>'` and
-`media import-job --body '<request JSON>'` commands, awaiting production server registration. They support
-`--json` and the same grants as their HTTP operations. `import` defaults to preview; an apply names one
-place or event. `import-job` requires `dryRun: false` and acknowledges a queued job. The legacy positional
-provider, apply-as-job and bounded following flow remains unfinished; these declarations do not replace it.
+M7 defines generated `media providers`, `media import <provider>` and
+`media import-job --body '<request JSON>'` commands, awaiting production server registration. The import action
+starts and follows a job by default; `--dry-run` previews synchronously and `--no-wait` returns its acknowledgement.
+They support `--json` and the same grants as their HTTP operations.
+
+On `next`, `media covers` starts and follows a source pictures job with `media.write`.
+`--dry-run` previews its candidates; `--no-wait` returns the queued job. `--citekey`, `--isbn`, `--limit`
+and `--refresh` restrict the request. `--no-covers` and `--no-illustrations` exclude either role;
+`--no-calibre` and `--no-open-library` select the cover providers independently.
+Calibre covers precede Open Library fallback; illustrations come from the source's stored figures.
+The report and acknowledgement support `--json`. `media covers-job --body '<request JSON>'` exposes
+the underlying job operation directly. Collection reads use the server's retained plugin authority.
 
 On `next`, `media fill-licences` requires `media.write` and previews the number of blank source-figure
 licences that can inherit nonblank source rights. Pass `--apply true` to write them atomically. Explicit figure

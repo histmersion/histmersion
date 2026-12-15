@@ -7,6 +7,7 @@ import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
 import api.media.pictures.PictureOperations
+import domain.media.imports.MediaJobRunner
 
 import munit.FunSuite
 
@@ -27,7 +28,7 @@ final class MediaRegistriesSuite extends FunSuite:
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
     val commands = expected(PictureOperations) ++ expected(AssetOperations) ++ expected(FigureOperations) ++ expected(
       AssetLinkOperations
-    )
+    ) ++ expected(CoverOperations)
     commands.foreach { command =>
       assertEquals(composition.listing.commands.count(_.words == command.words), 1)
       assertEquals(composition.listing.commands.filter(_.words == command.words), Vector(command))
@@ -72,7 +73,7 @@ final class MediaRegistriesSuite extends FunSuite:
 
   test("the binary Calibre cover upload is documented once with its write entitlement"):
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
-    assertEquals(CoverOperations.operations.size, 1)
+    assertEquals(CoverOperations.operations.size, 3)
     assertEquals(CoverOperations.operation(CoverOperations.Put).surfaces.offered, Vector(Surface.Rest))
     CoverOperations.requirements.foreach { expected =>
       assertEquals(
@@ -83,3 +84,17 @@ final class MediaRegistriesSuite extends FunSuite:
     assertEquals(composition.tools.count(_.name == Operation.Id("media_put_cover")), 0)
     val route = CoverOperations.operation(CoverOperations.Put).endpoint.showShort
     assertEquals(composition.documented.count(_.showShort == route), 1)
+
+  test("source picture batches publish their HTTP, MCP and CLI declarations with one shared media worker"):
+    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    assertEquals(
+      composition.tools
+        .filter(tool => tool.name == Operation.Id("media_covers") || tool.name == Operation.Id("media_covers_job"))
+        .map(_.name),
+      Vector(Operation.Id("media_covers"), Operation.Id("media_covers_job"))
+    )
+    assertEquals(
+      CoverOperations.command(CoverOperations.Run).projection.flatMap(_.job).map(_.target),
+      Some(CoverOperations.words(CoverOperations.Start))
+    )
+    assertEquals(composition.jobKinds.entries.count(_.kind == MediaJobRunner.covers.kind), 1)

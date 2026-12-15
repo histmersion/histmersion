@@ -37,7 +37,7 @@ import domain.media.assets.{
   MediaWording,
   PictureControllers
 }
-import domain.media.covers.{CoverService, SourcePictures}
+import domain.media.covers.{CoversControllers, CoverService, SourcePictures}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
@@ -64,6 +64,18 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case request: CoversControllers.Problem =>
+      val (kind, message) = request match
+        case CoversControllers.Problem.DryJob =>
+          (WireProblem.Case("DryJob"), WireProblem.Text("a dry run answers at once: POST /api/media/covers"))
+        case CoversControllers.Problem.BulkApply =>
+          (
+            WireProblem.Case("BulkApply"),
+            WireProblem.Text("a run over every source is a job: POST /api/media/covers/job")
+          )
+        case CoversControllers.Problem.Stopped =>
+          (WireProblem.Case("Stopped"), WireProblem.Text("the synchronous source pictures run stopped unexpectedly"))
+      ServerAnswers.entry(WireProblem.Group("media"), kind, message)
     case SourcePictures.Problem.Changed(source) =>
       ServerAnswers.entry(
         WireProblem.Group("media"),

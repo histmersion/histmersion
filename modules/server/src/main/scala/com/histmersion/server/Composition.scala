@@ -126,6 +126,7 @@ import domain.media.assets.{
   Asset,
   AssetService,
   Bytes,
+  DisplayService,
   FigureControllers,
   FigureHandlers,
   FigureUploads,
@@ -145,6 +146,9 @@ import domain.media.covers.{
   CoverControllers,
   CoverFiles,
   CoverHandlers,
+  CoverReports,
+  CoverRun,
+  CoversControllers,
   CoverService,
   OpenLibrary,
   OpenLibraryService,
@@ -309,6 +313,7 @@ final class Composition(
     val mediaReads: ReadService,
     val mediaTransactions: SharedTransactor,
     val assets: AssetService,
+    val sourceDisplays: DisplayService,
     val figureLicences: FigureService,
     val illustrations: IllustrationService,
     val illustrationRules: Live[FigurePick.Rules],
@@ -373,6 +378,19 @@ final class Composition(
       def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
         val config = settings.current
         CoverFiles.Remote(config.remote, config.maxBytes, http).picture(key)
+
+  private def coverRun(): CoverRun^ = CoverRun(
+    coverCandidates,
+    assets,
+    sourceDisplays,
+    SourcePictures(assets, openLibrary),
+    illustrations,
+    CalibreCover(plugins.current, pluginGuard, sources, covers, mediaTransactions),
+    coverFiles,
+    remoteCovers,
+    illustrationRules.current,
+    illustrationThumbnails
+  )
 
   def acquireCover(
       source: Asset.Source,
@@ -675,7 +693,8 @@ final class Composition(
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
   lazy val mediaRunner: MediaJobRunner^ = MediaJobRunner(jobs, ImportJobPresentation(), answers)
-  lazy val jobKinds: Job.Kinds[?]^ = new Job.Kinds(Vector(basemapRunner, vacuumJobs, mediaRunner.control) ++ eventsRunner.controls)
+  lazy val jobKinds: Job.Kinds[?]^ =
+    new Job.Kinds(Vector(basemapRunner, vacuumJobs, mediaRunner.control, mediaRunner.coverControl) ++ eventsRunner.controls)
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
@@ -778,7 +797,11 @@ final class Composition(
   lazy val licenceControllers: LicenceControllers = LicenceControllers(figureLicences)
   lazy val licenceHandlers: LicenceHandlers = LicenceHandlers(licenceControllers, authorizer)
   lazy val coverControllers: CoverControllers^ = CoverControllers(covers, coverFiles, pictureControllers)
-  lazy val coverHandlers: CoverHandlers^ = CoverHandlers(coverControllers, authorizer)
+  lazy val coversControllers: CoversControllers^ =
+    val workers = new CoversControllers.Workers:
+      def retained: CoverRun^ = coverRun()
+    CoversControllers(workers, mediaRunner, CoverReports(answers), JobsControllers.info)
+  lazy val coverHandlers: CoverHandlers^ = CoverHandlers(coverControllers, coversControllers, authorizer)
   lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
   lazy val iiifControllers: IiifControllers = IiifControllers(assets, ImageRenderer, imageSettings)
@@ -989,6 +1012,7 @@ final class Composition(
       registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
       registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
       registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
+      registry.tools[CoverOperations](CoverOperations, Tool.Rendering.of(CoverOperations)) ++
       registry.tools[AssetLinkOperations](AssetLinkOperations, Tool.Rendering.of(AssetLinkOperations)) ++
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++

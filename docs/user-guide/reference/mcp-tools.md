@@ -1,5 +1,10 @@
 # MCP tools
 
+On `next`, `media_covers` and `media_covers_job` project the same source pictures operations as HTTP.
+Both take their request in `body` and require `media.write`, including previews. The run defaults to
+`dryRun: true`; an apply names one `citekey`. The job requires `dryRun: false` and returns the queued job.
+Its work retains the caller's MCP provenance and uses the same worker and stop controls as HTTP.
+
 M7 defines `media_providers`, `media_import` and `media_import_job`, awaiting production server registration.
 They share the HTTP import operations and Markdown reports. `media_providers` requires `media.read`;
 both import tools require `media.write` and take the HTTP request fields inside `body`. A preview writes
