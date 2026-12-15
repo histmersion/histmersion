@@ -7,10 +7,11 @@ import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
 import domain.media.assets.{Asset, Bytes, Mime, Name, NewFigure}
 import domain.media.links.AssetLinkRepo
-import domain.media.stored.exchange.{AssetLine, GeometryHex}
+import domain.media.stored.exchange.AssetLine
 import kernel.boundary.db.{Binary, PeriodDb}
 import kernel.boundary.db.BinaryDb.given
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.geometry.Ewkb
 import util.data.exchange.{Bundle, Carried}
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.rows
@@ -25,7 +26,7 @@ final class PostgresMediaExchange extends MediaExchange.Repository:
       (Id[Record], Id[Origin], Asset.Source, Name),
       (Mime, Bundle.Digest, Bundle.Bytes, Option[NewFigure.Width]),
       (Option[NewFigure.Height], Option[AssetLine.Kind], Option[Asset.Caption], Option[Licence.Statement]),
-      (Option[GeometryHex], Option[String], Bundle.Time, String)
+      (Option[Ewkb.Hex], Option[String], Bundle.Time, String)
   )
 
   def figures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -48,7 +49,7 @@ final class PostgresMediaExchange extends MediaExchange.Repository:
               .toRight(invalid(Schema.Column("kind")))
           )
           geometry <- row._4._1
-            .fold[Either[Problems, Option[Asset.Geometry]]](Right(None))(GeometryHex.geometry(_).map(Some(_)))
+            .fold[Either[Problems, Option[Asset.Geometry]]](Right(None))(AssetLine.Geometry.geometry(_).map(Some(_)))
           period <- row._4._2.fold[Either[Problems, Asset.Period]](Right(Asset.Period.open))(value =>
             PeriodDb
               .bounds(value)

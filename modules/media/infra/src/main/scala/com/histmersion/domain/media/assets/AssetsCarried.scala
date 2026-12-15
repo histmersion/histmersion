@@ -3,7 +3,7 @@ package domain.media.assets
 
 import domain.kernel.problem.Problems
 import domain.media.MediaExchange
-import domain.media.data.MediaReferences
+import domain.media.links.MediaReferences
 import domain.media.stored.exchange.AssetLine
 import kernel.Newtype
 import util.data.exchange.{Bundle, Kind}
@@ -12,7 +12,7 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.github.iltotore.iron.constraint.any.Pure
 
-final class AssetsCarried(references: MediaReferences):
+final class AssetsCarried(references: MediaReferences.Exchange):
   def row(value: MediaExchange.Figure): Either[Problems, Bundle.Row] =
     for
       source <- references

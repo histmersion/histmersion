@@ -26,9 +26,9 @@ import domain.media.assets.{
   Rights,
   TargetFacts
 }
-import domain.media.data.{MediaCarried, MediaProtocol, MediaReferences}
-import domain.media.links.{AssetLink, AssetLinkPlan, AssetLinkRepo, AssetLinkService, LinkAliases}
-import domain.media.stored.exchange.{AssetLine, AssetLinkLine, GeometryHex}
+import domain.media.data.{MediaCarried, MediaProtocol}
+import domain.media.links.{AssetLink, AssetLinkPlan, AssetLinkRepo, AssetLinkService, LinkAliases, MediaReferences}
+import domain.media.stored.exchange.{AssetLine, AssetLinkLine}
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding}
@@ -125,7 +125,7 @@ final class MediaContributionSuite extends FunSuite:
   private def lines(files: Map[String, Vector[Byte]], entry: Entry.Name): Vector[String] =
     String(files(entry.toString).toArray, UTF_8).linesIterator.toVector
 
-  private def withWorld[A](twin: Twin, origin: Id[Origin], ids: IdSource, references: MediaReferences)(
+  private def withWorld[A](twin: Twin, origin: Id[Origin], ids: IdSource, references: MediaReferences.Exchange)(
       use: World^ => A
   ): A =
     val site = AssetService.Site(TestComposition.clock, ids, origin)
@@ -239,7 +239,7 @@ final class MediaContributionSuite extends FunSuite:
             .headOption
             .map(Id.of[E])
             .getOrElse(fail("the media projection fixture exhausted its identities"))
-        val references = new MediaReferences:
+        val references = new MediaReferences.Exchange:
           def source(key: Asset.Source): Either[Problems, Option[Id[Record]]] = Right(sourceIds.get(key))
           def target(target: AssetLink.Target): Either[Problems, Option[Id[Record]]] =
             Right(
@@ -275,7 +275,7 @@ final class MediaContributionSuite extends FunSuite:
                   Some(figure.kind.flatMap(_.model)),
                   Some(figure.caption),
                   Some(figure.license),
-                  Some(figure.geom.map(value => loaded(GeometryHex.geometry(value)))),
+                  Some(figure.geom.map(value => loaded(AssetLine.Geometry.geometry(value)))),
                   figure.period.map(_.start),
                   figure.period.map(_.end)
                 ),

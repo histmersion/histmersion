@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.stored.exchange
 
+import domain.catalogue.places.Place
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
@@ -8,6 +9,7 @@ import domain.kernel.time.Year
 import domain.media.MediaExchange
 import domain.media.assets.{Asset, Mime, Name, NewFigure}
 import kernel.Newtype
+import kernel.boundary.geometry.Ewkb
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.{Bundle, Kind as ExchangeKind}
 import util.database.stored.StoredCreator
@@ -18,7 +20,9 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
-import java.util.Locale
+import java.util.{HexFormat, Locale}
+
+import scala.collection.immutable.ArraySeq
 
 final case class AssetLine(
     uid: Id[Record],
@@ -32,7 +36,7 @@ final case class AssetLine(
     kind: Option[AssetLine.Kind],
     caption: Option[Asset.Caption],
     license: Option[Licence.Statement],
-    geom: Option[GeometryHex],
+    geom: Option[Ewkb.Hex],
     period: Option[AssetLine.Range],
     updatedAt: Bundle.Time,
     rev: Option[Bundle.Digest],
@@ -42,13 +46,56 @@ final case class AssetLine(
     val invalid = NonEmptyVector.one(Bundle.Refused.InvalidRecord(ExchangeKind.Asset.entry, line))
     for
       _ <- Either.cond(creator.forall(_.creator.nonEmpty) && kind.forall(_.model.nonEmpty), (), invalid)
-      _ <- geom.fold[Either[Problems, Unit]](Right(()))(GeometryHex.geometry(_).map(_ => ()))
+      _ <- geom.fold[Either[Problems, Unit]](Right(()))(AssetLine.Geometry.geometry(_).map(_ => ()))
       _ <- period.fold[Either[Problems, Unit]](Right(()))(value =>
         Asset.Period.stated(start = value.start, end = value.end).left.map(_ => invalid).map(_ => ())
       )
     yield ()
 
 object AssetLine:
+  object Geometry:
+    private def invalid: Problems =
+      NonEmptyVector.one(Bundle.Refused.InvalidRecord(ExchangeKind.Asset.entry, Bundle.File.Lines(1)))
+
+    def of(geometry: Asset.Geometry): Either[Problems, Ewkb.Hex] = geometry.fold(
+      point = point =>
+        Ewkb
+          .write(
+            Ewkb.Geometry.Point(
+              Ewkb.Position(
+                x = Ewkb.Coordinate.lift.carried(point.lon),
+                y = Ewkb.Coordinate.lift.carried(point.lat)
+              )
+            )
+          )
+          .toRight(invalid),
+      shape = shape => Ewkb.read(Raw.hex(shape)).flatMap(Ewkb.write).toRight(invalid)
+    )
+
+    def geometry(value: Ewkb.Hex): Either[Problems, Asset.Geometry] =
+      Ewkb
+        .read(value)
+        .map {
+          case Ewkb.Geometry.Point(point) =>
+            Asset.Geometry.point(
+              Place.Point(
+                lat = Place.Lat.lift.carried(point.y),
+                lon = Place.Lon.lift.carried(point.x)
+              )
+            )
+          case _ => Asset.Geometry.stored(Raw.wkb(value), None, Asset.Geometry.Form.Shape)
+        }
+        .toRight(invalid)
+
+    private object Raw extends Newtype[ArraySeq[Byte], Pure]:
+      def hex(value: Asset.Geometry.Wkb): Ewkb.Hex =
+        Ewkb.Hex.lift.carried(Text.of(unwrap(lift.carried(value)).map(HexFormat.of().toHexDigits(_)).mkString))
+      def wkb(value: Ewkb.Hex): Asset.Geometry.Wkb =
+        Asset.Geometry.Wkb.lift.carried(carry(ArraySeq.from(HexFormat.of().parseHex(Ewkb.Hex.text(value)))))
+
+    private object Text extends Newtype[String, Pure]:
+      def of(value: String): T = carry(value)
+
   final case class Range(start: Option[Year], end: Option[Year]) derives KindlingsJsonValueCodec
 
   type Kind = Kind.T
@@ -57,7 +104,7 @@ object AssetLine:
     extension (value: Kind) def model: Option[Asset.Kind] = Asset.Kind.values.find(of(_) == value)
 
   def of(value: MediaExchange.Figure, source: Id[Record]): Either[Problems, AssetLine] =
-    value.geometry.fold[Either[Problems, Option[GeometryHex]]](Right(None))(GeometryHex.of(_).map(Some(_))).map { geom =>
+    value.geometry.fold[Either[Problems, Option[Ewkb.Hex]]](Right(None))(Geometry.of(_).map(Some(_))).map { geom =>
       value
         .into[AssetLine]
         .withFieldConst(_.uid, value.mark.uid)

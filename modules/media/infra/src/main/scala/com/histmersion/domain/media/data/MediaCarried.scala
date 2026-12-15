@@ -6,7 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.media.MediaExchange
 import domain.media.assets.AssetsCarried
-import domain.media.links.AssetLinksCarried
+import domain.media.links.{AssetLinksCarried, MediaReferences}
 import domain.media.stored.exchange.{AssetLine, AssetLinkLine}
 import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Entry, Kind}
@@ -26,7 +26,7 @@ import scala.util.Try
 final class MediaCarried(
     reader: MediaCarried.Reader,
     media: MediaExchange,
-    references: MediaReferences,
+    references: MediaReferences.Exchange,
     pageSize: Bundle.PageSize,
     chunk: Bundle.Chunk
 ) extends Carried:

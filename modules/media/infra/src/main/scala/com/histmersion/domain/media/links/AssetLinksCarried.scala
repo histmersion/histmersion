@@ -3,7 +3,6 @@ package domain.media.links
 
 import domain.kernel.problem.Problems
 import domain.media.MediaExchange
-import domain.media.data.MediaReferences
 import domain.media.stored.exchange.AssetLinkLine
 import kernel.Newtype
 import util.data.exchange.Bundle
@@ -11,7 +10,7 @@ import util.data.exchange.Bundle
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.github.iltotore.iron.constraint.any.Pure
 
-final class AssetLinksCarried(references: MediaReferences):
+final class AssetLinksCarried(references: MediaReferences.Exchange):
   def row(value: MediaExchange.Link): Either[Problems, Bundle.Row] =
     references.target(value.prepared.input.target).map { target =>
       Bundle.Row(

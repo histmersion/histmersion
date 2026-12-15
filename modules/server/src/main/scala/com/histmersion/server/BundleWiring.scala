@@ -25,8 +25,8 @@ import domain.library.sources.{Body, SourceService}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import domain.media.{MediaExchange, PostgresMediaExchange}
 import domain.media.assets.Asset
-import domain.media.data.{MediaCarried, MediaReferences}
-import domain.media.links.AssetLink
+import domain.media.data.MediaCarried
+import domain.media.links.{AssetLink, MediaReferences}
 import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
 import domain.research.data.ResearchExchange
 import server.data.IdentityContribution
@@ -80,7 +80,7 @@ object BundleWiring:
       settings: Bundle.Settings
   ): Carried =
     val events = EventExchange(PostgresEventExchange())
-    val references = new MediaReferences:
+    val references = new MediaReferences.Exchange:
       def source(key: Asset.Source): Either[Problems, Option[Id[Record]]] =
         Citekey.lift.parsed(key).toOption match
           case None      => Right(None)
