@@ -129,7 +129,7 @@ The option-level audit, in addition to the complete two help snapshots:
 | list's `--sort` | accepted by the shared filter parser, but `ArticleRepo.list` chooses article order from presence of text and otherwise kind/title/slug, independently of filter sort | no sort flag; next retains its tested article order with the accepted code-point/unique-key policy |
 | **list's `--goal`** | `ArticleArgs` passes `Filter.goal`; `FilterSql.articleWhere` uses its source set, whose query restricts sources through `goal_links` | restored by owner decision 2026-12-15 through automation's public `SubjectService.links` and library's source membership port. REST, MCP and CLI declare the optional goal parameter; all source criteria must match the same cited source |
 | get | slug, parts, JSON | same positional slug/parts plus the existing brief option; JSON is a global shell option even where the generated usage line omits it |
-| lint repair | `article lint <slug> --fix` | `article lint fix <slug>`; separate write descriptor and grant, selected by the CLI contract; new spelling is a December 15 proposal |
+| lint repair | `article lint <slug> --fix` | `article lint fix <slug>`; separate write descriptor and grant, selected by the CLI contract; accepted intended difference, owner decision 2026-12-15 in migration §6 |
 | rename | `<old> <new>` | `<slug> --body '{"to":"…"}'`; the R9 migration row was accepted December 14 |
 | version | `<slug> <id>` | `<slug> <versionId>`; the second positional value still identifies the saved version |
 | put/export/import/patch/check | file/directory positions, strict/force, patch baseline and file flags, exactly one draft file | R15b's file contracts preserve these semantics; raw body input remains available, and patch's prefix `--json` selects JSON output while its valued `--json` is the input baseline |
@@ -174,7 +174,8 @@ to the owner as new questions.
 | article page shell and review refusal (R16; accepted December 14) | original favicon/theme/page scripts and class hooks; unknown review words tolerated in the synthetic page fixture | shared CSP/build-versioned shell and generated classes; unreadable review/unknown goal stage refuses. Six page entries are `intended` under the exact shell/class projection; immutable raw answers remain unchanged |
 
 Settings and corpus-resolution/repair rows already marked proposed on December 14 are covered by that decision;
-new rows remain proposals. The new explicit CLI repair spelling is recorded separately in migration §6. The R15a complete-year
+new rows remain proposals. The explicit CLI repair spelling is accepted separately by the owner on 2026-12-15
+in migration §6. The R15a complete-year
 and whole-write import policies are **already accepted by the owner on 2026-12-13** (`migration.md` §6), despite
 the older R15a acceptance paragraph calling them undecided. The R5 directed-pair specification is owner-decided
 (2026-12-07); R17 does not reopen it or replace its production proof with a second algorithm.
