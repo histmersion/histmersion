@@ -1,0 +1,61 @@
+package com.histmersion
+package util.data.exchange
+
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import util.data.registry.Contribution
+import util.identity.Record
+
+trait PlanRun:
+  def owner: Contribution.Owner
+  def foreign: Vector[BundlePlan.Line]
+  def local: Vector[BundlePlan.Line]
+  def labels: Map[Kind, Set[PlanRelabels.Label]]
+  def bodies: Map[Bundle.Digest, Diff3.Text]
+  def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRun]
+  def localized(
+      mapped: Map[Id[Record], Id[Record]],
+      labels: Map[Id[Record], PlanRelabels.Label]
+  ): Either[Problems, PlanRun]
+  def matches: Vector[SourcePair]
+  def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue]
+  def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue]
+  def rowQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] =
+    val owned = foreign.map(_.foreign).toSet
+    context.rows.filter(row => owned(row.line.foreign) && row.decision == BundlePlan.Decision.Conflict).map { row =>
+      val deleted = row.line.presence == BundlePlan.Presence.Deleted
+      val kind = if deleted then PlanQuestions.Kind.DeletedThereChangedHere else PlanQuestions.Kind.ChangedBothSides
+      val alternatives = Vector(PlanQuestions.Alternative.KeepLeft, PlanQuestions.Alternative.KeepRight)
+      PlanQuestions.Issue(
+        PlanQuestions.Id.of(
+          kind,
+          row.line.kind,
+          Vector(row.line.foreign),
+          Vector(row.line.uid),
+          row.line.foreignRev,
+          row.localRev.getOrElse(BundlePlan.Rev("")),
+          PlanQuestions.Text("")
+        ),
+        kind,
+        row.line.kind,
+        PlanQuestions.Severity.Blocking,
+        if deleted then PlanQuestions.Text("deleted in the bundle, changed here since the last import")
+        else PlanQuestions.Text("changed on both sides since the last import"),
+        Some(PlanQuestions.Side(row.line.uid, row.line.label, Vector.empty)),
+        Option.when(!deleted)(
+          PlanQuestions.Side(
+            row.line.foreign,
+            foreign.find(_.foreign == row.line.foreign).fold(row.line.label)(_.label),
+            Vector.empty
+          )
+        ),
+        Vector.empty,
+        alternatives,
+        None,
+        None,
+        None,
+        alternatives.toSet
+      )
+    }
+  def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] = None
+  def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanMerge]
