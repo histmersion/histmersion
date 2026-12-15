@@ -1,0 +1,208 @@
+package com.histmersion
+package server
+
+import domain.kernel.problem.Problem
+import domain.library.LibraryPlan
+import kernel.Newtype
+import util.data.exchange.{Bundle, Diff3, MatchWeights, MergePlanner, PlanMatches, PlanQuestions}
+
+import hearth.kindlings.jsoniterjson.Json
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.{Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+object MergeOracleView:
+  def plan(value: MergePlanner.Result, answers: Vector[PlanQuestions.Answer]): Json = Json.obj(
+    "bundleId" -> Json.fromString(value.manifest.bundleId.toString),
+    "from" -> instance(value.manifest.instance),
+    "into" -> instance(value.here),
+    "formatVersion" -> Number.json(value.manifest.formatVersion),
+    "schemaVersion" -> Text.json(value.manifest.schemaVersion),
+    "asOf" -> optional(value.manifest.asOf)(Moment.json),
+    "planHash" -> Text.json(value.hash),
+    "matches" -> counts(value.matches.counts),
+    "sources" -> Json.fromValues(value.matches.sources.map(source)),
+    "issues" -> Json.fromValues(value.issues.issues.map(issue)),
+    "info" -> Json.fromValues((value.merge.information ++ value.merge.notes).map(Text.json(_))),
+    "problems" -> Json.fromValues(value.problems.flatMap(_.toVector).map(problem => Json.fromString(problem.toString))),
+    "resolutionErrors" -> Json.fromValues(value.issues.errors.flatMap(_.toVector).map(problem(_, value, answers))),
+    "resolved" -> Json.fromInt(value.issues.used.size),
+    "changes" -> Number.json(value.changes)
+  )
+
+  private def problem(value: Problem, result: MergePlanner.Result, answers: Vector[PlanQuestions.Answer]): Json =
+    def argument(id: PlanQuestions.Id): String =
+      answers.find(_.issue == id).flatMap(_.choice.argument).map(Text.raw(_)).get
+    def rendered(group: String, kind: String, data: Json, sentence: String): Json = Json.obj(
+      "group" -> Json.fromString(group),
+      "case" -> Json.fromString(kind),
+      "data" -> data,
+      "text" -> Json.fromString(sentence)
+    )
+    def held(id: PlanQuestions.Id, kind: String, fields: Json, sentence: String): Json = rendered(
+      group = "Conflict",
+      kind = "Held",
+      Json.obj("subject" -> Text.json(id), "hold" -> Json.obj(kind -> fields)),
+      sentence = sentence
+    )
+    value match
+      case LibraryPlan.Refused.Citekey(id) =>
+        val raw = argument(id)
+        rendered(
+          group = "Invalid",
+          kind = "Unreadable",
+          Json.obj(
+            "typeName" -> Json.fromString("Citekey"),
+            "raw" -> Json.fromString(raw),
+            "examples" -> Json.fromValues(Vector("anthony2007", "guterbock1997_hittite").map(Json.fromString)),
+            "at" -> Json.arr(Text.json(id))
+          ),
+          sentence = s"${Text.raw(id)}: '$raw' is not a citekey (e.g. anthony2007, guterbock1997_hittite)"
+        )
+      case LibraryPlan.Refused.Mapping(id) =>
+        val raw = argument(id)
+        val issue = result.issues.issues.find(_.issue.id == id).get.issue
+        val known = Vector(issue.left, issue.right).flatten.map(_.label)
+        rendered(
+          group = "Invalid",
+          kind = "Unknown",
+          Json.obj(
+            "typeName" -> Json.fromString("Citekey"),
+            "raw" -> Json.fromString(raw),
+            "known" -> Json.fromValues(known.map(Text.json(_))),
+            "at" -> Json.arr(Text.json(id))
+          ),
+          sentence = s"${Text.raw(id)}: unknown citekey '$raw' (one of: ${known.map(Text.raw(_)).mkString(", ")})"
+        )
+      case LibraryPlan.Refused.Taken(id) =>
+        val raw = argument(id)
+        held(
+          id,
+          kind = "CitekeyTaken",
+          Json.obj("citekey" -> Json.fromString(raw)),
+          sentence = s"${Text.raw(id)}: '$raw' is already a citekey (or an old one) here or in the bundle"
+        )
+      case PlanQuestions.Refused.Stale(id) =>
+        held(
+          id,
+          kind = "Stale",
+          Json.obj(),
+          sentence = s"${Text.raw(id)}: not an issue of this plan — stale (the records changed since it was decided) or never one"
+        )
+      case _ => Json.fromString(value.toString)
+
+  private def optional[A](value: Option[A])(encoded: A => Json): Json = value.fold[Json](Json.Null)(encoded)
+  private def instance(value: Bundle.Instance): Json =
+    Json.obj("id" -> Json.fromString(value.id.toString), "label" -> optional(value.label)(Text.json(_)))
+  private def counts(value: PlanMatches.Counts): Json = Json.obj(
+    "sources" -> Number.json(value.sources),
+    "byUid" -> Number.json(value.byUid),
+    "byLedger" -> Number.json(value.byLedger),
+    "byStrongKey" -> Number.json(value.byStrongKey),
+    "byScore" -> Number.json(value.byScore),
+    "undecided" -> Number.json(value.undecided),
+    "unmatched" -> Number.json(value.unmatched),
+    "deletedHere" -> Number.json(value.deletedHere)
+  )
+  private def source(value: PlanMatches.Source): Json = Json.obj(
+    "rightUid" -> Json.fromString(value.right.uid.toString),
+    "rightCitekey" -> Text.json(value.right.label),
+    "leftUid" -> optional(value.left)(side => Json.fromString(side.uid.toString)),
+    "leftCitekey" -> optional(value.left)(side => Text.json(side.label)),
+    "method" -> Text.json(value.method.wire),
+    "outcome" -> Text.json(value.outcome.wire),
+    "score" -> optional(value.score)(Weight.json),
+    "why" -> Json.fromValues(value.rationale.map(Text.json(_))),
+    "issue" -> optional(value.issue)(Text.json(_))
+  )
+  private def side(value: PlanQuestions.Side): Json = Json.obj(
+    "label" -> Text.json(value.label),
+    "uid" -> Json.fromString(value.uid.toString),
+    "lines" -> Json.fromValues(value.lines.map(Text.json(_)))
+  )
+  private def issue(value: PlanQuestions.Resolved): Json =
+    val row = value.issue
+    Json.obj(
+      "id" -> Text.json(row.id),
+      "kind" -> Text.json(row.kind.wire),
+      "severity" -> Json.fromString(row.severity.toString.toLowerCase(Locale.ROOT)),
+      "entity" -> Text.json(row.entity.record),
+      "title" -> Text.json(row.title),
+      "left" -> optional(row.left)(side),
+      "right" -> optional(row.right)(side),
+      "why" -> Json.fromValues(row.rationale.map(Text.json(_))),
+      "options" -> Json.fromValues(row.options.map(alternative => Text.json(alternative.wire))),
+      "suggested" -> optional(row.suggested)(choice => Text.json(choice.wire)),
+      "condition" -> optional(value.condition)(condition =>
+        Json.obj("issue" -> Text.json(condition.issue), "when" -> Text.json(condition.when.wire))
+      ),
+      "decision" -> optional(value.decision)(decision => Text.json(decision.choice.wire)),
+      "decidedBy" -> optional(value.decision)(decision =>
+        Json.fromString(decision.by.toString.toLowerCase(Locale.ROOT))
+      ),
+      "detail" -> optional(row.detail)(detail)
+    )
+  private def detail(value: PlanQuestions.Detail): Json = Json.obj(
+    "fields" -> Json.fromValues(
+      value.fields.map(field =>
+        Json.obj(
+          "field" -> Text.json(field.name),
+          "left" -> optional(field.left)(Text.json(_)),
+          "right" -> optional(field.right)(Text.json(_))
+        )
+      )
+    ),
+    "text" -> optional(value.text)(comparison =>
+      Json.obj(
+        "base" -> optional(comparison.base)(Text.json(_)),
+        "left" -> Text.json(comparison.left),
+        "right" -> Text.json(comparison.right),
+        "hunks" -> Json.fromValues(comparison.result.hunks.map(hunk))
+      )
+    ),
+    "place" -> optional(value.place)(place =>
+      Json.obj(
+        "leftGeometry" -> optional(place.leftGeometry)(Text.json(_)),
+        "rightGeometry" -> optional(place.rightGeometry)(Text.json(_)),
+        "leftSpan" -> optional(place.leftSpan)(span),
+        "rightSpan" -> optional(place.rightSpan)(span)
+      )
+    )
+  )
+  private def span(value: PlanQuestions.Range): Json =
+    Json.obj("start" -> optional(value.start)(Year.json), "end" -> optional(value.end)(Year.json))
+
+  private def hunk(value: Diff3.Hunk): Json = value match
+    case Diff3.Hunk.Agreed(lines) =>
+      Json.obj(
+        "conflict" -> Json.fromBoolean(false),
+        "base" -> Json.arr(),
+        "left" -> Json.fromValues(lines.map(Text.json(_))),
+        "right" -> Json.arr()
+      )
+    case Diff3.Hunk.Conflict(base, left, right) =>
+      Json.obj(
+        "conflict" -> Json.fromBoolean(true),
+        "base" -> Json.fromValues(base.map(Text.json(_))),
+        "left" -> Json.fromValues(left.map(Text.json(_))),
+        "right" -> Json.fromValues(right.map(Text.json(_)))
+      )
+
+  private object Text extends Newtype[String, Pure]:
+    def raw[A, C](value: A)(using Newtype.Lift[A, String, C]): String = unwrap(lift.carried(value))
+    def json[A, C](value: A)(using Newtype.Lift[A, String, C]): Json = Json.fromString(unwrap(lift.carried(value)))
+  private object Number extends Newtype[Int, Pure]:
+    def json[A, C](value: A)(using Newtype.Lift[A, Int, C]): Json = Json.fromInt(unwrap(lift.carried(value)))
+  private object Year extends Newtype[Long, Pure]:
+    def json[A, C](value: A)(using Newtype.Lift[A, Long, C]): Json = Json.fromLong(unwrap(lift.carried(value)))
+  private object Weight extends Newtype[Double, Pure]:
+    def json(value: MatchWeights.Weight): Json = Json.fromDouble(unwrap(lift.carried(value))).get
+  private object Moment extends Newtype[Instant, Pure]:
+    def json(value: Bundle.Time): Json = Json.fromString(
+      DateTimeFormatter
+        .ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'", Locale.ROOT)
+        .withZone(ZoneOffset.UTC)
+        .format(unwrap(lift.carried(value)))
+    )
