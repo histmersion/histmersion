@@ -30,6 +30,13 @@ final case class Place(
     siteType: Option[Place.Entry.SiteType] = None,
     siteTypeAsked: Place.Asked = Place.Asked.Never
 ) derives CanEqual:
+  def matches(other: Place, spatial: PlaceExchange.Match): PlaceExchange.Match =
+    if kind == other.kind && Place.Label.matchKey(label) == Place.Label.matchKey(
+        other.label
+      ) && spatial == PlaceExchange.Match.Same
+    then PlaceExchange.Match.Same
+    else PlaceExchange.Match.Different
+
   private[places] def standing: Place.Standing =
     if properties.exists(_.contested) then Place.Standing.Contested else Place.Standing.Settled
 
@@ -52,6 +59,10 @@ object Place:
     private[catalogue] def lifted(raw: String): Label = carry(raw)
     private[catalogue] def rawOf(value: Label.T): String = unwrap(value)
     def caseless: Ordering[Label] = Ordering.by(label => unwrap(label).toLowerCase(Locale.ROOT))
+
+    private[places] def matchKey(label: Label): Label = carry(
+      unwrap(label).toLowerCase(Locale.ROOT).replaceAll("\\b(of|the|and)\\b", "").replaceAll("[^a-z0-9]+", "")
+    )
 
     extension (label: Label)
       private[places] def uncertain: Boolean =

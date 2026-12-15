@@ -42,13 +42,19 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.{Citekey, LibraryState}
+import domain.library.acquisition.{AssessmentService, PostgresAssessmentRepository}
+import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
+import domain.library.exchange.LibraryExchange
+import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.{Body, Passages, PostgresSourceRepository, Put, Samples, Source, SourceService}
+import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind, Span}
+import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding, Span}
 import util.data.registry.Registry
-import util.database.{Instance, Schema, SharedState, TestDatabase}
+import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.identity.{Origin, OriginService, Record}
 import util.runtime.Live
+import util.storage.{Files, Location}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.optics.syntax.*
@@ -75,7 +81,10 @@ object CatalogueContributionSuite extends Assertions:
       periods: PeriodService,
       scope: PlaceScopeService,
       siteTypes: Vector[CatalogueAuxiliary.SiteType] => Either[Problems, Unit],
-      carried: Carried^
+      carried: CatalogueExchange^,
+      transaction: SharedTransactor,
+      planning: Option[SharedState[Unit]],
+      library: LibraryExchange^
   )
 
   private def right[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
@@ -157,9 +166,11 @@ object CatalogueContributionSuite extends Assertions:
         }
     twin match
       case Twin.Memory =>
-        val state = SharedState(CatalogueState.empty)
-        val periodState = SharedState(PeriodService.State(Vector.empty, Map.empty))
-        val sources = SourceService.InMemory(SharedState(LibraryState.empty), sourceSite)
+        val memory = SharedMemory()
+        val state = memory.cell(CatalogueState.empty)
+        val periodState = memory.cell(PeriodService.State(Vector.empty, Map.empty))
+        val library = memory.cell(LibraryState.empty)
+        val sources = SourceService.InMemory(library, sourceSite)
         val passages = passage(sources)
         val findings = new Event.FindingRef.Source:
           def located: Either[Problems, Vector[Event.FindingRef.Located]] =
@@ -213,7 +224,8 @@ object CatalogueContributionSuite extends Assertions:
           AttestationExchange.InMemory(state),
           CatalogueAuxiliary.InMemory(state),
           BundleWiring.catalogueReferences(sources),
-          Bundle.PageSize(1)
+          Bundle.PageSize(1),
+          BundleEncoding.withManifests(ManifestEncoding())
         )
         use(
           World(
@@ -252,7 +264,18 @@ object CatalogueContributionSuite extends Assertions:
               CatalogueAuxiliary
                 .InMemory(state)
                 .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))(using new WriteTx {}),
-            carried
+            carried,
+            memory,
+            Some(memory.cell(())),
+            LibraryExchange.inMemory(
+              library,
+              AssessmentService.InMemory(memory.cell(AssessmentService.State.empty), sources, sourceSite.clock),
+              Files.inMemory(Location.IngestOriginals),
+              BundleEncoding.withManifests(ManifestEncoding()),
+              Bundle.PageSize(1),
+              Bundle.Chunk(128),
+              sourceSite.chunk
+            )
           )
         )
       case Twin.Postgres =>
@@ -309,7 +332,21 @@ object CatalogueContributionSuite extends Assertions:
                   database.transactor.write(
                     PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
                   ),
-                BundleWiring.catalogue(database.transactor, database.transactor, sources, Bundle.PageSize(1))
+                BundleWiring.catalogue(database.transactor, database.transactor, sources, Bundle.PageSize(1)),
+                database.transactor,
+                None,
+                LibraryExchange(
+                  database.transactor,
+                  SourceExchange(PostgresSourceExchange()),
+                  FindingExchange(PostgresFindingExchange()),
+                  CitationExchange(PostgresCitationExchange()),
+                  AssessmentService(database.transactor, PostgresAssessmentRepository(), sourceSite.clock),
+                  Files.inMemory(Location.IngestOriginals),
+                  BundleEncoding.withManifests(ManifestEncoding()),
+                  Bundle.PageSize(1),
+                  Bundle.Chunk(128),
+                  sourceSite.chunk
+                )
               )
             )
           }

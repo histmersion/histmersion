@@ -11,7 +11,7 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind}
+import util.data.exchange.{Bundle, Carried, Entry, Kind, MergePlanner, PlanMerge, PlanRules, PlanRun}
 import util.data.registry.Contribution
 import util.database.SharedTransactor
 import util.identity.Record
@@ -32,12 +32,42 @@ final class CatalogueExchange(
     attestations: AttestationExchange,
     auxiliary: CatalogueAuxiliary,
     references: CatalogueReferences,
-    pageSize: Bundle.PageSize
-) extends Carried:
+    pageSize: Bundle.PageSize,
+    codec: Bundle.Codec
+) extends Carried,
+      PlanRules:
   import CatalogueExchange.Text
 
   def owner: Contribution.Owner = CatalogueProtocol.contribution.owner
   def entries: Vector[Entry] = CatalogueProtocol.contribution.carried
+
+  def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = reader.snapshot {
+    val captured = entries.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
+      done.flatMap { previous =>
+        var after = Option.empty[Bundle.Cursor]
+        var ended = false
+        var found: Vector[PlanMerge.Entry] = previous
+        var result: Either[Problems, Unit] = Right(())
+        while !ended && result.isRight do
+          result = page(entry.name, Bundle.Scope(None), after, pageSize).map { next =>
+            found ++= next.rows.map(row => PlanMerge.Entry(entry.name, row.payload))
+            after = next.next
+            ended = after.isEmpty
+          }
+        result.map(_ => found)
+      }
+    }
+    for
+      rows <- captured
+      knownPlaces <- places.candidates
+      knownPeriods <- periods.candidates
+    yield CataloguePlanning(rows, knownPlaces, knownPeriods)
+  }
+
+  def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
+    detached match
+      case captured: CataloguePlanning => captured.materialized(request, codec)
+      case _                           => refused(Bundle.Refused.ConcurrentSnapshot)
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
     var latest = Option.empty[Bundle.Time]

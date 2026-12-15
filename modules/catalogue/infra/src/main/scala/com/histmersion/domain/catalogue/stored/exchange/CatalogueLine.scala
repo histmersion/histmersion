@@ -20,6 +20,7 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.scalaland.chimney.dsl.*
 
 object CatalogueLine:
+  final case class Revision(rev: Option[Bundle.Digest]) derives KindlingsJsonValueCodec
   final case class PlaceAlias(alias: Place.Alias.Alias, placeUid: Id[Record], createdAt: Bundle.Time)
       derives KindlingsJsonValueCodec
   final case class EventAlias(alias: Event.Id, eventUid: Id[Record], createdAt: Bundle.Time)
