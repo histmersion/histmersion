@@ -227,7 +227,7 @@ object ResearchExchange:
   )
 
   def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
-    val encoding = Encoding(codec)
+    val encoding = Encoding(codec, local.articles ++ incoming.articles)
     def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
       values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
         for found <- done; next <- read(value) yield found :+ next
@@ -250,7 +250,8 @@ object ResearchExchange:
     )
 
   final private case class Captured(snapshot: ArticleExchange.Snapshot) extends PlanRules.Detached
-  final private case class Encoding(codec: Bundle.Codec) extends ResearchPlan.Encoding:
+  final private case class Encoding(codec: Bundle.Codec, templates: Vector[ResearchLine.Article])
+      extends ResearchPlan.Encoding:
     private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
       codec.stamped(
         ResearchProtocol.contribution.carried.find(_.record.contains(kind)).get,
@@ -305,7 +306,9 @@ object ResearchExchange:
         )
       )
     def article(value: Article, template: BundlePlan.Line): Either[Problems, ResearchPlan.Row] =
-      articleLine(ResearchLine.Article.of(value)).map(
+      val previous =
+        templates.find(_.uid == value.uid).getOrElse(readFromString[ResearchLine.Article](Text.raw(template.payload)))
+      articleLine(ResearchLine.Article.of(value).modify(_.creator).using(_.filter(_ => previous.creator.nonEmpty))).map(
         _.modify(_.line).using(line =>
           line
             .modify(_.foreign)

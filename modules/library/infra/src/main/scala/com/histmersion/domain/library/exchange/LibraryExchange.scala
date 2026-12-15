@@ -492,7 +492,7 @@ object LibraryExchange:
       incomingSources <- read[SourceLine](request, Kind.Source.entry, codec)
       incomingFindings <- read[FindingLine](request, Kind.Finding.entry, codec)
       incomingAliases <- read[LibraryLine.Alias](request, Entry.Name("entities/aliases.ndjson"), codec)
-      encoding = Encoding(codec, snapshot.sources ++ incomingSources)
+      encoding = Encoding(codec, snapshot.sources ++ incomingSources, snapshot.findings ++ incomingFindings)
       related <- request.entries
         .filter(entry =>
           Set(
@@ -594,7 +594,11 @@ object LibraryExchange:
         yield found :+ value
       }
 
-  final private case class Encoding(codec: Bundle.Codec, templates: Vector[SourceLine]) extends LibraryPlan.Encoding:
+  final private case class Encoding(
+      codec: Bundle.Codec,
+      templates: Vector[SourceLine],
+      findingTemplates: Vector[FindingLine]
+  ) extends LibraryPlan.Encoding:
     private def entry(kind: Kind): Entry = LibraryProtocol.contribution.carried.find(_.record.contains(kind)).get
     def removed(alias: LibraryPlan.Alias, at: Bundle.Time): PlanQuestions.Text = Text.removed(alias, at)
     def related(
@@ -664,7 +668,10 @@ object LibraryExchange:
         for
           original <- Text.original(value.sha256)
           next <- candidate(
-            SourceLine.of(value, digest, original, extension, right.isbns),
+            SourceLine
+              .of(value, digest, original, extension, right.isbns)
+              .modify(_.creator)
+              .using(_.filter(_ => l.creator.nonEmpty)),
             left.aliases ++ right.aliases
           )
         yield next
@@ -750,10 +757,18 @@ object LibraryExchange:
           Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1))))
 
     def source(value: Source, template: Source.Matcher.Candidate): Either[Problems, Source.Matcher.Candidate] =
+      val previous =
+        templates.find(_.uid == value.uid).getOrElse(readFromString[SourceLine](Text.raw(template.line.payload)))
       for
         original <- Text.original(value.sha256)
         extension = original.flatMap(digest => templates.find(_.originalSha256.contains(digest)).flatMap(_.originalExt))
-        next <- candidate(SourceLine.of(value, template.body, original, extension, template.isbns), template.aliases)
+        next <- candidate(
+          SourceLine
+            .of(value, template.body, original, extension, template.isbns)
+            .modify(_.creator)
+            .using(_.filter(_ => previous.creator.nonEmpty)),
+          template.aliases
+        )
       yield next
         .modify(_.line)
         .using(line =>
@@ -769,11 +784,17 @@ object LibraryExchange:
         template: LibraryPlan.Found,
         source: Option[Id[Record]]
     ): Either[Problems, LibraryPlan.Found] =
+      val previous = findingTemplates
+        .find(_.uid == value.uid)
+        .getOrElse(readFromString[FindingLine](Text.raw(template.line.payload)))
       for
         uid <- source.toRight(
           NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1)))
         )
-        next <- found(FindingLine.of(value, uid), Map(uid -> value.citekey))
+        next <- found(
+          FindingLine.of(value, uid).modify(_.creator).using(_.filter(_ => previous.creator.nonEmpty)),
+          Map(uid -> value.citekey)
+        )
       yield next
         .modify(_.line)
         .using(line =>
