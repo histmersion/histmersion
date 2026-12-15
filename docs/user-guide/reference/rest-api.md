@@ -1,5 +1,12 @@
 # REST API
 
+On `next`, `POST /api/sources/import` accepts an optional `figures` array of `{name, base64}` beside
+`text`, `citekey`, `body`, `mtime` and `force`. Figure-bearing imports require both `library.write` and
+`media.write`. The server measures the images, applies its filename/MIME/size policy and publishes through
+the owning source and asset services in one shared transaction. Invalid input publishes nothing; a stale
+note skips both source and figures. Imports remain additive and preserve earlier figures. Body image links
+are normalized to `assets/<safe-name>`, whose original bytes are served at `/source/{citekey}/assets/{name}`.
+
 On `next`, `POST /api/media/covers` previews source covers and illustrations by default. An apply
 sets `dryRun: false` and names one nonblank `citekey`; bulk applies use `POST /api/media/covers/job`,
 which answers **202 Accepted** with a queued `JobInfo`. Both require `media.write`, accept `limit`,

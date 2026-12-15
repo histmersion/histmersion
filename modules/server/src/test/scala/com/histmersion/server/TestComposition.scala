@@ -125,7 +125,7 @@ import util.data.credits.Credits
 import util.data.exchange.{BundleEncoding, BundleService, ManifestEncoding, StoredBundles}
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Schema, SharedMemory, SharedState, Writes}
+import util.database.{Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
 import util.identity.{Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
@@ -385,6 +385,7 @@ final case class TestComposition(
       storedIllustrations: Option[IllustrationService] = None,
       storedCovers: Option[CoverService] = None,
       storedConversion: Option[ConversionService] = None,
+      storedMediaTransactions: Option[SharedTransactor] = None,
       storedCoverCandidates: Option[CoverCandidates] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
@@ -492,7 +493,7 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
-      mediaTransactions = transactions,
+      mediaTransactions = storedMediaTransactions.getOrElse(transactions),
       coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
       sourceDisplays = DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
       openLibrary = OpenLibraryService.InMemory(

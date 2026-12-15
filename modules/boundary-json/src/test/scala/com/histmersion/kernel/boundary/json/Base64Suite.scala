@@ -4,6 +4,11 @@ package kernel.boundary.json
 import munit.FunSuite
 
 final class Base64Suite extends FunSuite:
+  test("encoding round trips empty bytes and signed binary octets"):
+    Vector(Vector.empty[Byte], Vector[Byte](0, 1, -1, -128, 127)).foreach { bytes =>
+      assertEquals(Base64.decoded(Base64.encoded(bytes)).map(_.toVector), Right(bytes))
+    }
+
   test("the basic decoder accepts padding, unpadded input and outer whitespace"):
     Vector(Base64("AQIDBA=="), Base64("AQIDBA"), Base64(" \nAQIDBA==\t")).foreach { input =>
       assertEquals(Base64.decoded(input).map(_.toVector), Right(Vector[Byte](1, 2, 3, 4)))

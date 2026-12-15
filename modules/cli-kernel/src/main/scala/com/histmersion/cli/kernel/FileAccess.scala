@@ -1,6 +1,10 @@
 package com.histmersion
 package cli.kernel
 
+import api.kernel.operation.Projection
+
+import hearth.kindlings.jsoniterjson.Json
+
 import scala.caps.SharedCapability
 
 trait FileAccess:
@@ -14,6 +18,10 @@ trait FileAccess:
   def read(path: String): Either[String, FileAccess.Note]
   def notes(directory: String, skip: Set[String]): Either[String, Vector[String]]
   def write(directory: String, relative: String, text: String): Either[String, Unit]
+  def note(path: String, local: Option[Projection.Note.Local]): Either[String, FileAccess.Prepared] =
+    local.fold(read(path).map(note => FileAccess.Prepared(note, Vector.empty)))(_ =>
+      Left("local note preparation is unavailable")
+    )
 
 object FileAccess:
   trait Source extends SharedCapability:
@@ -23,6 +31,7 @@ object FileAccess:
     def write(bytes: Vector[Byte]): Either[String, Unit]
 
   final case class Note(text: String, modified: Long, name: String, parent: String)
+  final case class Prepared(note: Note, fields: Vector[(String, Json)])
 
   def unavailable: FileAccess = new FileAccess:
     def prepare(directory: String): Either[String, Unit] = Left(s"file access unavailable: $directory")

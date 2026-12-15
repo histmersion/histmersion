@@ -25,7 +25,7 @@ import domain.library.citations.Edge
 import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
-import domain.library.notes.SourceNote
+import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
 import domain.media.assets.{
@@ -279,6 +279,7 @@ final class ServerAnswers extends Answers:
         WireProblem.Text.lift.carried(FormatWording.refused(refused))
       )
     case noted: SourceNote.Problem             => ServerAnswers.note(noted)
+    case noted: NotePublication.Problem        => ServerAnswers.note(noted)
     case patched: Patch.Problem                => ServerAnswers.patched(patched)
     case linked: Edge.Problem                  => ServerAnswers.edge(linked)
     case renamed: Rename.Problem               => ServerAnswers.renamed(renamed)
@@ -526,6 +527,20 @@ object ServerAnswers:
         WireProblem.Group("source"),
         WireProblem.Case("Renamed"),
         WireProblem.Text("the citekey is an old one of a renamed source — write to its current citekey instead")
+      )
+
+  private def note(problem: NotePublication.Problem): WireProblem = problem match
+    case NotePublication.Problem.InvalidBase64(name, _) =>
+      entry(
+        WireProblem.Group("note"),
+        WireProblem.Case("InvalidBase64"),
+        text(s"figure '${name.shown}' is not valid base64")
+      )
+    case NotePublication.Problem.Unusable =>
+      entry(
+        WireProblem.Group("note"),
+        WireProblem.Case("Unusable"),
+        WireProblem.Text("the note contains a non-image, empty figure or one larger than limits.asset-bytes")
       )
 
   private def note(problem: SourceNote.Problem): WireProblem =
