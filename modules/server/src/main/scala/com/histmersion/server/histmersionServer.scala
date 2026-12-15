@@ -949,7 +949,13 @@ import scala.jdk.CollectionConverters.*
                                     BundleWiring
                                       .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
                                     BundleWiring
-                                      .library(transactor, assessments, originalFiles, bundleSettings.current),
+                                      .library(
+                                        transactor,
+                                        assessments,
+                                        originalFiles,
+                                        bundleSettings.current,
+                                        library.chunkChars
+                                      ),
                                     BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
                                     BundleWiring.identity(transactor)
                                   ),

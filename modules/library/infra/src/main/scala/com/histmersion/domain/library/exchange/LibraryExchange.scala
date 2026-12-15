@@ -59,7 +59,8 @@ final class LibraryExchange private (
     originals: Files,
     codec: Bundle.Codec,
     pageSize: Bundle.PageSize,
-    chunk: Bundle.Chunk
+    chunk: Bundle.Chunk,
+    bodyLength: Body.Length
 ) extends Carried,
       PlanRules:
   import LibraryExchange.{Limit, Number, Text}
@@ -181,6 +182,7 @@ final class LibraryExchange private (
               yield found :+ next
             }
         yield
+          val wanted = (locals ++ foreign).flatMap(_.body).toSet
           val bodies = request.bodies ++ captured.sources
             .flatMap(_.body)
             .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
@@ -207,7 +209,16 @@ final class LibraryExchange private (
                 .transform
             ),
             rawSources = foreign,
-            related = related
+            related = related,
+            fragments = bodies
+              .filter((digest, _) => wanted(digest))
+              .view
+              .mapValues(body =>
+                bodyLength.positive.toVector.flatMap(size =>
+                  Body.cut(Body.Text.lift.carried(body), size).chunks.map(chunk => Diff3.Text.lift.carried(chunk.text))
+                )
+              )
+              .toMap
           )
       case _ => refused(Bundle.Refused.ConcurrentSnapshot)
 
@@ -762,7 +773,8 @@ object LibraryExchange:
       originals: Files,
       codec: Bundle.Codec,
       pageSize: Bundle.PageSize,
-      chunk: Bundle.Chunk
+      chunk: Bundle.Chunk,
+      bodyLength: Body.Length
   ): LibraryExchange^ =
     new LibraryExchange(
       Reader.Database(transactor),
@@ -773,7 +785,8 @@ object LibraryExchange:
       originals,
       codec,
       pageSize,
-      chunk
+      chunk,
+      bodyLength
     )
 
   def inMemory(
@@ -782,7 +795,8 @@ object LibraryExchange:
       originals: Files,
       codec: Bundle.Codec,
       pageSize: Bundle.PageSize,
-      chunk: Bundle.Chunk
+      chunk: Bundle.Chunk,
+      bodyLength: Body.Length
   ): LibraryExchange^ =
     new LibraryExchange(
       Reader.Memory(),
@@ -793,7 +807,8 @@ object LibraryExchange:
       originals,
       codec,
       pageSize,
-      chunk
+      chunk,
+      bodyLength
     )
 
   private object Reader:

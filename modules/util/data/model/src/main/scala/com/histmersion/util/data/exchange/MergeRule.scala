@@ -96,7 +96,8 @@ object MergeRule:
               remembered = base.remembered,
               problems = base.problems,
               bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
-              removedAliases = base.removedAliases
+              removedAliases = base.removedAliases,
+              fragments = runs.runs.flatMap(_.fragments.toVector).toMap
             )
           }
         case _: Pending => Left(NonEmptyVector.one(Refused.ChangedRequest))

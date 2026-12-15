@@ -12,6 +12,7 @@ trait PlanRun:
   def local: Vector[BundlePlan.Line]
   def labels: Map[Kind, Set[PlanRelabels.Label]]
   def bodies: Map[Bundle.Digest, Diff3.Text]
+  def fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
   def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed]
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun]

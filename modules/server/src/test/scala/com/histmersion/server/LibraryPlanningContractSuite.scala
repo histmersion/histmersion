@@ -34,7 +34,8 @@ import util.data.exchange.{
   MinHash,
   PlanMerge,
   PlanQuestions,
-  PlanRelabels
+  PlanRelabels,
+  SourceFate
 }
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
@@ -147,7 +148,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
       Files.inMemory(Location.IngestOriginals),
       codec,
       Bundle.PageSize(2),
-      Bundle.Chunk(128)
+      Bundle.Chunk(128),
+      location.chunk
     )
     def shared: SharedTransactor = memory
     def planner(snapshots: MergePlanner.Snapshots): MergePlanner = MergePlanner.InMemory(planning, snapshots)
@@ -171,7 +173,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
             Files.inMemory(Location.IngestOriginals),
             codec,
             Bundle.PageSize(2),
-            Bundle.Chunk(128)
+            Bundle.Chunk(128),
+            location.chunk
           )
           work(new World:
             def sources: SourceService = service
@@ -266,6 +269,14 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val service = planner(home)
         val asked = request(work)
         val plan = result(service.plan(asked)(using readGrant))
+        val run = result(home.exchange.materialized(asked, result(home.exchange.detached(asked))))
+        assertEquals(run.fragments.values.toVector.flatten, Vector(Diff3.Text("Walls stood beside the river.")))
+        val paired = plan.fates(right.uid) match
+          case SourceFate.Auto(pair)                                                               => pair
+          case SourceFate.Same(_, _) | SourceFate.Gate(_, _) | SourceFate.Deleted | SourceFate.New =>
+            fail("automatic source pair")
+        assertEquals(paired.leftSide.map(_.label), Some(PlanRelabels.Label.lift.carried(left.citekey)))
+        assertEquals(paired.rightSide.map(_.label), Some(PlanRelabels.Label("zzwork1995_history")))
         assertEquals(plan.problems, Vector.empty)
         assertEquals(
           plan.merge.folds.map(_.from).toSet,
