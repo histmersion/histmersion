@@ -153,7 +153,10 @@ final class Shell(
         path <- invocation.captures.headOption.orElse(invocation.body).toRight("the command needs its binary file")
         answer <- files.source(path) { source =>
           Right(
-            transport.upload(Transport.Request(invocation.command.method, invocation.url(server), None, key), source)
+            transport.upload(
+              Transport.Request(invocation.command.method, invocation.url(server), body = None, key = key),
+              source
+            )
           )
         }
       yield answer

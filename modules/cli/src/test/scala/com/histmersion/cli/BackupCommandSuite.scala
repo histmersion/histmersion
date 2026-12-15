@@ -60,7 +60,7 @@ package cli {
           given recorded: Recorded = Recorded()
           val exit = Shell(
             transport,
-            Shell.Reach(Some("http://127.0.0.1:1"), Some("token")),
+            Shell.Reach(server = Some("http://127.0.0.1:1"), key = Some("token")),
             CatalogueRendering.every,
             ProjectionFiles()
           )
@@ -95,7 +95,7 @@ package cli {
                 )
               )
           given Recorded = Recorded()
-          val exit = Shell(transport, Shell.Reach(Some("http://127.0.0.1:1"), None), Shell.Rendering.raw)
+          val exit = Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
             .run(Vector("backup", "--output", "unused.dump"))
           assert(Set(Exit.Unavailable, Exit.Conflict).contains(exit))
           assertEquals(posts.get(), 1)
@@ -122,7 +122,8 @@ package cli {
             else Right(Transport.Answer(200, status("done")))
         given Recorded = Recorded()
         val exit =
-          Shell(transport, Shell.Reach(Some("http://127.0.0.1:1"), None), Shell.Rendering.raw).run(Vector("backup"))
+          Shell(transport, Shell.Reach(server = Some("http://127.0.0.1:1"), key = None), Shell.Rendering.raw)
+            .run(Vector("backup"))
         assertEquals(exit, if timedOut then Exit.Unknown else Exit.Done)
         assertEquals(posts.get(), 1)
         assertEquals(pauses.toVector, if timedOut then Vector.empty else Vector(0, 1))
@@ -148,7 +149,12 @@ package cli {
               sink.write(Vector[Byte](0, -1)).left.map(reason => Transport.Rejected(Exit.Fault, reason))
           given Recorded = Recorded()
           val exit =
-            Shell(transport, Shell.Reach(Some("http://127.0.0.1:1"), None), Shell.Rendering.raw, ProjectionFiles())
+            Shell(
+              transport,
+              Shell.Reach(server = Some("http://127.0.0.1:1"), key = None),
+              Shell.Rendering.raw,
+              ProjectionFiles()
+            )
               .run(Vector("backup", "--download", files.path(Key.Root).spelled))
           assertEquals(exit, Exit.Done)
           assert(requests.forall(!_.url.toString.contains("download=")))

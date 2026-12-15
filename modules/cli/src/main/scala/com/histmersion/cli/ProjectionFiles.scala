@@ -39,7 +39,7 @@ package cli {
         key <- parsed(name)
         pending <- parsed(name + ".part")
         _ <- files
-          .reserve(key, pending) {
+          .reserve(key = key, pending = pending) {
             val reservation = summon[Files.Reservation]
             for
               _ <- download(
@@ -66,10 +66,10 @@ package cli {
         stat <- files.stat(key).left.map(_ => s"cannot stat: $path")
         found <- stat.toRight(s"no such file: $path")
       yield FileAccess.Note(
-        text.text,
+        text = text.text,
         found.modified.number,
-        name,
-        files.path(Key.Root).spelled.split('/').lastOption.fold("/")(identity)
+        name = name,
+        parent = files.path(Key.Root).spelled.split('/').lastOption.fold("/")(identity)
       )
 
     def notes(directory: String, skip: Set[String]): Either[String, Vector[String]] =

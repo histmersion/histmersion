@@ -57,7 +57,7 @@ package cli {
           given recorded: Recorded = Recorded()
           val shell = Shell(
             transport,
-            Shell.Reach(Some("http://127.0.0.1:1"), None),
+            Shell.Reach(server = Some("http://127.0.0.1:1"), key = None),
             CatalogueRendering.every,
             ProjectionFiles(Some(Files.Count(2L)))
           )

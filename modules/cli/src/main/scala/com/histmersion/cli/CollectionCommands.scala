@@ -282,9 +282,9 @@ package cli {
         rows = found.gaps.map(CollectionCommands.gap)
         counted = rows.count(_.counted == Collection.Flag(literal = true))
       yield Collection.Gaps(
-        CollectionCommands.count(counted),
-        CollectionCommands.count(rows.size - counted),
-        CollectionCommands.count(rows.size),
+        count = CollectionCommands.count(counted),
+        uncounted = CollectionCommands.count(rows.size - counted),
+        total = CollectionCommands.count(rows.size),
         rows
       )
 
