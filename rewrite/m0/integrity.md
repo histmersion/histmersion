@@ -73,7 +73,24 @@ over its cases (`deny-enforcement-edits.cases.jsonl`): it refuses edits of the f
 `master` (`ruleset-master.json`, `owner-fingerprints`, `allowed_signers`), of the hooks and of `.claude/settings.json`,
 and allows a lane's edits of rules, canaries, `project/`, `build.sbt`, the architecture tests and the workflows.
 
-## Merging into `next`: the merge queue (decided 2026-12-05)
+## Merging into `next`: the merge job (owner decision 2026-12-14)
+
+The merge queue below was never set up (its GitHub App was not created; #279 closed). Since 2026-12-14 `next` takes
+pull requests through the coordinator's merge job instead:
+
+- A pull request whose own required checks (`format`, `build`, `build-canaries`, `integrity-base-rules`,
+  `integrity-base-canaries`) are green on its head lands without first being rebased and re-tested: the job runs
+  `git signed-merge`, which replays its commits onto the current tip of `next`, signs them and pushes. The `next`
+  ruleset lets the admin role bypass "checks on this exact commit" for that push; every other rule still applies.
+- Only a pull request that conflicts with `next` goes back to its lane for a rebase. A lane never rebases just to catch
+  up.
+- `next`'s own CI runs on every push. While it is red, nothing lands until a lane fixes it.
+- A stack of pull requests lands through its top: landing it lands every pull request below it.
+- CI does not run on a draft, and marking a draft ready does not start it: open a slice ready when its CI should run, or
+  close and reopen it.
+- Agents never push to `next` by hand; the job is the only writer.
+
+## Merging into `next`: the merge queue (decided 2026-12-05, not adopted)
 
 Until 2026-12-05 a lane merged with `git signed-merge`, a fast-forward to the exact head CI had checked, and the
 strict required checks made every other open pull request stale at each merge: the lanes blocked each other. `next`
