@@ -813,6 +813,14 @@ import scala.jdk.CollectionConverters.*
                               ),
                               openLibrarySettings = openLibrarySettings,
                               coverCandidates = CoverCandidateStore(opened.transactor, PostgresCoverSources()),
+                              sourceDisplays = DisplayService(
+                                opened.transactor,
+                                AssetRepo(),
+                                DisplayedRepo(),
+                                PostgresSourceFacts(PostgresSourceRepository()),
+                                CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                mediaSite
+                              ),
                               figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
                               illustrations = IllustrationService(
                                 opened.transactor,

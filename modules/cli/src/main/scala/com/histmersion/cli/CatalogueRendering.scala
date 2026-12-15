@@ -19,6 +19,7 @@ import api.library.collections.CollectionsOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.media.assets.AssetOperations
+import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
 import api.media.imports.ImportOperations
 import api.media.links.AssetLinkOperations
@@ -76,5 +77,7 @@ object CatalogueRendering:
         BasemapOperations
       ) ++ of(PictureOperations) ++ of(AssetOperations) ++ of(AssetLinkOperations) ++ of(FigureOperations) ++ of(
         ImportOperations
+      ) ++ of(
+        CoverOperations
       )
     )
