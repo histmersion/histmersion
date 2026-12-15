@@ -28,7 +28,8 @@ final class LibraryControllers(
     sources: SourceService,
     findings: FindingService,
     citations: CitationService,
-    notes: SourceNote.Format
+    notes: SourceNote.Format,
+    images: LibraryControllers.Images
 ):
   import LibraryControllers.*
 
@@ -70,7 +71,12 @@ final class LibraryControllers(
       citekey <- parsed(citekey)
       found <- sources.get(citekey)
       page <- page(found, View.planned(asked), read)
-    yield LibraryMarkdown.view(page)
+    yield
+      val markdown = LibraryMarkdown.view(page)
+      page match
+        case WireView.Whole(_, _, _) | WireView.Excerpt(_) =>
+          images.absolute(WireCitekey.lift.carried(found.citekey), markdown)
+        case WireView.Summary(_) | WireView.Findings(_) | WireView.Notes(_) | WireView.Contents(_) => markdown
 
   private def page(found: Source, part: View.Part, read: Body.Asked): Either[Problems, WireView] = part match
     case View.Part.Whole(tail) =>
@@ -142,6 +148,9 @@ final class LibraryControllers(
     yield WireContradictions.of(found.map(wire))
 
 object LibraryControllers:
+  trait Images:
+    def absolute(citekey: WireCitekey, markdown: Markdown): Markdown
+
   enum Problem extends KernelProblem derives CanEqual:
     case Malformed(newtype: Newtype.Name)
     case HalfPeriod

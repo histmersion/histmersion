@@ -15,9 +15,10 @@ import api.data.exchange.BundleOperations
 import api.data.maintenance.MaintenanceOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
-import api.kernel.BuildId
+import api.kernel.{BuildId, Markdown}
 import api.kernel.operation.{Catalogue, Command, Operation, Projection}
 import api.kernel.time.Year
+import api.library.Citekey as WireCitekey
 import api.library.{LibraryOperations, SourceFiles}
 import api.library.acquisition.DiscoveryOperations
 import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
@@ -26,7 +27,7 @@ import api.library.ingest.IngestOperations
 import api.library.query.QueryOperations
 import api.library.search.SearchOperations
 import api.log.LogOperations
-import api.media.assets.{AssetOperations, IiifOperations}
+import api.media.assets.{Asset as WireAsset, AssetOperations, FigureText, Iiif as WireIiif, IiifOperations}
 import api.media.covers.CoverOperations
 import api.media.figures.FigureOperations
 import api.media.links.AssetLinkOperations
@@ -784,6 +785,16 @@ final class Composition(
   lazy val gazetteerHandlers: GazetteerHandlers =
     new GazetteerHandlers(gazetteerControllers, authorizer)
   lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
+  lazy val sourceImages: LibraryControllers.Images = new LibraryControllers.Images:
+    def absolute(citekey: WireCitekey, markdown: Markdown): Markdown =
+      Markdown.lift.carried(
+        FigureText.lift
+          .carried(markdown)
+          .absolute(
+            WireAsset.Source.lift.carried(citekey),
+            WireIiif.PublicUrl.lift.carried(imageSettings.current.publicUrl)
+          )
+      )
   lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
   lazy val noteImports: NoteImportService = NoteImportService(mediaTransactions, sources, assets)
   lazy val notePublication: NotePublication = NotePublication(noteImports, figureMeasure, assetLimit)

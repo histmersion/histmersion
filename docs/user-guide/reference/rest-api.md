@@ -6,6 +6,8 @@ On `next`, `POST /api/sources/import` accepts an optional `figures` array of `{n
 the owning source and asset services in one shared transaction. Invalid input publishes nothing; a stale
 note skips both source and figures. Imports remain additive and preserve earlier figures. Body image links
 are normalized to `assets/<safe-name>`, whose original bytes are served at `/source/{citekey}/assets/{name}`.
+The source Markdown view makes these image addresses absolute under `histmersion.server.public-url` for
+body excerpts and whole views. The stored body and JSON source retain their canonical relative addresses.
 
 On `next`, `POST /api/media/covers` previews source covers and illustrations by default. An apply
 sets `dryRun: false` and names one nonblank `citekey`; bulk applies use `POST /api/media/covers/job`,
