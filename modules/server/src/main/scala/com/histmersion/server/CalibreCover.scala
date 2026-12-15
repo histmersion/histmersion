@@ -5,9 +5,9 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.Citekey
-import domain.library.sources.SourceService
+import domain.library.sources.{Source, SourceService}
 import domain.media.assets.{Asset, Bytes, NewFigure, ProviderAsset}
-import domain.media.covers.{CoverService, OpenLibraryService, SourcePictures}
+import domain.media.covers.{CoverCandidates, CoverChoice, CoverService, OpenLibraryService, SourcePictures}
 import plugin.api.{Registry, SourceCollection}
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
@@ -24,9 +24,9 @@ final class CalibreCover(
   def store(source: Asset.Source, creator: Creator, files: CoverService.Files^)(using
       Granted.MediaWrite
   ): Either[Problems, Option[Asset]] =
-    acquire(source, OpenLibraryService.Mode.Apply, creator, files).map {
-      case SourcePictures.Local.Result.Stored(asset)                                    => Some(asset)
-      case SourcePictures.Local.Result.Missing | SourcePictures.Local.Result.Preview(_) => None
+    read(source, OpenLibraryService.Mode.Apply, creator, files, CalibreCover.Metadata.Ignore).map {
+      case SourcePictures.Local.Result.Stored(asset)                                             => Some(asset)
+      case SourcePictures.Local.Result.Missing(_, _, _) | SourcePictures.Local.Result.Preview(_) => None
     }
 
   def acquire(
@@ -35,17 +35,39 @@ final class CalibreCover(
       creator: Creator,
       files: CoverService.Files^
   )(using Granted.MediaWrite): Either[Problems, SourcePictures.Local.Result] =
+    read(source, mode, creator, files, CalibreCover.Metadata.Include)
+
+  private def read(
+      source: Asset.Source,
+      mode: OpenLibraryService.Mode,
+      creator: Creator,
+      files: CoverService.Files^,
+      metadata: CalibreCover.Metadata
+  )(using Granted.MediaWrite): Either[Problems, SourcePictures.Local.Result] =
     for
       key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
       before <- sources.get(key)
-      stored <- (before.calibre.flatMap(_.numeric), generation.collections.find(_.id == Registry.Id("calibre"))) match
+      check = CalibreCover.Link(sources, before.calibre)
+      stored <- (
+        before.calibre.map(CoverCandidates.Calibre.lift.carried(_)).flatMap(CoverCandidates.Calibre.numeric),
+        generation.collections.find(_.id == Registry.Id("calibre"))
+      ) match
         case (Some(id), Some(contribution)) =>
           val call = guarded.collection(contribution)
           for
             _ <- call.reach
             copy <- call.cover(SourceCollection.Id.lift.carried(id))
             stored <- copy match
-              case None                                               => Right(SourcePictures.Local.Result.Missing)
+              case None if metadata == CalibreCover.Metadata.Include =>
+                call.item(SourceCollection.Id.lift.carried(id)).map { item =>
+                  val identifiers = item.map(_.metadata.identifiers).getOrElse(Map.empty)
+                  SourcePictures.Local.Result.Missing(
+                    identifiers.get(SourceCollection.Name("isbn")).toVector.map(CoverChoice.Isbn.lift.carried(_)),
+                    identifiers.get(SourceCollection.Name("oclc")).map(CoverChoice.Oclc.lift.carried(_)),
+                    check
+                  )
+                }
+              case None => Right(SourcePictures.Local.Result.Missing(Vector.empty, None, check))
               case Some(_) if mode == OpenLibraryService.Mode.Preview =>
                 Right(SourcePictures.Local.Result.Preview(Asset.Key.lift.carried(id)))
               case Some(copy) =>
@@ -75,10 +97,21 @@ final class CalibreCover(
                   }
                 yield stored
           yield stored
-        case (None, _) | (_, None) => Right(SourcePictures.Local.Result.Missing)
+        case (None, _) | (_, None) => Right(SourcePictures.Local.Result.Missing(Vector.empty, None, check))
     yield stored
 
 object CalibreCover:
+  final private class Link(sources: SourceService, expected: Option[Source.CalibreId]) extends OpenLibraryService.Check:
+    def current(source: Asset.Source): Either[Problems, Unit] =
+      for
+        key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
+        current <- sources.get(key)
+        _ <- Either.cond(current.calibre == expected, (), NonEmptyVector.one(SourcePictures.Problem.Changed(source)))
+      yield ()
+
+  private enum Metadata derives CanEqual:
+    case Include, Ignore
+
   final private class Prepared(picture: ProviderAsset, thumb: Option[NewFigure]) extends CoverService.Files:
     def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] = Right(picture)
     def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] = thumb

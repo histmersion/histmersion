@@ -24,9 +24,27 @@ trait OpenLibraryService:
       mode: OpenLibraryService.Mode,
       creator: Creator,
       fetch: OpenLibrary.Fetch^
+  )(using Granted.MediaWrite): Either[Problems, OpenLibraryService.Result] =
+    acquireChecked(source, isbns, oclc, mode, creator, fetch, OpenLibraryService.Check.none)
+
+  def acquireChecked(
+      source: Asset.Source,
+      isbns: Vector[CoverChoice.Isbn],
+      oclc: Option[CoverChoice.Oclc],
+      mode: OpenLibraryService.Mode,
+      creator: Creator,
+      fetch: OpenLibrary.Fetch^,
+      check: OpenLibraryService.Check
   )(using Granted.MediaWrite): Either[Problems, OpenLibraryService.Result]
 
 object OpenLibraryService:
+  trait Check:
+    def current(source: Asset.Source): Either[Problems, Unit]
+
+  object Check:
+    def none: Check = new Check:
+      def current(source: Asset.Source): Either[Problems, Unit] = Right(())
+
   enum Mode derives CanEqual:
     case Preview, Apply
 
@@ -52,14 +70,16 @@ object OpenLibraryService:
       imports: ImportService
   ) extends OpenLibraryService:
     private val service = Implementation(transactions, assets, pictures, displays, imports)
-    def acquire(
+    def acquireChecked(
         source: Asset.Source,
         isbns: Vector[CoverChoice.Isbn],
         oclc: Option[CoverChoice.Oclc],
         mode: Mode,
         creator: Creator,
-        fetch: OpenLibrary.Fetch^
-    )(using Granted.MediaWrite): Either[Problems, Result] = service.acquire(source, isbns, oclc, mode, creator, fetch)
+        fetch: OpenLibrary.Fetch^,
+        check: Check
+    )(using Granted.MediaWrite): Either[Problems, Result] =
+      service.acquireChecked(source, isbns, oclc, mode, creator, fetch, check)
 
   final private class Implementation(
       transactions: SharedTransactor,
@@ -68,13 +88,14 @@ object OpenLibraryService:
       displays: DisplayService,
       imports: ImportService
   ) extends OpenLibraryService:
-    def acquire(
+    def acquireChecked(
         source: Asset.Source,
         isbns: Vector[CoverChoice.Isbn],
         oclc: Option[CoverChoice.Oclc],
         mode: Mode,
         creator: Creator,
-        fetch: OpenLibrary.Fetch^
+        fetch: OpenLibrary.Fetch^,
+        check: Check
     )(using Granted.MediaWrite): Either[Problems, Result] =
       CoverChoice.choose(None, isbns, oclc) match
         case None | Some(CoverChoice.Pick.Calibre(_)) => Right(Result.Skipped(OpenLibrary.Reason.NoKey))
@@ -86,7 +107,8 @@ object OpenLibraryService:
                 val downloaded = fetch.picture(key)
                 transactions.atomically {
                   for
-                    current <- assets.admitted(current)
+                    current <- assets.locked(current)
+                    _ <- check.current(current)
                     result <- downloaded match
                       case Left(problems)                               => Right(Result.Failed(problems))
                       case Right(OpenLibrary.Download.Skipped(reason))  => Right(Result.Skipped(reason))

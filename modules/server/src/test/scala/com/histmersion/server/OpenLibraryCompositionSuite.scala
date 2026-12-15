@@ -3,8 +3,10 @@ package server
 
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
+import domain.kernel.problem.Outcome
 import domain.media.assets.{Asset, Bytes, Mime}
 import domain.media.covers.{CoverChoice, OpenLibraryService, SourcePictures}
+import kernel.boundary.text.Show.shown
 import util.http.{Header, Http, Response, Status, Url}
 import util.storage.Content
 
@@ -13,6 +15,14 @@ import munit.FunSuite
 import java.util.concurrent.atomic.AtomicReference
 
 final class OpenLibraryCompositionSuite extends FunSuite:
+  test("a stale Calibre fallback explains the source conflict at the server boundary"):
+    val problem = SourcePictures.Problem.Changed(AssetServiceContract.source)
+    assertEquals(problem.outcome, Outcome.Conflict)
+    assertEquals(
+      ServerAnswers().wire(problem).text.shown,
+      "the Calibre link of 'zqfig2001_tell' changed while its cover was being prepared; try again"
+    )
+
   test("production composition acquires Open Library covers with its configured endpoints and owning services"):
     val requests = AtomicReference(Vector.empty[Url])
     val http = Http.scripted { request =>

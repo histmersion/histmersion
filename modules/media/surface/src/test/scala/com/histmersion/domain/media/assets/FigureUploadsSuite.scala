@@ -13,6 +13,8 @@ import munit.FunSuite
 final class FigureUploadsSuite extends FunSuite:
   private def unused: AssetService = new AssetService:
     def admitted(source: Asset.Source): Either[Problems, Asset.Source] = Right(source)
+    def locked(source: Asset.Source)(using Granted.MediaWrite): Either[Problems, Asset.Source] =
+      fail("unexpected source lock")
     def figures(source: Asset.Source): Either[Problems, Vector[Asset]] = fail("unexpected storage read")
     def detail(source: Asset.Source, name: Name): Either[Problems, Asset] = fail("unexpected storage read")
     def show(uid: Id[Asset]): Either[Problems, Asset] = fail("unexpected storage read")

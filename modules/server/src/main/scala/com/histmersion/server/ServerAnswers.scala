@@ -37,7 +37,7 @@ import domain.media.assets.{
   MediaWording,
   PictureControllers
 }
-import domain.media.covers.CoverService
+import domain.media.covers.{CoverService, SourcePictures}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.{ImportProvider, ImportsControllers, ImportTarget, ImportWording, MediaJobRunner}
 import domain.media.links.AssetLink
@@ -64,6 +64,14 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case SourcePictures.Problem.Changed(source) =>
+      ServerAnswers.entry(
+        WireProblem.Group("media"),
+        WireProblem.Case("Changed"),
+        ServerAnswers.text(
+          s"the Calibre link of '${source.shown}' changed while its cover was being prepared; try again"
+        )
+      )
     case IllustrationService.Problem.Changed(source) =>
       ServerAnswers.entry(
         WireProblem.Group("media"),

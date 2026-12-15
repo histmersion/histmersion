@@ -22,6 +22,7 @@ import scala.annotation.tailrec
 
 trait AssetService:
   def admitted(source: Asset.Source): Either[Problems, Asset.Source]
+  def locked(source: Asset.Source)(using Granted.MediaWrite): Either[Problems, Asset.Source]
   def figures(source: Asset.Source): Either[Problems, Vector[Asset]]
   def detail(source: Asset.Source, name: Name): Either[Problems, Asset]
   def show(uid: Id[Asset]): Either[Problems, Asset]
@@ -116,6 +117,9 @@ object AssetService:
       site: Site
   ) extends AssetService:
     def admitted(source: Asset.Source): Either[Problems, Asset.Source] = transactor.read(sources.admitted(source))
+
+    def locked(source: Asset.Source)(using Granted.MediaWrite): Either[Problems, Asset.Source] =
+      transactor.write(sources.locked(source))
 
     def figures(source: Asset.Source): Either[Problems, Vector[Asset]] =
       transactor.read(sources.current(source).flatMap(repository.figures))
@@ -218,6 +222,9 @@ object AssetService:
   final class InMemory[S](state: SharedState[S], memory: Memory[S], site: Site) extends AssetService:
     def admitted(source: Asset.Source): Either[Problems, Asset.Source] =
       memory.admitted(state.get(), source)
+
+    def locked(source: Asset.Source)(using Granted.MediaWrite): Either[Problems, Asset.Source] =
+      state.atomically(memory.admitted(state.get(), source))
 
     private def mine(current: MediaState, source: Asset.Source): Vector[Asset] =
       ordered(current.assets.values.filter(_.origin.belongsTo(source)).toVector)
