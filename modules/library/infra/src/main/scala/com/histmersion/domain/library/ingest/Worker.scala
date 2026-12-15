@@ -92,7 +92,9 @@ final class Worker(
       reocrs <- jobs.interrupted(Job.Kind("reocr"))
     yield Job.Count.total(Vector(ingests, reocrs))
 
-  def process(job: Id[Job], pictures: Ingest.Pictures^ = Ingest.Pictures.none)(using Granted.LibraryWrite): Either[Problems, Job] =
+  def process(job: Id[Job], pictures: Ingest.Pictures^ = Ingest.Pictures.none)(using
+      Granted.LibraryWrite
+  ): Either[Problems, Job] =
     if stopped.get() then Left(NonEmptyVector.one(Worker.Refused.Stopped))
     else
       admission.lease() match

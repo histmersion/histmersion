@@ -50,6 +50,8 @@ object Fields:
           }
           switched = projection.switches
             .filterNot(name => invocation.command.parameters.exists(_.name == name))
+            .filterNot(name => projection.fields.exists(_.option == name))
+            .filterNot(name => projection.action.exists(action => action.apply == name || action.follow == name))
             .foldLeft(positional) { (value, name) =>
               invocation.query
                 .collectFirst { case (option, text) if option == name.spelled => text }

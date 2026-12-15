@@ -15,6 +15,8 @@ final class SourceFiles(largest: Projection.Note.Size) extends Catalogue[Library
         Projection(
           argument = Some(Command.Parameter.Name("file-or-dir")),
           switches = Vector(Command.Parameter.Name("force")),
+          confirmation = None,
+          job = None,
           files = Some(
             Projection.Files.Import(
               words(LibraryOperations.ImportSource),
