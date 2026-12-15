@@ -1,14 +1,18 @@
 # M5 acceptance evidence
 
-**Status on 2026-12-12 (audit against `next`).** Landed: R0 (#447), R1 (#450, #474), R3 (#476), R4 (#478), R12
-(#479), R6 (#480), R7 (#481), R8 (#484), and the re-capture of the oracle fixtures with `source_chunks` (#482). In
-review: R9a/R9b (#485). R9c in part: R1 implemented M3's `ArticleMentions` and the citations' `Articles` port; no
-article `Source.Referrer` is registered (the composition registers only the places'). Not started: R2, R5 (no
-`research-verified` sources on `next`), R10a, R10b, R11, R13, R14, R15a, R15b, R16, R17. The ledger (`oracle/research/ledger.tsv`) reads 34 `same`, 20 `intended`, 373 `notYet`; of
-the `notYet`, 176 are M8's, 36 R9's, 34 R2's, 30 R13's, 24 R6's (whole answers waiting on M9's attribution), 20 the
-library writes that produce the scenarios' sources. None of the plan's restored-copy, density, write-equivalence or
-cross-read evidence exists yet. The branch names in the sections below are where each slice was built; each landed in
-the pull request named here.
+**R17 audit on 2026-12-15.** The research implementation and contribution handoff are present. The ledger now
+records 162 `same`, 64 owner-decided `intended`, 201 `notYet`: of 225 R-owned entries, 161 are `same`, 63
+`intended`, and only `articles:835` remains `notYet` for the JSON-RPC refusal-envelope decision. The other open
+entries are 24 M4 source-wire/integration entries and 176 M8 exchange/mirror/global-lint sections, each named in
+the checked R17 handoff. The complete article scenario produces its own three final row checkpoints without
+restoring later master states. `migration.md` §6's December 14 decision accepts the earlier proposed R2/R6/R7/
+R9/R16 differences; the older slice paragraphs below predate that decision. The help audit additionally finds
+master's functional `article list --goal` filter missing from next's declaration; it needs implementation or an
+owner decision and is not exercised by the crafted oracle. Full restored-copy/density/cross-read and native-image
+acceptance remain unmeasured by R17. See [the complete R17 handoff and audit](r17-handoff.md).
+
+The sections below preserve each lane's original evidence and its limitations at the time. The R17 section at
+the end records this branch's final validation and commit boundaries.
 
 ## R0: harness and dependency ledger
 
@@ -1009,3 +1013,115 @@ Commit boundaries:
 | Add descriptor-driven CLI file projections | wire-kernel `Projection.scala`, `Command.scala`, `Catalogue.scala`; cli-kernel `FileAccess.scala`, `Fields.scala`, `FileProjection.scala`, `Invocation.scala`, `Shell.scala`, `InvocationSuite.scala`; CLI `ProjectionFiles.scala`, `histmersionCli.scala`, `files/ProjectionSuite.scala`; boundary-cli `NewtypeCli.scala`, `NewtypeCliLawSuite.scala` |
 | Project article files through the shared CLI runtime | research-wire `Article.scala`, `ArticleOperations.scala`; research-surface `ImportControllers.scala`, `ArticlesHandlers.scala`; CLI `files/ArticleFilesSuite.scala`, `files/ArticlePatchesSuite.scala` and the five `notes/` fixtures; server `views/ArticleExportSuite.scala`; CLI/REST reference pages and `rewrite/migration.md` |
 | Record R15b CLI file projection acceptance | this file |
+
+## R17: contribution handoff and aggregate audit
+
+Branch `m5-r17`, 2026-12-15; base `177d2fc5f6db0b01e809406843f85e4fb87bc581`. Master implementation
+reads use `411ba5c21f77bb722d9e4423279904fb4d9ef256`; immutable oracle answers remain pinned to
+`4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`. There was no WIP commit. No enforcement file, master answer,
+capture or checkpoint was changed, and nothing was pushed. All three lane commits have PGP signatures.
+
+`ResearchData` gathers the ordered contribution declaration, inventory/aliases, existing corpus check/fix
+controllers and note renderer. Composition uses that one instance. The inventory reads all six table counts
+and aliases in one ordered SQL statement through the ambient transaction; its `SharedState` twin reads one
+state. The shared `ArticleServiceContract` checks both implementations, including empty/populated counts,
+punctuation ordering under ICU, staged-write visibility, commit and rollback. Derivable alias mappings use
+Chimney. Existing audit/renderer tests exercise the composition after this gathering.
+
+`Payload` declares article/version/alias wire records without an exchange implementation. Seven contract tests
+pin the unchanged whole/since and link-collision goldens, real UTF-8 body hash/length, both version clocks,
+inclusive period bounds, array values, parent UIDs and alias clocks. The checked M8 handoff names all 176
+pending sections and their receiving slices. It explicitly requires lossless version UID/origin and alias-time
+snapshots; the current public history/alias read models cannot supply these by themselves. S5c is not implemented.
+
+The audit applies the **already recorded** December 14 migration decision to 30 entries, rather than asking
+again about R2/R6/R7/R9/R16 proposals. Successful puts now compare their generated UID against the stored UID
+and normalize that identity instead of dropping it; their creator is checked exactly against the accepted
+representation. Coverage searches are no longer excluded. The branch article rename checks its own response,
+UID, history and aliases before any merge. The complete article scenario starts with one base fixture and
+executes all subsequent source/article requests through next. The valid token and stale-file mtime are rebound
+to the current next row under the fixed clock. All eleven original table projections match at all three row
+checkpoints; duplicate historical rows and deleted-UID/tombstone relationships are retained. No later master
+checkpoint supplies next's state. Four empty branch markers are structural accounting only, not import proof.
+
+Final ledger: **162 `same`, 64 `intended`, 201 `notYet`**. Among 225 R-owned entries, 161 are `same`, 63
+owner-decided `intended`, and only `articles:835` remains `notYet`. The other open entries are 24 M4 entries
+and 176 M8 entries. `ResearchHandoffSuite` checks the complete unresolved-heading and receiving-slice ledgers.
+`ResearchOracleReplaySuite` passes all 454 cases. No M8 import/plan/apply/ledger/mirror section was promoted.
+
+`CliHelpSnapshotSuite` pins the entire original master help unchanged (SHA-256
+`180d76a4de79f4a70b14a43d89aba581691a55191a12538db59a0e87ad023628`) and the complete generated article
+subtree. It checks all fourteen original command families, additional projections, JSON/failure exits and the
+formatting repair's write route/grant. Coverage, review, versions, version and lint are restored under `article`;
+the separate repair is `article lint fix`. Existing file/patch/projection contracts cover actual file semantics.
+The option-level audit and the M5 plan §6 inventory mapping are in [r17-handoff.md](r17-handoff.md).
+
+Validation on the implementation tree of `525420d993` (the closing amendment changes documentation only):
+
+| check | suites | executed tests | result |
+|---|---:|---:|---|
+| root `Test/compile` | — | — | passed, including JavaScript linking and test compilation |
+| all seven `research-*` parts, `testOnly *` | 55 | 369 | passed |
+| all seven `util-data-*` parts, `testOnly *` | 7 | 26 | passed; surface/config/verified currently have no test suites |
+| `architecture/testOnly *` | 10 | 20 | passed |
+| `cli/testOnly *` | 11 | 79 | passed |
+| full `server/testOnly *` | 112 | 985 | passed, including the enabled real converter database test |
+| total test suites | **195** | **1,479** | **zero failures, zero ignored tests** |
+
+The build used `.sdkmanrc`'s GraalVM CE `25.6.5.1-graalce` (Java `25.0.5.1`), sbt `2.1.2` and the build's
+product compiler `3.10.2-RC2`. Commands used `sbt --server -batch` to retain the test-database environment;
+every test selection used `testOnly *` to bypass result caching. Infra ran sequentially. Server retained the
+R13 one-fork-per-suite grouping and one-at-a-time fork restriction, with transient
+`Test / javaOptions += "-Djava.awt.headless=true"`. No repository build setting was changed.
+
+An initial full server attempt stopped with `Forked test process exited with code 134`. The macOS diagnostic
+reported `EXC_CRASH` / `SIGABRT` while `JRSAppKitAWT registerAWTAppWithOptions` registered a desktop application.
+The complete headless retry passed all 112 suites. The optional converter suite was enabled with
+`HISTMERSION_TEST_CONVERTER=true` and a temporary copy of this checkout's `converter/app.py`, using an existing
+prepared interpreter with bytecode writes disabled. Runtime: Python `3.12.13`, FastAPI `0.141.1`, uvicorn
+`0.52.4`, pymupdf4llm/PyMuPDF `1.28.2`, Pillow `12.3.0`. No Python packages were installed or upgraded.
+That real asynchronous PDF-to-Postgres test passed and was not ignored. The converter stopped on completion;
+all task-created databases were dropped, leaving the two databases present before validation.
+
+An interrupted earlier compile left empty settings jars; cleaning only the affected settings targets and
+recompiling resolved the resulting `value settings is not a member of com.histmersion.api` / `util` errors.
+These are resolved execution failures, not remaining acceptance blockers. The final normal selections and
+the complete retry have passing evidence. No assertion, timeout or test selection was weakened to pass them.
+
+The additional explicit cache-off proof passed:
+
+```bash
+sbt --server -Dhistmersion.verify.fresh=true -batch 'research-verified/verify'
+```
+
+This passes `--vc-cache=false`: **949 verification conditions valid**, with termination checking, pinned
+Stainless `0.11.2`, checker compiler `3.10.1-RC1-bin-20260903-e1f9361-NIGHTLY`, and `nativez3`. R17 adds no
+verified algorithm or alternate production decision. `scripts/enforcement/format-check.sh` passed, including
+the unparseable-source canary. The package/import audit inspected all 17 changed Scala files with zero required
+changes. `git diff --check` passed. The four original research answer hashes and master CLI help hash were
+checked independently and remain unchanged. The only new help snapshot is next's `contract/article-help.txt`.
+
+Remaining acceptance and owner questions:
+
+- `articles:835`: master returns JSON-RPC `error` code `-32602`; next returns a tool error result with problem
+  sentences. The accepted R6 body/argument/attribution row does not explicitly settle that envelope change.
+  It stays `notYet`; no new `intended` policy is invented.
+- The help audit discovers the missing functional `article list --goal` filter. Master filters cited sources
+  through the goal's `goal_links`; next has no declared goal parameter. This needs the missing service-backed
+  implementation or an owner decision before accepting its removal. The crafted oracle does not exercise it.
+- The new repair spelling `article lint fix <slug>` versus master's `article lint <slug> --fix` is a new
+  December 15 proposal, recorded in migration §6. The typed separate write remains fully guarded and tested.
+- M8 still owns S5c and every named import/merge/apply/ledger/mirror/global-lint join, including final rows in
+  the two exchange scenarios. The exact 176 headings are in `r17-m8-handoff.tsv`; payload tests close none of them.
+- M5 plan §5 restored-copy counts, density/query/latency measurements, full read/write/cross-read and real-note
+  corpus evidence remain unavailable without a task-supplied restorable corpus. The inspected admin test database
+  has no article schema; the other pre-existing scratch database belongs to M8. The 1,315-article inventory
+  baseline is not a measurement. Native images were not rebuilt in R17. Full M5 cut-over acceptance stays open.
+
+Signed commit boundaries (the final audit commit also carries this validation record):
+
+| subject | files |
+|---|---|
+| Gather research data contributions and atomic inventory (`3b52fee762`) | research-model `ResearchInventory.scala`, `Article.scala`, `ArticleService.scala`; research-infra `PostgresArticleRepository.scala`, `ArticleServiceContract.scala`, `InMemoryArticleServiceSuite.scala`, `PostgresArticleServiceSuite.scala`, `WritingServiceContract.scala`; research-surface `ResearchData.scala`; server `Composition.scala`, `data/Contributions.scala` |
+| Pin research exchange payload and handoff contracts (`dbbbf18407`) | research-wire `exchange/Payload.scala`; server `ResearchExchangeContractSuite.scala`, `ResearchHandoffSuite.scala`; `contract/research/{article,alias,version}.json`, `version-body.txt`; `oracle/research/r17-audit.tsv`, `r17-m8-handoff.tsv` |
+| Audit research surfaces and apply recorded M5 decisions | research-wire `ArticleOperations.scala`; CLI `CliHelpSnapshotSuite.scala`, `contract/article-help.txt`, immutable `contract/master-4bbd94b98/cli-help.txt`; server `ResearchOracleReplaySuite.scala`, `ResearchHandoffSuite.scala`, `oracle/research/ledger.tsv`, updated `r17-audit.tsv`; `rewrite/migration.md`, `rewrite/m5/r17-handoff.md`, this acceptance file |

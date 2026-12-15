@@ -190,18 +190,23 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
       with Requires[Permission.ResearchRead]
 
   override def words[I, O](declared: ArticleOperations[I, O]): Vector[Command.Word] = declared match
-    case CheckDraft    => Vector(Command.Word("article"), Command.Word("check"))
-    case ListArticles  => Vector(Command.Word("article"), Command.Word("list"))
-    case GetArticle    => Vector(Command.Word("article"), Command.Word("get"))
-    case ExportArticle => Vector(Command.Word("article"), Command.Word("export"))
-    case ImportArticle => Vector(Command.Word("article"), Command.Word("import"))
-    case NotePlacement => Vector(Command.Word("article"), Command.Word("note"), Command.Word("placement"))
-    case PutArticle    => Vector(Command.Word("article"), Command.Word("put"))
-    case PatchArticle  => Vector(Command.Word("article"), Command.Word("patch"))
-    case RenameArticle => Vector(Command.Word("article"), Command.Word("rename"))
-    case DeleteArticle => Vector(Command.Word("article"), Command.Word("delete"))
-    case Slugs | SourceArticles | CoverageOf | LintArticle | FixArticleFormat | ArticleVersions | ArticleVersion |
-        ArticleReview =>
+    case CheckDraft             => Vector(Command.Word("article"), Command.Word("check"))
+    case ListArticles           => Vector(Command.Word("article"), Command.Word("list"))
+    case GetArticle             => Vector(Command.Word("article"), Command.Word("get"))
+    case ExportArticle          => Vector(Command.Word("article"), Command.Word("export"))
+    case ImportArticle          => Vector(Command.Word("article"), Command.Word("import"))
+    case NotePlacement          => Vector(Command.Word("article"), Command.Word("note"), Command.Word("placement"))
+    case PutArticle             => Vector(Command.Word("article"), Command.Word("put"))
+    case PatchArticle           => Vector(Command.Word("article"), Command.Word("patch"))
+    case RenameArticle          => Vector(Command.Word("article"), Command.Word("rename"))
+    case DeleteArticle          => Vector(Command.Word("article"), Command.Word("delete"))
+    case CoverageOf             => Vector(Command.Word("article"), Command.Word("coverage"))
+    case LintArticle            => Vector(Command.Word("article"), Command.Word("lint"))
+    case FixArticleFormat       => Vector(Command.Word("article"), Command.Word("lint"), Command.Word("fix"))
+    case ArticleVersions        => Vector(Command.Word("article"), Command.Word("versions"))
+    case ArticleVersion         => Vector(Command.Word("article"), Command.Word("version"))
+    case ArticleReview          => Vector(Command.Word("article"), Command.Word("review"))
+    case Slugs | SourceArticles =>
       Command.Word.of(operation(declared).id)
 
   def markdown[I, O](declared: ArticleOperations[I, O], asked: I, answer: O): Markdown = declared match
