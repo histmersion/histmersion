@@ -12,6 +12,49 @@ final class EwkbLawSuite extends FunSuite:
   private val line: Vector[Ewkb.Position] = Vector(zero, one)
   private val ring: Vector[Ewkb.Position] = Vector(zero, point(x = 1, y = 0), one, zero)
 
+  private def rectangle(x: Double, width: Double): Ewkb.Geometry = Ewkb.Geometry.Polygon(
+    Vector(
+      Vector(
+        point(x = x, y = 0),
+        point(x = x + width, y = 0),
+        point(x = x + width, y = 2),
+        point(x = x, y = 2),
+        point(x = x, y = 0)
+      )
+    )
+  )
+
+  private def overlapLaws(): Unit =
+    val outer = rectangle(x = 0, width = 4)
+    val half = rectangle(x = 0, width = 2)
+    assertEquals(Ewkb.Geometry.overlap(one = outer, other = half), Some(Ewkb.Ratio(0.5d)))
+    assertEquals(Ewkb.Geometry.overlap(one = outer, other = rectangle(x = 5, width = 1)), Some(Ewkb.Ratio(0d)))
+    assertEquals(Ewkb.Geometry.overlap(one = outer, other = Ewkb.Geometry.Point(zero)), None)
+    val hole = Vector(
+      point(x = 1, y = 0.5),
+      point(x = 3, y = 0.5),
+      point(x = 3, y = 1.5),
+      point(x = 1, y = 1.5),
+      point(x = 1, y = 0.5)
+    )
+    val shell =
+      Vector(point(x = 0, y = 0), point(x = 4, y = 0), point(x = 4, y = 2), point(x = 0, y = 2), point(x = 0, y = 0))
+    val holed = Ewkb.Geometry.Polygon(Vector(shell, hole))
+    assertEquals(Ewkb.Geometry.overlap(one = outer, other = holed), Some(Ewkb.Ratio(0.75d)))
+    assertEquals(Ewkb.Geometry.overlap(one = holed, other = Ewkb.Geometry.Polygon(Vector(hole))), Some(Ewkb.Ratio(0d)))
+    val multi = Ewkb.Geometry.MultiPolygon(Vector(Vector(shell), Vector(hole)))
+    assertEquals(Ewkb.Geometry.overlap(one = outer, other = multi), Some(Ewkb.Ratio(1d)))
+
+  private def generatedOverlapLaws(): Unit =
+    (1 to 100).foreach { index =>
+      val first = rectangle(x = index.toDouble, width = 2)
+      val second = rectangle(x = index.toDouble + 1, width = 2)
+      val overlap = Ewkb.Geometry.overlap(one = first, other = second)
+      assertEquals(overlap, Some(Ewkb.Ratio(0.3333333333333333d)))
+      assertEquals(Ewkb.Geometry.overlap(one = second, other = first), overlap)
+      assertEquals(Ewkb.Geometry.overlap(one = first, other = first), Some(Ewkb.Ratio(1d)))
+    }
+
   private val postgis: Vector[(Ewkb.Geometry, String)] = Vector(
     Ewkb.Geometry.Point(point(x = 34.6, y = 40)) -> "0101000020e6100000cdcccccccc4c41400000000000004440",
     Ewkb.Geometry.LineString(
@@ -40,6 +83,12 @@ final class EwkbLawSuite extends FunSuite:
       assertEquals(Ewkb.read(Ewkb.Hex.of(hex)), Some(geometry))
       assertEquals(Ewkb.write(geometry).flatMap(Ewkb.read), Some(geometry))
     }
+
+  test("polygon overlap accounts for holes, disjoint components and zero-area geometry"):
+    overlapLaws()
+
+  test("generated polygon overlaps are symmetric, translation invariant and self-identical"):
+    generatedOverlapLaws()
 
   test("read big endian WKB without an SRID and canonicalize to EWKB"):
     val value = Ewkb.Hex.of("000000000100000000000000000000000000000000")
