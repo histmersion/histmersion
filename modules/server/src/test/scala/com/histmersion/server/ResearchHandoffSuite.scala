@@ -27,7 +27,7 @@ final class ResearchHandoffSuite extends FunSuite:
   test("R17 accounts for every unresolved M5/M4 heading without inventing an owner decision"):
     val audit = rows("r17-audit.tsv")
     val expected = ResearchOracle.ledger.filter(entry => entry.owner != "M8" && entry.status == "notYet")
-    assertEquals(audit.size, 25)
+    assertEquals(audit.size, 24)
     assertEquals(
       audit.map(_.take(5)),
       expected.map(entry =>
@@ -35,14 +35,14 @@ final class ResearchHandoffSuite extends FunSuite:
       )
     )
     assertEquals(audit.map(_.take(2)).distinct.size, audit.size)
-    assertEquals(expected.count(_.owner.startsWith("R")), 1)
+    assertEquals(expected.count(_.owner.startsWith("R")), 0)
     audit.foreach { fields =>
       assertEquals(fields.size, 6)
       assert(fields(5).nonEmpty)
     }
     assertEquals(
       ResearchOracle.ledger.groupMapReduce(_.status)(_ => 1)(_ + _),
-      Map("same" -> 162, "intended" -> 64, "notYet" -> 201)
+      Map("same" -> 162, "intended" -> 65, "notYet" -> 200)
     )
 
   test("the four research-owned branch section markers contain no answer or import assertion"):
@@ -55,8 +55,8 @@ final class ResearchHandoffSuite extends FunSuite:
       Vector("exchange" -> 1, "exchange" -> 662, "links" -> 1, "links" -> 618)
     )
     assert(markers.forall(entry => entry.block.body.trim.isEmpty && entry.status == "same"))
-    assert(
-      ResearchOracle.ledger
-        .filter(entry => entry.owner == "R6" && entry.kind == "step" && entry.status == "notYet")
-        .forall(_.block.heading == "== tool put_article refused (an unknown key)")
-    )
+    val refusal = ResearchOracle.ledger
+      .find(entry => entry.block.file == "articles" && entry.block.line == 835)
+      .getOrElse(fail("missing article tool refusal"))
+    assertEquals(refusal.status, "intended")
+    assert(refusal.prerequisites.contains("owner-2026-12-15-migration-6-MCP-refusal"))

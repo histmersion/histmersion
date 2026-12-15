@@ -1,8 +1,8 @@
 # M5 acceptance evidence
 
 **R17 audit on 2026-12-15.** The research implementation and contribution handoff are present. The ledger now
-records 162 `same`, 64 owner-decided `intended`, 201 `notYet`: of 225 R-owned entries, 161 are `same`, 63
-`intended`, and only `articles:835` remains `notYet` for the JSON-RPC refusal-envelope decision. The other open
+records 162 `same`, 65 owner-decided `intended`, 200 `notYet`: of 225 R-owned entries, 161 are `same`, 64
+`intended`. The owner accepted `articles:835`'s tool-error envelope on December 15. The open
 entries are 24 M4 source-wire/integration entries and 176 M8 exchange/mirror/global-lint sections, each named in
 the checked R17 handoff. The complete article scenario produces its own three final row checkpoints without
 restoring later master states. `migration.md` §6's December 14 decision accepts the earlier proposed R2/R6/R7/
@@ -1044,8 +1044,8 @@ to the current next row under the fixed clock. All eleven original table project
 checkpoints; duplicate historical rows and deleted-UID/tombstone relationships are retained. No later master
 checkpoint supplies next's state. Four empty branch markers are structural accounting only, not import proof.
 
-Final ledger: **162 `same`, 64 `intended`, 201 `notYet`**. Among 225 R-owned entries, 161 are `same`, 63
-owner-decided `intended`, and only `articles:835` remains `notYet`. The other open entries are 24 M4 entries
+Final ledger: **162 `same`, 65 `intended`, 200 `notYet`**. Among 225 R-owned entries, 161 are `same`, 64
+owner-decided `intended` (including `articles:835`, accepted December 15). The open entries are 24 M4 entries
 and 176 M8 entries. `ResearchHandoffSuite` checks the complete unresolved-heading and receiving-slice ledgers.
 `ResearchOracleReplaySuite` passes all 454 cases. No M8 import/plan/apply/ledger/mirror section was promoted.
 
@@ -1103,9 +1103,9 @@ checked independently and remain unchanged. The only new help snapshot is next's
 
 Remaining acceptance and owner questions:
 
-- `articles:835`: master returns JSON-RPC `error` code `-32602`; next returns a tool error result with problem
-  sentences. The accepted R6 body/argument/attribution row does not explicitly settle that envelope change.
-  It stays `notYet`; no new `intended` policy is invented.
+- `articles:835`: accepted intended difference, owner decision 2026-12-15, recorded in migration §6. Next keeps
+  its tool result marked as an error with problem sentences, where master returned JSON-RPC `error` code
+  `-32602`. The unchanged master call replays as `intended`; the refusal writes nothing.
 - The help audit discovers the missing functional `article list --goal` filter. Master filters cited sources
   through the goal's `goal_links`; next has no declared goal parameter. This needs the missing service-backed
   implementation or an owner decision before accepting its removal. The crafted oracle does not exercise it.

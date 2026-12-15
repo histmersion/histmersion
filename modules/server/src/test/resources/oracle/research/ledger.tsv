@@ -16,7 +16,7 @@ articles	763	== put refused: a reason for no citekey	step	R6	R6-WritingService+R
 articles	784	== put refused: an overlong reason	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
 articles	807	== put refused: strict, a formatting error	step	R6	R6-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad?strict=true	before named request
 articles	821	== tool put_article (a culture)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
-articles	835	== tool put_article refused (an unknown key)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	835	== tool put_article refused (an unknown key)	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+owner-2026-12-15-migration-6-MCP-refusal	intended	POST	/mcp	before named request
 articles	844	== GET /api/articles/zr_walls	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls	before named request
 articles	1120	== GET /api/articles/zr_walls?brief=true	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls?brief=true	before named request
 articles	1198	== GET /api/articles/zr_harbour	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_harbour	before named request

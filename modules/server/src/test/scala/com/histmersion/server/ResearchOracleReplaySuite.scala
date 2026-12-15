@@ -322,7 +322,10 @@ final class ResearchOracleReplaySuite extends FunSuite:
     val text = entry.block.body.trim
     entry.path == "/mcp" && (
       text.length > 2 && text.startsWith("_") && text.endsWith("_") ||
-        entry.block.file == "articles" && entry.block.heading == "== tool get_article unknown"
+        entry.block.file == "articles" && Set(
+          "== tool get_article unknown",
+          "== tool put_article refused (an unknown key)"
+        ).contains(entry.block.heading)
     )
 
   private def toolError(body: String): Option[String] =
