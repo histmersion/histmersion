@@ -51,9 +51,14 @@ final class CoverReports(answers: Answers):
             )
           )
         case Asset.Origin.Source(_, _, _) => None
-    case SourcePictures.Result.Skipped(_) | SourcePictures.Result.Failed(_) => None
+    case SourcePictures.Result.Skipped(_) | SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_) =>
+      None
 
   private def skipped(entry: CoverRun.Entry): Option[MediaCovers.Text] = entry match
+    case CoverRun.Entry.Cover(_, SourcePictures.Result.LocalSkipped(reason)) =>
+      Some(text("cover: " + (reason match
+        case SourcePictures.Local.Reason.MissingBook  => "Calibre id not in the library"
+        case SourcePictures.Local.Reason.MissingCover => "no cover file in Calibre, no ISBN")))
     case CoverRun.Entry.Cover(_, SourcePictures.Result.Skipped(reason)) =>
       Some(text("cover: " + (reason match
         case OpenLibrary.Reason.NoKey           => "no usable ISBN or OCLC number"

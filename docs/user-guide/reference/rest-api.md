@@ -6,6 +6,8 @@ which answers **202 Accepted** with a queued `JobInfo`. Both require `media.writ
 `refresh`, `covers`, `illustrations`, `isbn`, `calibre` and `openLibrary`, and reject unknown request fields. Calibre and Open Library
 acquisition use the server's owning services. The job shares admission with media imports and supports
 pause, resume and cancel between complete source operations through the jobs endpoints.
+Reports distinguish a Calibre book missing from the collection from a book without a cover or usable
+identifier. Source ISBN/OCLC fallback remains available; unsuccessful local selection alone writes no checkpoint.
 
 `PUT /api/media/sources/{citekey}/cover?key=...` requires `media.write` and accepts binary image bytes.
 Its optional `provider` defaults to `calibre`; other providers are refused. The source must already exist.

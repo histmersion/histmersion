@@ -95,6 +95,13 @@ abstract class AssetServiceContract extends FunSuite:
       OpenLibraryOracle.replay(world, illustrationRules)
     }
 
+  test("the original Calibre sequence retains its reports and stored covers through the guarded collection"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val feed = CalibreOracle.collection
+      CalibreOracle.replay(world, illustrationRules, calibre(world, feed))
+    }
+
   private def coverRequest(mode: OpenLibraryService.Mode) = CoverRun.Request(
     CoverCandidates.Query(Some(source), CoverCandidates.Refresh.Reuse, CoverCandidates.Limit(20)),
     mode,
@@ -917,6 +924,111 @@ abstract class AssetServiceContract extends FunSuite:
         loaded(world.imports.checks(Asset.Provider("open-library"))).map(_.found),
         Vector(ImportCheck.Count(1))
       )
+    }
+
+  test("missing Calibre books and covers retain their distinct skips without remote traffic or writes"):
+    val cases = Vector(
+      None -> SourcePictures.Local.Reason.MissingBook,
+      Some(collectionItem(isbn = None, oclc = None)) -> SourcePictures.Local.Reason.MissingCover
+    )
+    cases.foreach { (metadata, expected) =>
+      admitted() { world =>
+        given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+        val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+        val before = loaded(world.sources.get(key))
+        val feed = LocalCollection(Right(None), Right(metadata))
+        val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+        Vector(OpenLibraryService.Mode.Preview, OpenLibraryService.Mode.Apply).foreach { mode =>
+          loaded(
+            world.sourcePictures.cover(
+              source,
+              Vector.empty,
+              None,
+              mode,
+              creator,
+              calibre(world, feed),
+              CoverFiles(Bytes.Limit(1024L), unavailable),
+              remote
+            )
+          ) match
+            case SourcePictures.Result.LocalSkipped(reason) => assertEquals(reason, expected)
+            case other                                      => fail(other.toString)
+        }
+        assertEquals(remote.keys, Vector.empty)
+        assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
+        assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
+        assertEquals(loaded(world.sources.get(key)), before)
+      }
+    }
+
+  test("a missing Calibre book can still use source identifiers and retain remote results"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val _ = loaded(world.sources.put(key, written.modify(_.calibre).setTo(Some(Source.CalibreId("42"))), creator))
+      val feed = LocalCollection(Right(None), Right(None))
+      val remote = RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Preview,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Preview(pick) => assertEquals(pick, CoverChoice.Pick.OpenLibrary(remoteKey))
+        case other                               => fail(other.toString)
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          remote
+        )
+      ) match
+        case SourcePictures.Result.Stored(asset) => assertEquals(asset.figure, remotePicture.figure)
+        case other                               => fail(other.toString)
+      val missing = RemoteCover(Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Missing)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          missing
+        )
+      ) match
+        case SourcePictures.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.Missing)
+        case other                                 => fail(other.toString)
+      val failed = RemoteCover(Left(NonEmptyVector.one(CoverService.Problem.NotImage)))
+      loaded(
+        world.sourcePictures.cover(
+          source,
+          Vector(CoverChoice.Isbn("9781234567890")),
+          None,
+          OpenLibraryService.Mode.Apply,
+          creator,
+          calibre(world, feed),
+          CoverFiles(Bytes.Limit(1024L), unavailable),
+          failed
+        )
+      ) match
+        case SourcePictures.Result.Failed(problems) =>
+          assertEquals(problems.toVector, Vector(CoverService.Problem.NotImage))
+        case other => fail(other.toString)
+      assertEquals(remote.keys, Vector(remoteKey))
+      assertEquals(missing.keys, Vector(remoteKey))
+      assertEquals(failed.keys, Vector(remoteKey))
     }
 
   test("a missing local cover previews the collection's OCLC after unusable ISBNs without remote I/O"):
@@ -2223,7 +2335,8 @@ object AssetServiceContract:
 
   final class LocalCollection(
       result: Either[Plugin.Failure, Option[SourceFetcher.File]],
-      metadata: Either[Plugin.Failure, Option[SourceCollection.Item]] = Right(None)
+      metadata: Either[Plugin.Failure, Option[SourceCollection.Item]] = Right(None),
+      entries: Map[SourceCollection.Id, (Option[SourceFetcher.File], Option[SourceCollection.Item])] = Map.empty
   ) extends SourceCollection:
     private val requested = AtomicReference(Vector.empty[SourceCollection.Id])
     private val described = AtomicReference(Vector.empty[SourceCollection.Id])
@@ -2237,12 +2350,12 @@ object AssetServiceContract:
     def reach: Either[Plugin.Failure, Unit] = Right(())
     def cover(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceFetcher.File]] =
       val _ = requested.updateAndGet(_ :+ id)
-      result
+      if entries.nonEmpty then Right(entries.get(id).flatMap(_._1)) else result
     def search(query: SourceCollection.Query): Either[Plugin.Failure, Vector[SourceCollection.Item]] =
       Assertions.fail("cover lookup searched the collection")
     def item(id: SourceCollection.Id): Either[Plugin.Failure, Option[SourceCollection.Item]] =
       val _ = described.updateAndGet(_ :+ id)
-      metadata
+      if entries.nonEmpty then Right(entries.get(id).flatMap(_._2)) else metadata
     def original(
         id: SourceCollection.Id,
         format: Option[SourceFetcher.File.Extension]
