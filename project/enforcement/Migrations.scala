@@ -24,9 +24,25 @@ object Migrations {
 
   def violations(found: Seq[(String, Path)]): Seq[String] = {
     val byName = found.groupBy { case (_, file) => file.getFileName.toString }
-    val duplicates = byName.collect {
+    val duplicateNames = byName.collect {
       case (name, copies) if copies.size > 1 =>
         s"[E-MIG] $name exists ${copies.size} times: a migration version is unique across the build"
+    }
+    val versions = found.flatMap { case (owner, file) =>
+      val name = file.getFileName.toString
+      name.takeWhile(_ != '_').stripPrefix("V").toIntOption.map(version => (version, owner, name))
+    }
+    val duplicateVersions = versions.groupBy(_._1).collect {
+      case (version, copies) if copies.size > 1 =>
+        s"[E-MIG] V$version exists ${copies.size} times across the build: ${copies.map { case (_, owner, name) => s"$owner/$name" }.sorted.mkString(", ")}"
+    }
+    val missingPins = pins.keys.toSeq.sorted
+      .filterNot(byName.contains)
+      .map(name => s"[E-MIG] $name is an applied migration and must remain in $pinnedHome")
+    val newVersions = versions.map(_._1).filter(_ >= firstNew).distinct.sorted
+    val gaps = newVersions.zipWithIndex.collect {
+      case (version, index) if version != firstNew + index =>
+        s"[E-MIG] V$version: new migrations must be consecutive from V$firstNew; expected V${firstNew + index}"
     }
     val each = found.flatMap { case (owner, file) =>
       val name = file.getFileName.toString
@@ -42,8 +58,12 @@ object Migrations {
         case None =>
           name match {
             case newName(version, area) =>
-              val ownerArea = Architecture.part(owner).area.replace("util.", "")
+              val part = Architecture.part(owner)
+              val ownerArea = part.area.replace("util.", "")
               Seq(
+                Option.when(part.kind != PartKind.Infra)(
+                  s"[E-MIG] $name lives in $owner: a migration belongs to its owning infra part"
+                ),
                 Option.when(version.toInt < firstNew)(
                   s"[E-MIG] $name: a new migration is numbered from V$firstNew (rewrite/enforcement.md §5.4)"
                 ),
@@ -56,6 +76,6 @@ object Migrations {
           }
       }
     }
-    duplicates.toSeq ++ each
+    duplicateNames.toSeq ++ duplicateVersions.toSeq ++ missingPins ++ gaps ++ each
   }
 }

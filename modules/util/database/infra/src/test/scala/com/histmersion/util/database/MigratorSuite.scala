@@ -9,6 +9,8 @@ import org.flywaydb.core.Flyway
 
 final class MigratorSuite extends FunSuite:
   private val application = Instance.Holder("migrator-suite")
+  private def versions: Vector[String] = Migrator.names.map(_.drop(1).takeWhile(_.isDigit)).toVector
+  private def latest: Schema.Version = Schema.Version.written(versions.last)
 
   private def applied(database: Database): Vector[String] =
     database.transactor
@@ -19,7 +21,7 @@ final class MigratorSuite extends FunSuite:
 
   test("the index lists the adopted chain V109-V116 in order"):
     assertEquals(
-      Migrator.names,
+      Migrator.names.take(7),
       List(
         "V109__schema.sql",
         "V110__problems_as_entries.sql",
@@ -31,13 +33,13 @@ final class MigratorSuite extends FunSuite:
       )
     )
 
-  test("an empty database is migrated to V116, and a second start applies nothing"):
+  test("an empty database applies every indexed migration, and a second start applies nothing"):
     TestDatabase.scratch("migrate") { settings =>
       TestDatabase.opened(settings, application) { database =>
-        assertEquals(database.migrate(), Right(Schema.Version("116")))
+        assertEquals(database.migrate(), Right(latest))
         val first = applied(database)
-        assertEquals(first, Vector("109", "110", "111", "112", "113", "115", "116"))
-        assertEquals(database.migrate(), Right(Schema.Version("116")))
+        assertEquals(first, versions)
+        assertEquals(database.migrate(), Right(latest))
         assertEquals(applied(database), first)
         assertEquals(database.transactor.read(sql"SELECT count(*) FROM jobs".query[Long].rows), Right(Vector(0L)))
       }
@@ -65,7 +67,7 @@ final class MigratorSuite extends FunSuite:
           ),
           Right(Vector(1L))
         )
-        assertEquals(database.migrate(), Right(Schema.Version("116")))
+        assertEquals(database.migrate(), Right(latest))
       }
     }
 

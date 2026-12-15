@@ -10,6 +10,8 @@ import munit.FunSuite
 import java.time.Duration
 
 final class DatabaseMaintenanceSuite extends FunSuite:
+  private def latest: Schema.Version = Schema.Version.written(Migrator.names.last.drop(1).takeWhile(_.isDigit))
+
   test("retained exclusive access is fenced after maintenance ends"):
     TestDatabase.scratch("m8_retired_quiet") { settings =>
       TestDatabase.opened(settings, Instance.Holder("m8-retired-quiet")) { database =>
@@ -69,7 +71,7 @@ final class DatabaseMaintenanceSuite extends FunSuite:
                 assert(quiet.write(Right(sql"CREATE TABLE renewed (n integer)".update.written)).isRight)
                 database.restored(access)
               }
-              assertEquals(maintenance, Right(Right(Schema.Version("116"))))
+              assertEquals(maintenance, Right(Right(latest)))
               assertEquals(queued(1).left.toOption.map(_.head), Some(DatabaseProblem.Fenced))
               assertEquals(database.worker().flatMap(_(2)), Right(2))
               assertEquals(
@@ -123,7 +125,7 @@ final class DatabaseMaintenanceSuite extends FunSuite:
             .holding {
               assertEquals(
                 database.exclusively(Duration.ZERO)(database.restored(access)),
-                Right(Right(Schema.Version("116")))
+                Right(Right(latest))
               )
             }
             .fold(problems => fail(problems.toString), identity)
