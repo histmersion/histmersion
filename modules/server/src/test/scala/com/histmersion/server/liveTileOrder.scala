@@ -1,12 +1,15 @@
 package com.histmersion
 package server
 
+import util.console.Console
+
 import java.util.Base64
 
 import scala.io.Source
 import scala.util.control.NonFatal
 
 @main def liveTileOrder(): Unit =
+  given Console = Console.standard
   Source.stdin.getLines().foreach { line =>
     val answer = try
       line.split(" ", 2).toList match
@@ -30,6 +33,5 @@ import scala.util.control.NonFatal
             case _                                         => "different"
         case _ => "different"
     catch case NonFatal(_) => "different"
-    println(answer)
-    System.out.flush()
+    summon[Console].line(answer)
   }

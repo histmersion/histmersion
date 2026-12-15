@@ -1,8 +1,10 @@
 package com.histmersion
 package server
 
+import api.library.Citekey as WireCitekey
 import api.library.sources.Put as WireSourcePut
 import api.research.articles.Article as WireArticle
+import api.research.articles.Slug as WireSlug
 import api.research.exchange.Payload
 import config.data.MergeConfig
 import domain.kernel.creator.Creator
@@ -615,7 +617,7 @@ final class ResearchContributionSuite extends FunSuite:
             val row = DataOracle.field(expected, "source")
             moment.set(TestComposition.clock.instant())
             offered.set(Some(UUID.fromString(DataOracle.text(row, "uid"))))
-            val key = readFromString[api.library.Citekey](
+            val key = readFromString[WireCitekey](
               writeToString(Json.fromString(request.path.stripPrefix("/api/sources/")))
             )
             val put = accepted(WritingControllers.domain(readFromString[WireSourcePut](body)))
@@ -628,7 +630,7 @@ final class ResearchContributionSuite extends FunSuite:
             val slug = Slug
               .parsed(
                 Slug.Asked.lift
-                  .carried(readFromString[api.research.articles.Slug](writeToString(Json.fromString(name))))
+                  .carried(readFromString[WireSlug](writeToString(Json.fromString(name))))
               )
               .fold(problem => fail(problem.toString), identity)
             if request.path.endsWith("/rename") then
@@ -636,7 +638,7 @@ final class ResearchContributionSuite extends FunSuite:
               val target = Slug
                 .parsed(
                   Slug.Asked.lift
-                    .carried(readFromString[api.research.articles.Slug](writeToString(Json.fromString(to))))
+                    .carried(readFromString[WireSlug](writeToString(Json.fromString(to))))
                 )
                 .fold(problem => fail(problem.toString), identity)
               val _ = moment.updateAndGet(_.plusSeconds(1L))

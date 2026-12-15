@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.kernel.creator.Creation
 import api.media.assets.Asset
 import domain.media.assets.Bytes
 import kernel.boundary.text.Show.shown
@@ -62,7 +63,7 @@ final class FigureRoutesSuite extends FunSuite:
       assertEquals(found.mime, Asset.Mime("application/custom"))
       assertEquals(found.width, Some(Asset.Width(7)))
       assertEquals(found.height, None)
-      assertEquals(found.creator.kind, api.kernel.creator.Creation.Kind.Unattributed)
+      assertEquals(found.creator.kind, Creation.Kind.Unattributed)
       assert(found.createdAt.isDefined)
       val binary = send(Method.GET, "/source/figure2026_source/assets/a.png", "")
       assertEquals(binary.status, 200, binary.text)

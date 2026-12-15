@@ -3,6 +3,7 @@ package server
 
 import api.library.acquisition.Rechecked
 import domain.automation.subjects.{Autopilot, SubjectService, SubjectState}
+import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.library.acquisition.*
@@ -46,7 +47,7 @@ final class RecheckManagementSuite extends FunSuite:
             None,
             None,
             None,
-            domain.kernel.creator.Creator.Manual(domain.kernel.creator.Creator.Part.Unrecorded)
+            Creator.Manual(Creator.Part.Unrecorded)
           )
         )
         .getOrElse(fail("item"))

@@ -51,6 +51,7 @@ import util.runtime.Live
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
+import hearth.kindlings.optics.syntax.*
 import munit.Assertions
 import org.ekrich.config.ConfigFactory
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
@@ -219,9 +220,10 @@ object MediaOracleServer:
       storedMedia = Some(observe.fold(reads)(decorate => decorate(reads)))
     )
     Scope.supervisedWith(composition) {
+      val options = composition.options
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(
-          interceptors.foldLeft(composition.options)((options, interceptor) => options.prependInterceptor(interceptor)),
+          options.modify(_.interceptors).setTo(interceptors.reverseIterator.toList ::: options.interceptors),
           NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
         )
           .host("127.0.0.1")
