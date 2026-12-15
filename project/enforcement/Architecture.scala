@@ -352,6 +352,7 @@ object Architecture {
         )
         .map(_.id)
     else if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
+    else if part.id == "server" then Seq("plugin-fixtures-media-trace")
     else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
     else Seq.empty
 
@@ -786,7 +787,7 @@ object Architecture {
         Seq(L.scala, L.coursierInterface),
         captureChecked = false
       )
-    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps", "testkit-probe").map { fixture =>
+    ) ++ Seq("hello", "hello-ai", "hello-lib", "hello-deps", "testkit-probe", "media-trace").map { fixture =>
       single(
         s"plugin-fixtures-$fixture",
         PluginFixture,
