@@ -67,6 +67,11 @@ final class MergePlannerSuite extends FunSuite:
       )
     )
     assertEquals(result.merge.information, Vector(second, first).map(row => PlanQuestions.Text.read(row.uid.toString)))
+    assertEquals(result.matches.sources.map(_.right.label), Vector(first.label, second.label))
+    assertEquals(result.matches.sources.flatMap(_.left.map(_.label)), Vector(local.label, local.label))
+    assertEquals(result.matches.counts.byScore, PlanMatches.Count(2))
+    assertEquals(result.manifest, manifest)
+    assertEquals(result.here, in(Vector.empty).here)
 
   test("owner effects survive both phases and informational projections do not change the plan hash"):
     val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
