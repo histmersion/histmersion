@@ -218,7 +218,7 @@ object AutomationExchange:
   final case class Snapshot(goals: Vector[GoalLine], queue: Vector[QueueLine], aliases: Vector[GoalLine.Alias])
 
   def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
-    val encoding = Encoding(codec)
+    val encoding = Encoding(codec, local.goals ++ incoming.goals, local.queue ++ incoming.queue)
     def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
       values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
         for found <- done; next <- read(value) yield found :+ next
@@ -247,7 +247,8 @@ object AutomationExchange:
   private object Captured:
     final case class Goal(value: StoredGoal, links: Vector[GoalLine.Link])
 
-  final private case class Encoding(codec: Bundle.Codec) extends AutomationPlan.Encoding:
+  final private case class Encoding(codec: Bundle.Codec, templates: Vector[GoalLine], queueTemplates: Vector[QueueLine])
+      extends AutomationPlan.Encoding:
     private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
       codec.stamped(
         AutomationProtocol.contribution.carried.find(_.record.contains(kind)).get,
@@ -324,7 +325,18 @@ object AutomationExchange:
           .withFieldConst(_.refUid, link.uid)
           .transform
       )
-      goalLine(GoalLine.of(value, carried)).map(
+      val previous =
+        templates.find(_.uid == value.mark.uid).getOrElse(readFromString[GoalLine](Text.raw(template.payload)))
+      val created = if previous.createdAt.time.contains(value.createdAt) then previous.createdAt
+      else GoalLine.CreatedAt.of(value.createdAt)
+      goalLine(
+        GoalLine
+          .of(value, carried)
+          .modify(_.creator)
+          .using(_.filter(_ => previous.creator.nonEmpty))
+          .modify(_.createdAt)
+          .setTo(created)
+      ).map(
         _.modify(_.line).using(line =>
           line
             .modify(_.foreign)
@@ -335,7 +347,9 @@ object AutomationExchange:
       )
 
     def queued(value: QueueItem, template: BundlePlan.Line): Either[Problems, AutomationPlan.QueueRow] =
-      queueLine(QueueLine.of(value)).map(
+      val previous =
+        queueTemplates.find(_.uid == value.mark.uid).getOrElse(readFromString[QueueLine](Text.raw(template.payload)))
+      queueLine(QueueLine.of(value).modify(_.creator).using(_.filter(_ => previous.creator.nonEmpty))).map(
         _.modify(_.line).using(line =>
           line
             .modify(_.foreign)

@@ -15,7 +15,6 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import server.data.{IdentityContribution, IdentityProtocol}
-import util.identity.stored.TombstoneLine
 import util.data.backup.Backup
 import util.data.exchange.{
   Bundle,
@@ -35,6 +34,7 @@ import util.data.exchange.{
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.identity.{IdentityExchange, Origin, PostgresIdentityExchange, Record}
+import util.identity.stored.TombstoneLine
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
