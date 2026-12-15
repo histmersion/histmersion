@@ -1,13 +1,16 @@
 package com.histmersion
 package domain.research.stored
 
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import domain.research.articles.{Article as Record, ArticleExchange, Slug}
 import kernel.boundary.json.NewtypeJson.given
-import util.data.exchange.Bundle
+import util.data.exchange.{Bundle, Kind}
 import util.database.stored.StoredCreator
 import util.identity.{Origin, Record as Identity}
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.scalaland.chimney.dsl.*
@@ -34,7 +37,25 @@ object ResearchLine:
       updatedAt: Record.Time,
       rev: Option[Bundle.Digest],
       creator: Option[StoredCreator]
-  ) derives KindlingsJsonValueCodec
+  ) derives KindlingsJsonValueCodec:
+    def model(line: Bundle.File.Lines): Either[Problems, Record] =
+      val invalid = NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Article.entry, line))
+      for
+        known <- Record.Kind.of(kind).toRight(invalid)
+        by <- creator.fold(Some(Creator.unrecorded))(_.creator).toRight(invalid)
+        span <- period.fold[Either[Problems, Option[Period]]](Right(None))(value =>
+          Period.from(start = value.start, end = value.end).map(Some(_))
+        )
+      yield this
+        .into[Record]
+        .withFieldConst(_.kind, known)
+        .withFieldConst(_.creator, by)
+        .withFieldConst(_.period, span)
+        .withFieldRenamed(_.updatedAt, _.updated)
+        .withFieldConst(_.filter, None)
+        .withFieldConst(_.reasons, Map.empty)
+        .withFieldConst(_.created, None)
+        .transform
 
   object Article:
     def of(article: Record): Article = article
