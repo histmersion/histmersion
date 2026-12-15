@@ -1,12 +1,14 @@
-package com.histmersion.domain.library.acquisition.stored
+package com.histmersion
+package domain.library.acquisition.stored
+
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.acquisition.{Candidate, Worklist}
+import util.database.{DatabaseProblem, Schema}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.acquisition.{Candidate, Worklist}
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final case class CandidateRow(
     id: Candidate.Id,
@@ -42,8 +44,8 @@ final case class CandidateRow(
       arxiv,
       foundBy,
       known,
-      firstSeen,
-      lastSeen,
+      firstSeen = firstSeen,
+      lastSeen = lastSeen,
       by
     )
 

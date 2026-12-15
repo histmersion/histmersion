@@ -141,11 +141,11 @@ object Collections:
           .toVector
           .sortBy(group => Collection.Id.ordinal(group._1))
         proposed <- groups
-          .filter(_._2.size == 1)
+          .collect { case (id, Vector(source)) => id -> source }
           .foldLeft[Either[Problems, Vector[Collection.Proposed]]](Right(Vector.empty)) { (previous, group) =>
             for
               entries <- previous
-              record <- metadata(group._2.head)
+              record <- metadata(group._2)
             yield entries :+ Collection.Proposed(group._1, record)
           }
         updated <- if proposed.isEmpty then Right(Vector.empty) else provider.updateAll(name, proposed, mode)

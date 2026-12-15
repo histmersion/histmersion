@@ -136,7 +136,7 @@ abstract class SourceServiceContract extends FunSuite:
         .fold(problems => fail(problems.toString), identity)
       assertEquals(sources.isbn(source.citekey), Right(Some(Source.Isbn("978-1"))))
       val renamed = sources
-        .rename(source.citekey, Citekey("zq_isbn_renamed"), source.creator)
+        .rename(citekey = source.citekey, Citekey("zq_isbn_renamed"), source.creator)
         .fold(problems => fail(problems.toString), identity)
       assertEquals(sources.isbn(source.citekey), Right(Some(Source.Isbn("978-1"))))
       assertEquals(sources.isbn(renamed.source.citekey), Right(Some(Source.Isbn("978-1"))))
@@ -997,7 +997,7 @@ abstract class SourceServiceContract extends FunSuite:
       )
       assertEquals(
         renamed(sources)(roads -> Citekey("zqalpha1989_walls")).left.map(_.toVector),
-        Left(Vector[Problem](Rename.Problem.Aliased(Citekey("zqalpha1989_walls"), Samples.tell.citekey)))
+        Left(Vector[Problem](Rename.Problem.Aliased(Citekey("zqalpha1989_walls"), other = Samples.tell.citekey)))
       )
       assertEquals(
         renamed(sources)(roads -> roads).left.map(_.toVector),

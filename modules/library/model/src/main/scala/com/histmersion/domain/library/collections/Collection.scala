@@ -172,7 +172,7 @@ object Collection:
           case None       => Some(Finding(id, keys, Vector(Issue.Missing), sources.minBy(_.citekey), None))
           case Some(item) =>
             val best = sources
-              .map(source => source -> issues(Collection.Metadata.of(source), item.metadata))
+              .map(source => source -> issues(record = Collection.Metadata.of(source), item = item.metadata))
               .minBy((source: Source, issues: Vector[Issue]) => (issues.size, source.citekey))
             Option.when(best._2.nonEmpty)(Finding(id, keys, best._2, best._1, Some(item)))
       }

@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.library.query
 
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problems}
 import util.database.{Schema, Statement}
 
 import munit.FunSuite
@@ -41,6 +41,14 @@ final class QueryServiceSuite extends FunSuite:
         )
       )
     }
+
+  test("the in-memory twin answers a statement it has no recorded answer for as unrecorded"):
+    val query = QueryService.InMemory(Vector(sources), Map.empty, clock)
+    assertEquals(
+      query.run(Statement.Asked("SELECT citekey FROM sources")).left.map(_.toVector),
+      Left(Vector(Statement.Problem.Unrecorded))
+    )
+    assertEquals(Statement.Problem.Unrecorded.outcome, Outcome.Usage)
 
   test("a batch or a control is refused before anything runs; the schema lists the relations"):
     services.foreach { query =>

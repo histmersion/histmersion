@@ -1,8 +1,10 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.kernel.Newtype
+import domain.kernel.time.Year
+import domain.library.Citekey
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Deposited(
@@ -36,7 +38,7 @@ object Deposited:
       val byPrefix = guesses.iterator
         .map { guess =>
           val hits = citekeys.filter(_.prefixedBy(guess))
-          Option.when(hits.size == 1)(hits.head)
+          hits.headOption.filter(_ => hits.size == 1)
         }
         .collectFirst { case Some(citekey) => citekey }
       Resolved(reference, reference.doi.flatMap(byDoi.get).orElse(byKey).orElse(byPrefix))

@@ -22,7 +22,7 @@ final class PostgresSearchServiceSuite extends SearchServiceContract:
         val _ = database.transactor
           .write(Right(SourceSeed.written(seeded) + FindingSeed.written(seeded)))
           .getOrElse(fail("the seed was refused"))
-        TestDatabase.scripted("search", linked(placed))
+        TestDatabase.scripted(suite = "search", script = linked(placed))
         use(SearchService(transactor = database.transactor, repository = PostgresSearchRepository(), site = site))
       }
     }

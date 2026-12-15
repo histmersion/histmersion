@@ -77,7 +77,8 @@ final class Rechecking(
         tried,
         now
       )
-      val week = history.filter(a => Worklist.Time.due(Worklist.Time.plus(now, Duration.ofDays(-7L)), a.attemptedAt))
+      val week =
+        history.filter(a => Worklist.Time.due(at = Worklist.Time.plus(now, Duration.ofDays(-7L)), now = a.attemptedAt))
       val next = if plan.due == Recheck.Count(0) then
         facts
           .flatMap(_.attempts.headOption)
@@ -91,10 +92,16 @@ final class Rechecking(
         plan,
         triedToday = tried,
         fetchedToday = fetched,
-        closedWeek =
-          Recheck.Count.of(week.filter(_.outcome match { case Attempt.Outcome.Closed(_) => true; case _ => false })),
-        fetchedWeek =
-          Recheck.Count.of(week.filter(_.outcome match { case Attempt.Outcome.Fetched(_) => true; case _ => false })),
+        closedWeek = Recheck.Count.of(week.filter(_.outcome match
+          case Attempt.Outcome.Closed(_) => true
+          case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+              Attempt.Outcome.Legacy(_, _) =>
+            false)),
+        fetchedWeek = Recheck.Count.of(week.filter(_.outcome match
+          case Attempt.Outcome.Fetched(_) => true
+          case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+              Attempt.Outcome.Legacy(_, _) =>
+            false)),
         next = next,
         draining = automation.switch.draining,
         job = pending.get().map(_.job)
@@ -142,7 +149,7 @@ final class Rechecking(
         else if pending.get().isDefined then drain()
         else if current.enabled == Autopilot.Enabled(literal = true) && current.managers == Autopilot
             .Enabled(literal = true) &&
-          lastPass.get().forall(last => Worklist.Time.due(Worklist.Time.plus(last, current.every), now))
+          lastPass.get().forall(last => Worklist.Time.due(at = Worklist.Time.plus(last, current.every), now = now))
         then
           lastPass.set(Some(now))
           val asked = Recheck.Asked(Recheck.Mode.Apply, Recheck.Scope.Due, None, None)
@@ -243,7 +250,9 @@ final class Rechecking(
       histories <- attempts.of(all.map(_.id))
       facts <- AcquisitionFacts(sources, worklist, attempts).open()
     yield
-      val since = histories.values.toVector.flatten.filter(a => Worklist.Time.due(work.checkpoint.since, a.attemptedAt))
+      val since = histories.values.toVector.flatten.filter(a =>
+        Worklist.Time.due(at = work.checkpoint.since, now = a.attemptedAt)
+      )
       val settingsNow = settings.current
       val left =
         Recheck.Count.remaining(cap = work.checkpoint.upTo, spent = Recheck.triedToday(since, work.checkpoint.since))
@@ -369,7 +378,11 @@ final class Rechecking(
           case Left(problems) => Attempt.Outcome.Failed(problems.map(Rechecking.issue))
         val answers = result.toOption.toVector.flatMap(_.steps).flatMap {
           case Acquiring.Step.Answered(answers) => answers.flatMap(BrowserAcquiring.answer)
-          case _                                => Vector.empty
+          case Acquiring.Step.Metadata(_, _, _) | Acquiring.Step.LegalOnly | Acquiring.Step.Fetched(_, _) |
+              Acquiring.Step.Skipped(_, _) | Acquiring.Step.Missed(_) | Acquiring.Step.References(_, _) |
+              Acquiring.Step.Stored(_, _) | Acquiring.Step.Licensed(_) | Acquiring.Step.Acquire(_) |
+              Acquiring.Step.Assessed(_, _) =>
+            Vector.empty
         }
         val oa = result.toOption.toVector.flatMap(_.steps).collectFirst {
           case Acquiring.Step.Metadata(Some(work), _, _) if work.access == Work.Access.Open =>
@@ -474,13 +487,21 @@ object Rechecking:
       val closed = Recheck.Count.sum(
         Vector(
           report.closed,
-          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Closed(_) => true; case _ => false }))
+          Recheck.Count.of(before.filter(_.outcome match
+            case Attempt.Outcome.Closed(_) => true
+            case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+                Attempt.Outcome.Legacy(_, _) =>
+              false))
         )
       )
       val fetched = Recheck.Count.sum(
         Vector(
           report.fetched,
-          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Fetched(_) => true; case _ => false }))
+          Recheck.Count.of(before.filter(_.outcome match
+            case Attempt.Outcome.Fetched(_) => true
+            case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+                Attempt.Outcome.Legacy(_, _) =>
+              false))
         )
       )
       val noCopy =
@@ -488,7 +509,11 @@ object Rechecking:
       val failed = Recheck.Count.sum(
         Vector(
           report.failed,
-          Recheck.Count.of(before.filter(_.outcome match { case Attempt.Outcome.Failed(_) => true; case _ => false }))
+          Recheck.Count.of(before.filter(_.outcome match
+            case Attempt.Outcome.Failed(_) => true
+            case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
+                Attempt.Outcome.Legacy(_, _) =>
+              false))
         )
       )
       val text: T = carry(

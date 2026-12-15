@@ -763,9 +763,9 @@ private[formatting] object Inspection:
                 node,
                 Rule.DuplicateHeading,
                 Detail.RepeatedHeading(
-                  node.level,
+                  level = node.level,
                   Text.of(node.text.value.trim),
-                  Number.of(lineAt(first.start.value) + 1)
+                  first = Number.of(lineAt(first.start.value) + 1)
                 )
               )
             case None => seen.update((node.level, normal), node)

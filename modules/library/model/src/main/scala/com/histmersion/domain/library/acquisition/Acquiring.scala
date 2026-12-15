@@ -47,7 +47,7 @@ final class Acquiring(
       aim <- aimed(identifier, asked.arxiv)
       found = aim.doi.flatMap(doi => discovery.meta(Work.Written.lift.carried(doi)).toOption)
       citekey <- Acquiring
-        .named(asked.citekey, found, aim.existing)
+        .named(explicit = asked.citekey, found, existing = aim.existing)
         .toRight(NonEmptyVector.one(Problem.NoRecord(asked.id)))
       report <- acquired(asked, aim, found.map(_.work), citekey, path, Acquiring.declared(path, policy), creator, item)
     yield report
@@ -114,10 +114,10 @@ final class Acquiring(
     yield
       val steps = Vector(Step.Metadata(work, aim.doi, asked.id)) ++
         skipped.fold(legalOnly)(_ => None) ++
-        Vector(Acquiring.fetchStep(copy, original, skipped, source.citekey, aim)) ++
+        Vector(Acquiring.fetchStep(copy, original = original, skipped = skipped, source.citekey, aim)) ++
         fetched.collect { case Fetching.Fetched.Missing(answers) if answers.nonEmpty => Step.Answered(answers) } ++
         Vector(
-          Step.References(Count.of(listed.fold(Vector.empty)(_.references)), Count.of(edges)),
+          Step.References(listed = Count.of(listed.fold(Vector.empty)(_.references)), resolved = Count.of(edges)),
           Step.Stored(created, job.map(_.id))
         ) ++
         licensed.collect { case Source.Licensed.Recorded(licence) => Step.Licensed(licence) } ++

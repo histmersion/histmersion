@@ -1,16 +1,18 @@
-package com.histmersion.domain.library.checks
+package com.histmersion
+package domain.library.checks
 
-import com.histmersion.kernel.boundary.db.TextArrayDb.given
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import domain.library.Citekey
+import domain.library.citations.stored.EdgeRow
+import domain.library.findings.stored.FindingRow
+import domain.library.sources.stored.SourceRow
+import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
+import util.database.Schema
+import util.database.Sql.rows
+
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.stored.EdgeRow
-import com.histmersion.domain.library.findings.stored.FindingRow
-import com.histmersion.domain.library.sources.stored.SourceRow
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Schema
-import com.histmersion.util.database.Sql.rows
 
 final class PostgresCheckRepository extends Check.Repository:
   def shelf(using ReadTx): Either[Problems, Shelf] =
@@ -48,5 +50,7 @@ final class PostgresCheckRepository extends Check.Repository:
       findings = findings,
       edges = edges,
       parked = parked,
-      scans = scans.map((citekey, chars, chunks, figures) => Check.Scanned(citekey, chars, chunks, figures))
+      scans = scans.map((citekey, chars, chunks, figures) =>
+        Check.Scanned(citekey, chars = chars, chunks = chunks, figures = figures)
+      )
     )

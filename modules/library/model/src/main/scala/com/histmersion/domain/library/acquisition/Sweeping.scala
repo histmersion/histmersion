@@ -128,15 +128,15 @@ final class Sweeping(
     yield Report(
       goal,
       changed,
-      Candidate.Count.ofSize(found),
-      Candidate.Count.ofSize(
+      found = Candidate.Count.ofSize(found),
+      added = Candidate.Count.ofSize(
         deduped.works.filterNot(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
       ),
-      Candidate.Count.ofSize(
+      again = Candidate.Count.ofSize(
         deduped.works.filter(row => earlier.contains(Candidate.Doi.lift.carried(row.doi)))
       ),
       deduped.skipped,
-      current.counts.find(_.state == Candidate.State.New).fold(Candidate.Count(0))(_.count),
+      unseen = current.counts.find(_.state == Candidate.State.New).fold(Candidate.Count(0))(_.count),
       mode
     )
 

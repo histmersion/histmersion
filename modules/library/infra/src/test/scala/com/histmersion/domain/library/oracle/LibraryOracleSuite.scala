@@ -1,9 +1,9 @@
-package com.histmersion.domain.library.oracle
+package com.histmersion
+package domain.library.oracle
 
-import com.histmersion.domain.library.oracle.LibraryOracle.{Planned, Snapshot}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.citations.{
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.citations.{
   Articles,
   CitationService,
   Cited,
@@ -12,11 +12,14 @@ import com.histmersion.domain.library.citations.{
   Neighbor,
   PostgresEdgeRepository
 }
-import com.histmersion.domain.library.sources.{Body, Passages, Samples}
-import com.histmersion.domain.library.sources.stored.SourceTables
-import com.histmersion.util.database.{Instance, Sql, TestDatabase}
-import java.util.Locale
+import domain.library.oracle.LibraryOracle.{Planned, Snapshot}
+import domain.library.sources.{Body, Passages, Samples}
+import domain.library.sources.stored.SourceTables
+import util.database.{Instance, Sql, TestDatabase}
+
 import munit.FunSuite
+
+import java.util.Locale
 
 final class LibraryOracleSuite extends FunSuite:
   private def fixtureFile(fixture: Snapshot): String = s"fixture-${fixture.toString.toLowerCase(Locale.ROOT)}.sql"
@@ -27,7 +30,7 @@ final class LibraryOracleSuite extends FunSuite:
       TestDatabase.scratch(suite) { settings =>
         TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
           val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-          TestDatabase.scripted(suite, LibraryOracle.resource(fixtureFile(fixture)))
+          TestDatabase.scripted(suite = suite, script = LibraryOracle.resource(fixtureFile(fixture)))
           assertEquals(
             database.transactor.read(SourceTables().check(Sql.FetchSize(50))),
             Right(SourceTables.Report(SourceTables.Count(read = 5L, malformed = Map.empty)))
@@ -40,7 +43,7 @@ final class LibraryOracleSuite extends FunSuite:
     TestDatabase.scratch("oraclebody") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("oraclebody", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
+        TestDatabase.scripted(suite = "oraclebody", script = LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
         val sources =
           Samples.stored(database.transactor)
         assertEquals(
@@ -60,7 +63,7 @@ final class LibraryOracleSuite extends FunSuite:
     TestDatabase.scratch("oraclereads") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("oraclereads", LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
+        TestDatabase.scripted(suite = "oraclereads", script = LibraryOracle.resource(fixtureFile(Snapshot.Resolved)))
         val sources =
           Samples.stored(database.transactor)
         val alpha = Citekey("zqalpha1990_tell")
@@ -142,7 +145,7 @@ final class LibraryOracleSuite extends FunSuite:
     TestDatabase.scratch("oraclecitations") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("oraclecitations", LibraryOracle.resource(fixtureFile(Snapshot.Crafted)))
+        TestDatabase.scripted(suite = "oraclecitations", script = LibraryOracle.resource(fixtureFile(Snapshot.Crafted)))
         val sources =
           Samples.stored(database.transactor)
         val citations = CitationService(

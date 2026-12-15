@@ -1,6 +1,8 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Wikirefs(
@@ -17,7 +19,7 @@ object Wikirefs:
     def of(url: Work.Written): Option[Page] =
       val text = url.text.trim.stripSuffix("/")
       Option(if text.contains("/wiki/") then text.split("/wiki/").last else text)
-        .map(_.split("[?#]").headOption.getOrElse(""))
+        .flatMap(_.split("[?#]").headOption)
         .map(_.trim)
         .filter(_.nonEmpty)
         .map(carry)

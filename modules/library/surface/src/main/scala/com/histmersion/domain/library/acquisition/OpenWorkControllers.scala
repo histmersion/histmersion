@@ -3,7 +3,7 @@ package domain.library.acquisition
 
 import api.kernel.problem.Problem
 import api.library.acquisition.{Candidate, Research, Worklist as WireWorklist}
-import domain.automation.subjects.{Approval, OpenWork, OpenWorkService, Proposal, Subject}
+import domain.automation.subjects.{Approval, Goal, OpenWork, OpenWorkService, Proposal, Subject}
 import domain.kernel.problem.Problems
 import util.runtime.Live
 
@@ -26,7 +26,7 @@ final class OpenWorkControllers(service: OpenWorkService, automatic: Live[Set[Ap
           Research.Item.Decision(wire(decision), who(actor)) -> actor
         }
       val tasks = snapshot.tasks
-        .filter(task => goal.forall(g => task.goal.contains(domain.automation.subjects.Goal.Slug.lift.carried(g))))
+        .filter(task => goal.forall(g => task.goal.contains(Goal.Slug.lift.carried(g))))
         .map { task =>
           val actor = person(task.actor)
           Research.Item.Task(

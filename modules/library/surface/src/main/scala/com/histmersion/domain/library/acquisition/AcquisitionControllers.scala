@@ -184,8 +184,8 @@ final class AcquisitionControllers(
       val combined = other.collect { case pair @ (WireResearch.Item.Decision(_, _), _) => pair } ++ acquisitions ++
         other.filter { case (WireResearch.Item.Decision(_, _), _) => false; case _ => true }
       val totals = WireResearch.Totals(
-        count(combined.filter(_._2 == Worklist.Actor.Person)),
-        count(combined.filter(_._2 == Worklist.Actor.Agents))
+        owner = count(combined.filter(_._2 == Worklist.Actor.Person)),
+        agents = count(combined.filter(_._2 == Worklist.Actor.Agents))
       )
       val selected = combined.filter((_, actor) =>
         who.forall(w => (w == WireResearch.Who("owner")) == (actor == Worklist.Actor.Person))

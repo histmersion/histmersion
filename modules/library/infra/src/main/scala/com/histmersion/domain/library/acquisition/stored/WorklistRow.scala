@@ -1,11 +1,13 @@
-package com.histmersion.domain.library.acquisition.stored
+package com.histmersion
+package domain.library.acquisition.stored
+
+import domain.kernel.problem.Problems
+import domain.library.acquisition.Worklist
+import util.database.{DatabaseProblem, Schema}
+import util.database.stored.StoredCreator
+import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.library.acquisition.Worklist
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.database.{DatabaseProblem, Schema}
-import com.histmersion.util.database.stored.StoredCreator
-import com.histmersion.util.nonempty.NonEmptyVector
 
 final case class WorklistRow(
     id: Worklist.Id,
@@ -28,7 +30,20 @@ final case class WorklistRow(
       actor <- actor.fold[Either[Problems, Option[Worklist.Actor]]](Right(None))(raw =>
         Worklist.Actor.values.find(_.wire == raw).toRight(WorklistRow.unreadable(Schema.Column("actor"))).map(Some(_))
       )
-    yield Worklist.Item(id, text, topic, status, reason, created, done, goal, createdBy, closedBy, creator, actor)
+    yield Worklist.Item(
+      id,
+      text,
+      topic,
+      status,
+      reason,
+      created,
+      done,
+      goal,
+      createdBy = createdBy,
+      closedBy = closedBy,
+      creator,
+      actor
+    )
 
 object WorklistRow:
   type Tuple = (

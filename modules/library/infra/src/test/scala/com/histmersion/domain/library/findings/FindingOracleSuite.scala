@@ -1,12 +1,14 @@
-package com.histmersion.domain.library.findings
+package com.histmersion
+package domain.library.findings
 
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.library.Citekey
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.sources.Samples
-import com.histmersion.util.database.{Instance, TestDatabase}
+import domain.kernel.creator.Creator
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.time.{Period, Year}
+import domain.library.Citekey
+import domain.library.oracle.LibraryOracle
+import domain.library.sources.Samples
+import util.database.{Instance, TestDatabase}
+
 import munit.FunSuite
 
 final class FindingOracleSuite extends FunSuite:
@@ -17,7 +19,7 @@ final class FindingOracleSuite extends FunSuite:
     TestDatabase.scratch("oraclefindings") { settings =>
       TestDatabase.opened(settings, Instance.Holder("finding-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("oraclefindings", LibraryOracle.resource("fixture-resolved.sql"))
+        TestDatabase.scripted(suite = "oraclefindings", script = LibraryOracle.resource("fixture-resolved.sql"))
         val sources =
           Samples.stored(database.transactor)
         val findings =

@@ -8,6 +8,7 @@ import kernel.Newtype
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.net.URLDecoder
 import java.util.Locale
 import java.util.regex.Matcher
 
@@ -196,7 +197,7 @@ object Body:
         val target = Option(found.group(2)).fold("")(identity)
         val rewritten = target match
           case figure(encoded) =>
-            val decoded = java.net.URLDecoder.decode(Option(encoded).fold("")(identity), "UTF-8")
+            val decoded = URLDecoder.decode(Option(encoded).fold("")(identity), "UTF-8")
             val base = decoded.replace('\\', '/').split('/').lastOption.fold("")(identity)
             val safe = base
               .map(char => if char.isLetterOrDigit || "._-".contains(char) then char else '-')

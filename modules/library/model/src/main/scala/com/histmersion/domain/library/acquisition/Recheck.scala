@@ -71,9 +71,11 @@ object Recheck:
   def fetchedToday(attempts: Vector[Attempt], now: Worklist.Time): Count =
     Count.of(
       attempts.filter(a =>
-        Worklist.Time.due(Worklist.Time.dayStart(now), a.attemptedAt) && (a.outcome match
+        Worklist.Time.due(at = Worklist.Time.dayStart(now), now = a.attemptedAt) && (a.outcome match
           case Attempt.Outcome.Fetched(_) => true
-          case _                          => false)
+          case Attempt.Outcome.Closed(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) |
+              Attempt.Outcome.Legacy(_, _) =>
+            false)
       )
     )
   final case class Checkpoint(scope: Scope, upTo: Count, since: Worklist.Time)
@@ -89,7 +91,7 @@ object Recheck:
   )
 
   def remaining(facts: Vector[Fact], checkpoint: Checkpoint): Vector[Fact] =
-    facts.filterNot(_.attempts.headOption.exists(a => Worklist.Time.due(checkpoint.since, a.attemptedAt)))
+    facts.filterNot(_.attempts.headOption.exists(a => Worklist.Time.due(at = checkpoint.since, now = a.attemptedAt)))
 
   final case class Settings(perPass: Count, perDay: Count, kept: Attempt.Kept)
   final case class Asked(mode: Mode, scope: Scope, item: Option[Worklist.Id], limit: Option[Count])
@@ -117,7 +119,7 @@ object Recheck:
     ): Boolean =
       attempts.headOption.filter(_.generation == generation).forall { last =>
         val after = if last.failed then settings.retry else settings.every
-        Worklist.Time.due(Worklist.Time.plus(last.attemptedAt, after), now)
+        Worklist.Time.due(at = Worklist.Time.plus(last.attemptedAt, after), now = now)
       }
 
   final case class Plan(
@@ -185,7 +187,7 @@ object Recheck:
     val start = Worklist.Time.dayStart(now)
     Count.of(
       attempts.filter(attempt =>
-        Worklist.Time.due(start, attempt.attemptedAt) && (attempt.outcome match
+        Worklist.Time.due(at = start, now = attempt.attemptedAt) && (attempt.outcome match
           case Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy | Attempt.Outcome.Failed(_) => true
           case Attempt.Outcome.Closed(_) | Attempt.Outcome.Legacy(_, _)                        => false)
       )

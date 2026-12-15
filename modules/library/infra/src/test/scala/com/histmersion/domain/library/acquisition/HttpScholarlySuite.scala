@@ -1,12 +1,15 @@
-package com.histmersion.domain.library.acquisition
+package com.histmersion
+package domain.library.acquisition
 
-import com.histmersion.domain.kernel.problem.Problem
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.Citekey
-import com.histmersion.util.http.{Http, Request, Response, Status}
-import com.histmersion.util.storage.Content
-import java.util.concurrent.atomic.AtomicReference
+import domain.kernel.problem.Problem
+import domain.kernel.time.Year
+import domain.library.Citekey
+import util.http.{Http, Request, Response, Status}
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class HttpScholarlySuite extends FunSuite:
   private def settings: Scholarly.Settings = Scholarly.Settings(
@@ -38,7 +41,7 @@ final class HttpScholarlySuite extends FunSuite:
   test("a search asks OpenAlex as master asked it, and reads its works"):
     val asked = AtomicReference(Vector.empty[Scholarly.Address])
     val scholarly = HttpScholarly(
-      answered(asked)(_ => s"""{"results":[${work("10.5555/zq.open", "Tin roads of Zqland")}]}"""),
+      answered(asked)(_ => s"""{"results":[${work(doi = "10.5555/zq.open", title = "Tin roads of Zqland")}]}"""),
       settings
     )
     val found = scholarly.search(

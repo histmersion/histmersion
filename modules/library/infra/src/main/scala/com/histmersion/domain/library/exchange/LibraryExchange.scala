@@ -322,9 +322,8 @@ final class LibraryExchange private (
           else sources.sources(sourceScope, at, Bundle.PageSize(1))
           include = false
           result = selected.flatMap {
-            case Vector() => ended = true; Right(())
-            case selected =>
-              val source = selected.head
+            case Vector()           => ended = true; Right(())
+            case Vector(source, _*) =>
               at = Some(source.uid)
               relatedRows(entry, scope, source).map { found =>
                 rows ++= found.filter(row => after.forall(Bundle.Cursor.codepoint.lt(_, row.cursor)))

@@ -101,7 +101,8 @@ object Candidate:
 
   type Subject = Subject.T
   object Subject extends Newtype[String, Pure]:
-    def listed: Ordering[Subject] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
+    def listed: Ordering[Subject] =
+      Ordering.fromLessThan((one, other) => before(one = unwrap(one), other = unwrap(other)))
 
     private def before(one: String, other: String): Boolean =
       @tailrec
