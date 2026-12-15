@@ -22,8 +22,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, retained workers, report rendering and HTTP/MCP declarations validated locally (§§56–61); production registration, settings/scheduling and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling (§61) and atomic local cover uploads (§62) implemented and replayed locally; acquisition/jobs, illustration choice, figure discovery and ingest hooks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; provider settings, operation registration and original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); scoped note-file discovery and atomic additive note publication supplied (§66); covers-run/jobs, seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -3411,3 +3411,150 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `439b361a72` — `Publish converted bodies and figures in one shared transaction` | library-model `domain/library/ingest/{Converter,ConversionService}.scala`; library-infra `domain/library/ingest/{Worker,WorkerErrors}.scala`; media-model `domain/media/assets/AssetService.scala`; media-surface test `domain/media/assets/FigureUploadsSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala`; ADR 0074 and the ADR index |
 | `467c2eb4a9` — `Retain converter figures and assemble atomic ingest publication` | library-model `domain/library/ingest/Converter.scala`; library-infra `domain/library/ingest/{HttpConversion,WorkerErrors}.scala`; media-model `domain/media/assets/{Name,NewFigure}.scala`, `domain/media/figures/IllustrationService.scala`; server `server/histmersionServer.scala`; server tests `server/{AssetServiceContract,ConvertedFiguresSuite,MediaOracleServer,OcrReplaySuite,RealConverterDbSuite,TestComposition}.scala`; ADR 0074; `docs/user-guide/exploring/media.md` |
 | `Record S8 candidate and conversion publication evidence` | this acceptance record and `.git-blame-ignore-revs` |
+
+## 66. S7 production worker and S8 source-note publication (2026-12-15)
+
+The incoming clean head was `97c8f04341` on `m7-s7`, newer than the continuation brief. No WIP commit
+was present. This continuation supplies the production import worker and source-note preparation/publication
+components. **S7 and S8 remain incomplete.** No original answer, capture or executable-ledger status was changed.
+
+`MediaJobRunner` no longer requires a default provider worker. Every admission retains its exact worker
+and the caller's lent media-write grant. The controller now requires that grant when admitting a job;
+the background consumer neither mints a grant nor substitutes a server principal. A blocking queue wakes
+the scoped consumer for new and resumed work. Paused cursors keep their original worker and authority.
+Provider faults become persisted failed jobs, and the same consumer can process a later admission.
+Interruption still escapes the fault boundary so scope shutdown can stop the consumer.
+
+Production `Composition` registers `media-import` with the jobs controls/recovery catalogue and forks its
+consumer after successful recovery. This assembly is independent of provider-policy decoding. It does not
+register the import operations or supply their unresolved settings. The existing HTTP/MCP contract still
+checks a queued HTTP **202 Accepted** response before checkpoint writes.
+
+The former memory-only job suite is now one populated `MediaJobsContract`, running against the database
+fixture and memory twin. Its twelve cases on each twin include 300 events, part boundaries, admission,
+pause/resume, queued and running cancellation, restart/checkpoint selection, retained workers, production
+startup recovery, background execution and survival of a provider fault. Queue and completion coordination
+uses latches and bounded blocking reads; no sleeping test or polling loop was added.
+
+`NoteFiles` reads a note through the existing YAML boundary. A relative `md_path` resolves inside the supplied
+corpus root; its parent supplies `figures/`. Without that field, figures come from `md/<citekey>/figures/`.
+An absent converted body or figures directory remains optional, as on master. Invalid relative paths fail.
+The existing source-note import decision normalizes body image links to `assets/…` and applies the file
+mtime guard. No date grammar, settings reader or replacement parser was introduced.
+
+Image preparation filters by the existing filename/MIME policy, checks file size before reading an exact
+bounded range, and checks the file version again before accepting its bytes. Empty, oversized, unreadable
+or changed images are omitted. `NewFigure.select` supplies the existing name sanitation and code-point
+order. Four discovery cases each run on memory storage and a real temporary directory. They cover quoted
+`md_path`, canonical body URLs, filename fallback, source-declared names, limits, missing files and traversal.
+
+`NoteImportService` publishes prepared input through `SourceService.imported` and `AssetService.addFigures`
+in one ambient shared transaction. Its memory implementation calls the same owning memory services. The
+caller supplies both existing write grants; no authority was widened. A stale note publishes no figures.
+The additive operation preserves previous figures; an empty batch does not replace them. The returned source
+includes the revision after media's touch. File/YAML/image preparation completes before this transaction.
+
+Five new cases in the populated `AssetServiceContract` run in all four existing database/memory and
+collation variants. They prove the `md_path` preparation-to-publication and note-export round trip,
+canonical body asset names and original bytes, preservation of earlier figures, stale skips, same-transaction
+visibility of a newly imported source, refusal rollback and enclosing rollback. These are service/file
+proofs, not an already registered seed/CLI/HTTP file flow or an original-oracle sequence replay.
+
+### Remaining scope and unchanged holds
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing captured errors, not newly rerun reproducers. No dependency-pin change, raw-key
+substitution, handwritten settings/date parser, compiler-option change or enforcement edit was made.
+The [libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never
+worked around”; this keeps the typed-map production reader unresolved rather than substituting a reader.
+No additional owner decision or rule change is requested by these commits.
+
+S7 still needs production provider-policy/pacing/retry settings, registration of its HTTP/MCP/CLI declarations
+and generated registry/CLI snapshots, the positional import/apply/follow action, original import reports/traces/final-row
+execution, and restored-copy write/latency proofs. Production import worker scheduling and job-kind
+registration are now supplied; these do not stand in for the remaining surface or replay proofs.
+
+S8 still needs covers-run/job surfaces and Calibre-first/fallback orchestration, seed/CLI/HTTP assembly of
+the note-file preparation and publication components, the original-body file route round trip through that
+flow, and post-ingest cover/illustration selection. Original covers/imports sequence execution and stored-row
+comparisons, bounded oversized-cover report classification/wording, and restored-copy write/latency proofs
+remain required. These independent tasks have not been attributed entirely to either library hold.
+
+### Verification and commit ownership
+
+The focused S7 worker/surface/startup gate passed **32 cases in five suite executions**, zero failures or
+ignores (`target/m7-s7-blocking-worker-contracts5.log`). The focused S8 discovery/asset gate passed
+**240 cases in five suite executions**, zero failures or ignores (`target/m7-s8-note-import-contracts3.log`).
+Both results use the final source state for their respective steps.
+
+All **seventeen final tasks passed** on the committed Scala source state: root `Test/compile`, uncached
+`testOnly *` for all six media parts and all six catalogue parts, library-model, library-infra, architecture
+and server. The successful final task executions total **2,309 cases in 309 suite executions, zero failures
+and zero ignores**. The first sixteen passed in `target/m7-s7-s8-worker-note-final-gates.log`; the corrected
+complete server run passed in `target/m7-s7-s8-worker-note-server-final.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 131 cases in 38 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| library-model and library-infra `testOnly *` | 472 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,217 cases in 134 suite executions passed, including both worker contracts, all four 59-case asset variants, existing original replay suites and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s7-s8-worker-note-format-final.log` |
+| package/import declarations | thirteen changed Scala files inspected; none require changes; `target/m7-s7-s8-worker-note-import-audit.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+The first complete server run failed only while initializing `RealConverterDbSuite`:
+
+```text
+org.ekrich.config.ConfigException$WrongType: env variables: enabled has type STRING rather than BOOLEAN
+```
+
+The invocation supplied `HISTMERSION_TEST_CONVERTER=1`; the corrected full server invocation supplies
+`true`. The other 133 server suites passed in that first run, but it is not a clean server gate. The complete
+rerun above includes the actual converter case (11.429 seconds). No source, tracked test configuration,
+compiler flag, timeout or dependency changed for that correction. All final invocations used GraalVM
+Community Java 25.0.5.1 and headless AWT, with no oracle-update environment variable set.
+
+Early validation found capture-checking errors in the new abstract job contract; its fixture now lives in
+the companion and assertions run outside scoped callbacks. The first file-discovery test found that
+`Files.readRange` requires an exact range rather than an upper bound; size/version checks and exact reads
+fixed that failure on both storage implementations. These failures were corrected under the unchanged rules.
+
+The initial thin client launched a Java 22 server. Its overlap with the first Java 25 foreground retry
+produced missing generated class/Scala.js files and `sjsonnew.SerializationException: error while writing
+the field outputFiles`; neither run is validation evidence. Subsequent sbt runs were sequential. A formatter
+started under Java 22 failed with `UnsupportedClassVersionError` (class version 67.0, runtime maximum 66.0).
+The Java 25 formatter completed successfully. Stopping only that identified stalled formatter was denied
+with `operation not permitted`; the escalation returned `Rejected("approval request failed")` without a
+stated reason. No alternative process-control route was used. Successful sbt loads still print the untagged
+clone's `fatal: No names found, cannot describe anything.` diagnostic; no warning or flag was silenced.
+
+All database fixtures used scoped `_test` names on loopback port 55473. Filesystem discovery used memory
+storage or temporary directories. The enabled converter fixture used its existing temporary project with
+offline model access. No live provider request, paid provider, schema change, oracle re-recording, push,
+merge, reset, stash, other-branch change or Metals session was used. Both source commits contain `gpgsig`
+headers and were created with `git commit -S`.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `5b0ac518db` — `Run retained media imports in the production worker scope` | media-surface `domain/media/imports/{MediaJobRunner,ImportsControllers}.scala`; server `server/Composition.scala`; server tests `server/{MediaJobsContract,MediaJobsSuite,PostgresMediaJobsSuite,ImportsSurfaceContract}.scala` |
+| `286d0b6595` — `Prepare source-note files and publish additive figures atomically` | library-model `domain/library/notes/NoteImportService.scala`; library-infra `domain/library/notes/NoteFiles.scala` and test `NoteFilesSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
+| `Record media worker and source-note publication evidence` | this acceptance record |
