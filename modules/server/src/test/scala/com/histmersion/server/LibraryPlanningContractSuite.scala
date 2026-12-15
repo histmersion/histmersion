@@ -334,6 +334,17 @@ final class LibraryPlanningContractSuite extends FunSuite:
             fail("automatic source pair")
         assertEquals(paired.leftSide.map(_.label), Some(PlanRelabels.Label.lift.carried(left.citekey)))
         assertEquals(paired.rightSide.map(_.label), Some(PlanRelabels.Label("zzwork1995_history")))
+        assertEquals(paired.score, Some(MatchWeights.Weight(26d)))
+        assertEquals(
+          paired.rationale,
+          Vector(
+            PlanQuestions.Text("DOI equal (strong key)"),
+            PlanQuestions.Text("title the same (+9)"),
+            PlanQuestions.Text("authors the same (+6)"),
+            PlanQuestions.Text("year the same (+3)"),
+            PlanQuestions.Text("the same OCR body (+8)")
+          )
+        )
         assertEquals(plan.problems, Vector.empty)
         assertEquals(
           plan.merge.folds.map(_.from).toSet,
