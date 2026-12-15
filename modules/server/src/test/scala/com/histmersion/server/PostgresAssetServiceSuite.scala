@@ -8,6 +8,7 @@ import domain.library.notes.NoteImportService
 import domain.library.sources.{
   ArticleMentions,
   Body,
+  PostgresCoverSources,
   PostgresFigureSources,
   PostgresSourceFacts,
   PostgresSourceRepository,
@@ -21,7 +22,7 @@ import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
 import domain.media.assets.{Asset, AssetService, SourceFacts, TargetFacts}
-import domain.media.covers.{CoverService, OpenLibraryService, SourcePictures}
+import domain.media.covers.{CoverCandidateStore, CoverService, OpenLibraryService, SourcePictures}
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.imports.ImportStore
 import kernel.Like
@@ -109,6 +110,7 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
             openLibrary = OpenLibraryService(database.transactor, assets, pictures, displays, imports),
             sourcePictures =
               SourcePictures(assets, OpenLibraryService(database.transactor, assets, pictures, displays, imports)),
+            coverCandidates = CoverCandidateStore(database.transactor, PostgresCoverSources()),
             cover = CoverService(
               database.transactor,
               AssetService(database.transactor, AssetRepo(), facts, site),
