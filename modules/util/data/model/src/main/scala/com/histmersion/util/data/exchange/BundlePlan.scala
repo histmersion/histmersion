@@ -3,6 +3,7 @@ package util.data.exchange
 
 import domain.kernel.entity.Id
 import kernel.Newtype
+import util.data.verified.exchange.{Ancestry, Mapping}
 import util.identity.Record
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -11,15 +12,7 @@ import scala.annotation.tailrec
 
 final case class BundlePlan(foreign: BundlePlan.Rev, localized: BundlePlan.Rev, local: BundlePlan.Local):
   def entity(membership: BundlePlan.Membership): BundlePlan.Decision =
-    import BundlePlan.Decision
-    local.rev match
-      case Some(rev) if rev == localized                           => Decision.Unchanged
-      case Some(_) if membership == BundlePlan.Membership.Own      => Decision.KeepLocal
-      case Some(_) if local.ledger.exists(_.foreign == foreign)    => Decision.KeepLocal
-      case Some(rev) if local.ledger.exists(_.after.contains(rev)) => Decision.FastForward
-      case Some(_)                                                 => Decision.Conflict
-      case None if local.presence == BundlePlan.Presence.Deleted   => Decision.SkipDeleted
-      case None                                                    => Decision.Insert
+    BundlePlan.decided(this, membership, tombstone = false)
 
 object BundlePlan:
   type Rev = Rev.T
@@ -52,19 +45,55 @@ object BundlePlan:
   final case class Ledger(foreign: Rev, after: Option[Rev]) derives CanEqual
 
   final case class Local(rev: Option[Rev], presence: Presence, ledger: Option[Ledger]) derives CanEqual:
-    def tombstone(membership: Membership): Decision = rev match
-      case Some(_) if membership == Membership.Own                                                => Decision.KeepLocal
-      case Some(_) if ledger.exists(value => value.foreign == Rev.deleted && value.after.isEmpty) =>
-        Decision.KeepLocal
-      case Some(current) if ledger.exists(_.after.contains(current)) => Decision.Delete
-      case Some(_)                                                   => Decision.Conflict
-      case None if presence == Presence.Deleted                      => Decision.Unchanged
-      case None                                                      => Decision.RecordTombstone
+    def tombstone(membership: Membership): Decision =
+      decided(BundlePlan(foreign = Rev.deleted, localized = Rev.deleted, this), membership, tombstone = true)
 
   object Local:
     def absent: Local = Local(None, Presence.Live, None)
 
+  private def decided(plan: BundlePlan, membership: Membership, tombstone: Boolean): Decision =
+    val local = plan.local
+    val revisions = (Vector(plan.foreign, plan.localized) ++ local.rev ++ local.ledger.map(_.foreign) ++
+      local.ledger.flatMap(_.after)).distinct.sorted
+    val keys = revisions.zipWithIndex.map((revision, index) => revision -> Mapping.Key(BigInt(index))).toMap
+    def revision(value: Option[Rev]): Ancestry.Revision =
+      value.fold[Ancestry.Revision](Ancestry.Revision.Absent)(value => Ancestry.Revision.Present(keys(value)))
+    val input = Ancestry(
+      foreign = keys(plan.foreign),
+      localized = keys(plan.localized),
+      current = revision(local.rev),
+      previous = revision(local.ledger.map(_.foreign)),
+      after = revision(local.ledger.flatMap(_.after)),
+      own = membership == Membership.Own,
+      deleted = local.presence == Presence.Deleted,
+      tombstone = tombstone
+    )
+    Ancestry.decide(input) match
+      case Ancestry.Decision.Insert          => Decision.Insert
+      case Ancestry.Decision.FastForward     => Decision.FastForward
+      case Ancestry.Decision.Unchanged       => Decision.Unchanged
+      case Ancestry.Decision.KeepLocal       => Decision.KeepLocal
+      case Ancestry.Decision.Conflict        => Decision.Conflict
+      case Ancestry.Decision.SkipDeleted     => Decision.SkipDeleted
+      case Ancestry.Decision.Delete          => Decision.Delete
+      case Ancestry.Decision.RecordTombstone => Decision.RecordTombstone
+
   final case class Dependency(owner: Id[Record], target: Id[Record], requirement: Requirement) derives CanEqual
+
+  final case class Line(
+      kind: Kind,
+      foreign: Id[Record],
+      uid: Id[Record],
+      label: PlanRelabels.Label,
+      foreignRev: Rev,
+      rev: Rev,
+      presence: Presence,
+      source: Option[Id[Record]],
+      dependencies: Vector[Dependency],
+      payload: Bundle.Payload
+  ) derives CanEqual
+
+  final case class Row(line: Line, localRev: Option[Rev], decision: Decision) derives CanEqual
 
   enum Requirement derives CanEqual:
     case Required, Optional
