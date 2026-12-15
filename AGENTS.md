@@ -54,11 +54,11 @@ into `master`: one snapshot commit of `next`'s tree (`rewrite/m0/integrity.md`, 
   `hearth`, `kindlings`, `sbt-kubuszok`, `sbt` and `metals`. Drive sbt through its server (`sbt --client "a; b"`;
   the `sbt` plugin's guard refuses bare and batch sbt) and use the Metals 2 MCP server (`METALS_VERSION` in the same
   file; one per worktree) for symbol lookups, usages and compile errors instead of grep.
-- One worktree and one branch per lane, a draft pull request into `next` per slice. Once its checks are green on the
-  head, the lane enqueues it: `gh pr merge <n> --squash --auto --match-head-commit <head>` (GitHub's merge queue
-  re-runs the checks on the current tip and squashes it into one GitHub-signed commit). No `git signed-merge` into
-  `next`, no rebase just to catch up with `next`: the queue does that. A pull request the queue drops is fixed and
-  enqueued again (`rewrite/m0/integrity.md`, "Merging into `next`").
+- One worktree and one branch per lane, one pull request into `next` per slice (CI does not run on a draft). Once its
+  required checks are green on the head, the coordinator's merge job lands it: it replays the commits onto the current
+  tip of `next`, signs and pushes them, without a rebase and re-test first. A lane rebases only when its pull request
+  conflicts with `next`, and fixes `next` when it is red; nothing lands meanwhile. Lanes never push to `next` and never
+  run `git signed-merge` themselves (`rewrite/m0/integrity.md`, "Merging into `next`: the merge job").
 - Signed commits; imperative subject under ~72 characters; the why in the body. Code carries no comments: a
   decision goes in `docs/adr/`, a shortcut in an issue.
 - Kindlings first (`rewrite/design/dependencies.md`): a gap in Kindlings or Hearth is fixed upstream, never worked
