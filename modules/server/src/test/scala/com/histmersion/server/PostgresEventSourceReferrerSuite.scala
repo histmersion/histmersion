@@ -57,7 +57,7 @@ final class PostgresEventSourceReferrerSuite extends FunSuite:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seeded(database)
-        val rename = Rename.of(old, next).getOrElse(fail("rename"))
+        val rename = Rename.of(from = old, to = next).getOrElse(fail("rename"))
         val renamed =
           database.transactor
             .write(referrer.renamed(rename, rename.shortForms.toSet, manual))

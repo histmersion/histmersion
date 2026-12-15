@@ -656,7 +656,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val owned = ResearchOracle.ledger.filter(corpusChecked)
       assert(owned.forall(_.status == "same"))
       assertEquals(owned.map(_.block.heading).toSet, (checkedSteps ++ checkedRows :+ "# the rows").toSet)
-      val whole = entry("lint", "== lint")
+      val whole = entry(file = "lint", heading = "== lint")
       restore(connection, ResearchOracle.captured(whole, captures).getOrElse(fail("no lint checkpoint")), selected)
       assertEquals(stored, master, "master's rows did not change between the lint and its end")
       assertEquals(reported(reads, rules).map(laid), research(answered(whole)), "the aggregate lint's research rules")
@@ -669,17 +669,24 @@ final class ResearchOracleReplaySuite extends FunSuite:
       )
       rules.zip(words).foreach { (rule, word) =>
         val (status, body, _) = linted(reads, rule)
-        assertNoDiff(answers.of(status, body), entry("lint", s"== lint $word").block.body, word)
-        assertNoDiff(fixed(rule), entry("lint", s"== lint fix $word").block.body, word)
+        assertNoDiff(answers.of(status, body), entry(file = "lint", heading = s"== lint $word").block.body, word)
+        assertNoDiff(fixed(rule), entry(file = "lint", heading = s"== lint fix $word").block.body, word)
         assertEquals(stored, master, s"$word: the rows after its named fix")
         val (afterStatus, afterBody, _) = linted(reads, rule)
-        assertNoDiff(answers.of(afterStatus, afterBody), entry("lint", s"== lint $word after").block.body, word)
+        assertNoDiff(
+          answers.of(afterStatus, afterBody),
+          entry(file = "lint", heading = s"== lint $word after").block.body,
+          word
+        )
       }
-      val everySafe = answered(entry("lint", "== lint fix (every safe rule)"))
+      val everySafe = answered(entry(file = "lint", heading = "== lint fix (every safe rule)"))
       assertEquals(fixing(reads, Vector.empty), researchLines(everySafe))
       assertEquals(researchLines(everySafe), Vector.empty)
       assertEquals(stored, master, "the rows after every safe fix")
-      assertEquals(reported(reads, rules).map(laid), research(answered(entry("lint", "== lint after"))))
+      assertEquals(
+        reported(reads, rules).map(laid),
+        research(answered(entry(file = "lint", heading = "== lint after")))
+      )
     }
 
   test("R6/R7: zr_walls' checklist before and after its critique-reasons patch is master's, filter or not"):
@@ -689,7 +696,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
         "== GET /api/articles/zr_walls" -> Vector("coverage", "critiques"),
         "== GET coverage of zr_walls" -> Vector("critiques")
       ).foreach { (heading, path) =>
-        val step = entry("articles", heading)
+        val step = entry(file = "articles", heading = heading)
         val critiques = path.foldLeft(answered(step))(field)
         restore(connection, ResearchOracle.captured(step, captures).getOrElse(fail(heading)), tables(captures))
         val found = reads.critiques.checklist(WireSlug("zr_walls")).getOrElse(fail("checklist"))
@@ -921,7 +928,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val replayed = puts.flatMap { entry =>
         val heading = entry.block.heading.stripPrefix("== ")
         captures.zipWithIndex
-          .find((capture, _) => capture.step == heading && family(entry.block.file, capture.database))
+          .find((capture, _) => capture.step == heading && family(file = entry.block.file, database = capture.database))
           .map((capture, index) => (entry, capture, captures.drop(index + 1).find(_.database == capture.database)))
       }
       assertEquals(replayed.map(_._1), puts, "every R6 put has a capture")
@@ -1023,7 +1030,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
       val replayed = patches.flatMap { entry =>
         val heading = entry.block.heading.stripPrefix("== ")
         captures.zipWithIndex
-          .find((capture, _) => capture.step == heading && family(entry.block.file, capture.database))
+          .find((capture, _) => capture.step == heading && family(file = entry.block.file, database = capture.database))
           .map((capture, index) => (entry, capture, captures.drop(index + 1).find(_.database == capture.database)))
       }
       assertEquals(replayed.map(_._1), patches, "every R7 patch has a capture")
@@ -1375,7 +1382,7 @@ final class ResearchOracleReplaySuite extends FunSuite:
     )
     withReads("formatting") { (connection, reads) =>
       cases.foreach { (file, heading, read, slug) =>
-        val step = entry(file, heading)
+        val step = entry(file = file, heading = heading)
         val at =
           ResearchOracle.captured(entry(file = file, heading = read), captures).getOrElse(fail(s"no checkpoint $read"))
         restore(connection, at, tables(captures))
@@ -1397,7 +1404,12 @@ final class ResearchOracleReplaySuite extends FunSuite:
     ResearchOracle.resource("review-answers.jsonl").linesIterator.toVector.map { line =>
       val fields = readFromString(line)(using JsonCodec.jsonValueCodec).asObject.getOrElse(fail("no review answer"))
       def text(name: String): String = fields(name).flatMap(_.asString).getOrElse(fail(s"no review $name"))
-      Answered(text("method"), text("path"), text("status").toIntOption.getOrElse(fail("no status")), text("body"))
+      Answered(
+        method = text("method"),
+        path = text("path"),
+        text("status").toIntOption.getOrElse(fail("no status")),
+        body = text("body")
+      )
     }
 
   private def laid(body: String): String =

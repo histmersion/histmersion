@@ -63,7 +63,7 @@ final class ProposalProjectionSuite extends FunSuite:
 
   test("every structured approval proposal survives its stored and wire shapes without losing fields"):
     proposals.foreach { (kind, key, document) =>
-      val rendered = readFromString[Json](writeToString(approval(kind, document)))
+      val rendered = readFromString[Json](writeToString(approval(kind = kind, document = document)))
       assertEquals(field(rendered, key), readFromString[Json](document), kind)
       assertEquals(field(rendered, "evidence"), Json.fromString("Zq evidence"), kind)
       assertEquals(field(rendered, "createdAt"), Json.fromString("2026-12-12T10:00:00Z"), kind)

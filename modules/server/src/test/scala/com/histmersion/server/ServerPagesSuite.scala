@@ -1,22 +1,26 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.Html.html
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.page.SourcePage
-import com.histmersion.domain.library.sources.Source
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.identity.Record
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.{Access, Roles}
+import api.kernel.Html.html
+import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
+import domain.kernel.time.Year
+import domain.library.{Citekey, LibraryState}
+import domain.library.page.SourcePage
+import domain.library.sources.Source
+import kernel.Newtype
+import util.identity.Record
+import util.runtime.Scope
+import util.settings.{Access, Roles}
+
 import io.github.iltotore.iron.constraint.any.Pure
-import java.time.{Instant, LocalDate}
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.net.URLDecoder
+import java.time.{Instant, LocalDate}
 
 final class ServerPagesSuite extends FunSuite:
   import ServerPagesSuite.*
@@ -51,8 +55,8 @@ final class ServerPagesSuite extends FunSuite:
             .send(backend)
           Answered(
             answer.code.code,
-            answer.header(HeaderNames.Location),
-            answer.header(WebPage.policyHeader),
+            location = answer.header(HeaderNames.Location),
+            policy = answer.header(WebPage.policyHeader),
             answer.body.fold(identity, identity)
           )
         }
@@ -66,7 +70,7 @@ final class ServerPagesSuite extends FunSuite:
       .split('&')
       .toVector
       .filter(_.nonEmpty)
-      .map(pair => pair.takeWhile(_ != '=') -> java.net.URLDecoder.decode(pair.dropWhile(_ != '=').drop(1), "UTF-8"))
+      .map(pair => pair.takeWhile(_ != '=') -> URLDecoder.decode(pair.dropWhile(_ != '=').drop(1), "UTF-8"))
       .toMap
 
   test("a source's page is served in its shell, under the pages' policy; a fragment is the page alone"):

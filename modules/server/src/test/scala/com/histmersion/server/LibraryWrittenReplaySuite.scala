@@ -1,13 +1,16 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.library.oracle.LibraryOracle
+import util.database.{Database, Instance, TestDatabase}
+import util.database.Sql.rows
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
-import com.histmersion.util.database.Sql.rows
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
+
+import scala.concurrent.duration.Duration
 
 final class LibraryWrittenReplaySuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -61,7 +64,9 @@ final class LibraryWrittenReplaySuite extends FunSuite:
                   Option.when(ours != trimmed)(s"${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$ours")
                 case LibraryWrittenReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                   Some(s"${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
-                case _ => None
+                case LibraryWrittenReplay.Expected.Same | LibraryWrittenReplay.Expected.SameStatus(_) |
+                    LibraryWrittenReplay.Expected.NotYet(_) =>
+                  None
             }
           }
           (mismatches, linked(database))
@@ -105,7 +110,9 @@ final class LibraryWrittenReplaySuite extends FunSuite:
         .filter(block =>
           LibraryWrittenReplay.expected(block.name) match
             case LibraryWrittenReplay.Expected.NotYet(_) => false
-            case _                                       => true
+            case LibraryWrittenReplay.Expected.Same | LibraryWrittenReplay.Expected.Without(_, _) |
+                LibraryWrittenReplay.Expected.SameStatus(_) =>
+              true
         )
         .map(_.name)
     )

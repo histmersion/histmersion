@@ -12,6 +12,7 @@ import util.data.registry.{Contribution, Registry}
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Locale
 
 final class DataContributionsSuite extends FunSuite:
   private def resource(name: String): String =
@@ -127,7 +128,7 @@ final class DataContributionsSuite extends FunSuite:
         changes
           .findAllMatchIn(resource("/db/migration/" + name))
           .map(change =>
-            Option(change.group(1)).getOrElse(fail("missing schema action")).toUpperCase(java.util.Locale.ROOT) ->
+            Option(change.group(1)).getOrElse(fail("missing schema action")).toUpperCase(Locale.ROOT) ->
               Option(change.group(2)).getOrElse(fail("missing schema table"))
           )
       )

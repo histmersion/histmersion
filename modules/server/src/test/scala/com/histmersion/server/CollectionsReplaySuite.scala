@@ -193,20 +193,20 @@ final class CollectionsReplaySuite extends FunSuite:
         served(database) { (client, port, composition, fixture) =>
           def get(name: String, path: String): Unit =
             val (status, response) = sent(client, port, "GET", path)
-            compared(name, status, response)
+            compared(name = name, status, response = response)
           def post(name: String, path: String, body: String): String =
             val (status, response) = sent(client, port, "POST", path, body)
-            compared(name, status, response)
+            compared(name = name, status, response = response)
             response
           def rejected(name: String, method: String, path: String, payload: String): Unit =
             val (status, response) = sent(client, port, method, path, payload)
             assertEquals(status, body(name).take(3).toInt, name)
             assert(field(readFromString[Json](response), "problems").flatMap(_.asArray).exists(_.nonEmpty), name)
-          get("collections", "/api/collections")
-          get("calibre", "/api/collections/calibre")
-          get("calibre search Bronze", "/api/collections/calibre/search?q=Bronze")
-          get("calibre gaps", "/api/collections/calibre/gaps")
-          get("calibre audit", "/api/collections/calibre/audit")
+          get(name = "collections", path = "/api/collections")
+          get(name = "calibre", path = "/api/collections/calibre")
+          get(name = "calibre search Bronze", path = "/api/collections/calibre/search?q=Bronze")
+          get(name = "calibre gaps", path = "/api/collections/calibre/gaps")
+          get(name = "calibre audit", path = "/api/collections/calibre/audit")
           rejected(
             name = "calibre push zqa_upload",
             method = "POST",
@@ -219,11 +219,15 @@ final class CollectionsReplaySuite extends FunSuite:
             path = "/api/collections/calibre/push",
             payload = """{"citekey":"zqa_nodoi"}"""
           )
-          val _ = post("calibre sync (dry)", "/api/collections/calibre/sync", """{"limit":3}""")
+          val _ = post(name = "calibre sync (dry)", path = "/api/collections/calibre/sync", body = """{"limit":3}""")
           val _ =
-            post("calibre sync --apply --limit 2", "/api/collections/calibre/sync", """{"apply":true,"limit":2}""")
-          get("acquire calibre gaps --limit 3", "/api/acquire/calibre/gaps?limit=3")
-          get("acquire calibre meta zqa_cited", "/api/acquire/calibre/meta?citekey=zqa_cited")
+            post(
+              name = "calibre sync --apply --limit 2",
+              path = "/api/collections/calibre/sync",
+              body = """{"apply":true,"limit":2}"""
+            )
+          get(name = "acquire calibre gaps --limit 3", path = "/api/acquire/calibre/gaps?limit=3")
+          get(name = "acquire calibre meta zqa_cited", path = "/api/acquire/calibre/meta?citekey=zqa_cited")
           rejected(
             name = "acquire calibre meta (bad)",
             method = "GET",
@@ -231,9 +235,9 @@ final class CollectionsReplaySuite extends FunSuite:
             payload = ""
           )
           val _ = post(
-            "acquire calibre pushed zqa_cited",
-            "/api/acquire/calibre/pushed",
-            """{"citekey":"zqa_cited","calibreId":"77"}"""
+            name = "acquire calibre pushed zqa_cited",
+            path = "/api/acquire/calibre/pushed",
+            body = """{"citekey":"zqa_cited","calibreId":"77"}"""
           )
           rejected(
             name = "acquire calibre pushed zqa_missing",
@@ -241,9 +245,9 @@ final class CollectionsReplaySuite extends FunSuite:
             path = "/api/acquire/calibre/pushed",
             payload = """{"citekey":"zqa_missing","calibreId":"78"}"""
           )
-          get("archive search zq", "/api/acquire/archive/search?q=zq")
-          get("archive info zqbook", "/api/acquire/archive/info?id=zqbook")
-          get("archive info zqlent", "/api/acquire/archive/info?id=zqlent")
+          get(name = "archive search zq", path = "/api/acquire/archive/search?q=zq")
+          get(name = "archive info zqbook", path = "/api/acquire/archive/info?id=zqbook")
+          get(name = "archive info zqlent", path = "/api/acquire/archive/info?id=zqlent")
           val before = fixture.requests.get().size
           val (refused, error) = sent(client, port, "POST", "/api/acquire/archive/import", """{"id":"zqlent"}""")
           assertEquals(refused, 403)
@@ -252,7 +256,8 @@ final class CollectionsReplaySuite extends FunSuite:
             fixture.requests.get().drop(before).map(url => URI.create(url).getPath),
             Vector("/metadata/zqlent")
           )
-          val imported = post("archive import zqbook", "/api/acquire/archive/import", """{"id":"zqbook"}""")
+          val imported =
+            post(name = "archive import zqbook", path = "/api/acquire/archive/import", body = """{"id":"zqbook"}""")
           val jobText = field(readFromString[Json](imported), "steps")
             .flatMap(_.asArray)
             .toVector
@@ -271,7 +276,11 @@ final class CollectionsReplaySuite extends FunSuite:
           assertEquals(done.progress.map(_.shown), Some("2 page(s)"))
           assert(composition.sources.get(Citekey("zqbook1911_book")).exists(_.sha256.isDefined))
           def mcp(step: String, name: String, arguments: String): Unit =
-            assertEquals(rendered(tool(client, port, name, arguments)), rendered(expected(step)), step)
+            assertEquals(
+              rendered(tool(client, port, name = name, arguments = arguments)),
+              rendered(expected(step)),
+              step
+            )
           mcp(step = "mcp archive search", name = "archive_search", arguments = """{"q":"zq"}""")
           mcp(step = "mcp archive id", name = "archive_info", arguments = """{"id":"zqlent"}""")
           mcp(step = "mcp archive import lent", name = "archive_import", arguments = """{"body":{"id":"zqlent"}}""")

@@ -208,9 +208,9 @@ final class IdentifierIngestReplaySuite extends FunSuite:
           val put = sent(
             client,
             port,
-            "PUT",
-            "/api/sources/zqa_ref",
-            """{"title":"Copper of Zqisles","authors":["Cy Zqmaker"],"year":1995,"doi":"10.5555/zq.ref1"}"""
+            method = "PUT",
+            path = "/api/sources/zqa_ref",
+            body = """{"title":"Copper of Zqisles","authors":["Cy Zqmaker"],"year":1995,"doi":"10.5555/zq.ref1"}"""
           )
           assertEquals(put._1, 200)
           def ingest(name: String, body: String): Unit =
@@ -218,7 +218,7 @@ final class IdentifierIngestReplaySuite extends FunSuite:
             val oracle = expected(name).split("\njob: ", 2)
             assertEquals(status, oracle(0).take(3).toInt, name)
             if status == 200 then
-              compared(answers.of(status, response).drop(4), oracle(0).drop(4), name)
+              compared(ours = answers.of(status, response).drop(4), theirs = oracle(0).drop(4), clue = name)
               val result = readFromString[Json](response)
               val key = field(result, "citekey").flatMap(_.asString).getOrElse(fail("no citekey"))
               val job = field(result, "steps")
@@ -253,35 +253,44 @@ final class IdentifierIngestReplaySuite extends FunSuite:
                 )
                 assert(composition.sources.body(pending.asked.citekey).exists(_.chunks.nonEmpty))
               }
-          ingest("ingest 10.5555/zq.open (an open copy)", """{"id":"10.5555/zq.open"}""")
+          ingest(name = "ingest 10.5555/zq.open (an open copy)", body = """{"id":"10.5555/zq.open"}""")
           val (readStatus, writtenSource) = sent(client, port, "GET", "/api/sources/zqauthor2019_roads", "")
           val inherited = Set("illustration", "creator", "uid")
           assertEquals(
             LibraryWrittenReplay.trimmed(answers.of(readStatus, writtenSource), inherited),
             LibraryWrittenReplay.trimmed(expected("the source written"), inherited)
           )
-          ingest("ingest 10.5555/zq.open again (the original kept)", """{"id":"10.5555/zq.open"}""")
-          ingest("ingest 10.5555/zq.open --refetch", """{"id":"10.5555/zq.open","refetch":true}""")
-          ingest("ingest 10.5555/zq.licensed (a plugin's copy with its licence)", """{"id":"10.5555/zq.licensed"}""")
+          ingest(name = "ingest 10.5555/zq.open again (the original kept)", body = """{"id":"10.5555/zq.open"}""")
+          ingest(name = "ingest 10.5555/zq.open --refetch", body = """{"id":"10.5555/zq.open","refetch":true}""")
           ingest(
-            "ingest 10.5555/zq.licensed --refetch (the licence kept)",
-            """{"id":"10.5555/zq.licensed","refetch":true}"""
+            name = "ingest 10.5555/zq.licensed (a plugin's copy with its licence)",
+            body = """{"id":"10.5555/zq.licensed"}"""
           )
-          ingest("ingest arxiv:2101.00001", """{"id":"arxiv:2101.00001"}""")
-          ingest("ingest 10.5555/zq.closed (no copy)", """{"id":"10.5555/zq.closed"}""")
-          ingest("ingest 10.5555/zq.gold (a refusing host)", """{"id":"10.5555/zq.gold"}""")
           ingest(
-            "ingest 10.5555/zq.closed --legal-only --citekey zqa_legal",
-            """{"id":"10.5555/zq.closed","legalOnly":true,"citekey":"zqa_legal"}"""
+            name = "ingest 10.5555/zq.licensed --refetch (the licence kept)",
+            body = """{"id":"10.5555/zq.licensed","refetch":true}"""
           )
-          ingest("ingest 10.5555/zq.unknown", """{"id":"10.5555/zq.unknown"}""")
+          ingest(name = "ingest arxiv:2101.00001", body = """{"id":"arxiv:2101.00001"}""")
+          ingest(name = "ingest 10.5555/zq.closed (no copy)", body = """{"id":"10.5555/zq.closed"}""")
+          ingest(name = "ingest 10.5555/zq.gold (a refusing host)", body = """{"id":"10.5555/zq.gold"}""")
           ingest(
-            "ingest 10.5555/zq.unknown --citekey zqa_byhand",
-            """{"id":"10.5555/zq.unknown","citekey":"zqa_byhand"}"""
+            name = "ingest 10.5555/zq.closed --legal-only --citekey zqa_legal",
+            body = """{"id":"10.5555/zq.closed","legalOnly":true,"citekey":"zqa_legal"}"""
           )
-          ingest("ingest zqa_ref (by citekey)", """{"id":"zqa_ref"}""")
+          ingest(name = "ingest 10.5555/zq.unknown", body = """{"id":"10.5555/zq.unknown"}""")
+          ingest(
+            name = "ingest 10.5555/zq.unknown --citekey zqa_byhand",
+            body = """{"id":"10.5555/zq.unknown","citekey":"zqa_byhand"}"""
+          )
+          ingest(name = "ingest zqa_ref (by citekey)", body = """{"id":"zqa_ref"}""")
           val invalid =
-            sent(client, port, "POST", "/api/acquire/ingest", """{"id":"10.5555/zq.open","citekey":"Bad Key"}""")
+            sent(
+              client,
+              port,
+              method = "POST",
+              path = "/api/acquire/ingest",
+              body = """{"id":"10.5555/zq.open","citekey":"Bad Key"}"""
+            )
           assertEquals(invalid._1, 400)
           assertEquals(
             composition.sources.get(Citekey("zqlicence2020_licensed")).map(_.licence),

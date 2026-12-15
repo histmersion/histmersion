@@ -106,8 +106,8 @@ object OpenWorkServiceContract:
           OpenWork.Text("synthetic-pipeline"),
           None,
           None,
-          before,
-          before,
+          updated = before,
+          created = before,
           OpenWork.Actor.Owner
         )
       ) ++

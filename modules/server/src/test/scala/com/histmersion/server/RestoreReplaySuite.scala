@@ -54,7 +54,7 @@ final class RestoreReplaySuite extends FunSuite:
           TestDatabase.opened(targetSettings, Instance.Holder("m8-restore-replay-target")) { target =>
             val version = source.migrate().fold(problems => fail(problems.toString), identity)
             assert(target.migrate().isRight)
-            TestDatabase.scripted(sourceSuite, statements.mkString("\n"))
+            TestDatabase.scripted(suite = sourceSuite, script = statements.mkString("\n"))
             LibraryOracleServer.served(source) { (client, port) =>
               val citekey = DataOracle.text(create, "citekey")
               val input = Json.fromJsonObject(
@@ -93,7 +93,7 @@ final class RestoreReplaySuite extends FunSuite:
                   .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
                   .flatMap(
                     _.withUserText(
-                      s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"\""
+                      s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"../../runtime/postgres/.pixi/envs/default/bin\""
                     )
                   )
                   .fold(problems => fail(problems.toString), identity)
@@ -102,7 +102,7 @@ final class RestoreReplaySuite extends FunSuite:
                 val maintenanceNodes =
                   MaintenanceWiring.nodes(graph).fold(problems => fail(problems.toString), identity)
                 val backups =
-                  BackupWiring.live(backupNodes, sourceSettings, Option(System.getenv("PATH")), TestComposition.clock)
+                  BackupWiring.live(backupNodes, sourceSettings, None, TestComposition.clock)
                 given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
                 val archive = backups.service
                   .create(Backup.Time.now(TestComposition.clock), Backup.Keep(2))
@@ -117,7 +117,7 @@ final class RestoreReplaySuite extends FunSuite:
                         targetSettings,
                         reader,
                         summon[Database.Held],
-                        Option(System.getenv("PATH")),
+                        None,
                         TestComposition.clock
                       )
                       val boot = OriginService(target.transactor, PostgresOriginRepository())

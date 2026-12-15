@@ -1,8 +1,8 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.api.catalogue.periods.PeriodsOperations
-import com.histmersion.domain.catalogue.periods.{
+import api.catalogue.periods.PeriodsOperations
+import domain.catalogue.periods.{
   HistoricalPeriod,
   PeriodoDataset,
   PeriodService,
@@ -10,12 +10,14 @@ import com.histmersion.domain.catalogue.periods.{
   PostgresPeriodRepository,
   SkippedPeriod
 }
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.database.{Instance, TestDatabase}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
+import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.text.Show.shown
+import util.database.{Instance, TestDatabase}
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.settings.Access
+
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
@@ -46,7 +48,7 @@ final class PeriodsOracleSuite extends FunSuite:
     val starts = lines.indices.filter(lines(_).startsWith("== "))
     starts.map { start =>
       val end = starts.find(_ > start).getOrElse(lines.size)
-      Block(lines(start).stripPrefix("== ").trim, lines.slice(start + 1, end).mkString("\n"))
+      Block(lines(start).stripPrefix("== ").trim, body = lines.slice(start + 1, end).mkString("\n"))
     }.toVector
 
   private def canonical(json: Json): String =

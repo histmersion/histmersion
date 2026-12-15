@@ -107,9 +107,9 @@ final class ArticleReadsSuite extends FunSuite:
       assert(listed.contains("zr_walls") && !listed.contains("zr_harbour") && !listed.contains("zr_index"), listed)
       val unknown = send(Method.GET, "/api/articles?goal=zr-absent", "")
       assert(unknown.startsWith("200 ") && unknown.contains("\"total\" : 0"), unknown)
-      val tool = send(Method.POST, "/mcp", call("list_articles", """{"goal":"zr-focus"}"""))
+      val tool = send(Method.POST, "/mcp", call(tool = "list_articles", arguments = """{"goal":"zr-focus"}"""))
       assert(tool.startsWith("200 ") && tool.contains("**zr_walls**") && !tool.contains("zr_harbour"), tool)
-      val none = send(Method.POST, "/mcp", call("list_articles", """{"goal":"zr-absent"}"""))
+      val none = send(Method.POST, "/mcp", call(tool = "list_articles", arguments = """{"goal":"zr-absent"}"""))
       assert(none.startsWith("200 ") && none.contains("No matching articles"), none)
     }
 
@@ -134,15 +134,17 @@ final class ArticleReadsSuite extends FunSuite:
   test("get_article and list_articles answer Markdown, parts selected and in the article's order"):
     val state = written
     served(TestComposition.researcher, state) { send =>
-      val whole = send(Method.POST, "/mcp", call("get_article", """{"slug":"zr_walls"}"""))
+      val whole = send(Method.POST, "/mcp", call(tool = "get_article", arguments = """{"slug":"zr_walls"}"""))
       assert(whole.contains("# The walls") && whole.contains("## Backlinks (2)"), whole)
-      val summary = send(Method.POST, "/mcp", call("get_article", """{"slug":"zr_walls","parts":"summary"}"""))
+      val summary =
+        send(Method.POST, "/mcp", call(tool = "get_article", arguments = """{"slug":"zr_walls","parts":"summary"}"""))
       assert(summary.contains("_When the walls rose._") && !summary.contains("## Walls"), summary)
-      val none = send(Method.POST, "/mcp", call("get_article", """{"slug":"zr_walls","parts":"all"}"""))
+      val none =
+        send(Method.POST, "/mcp", call(tool = "get_article", arguments = """{"slug":"zr_walls","parts":"all"}"""))
       assert(none.contains("_(no parts selected)_"), none)
-      val unknown = send(Method.POST, "/mcp", call("get_article", """{"slug":"zr_nothing"}"""))
+      val unknown = send(Method.POST, "/mcp", call(tool = "get_article", arguments = """{"slug":"zr_nothing"}"""))
       assert(unknown.contains("\"isError\" : true") && unknown.contains("no article has this slug"), unknown)
-      val listed = send(Method.POST, "/mcp", call("list_articles", """{"text":"walls","limit":1}"""))
+      val listed = send(Method.POST, "/mcp", call(tool = "list_articles", arguments = """{"text":"walls","limit":1}"""))
       assert(listed.contains("### 1 of 3 article(s)") && listed.contains("**zr_walls**"), listed)
     }
 

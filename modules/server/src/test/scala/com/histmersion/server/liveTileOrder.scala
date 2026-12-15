@@ -15,8 +15,8 @@ import scala.util.control.NonFatal
           val master = Base64.getDecoder.decode(pair(0)).toVector
           val next = Base64.getDecoder.decode(pair(1)).toVector
           val verdict = CapturedTileOrder
-            .verdict(next, master)
-            .orElse(GridTileOrder.verdict(next, master, coordinate, TestComposition.tileSettings.grid))
+            .verdict(next = next, master = master)
+            .orElse(GridTileOrder.verdict(next = next, master = master, coordinate, TestComposition.tileSettings.grid))
           verdict match
             case Some(CatalogueOracle.Verdict.Same)        => "same"
             case Some(CatalogueOracle.Verdict.Intended(_)) => "intended"
@@ -24,7 +24,7 @@ import scala.util.control.NonFatal
         case before :: after :: Nil =>
           val master = Base64.getDecoder.decode(before).toVector
           val next = Base64.getDecoder.decode(after).toVector
-          CapturedTileOrder.verdict(next, master) match
+          CapturedTileOrder.verdict(next = next, master = master) match
             case Some(CatalogueOracle.Verdict.Same)        => "same"
             case Some(CatalogueOracle.Verdict.Intended(_)) => "intended"
             case _                                         => "different"

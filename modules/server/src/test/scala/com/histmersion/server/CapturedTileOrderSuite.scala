@@ -52,8 +52,9 @@ final class CapturedTileOrderSuite extends FunSuite:
   test("only a feature permutation in deterministic next order is intended"):
     assertEquals(verdict(next = next, master = next), Some(CatalogueOracle.Verdict.Same))
     assert(verdict(next = next, master = master).exists {
-      case CatalogueOracle.Verdict.Intended(_) => true
-      case _                                   => false
+      case CatalogueOracle.Verdict.Intended(_)                                                                   => true
+      case CatalogueOracle.Verdict.Same | CatalogueOracle.Verdict.NotYet(_) | CatalogueOracle.Verdict.Written(_) =>
+        false
     })
     assertEquals(verdict(next = master, master = next), None)
     assertEquals(captured(next, master.size, sha(master)), Some(master))

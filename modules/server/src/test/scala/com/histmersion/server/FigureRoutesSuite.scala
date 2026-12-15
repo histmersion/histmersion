@@ -35,8 +35,8 @@ final class FigureRoutesSuite extends FunSuite:
             response.code.code,
             String(response.body, "UTF-8"),
             response.body.toVector,
-            response.header("Cache-Control"),
-            response.contentType
+            cache = response.header("Cache-Control"),
+            mime = response.contentType
           )
         )
       finally client.close()

@@ -24,7 +24,7 @@ final class PostgresOpenWorkServiceSuite extends OpenWorkServiceContract:
           plan.subGoals.map(g => WorkProposal.SubGoal(g.slug, g.title, g.notes, g.tags)),
           queries = plan.queries,
           plan.works.map(w =>
-            WorkProposal.Work(w.doi, w.title, w.year, w.authors, w.citekey, w.inCorpus, w.isOa, w.why)
+            WorkProposal.Work(w.doi, w.title, w.year, w.authors, w.citekey, inCorpus = w.inCorpus, isOa = w.isOa, w.why)
           ),
           dropped = plan.dropped
         )

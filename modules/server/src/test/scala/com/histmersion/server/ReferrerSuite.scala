@@ -329,8 +329,8 @@ final class ReferrerSuite extends FunSuite:
               assertEquals(states.get(movedTo), Some(Referable.State.Renamed(movedTo)))
               assert(
                 states.get(gone).exists {
-                  case Referable.State.Deleted(_) => true
-                  case _                          => false
+                  case Referable.State.Deleted(_)                                                        => true
+                  case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) => false
                 },
                 states.toString
               )
@@ -347,8 +347,8 @@ final class ReferrerSuite extends FunSuite:
         val removed = pictures.getOrElse(Name("gone.png"), fail("the removed picture is missing"))
         assert(
           bookmarked.get(removed.key).exists {
-            case Referable.State.Deleted(_) => true
-            case _                          => false
+            case Referable.State.Deleted(_)                                                        => true
+            case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) => false
           },
           bookmarked.toString
         )
@@ -356,8 +356,8 @@ final class ReferrerSuite extends FunSuite:
         assertEquals(bookmarked.get(MovedEventTo.key), Some(Referable.State.Renamed(MovedEventTo.key)))
         assert(
           bookmarked.get(GoneEvent.key).exists {
-            case Referable.State.Deleted(_) => true
-            case _                          => false
+            case Referable.State.Deleted(_)                                                        => true
+            case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) => false
           },
           bookmarked.toString
         )

@@ -82,12 +82,12 @@ final class LibraryOracleReplaySuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("library-oracle-replay")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         TestDatabase.scripted(
-          suite,
-          LibraryOracle.resource(s"fixture-${snapshot.toString.toLowerCase(Locale.ROOT)}.sql")
+          suite = suite,
+          script = LibraryOracle.resource(s"fixture-${snapshot.toString.toLowerCase(Locale.ROOT)}.sql")
         )
         LibraryOracleServer.served(database) { (client, port) =>
           replayed(snapshot).flatMap { (file, block) =>
-            LibraryOracleReplay.expected(file, block.name) match
+            LibraryOracleReplay.expected(file = file, step = block.name) match
               case LibraryOracleReplay.Expected.NotYet(_)                     => None
               case expected if LibraryOracleReplay.call(block.name).isDefined =>
                 val call = LibraryOracleReplay.call(block.name).getOrElse(fail(s"no call for ${block.name}"))
@@ -95,7 +95,9 @@ final class LibraryOracleReplaySuite extends FunSuite:
                 val wanted = expected match
                   case LibraryOracleReplay.Expected.Reworded(adjusted, _) => Some(adjusted(block.answer))
                   case LibraryOracleReplay.Expected.Refused(_)            => None
-                  case _                                                  => Some(block.answer)
+                  case LibraryOracleReplay.Expected.Same | LibraryOracleReplay.Expected.Without(_, _) |
+                      LibraryOracleReplay.Expected.SameStatus(_) | LibraryOracleReplay.Expected.NotYet(_) =>
+                    Some(block.answer)
                 wanted match
                   case Some(text) if refused || actual != text =>
                     Some(s"$file: ${block.name}\n--- master\n$text\n--- next${
@@ -103,7 +105,9 @@ final class LibraryOracleReplaySuite extends FunSuite:
                       }\n$actual")
                   case None if !refused => Some(s"$file: ${block.name}: master refused, next answered\n$actual")
                   case _                => None
-              case expected =>
+              case expected @ (LibraryOracleReplay.Expected.Same | LibraryOracleReplay.Expected.Without(_, _) |
+                  LibraryOracleReplay.Expected.SameStatus(_) | LibraryOracleReplay.Expected.Reworded(_, _) |
+                  LibraryOracleReplay.Expected.Refused(_)) =>
                 val actual = LibraryOracleReplay.posted(block.name) match
                   case Some(post) => posted(client, port, post)
                   case None       =>
@@ -112,7 +116,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
                       port,
                       LibraryOracleReplay.path(block.name).getOrElse(fail(s"no request for ${block.name}"))
                     )
-                expected match
+                (expected: LibraryOracleReplay.Expected) match
                   case LibraryOracleReplay.Expected.Same if actual != block.answer =>
                     Some(s"$file: ${block.name}\n--- master\n${block.answer}\n--- next\n$actual")
                   case LibraryOracleReplay.Expected.Without(fields, _)
@@ -121,7 +125,10 @@ final class LibraryOracleReplaySuite extends FunSuite:
                     Some(s"$file: ${block.name}\n--- master, trimmed\n$trimmed\n--- next\n$actual")
                   case LibraryOracleReplay.Expected.SameStatus(_) if actual.take(4) != block.answer.take(4) =>
                     Some(s"$file: ${block.name}: master answered ${block.answer.take(3)}, next ${actual.take(3)}")
-                  case _ => None
+                  case LibraryOracleReplay.Expected.Same | LibraryOracleReplay.Expected.Without(_, _) |
+                      LibraryOracleReplay.Expected.SameStatus(_) | LibraryOracleReplay.Expected.NotYet(_) |
+                      LibraryOracleReplay.Expected.Reworded(_, _) | LibraryOracleReplay.Expected.Refused(_) =>
+                    None
           } ++ written(snapshot).flatMap { (file, block) =>
             val path = LibraryOracleReplay.posted(block.name).getOrElse(fail(s"no request for ${block.name}"))
             val actual = posted(client, port, path)
@@ -147,7 +154,7 @@ final class LibraryOracleReplaySuite extends FunSuite:
   test("every replayed step is served alike, answered with master's status for a recorded reason, or not yet"):
     val counted = Snapshot.values.toVector
       .flatMap(replayed)
-      .map((file, block) => LibraryOracleReplay.expected(file, block.name))
+      .map((file, block) => LibraryOracleReplay.expected(file = file, step = block.name))
       .groupMapReduce {
         case LibraryOracleReplay.Expected.Same           => "same"
         case LibraryOracleReplay.Expected.Without(_, _)  => "without"

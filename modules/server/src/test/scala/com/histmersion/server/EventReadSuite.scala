@@ -355,34 +355,47 @@ final class EventReadSuite extends FunSuite:
               )
             )
           try
-            assertEquals(ids(get("/api/events?title=Zzmarch"), "events", "id"), Vector("review_war"))
-            assertEquals(ids(get("/api/events?title=burns&tag=oracle"), "events", "id"), Vector("review_fire"))
-            assertEquals(ids(get("/api/events?title=Zzmarch&tag=oracle"), "events", "id"), Vector.empty)
+            assertEquals(ids(get("/api/events?title=Zzmarch"), member = "events", key = "id"), Vector("review_war"))
+            assertEquals(
+              ids(get("/api/events?title=burns&tag=oracle"), member = "events", key = "id"),
+              Vector("review_fire")
+            )
+            assertEquals(ids(get("/api/events?title=Zzmarch&tag=oracle"), member = "events", key = "id"), Vector.empty)
             assertEquals(
               writeToString(get("/api/events?from=-1200&to=-1400")),
               writeToString(get("/api/events?from=-1400&to=-1200"))
             )
             assertEquals(
-              ids(get("/api/events?tag=%20oracle%20,%20&historicity=&tier=&text=%20&placeId=%20"), "events", "id"),
+              ids(
+                get("/api/events?tag=%20oracle%20,%20&historicity=&tier=&text=%20&placeId=%20"),
+                member = "events",
+                key = "id"
+              ),
               Vector("review_fire")
             )
             val all = get("/api/events")
             assertEquals(
-              ids(get("/api/events?offset=1&limit=2147483647"), "events", "id"),
-              ids(all, "events", "id").drop(1)
+              ids(get("/api/events?offset=1&limit=2147483647"), member = "events", key = "id"),
+              ids(all, member = "events", key = "id").drop(1)
             )
             assertEquals(
-              ids(get("/api/events/leads?offset=1&limit=2147483647"), "leads", "eventId"),
-              ids(get("/api/events/leads"), "leads", "eventId").drop(1)
+              ids(get("/api/events/leads?offset=1&limit=2147483647"), member = "leads", key = "eventId"),
+              ids(get("/api/events/leads"), member = "leads", key = "eventId").drop(1)
             )
-            assert(ids(get("/api/events?from=-1700&to=-1200"), "events", "id").contains("review_undated"))
-            assert(ids(get("/api/events/leads?from=-1700&to=-1200"), "leads", "eventId").contains("review_undated"))
+            assert(
+              ids(get("/api/events?from=-1700&to=-1200"), member = "events", key = "id").contains("review_undated")
+            )
+            assert(
+              ids(get("/api/events/leads?from=-1700&to=-1200"), member = "leads", key = "eventId").contains(
+                "review_undated"
+              )
+            )
             val entry = get("/api/events/review_eruption")
             assertEquals(text(field(field(field(entry, "creator"), "agent"), "kind")), "code")
             val markdown = tool("event", Json.obj("id" -> Json.fromString("review_eruption")))
             assert(markdown.contains("_Created by code_"), markdown)
             assert(!markdown.contains("at ?"), markdown)
-            assertEquals(ids(entry, "corrections", "status"), Vector("conflict", "active", "agreed"))
+            assertEquals(ids(entry, member = "corrections", key = "status"), Vector("conflict", "active", "agreed"))
             assertEquals(array(field(entry, "findings")).size, 2)
             val sources = array(field(get("/api/events/review_fire"), "sources"))
             assertEquals(sources.map(row => text(field(row, "citekey"))), Vector("review_a", "review_z"))

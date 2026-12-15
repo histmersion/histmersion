@@ -59,7 +59,7 @@ object OracleAnswer:
       .filter(_.startsWith("== "))
       .map { block =>
         val (heading, answer) = block.span(_ != '\n')
-        Block(heading.drop(3), answer.drop(1))
+        Block(name = heading.drop(3), answer = answer.drop(1))
       }
 
   def without(answer: String, keys: Set[String]): String =

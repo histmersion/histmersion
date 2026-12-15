@@ -9,7 +9,7 @@ import kernel.boundary.text.Show.shown
 import util.database.{Instance, TestDatabase}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import munit.FunSuite
 
@@ -67,7 +67,7 @@ final class CatalogueLintSuite extends FunSuite:
                 ids.result()
               finally statement.close()
             val answered = Json.fromJsonObject(
-              hearth.kindlings.jsoniterjson.JsonObject(
+              JsonObject(
                 Vector(
                   "rule" -> Json.fromString(rule.name),
                   "description" -> Json.fromString(rule.description),
@@ -104,7 +104,7 @@ final class CatalogueLintSuite extends FunSuite:
         given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
         val items = controllers.conflicts().fold(problems => fail(problems.toString), identity)
         val answered = Json.fromJsonObject(
-          hearth.kindlings.jsoniterjson.JsonObject(
+          JsonObject(
             Vector(
               "rule" -> Json.fromString("event-correction-conflict"),
               "description" -> Json.fromString(conflictDescription),
@@ -112,7 +112,7 @@ final class CatalogueLintSuite extends FunSuite:
               "items" -> Json.fromValues(
                 items.map(item =>
                   Json.fromJsonObject(
-                    hearth.kindlings.jsoniterjson.JsonObject(
+                    JsonObject(
                       Vector(
                         "citekey" -> Json.fromString(item.target.shown),
                         "detail" -> Json.fromString(item.detail.shown)

@@ -165,11 +165,11 @@ object DiscoveryUpstream:
     )
   )
 
-  private def openalex(path: String, query: String): (Int, String, String) =
+  private def openalex(path: String, query: Option[String]): (Int, String, String) =
     val prefix = "/openalex/works/https://doi.org/"
     if path.startsWith(prefix) then
       works.get(path.stripPrefix(prefix).toLowerCase(Locale.ROOT)).fold(missing)(w => js(text(w)))
-    else if query.contains("search=") then
+    else if query.exists(_.contains("search=")) then
       js(
         text(
           Json.obj(
@@ -215,7 +215,9 @@ object DiscoveryUpstream:
       |2,"Another",1/2/2019 0:00,10.5555/zq.other,Correction,"+Error in Text"
       |""".stripMargin
 
-  def answer(path: String, query: String): (Int, String, String) = path match
+  def answer(path: String, query: String): (Int, String, String) = answer(path = path, query = Option(query))
+
+  def answer(path: String, query: Option[String]): (Int, String, String) = path match
     case p if p.startsWith("/openalex/") => openalex(path = p, query = query)
     case p if p.startsWith("/crossref/") => crossref(p)
     case p if p.startsWith("/s2/")       => js(s2)

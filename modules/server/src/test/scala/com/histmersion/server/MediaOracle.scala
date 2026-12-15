@@ -35,12 +35,12 @@ object MediaOracle:
       val request = field(value, "request")
       val response = field(value, "response")
       Capture(
-        string(field(value, "kind")),
-        string(field(value, "database")),
+        kind = string(field(value, "kind")),
+        database = string(field(value, "database")),
         artifact(field(value, "checkpoint")),
         Request(
-          string(field(request, "method")),
-          string(field(request, "path")),
+          method = string(field(request, "method")),
+          path = string(field(request, "path")),
           headers(field(request, "headers")),
           artifact(field(request, "body"))
         ),

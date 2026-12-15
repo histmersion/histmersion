@@ -395,7 +395,7 @@ final class CatalogueReplaySuite extends FunSuite:
                 val findings =
                   expected("entities/findings.ndjson").filter(row => DataOracle.text(row, "id").startsWith(s"$key#"))
                 offered.set(
-                  Vector(uid("sources", key)) ++ findings
+                  Vector(uid(entry = "sources", label = key)) ++ findings
                     .sortBy(row => DataOracle.text(row, "id"))
                     .map(row => UUID.fromString(DataOracle.text(row, "uid")))
                 )

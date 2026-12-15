@@ -1,18 +1,21 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import domain.library.oracle.LibraryOracle
+import domain.library.sources.{Body, Source}
+import kernel.Newtype
+import kernel.boundary.text.Show.shown
+import util.database.{Instance, TestDatabase}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.sources.{Body, Source}
-import com.histmersion.kernel.Newtype
-import com.histmersion.kernel.boundary.text.Show.shown
-import io.github.iltotore.iron.constraint.any.Pure
-import com.histmersion.util.database.{Instance, TestDatabase}
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
-import scala.concurrent.duration.Duration
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.Uri
+
+import scala.concurrent.duration.Duration
 
 final class NoteRoundTripSuite extends FunSuite:
   override val munitTimeout: Duration = Duration(5, "min")
@@ -78,7 +81,7 @@ final class NoteRoundTripSuite extends FunSuite:
     TestDatabase.scratch("noteroundtrip") { settings =>
       TestDatabase.opened(settings, Instance.Holder("library-note-round-trip")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        TestDatabase.scripted("noteroundtrip", LibraryOracle.resource("fixture-crafted.sql"))
+        TestDatabase.scripted(suite = "noteroundtrip", script = LibraryOracle.resource("fixture-crafted.sql"))
         LibraryOracleServer.served(database) { (client, port) =>
           val all = citekeys(got(client, port, "/api/citekeys"))
           assert(all.nonEmpty)

@@ -190,7 +190,7 @@ final class LibraryContributionSuite extends FunSuite:
           else if request.path.endsWith("/rename") then
             val asked = readFromString[WireRename](String(request.input.toArray, UTF_8))
             val to = Citekey.lift.parsed(asked.newCitekey).fold(problem => fail(problem.toString), identity)
-            val _ = sources.rename(key, to, author).fold(problems => fail(problems.toString), identity)
+            val _ = sources.rename(citekey = key, to = to, author).fold(problems => fail(problems.toString), identity)
           else if request.path.endsWith("/delete") then
             val _ = sources.delete(key, Deletion.Mode.Apply, author).fold(problems => fail(problems.toString), identity)
           else fail(s"unsupported library export setup: ${request.method} ${request.path}")
@@ -328,7 +328,8 @@ final class LibraryContributionSuite extends FunSuite:
         assertEquals(checked.map(_.sourceUid), Vector(first.uid))
         assertEquals(rows(carried, Entry.Name("entities/assessments.ndjson"), since), Vector.empty)
         val moved = Citekey("exchange2020_renamed")
-        val _ = sources.rename(firstKey, moved, creator).fold(problems => fail(problems.toString), identity)
+        val _ =
+          sources.rename(citekey = firstKey, to = moved, creator).fold(problems => fail(problems.toString), identity)
         val aliases = rows(carried, Entry.Name("entities/aliases.ndjson"), all).map(row =>
           readFromString[LibraryLine.Alias](raw(row.payload))
         )

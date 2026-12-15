@@ -342,8 +342,9 @@ abstract class AssetLinkServiceContract extends FunSuite:
       val removed = loaded(referable.describe(Set(reference)))(reference)
       assertEquals(removed.title, None)
       removed.state match
-        case Referable.State.Deleted(_) => ()
-        case _                          => fail("a removed picture has no removal state")
+        case Referable.State.Deleted(_)                                                        => ()
+        case Referable.State.Live | Referable.State.Renamed(_) | Referable.State.MergedInto(_) =>
+          fail("a removed picture has no removal state")
       assertEquals(loaded(referable.resolve(Reference.Kind.Picture, key)), None)
     }
 

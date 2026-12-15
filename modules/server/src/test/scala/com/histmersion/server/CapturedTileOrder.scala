@@ -5,6 +5,7 @@ import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCell, TileCoord
 import domain.catalogue.places.Place
 import kernel.boundary.text.Show.shown
 
+import hearth.kindlings.optics.syntax.*
 import munit.Assertions.*
 
 import java.nio.charset.StandardCharsets.UTF_8
@@ -151,7 +152,7 @@ object CapturedTileOrder:
               varint(nextKeys.indexOf(key).toLong) ++ varint(nextValues.indexOf(value).toLong)
             }
             .toVector
-          f.copy(bytes = rewritten)
+          f.modify(_.bytes).setTo(rewritten)
         else f
       }
       Field(number = 2, wire = 2, bytes = encode(feature))
@@ -170,7 +171,7 @@ object CapturedTileOrder:
           groups(f.number)
       else Vector(f)
     }
-    encode(tile.map(f => if f.number == 3 && f.wire == 2 then f.copy(bytes = encode(rewritten)) else f))
+    encode(tile.map(f => if f.number == 3 && f.wire == 2 then f.modify(_.bytes).setTo(encode(rewritten)) else f))
 
   def captured(next: Vector[Byte], length: Int, hash: String): Option[Vector[Byte]] =
     val tile = decoded(next)

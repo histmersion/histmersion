@@ -1,28 +1,31 @@
-package com.histmersion.server
+package com.histmersion
+package server
+
+import api.library.ingest.Ingest as WireIngest
+import domain.kernel.entity.Id
+import domain.kernel.problem.Problems
+import domain.library.{Citekey, LibraryState}
+import domain.library.ingest.Ingest
+import domain.library.oracle.LibraryOracle
+import domain.library.sources.{Samples, Source}
+import kernel.boundary.text.Show.shown
+import util.jobs.Job
+import util.nonempty.NonEmptyVector
+import util.runtime.Scope
+import util.settings.Access
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
-import com.histmersion.api.library.ingest.Ingest as WireIngest
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.library.{Citekey, LibraryState}
-import com.histmersion.domain.library.ingest.Ingest
-import com.histmersion.domain.library.oracle.LibraryOracle
-import com.histmersion.domain.library.sources.{Samples, Source}
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.settings.Access
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
-import java.nio.charset.StandardCharsets.US_ASCII
-import java.io.ByteArrayInputStream
-import java.util.concurrent.atomic.AtomicBoolean
 import munit.FunSuite
 import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, SyncBackend}
 import sttp.model.{HeaderNames, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets.US_ASCII
+import java.util.concurrent.atomic.AtomicBoolean
 
 final class IngestReplaySuite extends FunSuite:
   private def fixture(name: String): Array[Byte] =
@@ -127,16 +130,20 @@ final class IngestReplaySuite extends FunSuite:
         result
 
       val bytes = fixture("zq-upload")
-      val first = accepted("upload zqa_upload", "citekey=zqa_upload&filename=zq-upload.pdf", bytes)
+      val first = accepted(name = "upload zqa_upload", query = "citekey=zqa_upload&filename=zq-upload.pdf", bytes)
       completed(test, first)
       assertEquals(upload(client, port, "citekey=zqa_dup&filename=zq-upload.pdf", bytes)._1, 409)
       val _ =
-        accepted("upload the same bytes as zqa_dup --force", "citekey=zqa_dup&filename=zq-upload.pdf&force=true", bytes)
+        accepted(
+          name = "upload the same bytes as zqa_dup --force",
+          query = "citekey=zqa_dup&filename=zq-upload.pdf&force=true",
+          bytes
+        )
       assertEquals(upload(client, port, "citekey=zqa_empty", Array.emptyByteArray)._1, 400)
       assertEquals(upload(client, port, "citekey=Bad%20Key", bytes)._1, 400)
       val _ = accepted(
-        "upload zqa_ledger --acquire-item",
-        "citekey=zqa_ledger&filename=ledger.pdf&acquireItem=2",
+        name = "upload zqa_ledger --acquire-item",
+        query = "citekey=zqa_ledger&filename=ledger.pdf&acquireItem=2",
         fixture("ledger")
       )
       closed.set(true)
@@ -196,7 +203,10 @@ final class IngestReplaySuite extends FunSuite:
       val boundary = "histmersion-fixture-boundary"
       def part(name: String, text: String): String =
         s"--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$text\r\n"
-      val body = part("citekey", "zqa_multipart") + part("force", "true") + part("acquireItem", "2") +
+      val body = part(name = "citekey", text = "zqa_multipart") + part(name = "force", text = "true") + part(
+        name = "acquireItem",
+        text = "2"
+      ) +
         s"--$boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"paper.PDF\"\r\nContent-Type: application/pdf\r\n\r\n%PDF fixture\r\n--$boundary--\r\n"
       val response = basicRequest
         .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest"))
@@ -210,7 +220,7 @@ final class IngestReplaySuite extends FunSuite:
         composition.jobs.find(jobId).map(composition.ingestQueue.context).map(_.flatMap(_.acquireItem)),
         Right(Some(Ingest.Item(2)))
       )
-      val repeated = part("citekey", "zqa_again") + body
+      val repeated = part(name = "citekey", text = "zqa_again") + body
       val refused = basicRequest
         .post(Uri.unsafeParse(s"http://127.0.0.1:$port/api/ingest"))
         .contentType(s"multipart/form-data; boundary=$boundary")

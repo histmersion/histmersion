@@ -4,6 +4,7 @@ package server
 import util.database.{Database, Instance, TestDatabase}
 
 import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.optics.syntax.*
 import munit.Assertions.*
 
 import java.nio.charset.StandardCharsets.UTF_8
@@ -109,7 +110,7 @@ object DataReplay:
     rebuild(suite, through)(prepare) { (databases, prefix) =>
       prefix.foldLeft(Vector.empty[Answer]) { (answers, request) =>
         request.setup.foreach(action => setup(databases, action))
-        val actual = send(databases, request.copy(input = inputFor(request, answers)))
+        val actual = send(databases, request.modify(_.input).setTo(inputFor(request, answers)))
         compare(request, actual, expected(request))
         answers :+ actual
       }

@@ -45,8 +45,8 @@ final class ArticlePagesSuite extends FunSuite:
               .send(client)
             ServerPagesSuite.Answered(
               response.code.code,
-              response.header("Location"),
-              response.header(WebPage.policyHeader),
+              location = response.header("Location"),
+              policy = response.header(WebPage.policyHeader),
               response.body.merge
             )
         )
