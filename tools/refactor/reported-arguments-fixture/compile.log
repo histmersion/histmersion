@@ -1,0 +1,44 @@
+[error] -- Error: input.scala:7:58
+[error] 7 |  val found = Vector(Vector("a")).filter(texts => within(asked, texts))
+[error]   |                                                         ^
+[error]    |[E-ARG] pass asked by name
+[error] -- Error: input.scala:7:65
+[error] 7 |  val found = Vector(Vector("a")).filter(texts => within(asked, texts))
+[error]   |                                                                ^
+[error]    |[E-ARG] pass texts by name
+[error] -- Error: input.scala:7:65
+[error] 7 |  val found = Vector(Vector("a")).filter(texts => within(asked, texts))
+[error]   |                                                                ^
+[error]    |[E-ARG] pass texts by name
+[error] -- Error: input.scala:8:42
+[error] 8 |  val hosts = Vector("a").exists(matches("a", _))
+[error]   |                                         ^
+[error]    |[E-ARG] pass host by name
+[error] -- Error: input.scala:8:47
+[error] 8 |  val hosts = Vector("a").exists(matches("a", _))
+[error]   |                                              ^
+[error]    |[E-ARG] pass entry by name
+[error] -- Error: input.scala:9:60
+[error] 9 |  val already = Vector(Vector("a")).filter(texts => within(asked = asked, texts))
+[error]   |                                                           ^
+[error]    |[E-ARG] pass asked by name
+[error] -- Error: input.scala:9:75
+[error] 9 |  val already = Vector(Vector("a")).filter(texts => within(asked = asked, texts))
+[error]   |                                                                          ^
+[error]    |[E-ARG] pass texts by name
+[error] -- Error: input.scala:10:56
+[error] 10 |  val words = Vector(Word("a")).exists(word => matches(word.plain, maybe("b")))
+[error]    |                                                       ^
+[error]    |[E-ARG] pass host by name
+[error] -- Error: input.scala:10:68
+[error] 10 |  val words = Vector(Word("a")).exists(word => matches(word.plain, maybe("b")))
+[error]    |                                                                   ^
+[error]    |[E-ARG] pass entry by name
+[error] -- Error: input.scala:12:5
+[error] 12 |    "a",
+[error]    |    ^
+[error]    |[E-ARG] pass host by name
+[error] -- Error: input.scala:13:5
+[error] 13 |    Vector("b").map { text =>
+[error]    |    ^
+[error]    |[E-ARG] pass entry by name
