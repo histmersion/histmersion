@@ -52,6 +52,7 @@ import domain.media.figures.{FigurePick, FigureService, IllustrationService}
 import domain.media.imports.{ImportCheck, ImportService, MediaHttp, MediaRequests}
 import kernel.Like
 import kernel.boundary.text.Show.shown
+import operations.grant.{Authorizer, Grant}
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
 import util.database.{SharedState, SharedTransactor}
 import util.http.{Client, Http, Response, Status}
@@ -62,7 +63,7 @@ import util.nonempty.NonEmptyVector
 import util.plugins.{PluginHost, PluginSet, ProviderCalled, Staged}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.{Argument, ExitCode, Processes, Ran, Tool}
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 import util.settings.Access
 import util.storage.{Content, Files, Key, Location}
 
@@ -312,11 +313,152 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(loaded(world.sources.scan(key)), Some(next.get().body))
       val unconfigured = Worker(queue, world.sources, originals, jobs, converter)
       val rejected = loaded(unconfigured.reocr(key, Converter.Quality.Fast, creator))
-      val failed = loaded(unconfigured.process(rejected.id))
+      val afterFailure = new Ingest.Pictures:
+        def stored(citekey: Citekey, creator: Creator)(using
+            Granted.LibraryWrite
+        ): Either[Problems, Option[Ingest.Note]] =
+          Assertions.fail("picture selection ran after a refused conversion")
+      val failed = loaded(unconfigured.process(rejected.id, afterFailure))
       assert(Stage.same(one = failed.stage, other = Stage.Failed))
       assert(failed.problems.exists(_.toVector.exists(_.`case` == Job.Entry.Case("Unconfigured"))))
       assertEquals(figures(world).map(_.figure), Vector(second))
       assertEquals(loaded(world.sources.scan(key)), Some(next.get().body))
+    }
+
+  test("post-ingest selects an illustration before its cover and re-OCR reselects without fetching the cover again"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val next = AtomicReference(
+        Converter.Document(
+          Body.Text("Converted ![](assets/first.png)"),
+          Converter.Pages(1),
+          Converter.Images(1),
+          Vector(fitting(Name("first.png"), 1))
+        )
+      )
+      val converter = new Converter:
+        def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+          Right(next.get())
+      val candidates = new CoverCandidates:
+        def calibre(query: CoverCandidates.Query): Either[Problems, Vector[CoverCandidates.Keys]] =
+          Assertions.fail("post-ingest read Calibre")
+        def illustrations(query: CoverCandidates.Query): Either[Problems, Vector[Asset.Source]] =
+          Assertions.fail("post-ingest skipped direct illustration selection")
+        def covers(query: CoverCandidates.Query): Either[Problems, Vector[CoverCandidates.Keys]] =
+          world.displays.sourcePicture(source, MediaRole.Cover).map { current =>
+            if current.isEmpty then
+              Vector(CoverCandidates.Keys(source, Some(CoverChoice.Isbn("9781234567890")), None, None))
+            else Vector.empty
+          }
+      val remote = new OpenLibrary.Fetch:
+        def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
+          Assertions.assert(world.displays.sourcePicture(source, MediaRole.Illustration).toOption.flatten.nonEmpty)
+          Right(OpenLibrary.Download.Picture(remotePicture))
+      val policy = new Authorizer.Policy:
+        def permits(principal: Principal): Set[Grant.Name] = Set(Grant.MediaWrite.name)
+      val pictures = IngestPictures(
+        world.illustrations,
+        candidates,
+        world.openLibrary,
+        Live.fixed(illustrationRules),
+        unavailable,
+        remote,
+        Authorizer(policy)
+      )
+      val originals =
+        StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
+      val jobs = JobService.InMemory(
+        SharedState(Map.empty[Id[Job], Job]),
+        TestComposition.clock,
+        Ids(TestComposition.clock, Random(197))
+      )
+      val queue =
+        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+      val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
+      val job = loaded(
+        worker.enqueue(
+          Ingest(key, Ingest.Force.Safe, None),
+          Upload(Upload.Name("fixture.pdf"), Upload.Bytes.lift.carried(next.get().figures.head.bytes)),
+          creator
+        )
+      )
+      val done = loaded(worker.process(job.id, pictures))
+      assert(Stage.same(one = done.stage, other = Stage.Done))
+      assertEquals(done.progress.map(_.shown), Some("1 page(s) · illustration first.png · cover isbn:9781234567890"))
+      val cover = loaded(world.displays.sourcePicture(source, MediaRole.Cover))
+      next.set(
+        Converter.Document(
+          Body.Text("Converted ![](assets/first.png) ![](assets/second.png)"),
+          Converter.Pages(2),
+          Converter.Images(2),
+          Vector(
+            next.get().figures.head,
+            fitting(Name("second.png"), 2)
+              .modify(_.width)
+              .setTo(Some(NewFigure.Width(1000)))
+              .modify(_.height)
+              .setTo(Some(NewFigure.Height(900)))
+          )
+        )
+      )
+      val again = loaded(worker.reocr(key, Converter.Quality.High, creator))
+      val redone = loaded(worker.process(again.id, pictures))
+      assert(Stage.same(one = redone.stage, other = Stage.Done))
+      assertEquals(redone.progress.map(_.shown), Some("2 page(s) · illustration second.png"))
+      val illustration =
+        loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).getOrElse(fail("no illustration"))
+      assertEquals(loaded(world.assets.show(illustration.uid)).figure.name, Name("second.png"))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), cover)
+    }
+
+  test("post-ingest media refusal keeps the completed conversion and records its optional failure"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val image = fitting(Name("first.png"), 1)
+      val document = Converter.Document(
+        Body.Text("Converted ![](assets/first.png)"),
+        Converter.Pages(1),
+        Converter.Images(1),
+        Vector(image)
+      )
+      val converter = new Converter:
+        def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+          Right(document)
+      val policy = new Authorizer.Policy:
+        def permits(principal: Principal): Set[Grant.Name] = Set.empty
+      val pictures = IngestPictures(
+        world.illustrations,
+        world.coverCandidates,
+        world.openLibrary,
+        Live.fixed(illustrationRules),
+        unavailable,
+        RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture))),
+        Authorizer(policy)
+      )
+      val originals =
+        StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
+      val jobs = JobService.InMemory(
+        SharedState(Map.empty[Id[Job], Job]),
+        TestComposition.clock,
+        Ids(TestComposition.clock, Random(199))
+      )
+      val queue =
+        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+      val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
+      val job = loaded(
+        worker.enqueue(
+          Ingest(key, Ingest.Force.Safe, None),
+          Upload(Upload.Name("fixture.pdf"), Upload.Bytes.lift.carried(image.bytes)),
+          creator
+        )
+      )
+      val done = loaded(worker.process(job.id, pictures))
+      assert(Stage.same(one = done.stage, other = Stage.Done))
+      assert(done.progress.exists(_.shown.startsWith("1 page(s) · pictures unavailable:")))
+      assertEquals(loaded(world.sources.scan(key)), Some(document.body))
+      assertEquals(figures(world).map(_.figure), Vector(image))
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
     }
 
   test("conversion publishes its body and replacement figures together and retains renamed figure metadata"):
