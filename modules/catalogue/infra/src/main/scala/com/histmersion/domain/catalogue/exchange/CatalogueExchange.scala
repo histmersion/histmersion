@@ -4,7 +4,7 @@ package domain.catalogue.exchange
 import domain.catalogue.data.CatalogueProtocol
 import domain.catalogue.events.{Event, EventExchange}
 import domain.catalogue.evidence.{Attestation, AttestationExchange}
-import domain.catalogue.periods.{PeriodExchange, StoredPeriod}
+import domain.catalogue.periods.{Dataset, PeriodExchange, StoredPeriod}
 import domain.catalogue.places.{Place, PlaceExchange}
 import domain.catalogue.stored.exchange.{AttestationLine, CatalogueLine, EventLine, PeriodLine, PlaceLine}
 import domain.kernel.database.{ReadTx, Transactor}
@@ -20,6 +20,8 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.security.MessageDigest
 import java.util.UUID
 
 import scala.util.Try
@@ -60,7 +62,12 @@ final class CatalogueExchange(
       rows <- captured
       knownPlaces <- places.candidates
       knownPeriods <- periods.candidates
-    yield CatalogueExchange.Snapshot(rows, knownPlaces, knownPeriods)
+    yield CatalogueExchange.Snapshot(
+      rows,
+      knownPlaces,
+      knownPeriods,
+      Some(CatalogueExchange.reference(knownPlaces, knownPeriods))
+    )
   }
 
   def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
@@ -88,7 +95,14 @@ final class CatalogueExchange(
           result
         }
       }
-      .map(_ => Carried.Metadata(latest, None))
+      .flatMap { _ =>
+        reader.snapshot {
+          for
+            knownPlaces <- places.candidates
+            knownPeriods <- periods.candidates
+          yield Carried.Metadata(latest, Some(CatalogueExchange.reference(knownPlaces, knownPeriods)))
+        }
+      }
 
   def page(
       entry: Entry.Name,
@@ -312,11 +326,31 @@ final class CatalogueExchange(
   private def refused[A](problem: Bundle.Refused): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
 object CatalogueExchange:
-  final case class Snapshot(entries: Vector[PlanMerge.Entry], places: Vector[Place], periods: Vector[StoredPeriod])
-      extends PlanRules.Detached
+  final case class Snapshot(
+      entries: Vector[PlanMerge.Entry],
+      places: Vector[Place],
+      periods: Vector[StoredPeriod],
+      reference: Option[Bundle.Reference] = None
+  ) extends PlanRules.Detached
 
   def planned(request: MergePlanner.Request, snapshot: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
-    CataloguePlanning(snapshot.entries, snapshot.places, snapshot.periods).materialized(request, codec)
+    CataloguePlanning(snapshot.entries, snapshot.places, snapshot.periods, snapshot.reference)
+      .materialized(request, codec)
+
+  private def reference(places: Vector[Place], periods: Vector[StoredPeriod]): Bundle.Reference =
+    def digest(ids: Vector[Bundle.Cursor]): Option[Bundle.Reference.Digest] =
+      val text = ids.sorted(using Bundle.Cursor.codepoint).map(Text.rawKey(_)).mkString(",")
+      Some(Text.referenceDigest(if ids.isEmpty then ""
+      else MessageDigest.getInstance("MD5").digest(text.getBytes(UTF_8)).map(byte => f"${byte & 0xff}%02x").mkString))
+    val placeIds =
+      places.filter(_.dataset.contains(Place.Dataset("seed"))).map(place => Bundle.Cursor.lift.carried(place.id))
+    val periodIds = periods.filter(_.dataset == Dataset.Seed).map(value => Bundle.Cursor.lift.carried(value.period.id))
+    Bundle.Reference(
+      places = ReferenceCount.of(placeIds.size),
+      placesDigest = digest(placeIds),
+      periods = ReferenceCount.of(periodIds.size),
+      periodsDigest = digest(periodIds)
+    )
 
   trait Reader:
     def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A]
@@ -328,6 +362,7 @@ object CatalogueExchange:
     def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = work(using new ReadTx {})
 
   private object Text extends Newtype[String, Pure]:
+    def referenceDigest(value: String): Bundle.Reference.Digest = Bundle.Reference.Digest.lift.carried(carry(value))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
     def rawKey[A, C](value: A)(using Newtype.Lift[A, String, C]): String = unwrap(lift.carried(value))
     def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
@@ -341,6 +376,9 @@ object CatalogueExchange:
           .map(Id.of[Record])
           .map(Some(_))
           .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+
+  private object ReferenceCount extends Newtype[Int, Pure]:
+    def of(value: Int): Bundle.Reference.Count = Bundle.Reference.Count.lift.carried(carry(value))
 
   private object PageSize extends Newtype[Int, Pure]:
     def int(value: Bundle.PageSize): Int = unwrap(lift.carried(value))

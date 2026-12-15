@@ -52,7 +52,7 @@ import kernel.Newtype
 import util.data.exchange.{Bundle, BundleEncoding, Carried, Entry, Kind, ManifestEncoding, Span}
 import util.data.registry.Registry
 import util.database.{Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
-import util.identity.{Origin, OriginService, Record}
+import util.identity.{IdentityExchange, Origin, OriginService, PostgresIdentityExchange, Record}
 import util.runtime.Live
 import util.storage.{Files, Location}
 
@@ -64,6 +64,8 @@ import munit.{Assertions, FunSuite}
 
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.caps.SharedCapability
 
 object CatalogueContributionSuite extends Assertions:
   private[server] enum Twin(val label: String):
@@ -80,12 +82,29 @@ object CatalogueContributionSuite extends Assertions:
       gazetteer: GazetteerService,
       periods: PeriodService,
       scope: PlaceScopeService,
-      siteTypes: Vector[CatalogueAuxiliary.SiteType] => Either[Problems, Unit],
+      siteTypes: SiteTypes,
       carried: CatalogueExchange^,
       transaction: SharedTransactor,
       planning: Option[SharedState[Unit]],
-      library: LibraryExchange^
+      library: LibraryExchange^,
+      identities: IdentityExchange,
+      rebinding: Rebinding
   )
+
+  final private[server] case class Writers(
+      sources: SourceService,
+      places: PlaceService,
+      events: EventService,
+      attestations: AttestationService,
+      links: EventLinkService,
+      periods: PeriodService
+  )
+
+  private[server] trait Rebinding extends SharedCapability:
+    def at(site: SourceService.Site): Writers^
+
+  private[server] trait SiteTypes extends SharedCapability:
+    def apply(values: Vector[CatalogueAuxiliary.SiteType]): Either[Problems, Unit]
 
   private def right[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
 
@@ -260,10 +279,12 @@ object CatalogueContributionSuite extends Assertions:
             GazetteerService.InMemory(state, gazetteerSite, Some(site)),
             PeriodService.InMemory(periodState, Some(periodSite)),
             PlaceScopeService.InMemory(state),
-            values =>
-              CatalogueAuxiliary
-                .InMemory(state)
-                .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))(using new WriteTx {}),
+            new SiteTypes:
+              def apply(values: Vector[CatalogueAuxiliary.SiteType]): Either[Problems, Unit] =
+                CatalogueAuxiliary
+                  .InMemory(state)
+                  .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))(using new WriteTx {})
+            ,
             carried,
             memory,
             Some(memory.cell(())),
@@ -275,7 +296,39 @@ object CatalogueContributionSuite extends Assertions:
               Bundle.PageSize(1),
               Bundle.Chunk(128),
               sourceSite.chunk
-            )
+            ),
+            IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty)),
+            new Rebinding:
+              def at(active: SourceService.Site): Writers^ =
+                val location = Carried.Site(active.clock, active.ids, active.origin)
+                Writers(
+                  SourceService.InMemory(library, active),
+                  PlaceService
+                    .InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0), exchange = Some(location)),
+                  EventService.InMemory(
+                    state,
+                    GeometryCodec(),
+                    TestComposition.proximity,
+                    active.clock,
+                    active.ids,
+                    exchange = Some(location)
+                  ),
+                  AttestationService.InMemory(state, Some(lookup), Some(location), creation),
+                  EventLinkService.InMemory(
+                    state,
+                    GeometryCodec(),
+                    naming = name => right(passages.naming(name, Passage.Source.Limit(100))(using new ReadTx {})),
+                    find = (key, search) => right(passages.find(key, search)(using new ReadTx {})),
+                    settings = Live.fixed(TestComposition.linkSettings),
+                    exchange = Some(location),
+                    findings = Some(findings),
+                    canonical = key => right(lookup.canonical(key))
+                  ),
+                  PeriodService.InMemory(
+                    periodState,
+                    Some(PeriodService.Site(active.clock, Some(PeriodService.Site.Identity(active.ids, active.origin))))
+                  )
+                )
           )
         )
       case Twin.Postgres =>
@@ -328,10 +381,12 @@ object CatalogueContributionSuite extends Assertions:
                 GazetteerService(database.transactor, PostgresGazetteerRepository(Some(site)), gazetteerSite),
                 PeriodService(database.transactor, PostgresPeriodRepository(), periodSite),
                 PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
-                values =>
-                  database.transactor.write(
-                    PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
-                  ),
+                new SiteTypes:
+                  def apply(values: Vector[CatalogueAuxiliary.SiteType]): Either[Problems, Unit] =
+                    database.transactor.write(
+                      PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
+                    )
+                ,
                 BundleWiring.catalogue(database.transactor, database.transactor, sources, Bundle.PageSize(1)),
                 database.transactor,
                 None,
@@ -346,7 +401,57 @@ object CatalogueContributionSuite extends Assertions:
                   Bundle.PageSize(1),
                   Bundle.Chunk(128),
                   sourceSite.chunk
-                )
+                ),
+                IdentityExchange(database.transactor, PostgresIdentityExchange()),
+                new Rebinding:
+                  def at(active: SourceService.Site): Writers^ =
+                    val location = Carried.Site(active.clock, active.ids, active.origin)
+                    val sources = SourceService(
+                      database.transactor,
+                      PostgresSourceRepository(),
+                      active,
+                      Source.Referrer.Registry.none
+                    )
+                    val events = PostgresEventRepository(
+                      Vector.empty,
+                      linksKm = TestComposition.proximity.linksKm,
+                      linksYears = TestComposition.proximity.linksYears,
+                      TestComposition.proximity.findingsLimit,
+                      leadsKm = TestComposition.proximity.leadsKm,
+                      leadsYears = TestComposition.proximity.leadsYears,
+                      Some(location)
+                    )
+                    val evidence = PostgresAttestationRepository(Some(location), creation)
+                    Writers(
+                      sources,
+                      PlaceService(
+                        database.transactor,
+                        PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), Some(location)),
+                        PlaceService.Site(Year(1800L))
+                      ),
+                      EventService(
+                        database.transactor,
+                        events,
+                        Event.Query.SourceFilter.none,
+                        Vector.empty,
+                        GeometryCodec(),
+                        active.clock
+                      ),
+                      AttestationService(database.transactor, evidence, passage(sources)),
+                      EventLinkService(
+                        database.transactor,
+                        PostgresEventLinkRepository(EventReadService(database.transactor, events), Some(location)),
+                        passage(sources),
+                        Live.fixed(TestComposition.linkSettings),
+                        evidence,
+                        Event.Query.SourceFilter.none
+                      ),
+                      PeriodService(
+                        database.transactor,
+                        PostgresPeriodRepository(),
+                        PeriodService.Site(active.clock, Some(PeriodService.Site.Identity(active.ids, active.origin)))
+                      )
+                    )
               )
             )
           }

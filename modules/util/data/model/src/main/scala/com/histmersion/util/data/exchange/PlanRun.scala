@@ -12,6 +12,7 @@ trait PlanRun:
   def local: Vector[BundlePlan.Line]
   def labels: Map[Kind, Set[PlanRelabels.Label]]
   def bodies: Map[Bundle.Digest, Diff3.Text]
+  def reference: Option[Bundle.Reference] = None
   def fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
   def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = Map.empty
   def identities: Set[Id[Record]] = Set.empty

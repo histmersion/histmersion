@@ -19,7 +19,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 final private[exchange] case class CataloguePlanning(
     entries: Vector[PlanMerge.Entry],
     places: Vector[Place],
-    periods: Vector[StoredPeriod]
+    periods: Vector[StoredPeriod],
+    reference: Option[Bundle.Reference] = None
 ):
   import CataloguePlanning.*
 
@@ -81,6 +82,7 @@ final private[exchange] case class CataloguePlanning(
       }.toMap
       placeTargets = placeMatches.flatten.toMap
       parentPlaces = foreignPlaces
+        .filterNot(row => leftPlaces.exists(_.uid == row.line.foreign))
         .flatMap(row => placeTargets.get(row.line.foreign).filter(_ != row.value.place.id).map(row.value.place.id -> _))
         .toMap ++
         rightPlaces.flatMap(right =>
@@ -144,7 +146,8 @@ final private[exchange] case class CataloguePlanning(
             related
           )
         )
-      )
+      ),
+      reference
     )
 
 object CataloguePlanning:

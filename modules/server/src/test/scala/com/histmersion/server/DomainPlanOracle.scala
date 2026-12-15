@@ -7,7 +7,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
-final case class DomainPlanOracle(names: Map[String, String]):
+final case class DomainPlanOracle(names: Map[String, String], titleInIds: Boolean = false):
   def answer(value: MergePlanner.Result, resolutions: Vector[PlanQuestions.Answer]): String =
     val plan = MergeOracleView.plan(value, resolutions)
     val metadata = DataOracle.array(plan, "issues").map { issue =>
@@ -16,7 +16,9 @@ final case class DomainPlanOracle(names: Map[String, String]):
         .flatMap(side => issue.asObject.flatMap(_(side)).flatMap(_.asObject).flatMap(_("label")).flatMap(_.asString))
         .headOption
         .getOrElse("?")
-      (id, s"${id.take(1)}-issue:${DataOracle.text(issue, "kind")}:$label", DataOracle.text(issue, "title"))
+      val title = DataOracle.text(issue, "title")
+      val suffix = if titleInIds then s":${title.take(40)}" else ""
+      (id, s"${id.take(1)}-issue:${DataOracle.text(issue, "kind")}:$label$suffix", title)
     }
     val issues = metadata
       .groupBy(_._2)
