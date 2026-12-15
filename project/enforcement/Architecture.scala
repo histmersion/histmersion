@@ -667,13 +667,14 @@ object Architecture {
           "cli-kernel",
           "console",
           "boundary-cli",
+          "boundary-yaml",
           "util-storage-infra",
           "util-settings-config",
           "util-plugins-host",
           "util-plugins-config"
         ),
       Seq(L.scallop, L.sttpClient),
-      wireAllowed ++ Seq(L.scallop, L.sttpClient)
+      wireAllowed ++ Seq(L.scallop, L.sttpClient, L.snakeyaml)
     ),
     jvmToJs(
       single(

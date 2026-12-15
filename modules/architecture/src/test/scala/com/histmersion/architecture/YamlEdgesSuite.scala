@@ -6,7 +6,7 @@ import munit.FunSuite
 import scala.io.Source
 
 final class YamlEdgesSuite extends FunSuite:
-  test("only library and research infra write notes through the YAML boundary"):
+  test("only library and research infra and the CLI's local note preparation use the YAML boundary"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val writers = try
       source
@@ -18,4 +18,4 @@ final class YamlEdgesSuite extends FunSuite:
         }
         .toSet
     finally source.close()
-    assertEquals(writers, Set("library-infra", "research-infra"))
+    assertEquals(writers, Set("library-infra", "research-infra", "cli"))
