@@ -4,7 +4,7 @@ package domain.media.figures
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import domain.media.assets.{Asset, AssetService, DisplayService, MediaRole, NewFigure, PictureService}
+import domain.media.assets.{Asset, AssetService, DisplayService, MediaRole, Mime, NewFigure, PictureService}
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
 
@@ -89,7 +89,7 @@ object IllustrationService:
   ) extends IllustrationService:
     private def selection(source: Asset.Source, rules: FigurePick.Rules): Either[Problems, Selection] =
       for
-        figures <- assets.figures(source)
+        figures <- assets.figures(source).map(_.filter(asset => Mime.image(asset.figure.mime)))
         text <- sources.markdown(source)
       yield ranked(figures, text, rules)
 

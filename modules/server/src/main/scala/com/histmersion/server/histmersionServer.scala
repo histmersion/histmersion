@@ -84,7 +84,7 @@ import domain.library.citations.{CitationService, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.PostgresQueueItemRepository
 import domain.library.ingest.QueueItemService
-import domain.library.ingest.{AcquisitionItems, HttpConversion, Ingest, StoredOriginals, Worker}
+import domain.library.ingest.{AcquisitionItems, ConversionService, HttpConversion, Ingest, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{PostgresEventSourceFilter, PostgresSearchRepository, SearchService}
@@ -650,7 +650,12 @@ import scala.jdk.CollectionConverters.*
                             val budgets = CoreBudget.Lender(quotas, coreLimits, clock, Serial.Pause.waiting)
                             val jobs =
                               JobService(transactor, PostgresJobRepository(), clock, Ids(clock, SecureRandom()))
-                            val converter = HttpConversion(summon[Http], converterSettings, Ids(clock, SecureRandom()))
+                            val converter = HttpConversion(
+                              summon[Http],
+                              converterSettings,
+                              Ids(clock, SecureRandom()),
+                              HttpConversion.Figures(Live.fixed(media.limits.assetBytes), FigureHeader)
+                            )
                             val ingestQueue =
                               Ingest.Queue(
                                 sources,
@@ -661,16 +666,23 @@ import scala.jdk.CollectionConverters.*
                                 details = StoredIngest
                               )
                             val worklist = WorklistService(transactor, PostgresWorklistRepository(), clock)
-                            val worker =
-                              Worker(
-                                ingestQueue,
-                                sources,
-                                originals,
-                                jobs,
-                                converter,
-                                Fulfilment(sources, worklist),
-                                admission = opened.workers
-                              )
+                            val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                            val convertedAssets = AssetService(
+                              opened.transactor,
+                              AssetRepo(),
+                              PostgresSourceFacts(PostgresSourceRepository()),
+                              mediaSite
+                            )
+                            val worker = Worker(
+                              ingestQueue,
+                              sources,
+                              originals,
+                              jobs,
+                              converter,
+                              Fulfilment(sources, worklist),
+                              admission = opened.workers,
+                              publication = Some(ConversionService(opened.transactor, sources, convertedAssets))
+                            )
                             val supervisor: ConverterSupervisor = runtime match
                               case None        => ConverterSupervisor.none
                               case Some(local) =>
@@ -751,7 +763,6 @@ import scala.jdk.CollectionConverters.*
                               attestations = PostgresAttestationRepository(),
                               filter = PostgresEventSourceFilter()
                             )
-                            val mediaSite = AssetService.Site(clock, Ids(clock, SecureRandom()), origin.id)
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val composition = Composition(
                               assetLinks = AssetLinkService(

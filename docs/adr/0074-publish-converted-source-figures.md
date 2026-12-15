@@ -11,9 +11,11 @@ contents. A body could therefore be stored without the figures it references.
 
 ## Decision
 
-Carry prepared figures in the library conversion result. Decode image bytes, apply
-the live media byte cap, measure headers, sanitize names and establish file order
-before publication. Retain the converter's image count independently of filtering.
+Carry prepared figures in the library conversion result. Decode each inline
+payload and enforce the asset-upload byte cap before publication. Retain input
+order, MIME and supplied dimensions, measure missing dimensions and sanitize names.
+An invalid, empty or oversized payload refuses the complete result. Files
+discovered from notes use the separate filename/MIME and media-cap selection policy.
 
 `ConversionService` opens the ambient shared transaction and calls the library's
 body writer and media's conversion replacement entry. The latter requires the
@@ -34,6 +36,9 @@ An enclosing transaction can roll back the entire publication. Re-OCR reuses the
 same path; a figure renamed with the same hash retains its identity and metadata,
 and removed figures lose their display links. These decisions run through one
 populated contract on PostgreSQL and memory.
+
+Each accepted replacement retains the established source-touch effect, including
+an empty batch. Its revision advances under a fixed clock as specified in ADR 0069.
 
 This publication path does not discover files referenced by a source note's
 `md_path`, acquire covers or select an illustration after ingest. Those remaining

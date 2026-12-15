@@ -3,7 +3,7 @@ package domain.library.ingest
 
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.library.sources.Body
-import domain.media.assets.NewFigure
+import domain.media.assets.{Bytes, Name, NewFigure}
 import kernel.Newtype
 import util.http.Url as HttpUrl
 
@@ -49,4 +49,7 @@ object Converter:
     case Refused
     case Unreadable
     case OriginalMissing
-    def outcome: Outcome = Outcome.Unavailable
+    case UnusableFigure(name: Name, size: Bytes.Size, limit: Bytes.Limit)
+    def outcome: Outcome = this match
+      case UnusableFigure(_, _, _)                => Outcome.Usage
+      case Refused | Unreadable | OriginalMissing => Outcome.Unavailable

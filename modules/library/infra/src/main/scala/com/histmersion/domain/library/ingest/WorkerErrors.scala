@@ -50,9 +50,15 @@ object WorkerErrors:
           "Unexpected",
           Vector("failure" -> fault.failure.toString, "detail" -> fault.detail.fold("no detail")(_.toString))
         )
-      case Converter.Problem.Refused              => ("Converter", "Refused", Vector.empty)
-      case Converter.Problem.Unreadable           => ("Converter", "Unreadable", Vector.empty)
-      case Converter.Problem.OriginalMissing      => ("Converter", "OriginalMissing", Vector.empty)
+      case Converter.Problem.Refused                           => ("Converter", "Refused", Vector.empty)
+      case Converter.Problem.Unreadable                        => ("Converter", "Unreadable", Vector.empty)
+      case Converter.Problem.OriginalMissing                   => ("Converter", "OriginalMissing", Vector.empty)
+      case Converter.Problem.UnusableFigure(name, size, limit) =>
+        (
+          "Converter",
+          "UnusableFigure",
+          Vector("name" -> name.toString, "size" -> size.toString, "limit" -> limit.toString)
+        )
       case ConversionService.Problem.Unconfigured => ("Converter", "Unconfigured", Vector.empty)
       case _                                      => ("Stored", "Unrecognised", Vector("text" -> problem.toString))
     val detail = fields.map((key, value) => s"$key: $value").mkString("; ")

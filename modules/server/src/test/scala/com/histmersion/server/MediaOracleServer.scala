@@ -8,6 +8,7 @@ import domain.catalogue.places.PostgresPictureSites
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
+import domain.library.ingest.ConversionService
 import domain.library.sources.{
   LibraryLinkAliases,
   PostgresCoverSources,
@@ -99,6 +100,9 @@ object MediaOracleServer:
       ),
       storedAssets =
         Some(AssetService(transactor = database.transactor, sources = facts, site = site, repository = AssetRepo())),
+      storedConversion = Some(
+        ConversionService(database.transactor, sources, AssetService(database.transactor, AssetRepo(), facts, site))
+      ),
       storedFigureLicences = Some(FigureStore(database.transactor, PostgresFigureSources(), clock)),
       storedCoverCandidates = Some(CoverCandidateStore(database.transactor, PostgresCoverSources())),
       storedIllustrations = Some(

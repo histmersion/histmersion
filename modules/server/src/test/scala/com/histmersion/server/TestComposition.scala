@@ -61,7 +61,7 @@ import domain.library.acquisition.{
 import domain.library.checks.Check
 import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.findings.FindingService
-import domain.library.ingest.{Converter, Ingest, Originals, StoredOriginals, Worker}
+import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{Search, SearchService}
@@ -322,6 +322,17 @@ final case class TestComposition(
     )
     serving(
       sources = sources,
+      storedConversion = Some(
+        ConversionService.InMemory(
+          transactions,
+          sources,
+          AssetService.InMemory(
+            library,
+            Source.Media(),
+            AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(79)), TestComposition.origin)
+          )
+        )
+      ),
       search = searchOverride.getOrElse(
         SearchService.InMemory(
           state = library,
@@ -373,6 +384,7 @@ final case class TestComposition(
       storedFigureLicences: Option[FigureService] = None,
       storedIllustrations: Option[IllustrationService] = None,
       storedCovers: Option[CoverService] = None,
+      storedConversion: Option[ConversionService] = None,
       storedCoverCandidates: Option[CoverCandidates] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
@@ -456,7 +468,7 @@ final case class TestComposition(
     val worklist = acquireItems.getOrElse(
       WorklistService.InMemory(transactions.cell(WorklistService.State.empty), TestComposition.clock)
     )
-    val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist))
+    val queue = Worker(queued, sources, originals, jobs, converter, Fulfilment(sources, worklist), storedConversion)
     val bundledLayers = layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
     val media = MediaConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
     val mediaMaximum =
