@@ -4,18 +4,18 @@ articles	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge 
 articles	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 articles	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 articles	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-articles	238	== put walls (a concept with a filter, extra queries, a reason)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	504	== put harbour (a myth linking walls)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	550	== put index (links both)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	605	== put kings (a timeline citing the superseded source)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	649	== put lost (cites the source to be deleted)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	238	== put walls (a concept with a filter, extra queries, a reason)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+articles	504	== put harbour (a myth linking walls)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+articles	550	== put index (links both)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+articles	605	== put kings (a timeline citing the superseded source)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+articles	649	== put lost (cites the source to be deleted)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 articles	693	== put refused: a bad slug	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/Bad%20Slug	before named request
 articles	714	== put refused: a bad kind	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
 articles	741	== put refused: an unknown key	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
 articles	763	== put refused: a reason for no citekey	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
 articles	784	== put refused: an overlong reason	step	R6	R6-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad	before named request
 articles	807	== put refused: strict, a formatting error	step	R6	R6-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PUT	/api/articles/zr_bad?strict=true	before named request
-articles	821	== tool put_article (a culture)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	821	== tool put_article (a culture)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 articles	835	== tool put_article refused (an unknown key)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
 articles	844	== GET /api/articles/zr_walls	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls	before named request
 articles	1120	== GET /api/articles/zr_walls?brief=true	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_walls?brief=true	before named request
@@ -30,7 +30,7 @@ articles	1652	== tool get_article coverage	step	R2	R2-ListingService+R3+R10b+R12
 articles	1660	== tool get_article cited	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	1668	== tool get_article backlinks	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
 articles	1675	== tool get_article body,cited	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	POST	/mcp	before named request
-articles	1700	== tool get_article unknown	step	R2	R2-ListingService+replay-policy-for-a-refusal-with-a-hint	notYet	POST	/mcp	before named request
+articles	1700	== tool get_article unknown	step	R2	R2-ListingService+owner-2026-12-14-migration-6-R2	intended	POST	/mcp	before named request
 articles	1704	== GET /api/articles	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles	before named request
 articles	1883	== GET /api/articles?kind=myth	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?kind=myth	before named request
 articles	1922	== GET /api/articles?kind=concept	step	R2	R2-ListingService+R3+R10b+R12+library-membership+R0-pinned-master-HTTP-replay	same	GET	/api/articles?kind=concept	before named request
@@ -67,8 +67,8 @@ articles	3557	== patch zr_harbour: kind back	step	R7	R7-WritingService+R0-pinned
 articles	3611	== patch zr_harbour: filter	step	R7	R7-WritingService+R3-CoverageService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	3775	== patch zr_walls: reasons	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
 articles	4051	== patch zr_walls: critique reasons	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_walls	before named request
-articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	R6+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	4327	== patch zr_harbour: refused: a stale ifUpdatedAt	step	R7	R7-WritingService+owner-2026-12-14-migration-6-R7	intended	PATCH	/api/articles/zr_harbour	before named request
+articles	4344	== patch zr_harbour: refused: a malformed ifUpdatedAt	step	R7	R7-WritingService+owner-2026-12-14-migration-6-R7	intended	PATCH	/api/articles/zr_harbour	before named request
 articles	4361	== patch zr_harbour: with the current ifUpdatedAt	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay	same	PATCH	/api/articles/zr_harbour	before named request
 articles	4525	== patch zr_harbour: refused: strict, a formatting error	step	R7	R7-WritingService+R12-FormattingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour?strict=true	before named request
 articles	4539	== patch zr_harbour: refused: an unknown key	step	R7	R7-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	PATCH	/api/articles/zr_harbour	before named request
@@ -101,7 +101,7 @@ articles	5327	== check walls: refused: neither	step	R11	R1+R4+M4-W4	intended	POS
 articles	5347	== check a new article's draft	step	R11	R1+R4+M4-W4	same	POST	/api/articles/zr_new/check	before named request
 articles	5360	== check an unknown article's edits	step	R11	R1+R4+M4-W4	intended	POST	/api/articles/zr_new/check	before named request
 articles	5375	== tool check_edits	step	R11	R1+R4+M4-W4	same	POST	/mcp	before named request
-articles	5387	== put messy (formatting to repair)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+articles	5387	== put messy (formatting to repair)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 articles	5442	== lint messy	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
 articles	5461	== lint/fix messy	step	R12	R12-FormattingService+R12-guarded-rewrite+M4-W4-Format+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_messy/lint/fix	before named request
 articles	5471	== lint messy after	step	R12	R12-FormattingService+M4-W4-Format+R0-pinned-master-HTTP-replay	same	GET	/api/articles/zr_messy/lint	before named request
@@ -121,18 +121,18 @@ articles	5700	== import a note: stale (an mtime older than the row)	step	R15a	R6
 articles	5710	== import a note: forced	step	R15a	R6+R14+M4-W5	same			scenario prerequisite
 articles	5719	== import a note: new, no frontmatter	step	R15a	R6+R14+M4-W5	intended			scenario prerequisite
 articles	5739	== import a note: a new article	step	R15a	R6+R14+M4-W5	same			scenario prerequisite
-articles	5748	== rows before the renames	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5749	## articles 8 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5758	## article_versions 19 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5778	## article_links 13 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5792	## article_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5793	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5795	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5796	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5797	## tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5798	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5799	## sources 5 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	5805	## source_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	5748	== rows before the renames	step	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5749	## articles 8 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5758	## article_versions 19 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5778	## article_links 13 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5792	## article_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5793	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5795	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5796	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5797	## tombstones 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5798	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5799	## sources 5 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	5805	## source_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
 articles	5806	== rename walls	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay	same	POST	/api/articles/zr_walls/rename	before named request
 articles	5816	== rename refused: taken	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
 articles	5831	== rename refused: invalid	step	R9a	R9a-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	POST	/api/articles/zr_city_walls/rename	before named request
@@ -146,47 +146,47 @@ articles	6402	== delete eps refused (cited)	step	M4-W3+R9c	M4-W3-SourceService+R
 articles	6419	== delete the citing article	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay	same	DELETE	/api/articles/zr_lost	before named request
 articles	6424	== delete it again	step	R9b	R9b-WritingService+R0-pinned-master-HTTP-replay+migration-6-wire-Error	intended	DELETE	/api/articles/zr_lost	before named request
 articles	6439	== delete eps	step	M4-W3+R9c	M4-W3-SourceService+R9c-ResearchReferrer+M9-log-entry	notYet	POST	/api/sources/zreps1999_lost/delete	before named request
-articles	6467	== rows after the renames and deletes	step	R9a+R9b+R9c	R6+R7+R8+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6468	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6476	## article_versions 26 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6503	## article_links 12 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6516	## article_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6518	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6520	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6521	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6522	## tombstones 2 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6525	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6526	## sources 4 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6531	## source_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6533	== page article/zr_city_walls	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls	before named request
-articles	6554	== page article/zr_city_walls?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls?fragment=true	before named request
-articles	6569	== page article/zr_city_walls?fragment=true&q=walls	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_city_walls?fragment=true&q=walls	before named request
-articles	6584	== page article/zr_walls?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_walls?fragment=true	before named request
-articles	6599	== page article/zr_index?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_index?fragment=true	before named request
-articles	6606	== page article/zr_nothing	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	notYet	GET	/article/zr_nothing	before named request
+articles	6467	== rows after the renames and deletes	step	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6468	## articles 7 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6476	## article_versions 26 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6503	## article_links 12 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6516	## article_aliases 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6518	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6520	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6521	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6522	## tombstones 2 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6525	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6526	## sources 4 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6531	## source_aliases 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6533	== page article/zr_city_walls	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_city_walls	before named request
+articles	6554	== page article/zr_city_walls?fragment=true	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_city_walls?fragment=true	before named request
+articles	6569	== page article/zr_city_walls?fragment=true&q=walls	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_city_walls?fragment=true&q=walls	before named request
+articles	6584	== page article/zr_walls?fragment=true	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_walls?fragment=true	before named request
+articles	6599	== page article/zr_index?fragment=true	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_index?fragment=true	before named request
+articles	6606	== page article/zr_nothing	step	R16	R16-page-replay+owner-2026-12-14-migration-6-R16	intended	GET	/article/zr_nothing	before named request
 articles	6614	== page article/zr_nothing?fragment=true	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	same	GET	/article/zr_nothing?fragment=true	before named request
 articles	6616	== page articles (the redirect)	step	R16	R1+R2+R3+R4+R9a+R9c+R10b+R12+M6	same	GET	/articles	before named request
-articles	6618	# the rows	section	R9a+R9b+R9c	M4-W3+identity	notYet			scenario prerequisite
-articles	6619	## articles 7 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6627	## article_versions 26 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6654	## article_links 12 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6667	## article_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6669	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6671	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6672	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6673	## tombstones 2 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6676	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6677	## sources 4 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
-articles	6682	## source_aliases 1 rows	rows	R9a+R9b+R9c	R1+R6+R7+R8+R9a+R9b+R9c+R10a+identity+M4-W3	notYet			row checkpoint
+articles	6618	# the rows	section	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			scenario prerequisite
+articles	6619	## articles 7 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6627	## article_versions 26 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6654	## article_links 12 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6667	## article_aliases 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6669	## article_critique_reasons 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6671	## review_ledgers 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6672	## alias_tombstones 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6673	## tombstones 2 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6676	## uid_aliases 0 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6677	## sources 4 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
+articles	6682	## source_aliases 1 rows	rows	R9a+R9b+R9c	R17-complete-article-scenario+all-11-table-projections+stable-UID-and-tombstone-relations	same			row checkpoint
 lint	1	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 lint	50	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 lint	98	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 lint	145	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 lint	192	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-lint	238	== put filler	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-lint	283	== put escaped (escaped links, a dangling one)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-lint	403	== put format (markdown problems)	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+lint	238	== put filler	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+lint	283	== put escaped (escaped links, a dangling one)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+lint	348	== put unpaired (cites alpha without its critic beta)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+lint	403	== put format (markdown problems)	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 lint	448	== lint dangling-article-links	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=dangling-article-links	before named request
 lint	466	== lint article-filler	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-filler	before named request
 lint	484	== lint article-uncited-paragraph	step	R13	R4+R6+R7+M4-W4+M8-lint-runner	same	GET	/api/lint?rule=article-uncited-paragraph	before named request
@@ -220,25 +220,25 @@ lint	1483	## tombstones 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 lint	1484	## uid_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 lint	1485	## sources 5 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
 lint	1491	## source_aliases 0 rows	rows	R13	R6+R13+M8-lint	same			row checkpoint
-exchange	1	# lib, crafted	section	R6	M4-W1+M4-W2+R1+R3+R4	notYet			scenario prerequisite
+exchange	1	# lib, crafted	section	R6	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
 exchange	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 exchange	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 exchange	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 exchange	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 exchange	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-exchange	239	== put walls	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-exchange	485	== put harbour	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-exchange	529	== put kings	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	239	== put walls	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+exchange	485	== put harbour	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+exchange	529	== put kings	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 exchange	573	# home and inc imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-exchange	662	# both went on	section	R7+R9a	M8-initial-import+M4-W3	notYet			scenario prerequisite
+exchange	662	# both went on	section	R7+R9a	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
 exchange	663	== lib: walls, the first paragraph	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
 exchange	914	== home: walls, the same paragraph	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
 exchange	985	== home: walls, another reason	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_walls	before named request
 exchange	1056	== lib: harbour, another paragraph only	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_harbour	before named request
-exchange	1100	== lib: rename kings	step	R9a	R6+R7+R8+identity+M8-initial-import	notYet			scenario prerequisite
+exchange	1100	== lib: rename kings	step	R9a	R9a-branch-rename-replay+identity-history-alias-rows	same	POST	/api/articles/zr_kings/rename	before named request
 exchange	1108	== home: patch kings	step	R7	R7-WritingService+R0-pinned-master-branch-checkpoint	same	PATCH	/api/articles/zr_kings	before named request
-exchange	1153	== lib: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-exchange	1198	== home: a new article	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+exchange	1153	== lib: a new article	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+exchange	1198	== home: a new article	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 exchange	1243	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
 exchange	1244	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
 exchange	1245	== entities/findings.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
@@ -347,22 +347,22 @@ exchange	2137	## tombstones 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			
 exchange	2138	## uid_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	2139	## sources 5 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
 exchange	2145	## source_aliases 0 rows	rows	M8	R17+M8-exchange+identity+M4	notYet			row checkpoint
-links	1	# lib, crafted	section	R6	M4-W1+M4-W2+R1+R3+R4	notYet			scenario prerequisite
+links	1	# lib, crafted	section	R6	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
 links	2	== put alpha	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 links	51	== put beta (challenges alpha)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 links	99	== put gamma (superseded by alpha, refutes beta)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 links	146	== put delta (a filter returns it, nobody cites it)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
 links	193	== put eps (to be deleted)	step	M4-W1+M4-W2	library source/edge writes	notYet			scenario prerequisite
-links	239	== put walls	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-links	485	== put harbour	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
-links	529	== put kings	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	239	== put walls	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+links	485	== put harbour	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
+links	529	== put kings	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	573	# home imported lib	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
-links	618	# both went on	section	R6+R9c	M8-initial-import+M4-W3	notYet			scenario prerequisite
+links	618	# both went on	section	R6+R9c	R17-empty-section-marker; local-writes-have-separate-replay; M8-imports-still-notYet	same			scenario prerequisite
 links	619	== lib: rename delta (cited by walls' reasons)	step	M4-W3+R9c	R1+R7+R9c+M8-initial-import	notYet			scenario prerequisite
 links	676	== lib: put zeta	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
-links	722	== lib: an article citing zeta and the renamed delta	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	722	== lib: an article citing zeta and the renamed delta	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	776	== home: put another zeta (another work, the same citekey)	step	M4-W1	M8-initial-import+source writes	notYet			scenario prerequisite
-links	822	== home: an article citing its zeta and delta's old name	step	R6	R1+R3+R4+R10b+R12+M4-W4	notYet			scenario prerequisite
+links	822	== home: an article citing its zeta and delta's old name	step	R6	R6-whole-put-replay+identity-preservation+owner-2026-12-14-migration-6-R6	intended			scenario prerequisite
 links	876	# lib, whole	section	M8	R17+M8-exchange+R14+M4	notYet			scenario prerequisite
 links	877	== entities/sources.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite
 links	878	== entities/findings.ndjson	step	M8	R17+M8-exchange	notYet			scenario prerequisite

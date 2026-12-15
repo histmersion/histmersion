@@ -1,0 +1,51 @@
+
+article check <slug> [--edits-file <value>] [--body-file <value>] [--kind <value>] [--json] [--body <json>]
+    check edits to an article, or a whole draft, as the review checks a fixer's answer; nothing is written
+
+article coverage <slug>
+    the article's filter against the corpus: sources cited, not used (with reasons), statuses, edges, drift, the critique checklist (disagreements checked), and the generated sections
+
+article delete <slug>
+    delete an article with its versions, links, old slugs and critique reasons
+
+article export <dir> [--json]
+    the article as its Markdown note, with frontmatter and generated coverage
+
+article get <slug> [--brief <value>] [--parts <value>]
+    one article with its backlinks, the sources it cites, its formatting and coverage
+
+article import <dir> [--force] [--json]
+    import one article note; skip a newer stored article unless force is true
+
+article lint <slug>
+    formatting problems in an article's body and summary, its wikilinks resolved as its page resolves them
+
+article lint fix <slug>
+    apply wording-safe formatting repairs to an article's body and summary, written only if it is unchanged
+
+article list [--q <value>] [--tag <value>] [--author <value>] [--place <value>] [--topic <value>] [--status <value>] [--yearFrom <value>] [--yearTo <value>] [--from <value>] [--to <value>] [--minLon <value>] [--minLat <value>] [--maxLon <value>] [--maxLat <value>] [--limit <value>] [--offset <value>] [--title <value>] [--kind <value>] [--text <value>]
+    the compiled articles by kind, title and full text, or citing the sources a filter selects, with the total
+
+article note placement [--body <json>]
+    read a note's slug and kind through the shared note reader without writing
+
+article patch <slug> [--strict] [--clear-filter] [--title <value>] [--summary <value>] [--kind <value>] [--body-file <value>] [--append-file <value>] [--tags-add <value>] [--tags-remove <value>] [--tags-replace <value>] [--regions <value>] [--period <value>] [--if-updated-at <value>] [--filter-query <value>] [--filter-topics <value>] [--filter-tags <value>] [--filter-status <value>] [--filter-places <value>] [--filter-period <value>] [--extra-query <value>] [--reason <value>] [--critique-reason <value>] [--json <json>] [--body <json>]
+    change only the named parts of an article
+
+article put <file.md> [--strict] [--kind <value>] [--json]
+    create an article, or replace the whole of one, under a slug
+
+article rename <slug> [--body <json>]
+    give an article a new slug; the old one stays its alias
+
+article review <slug>
+    an article's review state, the review manager's last word, its goals, the approvals waiting for a person and its review history by run and round
+
+article slugs
+    every article slug in byte order
+
+article version <slug> <versionId>
+    one saved version of an article, its whole body
+
+article versions <slug>
+    the newest saved versions of an article, newest first
