@@ -1,0 +1,7 @@
+package com.histmersion
+package api.catalogue.pictures
+
+final case class CardPicture(uid: CardPicture.Uid)
+object CardPicture:
+  type Uid = String
+  val label = "Picture"

@@ -1,0 +1,6 @@
+package com.histmersion
+package server.views
+
+import api.catalogue.pictures.Picture as WirePicture
+
+def shown(value: WirePicture): WirePicture = value

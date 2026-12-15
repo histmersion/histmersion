@@ -1,0 +1,6 @@
+package com.histmersion
+package api.catalogue.places
+
+import api.catalogue.pictures.CardPicture
+
+final case class Detail(media: Vector[CardPicture])

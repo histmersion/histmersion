@@ -1,0 +1,6 @@
+package com.histmersion
+package api.media.pictures
+
+import api.catalogue.pictures.Picture.Role
+
+final case class Picture(role: Role)

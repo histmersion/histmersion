@@ -1,0 +1,6 @@
+package com.histmersion
+package server
+
+import api.media.pictures.Picture
+
+def shown(value: Picture): Picture = value
