@@ -674,11 +674,14 @@ final class CatalogueReplaySuite extends FunSuite:
             val start = lines.indexOf(heading)
             assert(start >= 0)
             val golden = lines.drop(start + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
+            val actual = DomainPlanOracle(names, titleInIds = true).answer(result, resolved)
             assertEquals(
-              DomainPlanOracle(names, titleInIds = true).answer(result, resolved),
+              actual,
               "200 " + golden.stripSuffix("\n"),
               heading
             )
+            val block = s"$heading\n${actual.drop(4)}\n"
+            assertEquals(DataOracle.replaySection("catalogue/exchange.txt", heading, block), Right(block))
             assertEquals(plan(resolved).hash, result.hash)
           }
           assertEquals(exported(stored(receiving, into, clock)), before)

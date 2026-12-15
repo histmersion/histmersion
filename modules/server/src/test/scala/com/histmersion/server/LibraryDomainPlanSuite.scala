@@ -367,13 +367,16 @@ final class LibraryDomainPlanSuite extends FunSuite:
             ("# home merges lib: the plan, every issue answered", second, answers)
           ).foreach { (heading, result, answers) =>
             val golden = section(heading)
+            val actual = DomainPlanOracle(names).answer(result, answers)
             assertEquals(
-              DomainPlanOracle(names).answer(result, answers),
+              actual,
               "200 " + golden.stripSuffix("\n"),
               heading + "\n" + MergeOracleView.rows(result).mkString("\n") + "\n" + MergeOracleView
                 .effects(result)
                 .toString
             )
+            val block = s"$heading\n${actual.drop(4)}\n"
+            assertEquals(DataOracle.replaySection("library/exchange.txt", heading, block), Right(block))
             assertEquals(plan(answers).hash, result.hash)
           }
           assertEquals(exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock)), before)

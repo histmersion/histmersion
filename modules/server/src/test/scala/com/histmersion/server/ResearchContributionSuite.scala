@@ -794,11 +794,14 @@ final class ResearchContributionSuite extends FunSuite:
             ("# home merges lib: the plan, every issue answered", second, answers)
           ).foreach { (heading, planned, resolved) =>
             val golden = ResearchOracle.blocks("exchange").find(_.heading == heading).getOrElse(fail(heading)).body
+            val actual = DomainPlanOracle(names).answer(planned, resolved)
             assertEquals(
-              DomainPlanOracle(names).answer(planned, resolved),
+              actual,
               "200 " + golden.stripSuffix("\n"),
               heading
             )
+            val block = s"$heading\n${actual.drop(4)}\n"
+            assertEquals(DataOracle.replaySection("research/exchange.txt", heading, block), Right(block))
             assertEquals(accepted(MergePlanner.decide(input, resolved, None)).hash, planned.hash)
           }
           assertEquals(accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot), before)

@@ -39,17 +39,21 @@ final class DataOracleSuite extends FunSuite:
     }
     assertEquals(steps.map(_.answer).toSet, DataOracle.answers.map(_.name).toSet)
 
-  test("every step has a slice and explicit prerequisites and starts without execution credit"):
+  test("execution credit belongs only to the complete S6 replays"):
     val owners =
       Set("S1", "S2", "S3", "S4", "S5a", "S5b", "S5c", "S5d", "S5e", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13")
     DataOracle.steps.foreach { step =>
       assert(owners(step.owner), step.id)
       assert(step.dependencies.nonEmpty, step.id)
-      assertEquals(step.status, "notYet", step.id)
+      val executed = step.answer == "merge/plans.txt" ||
+        (Set("library/exchange.txt", "research/exchange.txt", "catalogue/exchange.txt")(step.answer) &&
+          step.kind == "plan" && step.owner == "S6")
+      assertEquals(step.status, if executed then "same" else "notYet", step.id)
       assert(step.artifacts.nonEmpty, step.id)
       assert(step.artifacts.forall(_.matches("[0-9a-f]{64}")), step.id)
-      assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
+      if !executed then assert(DataOracle.replay(step)(fail("an unimplemented step executed")).isLeft, step.id)
     }
+    assertEquals(DataOracle.steps.count(_.status == "same"), 311)
 
   test("catalogue's three and media's two plan rounds remain individually accountable"):
     def rounds(file: String): Vector[String] =
@@ -58,6 +62,8 @@ final class DataOracleSuite extends FunSuite:
         .map(_.heading)
     assertEquals(rounds("catalogue"), Vector("# the plan, round 1", "# the plan, round 2", "# the plan, round 3"))
     assertEquals(rounds("media"), Vector("# the plan, round 1", "# the plan, round 2"))
+    val media = DataOracle.steps.filter(step => step.answer == "media/exchange.txt" && step.kind == "plan")
+    assert(media.forall(step => step.status == "notYet" && step.dependencies.contains("S5d")))
 
   test("resolution-file comments remain payload and all domain exchange files are assigned"):
     val steps = DataOracle.steps
