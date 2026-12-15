@@ -3687,3 +3687,124 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `a7af9ab384` — `Project media import jobs and render their CLI reports` | wire-kernel `api/kernel/operation/Projection.scala`; cli-kernel `cli/kernel/JobProjection.scala` and test `JobProjectionSuite.scala`; media-wire `api/media/imports/ImportOperations.scala`; cli `cli/CatalogueRendering.scala` and test `MediaImportCommandSuite.scala`; `docs/media-providers.md`; `docs/user-guide/how-to/open-data.md` |
 | `a27fd1d292` — `Prefer guarded Calibre covers before remote acquisition` | media-model `domain/media/covers/SourcePictures.scala`; server `server/{CalibreCover,Composition,histmersionServer}.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite,OpenLibraryCompositionSuite,TestComposition}.scala` |
 | `Record media CLI and source-cover continuation evidence` | this acceptance record |
+
+## 68. S8 Calibre candidates and guarded metadata fallback (2026-12-15)
+
+This continues §67 on `m7-s7`. Calibre-only candidate selection and collection-metadata fallback are now
+supplied. **S7 and S8 remain incomplete.** No original answer, capture or executable-ledger status was changed.
+
+`CoverCandidates.calibre` selects linked books independently of ISBN/OCLC availability and remote checkpoints.
+It excludes sources that already have a cover unless refreshed, applies the named-source filter and ordered
+limit, and preserves master's exact ASCII numeric-id predicate without trimming or accepting Unicode digits.
+The Calibre id is a separate media-owned value, carried by library's existing batched facts port. The same
+library query now also selects `calibre_id`; it still reads only library-owned tables and orders by the unique
+citekey with `COLLATE "C"`. Chimney maps the additional tuple field. No media/library SQL join or per-source
+facts query was added.
+
+Three new cases in the populated `CoverCandidatesContract` run on PostgreSQL and memory. They cover local-only
+books, identifier filtering, order/limit, selected-cover reuse and refresh, remote-checkpoint independence and
+visibility/rollback of a library write in the ambient transaction. The numeric-id policy also has a pure test.
+The focused media-model/candidate/composition gate passed before the next step; evidence is
+`target/m7-s8-calibre-candidates-gate.log`.
+
+When a linked Calibre book has no cover, `CalibreCover.acquire` reads that retained collection's item through
+the guard. The host consumes the SPI's already parsed identifiers using newtype lifts. A usable collection
+ISBN precedes source fallback keys; OCLC is used after unusable ISBNs. Collection metadata refusals stop the
+action. An available local cover does not read metadata, and the legacy direct `store` path still performs no
+metadata lookup. Single-source selection now uses the same strict numeric-id predicate as the batch candidate
+selector. No second Calibre parser or local path is introduced.
+
+The fallback carries an owning-service check of the source's Calibre link. `OpenLibraryService.acquireChecked`
+downloads before its publishing bracket, locks source admission through `AssetService` and the existing
+library-owned `SourceFacts.locked` callback, then checks the link in that same ambient transaction before
+saving a picture, display link or checkpoint. The memory twin holds its corresponding shared transaction.
+The explicit remote-only `acquire` operation uses the same implementation with no additional link condition.
+Locking admission does not touch source metadata. A stale automatic fallback answers the typed
+`SourcePictures.Problem.Changed` conflict with server wording naming the changed Calibre link.
+
+The shared asset contract adds collection ISBN/OCLC fallback, metadata refusal, no unnecessary metadata read,
+source-lock behavior, strict-id consistency and a deterministic preparation race. The race changes Calibre id
+42 to 43 during a successful, missing or failed download. All three refuse publication, retain the independently
+committed library change and publish no cover, display link or zero-result checkpoint. There is no sleeping test.
+These are service and transaction proofs, not a completed covers batch/job or original sequence replay.
+
+### Holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The §53 grammar-dependent replay
+lines stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The independent §8 production policy-reader hold remains:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun in these steps. No dependency-pin change, replacement parser, handwritten settings
+reader, raw-key substitution, suppression or enforcement edit was made. The
+[libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never worked
+around”; the typed-map production reader remains held under that rule. No new owner decision or rule change
+is requested by the completed steps.
+
+S7 still needs production provider-policy/pacing/retry assembly, registration of its HTTP/MCP/CLI operations
+and production registry/CLI snapshots, original report/trace/final-row import execution and restored-copy
+write/latency proofs. The existing HTTP/MCP contract proves a queued 202 response on both stores; it does not
+make an unregistered production endpoint available.
+
+S8 still needs covers-run/job surfaces and batch orchestration, seed/CLI/HTTP assembly of note-file publication,
+the original-body file route through that flow and post-ingest illustration/cover selection. Original
+covers/imports sequence execution, stored-row comparisons, bounded oversized-cover classification/wording
+and restored-copy write/latency proofs remain required. These independent tasks are not marked passing or
+attributed entirely to the library holds.
+
+### Verification
+
+Every required final check passed. The full seventeen-task sweep in
+`target/m7-s8-calibre-fallback-atomic-gates.log` passed root `Test/compile`, uncached tests for all six media
+parts, all six catalogue parts, library-model, library-infra, architecture and server. It also begins with
+the focused **282-case, five-suite** asset/composition gate. The final strict-id refinement changed only
+server implementation/test sources; root compilation, architecture and the complete server suite passed
+again in `target/m7-s8-calibre-id-final-gates.log`. The earlier lower-part results apply to their unchanged
+final sources and dependencies. No case failed or was ignored in these successful executions.
+
+The latest complete task executions for each part total **2,365 cases in 309 suite executions**:
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed after the final server-only change |
+| six media `testOnly *` tasks | 132 cases in 38 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| library-model and library-infra `testOnly *` | 472 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed, including the final rerun |
+| server `testOnly *` | 1,272 cases in 134 suites passed, including all four 71-case asset variants, both composition cases and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-calibre-id-final-format-check.log` |
+| package/import declarations | 29 changed Scala files inspected; none require changes; `target/m7-s8-calibre-id-imports-final.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+The source-lock and metadata-fallback changes required no compiler, library, formatter, timeout or
+authorization waiver. The final server-only refinement aligns previously inspected source-id selection
+with the exact batch predicate; the new shared regression covers whitespace and Unicode digits. Successful
+sbt loads still print the untagged clone's `fatal: No names found, cannot describe anything.` diagnostic;
+it was not silenced. No original answer or registry snapshot was re-recorded.
+
+All database fixtures used scoped `_test` names on loopback port 55473. Provider traffic was scripted;
+Calibre files and converter fixtures used temporary directories. The foreground sbt server used GraalVM
+Community Java 25.0.5.1 and headless AWT, with the converter enabled and model downloads disabled. No
+update-oracle environment variable, live provider request, paid provider, schema change, dependency-pin
+change, enforcement edit, push, merge, reset, stash, other-branch change or Metals session was used.
+Both source steps were committed with `git commit -S` and contain `gpgsig` headers.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `ca6a3c9e2b` — `Select Calibre-only cover candidates through library facts` | media-model `domain/media/covers/CoverCandidates.scala` and test `CoverChoiceSuite.scala`; library-model `domain/library/sources/Source.scala`; library-infra `domain/library/sources/PostgresCoverSources.scala`; server test `server/CoverCandidatesContract.scala` |
+| `9d8b15643a` — `Recheck Calibre fallback identities before publishing covers` | media-model `domain/media/assets/AssetService.scala`, `domain/media/covers/{OpenLibraryService,SourcePictures}.scala`; media-surface test `domain/media/assets/FigureUploadsSuite.scala`; server `server/{CalibreCover,ServerAnswers}.scala`; server tests `server/{AssetServiceContract,OpenLibraryCompositionSuite}.scala` |
+| `Record Calibre candidate and fallback publication evidence` | this acceptance record |
