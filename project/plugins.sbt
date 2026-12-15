@@ -1,4 +1,4 @@
-addSbtPlugin("com.kubuszok" % "sbt-kubuszok" % "0.2.6")
+addSbtPlugin("com.kubuszok" % "sbt-kubuszok" % "0.2.7")
 
 libraryDependencies += ("org.scala-js" %% "scalajs-env-jsdom-nodejs" % "1.1.1")
   .cross(CrossVersion.for3Use2_13)
