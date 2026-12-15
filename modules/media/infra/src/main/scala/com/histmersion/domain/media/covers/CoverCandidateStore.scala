@@ -5,8 +5,8 @@ import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.problem.Problems
 import domain.media.assets.Asset
 import kernel.boundary.db.NewtypeDb.given
-import util.database.Sql.rows
 import util.database.SharedTransactor
+import util.database.Sql.rows
 
 import com.augustnagro.magnum.sql
 
