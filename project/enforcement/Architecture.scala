@@ -150,7 +150,7 @@ object Architecture {
 
   val infraMechanisms: Seq[String] = Seq("util.database", "util.storage", "util.process", "util.http", "util.plugins")
 
-  val yamlWriters: Seq[String] = Seq("library", "research")
+  val yamlWriters: Seq[String] = Seq("library", "research", "util.data")
 
   val rasterWriters: Seq[String] = Seq("util.basemap", "catalogue", "media")
 
