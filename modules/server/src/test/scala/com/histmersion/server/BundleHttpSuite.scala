@@ -82,7 +82,8 @@ final class BundleHttpSuite extends FunSuite:
       BundleService.InMemory(archives, backups.permit),
       defaults.origins,
       Live.fixed(settings),
-      backups.permit
+      backups.permit,
+      defaults.planning
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
     val composition = TestComposition(

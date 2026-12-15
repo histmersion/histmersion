@@ -27,6 +27,8 @@ trait Carried extends SharedCapability:
   def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, Option[A]]
 
 object Carried:
+  trait Planned extends Carried, PlanRules
+
   final case class Mark(uid: Id[Record], origin: Id[Origin], updated: Bundle.Time, creator: Creator)
 
   final case class Site(clock: Clock, ids: IdSource, origin: Id[Origin]):

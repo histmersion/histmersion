@@ -5,8 +5,7 @@ import api.catalogue.periods.PeriodsOperations
 import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
-import config.data.BundlesConfig
-import config.data.DataConfig
+import config.data.{BundlesConfig, DataConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
@@ -122,13 +121,22 @@ import util.basemap.{
 import util.data.backup.Restore
 import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
 import util.data.credits.Credits
-import util.data.exchange.{BundleEncoding, BundleService, ManifestEncoding, StoredBundles}
+import util.data.exchange.{
+  BundleEncoding,
+  BundleService,
+  ManifestEncoding,
+  MergeHistory,
+  MergePlanner,
+  MergePlans,
+  MergeRule,
+  StoredBundles
+}
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Response
 import util.http.{Http, HttpProblem, Url}
-import util.identity.{Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
+import util.identity.{IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
@@ -812,7 +820,25 @@ object TestComposition:
       clock
     )
     val origins = OriginService.InMemory(Some(Origin(origin, None, Record.Time.lift.carried(Source.Time.of(clock)))))
-    BundleWiring(BundleService.InMemory(archives, backups.permit), origins, Live.fixed(settings), backups.permit)
+    val memory = SharedMemory()
+    val foundation = MergeRule.Set.Foundation(
+      origins,
+      IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty)),
+      MergeHistory.InMemory(memory.cell(MergeHistory.State.empty)),
+      memory
+    )
+    val snapshots = MergeRule.Set
+      .of(Composition.dataRegistry, Vector.empty, foundation)
+      .fold(problems => throw AssertionError(problems.toString), identity)
+    val plans = MergePlans.InMemory(MergePlanner.InMemory(memory.cell(()), snapshots), snapshots, archives)
+    val mergeSettings = MergeConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
+    BundleWiring(
+      BundleService.InMemory(archives, backups.permit),
+      origins,
+      Live.fixed(settings),
+      backups.permit,
+      BundleWiring.Planning(plans, Live.fixed(mergeSettings))
+    )
 
   def backups: BackupWiring^ =
     val archives = StoredArchives(
