@@ -15,6 +15,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 
 import java.time.{Clock, Duration, Instant}
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 import scala.caps.SharedCapability
@@ -37,6 +38,13 @@ object Bundle:
   type Time = Time.T
   object Time extends Newtype[Instant, Pure]:
     def now(clock: Clock): Time = carry(clock.instant())
+    def advanced(now: Time, previous: Option[Time]): Time =
+      val instant = unwrap(now).truncatedTo(ChronoUnit.MICROS)
+      carry(
+        previous.fold(instant)(before =>
+          if instant.isAfter(unwrap(before)) then instant else unwrap(before).plusNanos(1000L)
+        )
+      )
     private[exchange] def at(instant: Instant): Time = carry(instant)
     def newer[A](value: A, time: Time, since: Option[Time]): Option[A] =
       Option.when(since.forall(previous => unwrap(time).isAfter(unwrap(previous))))(value)

@@ -2124,3 +2124,65 @@ The temporary source directory `target/m8-s5d-work/` was deleted. The 37 task lo
 listing those exact verified files. Both failed before execution with
 `Rejected("approval request failed")`, without a further reason. No alternate deletion mechanism was
 used. Removing those logs remains blocked by approval review; the source work and validation are complete.
+## 39. S7 — resolution and session work, stopped at strict stored decoding
+
+`m8-s7` starts at the validated S6 evidence commit `39370e2e55`. Commit `c2a9433c9d`,
+`Define merge resolution precedence and editable templates`, adds domain `exchange/Resolution.scala`
+and `ResolutionSuite.scala` in util-data-model. It preserves complete-answer override precedence, optional
+edition/bundle overrides, foreign-bundle refusal, flag argument separators, conditional/default/policy
+template lines and lossless YAML replacement-text chomping. Its five pure cases pass.
+
+The next coherent change adds `Session.Service`, PostgreSQL persistence and its in-memory twin. Session
+updates require the exact previous timestamp, compare-and-set in SQL, take the maintenance permit and join
+the ambient shared transaction. Timestamps retain PostgreSQL microsecond precision and advance beyond a
+frozen or regressing clock. The stored resolution shape represents the existing schema's `{}` as absent
+optional resolution/policy fields; it has no constructor defaults. Derivable mappings use Chimney.
+
+Util-data-model and util-data-infra compile. `SessionSuite` passes two pure cases. One shared
+`SessionContractSuite` passes all ten database/memory cases: full Unicode/text round trips, absent sessions,
+strict revisions and stale writers, outer rollback and visibility, maintenance admission and refusal to
+upgrade a read-only ambient snapshot. Tests connect only to `127.0.0.1:55473` scratch `*_test` databases.
+
+**S7 is blocked and is not complete.** `ResolutionRowSuite` passes the valid/empty-object round trip but
+fails its malformed/unknown-fields case with the exact input `{"unknown":1}`: the default derived codec
+ignores that key and produces an empty resolution. The failing assertion is retained. The final focused
+invocation is `util-data-infra/testOnly *ResolutionRowSuite`: two cases, one failed, none ignored.
+
+The direct strict derived-codec attempt produced this compiler diagnostic:
+
+```text
+[E-SCHEMA] a second JsoniterConfig: codecs and schemas share the one in wire-kernel
+(rewrite/design/kernel.md §6)
+```
+
+The rejected declaration was `given config: JsoniterConfig = JsoniterConfig.default.withSkipUnexpectedFields(false)`
+on the stored resolution companion. It is not retained. The task forbids enforcement edits and requires a
+stop when one is needed. Stored JSON must decode its own shape without silently replacing unrecognized data
+with an empty session; a manual codec or an unguarded second configuration is not substituted.
+
+Proposed owner prerequisite: move the existing shared JSON configuration into `boundary-json`, re-export it
+from `wire-kernel`, and adjust E-SCHEMA's single permitted home in a separate enforcement change. Both infra
+and wire-kernel already depend on boundary-json. Stored and wire derivations can then consume the same
+strict configuration without another module edge or a second local configuration. Proposed subject:
+`Share strict JSON configuration with stored codecs`. This is a proposal, not an adopted rule change.
+
+The session change's file ownership, relative to each part's Scala source/test root:
+
+| Scope | Files |
+|---|---|
+| Domain session and revisions | util-data-model `exchange/Session.scala`, `exchange/Bundle.scala`; test `exchange/SessionSuite.scala` |
+| PostgreSQL and stored shapes | util-data-infra `exchange/PostgresSessionRepository.scala`, `stored/exchange/{ResolutionRow,SessionRow}.scala` |
+| Shared contract and retained refusal | util-data-infra tests `exchange/SessionContractSuite.scala`, `stored/exchange/ResolutionRowSuite.scala` |
+| Acceptance and blocker evidence | `rewrite/m8/acceptance.md`, this section |
+
+The staged-file format check passes its canary and all tracked sources. The written-import audit inspects
+all ten changed Scala files with zero mismatches; `git diff --check` passes. These checks do not override the
+failed stored-decoding test. The complete root compile/test matrix was not repeated for incomplete S7;
+§38 remains the complete validation of S6 before this branch.
+
+Still unimplemented in S7: strict stored-resolution decoding, merge/decision/ledger history services and
+their stable queries/contracts, resolution-file parsing, production planning/session/history REST and MCP
+operations, CLI file/flag projections, read equivalence and S7 ledger credit. Unused surface/parser drafts
+were removed. No original answer or execution-ledger row changed. Media's `media/exchange.txt` headings
+`# the plan, round 1` and `# the plan, round 2` remain pending on S5d exactly as recorded in §37.
+No enforcement source, library allowance, canary or suppression changed, and nothing was pushed.
