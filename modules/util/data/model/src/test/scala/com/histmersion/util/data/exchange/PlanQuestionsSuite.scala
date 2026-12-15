@@ -43,6 +43,20 @@ final class PlanQuestionsSuite extends FunSuite:
     importable = Set.empty
   )
   private def gate: Issue = issue(Id("S-gate"), PlanQuestions.Kind.SameWork, Vector(Alt.Map, Alt.Both))
+
+  test("persisted decisions round-trip every alternative and reject malformed arguments"):
+    Alt.values.foreach { alternative =>
+      val value = choice(alternative)
+      assertEquals(Choice.read(value.wire), Right(value))
+    }
+    assertEquals(Choice.read(PlanQuestions.Text("  map: target  ")), Right(choice(Alt.Map)))
+    assertEquals(
+      Choice.read(PlanQuestions.Text("file: chapter:part.md")),
+      Right(Choice(Alt.File, Some(PlanRelabels.Label("chapter:part.md"))))
+    )
+    Vector("", "unknown", "Map:target", "map", "map: ", "keep-left:target", "both:").foreach { value =>
+      assert(Choice.read(PlanQuestions.Text.read(value)).isLeft)
+    }
   private def field: Issue = issue(
     Id("S-field"),
     PlanQuestions.Kind.YearDiffers,

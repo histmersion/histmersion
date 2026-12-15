@@ -6,10 +6,12 @@ import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import util.data.registry.{Contribution, Registry}
 import util.database.Schema
-import util.identity.Record
+import util.database.SharedTransactor
+import util.identity.{IdentityExchange, OriginService, Record}
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.numeric.Positive
+import io.scalaland.chimney.dsl.*
 
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
@@ -93,7 +95,8 @@ object MergeRule:
               labels = labels,
               remembered = base.remembered,
               problems = base.problems,
-              bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap
+              bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
+              removedAliases = base.removedAliases
             )
           }
         case _: Pending => Left(NonEmptyVector.one(Refused.ChangedRequest))
@@ -110,11 +113,45 @@ object MergeRule:
         tombstoned: Values[Id[Record]],
         live: Values[Id[Record]],
         remembered: Map[PlanQuestions.Id, PlanQuestions.Choice],
-        problems: Vector[Problems]
+        problems: Vector[Problems],
+        removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty
     )
 
     trait Foundation extends SharedCapability:
       def detached: Either[Problems, Base]
+
+    object Foundation:
+      def apply(
+          origins: OriginService,
+          identity: IdentityExchange,
+          history: MergeHistory,
+          shared: SharedTransactor
+      ): Foundation = Implementation(origins, identity, history, shared)
+
+      final private class Implementation(
+          origins: OriginService,
+          identity: IdentityExchange,
+          history: MergeHistory,
+          shared: SharedTransactor
+      ) extends Foundation:
+        def detached: Either[Problems, Base] = shared.readOnly {
+          for
+            here <- origins.here()
+            identities <- identity.snapshot(None)
+            previous <- history.snapshot
+          yield Base(
+            here.transformInto[Bundle.Instance],
+            identities.redirects.map(value => value.retired -> value.current).toMap,
+            previous.ledger,
+            tombstoned = identities.tombstones.map(_.record).toSet,
+            live = Values.empty,
+            previous.remembered,
+            Vector.empty,
+            identities.removed
+              .map(value => PlanRelabels.Label.lift.carried(value.name) -> Bundle.Time.lift.carried(value.deleted))
+              .toMap
+          )
+        }
 
     def of[C^](
         registry: Registry,
