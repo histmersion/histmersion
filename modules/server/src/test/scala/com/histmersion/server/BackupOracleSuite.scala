@@ -49,7 +49,7 @@ final class BackupOracleSuite extends FunSuite:
             val configured = before
               .withUserText(s"""histmersion.backups {
             dir = $directory
-            pg-bin-dir = "../../runtime/postgres/.pixi/envs/default/bin"
+            pg-bin-dir = ""
             keep = 2
             request-wait-seconds = 30
           }""")
@@ -60,7 +60,7 @@ final class BackupOracleSuite extends FunSuite:
               .nodes(graph)
               .fold(problems => fail(problems.toString), identity)
             val answers = Scope.supervisedWith(files) {
-              val wiring = BackupWiring.live(nodes, settings, None, clock)
+              val wiring = BackupWiring.live(nodes, settings, PostgresFixture.searchPath, clock)
               val controllers = BackupControllers(wiring.service, wiring.jobs, wiring.settings, clock, ServerAnswers())
               given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
               given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)

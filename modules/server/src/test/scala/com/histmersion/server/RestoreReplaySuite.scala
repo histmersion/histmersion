@@ -93,7 +93,7 @@ final class RestoreReplaySuite extends FunSuite:
                   .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
                   .flatMap(
                     _.withUserText(
-                      s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"../../runtime/postgres/.pixi/envs/default/bin\""
+                      s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"\""
                     )
                   )
                   .fold(problems => fail(problems.toString), identity)
@@ -102,7 +102,7 @@ final class RestoreReplaySuite extends FunSuite:
                 val maintenanceNodes =
                   MaintenanceWiring.nodes(graph).fold(problems => fail(problems.toString), identity)
                 val backups =
-                  BackupWiring.live(backupNodes, sourceSettings, None, TestComposition.clock)
+                  BackupWiring.live(backupNodes, sourceSettings, PostgresFixture.searchPath, TestComposition.clock)
                 given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
                 val archive = backups.service
                   .create(Backup.Time.now(TestComposition.clock), Backup.Keep(2))
@@ -117,7 +117,7 @@ final class RestoreReplaySuite extends FunSuite:
                         targetSettings,
                         reader,
                         summon[Database.Held],
-                        None,
+                        PostgresFixture.searchPath,
                         TestComposition.clock
                       )
                       val boot = OriginService(target.transactor, PostgresOriginRepository())
