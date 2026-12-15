@@ -348,7 +348,20 @@ object AutomationExchange:
     def queued(value: QueueItem, template: BundlePlan.Line): Either[Problems, AutomationPlan.QueueRow] =
       val previous =
         queueTemplates.find(_.uid == value.mark.uid).getOrElse(readFromString[QueueLine](Text.raw(template.payload)))
-      queueLine(QueueLine.of(value).modify(_.creator).using(_.filter(_ => previous.creator.nonEmpty))).map(
+      val created = if previous.createdAt.time.contains(value.createdAt) then previous.createdAt
+      else QueueLine.Time.of(value.createdAt)
+      val done =
+        value.doneAt.map(time => previous.doneAt.filter(_.time.contains(time)).getOrElse(QueueLine.Time.of(time)))
+      queueLine(
+        QueueLine
+          .of(value)
+          .modify(_.creator)
+          .using(_.filter(_ => previous.creator.nonEmpty))
+          .modify(_.createdAt)
+          .setTo(created)
+          .modify(_.doneAt)
+          .setTo(done)
+      ).map(
         _.modify(_.line).using(line =>
           line
             .modify(_.foreign)

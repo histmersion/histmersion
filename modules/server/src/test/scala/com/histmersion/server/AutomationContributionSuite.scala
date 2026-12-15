@@ -236,6 +236,26 @@ final class AutomationContributionSuite extends FunSuite:
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: incoming worklist timestamp spelling retains its captured revision") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val _ = add(work, QueueItem.List.Tasks, QueueItem.Text("inspect walls"))
+          val original = request(work)
+          val entry = AutomationProtocol.contribution.carried.find(_.name == Kind.QueueItem.entry).get
+          val incoming = original.entries.map { row =>
+            if row.name != entry.name then row
+            else
+              val payload =
+                Text.payload(Text.raw(row.payload).replace("2026-01-02T03:04:05Z", "2026-01-02T03:04:05.000000Z"))
+              PlanMerge.Entry(entry.name, value(codec.stamped(entry, payload, Bundle.File.Lines(1))))
+          }
+          val expected = readFromString[QueueLine](Text.raw(incoming.head.payload)).rev.get
+          val result = value(planner(home).plan(original.modify(_.entries).setTo(incoming))(using readGrant))
+          assertEquals(result.rows.map(_.line.foreignRev), Vector(BundlePlan.Rev.lift.carried(expected)))
+        }
+      }
+    }
+
     test(s"${twin.label}: carried deletion ancestry asks before removing a goal changed here") {
       withWorld(twin) { home =>
         withWorld(Twin.Memory, 1000L) { work =>
@@ -704,5 +724,6 @@ final class AutomationContributionSuite extends FunSuite:
   }
 
   private object Text extends Newtype[String, Pure]:
+    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
     def subject(value: QueueItem.Id): Subject = Subject.lift.carried(carry(value.toString))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
