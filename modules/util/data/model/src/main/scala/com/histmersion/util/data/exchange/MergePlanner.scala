@@ -44,7 +44,8 @@ object MergePlanner:
       labels: Map[Kind, Set[PlanRelabels.Label]],
       remembered: Map[PlanQuestions.Id, PlanQuestions.Choice],
       problems: Vector[Problems],
-      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
+      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
+      removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty
   ):
     def localUid(foreign: Id[Record]): Id[Record] =
       @tailrec def follow(uid: Id[Record], seen: Set[Id[Record]]): Id[Record] = aliases.get(uid) match

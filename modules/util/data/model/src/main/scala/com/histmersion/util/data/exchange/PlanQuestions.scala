@@ -151,6 +151,19 @@ object PlanQuestions:
     private[PlanQuestions] def choice(value: Choice): Text =
       carry(unwrap(value.kind.wire) + value.argument.fold("")(argument => ":" + unwrap(lift.carried(argument))))
 
+    private[PlanQuestions] def parsed(value: Text): Either[Problems, Choice] =
+      val text = unwrap(value).trim
+      val separator = text.indexOf(':')
+      val kind = if separator < 0 then text else text.take(separator)
+      val argument = Option.when(separator >= 0)(PlanRelabels.Label.lift.carried(carry(text.drop(separator + 1).trim)))
+      Alternative.values
+        .find(value => unwrap(value.wire) == kind)
+        .toRight(NonEmptyVector.one(Refused.Unknown(value)))
+        .flatMap { alternative =>
+          val choice = Choice(alternative, argument)
+          choice.checked.map(_ => choice)
+        }
+
     private[PlanQuestions] def checked(value: Choice): Either[Problems, Unit] =
       val needsArgument = value.kind match
         case Alternative.Map | Alternative.RenameLeft | Alternative.RenameRight | Alternative.File => true
@@ -223,6 +236,8 @@ object PlanQuestions:
   final case class Choice(kind: Alternative, argument: Option[PlanRelabels.Label]) derives CanEqual:
     def wire: Text = Text.choice(this)
     def checked: Either[Problems, Unit] = Text.checked(this)
+  object Choice:
+    def read(value: Text): Either[Problems, Choice] = Text.parsed(value)
   final case class Answer(issue: Id, choice: Choice, text: Option[Diff3.Text]) derives CanEqual
   final case class Condition(issue: Id, when: Alternative) derives CanEqual
   final case class Decision(choice: Choice, by: DecidedBy) derives CanEqual
@@ -258,4 +273,5 @@ object PlanQuestions:
     case Alternative(issue: Id, choice: PlanQuestions.Alternative)
     case Conditional(issue: Id, condition: Condition)
     case Argument(choice: PlanQuestions.Alternative)
+    case Unknown(value: Text)
     def outcome: Outcome = Outcome.Conflict
