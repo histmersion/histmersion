@@ -50,7 +50,7 @@ import util.data.exchange.{
   PlanRelabels
 }
 import util.data.registry.Registry
-import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
+import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedState, SharedTransactor, TestDatabase}
 import util.identity.{Alias, IdentityExchange, Ids, Origin, PostgresIdentityExchange, Record}
 import util.nonempty.NonEmptyVector
 
@@ -80,7 +80,8 @@ final class ResearchContributionSuite extends FunSuite:
       identities: IdentityExchange,
       transaction: SharedTransactor,
       carried: ResearchExchange,
-      citations: CitationService
+      citations: CitationService,
+      planning: Option[SharedState[Unit]]
   ):
     def writer(site: Carried.Site): WritingService = WritingService(
       WritingService.Site(
@@ -146,7 +147,8 @@ final class ResearchContributionSuite extends FunSuite:
             identities,
             memory,
             ResearchExchange(exchange, memory, codec, Bundle.Chunk(2)),
-            CitationService.InMemory(library, citationSite(sources))
+            CitationService.InMemory(library, citationSite(sources)),
+            Some(memory.cell(()))
           )
         )
       case Twin.Postgres =>
@@ -170,7 +172,8 @@ final class ResearchContributionSuite extends FunSuite:
                 IdentityExchange(database.transactor, PostgresIdentityExchange()),
                 database.transactor,
                 BundleWiring.research(database.transactor, database.transactor, Bundle.Chunk(2)),
-                CitationService(database.transactor, PostgresEdgeRepository(), citationSite(sources))
+                CitationService(database.transactor, PostgresEdgeRepository(), citationSite(sources)),
+                None
               )
             )
           }
@@ -326,7 +329,10 @@ final class ResearchContributionSuite extends FunSuite:
             Vector.empty
           )
         )
-    MergePlanner(home.transaction, accepted(MergeRule.Set.of(registry, Vector(home.carried), foundation)))
+    val snapshots = accepted(MergeRule.Set.of(registry, Vector(home.carried), foundation))
+    home.planning match
+      case Some(state) => MergePlanner.InMemory(state, snapshots)
+      case None        => MergePlanner(home.transaction, snapshots)
 
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
   private def plannedArticle(result: MergePlanner.Result): ResearchLine.Article =
