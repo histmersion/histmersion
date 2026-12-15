@@ -11,8 +11,6 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
-import java.util.Locale
-
 trait PlaceExchange:
   def candidates(using ReadTx): Either[Problems, Vector[Place]]
   def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
@@ -41,14 +39,7 @@ object PlaceExchange:
       }
 
     def matches(other: Recorded, spatial: Match): Match =
-      def label(value: Place.Label): String = Place.Label
-        .rawOf(value)
-        .toLowerCase(Locale.ROOT)
-        .replaceAll("\\b(of|the|and)\\b", "")
-        .replaceAll("[^a-z0-9]+", "")
-      if place.kind == other.place.kind && label(place.label) == label(other.place.label) && spatial == Match.Same
-      then Match.Same
-      else Match.Different
+      place.matches(other.place, spatial)
 
     def chosen(other: Recorded, choice: Choice): Recorded = choice match
       case Choice.Local    => this

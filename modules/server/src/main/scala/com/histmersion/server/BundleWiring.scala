@@ -113,7 +113,7 @@ object BundleWiring:
       shared: SharedTransactor,
       sources: SourceService,
       page: Bundle.PageSize
-  ): Carried^ =
+  ): CatalogueExchange^ =
     CatalogueExchange(
       CatalogueExchange.Database(transactor, shared),
       PlaceExchange(PostgresPlaceExchange()),
@@ -122,7 +122,8 @@ object BundleWiring:
       AttestationExchange(PostgresAttestationExchange()),
       PostgresCatalogueAuxiliary(),
       catalogueReferences(sources),
-      page
+      page,
+      BundleEncoding.withManifests(ManifestEncoding())
     )
 
   def catalogueReferences(sources: SourceService): CatalogueReferences = new CatalogueReferences:

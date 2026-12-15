@@ -75,6 +75,23 @@ object Attestation:
     private[catalogue] def rawOf(value: Quote): String = unwrap(value)
 
     private[evidence] def reanchored(quote: Quote, attestation: Attestation, text: Passage.Text): Option[Attestation] =
+      located(quote, attestation.prefix, attestation.suffix, attestation.charStart, text).map(position =>
+        attestation
+          .modify(_.charStart)
+          .setTo(Some(CharStart.lift.carried(position.start)))
+          .modify(_.charEnd)
+          .setTo(Some(CharEnd.lift.carried(position.end)))
+          .modify(_.chunkOrd)
+          .setTo(None)
+      )
+
+    def located(
+        quote: Quote,
+        prefix: Option[Prefix],
+        suffix: Option[Suffix],
+        hint: Option[CharStart],
+        text: Passage.Text
+    ): Option[Passage.Match] =
       val body = Passage.Text.rawOf(text)
       val needle = unwrap(quote)
       if needle.isEmpty then None
@@ -87,23 +104,18 @@ object Attestation:
           occurrences(body = normalized, needle = wanted).map(start =>
             (positions(start), positions(start + wanted.length - 1) + 1)
           )
-        val prefix = attestation.prefix.fold("")(Prefix.rawOf)
-        val suffix = attestation.suffix.fold("")(Suffix.rawOf)
+        val beforeText = prefix.fold("")(Prefix.rawOf)
+        val afterText = suffix.fold("")(Suffix.rawOf)
         locations
           .minByOption { (start, end) =>
-            val before = body.take(start).reverseIterator.zip(prefix.reverseIterator).takeWhile((a, b) => a == b).length
-            val after = body.drop(end).iterator.zip(suffix.iterator).takeWhile((a, b) => a == b).length
-            val distance = attestation.charStart.fold(0L)(hint => (start.toLong - CharStart.rawOf(hint).toLong).abs)
+            val before =
+              body.take(start).reverseIterator.zip(beforeText.reverseIterator).takeWhile((a, b) => a == b).length
+            val after = body.drop(end).iterator.zip(afterText.iterator).takeWhile((a, b) => a == b).length
+            val distance = hint.fold(0L)(hint => (start.toLong - CharStart.rawOf(hint).toLong).abs)
             (-before - after, distance, start)
           }
           .map { (start, end) =>
-            attestation
-              .modify(_.charStart)
-              .setTo(Some(CharStart.lifted(start)))
-              .modify(_.charEnd)
-              .setTo(Some(CharEnd.lifted(end)))
-              .modify(_.chunkOrd)
-              .setTo(None)
+            Passage.Match(Passage.Match.Start.at(start), Passage.Match.End.at(end))
           }
 
     private def occurrences(body: String, needle: String): Vector[Int] =
