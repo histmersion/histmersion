@@ -5,6 +5,7 @@ import domain.kernel.entity.Id
 import util.identity.Record
 
 import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
 
 import java.util.UUID
 
@@ -14,6 +15,7 @@ final class BundlePlanSuite extends FunSuite:
   private val before = Rev("before")
   private val changed = Rev("changed")
   private val localized = Rev("localized")
+  final private case class Generated(plan: BundlePlan, membership: Membership, permutation: Vector[Rev])
 
   test("only inserts, fast-forwards and deletes change a row"):
     Decision.values.toVector.foreach { decision =>
@@ -104,3 +106,41 @@ final class BundlePlanSuite extends FunSuite:
     assertEquals(BundlePlan.cascaded(initial, dependencies, Set.empty), expected)
     assertEquals(BundlePlan.cascaded(initial, dependencies.reverse, Set.empty), expected)
     assertEquals(BundlePlan.cascaded(expected, dependencies, Set.empty), expected)
+
+  test("generated ancestry decisions survive revision relabeling and repeated evaluation"):
+    val palette = Vector(before, changed, localized, Rev.deleted)
+    val value = Gen.oneOf(palette)
+    val ledger = Gen.option(for
+      foreign <- value
+      after <- Gen.option(value)
+    yield Ledger(foreign, after))
+    val state: Gen[Generated] = for
+      foreign <- value
+      translated <- value
+      current <- Gen.option(value)
+      remembered <- ledger
+      presence <- Gen.oneOf(Presence.values.toVector)
+      membership <- Gen.oneOf(Membership.values.toVector)
+      permutation <- Gen.pick(3, palette.take(3)).map(_.toVector)
+    yield Generated(BundlePlan(foreign, translated, Local(current, presence, remembered)), membership, permutation)
+    val law = Prop.forAll(state) { generated =>
+      val plan = generated.plan
+      val membership = generated.membership
+      val permutation = generated.permutation
+      val mapped = (palette.take(3).zip(permutation) :+ (Rev.deleted -> Rev.deleted)).toMap
+      val local = plan.local
+      val renamed = BundlePlan(
+        mapped(plan.foreign),
+        mapped(plan.localized),
+        Local(
+          local.rev.map(mapped),
+          local.presence,
+          local.ledger.map(value => Ledger(mapped(value.foreign), value.after.map(mapped)))
+        )
+      )
+      plan.entity(membership) == renamed.entity(membership) &&
+      local.tombstone(membership) == renamed.local.tombstone(membership) &&
+      plan.entity(membership) == plan.entity(membership)
+    }
+    val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(1000), law)
+    assert(result.passed, result.toString)
