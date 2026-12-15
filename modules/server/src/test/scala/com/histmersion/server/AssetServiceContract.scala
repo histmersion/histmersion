@@ -626,6 +626,61 @@ abstract class AssetServiceContract extends FunSuite:
       figures
     )
 
+  test("the seed assembly reports malformed notes and continues in code-point filename order"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val corpus = Files.inMemory(Location.Scratch)
+      val directory = Key("wiki/sources")
+      val first = directory / Key("a.md")
+      val second = directory / Key("\uE000.md")
+      val third = directory / Key("𐀀.md")
+      val _ = loaded(corpus.write(first, Content.utf8("unframed")))
+      val _ = loaded(corpus.write(third, Content.utf8("---\ncitekey: zq_seed_third\ntitle: Third\n---\nNotes.")))
+      val _ = loaded(corpus.write(second, Content.utf8("---\ncitekey: zq_seed_second\ntitle: Second\n---\nNotes.")))
+      val _ = loaded(corpus.write(directory / Key("ignore.txt"), Content.utf8("unframed")))
+      val measure = new NewFigure.Measure:
+        def file(name: Name, bytes: Bytes): NewFigure.File = NewFigure.File(name, bytes, None, None)
+      val seed =
+        NoteSeed(corpus, NoteFiles(corpus, NoteYaml(), measure, Bytes.Limit(1024L)), world.notes, world.sources)
+      val report = loaded(seed.run(directory, NoteFiles.Overwrite.Replace, creator))
+      assertEquals(report.notes.map(_.note), Vector(first, second, third))
+      assertEquals(report.notes.head.outcome.left.map(_.toVector), Left(Vector(SourceNote.Problem.Unframed)))
+      assert(report.notes.tail.forall(_.outcome.isRight))
+      assertEquals(loaded(world.sources.get(Citekey("zq_seed_second"))).title, Source.Title("Second"))
+      assertEquals(loaded(world.sources.get(Citekey("zq_seed_third"))).title, Source.Title("Third"))
+    }
+
+  test("the seed assembly rolls back a refused figure and still publishes the next note"):
+    admitted(refusing = true) { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.sources.get(key))
+      val corpus = Files.inMemory(Location.Scratch)
+      val directory = Key("wiki/sources")
+      val _ = loaded(
+        corpus.write(directory / Key("a.md"), Content.utf8("---\ncitekey: zqfig2001_tell\ntitle: Refused\n---\nNotes."))
+      )
+      val _ = loaded(
+        corpus.write(directory / Key("b.md"), Content.utf8("---\ncitekey: zq_seed_after\ntitle: After\n---\nNotes."))
+      )
+      val _ = loaded(
+        corpus.write(
+          Key("md/zqfig2001_tell/figures/refused.png"),
+          Content.ofVector(Bytes.vector(figure(Name("refused.png"), 1).bytes))
+        )
+      )
+      val measure = new NewFigure.Measure:
+        def file(name: Name, bytes: Bytes): NewFigure.File = NewFigure.File(name, bytes, None, None)
+      val seed =
+        NoteSeed(corpus, NoteFiles(corpus, NoteYaml(), measure, Bytes.Limit(1024L)), world.notes, world.sources)
+      val report = loaded(seed.run(directory, NoteFiles.Overwrite.Replace, creator))
+      assertEquals(report.notes.size, 2)
+      assert(report.notes.head.outcome.isLeft)
+      assert(report.notes.last.outcome.isRight)
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(figures(world), Vector.empty)
+      assertEquals(loaded(world.sources.get(Citekey("zq_seed_after"))).title, Source.Title("After"))
+    }
+
   test("a source note publishes its normalized body and additive figures in one shared operation"):
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -647,9 +702,11 @@ abstract class AssetServiceContract extends FunSuite:
       val measure = new NewFigure.Measure:
         def file(name: Name, bytes: Bytes): NewFigure.File =
           NewFigure.File(name, bytes, incoming.width, incoming.height)
-      val prepared =
-        loaded(NoteFiles(corpus, NoteYaml(), measure, Bytes.Limit(1024L)).read(path, NoteFiles.Overwrite.Replace))
-      val written = loaded(world.notes.publish(prepared, creator))
+      val seed =
+        NoteSeed(corpus, NoteFiles(corpus, NoteYaml(), measure, Bytes.Limit(1024L)), world.notes, world.sources)
+      val report = loaded(seed.run(path.parent, NoteFiles.Overwrite.Replace, creator))
+      assertEquals(report.notes.map(_.note), Vector(path))
+      val written = loaded(report.notes.head.outcome)
       val current = loaded(world.sources.get(key))
       assertEquals(written, Import.Done.Written(current))
       assertEquals(current.title, Source.Title("Imported note"))
