@@ -3808,3 +3808,163 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `ca6a3c9e2b` — `Select Calibre-only cover candidates through library facts` | media-model `domain/media/covers/CoverCandidates.scala` and test `CoverChoiceSuite.scala`; library-model `domain/library/sources/Source.scala`; library-infra `domain/library/sources/PostgresCoverSources.scala`; server test `server/CoverCandidatesContract.scala` |
 | `9d8b15643a` — `Recheck Calibre fallback identities before publishing covers` | media-model `domain/media/assets/AssetService.scala`, `domain/media/covers/{OpenLibraryService,SourcePictures}.scala`; media-surface test `domain/media/assets/FigureUploadsSuite.scala`; server `server/{CalibreCover,ServerAnswers}.scala`; server tests `server/{AssetServiceContract,OpenLibraryCompositionSuite}.scala` |
 | `Record Calibre candidate and fallback publication evidence` | this acceptance record |
+
+## 69. S8 source picture batches and production job surfaces (2026-12-15)
+
+This continues the clean `m7-s7` head `c63f09ff10`, which was newer than the brief's starting revision.
+No WIP commit was present. **S7 and S8 remain incomplete.** These steps supply the source pictures batch
+and its production operation projections; they do not establish original sequence or restored-copy equivalence.
+No original answer, capture or executable-ledger status was changed. The MCP discovery contracts add only
+the two new tool names against their unchanged master fixture.
+
+`CoverRun` combines the existing Calibre and remote candidate services, deduplicates sources and applies
+the code-point name order before cover work, followed by the independently ordered illustration candidates.
+It resolves a named source through its owner, retains refresh/limit behavior, supplies a named source's
+explicit ISBN fallback and keeps provider and role exclusions independent. The retained Calibre adapter
+precedes Open Library. Disabling Open Library prevents both remote preparation and remote checkpoints.
+Every publication still goes through the existing owning services and ambient shared transaction; the
+batch introduces no SQL, cross-feature table join, network client or filesystem traversal.
+
+The immutable cursor retains pending source operations and completed entries. Pause and cancel take effect
+between complete operations. A resume keeps its selected candidates and completed cover, then continues the
+illustration without downloading or publishing the cover again. Individual typed refusals become report
+entries and permit later work; admission, selection and progress-storage failures remain failures of the run.
+The populated asset contract adds five batch cases on the database implementation and memory twin, including
+preview without writes, a named ISBN on a Calibre candidate, pause/resume, continuation after failed cover
+acquisition, cancellation before preparation and remote-provider exclusion.
+
+`MediaJobRunner` shares its admission lock, queue, retained grant, failure handling and controls between
+`media-import` and `media-covers`. The import adapter retains its existing cursor behavior. Covers get their
+own registered control and master's `Fetch source covers` name. Queued cancellation executes no work;
+paused covers cannot resume while an import is active. The shared job contract runs on PostgreSQL and memory,
+including the existing 300-event import and production-worker proofs and the additional covers lifecycle case.
+
+`CoverOperations` now declares the run and job alongside the HTTP binary upload. `Composition` and the real
+server bootstrap assemble the existing source, candidate, Calibre, cover, illustration, thumbnail and live
+Open Library settings services. HTTP and MCP use those same declarations. Previews and mutations require
+`media.write`; a synchronous apply names one source and a bulk apply uses the job. A started job answers
+**202 Accepted** with its queued `JobInfo`. MCP records the MCP caller surface; its permission-filtered discovery
+hides the write tools from readers. No worker runs before its acknowledgement in the route fixtures.
+
+The generated `media covers` action starts and follows a job by default, previews with `--dry-run`, and
+returns its acknowledgement with `--no-wait`. It supports named-source/ISBN/limit/refresh inputs and
+`--no-calibre`, `--no-open-library`, `--no-covers` and `--no-illustrations`. The shared descriptor parser now
+accepts negative spellings only for declared boolean switches. No feature argument parser or HTTP client
+was added. Report Markdown retains master's heading, singular/plural wording, provider titles, source links
+and skipped/failure sections; Calibre success lines say `Calibre id …`. Skip tallies retain `allowed: true`
+and sort by count descending and code-point key ties. The source count is distinct across cover and
+illustration entries. Original combined Calibre/remote report equivalence remains unproved.
+
+### Holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The §53 grammar-dependent replay
+lines stay held with their previously captured Kindlings 0.4.1 diagnostic:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The separate §8 typed-map production policy-reader hold remains:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun. No parser substitute, handwritten settings reader, raw-key substitution,
+dependency-pin change, compiler-option change or enforcement edit was made. The repository's
+[libraries skill](../../.agents/skills/libraries/SKILL.md) requires that “A gap is fixed upstream, never worked
+around”; production import policy loading remains held under that rule. The two added MCP projections are
+proposed in migration §6 for owner review; no rule change is requested.
+
+S7 still needs production provider-policy/pacing/retry assembly, import operation registration and its
+production registry/CLI snapshots, original report/trace/final-row import execution, and restored-copy
+write/latency proofs. The existing two-store import HTTP/MCP contract's queued 202 proof does not establish
+availability of an unregistered production import operation.
+
+S8 still needs seed/CLI/HTTP assembly of source-note file publication, the original-body file route through
+that flow and post-ingest illustration/cover selection. Named-source CLI applies still dispatch through the
+job projection; master's synchronous named-source action and its detailed report remain to be projected.
+Original covers/imports sequence execution and
+stored-row comparisons remain required, including Calibre missing-book/no-cover report categories and
+combined report counts. Bounded oversized-cover classification/wording and restored-copy write/latency
+proofs also remain required. These independent tasks are not marked passing or attributed to the library holds.
+
+### Verification and commit ownership
+
+All required final gates passed. The full fifteen-task run in
+`target/m7-s8-covers-final-gates2.log` passed root compilation, all six media tasks, all six catalogue tasks
+and architecture before the two MCP expectation failures described below. The final change touched only
+the two server test expectations and the migration record. Root `Test/compile`, architecture and the entire
+server suite passed again in `target/m7-s8-covers-server-final.log`. The earlier lower-part results apply to
+their unchanged final sources and dependencies.
+
+The latest complete required task executions total **1,929 cases in 249 suite executions**, zero failures
+and zero ignores:
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed after the MCP contract additions |
+| six media `testOnly *` tasks | 140 cases in forty suite executions passed, including JavaScript |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed, including the final rerun |
+| server `testOnly *` | 1,300 cases in 136 suites passed, including all four 76-case asset variants and the enabled real converter |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable |
+| package/import declarations | 25 changed Scala files inspected; none require changes |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+
+The focused final feature gate passed **208 cases in thirteen suite executions**, zero failures and zero
+ignores (`target/m7-s8-cover-run-gate12.log`). This includes both 76-case asset contracts, both thirteen-case
+job contracts, all three production HTTP/MCP route cases, four registry cases, two report cases, three CLI
+action cases and all media-wire tests. The earlier complete CLI-kernel run passed its seven projection
+cases and the other kernel suites (`target/m7-s8-cover-run-gate9.log`).
+
+The first broad sweep passed root compilation and its initial media tasks, then the JavaScript wire linker
+rejected the new tally sorter's JVM-only stream API:
+
+```text
+Referring to non-existent method java.lang.String.codePoints()java.util.stream.IntStream
+```
+
+The portable comparator reads code points directly and advances by their UTF-16 widths, preserving the
+same ordering. Shared regressions cover supplementary characters, equal prefixes and unequal lengths.
+The corrected JVM and JavaScript wire runs passed **36 cases in ten suite executions**, zero failures and
+zero ignores (`target/m7-s8-covers-portable-order-final.log`). No compiler flag, dependency or rule changed.
+
+The next broad sweep passed all media, catalogue and architecture tasks, then its complete server run
+found exactly two discovery-contract failures: `McpSuite` and `McpContractSuite` still expected the listing
+before `media_covers` and `media_covers_job` existed. Their reviewed diff adds those two tool names in the
+declared order and names those two additions against the unchanged frozen master listing. It removes no
+tool, field or assertion. The additive MCP projections are recorded as proposed in migration §6. The
+focused MCP rerun passed eleven cases in two suites (`target/m7-s8-covers-mcp-contracts.log`).
+
+The final package/import audit inspected 25 changed Scala files and found none requiring changes
+(`target/m7-s8-covers-final-imports.log`). `scripts/enforcement/format-check.sh` rejected its negative
+canary and passed every tracked source (`target/m7-s8-covers-final-format.log`). Whitespace and protected-path
+diffs are clean. All five original media answers remain byte-identical to pinned master
+`4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21`.
+
+All database fixtures used scoped `_test` names on loopback port 55473. Provider traffic was scripted;
+Calibre files and converter fixtures used temporary directories. The foreground sbt server used GraalVM
+Community Java 25.0.5.1 and headless AWT, with the converter enabled and model downloads disabled. No
+update-oracle environment variable, live provider request, paid provider, schema change, push, merge,
+reset, stash, other-branch change or Metals session was used. The six code commits were created with
+`git commit -S` and contain `gpgsig` headers.
+
+An early standalone formatter inherited Java 22 and failed with `UnsupportedClassVersionError` (class-file
+version 67, supported up to 66). Subsequent formatter invocations used Java 25. Two failed formatter helpers
+remained idle; targeted cleanup of those task-owned processes was refused with `operation not permitted`,
+and the escalation request returned `Rejected("approval request failed")` without a stated reason. No
+permission refusal was bypassed, and those failed sessions are not part of the successful verification.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `1144a92868` — `Parse negative spellings of declared CLI switches` | cli-kernel `cli/kernel/Invocation.scala` and test `JobProjectionSuite.scala` |
+| `b24496166c` — `Run source picture batches through their owning services` | media-model `domain/media/covers/CoverRun.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala` |
+| `b0f7b5459c` — `Share retained media job admission and controls with covers` | media-surface `domain/media/imports/MediaJobRunner.scala`; server test `server/MediaJobsContract.scala` |
+| `f505a9cf4b` — `Expose source picture batches and jobs on shared surfaces` | media-wire `api/media/covers/{CoverOperations,MediaCovers}.scala` and test `MediaCoversSuite.scala`; media-surface `domain/media/covers/{CoverHandlers,CoverReports,CoversControllers}.scala`; cli `cli/CatalogueRendering.scala` and test `MediaCoversCommandSuite.scala`; server `server/{Composition,ServerAnswers,histmersionServer}.scala` and tests `server/{CoverReportsSuite,CoversRoutesSuite,MediaRegistriesSuite,TestComposition}.scala`; `docs/user-guide/reference/{cli,mcp-tools,rest-api}.md` |
+| `bb4b6461c8` — `Preserve code point tally ordering in shared wire builds` | media-wire `api/media/covers/MediaCovers.scala` and shared test `MediaCoversSuite.scala` |
+| `18404732e1` — `Record source picture tools in the MCP surface contracts` | server tests `server/{McpContractSuite,McpSuite}.scala`; `rewrite/migration.md` §6 |
+| `Record source picture batch and surface verification` | this acceptance record |
