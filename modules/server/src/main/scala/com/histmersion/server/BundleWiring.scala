@@ -21,7 +21,7 @@ import domain.library.citations.exchange.{CitationExchange, PostgresCitationExch
 import domain.library.exchange.LibraryExchange
 import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
-import domain.library.sources.SourceService
+import domain.library.sources.{Body, SourceService}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
 import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
 import domain.research.data.ResearchExchange
@@ -142,7 +142,8 @@ object BundleWiring:
       transactor: Transactor,
       assessments: AssessmentService,
       originals: Files,
-      settings: Bundle.Settings
+      settings: Bundle.Settings,
+      bodyLength: Body.Length
   ): Carried^ =
     LibraryExchange(
       transactor,
@@ -153,7 +154,8 @@ object BundleWiring:
       originals,
       BundleEncoding.withManifests(ManifestEncoding()),
       settings.page,
-      settings.chunk
+      settings.chunk,
+      bodyLength
     )
 
   def source[C^](

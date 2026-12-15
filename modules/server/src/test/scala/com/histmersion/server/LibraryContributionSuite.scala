@@ -81,7 +81,15 @@ final class LibraryContributionSuite extends FunSuite:
           AssessmentService.InMemory(SharedState(AssessmentService.State.empty), sources, site.clock)
         val originalFiles = Files.inMemory(Location.IngestOriginals)
         val carried =
-          LibraryExchange.inMemory(state, assessments, originalFiles, codec, Bundle.PageSize(1), Bundle.Chunk(2))
+          LibraryExchange.inMemory(
+            state,
+            assessments,
+            originalFiles,
+            codec,
+            Bundle.PageSize(1),
+            Bundle.Chunk(2),
+            site.chunk
+          )
         use(
           sources,
           assessments,
@@ -109,7 +117,8 @@ final class LibraryContributionSuite extends FunSuite:
               originalFiles,
               codec,
               Bundle.PageSize(1),
-              Bundle.Chunk(2)
+              Bundle.Chunk(2),
+              site.chunk
             )
             use(
               sources,

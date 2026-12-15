@@ -45,7 +45,8 @@ object MergePlanner:
       remembered: Map[PlanQuestions.Id, PlanQuestions.Choice],
       problems: Vector[Problems],
       bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
-      removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty
+      removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty,
+      fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
   ):
     def localUid(foreign: Id[Record]): Id[Record] =
       @tailrec def follow(uid: Id[Record], seen: Set[Id[Record]]): Id[Record] = aliases.get(uid) match
@@ -377,9 +378,10 @@ object MergePlanner:
           .find(_.foreign == fold.from)
           .map(line => s"Fold(${line.kind.toString},${fold.from.toString},${fold.to.toString})")
       )
-      val anchors = merge.effects.anchors.map(fix =>
-        s"AttestationFix(${fix.uid.toString},${fix.anchor.toString},${fix.chunk.toString},${fix.action == PlanMerge.AnchorAction.Drop})"
-      )
+      val anchors = merge.effects.anchors.map { fix =>
+        val at = fix.anchor.fold("None")(value => s"Some(Anchor(${value.start.toString},${value.end.toString}))")
+        s"AttestationFix(${fix.uid.toString},$at,${fix.chunk.toString},${fix.action == PlanMerge.AnchorAction.Drop})"
+      }
       val matches = raw
         .filter(_.kind == Kind.Source)
         .sortWith((one, other) =>

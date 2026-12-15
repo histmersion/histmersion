@@ -57,9 +57,12 @@ object PlanMerge:
     case Keep, Drop
   type Chunk = Chunk.T
   object Chunk extends Newtype[Int, Pure]
+  type Offset = Offset.T
+  object Offset extends Newtype[Int, Pure]
+  final case class Location(start: Offset, end: Offset) derives CanEqual
   final case class Anchor(
       uid: Id[Record],
-      anchor: Option[PlanQuestions.Text],
+      anchor: Option[Location],
       chunk: Option[Chunk],
       action: AnchorAction
   ) derives CanEqual

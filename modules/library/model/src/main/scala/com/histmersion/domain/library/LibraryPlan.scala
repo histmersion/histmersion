@@ -46,7 +46,8 @@ final case class LibraryPlan(
     encoding: LibraryPlan.Encoding,
     aliases: Vector[LibraryPlan.Alias] = Vector.empty,
     rawSources: Vector[Source.Matcher.Candidate] = Vector.empty,
-    related: Vector[PlanMerge.Entry] = Vector.empty
+    related: Vector[PlanMerge.Entry] = Vector.empty,
+    override val fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = Map.empty
 ) extends PlanRun:
   import LibraryPlan.*
   import PlanQuestions.{Alternative as Alt, Kind as IssueKind}
@@ -125,7 +126,9 @@ final case class LibraryPlan(
       Text.basis(pair.compared),
       if pair.tier == Source.Matcher.Tier.Strong then SourcePair.Method.StrongKey else SourcePair.Method.Score,
       rightBody = pair.right.body,
-      leftBody = pair.left.body
+      leftBody = pair.left.body,
+      rightSide = Some(side(pair.right)),
+      leftSide = Some(side(pair.left))
     )
   )
 
