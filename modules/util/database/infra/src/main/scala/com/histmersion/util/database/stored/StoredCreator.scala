@@ -96,7 +96,9 @@ object StoredCreator:
 
   def written(creator: Creator): String = writeToString(of(creator))
 
-  def column(creator: Creator): Frag = sql"jsonb_strip_nulls(${written(creator)}::jsonb)"
+  def column(creator: Creator): Frag =
+    sql"""(SELECT jsonb_object_agg(field.key, field.value ORDER BY field.key COLLATE "C")
+      FROM jsonb_each(${written(creator)}::jsonb) field WHERE field.value <> 'null'::jsonb)"""
 
   def word(surface: Creator.Surface): String = surface.toString.toLowerCase(Locale.ROOT)
 
