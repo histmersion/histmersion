@@ -57,9 +57,21 @@ private[assets] object PictureRow:
       (Option[Attribution.Author], Option[Attribution.Credit], Option[Asset.Retrieved], Boolean)
   )
 
-  def selected: Frag = sql"""a.uid, (extract(epoch FROM a.updated_at) * 1000000)::bigint,
+  enum Dimensions:
+    case Original, Thumbnail
+
+  def selected: Frag = selected(Dimensions.Original)
+
+  def selected(dimensions: Dimensions): Frag =
+    val width = dimensions match
+      case Dimensions.Original  => sql"a.width"
+      case Dimensions.Thumbnail => sql"coalesce(a.thumb_width, a.width)"
+    val height = dimensions match
+      case Dimensions.Original  => sql"a.height"
+      case Dimensions.Thumbnail => sql"coalesce(a.thumb_height, a.height)"
+    sql"""a.uid, (extract(epoch FROM a.updated_at) * 1000000)::bigint,
     a.citekey, a.provider, a.provider_key, a.source_url, a.original_url, a.name, a.mime,
-    length(a.bytes)::bigint, a.width, a.height, a.kind, a.caption, a.license, a.license_url,
+    length(a.bytes)::bigint, $width, $height, a.kind, a.caption, a.license, a.license_url,
     a.author, a.credit, a.retrieved_at, a.thumb IS NOT NULL"""
 
   def decoded(rows: Vector[Columns], targets: Vector[DisplayedPicture]): Either[Problems, Vector[MediaItem]] =

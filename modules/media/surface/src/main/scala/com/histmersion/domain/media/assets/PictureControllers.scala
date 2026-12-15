@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.media.assets
 
+import api.catalogue.pictures.CardPicture.Role
 import api.kernel.time.Year as WireYear
 import api.media.assets.{Asset as WireAsset, Blob}
 import api.media.pictures.{Picture, PictureOperations}
@@ -11,6 +12,8 @@ import domain.kernel.time.Year
 import kernel.{Newtype, Refusal}
 import kernel.boundary.json.Uuid
 import util.nonempty.NonEmptyVector
+
+import io.scalaland.chimney.dsl.*
 
 final class PictureControllers(reads: ReadService, pictures: PictureService, limits: PictureControllers.Limits):
   import PictureControllers.*
@@ -172,17 +175,7 @@ object PictureControllers:
       case PictureTarget.Event(_)  => Picture.TargetType.Event
       case PictureTarget.Source(_) => Picture.TargetType.Source,
     targetId = Picture.Key.lift.carried(found.target.key),
-    role = found.role match
-      case MediaRole.Image        => Picture.Role.Image
-      case MediaRole.AerialView   => Picture.Role.AerialView
-      case MediaRole.Plan         => Picture.Role.Plan
-      case MediaRole.LocatorMap   => Picture.Role.LocatorMap
-      case MediaRole.RouteMap     => Picture.Role.RouteMap
-      case MediaRole.Depiction    => Picture.Role.Depiction
-      case MediaRole.Object       => Picture.Role.Object
-      case MediaRole.Map          => Picture.Role.Map
-      case MediaRole.Cover        => Picture.Role.Cover
-      case MediaRole.Illustration => Picture.Role.Illustration,
+    role = found.role.transformInto[Role],
     property = found.property.map(Picture.Target.Property.lift.carried(_)),
     item = found.item.map(Picture.Target.Item.lift.carried(_)),
     basis = found.basis.map(Picture.Target.Basis.lift.carried(_))

@@ -218,7 +218,7 @@ final class LibraryLintReplaySuite extends FunSuite:
       }
     }
 
-  private def dropped: Set[String] = Set("illustration", "creator", "uid")
+  private def dropped: Set[String] = Set("creator", "uid")
 
   private def unchunked: String = Vector("zxi2009", "stale").mkString("_")
 

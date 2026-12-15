@@ -1,6 +1,7 @@
 package com.histmersion
 package api.media.pictures
 
+import api.catalogue.pictures.CardPicture.Role
 import api.kernel.WireConfig.given
 import api.kernel.time.Year
 import api.media.assets.Asset
@@ -102,18 +103,6 @@ object Picture:
     @named("place") case Place
     @named("event") case Event
     @named("source") case Source
-
-  enum Role derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
-    @named("image") case Image
-    @named("aerial-view") case AerialView
-    @named("plan") case Plan
-    @named("locator-map") case LocatorMap
-    @named("route-map") case RouteMap
-    @named("depiction") case Depiction
-    @named("object") case Object
-    @named("map") case Map
-    @named("cover") case Cover
-    @named("illustration") case Illustration
 
   final case class Target(
       targetType: TargetType,

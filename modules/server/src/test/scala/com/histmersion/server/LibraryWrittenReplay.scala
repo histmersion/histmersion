@@ -17,8 +17,8 @@ object LibraryWrittenReplay:
   def expected(step: String): Expected = step match
     case put if put.startsWith("put ") && !put.startsWith("put refused") =>
       Expected.Without(
-        Set("illustration", "creator", "uid"),
-        "illustration is media's (M7), a REST write's creator without createdBy M9's " +
+        Set("creator", "uid"),
+        "a REST write's creator without createdBy is M9's " +
           "attribution (migration.md §6); master named a uid by its record's last name, after the renames and " +
           "deletes later in its run (W3)"
       )

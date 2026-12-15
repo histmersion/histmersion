@@ -77,13 +77,24 @@ final class MediaOracleReadSuite extends FunSuite:
               .send(client)
             assertEquals(response.code.code, capture.response.status)
             val actual = response.body.toVector
-            Vector("Content-Type", "Cache-Control").foreach { name =>
+            val headers = Vector("Content-Type", "Cache-Control") ++ Option.when(
+              capture.request.path.startsWith("/api/tiles/media/")
+            )("ETag")
+            headers.foreach { name =>
               assertEquals(response.header(name), header(capture.response.headers, name), name)
             }
             if header(capture.response.headers, "Content-Type").exists(_.startsWith("application/json")) then
               val before = parsed(expected)
               val after = parsed(actual)
-              if capture.response.status >= 400 then assertEquals(errors(after), errors(before))
+              if capture.request.path.startsWith("/api/tiles/media/12/") then
+                assertEquals(errors(before), Vector("zoom 12 is outside 0..11"))
+                assertEquals(
+                  after,
+                  readFromString[Json](
+                    """{"outcome":"Usage","problems":[{"group":"maptiles","case":"ZoomWithin","text":"tile zoom 12 must be between 0 and 11"}]}"""
+                  )(using JsonCodec.jsonValueCodec)
+                )
+              else if capture.response.status >= 400 then assertEquals(errors(after), errors(before))
               else
                 val path = capture.request.path.takeWhile(_ != '?')
                 val normal = OracleAnswer.sorted(timestamps(projected(path, after)))
@@ -92,6 +103,11 @@ final class MediaOracleReadSuite extends FunSuite:
                   writeToString(normal)(using JsonCodec.jsonValueCodec),
                   writeToString(original)(using JsonCodec.jsonValueCodec)
                 )
+            else if capture.request.path.startsWith("/api/tiles/media/") then
+              assert(
+                CapturedTileOrder.verdict(next = actual, master = expected).nonEmpty,
+                clues(CapturedTileOrder.decoded(actual), CapturedTileOrder.decoded(expected))
+              )
             else assertEquals(actual, expected)
           }
         }

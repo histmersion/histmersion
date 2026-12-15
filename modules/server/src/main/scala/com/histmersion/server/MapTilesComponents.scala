@@ -9,8 +9,10 @@ import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.search.PostgresEventSourceFilter
+import domain.media.assets.{MapRepo, MediaMapLayer, PictureMapProjection}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.database.SharedTransactor
 import util.http.Http
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
@@ -19,6 +21,13 @@ import util.settings.Setting
 import io.github.iltotore.iron.constraint.any.Pure
 
 object MapTilesComponents:
+  private[server] def repository(transactor: Transactor & SharedTransactor, events: EventsConfig): TileRepo =
+    TileRepo(
+      TileRead(EventComponents.repository(events)),
+      PostgresEventSourceFilter(),
+      Some(MediaMapLayer(transactor, MapRepo(), PictureMapProjection()))
+    )
+
   private type Bytes = Bytes.T
   private object Bytes extends Newtype[Long, Pure]:
     def of(megabytes: MapTilesConfig.Megabytes): Bytes = carry(megabytes.shown.toLong.max(1) * 1024 * 1024)
@@ -42,7 +51,7 @@ object MapTilesComponents:
         )
       }
 
-  def live(graph: Graph[Layers, Http^{}], transactor: Transactor)(using
+  def live(graph: Graph[Layers, Http^{}], transactor: Transactor & SharedTransactor)(using
       outbound: Http^
   ): Either[Problems, Live[MapTileService]] =
     graph
@@ -65,11 +74,11 @@ object MapTilesComponents:
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.events"))))
           limits <- settings(conf, places)
-          repository = TileRepo(TileRead(EventComponents.repository(events)), PostgresEventSourceFilter(), None)
-          _ <- transactor.write(repository.rebuild(limits))
+          stored = repository(transactor, events)
+          _ <- transactor.write(stored.rebuild(limits))
         yield MapTileService(
           transactor,
-          repository,
+          stored,
           MvtWriter(),
           Live.fixed(limits)
         )

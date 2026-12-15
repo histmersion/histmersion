@@ -45,7 +45,7 @@ final class WritingControllers(
       written <- sources.put(key, put, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
       issues <- formatting.shown(written)
-    yield WireSource.Shown(shown.source, shown.findings, issues)
+    yield WireSource.Shown(shown.source, shown.findings, issues, shown.illustration)
 
   def patch(
       citekey: WireCitekey,
@@ -61,7 +61,7 @@ final class WritingControllers(
       written <- sources.patch(key, patch, manual)
       shown <- reads.source(WireCitekey.lift.carried(written.citekey), WireSource.WithBody(literal = true))
       issues <- formatting.shown(written)
-    yield WireSource.Shown(shown.source, shown.findings, issues)
+    yield WireSource.Shown(shown.source, shown.findings, issues, shown.illustration)
 
   def resolve(using Granted.LibraryWrite): Either[Problems, WireResolved] =
     sources.resolve(manual).map(moved => WireResolved(WireResolved.Count.lift.carried(moved)))

@@ -5,9 +5,11 @@ import domain.kernel.entity.Id
 import domain.media.assets.{Asset, DisplayedPicture, PictureTarget}
 import domain.media.imports.ImportCheck
 import domain.media.links.{AssetLink, MediaReferences}
+import kernel.Newtype
 import util.identity.{Record, Referable}
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 
 final case class MediaState(
     assets: Map[Id[Asset], Asset],
@@ -15,8 +17,13 @@ final case class MediaState(
     links: Vector[AssetLink] = Vector.empty,
     lastLink: AssetLink.Number = AssetLink.Number(0L),
     removed: Map[Id[Record], Referable.Removed] = Map.empty,
-    checks: Vector[ImportCheck] = Vector.empty
+    checks: Vector[ImportCheck] = Vector.empty,
+    generation: MediaState.Generation = MediaState.Generation(0L)
 ):
+  def after(before: MediaState): MediaState =
+    if assets == before.assets && pictures == before.pictures then this.modify(_.generation).setTo(before.generation)
+    else this.modify(_.generation).setTo(MediaState.Generation.next(before.generation))
+
   def renaming(from: Asset.Source): MediaReferences.Renamed = MediaReferences.Renamed(
     findings = MediaReferences.Count.of(
       links.count(link =>
@@ -69,7 +76,14 @@ final case class MediaState(
         case PictureTarget.Source(key) if key == from => picture.modify(_.target).setTo(PictureTarget.Source(to))
         case _                                        => picture
     }
-    this.modify(_.assets).setTo(movedAssets).modify(_.links).setTo(movedLinks).modify(_.pictures).setTo(movedPictures)
+    this
+      .modify(_.assets)
+      .setTo(movedAssets)
+      .modify(_.links)
+      .setTo(movedLinks)
+      .modify(_.pictures)
+      .setTo(movedPictures)
+      .after(this)
 
   def report(source: Asset.Source, keys: Set[Asset.Source]): MediaReferences.Report = MediaReferences.Report(
     assets = MediaReferences.Count.of(assets.values.count(_.origin.belongsTo(source))),
@@ -96,6 +110,7 @@ final case class MediaState(
       .using(_.filterNot(link => keys.contains(link.prepared.input.source) || pointsTo(link.prepared.input, keys)))
       .modify(_.pictures)
       .using(_.filterNot(picture => gone(picture.asset) || picture.target == PictureTarget.Source(source)))
+      .after(this)
 
   private def pointsTo(input: AssetLink.Input, keys: Set[Asset.Source]): Boolean = input.target.kind match
     case AssetLink.Kind.Source  => keys.contains(Asset.Source.lift.carried(input.target.key))
@@ -103,4 +118,8 @@ final case class MediaState(
     case AssetLink.Kind.Place | AssetLink.Kind.Event | AssetLink.Kind.Article => false
 
 object MediaState:
+  type Generation = Generation.T
+  object Generation extends Newtype[Long, Pure]:
+    private[media] def next(before: Generation): Generation = carry(unwrap(before) + 1L)
+
   def empty: MediaState = MediaState(Map.empty, Vector.empty)

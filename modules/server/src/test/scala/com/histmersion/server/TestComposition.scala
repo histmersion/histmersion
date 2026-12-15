@@ -7,7 +7,7 @@ import api.settings.instance.{About, Info}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
 import config.data.{BundlesConfig, DataConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
-import config.media.{IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
+import config.media.{CardConfig, IiifConfig, IllustrationConfig, MediaConfig, OpenLibraryConfig}
 import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, Ui}
@@ -26,6 +26,7 @@ import domain.catalogue.gazetteer.{
 }
 import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{CatalogueState, PictureCatalogueService, PlacesControllers, PlaceService}
 import domain.catalogue.places.refinement.Service as RefinementService
@@ -85,6 +86,7 @@ import domain.media.assets.{
   ReadService,
   TargetFacts
 }
+import domain.media.assets.{CardService, MediaMapLayer, PictureMapProjection}
 import domain.media.covers.{CoverCandidates, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.ImportService
@@ -394,6 +396,7 @@ final case class TestComposition(
       storedCovers: Option[CoverService] = None,
       storedConversion: Option[ConversionService] = None,
       storedMediaTransactions: Option[SharedTransactor] = None,
+      storedCards: Option[CardService] = None,
       storedCoverCandidates: Option[CoverCandidates] = None,
       storedCoverThumbnails: Option[NewFigure.Thumbnails^] = None,
       storedPictures: Option[PictureService] = None,
@@ -503,6 +506,17 @@ final case class TestComposition(
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
       mediaTransactions = storedMediaTransactions.getOrElse(transactions),
+      cardPictures = storedCards.getOrElse(
+        CardService.InMemory(
+          transactions,
+          library,
+          Source.Media(),
+          PictureEquivalentsService.InMemory(catalogue, GeometryCodec())
+        )
+      ),
+      cardSettings = Live.fixed(
+        CardConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+      ),
       coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
       sourceDisplays = DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
       openLibrary = OpenLibraryService.InMemory(
@@ -666,7 +680,8 @@ final case class TestComposition(
             Live.fixed(TestComposition.tileSettings),
             events,
             GeometryCodec(),
-            SiteTypeDecoder()
+            SiteTypeDecoder(),
+            media = Some(MediaMapLayer.InMemory(library, Source.Media(), PictureMapProjection()))
           )
         )
       ),

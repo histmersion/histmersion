@@ -2,17 +2,19 @@ package com.histmersion
 package domain.library
 
 import api.library.LibraryOperations
+import api.library.sources.Source as WireSource
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.formatting.FormatControllers
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Handlers, Presentation}
 
 final class LibraryHandlers(
     controllers: LibraryControllers,
     writing: WritingControllers,
     formatting: FormatControllers,
-    authorizer: Authorizer
+    authorizer: Authorizer,
+    presentation: Presentation[WireSource.Shown] = Presentation.unchanged
 ) extends Handlers[LibraryOperations]:
   def answer[I, O](operation: LibraryOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
@@ -23,7 +25,7 @@ final class LibraryHandlers(
           )
           .flatten
       case LibraryOperations.ShowSource =>
-        authorizer.lend(Grant.LibraryRead, principal)(controllers.source(input._1, input._2)).flatten
+        authorizer.lend(Grant.LibraryRead, principal)(presentation.read(controllers.source(input._1, input._2))).flatten
       case LibraryOperations.ShowPassages =>
         authorizer
           .lend(Grant.LibraryRead, principal)(
@@ -43,9 +45,13 @@ final class LibraryHandlers(
       case LibraryOperations.ShowContradictions =>
         authorizer.lend(Grant.LibraryRead, principal)(controllers.contradictions(input._1, input._2)).flatten
       case LibraryOperations.PutSource =>
-        authorizer.lend(Grant.LibraryWrite, principal)(writing.put(input._1, input._2, input._3)).flatten
+        authorizer
+          .lend(Grant.LibraryWrite, principal)(presentation.write(writing.put(input._1, input._2, input._3)))
+          .flatten
       case LibraryOperations.PatchSource =>
-        authorizer.lend(Grant.LibraryWrite, principal)(writing.patch(input._1, input._2, input._3)).flatten
+        authorizer
+          .lend(Grant.LibraryWrite, principal)(presentation.write(writing.patch(input._1, input._2, input._3)))
+          .flatten
       case LibraryOperations.LintSource =>
         authorizer.lend(Grant.LibraryRead, principal)(formatting.lint(input)).flatten
       case LibraryOperations.FixSourceFormat =>

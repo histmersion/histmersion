@@ -32,9 +32,7 @@ final private[histmersion] class MediaRepo extends ReadService.Repository:
       .map(_.headOption)
 
   private def filtered(provider: Option[MediaItem.Facet.Key], licence: Option[MediaItem.Facet.Key]): Frag =
-    sql"""($provider::text IS NULL OR ($provider::text = 'source' AND a.provider IS NULL) OR a.provider = $provider::text)
-      AND ($licence::text IS NULL OR ($licence::text = 'none' AND coalesce(btrim(a.license), '') = '')
-           OR a.license = $licence::text)"""
+    PictureFilter(provider = provider, licence = licence).fragment
 
   private def selected(query: MediaItem.Query): Frag =
     val text = query.text.flatMap(Like.of(_)).map(_.pattern)

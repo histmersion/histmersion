@@ -51,6 +51,7 @@ import domain.library.sources.{
   PostgresSourceRepository,
   SourceService
 }
+import domain.media.assets.{MapRepo, MediaMapLayer, PictureMapProjection}
 import kernel.Newtype
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
@@ -420,7 +421,11 @@ final class CatalogueOracleSuite extends FunSuite:
           tileService = Some(
             MapTileService(
               database.transactor,
-              TileRepo(TileRead(eventRepository), PostgresEventSourceFilter(), None),
+              TileRepo(
+                TileRead(eventRepository),
+                PostgresEventSourceFilter(),
+                Some(MediaMapLayer(database.transactor, MapRepo(), PictureMapProjection()))
+              ),
               MvtWriter(),
               Live.fixed(TestComposition.tileSettings)
             )
@@ -620,7 +625,7 @@ final class CatalogueOracleSuite extends FunSuite:
           val generation = connection.createStatement()
           try
             val _ = generation.execute(
-              "DELETE FROM map_changes; INSERT INTO map_changes (grp, weight) VALUES ('places', 14), ('corpus', 9), ('events', 18)"
+              "DELETE FROM map_changes; INSERT INTO map_changes (grp, weight) VALUES ('places', 14), ('corpus', 9), ('events', 18), ('media', 1)"
             )
           finally generation.close()
           val tileLines = CatalogueOracle
@@ -630,7 +635,7 @@ final class CatalogueOracleSuite extends FunSuite:
             .body
             .linesIterator
             .toVector
-          val verdicts = tileLines.filterNot(_.startsWith("media/")).map { line =>
+          val verdicts = tileLines.map { line =>
             val expected = line.split(" ")
             val path = expected(0)
             val target =
@@ -676,7 +681,7 @@ final class CatalogueOracleSuite extends FunSuite:
                   fail(s"tile differs beyond the owner-approved order rule: expected $line; actual $actual")
                 )
           }
-          assertEquals(verdicts.count(_ == CatalogueOracle.Verdict.Same), 106)
+          assertEquals(verdicts.count(_ == CatalogueOracle.Verdict.Same), 197)
           assertEquals(
             verdicts.count {
               case CatalogueOracle.Verdict.Intended(reason) => reason.startsWith("owner-approved 2026-12-12:")

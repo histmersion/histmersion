@@ -1,8 +1,8 @@
 package com.histmersion
 package server
 
+import api.catalogue.pictures.CardPicture.Role
 import api.media.imports.MediaImport
-import api.media.pictures.Picture
 import domain.catalogue.gazetteer.Geocode
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
@@ -130,7 +130,7 @@ abstract class BuiltinImportOracleContract extends FunSuite:
           assertEquals(links.map(_.rank.shown), originalLinks.flatMap(_("rank")).map(writeToString(_)))
           assertEquals(
             links
-              .map(link => readFromString[Json](writeToString(link.role.transformInto[Picture.Role])))
+              .map(link => readFromString[Json](writeToString(link.role.transformInto[Role])))
               .flatMap(_.asString),
             originalLinks.flatMap(_("role")).flatMap(_.asString)
           )

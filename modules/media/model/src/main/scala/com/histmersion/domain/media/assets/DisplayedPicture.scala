@@ -16,7 +16,7 @@ final case class DisplayedPicture(
     item: Option[DisplayedPicture.Item],
     rank: DisplayedPicture.Rank,
     basis: Option[DisplayedPicture.Basis]
-)
+) derives CanEqual
 
 object DisplayedPicture:
   enum Change derives CanEqual:

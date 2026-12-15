@@ -28,9 +28,11 @@ final case class TileCell(
 ):
   private[catalogue] def isItem: Boolean = TileCell.Count.rawOf(count) == 1
 
+  def shape: TileCell.Shape = if isItem then TileCell.Shape.Item else TileCell.Shape.Cluster
+
   private[catalogue] def withUndated(value: TileCell.Count): TileCell = this.modify(_.undated).setTo(value)
 
-  private[catalogue] def feature(
+  def feature(
       zoom: TileCoord.Zoom,
       properties: Vector[(TileFeatures.Key, TileFeatures.Value)]
   ): TileFeatures.Point =
@@ -56,6 +58,9 @@ final case class TileCell(
     )
 
 object TileCell:
+  enum Shape derives CanEqual:
+    case Item, Cluster
+
   type Key = Key.T
   object Key extends Newtype[String, Pure]:
     private[catalogue] def lifted(raw: String): Key = carry(raw)
@@ -203,7 +208,7 @@ object TileCell:
   def cells(c: TileCoord, grid: TileGrid, candidates: Vector[Candidate]): TileFeatures =
     TileFeatures(selected(c, grid, candidates).map(entry => entry._1.feature(c.z, entry._2)))
 
-  private[catalogue] def selected(
+  def selected(
       c: TileCoord,
       grid: TileGrid,
       candidates: Vector[Candidate],

@@ -47,7 +47,12 @@ final class LibraryControllers(
       found <- sources.get(asked)
       listed <- findings.ofSource(found.citekey)
       scan <- if body == WireSource.WithBody(literal = true) then sources.scan(found.citekey) else Right(None)
-    yield WireSource.Shown(source = wire(found, scan), findings = listed.map(wire), formatting = Vector.empty)
+    yield WireSource.Shown(
+      source = wire(found, scan),
+      findings = listed.map(wire),
+      formatting = Vector.empty,
+      illustration = None
+    )
 
   def view(
       citekey: WireCitekey,
@@ -85,7 +90,12 @@ final class LibraryControllers(
         end <- ending(found, tail, read)
         mentions <- sources.mentions(found.citekey)
       yield WireView.Whole(
-        shown = WireSource.Shown(source = wire(found, None), findings = listed.map(wire), formatting = Vector.empty),
+        shown = WireSource.Shown(
+          source = wire(found, None),
+          findings = listed.map(wire),
+          formatting = Vector.empty,
+          illustration = None
+        ),
         tail = end,
         mentions = mentions.map(wire)
       )

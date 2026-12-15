@@ -1,17 +1,20 @@
-package com.histmersion.domain.library.page
+package com.histmersion
+package domain.library.page
 
-import com.histmersion.api.kernel.Html
-import com.histmersion.api.library.Citekey as WireCitekey
-import com.histmersion.api.library.citations.Edge as WireEdge
-import com.histmersion.api.library.sources.Source as WireSource
-import com.histmersion.domain.kernel.problem.{Outcome, Problem, Problems}
-import com.histmersion.domain.library.{Citekey, LibraryControllers}
-import com.histmersion.domain.library.citations.{CitationService, Edge, Neighbor}
-import com.histmersion.domain.library.findings.FindingService
-import com.histmersion.domain.library.sources.{ArticleMentions, Source, SourceService}
-import com.histmersion.kernel.boundary.markdown.MarkdownHtml
-import com.histmersion.kernel.boundary.text.Show.shown
-import com.histmersion.util.nonempty.NonEmptyVector
+import api.kernel.Html
+import api.kernel.Markdown
+import api.library.Citekey as WireCitekey
+import api.library.citations.Edge as WireEdge
+import api.library.sources.Source as WireSource
+import domain.kernel.problem.{Outcome, Problem, Problems}
+import domain.library.{Citekey, LibraryControllers}
+import domain.library.citations.{CitationService, Edge, Neighbor}
+import domain.library.findings.FindingService
+import domain.library.sources.{ArticleMentions, Source, SourceService}
+import kernel.boundary.markdown.MarkdownHtml
+import kernel.boundary.text.Show.shown
+import util.nonempty.NonEmptyVector
+
 import scala.annotation.tailrec
 
 final class SourcePages(
@@ -19,7 +22,8 @@ final class SourcePages(
     findings: FindingService,
     citations: CitationService,
     prose: MarkdownHtml,
-    resolver: Source.Doi.Resolver
+    resolver: Source.Doi.Resolver,
+    images: Option[LibraryControllers.Images] = None
 ):
   import SourcePages.*
 
@@ -55,7 +59,13 @@ final class SourcePages(
         case SourcePage.Full.SummaryOnly => SourcePage.Text.Hidden
         case SourcePage.Full.Full        =>
           written.fold(SourcePage.Text.Missing)(body =>
-            SourcePage.Text.Shown(SourcePage.Prose.lift.carried(body.cleaned(found.title)))
+            val cleaned = SourcePage.Prose.lift.carried(body.cleaned(found.title))
+            val absolute = images.fold(cleaned)(projection =>
+              SourcePage.Prose.lift.carried(
+                projection.absolute(WireCitekey.lift.carried(found.citekey), Markdown.lift.carried(cleaned))
+              )
+            )
+            SourcePage.Text.Shown(absolute)
           )
       val page = SourcePage(
         source = LibraryControllers.wire(found, None),

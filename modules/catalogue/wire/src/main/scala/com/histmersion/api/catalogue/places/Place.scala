@@ -1,6 +1,7 @@
 package com.histmersion
 package api.catalogue.places
 
+import api.catalogue.pictures.CardPicture
 import api.kernel.Markdown
 import api.kernel.WireConfig.given
 import api.kernel.time.Year
@@ -421,8 +422,6 @@ object Place:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
-  final case class Media() derives KindlingsJsonValueCodec, KindlingsSchema
-
   final case class Detail(
       place: Summary,
       geometry: Option[Geometry],
@@ -439,7 +438,7 @@ object Place:
       descriptions: Vector[Description],
       timeBasis: TimeBasis,
       locationPrecision: LocationPrecision,
-      media: Vector[Media],
+      media: Vector[CardPicture],
       siteType: Option[SiteType],
       record: Record,
       creator: Option[Creator],

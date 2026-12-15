@@ -1,6 +1,7 @@
 package com.histmersion
 package api.catalogue.events
 
+import api.catalogue.pictures.CardPicture
 import api.catalogue.places.Place
 import api.kernel.Markdown
 import api.kernel.WireConfig.given
@@ -723,7 +724,7 @@ object Event:
       edges: Vector[Edge],
       participants: Vector[Participant],
       wikidata: Option[Wikidata],
-      media: Vector[Place.Media],
+      media: Vector[CardPicture],
       tier: Tier,
       names: Vector[Names],
       catalogue: Vector[CatalogueRef],

@@ -565,7 +565,8 @@ object Source:
 
     def media(state: LibraryState): MediaState = state.media
 
-    def updated(state: LibraryState, media: MediaState): LibraryState = state.modify(_.media).setTo(media)
+    def updated(state: LibraryState, media: MediaState): LibraryState =
+      state.modify(_.media).setTo(media.after(state.media))
 
     def current(state: LibraryState, source: Asset.Source): Either[Problems, Asset.Source] =
       Citekey.lift

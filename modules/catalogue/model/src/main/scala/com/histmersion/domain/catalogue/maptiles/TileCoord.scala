@@ -9,6 +9,15 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.math.{atan, cos, log, sinh, tan, toDegrees, toRadians, Pi}
 
 final case class TileCoord private (z: TileCoord.Zoom, x: TileCoord.Column, y: TileCoord.Row):
+  def envelope: TileCoord.Envelope =
+    val (west, south, east, north) = bounds
+    TileCoord.Envelope(
+      west = Place.Lon.lifted(west),
+      south = Place.Lat.lifted(if TileCoord.Row.rawOf(y) == side - 1 then -90.0 else south),
+      east = Place.Lon.lifted(east),
+      north = Place.Lat.lifted(if TileCoord.Row.rawOf(y) == 0 then 90.0 else north)
+    )
+
   private[catalogue] def side: Long = 1L << TileCoord.Zoom.rawOf(z)
 
   private[catalogue] def bounds: (Double, Double, Double, Double) =
@@ -42,6 +51,8 @@ final case class TileCoord private (z: TileCoord.Zoom, x: TileCoord.Column, y: T
     px >= 0 && px < 1 && py >= 0 && py < 1
 
 object TileCoord:
+  final case class Envelope(west: Place.Lon, south: Place.Lat, east: Place.Lon, north: Place.Lat)
+
   type Zoom = Zoom.T
   object Zoom extends Newtype[Int, Pure]:
     private[catalogue] def lifted(raw: Int): Zoom = carry(raw)

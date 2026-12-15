@@ -9,7 +9,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.kernel.time.Year
 import kernel.Newtype
-import util.database.SharedState
+import util.database.{SharedState, SharedTransactor}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
@@ -168,7 +168,7 @@ object MapTileService:
     def rebuild(settings: Settings)(using WriteTx): Either[Problems, Unit]
 
   def apply(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       repository: Repository,
       writer: VectorTileWriter,
       settings: Live[Settings]
@@ -196,13 +196,13 @@ object MapTileService:
           }
 
   final private class Implementation(
-      transactor: Transactor,
+      transactor: Transactor & SharedTransactor,
       repository: Repository,
       writer: VectorTileWriter,
       settings: Live[Settings],
       cache: TileCache
   ) extends MapTileService:
-    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] =
+    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] = transactor.readOnly {
       val current = settings.current
       for
         c <- TileCoord
@@ -217,6 +217,7 @@ object MapTileService:
         versions <- transactor.read(repository.versions)
         result <- answer(query, versions, c, current, writer, cache)(transactor.read(repository.cut(query, c, current)))
       yield result
+    }
 
     def rebuild(using Granted.CatalogueWrite): Either[Problems, Unit] =
       transactor.write(repository.rebuild(settings.current))
@@ -227,11 +228,12 @@ object MapTileService:
       settings: Live[Settings],
       events: EventService,
       geometry: Event.Geometry.Codec,
-      places: SiteType.Decoder & Place.Properties.Modern.Decoder
+      places: SiteType.Decoder & Place.Properties.Modern.Decoder,
+      media: Option[MapLayer] = None
   ) extends MapTileService:
     private val cache = TileCache()
 
-    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] = {
+    def tile(query: Query)(using Granted.CatalogueRead): Either[Problems, Answer] = state.readOnly {
       val current = settings.current
       val kept = state.get()
       for
@@ -239,9 +241,20 @@ object MapTileService:
           .of(z = query.zoom, x = query.column, y = query.row, maximum = current.grid.maximum)
           .left
           .map(NonEmptyVector.one)
-        _ <- Either.cond(query.layer != Layer.Media, (), NonEmptyVector.one(Problem.LayerUnavailable(query.layer)))
-        result <- answer(query, kept.mapVersions, c, current, writer, cache)(
-          candidates(kept, query, current).map(TileCell.cells(c, current.grid, _))
+        _ <- Either.cond(
+          query.layer != Layer.Media || media.nonEmpty,
+          (),
+          NonEmptyVector.one(Problem.LayerUnavailable(query.layer))
+        )
+        versions = media
+          .flatMap(_.generation)
+          .fold(kept.mapVersions)(version => kept.mapVersions.updated(Group.Media, version))
+        result <- answer(query, versions, c, current, writer, cache)(
+          if query.layer == Layer.Media then
+            media
+              .toRight(NonEmptyVector.one(Problem.LayerUnavailable(query.layer)))
+              .flatMap(_.cut(query, c, current.grid))
+          else candidates(kept, query, current).map(TileCell.cells(c, current.grid, _))
         )
       yield result
     }

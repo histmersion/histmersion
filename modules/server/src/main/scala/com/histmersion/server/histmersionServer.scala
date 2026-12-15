@@ -57,6 +57,7 @@ import domain.catalogue.places.{
   PostgresPlaceSourceReferrer,
   Referrers
 }
+import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
@@ -107,7 +108,16 @@ import domain.media.assets.IdentityService
 import domain.media.assets.MediaRepo
 import domain.media.assets.PictureService
 import domain.media.assets.ReadService
-import domain.media.assets.{Asset, Bytes, DisplayedRepo, DisplayService, NewFigure, ProviderAsset}
+import domain.media.assets.{
+  Asset,
+  Bytes,
+  CardRepo,
+  CardService,
+  DisplayedRepo,
+  DisplayService,
+  NewFigure,
+  ProviderAsset
+}
 import domain.media.assets.{AssetService, CatalogueTargetFacts, FigureHeader, IdentityStore, PictureControllers}
 import domain.media.covers.{CoverCandidateStore, CoverFiles, CoverService, OpenLibraryService}
 import domain.media.figures.{FigureStore, IllustrationService}
@@ -448,6 +458,7 @@ import scala.jdk.CollectionConverters.*
                     illustrationRules <- Composition.illustrationSettings(graph)
                     openLibrarySettings <- Composition.openLibrarySettings(graph)
                     mergeSettings <- BundleWiring.mergeNodes(graph)
+                    cardSettings <- Composition.cardSettings(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -469,7 +480,7 @@ import scala.jdk.CollectionConverters.*
                     backupSettings,
                     maintenanceSettings,
                     bundleSettings,
-                    (coverSettings, illustrationRules, openLibrarySettings),
+                    (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
                     mergeSettings
                   )
                 hot match
@@ -498,7 +509,7 @@ import scala.jdk.CollectionConverters.*
                           backupSettings,
                           maintenanceSettings,
                           bundleSettings,
-                          (coverSettings, illustrationRules, openLibrarySettings),
+                          (coverSettings, illustrationRules, openLibrarySettings, cardSettings),
                           mergeSettings
                         )
                       ) =>
@@ -765,6 +776,12 @@ import scala.jdk.CollectionConverters.*
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val composition = Composition(
                               mediaTransactions = opened.transactor,
+                              cardPictures = CardService(
+                                opened.transactor,
+                                CardRepo(),
+                                PictureEquivalentsService(opened.transactor, PostgresPictureEquivalents())
+                              ),
+                              cardSettings = cardSettings,
                               assetLinks = AssetLinkService(
                                 transactor = opened.transactor,
                                 sources = PostgresSourceFacts(PostgresSourceRepository()),

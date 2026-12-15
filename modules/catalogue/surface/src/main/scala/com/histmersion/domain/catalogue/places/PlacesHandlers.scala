@@ -1,13 +1,18 @@
 package com.histmersion
 package domain.catalogue.places
 
+import api.catalogue.places.Place as WirePlace
 import api.catalogue.places.PlacesOperations
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Handlers, Presentation}
 
-final class PlacesHandlers(controllers: PlacesControllers^, authorizer: Authorizer) extends Handlers[PlacesOperations]:
+final class PlacesHandlers(
+    controllers: PlacesControllers^,
+    authorizer: Authorizer,
+    presentation: Presentation[WirePlace.Detail] = Presentation.unchanged
+) extends Handlers[PlacesOperations]:
   def answer[I, O](operation: PlacesOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
       case PlacesOperations.Search =>
@@ -25,7 +30,9 @@ final class PlacesHandlers(controllers: PlacesControllers^, authorizer: Authoriz
       case PlacesOperations.Overrides =>
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.overrides(input)).flatten
       case PlacesOperations.Show =>
-        authorizer.lend(Grant.CatalogueRead, principal)(controllers.show(input._1, input._2, input._3)).flatten
+        authorizer
+          .lend(Grant.CatalogueRead, principal)(presentation.read(controllers.show(input._1, input._2, input._3)))
+          .flatten
       case PlacesOperations.Children =>
         authorizer.lend(Grant.CatalogueRead, principal)(controllers.children(input._1, input._2)).flatten
       case PlacesOperations.Tree =>

@@ -32,7 +32,7 @@ final case class Asset(
     thumbnail: Option[NewFigure],
     retrieved: Option[Asset.Retrieved],
     provenance: Asset.Provenance
-)
+) derives CanEqual
 
 object Asset:
   enum Origin derives CanEqual:

@@ -4936,3 +4936,134 @@ The pinned-JDK formatter completed successfully; the stalled processes were not
 stopped through another mechanism. These are tooling limitations, not accepted
 design exceptions. The existing Kindlings and M9 attribution holds above remain
 unchanged. S9 and S10 are not claimed by this rebase evidence.
+
+## S9 implementation and local evidence (2026-12-15)
+
+The implementation is on `m7-s9`, branched from the validated `m7-s7` at
+`28c5b6845b`. S9 is not accepted yet: the current restored-data proof and its
+100 ms gate are still being collected. The recorded backup was found and its hash
+verified; a fresh restore is running. S10 has not started.
+
+Media supplies card selection and the media map layer through owning services.
+Catalogue supplies aliases, exact Wikidata references and same-name point or
+MultiPoint equivalents at the configured same-site distance. PostgreSQL and the
+memory twin share card selection contracts, including nonempty equivalent-place
+cards, role preference, own-place preference, rank, UID, thumbnail dimensions,
+source thumbnail fallback and ambient transaction rollback. Display writes that
+change nothing preserve the map generation in both implementations.
+
+Mixed source/place/event display records are assembled in `server.views` through
+an operations presentation port. The catalogue's card picture wire contract is
+imported directly by consumers; no cross-package re-export is introduced. Source
+JSON keeps the original Markdown, while the full source page projects its figure
+URLs through the asset routes. Existing illustration and picture referable
+contributions remain registered.
+
+The database map layer reads lightweight, totally ordered candidates, clusters
+them before reading full metadata, and loads metadata only for selected singleton
+keys. The memory layer shares the cell algorithm and observes its owner's media
+generation. Both implementations retain the media path, inclusive time filters,
+kind/provider/licence filters, finite date midpoints and conditional tags. The
+tile envelope includes polar points before Mercator projection clamps them.
+
+`media.card-pictures` makes master's fixed four-picture budget configurable with
+the same default, a `HISTMERSION_MEDIA_CARD_PICTURES` override and `1..1000`
+bounds. It and the existing same-site distance rebuild one live card policy.
+The setting is present in media's own defaults and the complete server defaults;
+its proposed migration difference and user reference are recorded together.
+
+### Files for the S9 implementation commit
+
+The proposed subject is **Add card pictures and the media map layer**. All files
+in the following groups belong to that single S9 implementation step. Paths in
+the file column are relative to the indicated part's Scala source package unless
+the resource or document path is written explicitly.
+
+| part | files |
+|---|---|
+| catalogue-model | `maptiles/{MapLayer,MapTileService,TileCell,TileCoord,TileFeatures}.scala`; `places/PictureEquivalentsService.scala` |
+| catalogue-infra main | `places/PostgresPictureEquivalents.scala` |
+| catalogue-infra tests | `places/{PictureEquivalentsContract,InMemoryPictureEquivalentsSuite,PostgresPictureEquivalentsSuite}.scala` |
+| catalogue-surface | `events/EventsHandlers.scala`; `places/PlacesHandlers.scala` |
+| catalogue-wire | `events/Event.scala`; `pictures/CardPicture.scala`; `places/Place.scala` |
+| library-model | `sources/Source.scala` |
+| library-surface | `LibraryControllers.scala`; `LibraryHandlers.scala`; `WritingControllers.scala`; `page/SourcePages.scala` |
+| library-wire | `sources/Source.scala` |
+| media-model | `MediaState.scala`; `assets/{Asset,CardPicture,CardService,DisplayedPicture,MediaMapLayer}.scala` |
+| media-infra | `assets/{CardRepo,MapRepo,MediaRepo,PictureFilter}.scala`; `assets/stored/PictureRow.scala` |
+| media-surface | `assets/{PictureControllers,PictureMapProjection}.scala` |
+| media-wire | `pictures/Picture.scala` |
+| media-config | `CardConfig.scala`; test `CardConfigSuite.scala`; `modules/media/config/src/main/resources/reference.conf` |
+| operations | `registry/Presentation.scala` |
+| server main | `Composition.scala`; `MapTilesComponents.scala`; `histmersionServer.scala`; `views/PictureViews.scala` |
+| server tests | `{BuiltinImportOracleContract,CapturedTileOrder,CapturedTileOrderSuite,CardReloadingSuite,CardServiceContract,CatalogueOracle,CatalogueOracleSuite,InMemoryCardServiceSuite,MediaCardReplaySuite,MediaOracle,MediaOracleReadSuite,MediaOracleServer,PostgresCardServiceSuite,TestComposition}.scala`; `{LibraryImportReplaySuite,LibraryLintReplaySuite,LibraryOracleReplay,LibraryReferrersReplay,LibraryWrittenReplay,OpenApiContractSuite}.scala` |
+| settings | `modules/util/settings/config/src/main/resources/reference.conf`; test `SettingsContractSuite.scala` |
+| documentation | `docs/user-guide/reference/configuration.md`; `rewrite/migration.md`; this acceptance record |
+
+The signed prerequisite `3d56e50977`, **Add a scoped refactor for card picture
+wire names**, owns `tools/refactor/RenameCardPictureWire.scala` and its five
+before/after fixture pairs under `tools/refactor/card-picture-wire-fixture/`
+(`owner`, `consumer`, `aliased`, `role`, `unrelated`). All five fixtures and
+idempotence pass. Architecture rejected calling the card projection `Picture`
+because the full media wire item already owns that name. The tool changes the
+card concept to `CardPicture` in the eight declaring/importing sources, retaining
+the existing media item and aliases. Its implementation changes follow in the
+S9 commit, separately from the tool.
+
+The committed package/import tool performed only declaration normalization where
+needed. Other semantic edits were made at their exact sites. No enforcement code,
+compiler plugin, canary, dependency pin, original answer or capture changed.
+
+### Local validation
+
+Root `Test/compile` passes before and after the final server sweep. The focused run passes all
+97 original media HTTP reads, including 48 tile requests with captured ETags;
+the six differing multi-picture tiles satisfy the existing owner-approved
+feature-order rule with every decoded field and geometry retained. The ordering
+comparator's media-identity canary passes. Six original card/page cases pass,
+including the nonempty source cover projection and actual full-page figure URLs.
+The complete touched-part sweep passes media, catalogue and library parts,
+including their JS/verified parts, operations and util-settings-config. Architecture
+passes 22 cases in 11 suites. The final server sweep passes 1,512 cases in 165
+suites, zero failures or ignores, including the real converter. The full format
+check passes its negative canary and every tracked source; the final package/import
+audit inspects 64 Scala sources and reports zero changes. Evidence is under
+`target/m7-s9-{gates,gates-final,server-final,format-check,imports-final}.log`.
+
+Source replay now compares the original illustration field rather than dropping
+it: the main library replay has 145 exact rows. The remaining M9 identity and
+attribution projections retain their existing scope. The three OpenAPI card schema
+differences replace the old empty placeholder with the actual role enum reference,
+UUID format and card type name; the precise proposal is in migration §6. No
+original answer, snapshot or capture was re-recorded.
+
+The catalogue replay now includes its 91 media tile lines. Its synthetic
+generation reset needs the original media marker of one as well as the existing
+place/corpus/event markers; zero produced `554e93af7fb9020357047c0e` instead of
+the captured `e785d6d4be16a124965b3136`. The marker is restored in the fixture,
+without changing the original answer or the production tag algorithm.
+
+An initial run without the required headless image environment ended with
+`Forked test process exited with code 134`. The headless rerun completes all
+97 media reads. Initial fixture mistakes selected the source's pre-creation
+checkpoint and omitted page endpoints; both are corrected. A repeated-display
+test initially assumed every upsert advanced the generation; the actual database
+contract establishes that an identical update preserves it, and the twin follows
+that behavior. Compiler refusals concerning imports, type re-exports, named
+arguments, type tests, interpolation and capture declarations were resolved
+without suppressions or enforcement changes.
+
+### Remaining data dependency
+
+The earlier restored `histmersion_m7_*_test` copies were removed after S8.
+The recorded `histmersion-20261215T025420Z.dump` was found in the application's
+backup directory after the repository and indexed searches missed it. Its SHA-256
+is `906a4631a4965f17c480032deaf1cfe1c3dff257a337bba38229b06dec5a895e`, matching
+S8. A fresh restore to `histmersion_m7_s9_master_test` on port 55473 is running
+with the unchanged 10 GiB reserve; the next copy will be a quiescent clone.
+
+This run does not claim restored-density card/tile equivalence, mutation
+invalidation under real concurrent work, or the 100 ms budget. S9 remains held
+on that evidence, and S10's exchange contribution and M8 handoff remain undone.
+The two Kindlings release holds and M9 attribution hold recorded earlier remain
+unchanged.

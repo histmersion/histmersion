@@ -61,6 +61,20 @@ final class CapturedTileOrderSuite extends FunSuite:
     assertEquals(captured(next, master.size, "0" * 64), None)
     assertEquals(reordered(next, Vector(0, 1)), next)
 
+  test("media item identities obey the same exact-field and twin-order proof"):
+    val layer = fields(fields(next).head.bytes)
+    val media = encode(
+      Vector(
+        message(
+          3,
+          layer.map(field => if field.number == 3 && field.bytes == text("id") then blob(3, text("uid")) else field)
+        )
+      )
+    )
+    val shuffled = reordered(media, Vector(1, 0))
+    assert(verdict(next = media, master = shuffled).nonEmpty)
+    assertEquals(verdict(next = shuffled, master = media), None)
+
   test("geometry, protobuf id, every property, duplicate multiplicity and layer metadata remain exact"):
     val moved =
       message(2, fields(b.bytes).map(f => if f.number == 4 then blob(4, Vector(9L, 11L, 20L).flatMap(varint)) else f))

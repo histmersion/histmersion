@@ -20,7 +20,7 @@ object CapturedTileOrder:
           case (key, Vector(Field(1, 2, value))) if String(key.toArray, UTF_8) == name =>
             String(value.toArray, UTF_8)
         }
-      text("k").filter(key => text("id").contains(key))
+      text("k").filter(key => text("id").contains(key) || text("uid").contains(key))
 
   final case class Layer(
       metadata: Vector[Field],

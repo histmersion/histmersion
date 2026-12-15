@@ -48,7 +48,7 @@ import config.library.{
   OpenWorkConfig,
   RecheckConfig
 }
-import config.media.{CoverConfig, IiifConfig, IllustrationConfig, OpenLibraryConfig}
+import config.media.{CardConfig, CoverConfig, IiifConfig, IllustrationConfig, OpenLibraryConfig}
 import config.personal.PersonalConfig
 import config.plugins.FetchChainConfig
 import config.research.ResearchConfig
@@ -127,6 +127,7 @@ import domain.media.assets.{
   Asset,
   AssetService,
   Bytes,
+  CardService,
   DisplayService,
   FigureControllers,
   FigureHandlers,
@@ -208,6 +209,7 @@ import server.views.{
   ArticleFormatWording,
   ArticlePages,
   ArticleRoutes,
+  PictureViews,
   ResolveControllers,
   ResolveHandlers
 }
@@ -314,6 +316,8 @@ final class Composition(
     val query: QueryService,
     val mediaReads: ReadService,
     val mediaTransactions: SharedTransactor,
+    val cardPictures: CardService,
+    val cardSettings: Live[CardConfig],
     val assets: AssetService,
     val sourceDisplays: DisplayService,
     val figureLicences: FigureService,
@@ -678,7 +682,8 @@ final class Composition(
   lazy val placesControllers: PlacesControllers = new PlacesControllers(places, placesLimits, refinement)
   lazy val refinement: RefineSites =
     new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
-  lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer)
+  lazy val pictureViews: PictureViews = PictureViews(cardPictures, cardSettings, mediaTransactions)
+  lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer, pictureViews.places)
   lazy val eventsRunner: EventsJobRunner = new EventsJobRunner(jobs, eventJobs, answers)
   lazy val eventWrites: EventsControllers.Writes = EventsControllers.Writes(eventJobs, eventsRunner)
   private lazy val eventControllers: Live[EventsControllers] =
@@ -703,7 +708,8 @@ final class Composition(
     new Tool.Rendering[EventsOperations]:
       def markdown[I, O](declared: EventsOperations[I, O], asked: I, answer: O) =
         Some(controllers.current.markdown(declared, asked, answer))
-  lazy val eventsHandlers: EventsHandlers = EventsHandlers(eventControllers, eventWrites, authorizer)
+  lazy val eventsHandlers: EventsHandlers =
+    EventsHandlers(eventControllers, eventWrites, authorizer, pictureViews.events)
   lazy val evidenceControllers: EvidenceControllers =
     EvidenceControllers(attestations, eventLinks, eventControllers, eventsLimits)
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
@@ -817,7 +823,8 @@ final class Composition(
   lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
   lazy val ingestControllers: IngestControllers = IngestControllers(sources, originals, ingestQueue)
   lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
-  lazy val libraryHandlers: LibraryHandlers = DI.wire[LibraryHandlers]
+  lazy val libraryHandlers: LibraryHandlers =
+    LibraryHandlers(libraryControllers, writingControllers, formatting, authorizer, pictureViews.sources)
   lazy val searchControllers: SearchControllers = DI.wire[SearchControllers]
   lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
   lazy val queryControllers: QueryControllers = DI.wire[QueryControllers]
@@ -844,7 +851,8 @@ final class Composition(
     findings = findings,
     citations = citations,
     prose = MarkdownHtml.tables,
-    resolver = doiResolver
+    resolver = doiResolver,
+    images = Some(sourceImages)
   )
   lazy val pages: ServerPages = ServerPages(
     sources = sourcePages,
@@ -1066,6 +1074,20 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
+  def cardSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CardConfig]] =
+    graph
+      .node[CardConfig](
+        Plan.Name("media.cards"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.media.same-site-km"), Plan.Key("histmersion.media.card-pictures"))
+      )(building =>
+        CardConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.card-pictures"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
   def openLibrarySettings(
       graph: Graph[Layers, Http^{}]
   )(using outbound: Http^): Either[Problems, Live[OpenLibraryConfig]] =

@@ -86,7 +86,7 @@ object LibraryOracleReplay:
     "a tool's Markdown is rendered from the answer alone, which does not name the citekey asked (migration.md §6)"
 
   def counted: Map[String, Int] =
-    Map("same" -> 143, "without" -> 2, "status" -> 17, "reworded" -> 7, "refused" -> 8, "not yet" -> 1)
+    Map("same" -> 145, "status" -> 17, "reworded" -> 7, "refused" -> 8, "not yet" -> 1)
 
   private def unlisted: Set[String] = Set("log_counts", "log_events", "log_writes", "bookmarks", "notes", "read_marks")
 
@@ -117,10 +117,7 @@ object LibraryOracleReplay:
       case view if view.startsWith("/view") => Expected.Same
       case _ if citekey == "zqnone2000_x"   =>
         Expected.SameStatus("a refusal's body is next's problem: outcome, group, case, text (migration.md §6)")
-      case _ =>
-        Expected.Without(deferred, "illustration comes with media (M7)")
-
-  def deferred: Set[String] = Set("illustration")
+      case _ => Expected.Same
 
   private def search(step: String): Expected = step match
     case sources if sources.startsWith("GET /api/sources")               => Expected.Same

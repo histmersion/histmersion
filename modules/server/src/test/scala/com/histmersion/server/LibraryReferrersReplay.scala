@@ -93,10 +93,7 @@ object LibraryReferrersReplay:
     case "GET /api/sources/zqalpha1990_tell?body=false (an old citekey)" =>
       Step.Sent(
         get("/api/sources/zqalpha1990_tell?body=false"),
-        Expected.Without(
-          LibraryOracleReplay.deferred,
-          "formatting (checks, M4) and illustration (media, M7) come with their owners"
-        )
+        Expected.Same
       )
     case "GET /api/neighbors/zqalpha1990_tell (an old citekey)" =>
       Step.Sent(get("/api/neighbors/zqalpha1990_tell"), Expected.Same)

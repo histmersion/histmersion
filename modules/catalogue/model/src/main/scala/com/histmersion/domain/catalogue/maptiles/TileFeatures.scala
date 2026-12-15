@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.catalogue.maptiles
 
+import domain.kernel.time.Year
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -32,6 +33,9 @@ object TileFeatures:
 
   type Real = Real.T
   object Real extends Newtype[Double, Pure]:
+    def middle(start: Option[Year], end: Option[Year]): Option[Real] =
+      start.zip(end).map((lo, hi) => carry((lo.rawValue.toDouble + hi.rawValue.toDouble) / 2))
+
     private[catalogue] def lifted(raw: Double): Real = carry(raw)
     private[catalogue] def rawOf(value: Real): Double = unwrap(value)
 

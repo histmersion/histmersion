@@ -34,6 +34,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.media.image.input-pixels",
     "histmersion.media.image.output-pixels",
     "histmersion.media.image.output-bytes",
+    "histmersion.media.card-pictures",
     "histmersion.events.corrections-limit",
     "histmersion.events.full-set-max",
     "histmersion.events.catalogues",

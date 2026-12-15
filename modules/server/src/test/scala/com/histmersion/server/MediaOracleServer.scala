@@ -1,14 +1,21 @@
 package com.histmersion
 package server
 
+import config.catalogue.EventsConfig
 import config.http.HttpConfig
 import config.settings.Layers
+import domain.catalogue.events.{EventService, GeometryCodec}
+import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.maptiles.{MapTileService, MvtWriter}
 import domain.catalogue.places.PictureSiteService
 import domain.catalogue.places.PostgresPictureSites
+import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
+import domain.catalogue.places.{PlaceService, PostgresPlaceRepository}
 import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.ConversionService
+import domain.library.search.PostgresEventSourceFilter
 import domain.library.sources.{
   LibraryLinkAliases,
   PostgresCoverSources,
@@ -29,6 +36,7 @@ import domain.media.assets.{
   NewFigure,
   ReadService
 }
+import domain.media.assets.{CardRepo, CardService}
 import domain.media.covers.{CoverCandidateStore, CoverService}
 import domain.media.figures.{FigureStore, IllustrationService}
 import domain.media.links.AssetLinkRepo
@@ -39,10 +47,12 @@ import domain.research.articles.{ArticleService, PostgresArticleRepository, Rese
 import util.database.Database
 import util.http.Http
 import util.identity.{Ids, PostgresRecordRepository, RecordService}
+import util.runtime.Live
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
 import munit.Assertions
+import org.ekrich.config.ConfigFactory
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.shared.Identity
 import sttp.tapir.server.ServerEndpoint
@@ -78,13 +88,44 @@ object MediaOracleServer:
       .of(sources, articles, identities, RecordService(database.transactor, PostgresRecordRepository()))
       .fold(problems => Assertions.fail(problems.toString), identity)
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
+    val eventSettings = EventsConfig
+      .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+      .getOrElse(Assertions.fail("no event settings"))
     val composition = TestComposition(
       LibraryOracleServer.bundled,
       Vector(loopback),
       role,
-      articles = articles
+      articles = articles,
+      tileService = Some(
+        MapTileService(
+          database.transactor,
+          MapTilesComponents.repository(database.transactor, eventSettings),
+          MvtWriter(),
+          Live.fixed(TestComposition.tileSettings)
+        )
+      )
     ).serving(
       sources = sources,
+      places = PlaceService(
+        database.transactor,
+        PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
+        PlaceService.Site(TestComposition.tileSettings.modernFrom)
+      ),
+      events = EventService(
+        database.transactor,
+        EventComponents.repository(eventSettings),
+        PostgresEventSourceFilter(),
+        Composition.catalogueInfos(eventSettings),
+        GeometryCodec(),
+        clock
+      ),
+      storedCards = Some(
+        CardService(
+          database.transactor,
+          CardRepo(),
+          PictureEquivalentsService(database.transactor, PostgresPictureEquivalents())
+        )
+      ),
       storedBookmarks = Some(
         BookmarkService(
           database.transactor,
@@ -185,7 +226,7 @@ object MediaOracleServer:
         )
           .host("127.0.0.1")
           .port(0)
-          .addEndpoints((composition.served ++ extra).toList)
+          .addEndpoints((composition.served ++ composition.pages.endpoints ++ extra).toList)
           .start()
       )
       val client = DefaultSyncBackend()

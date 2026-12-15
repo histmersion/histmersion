@@ -1,6 +1,7 @@
 package com.histmersion
 package api.library.sources
 
+import api.catalogue.pictures.CardPicture
 import api.kernel.WireConfig.given
 import api.kernel.creator.Creation
 import api.kernel.time.Year
@@ -31,8 +32,12 @@ object Source:
     @named("retracted") case Retracted
     @named("unassessed") case Unassessed
 
-  final case class Shown(source: Detail, findings: Vector[Finding], formatting: Vector[FormatIssue])
-      derives KindlingsJsonValueCodec,
+  final case class Shown(
+      source: Detail,
+      findings: Vector[Finding],
+      formatting: Vector[FormatIssue],
+      illustration: Option[CardPicture]
+  ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   final case class Detail(

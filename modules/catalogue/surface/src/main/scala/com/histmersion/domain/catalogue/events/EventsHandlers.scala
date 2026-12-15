@@ -1,17 +1,19 @@
 package com.histmersion
 package domain.catalogue.events
 
+import api.catalogue.events.Event as WireEvent
 import api.catalogue.events.EventsOperations
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
-import operations.registry.Handlers
+import operations.registry.{Handlers, Presentation}
 import util.runtime.Live
 
 final class EventsHandlers(
     controllers: Live[EventsControllers],
     writes: EventsControllers.Writes^,
-    authorizer: Authorizer
+    authorizer: Authorizer,
+    presentation: Presentation[WireEvent.Entry] = Presentation.unchanged
 ) extends Handlers[EventsOperations]:
   def answer[I, O](operation: EventsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     val current = controllers.current
@@ -19,7 +21,7 @@ final class EventsHandlers(
       case EventsOperations.Events =>
         authorizer.lend(Grant.CatalogueRead, principal)(current.list(input)).flatten
       case EventsOperations.Show =>
-        authorizer.lend(Grant.CatalogueRead, principal)(current.show(input)).flatten
+        authorizer.lend(Grant.CatalogueRead, principal)(presentation.read(current.show(input))).flatten
       case EventsOperations.Geo =>
         authorizer.lend(Grant.CatalogueRead, principal)(current.geo(input)).flatten
       case EventsOperations.Corrections =>
