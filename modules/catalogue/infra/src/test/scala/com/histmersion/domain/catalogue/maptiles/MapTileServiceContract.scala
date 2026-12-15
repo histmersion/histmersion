@@ -39,7 +39,7 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
             Place.Source("manual"),
             Vector.empty,
             None,
-            Some(Place.Period(Some(Year(-1600L)), Some(Year(-1200L))))
+            Some(Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1200L))))
           )
         )
         .fold(p => fail(p.toString), identity)
@@ -111,7 +111,7 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
                   Place.Source("manual"),
                   Vector.empty,
                   None,
-                  Option.unless(undated)(Place.Period(Some(Year(-1600L)), Some(Year(-1200L))))
+                  Option.unless(undated)(Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1200L))))
                 )
               )
               .fold(p => fail(p.toString), identity)
@@ -340,7 +340,7 @@ abstract class MapTileServiceContract extends FunSuite, SharedCapability:
             Place.Source("manual"),
             Vector.empty,
             None,
-            Some(Place.Period(Some(Year(-1600L)), Some(Year(-1200L))))
+            Some(Place.Period(start = Some(Year(-1600L)), end = Some(Year(-1200L))))
           )
         )
         .fold(p => fail(p.toString), identity)

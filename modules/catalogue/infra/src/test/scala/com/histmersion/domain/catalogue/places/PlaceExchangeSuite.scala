@@ -122,7 +122,7 @@ final class PlaceExchangeSuite extends FunSuite:
         val cutoff = whole.map(_.mark.updated).max
         assertEquals(records(Bundle.Scope(Some(cutoff)), None, Bundle.PageSize(10)), Vector.empty)
         val _ = moment.updateAndGet(_.plusSeconds(1L))
-        assert(service.rename(input.id, Place.Id("renamed")).isRight)
+        assert(service.rename(from = input.id, Place.Id("renamed")).isRight)
         val since = records(Bundle.Scope(Some(cutoff)), None, Bundle.PageSize(10))
         assertEquals(since.map(_.place.id), Vector(Place.Id("renamed")))
         assertEquals(since.head.mark.uid, whole.head.mark.uid)

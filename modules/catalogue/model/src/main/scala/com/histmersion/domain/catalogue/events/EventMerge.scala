@@ -140,9 +140,9 @@ object EventMerge:
         .orElse(
           stored
             .filter(event =>
-              !event.keys.exists(_.provider == record.provider) && sameKind(event.kind, record.kind) &&
-                overlaps(event.timeSpan, record.timeSpan, tolerance.years) &&
-                near(event.point, record.point, tolerance.km)
+              !event.keys.exists(_.provider == record.provider) && sameKind(one = event.kind, other = record.kind) &&
+                overlaps(one = event.timeSpan, other = record.timeSpan, tolerance.years) &&
+                near(one = event.point, other = record.point, tolerance.km)
             )
             .minByOption(ofStored(record))
             .map(event =>
@@ -164,14 +164,18 @@ object EventMerge:
         .orElse(
           pick(other =>
             other.provider != record.provider && other.group.isDefined && other.group == record.group &&
-              sameKind(other.kind, record.kind) && overlaps(other.timeSpan, record.timeSpan, tolerance.years)
+              sameKind(one = other.kind, other = record.kind) && overlaps(
+                one = other.timeSpan,
+                other = record.timeSpan,
+                tolerance.years
+              )
           )
         )
         .orElse(
           pick(other =>
-            other.provider != record.provider && sameKind(other.kind, record.kind) &&
-              overlaps(other.timeSpan, record.timeSpan, tolerance.years) &&
-              near(other.point, record.point, tolerance.km)
+            other.provider != record.provider && sameKind(one = other.kind, other = record.kind) &&
+              overlaps(one = other.timeSpan, other = record.timeSpan, tolerance.years) &&
+              near(one = other.point, other = record.point, tolerance.km)
           )
         )
         .map {

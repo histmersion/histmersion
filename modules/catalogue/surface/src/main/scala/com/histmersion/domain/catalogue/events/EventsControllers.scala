@@ -81,7 +81,7 @@ final class EventsControllers(
         .normalized
       scope <- placeScope.scopeOf(
         asked.filter.places.map(p => Place.Id.lift.carried(p)),
-        periodOf(asked.filter.from, asked.filter.to)
+        periodOf(from = asked.filter.from, to = asked.filter.to)
       )
       named <- placeScope.named(asked.filter.places.map(p => Place.Name.Value.lift.carried(p)))
     yield asked

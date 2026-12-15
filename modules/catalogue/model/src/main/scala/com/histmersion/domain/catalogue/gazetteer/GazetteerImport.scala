@@ -17,8 +17,8 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 
 object GazetteerImport:
-  private[gazetteer] def placeLang(lang: Gazetteer.GazName.Lang): Option[Place.Name.Lang] =
-    Place.Name.Lang.stored(Gazetteer.GazName.Lang.rawOf(lang))
+  private[gazetteer] def placeLang(lang: Option[Gazetteer.GazName.Lang]): Option[Place.Name.Lang] =
+    lang.flatMap(written => Place.Name.Lang.stored(Gazetteer.GazName.Lang.rawOf(written)))
 
   enum Placement derives CanEqual:
     case Create(id: Place.Id)
@@ -170,8 +170,8 @@ object GazetteerImport:
       wanted = batch.flatMap(r =>
         r.relations.map(rel =>
           Place.Relation(
-            r.placeId,
-            rel.parent,
+            childId = r.placeId,
+            parentId = rel.parent,
             Place.Relation.Kind.lifted("part_of"),
             Place.Period(start = None, end = None)
           )
@@ -183,7 +183,12 @@ object GazetteerImport:
                   .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
                   .orElse(Some(l.id))
                   .map(e =>
-                    Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                    Place.Relation(
+                      childId = r.placeId,
+                      parentId = ExternalId.placeIdOf(e),
+                      Place.Relation.Kind.lifted("part_of"),
+                      r.span
+                    )
                   )
               case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso =>
                 None
@@ -301,7 +306,7 @@ object GazetteerImport:
         val rows = nameRowsOf(r, p.placeId)
         val before =
           current.names.count(n => n.placeId == p.placeId && Place.Name.ImportSource.rawOf(n.importSource) == key)
-        (rows.size - math.min(before, rows.size)).max(0)
+        (rows.size - before.min(rows.size)).max(0)
       }
       .sum
       .toLong
@@ -437,8 +442,8 @@ object GazetteerImport:
     val wanted = batch.flatMap(r =>
       r.relations.map(rel =>
         Place.Relation(
-          r.placeId,
-          rel.parent,
+          childId = r.placeId,
+          parentId = rel.parent,
           Place.Relation.Kind.lifted("part_of"),
           Place.Period(start = None, end = None)
         )
@@ -450,7 +455,12 @@ object GazetteerImport:
                 .parse(ExternalId.Reference.lifted(ExternalId.Id.rawOf(l.id.externalId)))
                 .orElse(Some(l.id))
                 .map(e =>
-                  Place.Relation(r.placeId, ExternalId.placeIdOf(e), Place.Relation.Kind.lifted("part_of"), r.span)
+                  Place.Relation(
+                    childId = r.placeId,
+                    parentId = ExternalId.placeIdOf(e),
+                    Place.Relation.Kind.lifted("part_of"),
+                    r.span
+                  )
                 )
             case Gazetteer.LinkMatch.ExactMatch | Gazetteer.LinkMatch.CloseMatch | Gazetteer.LinkMatch.SeeAlso => None
         )
@@ -508,7 +518,7 @@ object GazetteerImport:
               name = Place.Name.Value.lifted(Gazetteer.GazName.Name.rawOf(n.name)),
               lang = GazetteerImport.placeLang(n.lang),
               period = n.span,
-              manual = Place.Name.Manual.lifted(false),
+              manual = Place.Name.Manual.lifted(raw = false),
               importSource = Place.Name.ImportSource.lifted(""),
               importRef = Place.Name.ImportRef.lifted(""),
               importVersion = None,
@@ -581,20 +591,20 @@ object GazetteerImport:
         place.geometry.map { geometry =>
           val json = readFromString[Json](Place.Geometry.rawOf(geometry))
           val fields = json.asObject
-          val kind = fields.flatMap(_("type")).flatMap(_.asString).getOrElse("")
+          val kind = fields.flatMap(_("type")).flatMap(_.asString)
           val coordinates = fields.flatMap(_("coordinates")).getOrElse(Json.arr())
           (place, kind, coordinates)
         }
       }
-      val polygons = shapes.filter(value => Set("Polygon", "MultiPolygon")(value._2))
-      val points = shapes.filter(_._2 == "Point")
+      val polygons = shapes.filter(value => value._2.exists(Set("Polygon", "MultiPolygon")))
+      val points = shapes.filter(_._2.contains("Point"))
       val valid = shapes.forall { (_, kind, coordinates) =>
         kind match
-          case "Point"        => point(coordinates).nonEmpty || coordinates.asArray.exists(_.isEmpty)
-          case "Polygon"      => validPolygon(coordinates)
-          case "MultiPolygon" => coordinates.asArray.exists(_.forall(validPolygon))
-          case "MultiPoint" | "LineString" | "MultiLineString" | "GeometryCollection" => true
-          case _                                                                      => false
+          case Some("Point")        => point(coordinates).nonEmpty || coordinates.asArray.exists(_.isEmpty)
+          case Some("Polygon")      => validPolygon(coordinates)
+          case Some("MultiPolygon") => coordinates.asArray.exists(_.forall(validPolygon))
+          case Some("MultiPoint" | "LineString" | "MultiLineString" | "GeometryCollection") => true
+          case Some(_) | None                                                               => false
       }
       if !valid then return Left(NonEmptyVector.one(Event.Problem.MalformedGeometry))
       val additions = points
@@ -603,9 +613,14 @@ object GazetteerImport:
             polygons.collect {
               case (region, kind, area)
                   if region.id != site.id && !imported(site) && !imported(region) &&
-                    (if kind == "Polygon" then Vector(polygon(area)) else array(area).map(polygon))
+                    (if kind.contains("Polygon") then Vector(polygon(area)) else array(area).map(polygon))
                       .exists(contains(p, _)) =>
-                Place.Relation(site.id, region.id, Place.Relation.Kind("spatial_containment"), region.period)
+                Place.Relation(
+                  childId = site.id,
+                  parentId = region.id,
+                  Place.Relation.Kind("spatial_containment"),
+                  region.period
+                )
             }
           }
         }

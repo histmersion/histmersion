@@ -287,7 +287,7 @@ object Event:
           crossings
             .grouped(2)
             .collect { case Vector(left, right) =>
-              (point((left + right) / 2.0, y), right - left)
+              (point((left + right) / 2.0, y = y), right - left)
             }
             .maxByOption(_._2)
             .orElse(Some((first, 0.0)))
@@ -314,8 +314,8 @@ object Event:
       for
         a <- start
         b <- end
-        lo <- Year.lift.parsed(RawYear.lifted(math.min(a.rawValue, b.rawValue))).toOption
-        hi <- Year.lift.parsed(RawYear.lifted(math.max(a.rawValue, b.rawValue))).toOption
+        lo <- Year.lift.parsed(RawYear.lifted(a.rawValue.min(b.rawValue))).toOption
+        hi <- Year.lift.parsed(RawYear.lifted(a.rawValue.max(b.rawValue))).toOption
       yield (lo, hi)
 
   final case class Put(
@@ -385,7 +385,7 @@ object Event:
         edges.toVector.flatMap(rows =>
           Event
             .repeated(rows)(edge => (edge.srcId, edge.dstId, edge.kind))
-            .map((src, dst, kind) => Problem.DuplicateEdge(src, dst, kind))
+            .map((src, dst, kind) => Problem.DuplicateEdge(src = src, dst = dst, kind))
         ) ++
         participants.toVector.flatMap(rows =>
           Event

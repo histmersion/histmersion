@@ -14,7 +14,9 @@ object EventPrecision:
       val derived =
         if timeSpan.beginBy.isEmpty && timeSpan.endFrom.isEmpty then
           (astronomical(b.rawValue) - astronomical(a.rawValue)).abs / 2
-        else width(timeSpan.notBefore, timeSpan.beginBy).max(width(timeSpan.endFrom, timeSpan.notAfter)) / 2
+        else
+          width(x = timeSpan.notBefore, y = timeSpan.beginBy)
+            .max(width(x = timeSpan.endFrom, y = timeSpan.notAfter)) / 2
       derived.max(plusMinus.map(p => Event.PlusMinus.rawOf(p)).getOrElse(0L).max(0L))
     }
 

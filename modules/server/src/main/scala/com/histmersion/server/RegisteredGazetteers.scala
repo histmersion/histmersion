@@ -110,7 +110,11 @@ object RegisteredGazetteers:
       span = span,
       names = place.names.map(name =>
         Gazetteer
-          .GazName(Gazetteer.GazName.Name.lift.carried(name.name), Gazetteer.GazName.Lang.lift.carried(name.lang), span)
+          .GazName(
+            Gazetteer.GazName.Name.lift.carried(name.name),
+            Option.when(name.lang.plain.trim.nonEmpty)(Gazetteer.GazName.Lang.lift.carried(name.lang)),
+            span
+          )
       ),
       links = Vector.empty,
       relations = place.relations.map(r => Gazetteer.GazRecord.Relation(Place.Id.lift.carried(r.parentId))),

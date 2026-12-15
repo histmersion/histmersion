@@ -653,7 +653,7 @@ final class PostgresEventRepository(
       size = EventService.Limit.rawOf(limit).max(1)
       off = EventService.Offset.rawOf(offset).max(0)
       total <- sql"SELECT count(*)::int FROM $fromEvents WHERE $where".query[Int].rows.map(_.headOption.getOrElse(0))
-      rows <- leadRows(where, kmValue, yearsValue, size, off)
+      rows <- leadRows(where, kmValue, yearsValue, limit = size, offset = off)
     yield
       val facts = rows.map(leadFacts(_, km, years))
       Event.Lead.Page(Event.Lead.Page.Total.counted(total), facts.flatMap(EventLeads.of))

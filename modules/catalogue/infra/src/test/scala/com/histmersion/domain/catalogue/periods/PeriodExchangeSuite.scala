@@ -103,7 +103,7 @@ final class PeriodExchangeSuite extends FunSuite:
           Right(Vector(second.id -> Dataset.Local, seed.id -> Dataset.Seed, first.id -> Dataset.Local))
         )
         assertEquals(
-          world.service.search(PeriodSearch(None, None, None, None)).map(_.map(_.id)),
+          world.service.search(PeriodSearch(None, None, from = None, to = None)).map(_.map(_.id)),
           Right(Vector(seed.id, second.id, first.id))
         )
         def records(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize): Vector[StoredPeriod] =
@@ -132,7 +132,10 @@ final class PeriodExchangeSuite extends FunSuite:
         val openRecords = records(Bundle.Scope(None), None, Bundle.PageSize(10))
         val reread = openRecords.find(_.period.id == second.id).get
         assertEquals(reread.period, open)
-        assertEquals(world.service.search(PeriodSearch(None, None, None, None)).map(_.head.id), Right(second.id))
+        assertEquals(
+          world.service.search(PeriodSearch(None, None, from = None, to = None)).map(_.head.id),
+          Right(second.id)
+        )
         val openLine = PeriodLine.of(reread).fold(problems => fail(problems.toString), identity)
         assertEquals(openLine.model(Bundle.File.Lines(1)), Right(reread))
         val unbounded = open.modify(_.period).setTo(Span.from(start = None, end = None).toOption.get)

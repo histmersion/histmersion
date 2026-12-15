@@ -65,8 +65,8 @@ object FindingPlaces:
               if pointOnly then
                 shape.points.exists(at =>
                   if imported || explicitOnly then
-                    math.abs(Place.Lat.rawOf(at.lat) - Place.Lat.rawOf(point.lat)) < 1e-7 &&
-                    math.abs(Place.Lon.rawOf(at.lon) - Place.Lon.rawOf(point.lon)) < 1e-7
+                    (Place.Lat.rawOf(at.lat) - Place.Lat.rawOf(point.lat)).abs < 1e-7 &&
+                    (Place.Lon.rawOf(at.lon) - Place.Lon.rawOf(point.lon)).abs < 1e-7
                   else Radius.contains(tolerance, Event.FindingRef.Km.between(from = point, to = at))
                 )
               else !imported && shape.areas.exists(area => covered(point, area))

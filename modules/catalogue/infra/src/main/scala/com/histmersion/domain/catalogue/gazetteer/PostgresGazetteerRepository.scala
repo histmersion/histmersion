@@ -358,7 +358,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
           Json.obj(
             "pid" -> Json.fromString(Place.Id.rawOf(id)),
             "name" -> Json.fromString(Gazetteer.GazName.Name.rawOf(n.name)),
-            "lang" -> Json.fromString(Gazetteer.GazName.Lang.rawOf(n.lang)),
+            "lang" -> Json.fromString(n.lang.fold("")(Gazetteer.GazName.Lang.rawOf)),
             "lo" -> num(n.span.start.map(Gazetteer.YearLong.rawOf)),
             "hi" -> num(n.span.end.map(Gazetteer.YearLong.rawOf)),
             "cite" -> txt(n.citation.map(Gazetteer.GazName.Citation.rawOf)),
@@ -466,7 +466,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
           .map(d =>
             Json.obj(
               "pid" -> Json.fromString(Place.Id.rawOf(id)),
-              "lang" -> Json.fromString(Gazetteer.GazDescription.Lang.rawOf(d.lang)),
+              "lang" -> Json.fromString(d.lang.fold("")(Gazetteer.GazDescription.Lang.rawOf)),
               "text" -> Json.fromString(Gazetteer.GazDescription.Text.rawOf(d.text)),
               "ref" -> Json.fromString(Gazetteer.GazRecord.Ref.rawOf(r.ref))
             )
@@ -611,7 +611,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None) e
         Json.obj(
           "pid" -> Json.fromString(Place.Id.rawOf(pid)),
           "name" -> Json.fromString(Gazetteer.GazName.Name.rawOf(n.name)),
-          "lang" -> Json.fromString(Gazetteer.GazName.Lang.rawOf(n.lang)),
+          "lang" -> Json.fromString(n.lang.fold("")(Gazetteer.GazName.Lang.rawOf)),
           "lo" -> num(n.span.start.map(Gazetteer.YearLong.rawOf)),
           "hi" -> num(n.span.end.map(Gazetteer.YearLong.rawOf))
         )

@@ -1,12 +1,15 @@
-package com.histmersion.domain.catalogue.places
+package com.histmersion
+package domain.catalogue.places
+
+import domain.catalogue.places.stored.*
+import domain.kernel.database.ReadTx
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import kernel.boundary.db.NewtypeDb.given
+import util.database.Sql.rows
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.database.ReadTx
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
-import com.histmersion.util.database.Sql.rows
-import com.histmersion.domain.catalogue.places.stored.*
+
 import java.lang.StringBuilder
 import java.util.Locale
 
@@ -89,9 +92,9 @@ private[places] object PlaceGeoQueries:
             )},"kind":${PlaceService.jsonString(
               Place.Kind.rawOf(row.kind)
             )},"hasBoundary":${row.hasBoundary},"dating":"${row.dating}","basis":"${row.basis}"""" +
-            row.periodStart.map(v => s""","periodStart":${yearText(v)}""").getOrElse("") +
-            row.periodEnd.map(v => s""","periodEnd":${yearText(v)}""").getOrElse("") +
-            row.siteType.map(t => s""","siteType":${PlaceService.jsonString(t)}""").getOrElse("") +
+            (row.periodStart.map(v => s""","periodStart":${yearText(v)}""") ++
+              row.periodEnd.map(v => s""","periodEnd":${yearText(v)}""") ++
+              row.siteType.map(t => s""","siteType":${PlaceService.jsonString(t)}""")).mkString +
             "}"
         val _ = out
           .append(if i == 0 then "" else ",")

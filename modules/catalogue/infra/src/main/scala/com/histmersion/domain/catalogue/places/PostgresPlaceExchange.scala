@@ -114,14 +114,16 @@ final class PostgresPlaceExchange extends PlaceExchange.Repository:
               name,
               Place.Name.Lang.stored(lang),
               Place.Period(start = lo, end = hi),
-              Place.Name.Manual(false),
+              Place.Name.Manual(literal = false),
               Place.Name.ImportSource(""),
               Place.Name.ImportRef(""),
               None,
               None
             )
           ),
-          relations.map((parent, kind, lo, hi) => Place.Relation(id, parent, kind, Place.Period(start = lo, end = hi))),
+          relations.map((parent, kind, lo, hi) =>
+            Place.Relation(childId = id, parentId = parent, kind, Place.Period(start = lo, end = hi))
+          ),
           links.map((label, provenance) =>
             Place.Link(id, label._1, label._2, label._3, provenance._1, provenance._2, provenance._3)
           ),

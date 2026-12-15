@@ -101,15 +101,15 @@ object EventTaxonomy:
             aliases.collect {
               case (alias, target) if byKind.get(target).contains(Group.Natural) => alias
             }).distinct.sorted.map(Event.Kind.lifted)
-        if f == "natural" then Condition(natural, negate = Condition.Negated.lifted(false))
-        else if f == "human" then Condition(natural, negate = Condition.Negated.lifted(true))
+        if f == "natural" then Condition(natural, negate = Condition.Negated.lifted(raw = false))
+        else if f == "human" then Condition(natural, negate = Condition.Negated.lifted(raw = true))
         else
           val c = canonical(Event.Kind.lifted(f))
           Condition(
             (Vector(Event.Kind.rawOf(c)) ++ aliases.collect {
               case (alias, target) if target == Event.Kind.rawOf(c) => alias
             }).distinct.sorted.map(Event.Kind.lifted),
-            negate = Condition.Negated.lifted(false)
+            negate = Condition.Negated.lifted(raw = false)
           )
       }
 

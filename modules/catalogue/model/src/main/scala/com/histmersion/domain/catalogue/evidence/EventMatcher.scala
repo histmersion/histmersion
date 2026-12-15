@@ -8,6 +8,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
 
+import scala.math.round
+
 object EventMatcher:
   final case class Weights(
       km: Weights.Km,
@@ -135,7 +137,7 @@ object EventMatcher:
               .when(fs.nonEmpty) {
                 val nearest = fs.map(f => Event.FindingRef.Km.rawOf(f.km)).min
                 val overlap = fs.count(f => Event.FindingRef.YearGap.rawOf(f.yearGap) == 0)
-                s"${count(fs.size.toLong, "finding")} within ${math.round(fs.map(f => Event.FindingRef.Km.rawOf(f.km)).max)} km (nearest ${math.round(nearest)} km)" +
+                s"${count(fs.size.toLong, "finding")} within ${round(fs.map(f => Event.FindingRef.Km.rawOf(f.km)).max)} km (nearest ${round(nearest)} km)" +
                   (if overlap > 0 then s", $overlap overlapping in time"
                    else s", nearest in time ${fs.map(f => Event.FindingRef.YearGap.rawOf(f.yearGap)).min} years apart")
               }

@@ -15,6 +15,8 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.math.round
+
 object Event:
   type Id = Id.T
   object Id extends Newtype[String, Pure]
@@ -841,7 +843,7 @@ object Event:
           else
             "\n\n**Findings near it**\n" + entry.findings
               .map(f =>
-                s"- [[${f.citekey.shown}]] `${f.id.shown}` — ${math.round(Km.rawOf(f.km))} km, " +
+                s"- [[${f.citekey.shown}]] `${f.id.shown}` — ${round(Km.rawOf(f.km))} km, " +
                   s"${
                       if YearGap.rawOf(f.yearGap) == 0 then "overlapping in time"
                       else s"${YearGap.rawOf(f.yearGap)} years apart"

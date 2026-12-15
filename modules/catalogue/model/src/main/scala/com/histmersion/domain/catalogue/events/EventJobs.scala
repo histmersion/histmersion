@@ -184,7 +184,7 @@ final class EventJobs(
             catalogues.withNames(kept)
           else kept
         val placed = EventMerge.place(named, at.known, thresholds.tolerance)
-        val counted = Placements.of(placed, preRun, at.seen)
+        val counted = Placements.of(placed, preRun = preRun, seen = at.seen)
         val saved: Either[Problems, Option[EventImportService.Saved]] =
           if request.dryRun == DryRun.DryRun then Right(None)
           else

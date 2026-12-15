@@ -1,14 +1,17 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
+
+import domain.catalogue.places.Place
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import domain.kernel.time.Year
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.catalogue.places.Place
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.util.nonempty.NonEmptyVector
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
-import com.histmersion.kernel.Newtype
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.util.Locale
 
 import scala.util.matching.Regex
@@ -170,7 +173,7 @@ object GazetteerLoader:
           str(o, "toponym", "name", "label").map(t =>
             Gazetteer.GazName(
               Gazetteer.GazName.Name.lifted(t),
-              Gazetteer.GazName.Lang.lifted(str(o, "lang", "language").getOrElse("")),
+              str(o, "lang", "language").flatMap(Gazetteer.GazName.Lang.written),
               o("when").flatMap(parseWhen).getOrElse(Place.Period(start = None, end = None)),
               citationOf(o)
             )
@@ -204,7 +207,7 @@ object GazetteerLoader:
               str(o, "value", "description", "text").map(v =>
                 Gazetteer.GazDescription(
                   Gazetteer.GazDescription.Text.lifted(v),
-                  Gazetteer.GazDescription.Lang.lifted(str(o, "lang", "language").getOrElse(""))
+                  str(o, "lang", "language").flatMap(Gazetteer.GazDescription.Lang.written)
                 )
               )
             )
@@ -213,12 +216,11 @@ object GazetteerLoader:
       .map(d =>
         Gazetteer.GazDescription(
           Gazetteer.GazDescription.Text.lifted(Gazetteer.GazDescription.Text.rawOf(d.text).trim),
-          Gazetteer.GazDescription.Lang
-            .lifted(Gazetteer.GazDescription.Lang.rawOf(d.lang).trim.toLowerCase(Locale.ROOT))
+          d.lang
         )
       )
       .filter(d => Gazetteer.GazDescription.Text.rawOf(d.text).nonEmpty)
-      .distinctBy(d => (Gazetteer.GazDescription.Lang.rawOf(d.lang), Gazetteer.GazDescription.Text.rawOf(d.text)))
+      .distinctBy(d => (d.lang, Gazetteer.GazDescription.Text.rawOf(d.text)))
 
   private def readRelations(
       f: JsonObject,
@@ -282,10 +284,10 @@ object GazetteerLoader:
               .flatMap(_.headOption)
               .flatMap(n => n.asString.orElse(n.asObject.flatMap(str(_, "toponym", "name"))))
           )
-          .getOrElse("")
+          .filter(_.nonEmpty)
         val id = str(f, "@id", "id")
           .orElse(str(props, "@id", "id", "pid"))
-          .getOrElse(if label.nonEmpty then Gazetteer.slug(label) else s"feature_$ordinal")
+          .getOrElse(label.fold(s"feature_$ordinal")(Gazetteer.slug))
         if id.isEmpty then
           Left(Problem.Missing(field = Problem.Field.lifted("id"), where = Problem.Where.lifted(s"feature #$ordinal")))
         else
@@ -316,15 +318,16 @@ object GazetteerLoader:
           val leftover = JsonObject.fromIterable(props.fields.filterNot((key, _) => ownKeys.contains(key)))
           val own = Gazetteer.ExternalId.parse(Gazetteer.ExternalId.Reference.lifted(id))
           val names = readNames(f)
-          val all =
-            if names.exists(n => Gazetteer.GazName.Name.rawOf(n.name) == label) then names
-            else names :+ Gazetteer.GazName(Gazetteer.GazName.Name.lifted(label))
+          val all = label.fold(names)(written =>
+            if names.exists(n => Gazetteer.GazName.Name.rawOf(n.name) == written) then names
+            else names :+ Gazetteer.GazName(Gazetteer.GazName.Name.lifted(written))
+          )
           Right(
             Gazetteer.GazRecord(
               ref = Gazetteer.GazRecord.Ref.lifted(own.map(o => Gazetteer.ExternalId.Key.rawOf(o.key)).getOrElse(id)),
               own = own,
               placeId = placeIdOf(own, id, dataset, bareIds),
-              label = Gazetteer.GazRecord.Label.lifted(if label.nonEmpty then label else id),
+              label = Gazetteer.GazRecord.Label.lifted(label.getOrElse(id)),
               kind = Gazetteer.GazRecord.Kind.lifted(Place.Kind.rawOf(kind)),
               geometry = f("geometry")
                 .filterNot(_.isNull)
@@ -332,7 +335,7 @@ object GazetteerLoader:
               span = span,
               names = Gazetteer.mergeNames(all),
               links = readLinks(f).filterNot(l => own.contains(l.id)),
-              relations = readRelations(f, props, resolveParent),
+              relations = readRelations(f = f, props = props, resolveParent),
               source = str(props, "source", "citation")
                 .orElse(str(f, "source"))
                 .map(s => Gazetteer.GazRecord.Source.lifted(s))
@@ -386,7 +389,7 @@ object GazetteerLoader:
           if at > 0 && v.drop(at + 1).matches("[A-Za-z]{2,3}(-[A-Za-z0-9]+)?") then
             Gazetteer.GazName(
               Gazetteer.GazName.Name.lifted(v.take(at).trim),
-              Gazetteer.GazName.Lang.lifted(v.drop(at + 1))
+              Gazetteer.GazName.Lang.written(v.drop(at + 1))
             )
           else Gazetteer.GazName(Gazetteer.GazName.Name.lifted(v))
         }
@@ -468,7 +471,7 @@ object GazetteerLoader:
               one(problem match
                 case Problem.Unreadable(_, damage) =>
                   Problem.Unreadable(where = Problem.Where.lifted(s"line ${n + 1}"), damage = damage)
-                case other => other)
+                case other @ (Problem.Missing(_, _) | Problem.NotFeatures(_)) => other)
             )
             .flatMap(
               fromFeature(_, dataset, n, defaultKind, defaultSource, bareIds).left.map(one).map(records :+ _)

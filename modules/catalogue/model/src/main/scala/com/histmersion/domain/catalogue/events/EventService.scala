@@ -23,6 +23,7 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 import scala.annotation.tailrec
+import scala.math.{abs, cos, toRadians}
 
 trait EventService:
   def list(query: Event.Query)(using Granted.CatalogueRead): Either[Problems, Event.Page]
@@ -224,9 +225,9 @@ object EventService:
       last <- finding.period.end.toVector
       if first.rawValue <= end.rawValue + margin && last.rawValue >= start.rawValue - margin
       dy = radius / 111.32
-      dx = dy / math.cos(math.toRadians(Place.Lat.rawOf(anchor.lat))).max(0.05)
-      if math.abs(Place.Lat.rawOf(point.lat) - Place.Lat.rawOf(anchor.lat)) <= dy &&
-        math.abs(Place.Lon.rawOf(point.lon) - Place.Lon.rawOf(anchor.lon)) <= dx
+      dx = dy / cos(toRadians(Place.Lat.rawOf(anchor.lat))).max(0.05)
+      if abs(Place.Lat.rawOf(point.lat) - Place.Lat.rawOf(anchor.lat)) <= dy &&
+        abs(Place.Lon.rawOf(point.lon) - Place.Lon.rawOf(anchor.lon)) <= dx
       distance = Geodesy.distance(from = anchor, to = point)
       if Event.FindingRef.Km.rawOf(distance) <= radius
     yield Event.FindingRef(
@@ -235,7 +236,7 @@ object EventService:
       claim = finding.claim,
       km = distance,
       yearGap = Event.FindingRef.YearGap.lifted(
-        math.max(0L, math.max(first.rawValue - end.rawValue, start.rawValue - last.rawValue))
+        (first.rawValue - end.rawValue).max(start.rawValue - last.rawValue).max(0L)
       ),
       periodStart = Some(first),
       periodEnd = Some(last)
@@ -527,9 +528,9 @@ object EventService:
           _ <- if taken then Left(NonEmptyVector.one(Event.Problem.AlreadyExists(to))) else Right(())
           aliasOf <- repository.renamedTo(to)
           _ <- aliasOf.filter(_ != moved) match
-            case Some(other) => Left(NonEmptyVector.one(Event.Problem.Aliased(to, other)))
+            case Some(other) => Left(NonEmptyVector.one(Event.Problem.Aliased(id = to, current = other)))
             case None        => Right(())
-          _ <- repository.rename(moved, to)
+          _ <- repository.rename(from = moved, to = to)
         yield Event.Renamed(from = moved, to = to)
       )
 
@@ -572,12 +573,9 @@ object EventService:
       val keys = sources(query)
       val filter = query.filter
       events.filter { event =>
-        val inPeriod = (filter.from, filter.to) match
-          case (None, None) => true
-          case _            =>
-            val from = filter.from.getOrElse(Year(-5000000L))
-            val to = filter.to.getOrElse(Year(1000000L))
-            event.timeSpan.outer.forall((a, b) => a.rawValue <= to.rawValue && b.rawValue >= from.rawValue)
+        val inPeriod = event.timeSpan.outer.forall((a, b) =>
+          filter.to.forall(to => a.rawValue <= to.rawValue) && filter.from.forall(from => b.rawValue >= from.rawValue)
+        )
         val titleOk = filter.title.forall(t =>
           Event.Label
             .rawOf(event.label)
@@ -1172,7 +1170,7 @@ object EventService:
           else
             s.eventAliases.get(Event.Id.rawOf(to)).filter(_ != moved) match
               case Some(other) => Left(NonEmptyVector.one(Event.Problem.Aliased(id = to, current = other)))
-              case None        => Right((renamed(moved, to)(s), Event.Renamed(from = moved, to = to)))
+              case None        => Right((renamed(fromId = moved, to = to)(s), Event.Renamed(from = moved, to = to)))
         }
       }
 

@@ -63,7 +63,7 @@ final case class PlaceLine(
               _.period,
               value => Place.Period(start = value.period.flatMap(_.start), end = value.period.flatMap(_.end))
             )
-            .withFieldConst(_.manual, Place.Name.Manual(false))
+            .withFieldConst(_.manual, Place.Name.Manual(literal = false))
             .withFieldConst(_.importSource, Place.Name.ImportSource(""))
             .withFieldConst(_.importRef, Place.Name.ImportRef(""))
             .withFieldConst(_.importVersion, None)

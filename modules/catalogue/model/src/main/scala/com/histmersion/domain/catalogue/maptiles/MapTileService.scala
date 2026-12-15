@@ -300,10 +300,10 @@ object MapTileService:
                   case Right(shape)   =>
                     shape.anchor.foreach { point =>
                       val undated = p.period.start.isEmpty && p.period.end.isEmpty
-                      val window = Place.Period(query.events.filter.from, query.events.filter.to)
+                      val window = Place.Period(start = query.events.filter.from, end = query.events.filter.to)
                       val byEvent = kept.events.values.exists(e =>
                         e.placeId.contains(p.id) && e.timeSpan.outer
-                          .exists((lo, hi) => Place.Period(Some(lo), Some(hi)).overlaps(window))
+                          .exists((lo, hi) => Place.Period(start = Some(lo), end = Some(hi)).overlaps(window))
                       )
                       val modern = places.modern(p.properties)
                       val isModern = modern == Place.Properties.Modern.Present

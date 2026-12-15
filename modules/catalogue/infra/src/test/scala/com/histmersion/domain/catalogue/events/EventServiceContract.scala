@@ -435,10 +435,34 @@ abstract class EventServiceContract extends FunSuite:
     .modify(_.eventEdges)
     .using(
       _ ++ Vector(
-        Event.Edge(zzWar.id, zzBattle.id, Event.Edge.Kind("related"), Event.Citekey("zzvolc2004_ash"), None),
-        Event.Edge(zzBattle.id, zzWar.id, Event.Edge.Kind("caused"), Event.Citekey("zzvolc2004_ash"), None),
-        Event.Edge(zzFire.id, zzBattle.id, Event.Edge.Kind("caused"), Event.Citekey("zzvolc2004_ash"), None),
-        Event.Edge(zzBattle.id, zzWar.id, Event.Edge.Kind("associated"), Event.Citekey("zzvolc2004_ash"), None)
+        Event.Edge(
+          srcId = zzWar.id,
+          dstId = zzBattle.id,
+          Event.Edge.Kind("related"),
+          Event.Citekey("zzvolc2004_ash"),
+          None
+        ),
+        Event.Edge(
+          srcId = zzBattle.id,
+          dstId = zzWar.id,
+          Event.Edge.Kind("caused"),
+          Event.Citekey("zzvolc2004_ash"),
+          None
+        ),
+        Event.Edge(
+          srcId = zzFire.id,
+          dstId = zzBattle.id,
+          Event.Edge.Kind("caused"),
+          Event.Citekey("zzvolc2004_ash"),
+          None
+        ),
+        Event.Edge(
+          srcId = zzBattle.id,
+          dstId = zzWar.id,
+          Event.Edge.Kind("associated"),
+          Event.Citekey("zzvolc2004_ash"),
+          None
+        )
       )
     )
     .modify(_.eventParticipants)
@@ -1203,13 +1227,13 @@ abstract class EventServiceContract extends FunSuite:
       given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
       given Creator = Creator.Manual(Creator.Part.Unrecorded)
       assertEquals(
-        events.rename(zzWar.id, Event.Id("zz_war2")).getOrElse(fail("rename")),
+        events.rename(from = zzWar.id, Event.Id("zz_war2")).getOrElse(fail("rename")),
         Event.Renamed(from = zzWar.id, to = Event.Id("zz_war2"))
       )
       val moved = events.get(zzWar.id).toOption.get.getOrElse(fail("alias"))
       assertEquals(moved.event.id, Event.Id("zz_war2"))
       val taken = events
-        .rename(Event.Id("zz_war2"), gvp.id)
+        .rename(Event.Id("zz_war2"), to = gvp.id)
         .left
         .getOrElse(fail("rename should refuse"))
       assert(taken.exists {

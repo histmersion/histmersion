@@ -1,8 +1,12 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
 
-import com.histmersion.domain.catalogue.gazetteer.Gazetteer.{Extract, Kind, SourceInfo}
-import com.histmersion.domain.kernel.problem.Problems
+import domain.catalogue.gazetteer.Gazetteer.{Extract, Kind, SourceInfo}
+import domain.kernel.problem.Problems
+
 import hearth.kindlings.optics.syntax.*
+
+import java.util.Locale
 
 object GazetteerSources:
   def list(
@@ -55,7 +59,7 @@ object GazetteerSources:
         }
       }
       val lpfInfos = lpf
-        .filterNot(f => Gazetteer.Files.Name.rawOf(f.name).toLowerCase(java.util.Locale.ROOT).endsWith(".meta.json"))
+        .filterNot(f => Gazetteer.Files.Name.rawOf(f.name).toLowerCase(Locale.ROOT).endsWith(".meta.json"))
         .map { f =>
           val key = Gazetteer.sourceKey(
             Kind.Lpf,

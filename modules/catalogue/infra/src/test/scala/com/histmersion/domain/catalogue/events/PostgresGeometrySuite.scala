@@ -82,7 +82,7 @@ final class PostgresGeometrySuite extends FunSuite:
             .headOption
             .getOrElse(fail("distance row"))
           assertEqualsDouble(
-            Event.FindingRef.Km.rawOf(Geodesy.distance(from, to)),
+            Event.FindingRef.Km.rawOf(Geodesy.distance(from = from, to = to)),
             expected,
             1e-6,
             s"($x1,$y1) to ($x2,$y2)"

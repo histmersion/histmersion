@@ -79,6 +79,6 @@ object DecodedTile:
         val tags = feature.find(_.number == 2).toVector.flatMap(t => integers(t.bytes)).map(_.toInt)
         val properties = tags.grouped(2).map(pair => keys(pair(0)) -> values(pair(1))).toMap
         val geometry = integers(feature.find(_.number == 4).get.bytes)
-        Point(signed(geometry(1)), signed(geometry(2)), properties)
+        Point(x = signed(geometry(1)), y = signed(geometry(2)), properties)
       }
       DecodedTile(name, points)
