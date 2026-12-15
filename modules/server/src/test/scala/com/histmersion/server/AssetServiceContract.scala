@@ -2059,6 +2059,34 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(unchanged.provenance.creator, original.provenance.creator)
     }
 
+  test("metadata patches retain original bytes, thumbnails, identity and creation provenance"):
+    admitted() { world =>
+      val original = NewFigure(
+        Name("large.png"),
+        Mime("image/png"),
+        Bytes.from(Vector.fill(1048576)(42.toByte)),
+        Some(NewFigure.Width(1024)),
+        Some(NewFigure.Height(1024))
+      )
+      val _ = loaded(world.assets.addFigures(source, Vector(original), creator))
+      val added = loaded(world.assets.detail(source, original.name))
+      val thumbnail = figure(Name("thumb.png"), 7)
+      val _ = loaded(world.pictures.setThumbnail(added.uid, added.revision, thumbnail, creator))
+      val before = loaded(world.assets.detail(source, original.name))
+      val after = loaded(world.assets.patch(source, original.name, patch(before), creator))
+      assertEquals(after.figure, before.figure)
+      assertEquals(after.thumbnail, before.thumbnail)
+      assertEquals(after.uid, before.uid)
+      assertEquals(after.origin, before.origin)
+      assertEquals(after.provenance.creator, before.provenance.creator)
+      assertEquals(after.provenance.created, before.provenance.created)
+      assertEquals(after.provenance.origin, before.provenance.origin)
+      assertEquals(after.caption, Some(Asset.Caption("A plan")))
+      assert(after.revision != before.revision)
+      assert(summon[Ordering[Asset.Time]].lt(before.provenance.updated, after.provenance.updated))
+      assertEquals(loaded(world.assets.detail(source, original.name)), after)
+    }
+
   test("figure ordering uses code points under a linguistic database collation"):
     admitted() { world =>
       val ordered =

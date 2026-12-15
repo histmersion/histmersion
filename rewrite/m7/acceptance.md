@@ -5303,3 +5303,110 @@ mistake, ambiguous link UID ordering, the later figures' real licence gaps and
 the monotonic memory cutoff regression; their fixes are in the same step.
 Root and complete requested-part validation will be recorded with the S9
 latency follow-up on the final head. CI is not run and nothing is pushed.
+
+## S9 latency follow-up: metadata writes and isolated contention (2026-12-15)
+
+`Avoid image rewrites on metadata patches` changes `Asset.Repository`,
+`AssetService`, `AssetRepo` and `Bytes`, with `BytesSuite` and the shared
+`AssetServiceContract` regression. A metadata patch updates only kind, caption,
+licence, period and geometry, with the original revision predicate and the
+database-returned revision/time. It retains original/thumbnail bytes, digest,
+name, origin and provenance. The content-replacement path is unchanged. SHA-256
+uses the JDK's bulk ByteBuffer path rather than one digest update per byte;
+known empty, signed-byte and 1 MiB vectors prove the digest. The shared contract
+checks a 1 MiB figure/thumbnail patch and runs on both database collations and
+both memory variants. No cache, migration or dependency change is introduced.
+
+The same commit extends `media-restored-latency.py` and its unit tests to select
+the largest original figure, time metadata writes, separate hash audits from
+writes and then run both together. Overlap samples must start and finish while
+both workers are active. Row counts, byte totals, schemas and all non-asset row
+hashes stay equal during overlap; the asset metadata hash can change while the
+writer operates. Original caption and byte digest are restored/retained and a
+tile ETag change proves write invalidation. The earlier coherent tooling step,
+`e6d612268a` (`Measure cold cards and separate restored contention`), owns the
+test server's opt-in SQL-site profiler/database identity, fresh-process
+launcher and initial latency helper/tests. It changes no production code.
+
+Exactly one restored database, `histmersion_m7_s9_latency_test` on
+`127.0.0.1:55473`, is used throughout. The backup is
+`histmersion-20261215T025420Z.dump`, SHA-256
+`906a4631a4965f17c480032deaf1cfe1c3dff257a337bba38229b06dec5a895e`.
+The restore helper's default **10 GiB reserve is unchanged**. Restore takes
+764.253 seconds; logical database size is 19,055,605,439 bytes. Free space falls
+from 64,595,374,080 to 45,325,602,816 bytes. `ANALYZE` runs on this copy. It
+contains 26,349 assets (23,023 source figures and 3,326 provider assets),
+6,078,153,574 original bytes, 172,588,613 thumbnail bytes, 4,841 display links,
+zero semantic links and 60,800 checks, with 1,406 sources, 4,247 events,
+1,818,744 places and 17,841,486 place names. No second restored copy or live
+database is used. Runtime is the pinned GraalVM Java 25.0.5.1, sbt 2.1.2 and
+Scala 3.10.2-RC2 on the same 14-logical-CPU machine as the earlier S9 proof.
+
+Reproduction uses `media-restored-serve.py --side next --database
+histmersion_m7_s9_latency_test`, optionally `--profile`, and
+`media-restored-latency.py --pg-bin "$PG_BIN" --database
+histmersion_m7_s9_latency_test --http-port "$HTTP_PORT" --samples 20`;
+contention adds `--stress --samples 200 --audits 20`. The configured pinned JDK
+is `JAVA_HOME`; the helper keeps database access read-only except the explicitly
+restored-copy metadata probe. Each cold case is the first request for a distinct
+target in a fresh JVM after HTTP/session readiness with **zero SQL reads**.
+Each run uses 20 distinct populated places, events and sources and 68 density,
+provider/licence and zoom tile cases, followed by 20 warm requests per case.
+This is process-cold, not an operating-system/page-cache eviction. No original
+master answers are re-recorded.
+
+The initial SQL-site profile finds `PlaceQueries.counts` dominant in hover work
+(420 calls, 6,482.940 ms total, 52.497 ms maximum). The first plain place card
+uses 13 queries/39.923 SQL ms, hover 18/43.195, event card 25/56.836 and tile
+3/22.537. Their HTTP times are 105.408/73.819/122.910/125.339 ms respectively:
+first-use work outside SQL also matters. A spatial-first materialized candidate
+experiment for picture equivalence is rejected: the prepared plan executes in
+416.029 ms versus the existing combined name/spatial plan's 2.880 ms, reading
+4,234 additional blocks. All 20 projected target answers match, but the code
+is reverted; no index or migration is justified. JVM attach profiling fails
+with `java.io.IOException: Operation not permitted`; the escalation request
+returns `Rejected("approval request failed")`. SQL-site timings and PostgreSQL
+plans supply the profiling evidence; no attachment restriction is bypassed.
+
+The 5,255,970-byte figure's 200 patch requests improve from p50/p95/max
+**154.641/199.106/445.788 ms** to **46.076/63.995/166.811 ms**. Both phases
+also restore the original caption in request 201. These are isolated runs on a
+shared machine, not a controlled CPU-only comparison. Full-hash audits stay
+outside the HTTP request path. The improved application's separated phases
+are:
+
+| phase | samples per endpoint | tile p50/p95/max ms | hover p50/p95/max ms |
+|---|---:|---|---|
+| writes only, 201 metadata patches | 276 | 8.333/13.661/49.001 | 26.436/36.660/71.374 |
+| 20 whole-media row/byte hash audits only, 109.966 s | 3,586 | 1.875/4.928/66.341 | 23.423/53.638/227.795 |
+| writes and 20 audits, whole phase including audit tail | 3,522 | 1.520/7.925/49.190 | 21.943/42.150/176.362 |
+| requests wholly inside both-active windows | 274 | 7.936/13.802/25.290 | 27.249/41.310/65.612 |
+
+The overlapping writer's p50/p95/max is 48.051/65.392/96.129 ms. All reads
+return 200. This lowers the earlier 216 ms tile/808 ms hover mixed maxima and
+shows that the remaining >100 ms hover tails can occur with **no writer**.
+Audits compete for machine/database resources; these measurements do not
+identify a particular scheduler/GC/kernel cause. The earlier two-copy mixed
+experiment and this one-copy separated experiment are not equivalent loads.
+The owner rule still treats >100 ms interactive requests as bugs.
+
+Three fresh JVMs after this metadata change, before the subsequent count-query
+change, retain a failing busy run rather than discard it. Overall cold p95 for
+place/hover/event/source/tile is **48.659/117.036/39.827/32.010/28.259 ms**
+(60/60/60/60/204 samples); warm p95 is
+**21.068/65.154/15.754/18.453/6.788 ms**
+(1,200/1,200/1,200/1,200/4,080 samples). The first run's hover cold p95 is
+138.376 ms at end load average 25.263; the next two are 72.770 and 68.859 ms.
+The cohort therefore **fails cold-hover p95**. Its cold maxima include hover
+297.789 and tile 327.666 ms, and warm hover reaches 169.462 ms. SQL accounts
+for 267.519 of the busiest first hover's 297.789 ms. The following step acts
+on the repeated count-query work; these failures remain part of the evidence.
+
+Focused uncached validation passes root `Test/compile` and
+`server/testOnly *AssetServiceSuite *MediaContributionSuite *MediaOracleWriteSuite
+*CardServiceSuite`: **377 cases in eight suites**, no failures or ignores.
+`media-model/testOnly *BytesSuite` passes its vector test. The restored helper
+unit selection `python3 -m unittest discover -s scripts/dev/tests -p
+'test_media_restored*.py'` passes **47 tests**. An early Array capture error is
+fixed through the standard ByteBuffer API; no suppression/enforcement change
+is made. Final complete-part validation and cleanup follow below.

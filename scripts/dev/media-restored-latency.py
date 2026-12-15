@@ -86,6 +86,13 @@ def accepted(result):
     return result["fresh_process"] and result["cold_p95_within_100ms"] and result["warm_p95_within_100ms"]
 
 
+def audit_unchanged(found, expected, stable=True):
+    if not stable:
+        found = {name: {key: value for key, value in table.items() if name != "assets" or key != "sha256"} for name, table in found.items()}
+        expected = {name: {key: value for key, value in table.items() if name != "assets" or key != "sha256"} for name, table in expected.items()}
+    return found == expected
+
+
 def benchmark(binary, database, port, samples, first=True):
     database = checked(database, port, samples)
     require_server(database, port)
@@ -126,19 +133,23 @@ def send(port, method, path, body):
         return json.loads(response.read())
 
 
-def concurrent(port, paths, work):
+def concurrent(port, paths, work, overlapping=None):
     stopped = threading.Event()
     times = {label: [] for label in paths}
     errors = []
     statuses = set()
     tags = set()
+    overlap_times = {label: [] for label in paths}
 
     def observe():
         try:
             while not stopped.is_set():
                 for label, path in paths.items():
+                    overlap = overlapping is not None and overlapping()
                     result, _ = CARDS["read"](port, path)
                     times[label].append(result["milliseconds"])
+                    if overlap and overlapping():
+                        overlap_times[label].append(result["milliseconds"])
                     statuses.add(result["status"])
                     if label == "tile":
                         tags.add(result["etag"])
@@ -157,6 +168,7 @@ def concurrent(port, paths, work):
     if errors or statuses != {200}:
         raise ValueError("the concurrent reader returned errors or non-200 statuses")
     return {"reads": {label: READ["measure"](values) for label, values in times.items() if values},
+        "overlap_reads": {label: READ["measure"](values) for label, values in overlap_times.items() if values},
         "read_statuses": sorted(statuses), "media_tags": len(tags), "work": result}
 
 
@@ -174,7 +186,7 @@ def stress(binary, database, port, samples, audits=20):
     before = CARDS["read"](port, paths["tile"])[0]
 
     def writes():
-        revision = original["revision"]
+        revision = json.loads(CARDS["read"](port, path + "/detail")[1])["revision"]
         times = []
         for number in range(samples):
             started = time.perf_counter_ns()
@@ -192,16 +204,45 @@ def stress(binary, database, port, samples, audits=20):
     if before["etag"] == after["etag"]:
         raise ValueError("media writes did not invalidate the restored world tile")
     fingerprint = runpy.run_path(str(Path(__file__).with_name("media-restored-fingerprint.py")))["fingerprint"]
-    def audited():
+    def audited(stable=True):
         started = time.monotonic()
         first = fingerprint(binary, database)
         for _ in range(audits - 1):
-            if fingerprint(binary, database)["tables"] != first["tables"]:
+            found = fingerprint(binary, database)["tables"]
+            if not audit_unchanged(found, first["tables"], stable=stable):
                 raise ValueError("an audit-only phase changed the media rows or bytes")
         return {"audits": audits, "elapsed_seconds": round(time.monotonic() - started, 3), "tables": first["tables"]}
     audit_run = concurrent(port, paths, audited)
+    writing = threading.Event()
+    auditing = threading.Event()
+    def combined():
+        result = {}
+        failures = []
+        def audit():
+            auditing.set()
+            try:
+                result["audit"] = audited(stable=False)
+            except Exception as error:
+                failures.append(type(error).__name__)
+            finally:
+                auditing.clear()
+        worker = threading.Thread(target=audit)
+        worker.start()
+        writing.set()
+        try:
+            result["writes"] = writes()
+        finally:
+            writing.clear()
+            worker.join(timeout=600)
+        if worker.is_alive() or failures:
+            raise RuntimeError("the overlapping hash audit failed or timed out")
+        return result
+    combined_run = concurrent(port, paths, combined, lambda: writing.is_set() and auditing.is_set())
+    if any(combined_run["overlap_reads"].get(label, {}).get("samples", 0) < 20 for label in paths):
+        raise ValueError("the overlapping write/audit phase needs twenty reads per endpoint")
     return {"database": database, "port": 55473, "writes_only": write_run, "full_hash_audit_only": audit_run,
-        "tile_invalidated": True, "scope": "one restored copy; independent metadata-write and full media row/byte hash-audit phases"}
+        "overlapping_writes_and_audits": combined_run, "tile_invalidated": True,
+        "scope": "one restored copy; separate metadata-write and full media row/byte hash-audit phases, followed by both together; overlap samples span both active workers"}
 
 
 if __name__ == "__main__":

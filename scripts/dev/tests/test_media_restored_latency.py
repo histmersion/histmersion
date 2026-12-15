@@ -77,6 +77,14 @@ class MediaRestoredLatency(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.tool["query_sites"](18080)
 
+    def test_overlap_permits_asset_metadata_changes_but_keeps_other_rows_and_byte_sizes(self):
+        before = {"assets": {"sha256": "before", "rows": 3, "byte_totals": {"bytes": 100}}, "asset_links": {"sha256": "links", "rows": 5}}
+        after = dict(before, assets=dict(before["assets"], sha256="after"))
+        self.assertFalse(self.tool["audit_unchanged"](after, before))
+        self.assertTrue(self.tool["audit_unchanged"](after, before, stable=False))
+        for changed in (dict(after, assets=dict(after["assets"], rows=4)), dict(after, assets=dict(after["assets"], byte_totals={"bytes": 101})), dict(after, asset_links={"sha256": "changed", "rows": 5})):
+            self.assertFalse(self.tool["audit_unchanged"](changed, before, stable=False))
+
 
 if __name__ == "__main__":
     unittest.main()

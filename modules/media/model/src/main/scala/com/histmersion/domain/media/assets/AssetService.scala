@@ -215,7 +215,7 @@ object AssetService:
           key <- sources.current(source).flatMap(sources.locked)
           asset <- repository.named(key, name).flatMap(_.toRight(missing(Asset.Problem.MissingFigure(source, name))))
           next <- patched(key, asset, patch, at)
-          saved <- repository.rewrite(next, asset.revision)
+          saved <- repository.revise(next, asset.revision)
         yield saved
       }
 

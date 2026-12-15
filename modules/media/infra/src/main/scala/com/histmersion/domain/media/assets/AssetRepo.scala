@@ -15,6 +15,7 @@ import util.database.stored.StoredCreator
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.{sql, Frag}
+import hearth.kindlings.optics.syntax.*
 
 final private[histmersion] class AssetRepo extends Asset.Repository:
   private def located(geometry: Option[Asset.Geometry]): Frag = geometry.fold(sql"NULL")(
@@ -139,6 +140,22 @@ final private[histmersion] class AssetRepo extends Asset.Repository:
        original_url = CASE WHEN provider IS NOT NULL THEN $original ELSE original_url END
        WHERE uid = ${asset.uid} AND (extract(epoch FROM updated_at) * 1000000)::bigint = $expected""".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(Asset.Problem.Conflict(asset.uid))).flatMap(_ => saved(asset.uid))
+
+  def revise(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset] =
+    val period = AssetRow.range(asset.period)
+    sql"""UPDATE assets SET kind = ${asset.kind.map(AssetRow.word)}, caption = ${asset.caption},
+      license = ${asset.rights.statement}, period = $period::int8range, geom = ${located(asset.geometry)}
+      WHERE uid = ${asset.uid} AND (extract(epoch FROM updated_at) * 1000000)::bigint = $expected
+      RETURNING (extract(epoch FROM updated_at) * 1000000)::bigint, updated_at"""
+      .query[(Revision[Asset], Asset.Time)]
+      .rows
+      .flatMap(
+        _.headOption
+          .toRight(NonEmptyVector.one(Asset.Problem.Conflict(asset.uid)))
+          .map((revision, updated) =>
+            asset.modify(_.revision).setTo(revision).modify(_.provenance.updated).setTo(updated)
+          )
+      )
 
   def remove(asset: Asset)(using WriteTx): Either[Problems, Unit] =
     val count = sql"""DELETE FROM assets WHERE uid = ${asset.uid}

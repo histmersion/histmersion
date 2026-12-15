@@ -179,6 +179,7 @@ object Asset:
     def insert(asset: Asset)(using WriteTx): Either[Problems, Asset]
     def retain(asset: Asset)(using WriteTx): Either[Problems, Unit]
     def rewrite(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
+    def revise(asset: Asset, expected: Revision[Asset])(using WriteTx): Either[Problems, Asset]
     def remove(asset: Asset)(using WriteTx): Either[Problems, Unit]
 
   def revision(at: Time): Revision[Asset] = Revision.lift.carried(Time.serial(at))

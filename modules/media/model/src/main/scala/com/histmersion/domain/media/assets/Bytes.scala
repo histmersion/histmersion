@@ -5,6 +5,7 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.nio.ByteBuffer
 import java.security.MessageDigest
 
 import scala.collection.immutable.ArraySeq
@@ -17,7 +18,12 @@ object Bytes extends Newtype[ArraySeq[Byte], Pure]:
   def size(bytes: Bytes): Size = Size.of(unwrap(bytes).length.toLong)
   def sha256(bytes: Bytes): Digest =
     val digest = MessageDigest.getInstance("SHA-256")
-    unwrap(bytes).foreach(byte => digest.update(byte))
+    val content = ByteBuffer.allocate(unwrap(bytes).length)
+    unwrap(bytes).foreach { byte =>
+      val _ = content.put(byte)
+    }
+    val _ = content.flip()
+    digest.update(content)
     Digest.of(digest.digest().map(b => f"${b & 0xff}%02x").mkString)
   private[media] def admitted(bytes: Bytes, limit: Limit): Boolean =
     unwrap(bytes).nonEmpty && unwrap(bytes).length.toLong <= Limit.long(limit)
