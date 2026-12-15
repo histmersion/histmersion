@@ -149,7 +149,8 @@ final class DatabaseSuite extends FunSuite:
       database.transactor.read(
         sql"""SELECT count(pg_terminate_backend(a.pid, 5000))::int
                 FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-               WHERE l.locktype = 'advisory' AND l.granted AND l.classid::bigint = 4242 AND l.objid::bigint = 1"""
+               WHERE l.locktype = 'advisory' AND l.granted AND l.classid::bigint = 4242 AND l.objid::bigint = 1
+                 AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())"""
           .query[Int]
           .rows
       )
