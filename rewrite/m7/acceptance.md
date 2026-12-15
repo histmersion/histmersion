@@ -3251,3 +3251,163 @@ Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histme
 | `695a35ac27` — `Fetch Open Library cover renditions with bounded media HTTP` | media-model `domain/media/assets/Bytes.scala`, `domain/media/imports/MediaRequests.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/covers/CoverFiles.scala`, `domain/media/imports/MediaHttp.scala` and tests `domain/media/covers/RemoteCoverSuite.scala`, `domain/media/imports/MediaHttpSuite.scala` |
 | `a5447ecf66` — `Assemble Open Library covers and reload their settings` | media-config `reference.conf`, `config/media/OpenLibraryConfig.scala` and test `OpenLibraryConfigSuite.scala`; util-settings-config `reference.conf` and test `config/settings/SettingsContractSuite.scala`; server `server/{Composition,histmersionServer}.scala`; server tests `server/{TestComposition,OpenLibraryCompositionSuite,OpenLibraryReloadingSuite}.scala`; `docs/user-guide/reference/configuration.md`; `rewrite/migration.md` |
 | `Record Open Library acquisition checks and remaining M7 work` | this acceptance record |
+
+## 65. S8 batched candidates and atomic conversion publication (2026-12-15)
+
+The incoming clean head was `14f3f0ab20` on `m7-s7`, newer than the head in the continuation brief.
+No WIP commit was present. This continuation adds candidate selection and conversion publication;
+S7 and S8 remain incomplete. No executable-ledger status, original answer or captured artifact was
+changed. These contracts do not establish original sequence execution or restored-copy equivalence.
+
+`CoverCandidates` obtains source identifiers through the library-owned `PostgresCoverSources` port
+and reads only media-owned tables in its own repository. The fixed batch of reads runs in the ambient
+read-only scope. PostgreSQL uses total `COLLATE "C"` orders, including the minimum ISBN/OCLC choice;
+the memory twin uses the same code-point decisions. Source citekeys obey the existing ASCII grammar;
+identifier ties exercise private-use and supplementary Unicode. One populated eight-case contract
+runs on PostgreSQL with linguistic collation and on memory. It covers punctuation, duplicate
+identifiers, exact filters, limits, ambient rollback, independent cover/illustration roles and checkpoints.
+
+Cover reuse excludes selected covers and Open Library source checkpoints. An explicit source retries
+its checkpoint; refresh includes already selected and checked sources. Illustration candidates require
+stored image figures and exclude existing illustration selections unless refreshed. Limits are applied
+after ordering and eligibility. Sources without identifiers can still supply illustrations. Alias
+canonicalization belongs to the calling flow, as on master; the candidate filter itself is exact.
+The production server and the PostgreSQL oracle composition now receive the database candidate service.
+The composition regression checks the memory assembly over populated library and media state.
+
+Library's immutable state now retains OCLC identifiers alongside ISBNs. The shared fixture seeder writes
+them into the existing identifiers table. Their UID association survives a source rename, and source
+deletion counts and removes them on both twins. No schema migration was added.
+
+`Converter.Document` carries prepared figures as well as the original image count. `HttpConversion.Figures`
+decodes inline payload bytes and enforces the inclusive asset-upload byte cap before publication.
+It preserves input order, MIME and supplied dimensions, measures missing dimensions and sanitizes names.
+Malformed base64, empty bytes or an oversized payload refuse the whole conversion. Hashes come from
+the actual bytes. Note-file discovery has a separate filename/MIME filter, media cap and total name order;
+its pure `NewFigure.select` now sanitizes retained names. Chimney projects the derivable records.
+Four offline cases cover both policies, order, safe names, cap replacement, refusal and the complete
+HTTP adapter. The production inline adapter uses the existing startup `limits.asset-bytes` budget,
+matching asset uploads. No setting, default, parser or dependency pin was added.
+
+`ConversionService` publishes the converted body, original digest and replacement figures through
+`SourceService` and `AssetService` in one ambient shared transaction. Its memory twin makes the same
+calls over the owning memory services. Media's dedicated conversion entry accepts the library write
+grant for this source-integrity effect, as documented in [ADR 0074](../../docs/adr/0074-publish-converted-source-figures.md).
+It reuses the established hash reconciliation, source touch and removed-link effects. No grant is minted
+or borrowed. The worker's production assembly supplies the publisher; an unwired worker refuses a result
+containing prepared figures before storing its body. Existing body-only worker fixtures retain their path.
+
+Five added cases in the populated `AssetServiceContract` run over PostgreSQL and memory, including the
+existing second folding/collation variants. They prove worker ingest and re-OCR, unwired refusal,
+hash-rename identity and metadata retention, removal of missing figures and display links, rollback after
+a refused figure write, enclosing-transaction rollback, and exclusion of nonimage attachments from
+illustration choice. The actual converter fixture is wired to the
+same database publication service. Conversion HTTP, original-file reads and figure preparation finish
+before the write bracket. The source-note `md_path` flow and post-ingest illustration/cover selection
+are still separate unfinished integrations.
+
+### Unchanged upstream holds and remaining scope
+
+The owner's date-grammar decision remains to wait for a Kindlings release. The grammar-dependent replay
+lines in §53 stay held with the previously captured Kindlings 0.4.1 failure:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+```
+
+The separate typed per-collection settings-map gap in §8 still blocks the production host-policy reader:
+
+```text
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+These are existing captured errors, not newly rerun reproducers. No parser substitute, handwritten settings
+reader, raw-key substitution, dependency-pin change, compiler-option change or enforcement edit was made.
+No new owner decision or rule change is requested by these steps.
+
+S7 still requires production provider-policy/pacing/retry assembly, import worker scheduling and job-kind
+registration, registration of its existing HTTP/MCP/CLI declarations and 202 acknowledgement in the production
+catalogue, the positional import/apply/follow action, original import execution/final-row replay, and
+restored-copy writes and latency. Its earlier standalone HTTP/MCP, report and snapshot proofs remain
+implemented; they do not establish the remaining production registration and original execution proofs.
+
+S8 still requires covers-run/job surfaces and Calibre-first/fallback orchestration, source-note `md_path`
+discovery and figure publication, the source-note round trip and original-body asset URLs, and the
+post-ingest cover/illustration hook.
+Original covers/imports sequence execution and stored-row comparisons remain required through those flows.
+Restored-copy write and latency proofs remain required. Bounded oversized-cover refusals still need their
+report classification/wording reconciled before covers-run equivalence is accepted. These independent
+implementation and proof tasks remain unfinished beyond either library hold.
+
+### Verification and commit ownership
+
+The final focused gate passed **221 cases in six suite executions, zero failures and zero ignores**:
+all four 54-case asset-service variants, four converter-image cases and the original re-OCR replay.
+Evidence: the first task in `target/m7-s8-candidates-conversion-final-gates3.log`.
+
+The first complete server sweep found one failure in `OcrReplaySuite`: the expected source revision was
+`2026-12-05T10:15:30Z`, and the obtained revision was `2026-12-05T10:15:30.000001Z`.
+Master's `AssetRepo.replace` always touches the source, including for an empty batch. The replay's local
+whole-record equality predated that media effect. It now asserts the exact revision required by ADR 0069
+under the injected clock and checks every other source field unchanged. No saved answer or normalizer
+was changed. The successful focused gate above includes this assertion.
+
+Reading master's `IngestQueue.decode` also confirmed that inline payloads use `limits.asset-bytes`,
+preserve input order/MIME/supplied dimensions and refuse the whole batch. Filename/MIME filtering and
+the media cap belong to note-file discovery. The adapter and its tests now enforce both policies
+separately. Nonimage inline attachments are retained as assets and excluded from illustration choice.
+
+Earlier compilation caught `[E-ARG] pass width by name` and the corresponding height argument, followed
+by an attempted use of the private `Asset.Time.advanced` helper in the replay test. The test now uses
+the public clock-based source-time constructor; no visibility or rule was widened. The first candidate
+database gate caught `Unterminated identifier started at position 350` in a new SQL string; its closing
+quote was corrected and both twins passed. An early broad run overlapped unfinished source edits and
+reported missing `converted`/`ConversionService` members; it is not validation evidence. Final gates
+use a fixed source state. The import tool's four initial mismatches were corrected with the committed
+`ImportConventions` tool, followed by the exact-site import-order correction in the asset contract.
+
+An optional process-list escalation returned `Rejected("approval request failed")`, without a reason
+supplied. Build logs provided progress; no alternative process-control route was used. Successful sbt
+loads still print the untagged clone's `fatal: No names found, cannot describe anything.` diagnostic.
+No warning or compiler/formatter flag was silenced.
+
+All **seventeen complete final tasks passed** on the final Scala source state: root `Test/compile`,
+uncached `testOnly *` for all six media parts and all six catalogue parts, library-model, library-infra,
+architecture and server. They executed **2,270 cases in 307 suite executions, zero failures and zero
+ignores**. The preceding focused task adds the 221 cases above: the eighteen-task invocation totals
+2,491 cases in 313 suite executions. Evidence: `target/m7-s8-candidates-conversion-final-gates3.log`.
+
+| final check | result |
+|---|---|
+| root `Test/compile` | passed |
+| six media `testOnly *` tasks | 131 cases in 38 suite executions passed |
+| six catalogue `testOnly *` tasks | 470 cases in 64 suite executions passed |
+| library-model and library-infra `testOnly *` | 468 cases in 63 suite executions passed |
+| architecture `testOnly *` | nineteen cases in nine suite executions passed |
+| server `testOnly *` | 1,182 cases in 133 suites passed, including original cover/licence replay and the enabled real converter |
+| shared candidate contract and composition case | seventeen cases passed in the full server sweep and in the earlier focused candidate gate |
+| four populated asset-service variants | all 54 cases in each variant passed, including the five new publication/attachment cases |
+| `scripts/enforcement/format-check.sh` | negative canary rejected; every tracked source formatted and parseable; `target/m7-s8-candidates-conversion-format-final2.log` |
+| package/import declarations | 31 changed Scala files inspected; none require changes; `target/m7-s8-candidates-conversion-imports-final4.log` |
+| whitespace and protected paths | clean; no enforcement or original fixture path changed |
+| five original media answers | byte-identical to pinned master `4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21` |
+
+The foreground sbt server used GraalVM Community Java 25.0.4.1.1, headless AWT and the enabled converter
+fixture from its existing temporary project directory, with offline model access. Every database fixture
+used a scoped name ending `_test` on loopback port 55473. HTTP fixtures used loopback servers or scripted
+transports. No update-oracle environment variable was set. No live provider request, paid provider,
+schema change, oracle re-recording, dependency-pin change, enforcement edit, push, merge, reset, stash,
+other-branch change or Metals session was used. Source commits use `git commit -S` and contain `gpgsig`
+headers. No new owner decision or rule change is requested. S7 and S8 remain incomplete as listed above.
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| subject / commit | complete ownership |
+|---|---|
+| `74f8e7aaa5` — `Select batched source picture candidates through owning facts` | media-model `domain/media/covers/CoverCandidates.scala`; media-infra `domain/media/covers/CoverCandidateStore.scala`; library-model `domain/library/LibraryState.scala`, `domain/library/sources/{Source,SourceService}.scala`; library-infra `domain/library/sources/PostgresCoverSources.scala` and test `SourceSeed.scala`; server tests `server/{CoverCandidatesContract,InMemoryCoverCandidatesSuite,PostgresCoverCandidatesSuite}.scala` |
+| `9de86c592f` — `Assemble batched cover and illustration candidate reads` | server `server/{Composition,histmersionServer}.scala`; server tests `server/{TestComposition,MediaOracleServer,CoverCandidatesCompositionSuite}.scala` |
+| `8571682cd9` — `Normalize candidate-store imports` | media-infra `domain/media/covers/CoverCandidateStore.scala`; this format-only commit is listed in `.git-blame-ignore-revs` |
+| `439b361a72` — `Publish converted bodies and figures in one shared transaction` | library-model `domain/library/ingest/{Converter,ConversionService}.scala`; library-infra `domain/library/ingest/{Worker,WorkerErrors}.scala`; media-model `domain/media/assets/AssetService.scala`; media-surface test `domain/media/assets/FigureUploadsSuite.scala`; server tests `server/{AssetServiceContract,InMemoryAssetServiceSuite,PostgresAssetServiceSuite}.scala`; ADR 0074 and the ADR index |
+| `467c2eb4a9` — `Retain converter figures and assemble atomic ingest publication` | library-model `domain/library/ingest/Converter.scala`; library-infra `domain/library/ingest/{HttpConversion,WorkerErrors}.scala`; media-model `domain/media/assets/{Name,NewFigure}.scala`, `domain/media/figures/IllustrationService.scala`; server `server/histmersionServer.scala`; server tests `server/{AssetServiceContract,ConvertedFiguresSuite,MediaOracleServer,OcrReplaySuite,RealConverterDbSuite,TestComposition}.scala`; ADR 0074; `docs/user-guide/exploring/media.md` |
+| `Record S8 candidate and conversion publication evidence` | this acceptance record and `.git-blame-ignore-revs` |
