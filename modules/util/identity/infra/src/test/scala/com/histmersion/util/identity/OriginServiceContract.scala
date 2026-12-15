@@ -5,13 +5,17 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Outcome
+import util.database.{DatabaseProblem, SharedTransactor}
+import util.nonempty.NonEmptyVector
 
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
 
 abstract class OriginServiceContract extends FunSuite:
-  protected def withService[A](origin: Option[Origin])(use: OriginService => A): A
+  protected def withScope[A](origin: Option[Origin])(use: (OriginService, SharedTransactor) => A): A
+  private def withService[A](origin: Option[Origin])(use: OriginService => A): A =
+    withScope(origin)((service, _) => use(service))
 
   private def origin: Origin =
     Origin(
@@ -57,4 +61,28 @@ abstract class OriginServiceContract extends FunSuite:
         Left(Origin.Problem.ConcurrentLabel)
       )
       assertEquals(origins.here().left.map(_.head), Left(Origin.Problem.Unset))
+    }
+
+  test("a label shares the ambient transaction and an outer refusal rolls it back"):
+    withScope(Some(origin)) { (origins, scope) =>
+      given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+      val refused = NonEmptyVector.one(DatabaseProblem.Quiescing)
+      val answer = scope.atomically {
+        for
+          changed <- origins.label(expected = origin.label, label = Some(Origin.Label("staged")))
+          _ = assertEquals(origins.here(), Right(changed))
+          rejected <- Left(refused)
+        yield rejected
+      }
+      assertEquals(answer, Left(refused))
+      assertEquals(origins.here(), Right(origin))
+    }
+
+  test("a label cannot upgrade an ambient planning snapshot to a write"):
+    withScope(Some(origin)) { (origins, scope) =>
+      given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+      val _ = intercept[IllegalStateException](scope.readOnly {
+        origins.label(expected = origin.label, label = Some(Origin.Label("forbidden")))
+      })
+      assertEquals(origins.here(), Right(origin))
     }
