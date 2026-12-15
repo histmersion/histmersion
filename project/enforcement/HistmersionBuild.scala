@@ -18,7 +18,8 @@ object HistmersionBuild extends AutoPlugin {
     Global / onLoad := {
       val previous = (Global / onLoad).value
       (state: State) => LoadCheck.verified(previous(state))
-    }
+    },
+    Global / concurrentRestrictions += Tags.limit(Tags.ForkedTestGroup, 3)
   )
 
   def root: Project =
@@ -82,7 +83,7 @@ object HistmersionBuild extends AutoPlugin {
       Test / compile := (Test / compile).dependsOn(Formatting.checked(Test)).value,
       update := Def.uncached(LibraryCheck.verified(part, update.value))
     ) ++ (part.platform match {
-      case Target.JVM => Seq(Test / fork := true)
+      case Target.JVM => Seq(Test / fork := true, Test / javaOptions += "-Xmx2g")
       case Target.JS  =>
         Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs") ++
           (if part.libraries.exists(library => library == Libraries.scalaJsDom || library == Libraries.laminar) then
