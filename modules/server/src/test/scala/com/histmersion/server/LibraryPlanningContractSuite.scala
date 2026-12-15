@@ -8,7 +8,9 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.{Citekey, LibraryState}
 import domain.library.acquisition.{AssessmentService, PostgresAssessmentRepository}
+import domain.library.citations.Edge
 import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
+import domain.library.citations.stored.KindWord
 import domain.library.data.LibraryProtocol
 import domain.library.exchange.LibraryExchange
 import domain.library.findings.Finding
@@ -40,7 +42,7 @@ import util.identity.{Ids, Origin}
 import util.nonempty.NonEmptyVector
 import util.storage.{Files, Location}
 
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
@@ -282,8 +284,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val aliases = plan.merge.entries
           .filter(_.name == Entry.Name("entities/aliases.ndjson"))
           .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)))
-        assertEquals(aliases.map(_.sourceUid), Vector(left.uid))
-        assertEquals(aliases.map(_.alias), Vector(right.citekey))
+        assertEquals(aliases.map(_.sourceUid), Vector(left.uid, left.uid))
+        assertEquals(aliases.map(_.alias), Vector(right.citekey, Citekey("zzwork1995_history")))
         assertEquals(result(service.plan(asked)(using readGrant)).hash, plan.hash)
         assertEquals(entries(home) -> entries(work), before)
       }
@@ -354,6 +356,51 @@ final class LibraryPlanningContractSuite extends FunSuite:
         assertEquals(joined.merge.folds.size, 2)
         assert(joined.issues.issues.forall(_.condition.isEmpty))
         assert(joined.issues.issues.forall(issue => first.issues.issues.exists(_.issue.id == issue.issue.id)))
+      }
+    }
+
+    test(s"$label: an incoming citekey owned by another source stays with that owner after a strong fold") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val taken = Citekey("zztaken1995_port")
+        val _ = insert(
+          home,
+          taken,
+          put
+            .modify(_.doi)
+            .setTo(Some(Source.Doi("10.9/port")))
+            .modify(_.title)
+            .setTo(Source.Title("A distant harbour"))
+        )
+        val _ = insert(work, taken, put)
+        val plan = result(planner(home).plan(request(work))(using readGrant))
+        assertEquals(plan.rows.find(_.line.kind == Kind.Source).map(_.line.uid), Some(left.uid))
+        assert(!plan.merge.entries.exists(_.name == Entry.Name("entities/aliases.ndjson")))
+        assertEquals(
+          plan.merge.information.map(_.toString),
+          Vector(
+            "source zztaken1995_port: merged into zzhome1995_walls, its citekey stays with zztaken1995_port here (not kept as an old citekey)"
+          )
+        )
+      }
+    }
+
+    test(s"$label: unresolved citation text is retained while its source UID is localized") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val right = insert(work, Citekey("zzwork1995_walls"), put)
+        val name = Entry.Name("entities/unresolved-edges.ndjson")
+        val unresolved =
+          LibraryLine.Unresolved(right.uid, Edge.Name.lift.carried(right.citekey), KindWord.of(Edge.Kind.Cites))
+        val carried = PlanMerge.Entry(name, Text.payload(writeToString(unresolved)))
+        val asked = request(work).modify(_.entries).using(_ :+ carried)
+        val plan = result(planner(home).plan(asked)(using readGrant))
+        val entry = plan.merge.entries.find(_.name == name).getOrElse(fail("unresolved entry"))
+        val found = readFromString[LibraryLine.Unresolved](Text.raw(entry.payload))
+        assertEquals(found.srcUid, left.uid)
+        assertEquals(found.dst, unresolved.dst)
       }
     }
 
@@ -430,15 +477,18 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val at = Bundle.Time.now(Samples.site.clock)
         val service = planner(home, Map(PlanRelabels.Label.lift.carried(former) -> at))
         val plan = result(service.plan(request(work))(using readGrant))
-        assert(!plan.merge.entries.exists(_.name == Entry.Name("entities/aliases.ndjson")))
+        val aliases = plan.merge.entries
+          .filter(_.name == Entry.Name("entities/aliases.ndjson"))
+          .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)))
+        assertEquals(aliases.map(_.alias), Vector(Citekey("zzwork1995_walls")))
         assertEquals(plan.merge.notes.size, 1)
         assert(plan.issues.issues.forall(_.issue.kind != PlanQuestions.Kind.AliasConflict))
         val earlier = Bundle.Time.now(Clock.fixed(Samples.site.clock.instant().minusSeconds(1L), ZoneOffset.UTC))
         val newer = planner(home, Map(PlanRelabels.Label.lift.carried(former) -> earlier))
-        assert(
-          result(newer.plan(request(work))(using readGrant)).merge.entries
-            .exists(_.name == Entry.Name("entities/aliases.ndjson"))
-        )
+        val offered = result(newer.plan(request(work))(using readGrant)).merge.entries
+          .filter(_.name == Entry.Name("entities/aliases.ndjson"))
+          .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)))
+        assert(offered.exists(_.alias == former))
       }
     }
 
@@ -507,6 +557,7 @@ final class LibraryPlanningContractSuite extends FunSuite:
   }
 
   private object Text extends Newtype[String, Pure]:
+    def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
     def bytes(value: Body.Text): Vector[Byte] =
       unwrap(lift.carried(value)).getBytes(UTF_8).toVector

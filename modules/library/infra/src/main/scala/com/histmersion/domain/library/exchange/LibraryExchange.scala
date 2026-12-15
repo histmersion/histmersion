@@ -144,7 +144,7 @@ final class LibraryExchange private (
             .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
               for
                 found <- done
-                next <- encoding.related(entry, Map.empty, Map.empty)
+                next <- encoding.related(entry, Map.empty)
               yield found :+ next
             }
           locals <- localSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
@@ -565,8 +565,7 @@ object LibraryExchange:
     def removed(alias: LibraryPlan.Alias, at: Bundle.Time): PlanQuestions.Text = Text.removed(alias, at)
     def related(
         value: PlanMerge.Entry,
-        mapped: Map[Id[Record], Id[Record]],
-        names: Map[Citekey, Citekey]
+        mapped: Map[Id[Record], Id[Record]]
     ): Either[Problems, PlanMerge.Entry] =
       def uid(value: Id[Record]): Id[Record] = mapped.getOrElse(value, value)
       val definition = LibraryProtocol.contribution.carried.find(_.name == value.name)
@@ -582,18 +581,13 @@ object LibraryExchange:
               else Right(Text.payload(writeToString(row.modify(_.srcUid).using(uid).modify(_.dstUid).using(uid))))
             else if value.name == Entry.Name("entities/unresolved-edges.ndjson") then
               val row = readFromString[LibraryLine.Unresolved](Text.raw(value.payload))
-              val target = Citekey.lift.parsed(row.dst).toOption.flatMap(names.get)
               if row.kind.kind.isEmpty then
                 Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(value.name, Bundle.File.Lines(1))))
               else
                 Right(
                   Text.payload(
                     writeToString(
-                      row
-                        .modify(_.srcUid)
-                        .using(uid)
-                        .modify(_.dst)
-                        .setTo(target.fold(row.dst)(Edge.Name.lift.carried(_)))
+                      row.modify(_.srcUid).using(uid)
                     )
                   )
                 )

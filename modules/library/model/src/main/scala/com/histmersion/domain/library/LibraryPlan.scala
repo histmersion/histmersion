@@ -56,7 +56,6 @@ final case class LibraryPlan(
   def local: Vector[BundlePlan.Line] = sources.left.map(_.line) ++ findings.left.map(_.line)
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] =
     aliases
-      .sortBy(_.former)
       .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, alias) =>
         for
           found <- done
@@ -459,15 +458,6 @@ final case class LibraryPlan(
     }
     val sourceKeys = sources.right.map(value => value.line.uid -> value.value.citekey).toMap ++
       sources.left.map(value => value.line.uid -> value.value.citekey)
-    val names = (rawSources ++ sources.right).flatMap { candidate =>
-      val uid = mapped.getOrElse(candidate.value.uid, candidate.value.uid)
-      labels
-        .get(uid)
-        .flatMap(Citekey.lift.parsed(_).toOption)
-        .orElse(sourceKeys.get(uid))
-        .filter(_ != candidate.value.citekey)
-        .map(candidate.value.citekey -> _)
-    }.toMap
     for
       incoming <- nextSources
       nextFindings <- findings.right.foldLeft[Either[Problems, Vector[Found]]](Right(Vector.empty)) { (done, finding) =>
@@ -490,7 +480,7 @@ final case class LibraryPlan(
       nextRelated <- related.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
         for
           found <- done
-          next <- encoding.related(entry, mapped, names)
+          next <- encoding.related(entry, mapped)
         yield found :+ next
       }
     yield copy(
@@ -592,18 +582,53 @@ final case class LibraryPlan(
       .map(_.modify(_.notes).using(_ ++ notes))
       .flatMap(merge =>
         replaced(merge.replacements).map(next =>
-          PlanRun.Changed(
+          val held =
             next
               .modify(_.aliases)
               .using(
                 _.filterNot(alias =>
                   omitted(alias.former) || context.fates.get(alias.foreign).contains(SourceFate.Deleted)
                 )
-              ),
-            merge
-          )
+              )
+          oldNames(held, merge)
         )
       )
+
+  private def oldNames(next: LibraryPlan, merge: PlanMerge): PlanRun.Changed =
+    val offered = if rawSources.nonEmpty then rawSources else sources.right
+    val folded = merge.folds.flatMap(fold =>
+      offered
+        .find(_.line.foreign == fold.from)
+        .zip(next.sources.right.find(_.line.foreign == fold.from))
+    )
+    val primary = sources.left.map(_.value.citekey).toSet ++ next.sources.right.map(_.value.citekey)
+    val owners = sources.left
+      .sortWith((one, other) => one.line.uid.precedes(other.line.uid))
+      .flatMap(value => value.aliases.map(_ -> value.line.uid))
+      .toMap
+    val added = folded.collect {
+      case (raw, current)
+          if raw.value.citekey != current.value.citekey && !primary(raw.value.citekey) &&
+            owners.get(raw.value.citekey).forall(_ == current.value.uid) && !aliases.exists(
+              _.former == raw.value.citekey
+            ) =>
+        Alias(
+          raw.value.citekey,
+          foreign = raw.line.foreign,
+          uid = current.value.uid,
+          Bundle.Time.lift.carried(raw.value.updated)
+        )
+    }
+    val live = sources.left.map(value => value.value.citekey -> value.line.uid).toMap
+    val notices = folded.flatMap { (raw, current) =>
+      live
+        .get(raw.value.citekey)
+        .orElse(owners.get(raw.value.citekey))
+        .filter(_ != current.value.uid)
+        .flatMap(uid => sources.left.find(_.line.uid == uid))
+        .map(owner => Text.keptName(raw = raw, current = current, owner = owner))
+    }
+    PlanRun.Changed(next.modify(_.aliases).using(_ ++ added), merge.modify(_.information).using(_ ++ notices))
 
   private def ownedMerged(
       pair: Source.Matcher.Pair,
@@ -720,8 +745,7 @@ object LibraryPlan:
     def removed(alias: Alias, at: Bundle.Time): PlanQuestions.Text
     def related(
         entry: PlanMerge.Entry,
-        mapped: Map[Id[Record], Id[Record]],
-        names: Map[Citekey, Citekey]
+        mapped: Map[Id[Record], Id[Record]]
     ): Either[Problems, PlanMerge.Entry]
     def folded(
         value: Source,
@@ -742,6 +766,16 @@ object LibraryPlan:
     def outcome: Outcome = Outcome.Conflict
 
   private object Text extends Newtype[String, Pure]:
+    def keptName(
+        raw: Source.Matcher.Candidate,
+        current: Source.Matcher.Candidate,
+        owner: Source.Matcher.Candidate
+    ): PlanQuestions.Text =
+      PlanQuestions.Text.lift.carried(
+        carry(
+          s"source ${raw.value.citekey}: merged into ${current.value.citekey}, its citekey stays with ${owner.value.citekey} here (not kept as an old citekey)"
+        )
+      )
     private def range(value: Period): PlanQuestions.Text =
       PlanQuestions.Text.lift.carried(carry(s"${value.start}..${value.end}"))
 
