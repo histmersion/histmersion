@@ -14,7 +14,7 @@ object Goal:
   object Slug extends Newtype[String, Pure]:
     def stated(slug: Slug): Option[Slug] = Option(unwrap(slug).trim).filter(_.nonEmpty).map(carry)
 
-    def listed: Ordering[Slug] = Ordering.fromLessThan((one, other) => before(unwrap(one), unwrap(other)))
+    def listed: Ordering[Slug] = Ordering.fromLessThan((one, other) => before(one = unwrap(one), other = unwrap(other)))
 
     private def before(one: String, other: String): Boolean =
       @tailrec
