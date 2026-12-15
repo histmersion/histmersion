@@ -326,6 +326,9 @@ abstract class AssetServiceContract extends FunSuite:
     }
 
   test("post-ingest selects an illustration before its cover and re-OCR reselects without fetching the cover again"):
+    verifyPostIngestPictures()
+
+  final def verifyPostIngestPictures(): Unit =
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       val next = AtomicReference(
@@ -412,6 +415,9 @@ abstract class AssetServiceContract extends FunSuite:
     }
 
   test("post-ingest media refusal keeps the completed conversion and records its optional failure"):
+    verifyPostIngestRefusal()
+
+  final def verifyPostIngestRefusal(): Unit =
     admitted() { world =>
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       val image = fitting(Name("first.png"), 1)

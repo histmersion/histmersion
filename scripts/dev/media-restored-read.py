@@ -104,7 +104,7 @@ def accepted(result):
     return result["same"] and result["within_100ms"]
 
 
-def compare(binary, database, master_port, next_port, samples, next_already_used=False):
+def compare(binary, database, master_port, next_port, samples, next_already_used=False, note_probe=False):
     load_before = os.getloadavg()
     checked = runpy.run_path(str(Path(__file__).with_name("media-restored-copy.py")))["checked_name"]
     database = checked(database)
@@ -112,10 +112,11 @@ def compare(binary, database, master_port, next_port, samples, next_already_used
         raise ValueError("density measurements need at least twenty warm samples")
     if master_port == next_port or any(port < 1024 or port > 65535 or port in (5432, 55473, 55573) for port in (master_port, next_port)):
         raise ValueError("two distinct loopback HTTP ports are required")
-    query = """SELECT json_build_object(
+    note_filter = "AND citekey <> 'zq_m7_restored_note'" if note_probe else ""
+    query = f"""SELECT json_build_object(
       'asset_count',(SELECT count(*) FROM assets),
       'figures',(SELECT json_agg(t ORDER BY uid) FROM (
-        (SELECT uid,citekey,name FROM assets WHERE citekey IS NOT NULL ORDER BY uid LIMIT 4)
+        (SELECT uid,citekey,name FROM assets WHERE citekey IS NOT NULL {note_filter} ORDER BY uid LIMIT 4)
         UNION
         (SELECT uid,citekey,name FROM assets WHERE citekey IS NOT NULL AND name LIKE 'm7-s2-oracle-%')) t),
       'pictures',(SELECT json_agg(t ORDER BY uid) FROM (
@@ -136,6 +137,9 @@ def compare(binary, database, master_port, next_port, samples, next_already_used
     def add(label, path, **parameters):
         paths.append((label, path + ("?" + urllib.parse.urlencode(parameters) if parameters else "")))
 
+    if note_probe:
+        add("note-original-body", "/api/sources/zq_m7_restored_note/view", section="body")
+        add("note-original-file", "/source/zq_m7_restored_note/assets/restored-note.png")
     add("list", "/api/media")
     add("facets", "/api/media/facets")
     add("geo", "/api/media-geo")
@@ -215,8 +219,9 @@ if __name__ == "__main__":
     parser.add_argument("--next-port", type=int, required=True)
     parser.add_argument("--samples", type=int, default=20)
     parser.add_argument("--next-already-used", action="store_true")
+    parser.add_argument("--note-probe", action="store_true")
     args = parser.parse_args()
-    result = compare(args.pg_bin, args.database, args.master_port, args.next_port, args.samples, args.next_already_used)
+    result = compare(args.pg_bin, args.database, args.master_port, args.next_port, args.samples, args.next_already_used, args.note_probe)
     print(json.dumps(result, indent=2, sort_keys=True))
     if not accepted(result):
         raise SystemExit(1)

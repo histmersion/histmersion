@@ -64,7 +64,7 @@ object MediaOracleServer:
       thumbnails: Option[NewFigure.Thumbnails^] = None,
       role: Roles.Name = TestComposition.owner
   )(use: (SyncBackend, Int) -> A): A =
-    val sources = LibraryOracleServer.stored(database)
+    val sources = LibraryOracleServer.stored(database, clock)
     val facts = PostgresSourceFacts(PostgresSourceRepository())
     val site = AssetService.Site(clock, ids.getOrElse(Ids(clock, Random(71))), TestComposition.origin)
     val reads = ReadService(transactor = database.transactor, sources = facts, repository = MediaRepo())
@@ -165,6 +165,7 @@ object MediaOracleServer:
         )
       ),
       storedMediaIdentity = Some(identities),
+      storedMediaTransactions = Some(database.transactor),
       storedPictures = Some(
         PictureService(
           transactor = database.transactor,
