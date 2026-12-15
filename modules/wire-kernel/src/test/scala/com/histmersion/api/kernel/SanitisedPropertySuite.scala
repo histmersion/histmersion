@@ -1,7 +1,10 @@
-package com.histmersion.api.kernel
+package com.histmersion
+package api.kernel
+
+import munit.FunSuite
 
 import java.util.{Locale, Random}
-import munit.FunSuite
+
 import scala.util.matching.Regex
 
 final class SanitisedPropertySuite extends FunSuite:
@@ -54,10 +57,11 @@ final class SanitisedPropertySuite extends FunSuite:
             attributes.collect {
               case (each, _) if each.startsWith("on")                      => s"the event handler $each"
               case (each, _) if Set("style", "srcdoc", "formaction")(each) => s"the attribute $each"
-              case (each, Some(value)) if (each == "href" || each == "src") && scriptAddress(name, each, value) =>
+              case (each, Some(value))
+                  if (each == "href" || each == "src") && scriptAddress(element = name, name = each, value = value) =>
                 s"the address $value"
               case ("target", value) if name != "a" || !value.map(read).contains("_blank") =>
-                s"the target ${value.getOrElse("")}"
+                value.fold("the target without a value")(text => s"the target $text")
               case ("target", _) if !Set("noopener", "noreferrer").subsetOf(relTokens.toSet) =>
                 "a new tab without noopener noreferrer"
               case ("target", _) if relTokens.contains("opener")              => "a new tab with opener"

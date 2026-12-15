@@ -4,7 +4,7 @@ package kernel
 final class Words private (asked: Vector[String]):
   def found[A](all: Vector[A])(texts: A -> Vector[Words.Text]): Vector[A] =
     if asked.isEmpty then all
-    else all.filter(record => Words.within(asked, texts(record)))
+    else all.filter(record => Words.within(asked = asked, texts = texts(record)))
 
   override def toString: String = asked.mkString("Words(", " ", ")")
 

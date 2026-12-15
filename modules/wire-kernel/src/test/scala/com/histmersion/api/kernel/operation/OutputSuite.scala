@@ -73,7 +73,11 @@ final class OutputSuite extends FunSuite:
     val output = Output
       .body(stringBody)
       .streamed(name =>
-        Output.Download("application/octet-stream", s"attachment; filename=\"$name\"", Output.Download.Bytes(3L))
+        Output.Download(
+          contentType = "application/octet-stream",
+          disposition = s"attachment; filename=\"$name\"",
+          Output.Download.Bytes(3L)
+        )
       )
       .map(name => Vector(name))(_.head)
       .precededBy(Output.empty)

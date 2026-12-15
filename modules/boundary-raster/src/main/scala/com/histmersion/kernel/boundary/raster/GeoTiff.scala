@@ -6,6 +6,8 @@ import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.lang.Double as JavaDouble
+
 import scala.caps.SharedCapability
 import scala.math.{ceil, floor}
 
@@ -195,7 +197,7 @@ object GeoTiff:
             case Some(entry) if entry.kind == 12 =>
               Right(
                 Vector.tabulate(entry.count.toInt)(i =>
-                  java.lang.Double.longBitsToDouble(little(bytes, at = i * 8, size = 8))
+                  JavaDouble.longBitsToDouble(little(bytes, at = i * 8, size = 8))
                 )
               )
             case Some(_) | None => Left(Problem.UnsupportedField(Tag.of(tag)))

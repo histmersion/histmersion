@@ -153,10 +153,10 @@ final class Registry(
       )
 
   def decodeFailures: DecodeFailureHandler[Identity] = DecodeFailureHandler.pure[Identity] { context =>
-    DefaultDecodeFailureHandler.respond(context).map { (refused, headers) =>
+    DefaultDecodeFailureHandler.respond(context).map { (refused, refusedHeaders) =>
       val (status, error) = answers.error(Undecodable.of(context))
       val response = if refused.code == StatusCode.PayloadTooLarge.code then refused else status
-      ValuedEndpointOutput(statusCode.and(sttp.tapir.headers).and(Operation.json[Error]), (response, headers, error))
+      ValuedEndpointOutput(statusCode.and(headers).and(Operation.json[Error]), (response, refusedHeaders, error))
     }
   }
 

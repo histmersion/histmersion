@@ -72,8 +72,8 @@ object Terrarium:
       val left = (Descendant.Column.long(descendant.column) % divisions).toDouble * width.toDouble / divisions.toDouble
       val top = (Descendant.Row.long(descendant.row) % divisions).toDouble * height.toDouble / divisions.toDouble
       val pixels = Vector.tabulate(width * height) { index =>
-        val sourceX = coordinate(left, index % width, step, width)
-        val sourceY = coordinate(top, index / width, step, height)
+        val sourceX = coordinate(origin = left, index % width, step = step, size = width)
+        val sourceY = coordinate(origin = top, index / width, step = step, size = height)
         val firstX = sourceX.toInt
         val firstY = sourceY.toInt
         val secondX = (firstX + 1).min(width - 1)
@@ -81,16 +81,16 @@ object Terrarium:
         val across = sourceX - firstX.toDouble
         val down = sourceY - firstY.toDouble
         val upper = mix(
-          metres(image.pixels(firstY * width + firstX)),
-          metres(image.pixels(firstY * width + secondX)),
-          across
+          first = metres(image.pixels(firstY * width + firstX)),
+          second = metres(image.pixels(firstY * width + secondX)),
+          fraction = across
         )
         val lower = mix(
-          metres(image.pixels(secondY * width + firstX)),
-          metres(image.pixels(secondY * width + secondX)),
-          across
+          first = metres(image.pixels(secondY * width + firstX)),
+          second = metres(image.pixels(secondY * width + secondX)),
+          fraction = across
         )
-        pixel(mix(upper, lower, down))
+        pixel(mix(first = upper, second = lower, fraction = down))
       }
       Raster.from(width = width, height = height, pixels = pixels, budget = budget)
 

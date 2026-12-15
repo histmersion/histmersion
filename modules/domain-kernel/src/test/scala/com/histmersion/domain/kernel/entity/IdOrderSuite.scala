@@ -15,6 +15,6 @@ final class IdOrderSuite extends FunSuite:
       "80000000-0000-0000-0000-000000000000",
       "ffffffff-ffff-ffff-ffff-ffffffffffff"
     )
-      .map(text => Id.of[IdOrderSuite](UUID.fromString(text).nn))
+      .map(text => Id.of[IdOrderSuite](Option(UUID.fromString(text)).getOrElse(fail("invalid UUID fixture"))))
     assertEquals(values.reverse.sortWith(_.precedes(_)), values)
     values.foreach(id => assert(!id.precedes(id)))

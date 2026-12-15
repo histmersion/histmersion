@@ -158,7 +158,9 @@ object Ewkb:
           sequence(() =>
             decoded(bytes) match
               case Geometry.Point(value) => value
-              case _                     => throw IllegalArgumentException("expected point")
+              case Geometry.LineString(_) | Geometry.Polygon(_) | Geometry.MultiPoint(_) | Geometry.MultiLineString(_) |
+                  Geometry.MultiPolygon(_) | Geometry.Collection(_) =>
+                throw IllegalArgumentException("expected point")
           )
         )
       case 5 =>
@@ -166,7 +168,9 @@ object Ewkb:
           sequence(() =>
             decoded(bytes) match
               case Geometry.LineString(value) => value
-              case _                          => throw IllegalArgumentException("expected line")
+              case Geometry.Point(_) | Geometry.Polygon(_) | Geometry.MultiPoint(_) | Geometry.MultiLineString(_) |
+                  Geometry.MultiPolygon(_) | Geometry.Collection(_) =>
+                throw IllegalArgumentException("expected line")
           )
         )
       case 6 =>
@@ -174,7 +178,9 @@ object Ewkb:
           sequence(() =>
             decoded(bytes) match
               case Geometry.Polygon(value) => value
-              case _                       => throw IllegalArgumentException("expected polygon")
+              case Geometry.Point(_) | Geometry.LineString(_) | Geometry.MultiPoint(_) | Geometry.MultiLineString(_) |
+                  Geometry.MultiPolygon(_) | Geometry.Collection(_) =>
+                throw IllegalArgumentException("expected polygon")
           )
         )
       case 7 => Geometry.Collection(sequence(() => decoded(bytes)))
