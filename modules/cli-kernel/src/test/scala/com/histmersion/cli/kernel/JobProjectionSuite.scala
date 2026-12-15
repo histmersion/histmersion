@@ -30,7 +30,8 @@ final class JobProjectionSuite extends FunSuite:
     Command.Body.Json,
     projection
   )
-  private def preview: Command = command(
+  private def preview: Command = previewFor(Vector.empty)
+  private def previewFor(single: Vector[Command.Parameter.Name]): Command = command(
     "import",
     Some(
       Projection(
@@ -42,7 +43,7 @@ final class JobProjectionSuite extends FunSuite:
         ),
         confirmation = None,
         job = None,
-        action = Some(Projection.Action(name("apply"), name("dryRun"), words("job"), name("follow")))
+        action = Some(Projection.Action(name("apply"), name("dryRun"), words("job"), name("follow"), single = single))
       )
     )
   )
@@ -145,3 +146,28 @@ final class JobProjectionSuite extends FunSuite:
     assertEquals(rig.run("--apply=false", "--follow=false"), Exit.Done)
     assertEquals(Fields.at(body(rig), Vector("dryRun")), Some(Json.fromBoolean(true)))
     assertEquals(rig.followed.toVector, Vector.empty)
+
+  test("a declared single target applies synchronously unless following is explicitly requested"):
+    val single = previewFor(Vector(name("place"), name("event")))
+    val commands = Command.Listing(Vector(single, command("job")))
+    Vector("place", "event").foreach { field =>
+      val rig = Rig(commands)
+      assertEquals(rig.run("--apply", "--body", s"""{"$field":"target"}"""), Exit.Done)
+      assertEquals(rig.requests.last.url.toString, "http://127.0.0.1:1/api/pictures/import")
+      assertEquals(Fields.at(body(rig), Vector("dryRun")), Some(Json.fromBoolean(false)))
+      assertEquals(rig.followed.toVector, Vector.empty)
+      val followed = Rig(commands)
+      assertEquals(followed.run("--apply", "--follow", "--body", s"""{"$field":"target"}"""), Exit.Unknown)
+      assertEquals(followed.requests.last.url.toString, "http://127.0.0.1:1/api/pictures/job")
+    }
+    Vector("null", "\"  \"", "false").foreach { target =>
+      val rig = Rig(commands)
+      assertEquals(rig.run("--apply", "--body", s"""{"place":$target}"""), Exit.Done)
+      assertEquals(rig.requests.last.url.toString, "http://127.0.0.1:1/api/pictures/job")
+    }
+
+  test("single target applies do not require a job descriptor or its permission"):
+    val single = previewFor(Vector(name("place")))
+    val rig = Rig(Command.Listing(Vector(single)))
+    assertEquals(rig.run("--apply", "--body", """{"place":"target"}"""), Exit.Done)
+    assertEquals(rig.requests.last.url.toString, "http://127.0.0.1:1/api/pictures/import")
