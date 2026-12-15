@@ -16,6 +16,33 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 
 final class PostgresPlaceExchange extends PlaceExchange.Repository:
+  private type Candidate = (
+      (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
+      (Option[Year], Option[Year], Option[Place.Source], Option[Place.Properties]),
+      Option[Place.Dataset]
+  )
+
+  def candidates(using ReadTx): Either[Problems, Vector[Place]] =
+    sql"""SELECT id, label, kind, ST_AsGeoJSON(geom, 17), lower(period), upper(period) - 1,
+                 source, properties::text, dataset FROM places ORDER BY id COLLATE "C"
+       """
+      .query[Candidate]
+      .rows
+      .map(
+        _.map(value =>
+          Place(
+            value._1._1,
+            value._1._2,
+            value._1._3,
+            value._1._4,
+            Place.Period(start = value._2._1, end = value._2._2),
+            value._2._3,
+            value._2._4,
+            dataset = value._3
+          )
+        )
+      )
+
   private type Head = (
       (Place.Id, Place.Label, Place.Kind, Option[Place.Geometry]),
       (Option[Year], Option[Year], Option[Place.Source], Option[Place.Properties]),
