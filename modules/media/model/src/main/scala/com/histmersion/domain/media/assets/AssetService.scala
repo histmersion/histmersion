@@ -31,6 +31,9 @@ trait AssetService:
   def replaceFigures(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
       Granted.MediaWrite
   ): Either[Problems, AssetService.Count]
+  def converted(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
+      Granted.LibraryWrite
+  ): Either[Problems, AssetService.Count]
   def patch(source: Asset.Source, name: Name, patch: Asset.Patch, creator: Creator)(using
       Granted.MediaWrite
   ): Either[Problems, Asset]
@@ -138,6 +141,11 @@ object AssetService:
     ): Either[Problems, Count] =
       written(source, NewFigure.dedupe(figures), creator, replace = true)
 
+    def converted(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, Count] =
+      written(source, NewFigure.dedupe(figures), creator, replace = true)
+
     private def written(source: Asset.Source, incoming: Vector[NewFigure], creator: Creator, replace: Boolean): Either[
       Problems,
       Count
@@ -242,6 +250,12 @@ object AssetService:
 
     def replaceFigures(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
         Granted.MediaWrite
+    ): Either[Problems, Count] = state.joined {
+      written(source, NewFigure.dedupe(figures), creator, replace = true)
+    }
+
+    def converted(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
+        Granted.LibraryWrite
     ): Either[Problems, Count] = state.joined {
       written(source, NewFigure.dedupe(figures), creator, replace = true)
     }

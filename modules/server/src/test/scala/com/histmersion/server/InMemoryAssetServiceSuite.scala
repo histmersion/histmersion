@@ -3,6 +3,7 @@ package server
 
 import domain.kernel.problem.Problems
 import domain.library.LibraryState
+import domain.library.ingest.ConversionService
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
@@ -60,6 +61,7 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
     use(
       AssetServiceContract.World(
         sources = sources,
+        conversion = ConversionService.InMemory(transactions, sources, assets),
         assets = assets,
         pictures = pictures,
         displays = displays,

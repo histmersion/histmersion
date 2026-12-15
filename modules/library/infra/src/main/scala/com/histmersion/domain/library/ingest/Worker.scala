@@ -29,7 +29,8 @@ final class Worker(
     jobs: JobService,
     converter: Converter,
     completion: Ingest.Completion = Ingest.Completion.none,
-    admission: Writes.Admission = Writes.open
+    admission: Writes.Admission = Writes.open,
+    publication: Option[ConversionService] = None
 ) extends Ingest.Queue:
   import Worker.*
   private val waiting = LinkedBlockingQueue[Work]()
@@ -118,7 +119,11 @@ final class Worker(
       file <- original.toRight(NonEmptyVector.one(Converter.Problem.OriginalMissing))
       document <- converter.convert(file, work.quality)
       _ <- jobs.progress(job, Job.Progress("storing body"))
-      _ <- sources.converted(work.asked.citekey, document.body, work.original.sha256, work.creator)
+      _ <- publication match
+        case Some(service) => service.publish(work.asked.citekey, document, work.original.sha256, work.creator)
+        case None if document.figures.isEmpty =>
+          sources.converted(work.asked.citekey, document.body, work.original.sha256, work.creator).map(_ => ())
+        case None => Left(NonEmptyVector.one(ConversionService.Problem.Unconfigured))
       _ <- completion.stored(work.asked.citekey, work.asked.acquireItem, job)
     yield document
 

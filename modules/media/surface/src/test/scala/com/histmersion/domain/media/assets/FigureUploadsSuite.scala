@@ -22,6 +22,9 @@ final class FigureUploadsSuite extends FunSuite:
     def replaceFigures(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, AssetService.Count] = fail("unexpected replacement")
+    def converted(source: Asset.Source, figures: Vector[NewFigure], creator: Creator)(using
+        Granted.LibraryWrite
+    ): Either[Problems, AssetService.Count] = fail("unexpected conversion")
     def patch(source: Asset.Source, name: Name, patch: Asset.Patch, creator: Creator)(using
         Granted.MediaWrite
     ): Either[Problems, Asset] = fail("unexpected metadata write")

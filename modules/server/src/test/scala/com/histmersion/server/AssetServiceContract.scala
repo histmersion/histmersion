@@ -5,6 +5,7 @@ import config.plugins.PluginsConfig
 import config.settings.Layers
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
+import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
@@ -12,7 +13,9 @@ import domain.kernel.problem.Problems
 import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
 import domain.library.Citekey
+import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Upload, Worker}
 import domain.library.sources.{Body, Put, Source, SourceService}
+import domain.library.stored.StoredIngest
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -37,7 +40,10 @@ import domain.media.imports.{ImportCheck, ImportService}
 import kernel.Like
 import kernel.boundary.text.Show.shown
 import plugin.api.{Plugin, Registry, SourceCollection, SourceFetcher}
-import util.database.SharedTransactor
+import util.database.{SharedState, SharedTransactor}
+import util.identity.Ids
+import util.jobs.{Job, JobService}
+import util.jobs.verified.Stage
 import util.nonempty.NonEmptyVector
 import util.plugins.{PluginHost, PluginSet, ProviderCalled, Staged}
 import util.plugins.guard.{Guarded, PluginLog}
@@ -49,6 +55,7 @@ import hearth.kindlings.optics.syntax.*
 import munit.{Assertions, FunSuite}
 
 import java.time.Duration
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -70,6 +77,141 @@ abstract class AssetServiceContract extends FunSuite:
   private def loaded[A](result: Either[Problems, A]): A = result.fold(problems => fail(problems.toString), identity)
 
   private def figures(world: World): Vector[Asset] = loaded(world.assets.figures(source))
+
+  test("the ingest worker and re-OCR publish converted figures through the same owning services"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val first = figure(Name("first.png"), 1)
+      val next = AtomicReference(
+        Converter.Document(
+          Body.Text("Converted ![](first.png)"),
+          Converter.Pages(1),
+          Converter.Images(1),
+          Vector(first)
+        )
+      )
+      val converter = new Converter:
+        def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+          Right(next.get())
+      val originals =
+        StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
+      val jobs = JobService.InMemory(
+        SharedState(Map.empty[Id[Job], Job]),
+        TestComposition.clock,
+        Ids(TestComposition.clock, Random(193))
+      )
+      val queue =
+        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+      val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
+      val job = loaded(
+        worker.enqueue(
+          Ingest(key, Ingest.Force.Safe, None),
+          Upload(Upload.Name("fixture.pdf"), Upload.Bytes.lift.carried(first.bytes)),
+          creator
+        )
+      )
+      assert(Stage.same(one = loaded(worker.process(job.id)).stage, other = Stage.Done))
+      val before = figures(world).head
+      val sha = loaded(world.sources.get(key)).sha256
+      assertEquals(loaded(world.sources.scan(key)), Some(next.get().body))
+      assertEquals(before.figure, first)
+      val second = first.modify(_.name).setTo(Name("renamed.png"))
+      next.set(
+        Converter.Document(
+          Body.Text("Re-OCR ![](renamed.png)"),
+          Converter.Pages(2),
+          Converter.Images(1),
+          Vector(second)
+        )
+      )
+      val again = loaded(worker.reocr(key, Converter.Quality.High, creator))
+      assert(Stage.same(one = loaded(worker.process(again.id)).stage, other = Stage.Done))
+      assertEquals(figures(world).map(_.figure), Vector(second))
+      assertEquals(figures(world).head.uid, before.uid)
+      assertEquals(loaded(world.sources.get(key)).sha256, sha)
+      assertEquals(loaded(world.sources.scan(key)), Some(next.get().body))
+      val unconfigured = Worker(queue, world.sources, originals, jobs, converter)
+      val rejected = loaded(unconfigured.reocr(key, Converter.Quality.Fast, creator))
+      val failed = loaded(unconfigured.process(rejected.id))
+      assert(Stage.same(one = failed.stage, other = Stage.Failed))
+      assert(failed.problems.exists(_.toVector.exists(_.`case` == Job.Entry.Case("Unconfigured"))))
+      assertEquals(figures(world).map(_.figure), Vector(second))
+      assertEquals(loaded(world.sources.scan(key)), Some(next.get().body))
+    }
+
+  test("conversion publishes its body and replacement figures together and retains renamed figure metadata"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val original = figure(Name("before.png"), 1)
+      val _ = loaded(world.assets.addFigures(source, Vector(original, figure(Name("gone.png"), 2)), creator))
+      val before = loaded(world.assets.detail(source, original.name))
+      val patched = loaded(world.assets.patch(source, original.name, patch(before), creator))
+      val _ = loaded(world.displays.setSourcePicture(source, before.uid, MediaRole.Illustration, None, creator))
+      val renamed = original.modify(_.name).setTo(Name("renamed.png"))
+      val document = Converter.Document(
+        Body.Text("Converted ![](renamed.png)"),
+        Converter.Pages(1),
+        Converter.Images(1),
+        Vector(renamed)
+      )
+      val _ = loaded(world.conversion.publish(key, document, Source.Sha256("converted-sha"), creator))
+      assertEquals(loaded(world.sources.scan(key)), Some(document.body))
+      assertEquals(loaded(world.sources.get(key)).sha256, Some(Source.Sha256("converted-sha")))
+      val after = figures(world).head
+      assertEquals(after.uid, before.uid)
+      assertEquals(after.figure, renamed)
+      assertEquals(after.caption, patched.caption)
+      assertEquals(after.rights, patched.rights)
+      assertEquals(figures(world).size, 1)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).map(_.uid), Some(before.uid))
+      val empty = Converter.Document(Body.Text("No figures remain"), Converter.Pages(1), Converter.Images(0))
+      val _ = loaded(world.conversion.publish(key, empty, Source.Sha256("converted-again"), creator))
+      assertEquals(loaded(world.sources.scan(key)), Some(empty.body))
+      assertEquals(figures(world), Vector.empty)
+      assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
+    }
+
+  test("a refused conversion figure write rolls back its converted body and source digest"):
+    admitted(refusing = true) { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.sources.get(key))
+      val scan = loaded(world.sources.scan(key))
+      val document = Converter.Document(
+        Body.Text("Must roll back"),
+        Converter.Pages(1),
+        Converter.Images(1),
+        Vector(figure(Name("refused.png"), 1))
+      )
+      assert(world.conversion.publish(key, document, Source.Sha256("refused-sha"), creator).isLeft)
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(loaded(world.sources.scan(key)), scan)
+      assertEquals(figures(world), Vector.empty)
+    }
+
+  test("conversion publication joins an enclosing transaction and rolls back both owners on refusal"):
+    admitted() { world =>
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      val before = loaded(world.sources.get(key))
+      val document = Converter.Document(
+        Body.Text("Tentative body"),
+        Converter.Pages(1),
+        Converter.Images(1),
+        Vector(figure(Name("tentative.png"), 1))
+      )
+      val refused = NonEmptyVector.one(Asset.Problem.MissingSource(Asset.Source("missing")))
+      val result = world.transactions.atomically {
+        for
+          _ <- world.conversion.publish(key, document, Source.Sha256("tentative-sha"), creator)
+          stored <- world.assets.figures(source)
+          _ = assertEquals(stored.map(_.figure), document.figures)
+          failure <- Left(refused)
+        yield failure
+      }
+      assertEquals(result, Left(refused))
+      assertEquals(loaded(world.sources.get(key)), before)
+      assertEquals(loaded(world.sources.scan(key)), None)
+      assertEquals(figures(world), Vector.empty)
+    }
 
   private def acquired(
       world: World,
@@ -1483,6 +1625,7 @@ object AssetServiceContract:
 
   final case class World(
       sources: SourceService,
+      conversion: ConversionService,
       assets: AssetService,
       pictures: PictureService,
       displays: DisplayService,
