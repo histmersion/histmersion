@@ -1,10 +1,11 @@
 package com.histmersion
 package domain.media.data
 
+import domain.media.assets.{AssetMergeRules, LicenceCheck}
+import domain.media.links.AssetLinkMergeRules
 import util.data.checks.Rule
 import util.data.exchange.Entry
 import util.data.exchange.Kind
-import util.data.exchange.MergeRule
 import util.data.maintenance.CacheSpec
 import util.data.registry.{Contribution, OwnedTable}
 import util.database.Schema
@@ -36,13 +37,8 @@ object MediaProtocol:
       )
     ),
     mergeRules = Vector(
-      MergeRule(
-        Kind.Asset,
-        Some(MergeRule.Label(Schema.Table("assets"), Schema.Column("name"))),
-        MergeRule.Referable.Yes,
-        MergeRule.Planning.Active
-      ),
-      MergeRule(Kind.AssetLink, None, MergeRule.Referable.No, MergeRule.Planning.Inactive)
+      AssetMergeRules.rule,
+      AssetLinkMergeRules.rule
     ),
     caches = Vector(
       CacheSpec(
@@ -52,5 +48,5 @@ object MediaProtocol:
         Vector.empty
       )
     ),
-    checks = Vector(Rule(Rule.Name("media-licence"), None, Rule.Order(32)))
+    checks = Vector(Rule(LicenceCheck.rule, None, Rule.Order(32)))
   )

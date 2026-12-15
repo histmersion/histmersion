@@ -103,7 +103,7 @@ object AssetService:
             .modify(_.revision)
             .setTo(asset.revision.next)
             .modify(_.provenance.updated)
-            .setTo(at)
+            .setTo(Asset.Time.advanced(stored = asset.provenance.updated, offered = at))
         )
 
   private def ordered(figures: Vector[Asset]): Vector[Asset] =

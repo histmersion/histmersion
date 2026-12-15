@@ -5213,3 +5213,93 @@ byte/name access, registry/data-tree/storage/job-kind evidence and the M8 handof
 ledger. Full exchange execution remains M8's. M8 S5d still waits on this handoff.
 Neither Kindlings hold was worked around or repinned. No enforcement, compiler
 plugin, canary, workflow, original answer or snapshot changed.
+
+## S10 contribution and S5d handoff (2026-12-15)
+
+The approved geometry prerequisite `3d21bd1b99` is cherry-picked as
+`74664015b8`, before the implementation. Its only conflict was adjacent console
+documentation from a later base: this branch's console entry is retained. The
+media geometry edge, its architecture test and its documentation are the
+approved change. There is no further enforcement change.
+
+**Contribute media figures and semantic links to exchange** supplies the
+media-owned `MediaExchange` metadata/byte port and its database and memory
+implementations, `AssetsCarried`, `AssetLinksCarried`, their stored line types,
+the shared EWKB adapter, `AssetMergeRules`, `AssetLinkMergeRules` and the real
+production `BundleWiring.media` binding. The pre-existing pure `AssetPlan` and
+`AssetLinkPlan` now have owner-created records exercising their decisions on
+both twins. Source and referable-target identities in production go through
+owning services in the ambient shared transaction; media SQL reads only media's
+tables. Places remain labelled targets, matching master.
+
+Only source figures and semantic links are carried. Provider assets, Calibre and
+Open Library covers, thumbnails, display `media_links` and `media_checks` are
+excluded. Metadata pages use a total UID order and strict updated-time cutoffs.
+Blobs are read separately in bounded chunks; metadata enumeration does not read
+image bytes from Postgres. A missing blob remains absent and a changed byte
+length refuses the snapshot. In-memory points and stored shapes use the shared
+EWKB codec. Caption-only patches retain the original blob digest and bytes.
+The new cutoff regression requires a same-clock memory patch to advance its
+update time, matching the database's monotonic update behavior.
+
+`LicenceCheck` supplies media's existing `media-licence` registration with its
+owner implementation and memory twin. Its contract includes unlicensed source
+figures, uncredited provider pictures and the local-cover exception. A test-side
+runner compares the clean shared fixture with the unchanged pictures HTTP lint
+answer and MCP text. The public global runner remains M8 S12's existing scope.
+
+`MediaContributionSuite` is one shared database/memory contract. It rebuilds
+preconditions through source, asset, semantic-link and picture services, then
+compares media records and original blob bytes with the pinned compact master
+archives at requests **34** (three assets, five links) and **45** (five assets,
+five links). Comparison uses util-data's real canonical stamping path; only
+revision and update time are omitted when comparing these rebuilt preconditions.
+UID, origin, source/target identities, creator, name, hash, dimensions, licence,
+caption, period, EWKB, relation, region and notes are compared. It also checks
+one-row pagination, invalid cursors, cutoff equality, metadata-only changes,
+bounded repeated blob reads, wrong lengths, missing blobs and provider/cover
+exclusion. Equal-hash identity folds, different-hash name collisions, body
+renames and semantic-link deduplication run against both twins' projected data.
+The other target-owner port fixtures retain the original archive identities;
+this is an owner projection contract, not global exchange execution.
+
+The S5d handoff preserves the exact existing assignments in M8's immutable
+`oracle/m8/ledger.jsonl`; no entry is reclassified as executed by these tests:
+
+| stable media exchange step | owner and remaining execution |
+|---|---|
+| `media/exchange.txt:1`, shared entries and blobs | M8 S4 composes the archive; S5d supplies assets, links and their three original image blobs |
+| `:43`, empty import; `:132` and table headings `:133`, `:140`, `:147`, `:148` | M8 S8 executes import and proves all four final media tables |
+| `:149`, both sides' changes | S5d supplies owner mutations/decisions; M8 replays the ordered source/home branch setup before planning |
+| `:242`, later entries and blobs | M8 S4 composes the whole/since archives; S5d supplies the media projections |
+| `:289`, plan round 1; `:358`, plan round 2 | M8 S6 orchestrates both plans using the owner folds/renames; S7 owns sessions, resolutions and history |
+| `:427`, applied; `:546`, ledger; `:763` and table headings `:764`, `:771`, `:778`, `:779` | M8 S9 executes apply jobs, records decisions/ledger and proves home's final rows, using S8's coordinated writes |
+| `:780`, since-history import into the copy; `:836` and table headings `:837`, `:843`, `:849`, `:850` | M8 S8 executes incremental import and proves the copy's final rows |
+
+M8 must preserve media's existing row stages: assets at **Rows/51**, original
+asset blobs, and semantic links at **AfterBlobs/102**. It resolves source and
+target identities through owner services, consumes source/asset/target folds
+before link deduplication, retains the chosen local figure identity for equal
+hashes, reserves safe names and applies body renames only with an incoming
+retained source body. Metadata updates must still run when the blob already
+exists. Identity's contribution owns tombstones and redirects. Import/apply
+must keep covers and provider pictures local, preserve creator/origin rules and
+coordinate source touches, media invalidation and refused-write rollback in the
+shared transaction. Media's existing thumbnail cache and media job-kind
+registrations remain unchanged. M8 S10 consumes the existing figure-name/byte
+services for source mirrors; this handoff adds no media store or mirror root.
+
+No original answer, capture, snapshot, dependency pin or M9 attribution hold is
+changed. Full planning, apply, ledger, incremental final rows, global lint and
+mirror orchestration retain the M8 assignments above.
+
+Focused validation on the final S10 sources uses the pinned GraalVM Java
+25.0.5.1 and sbt's diagnostics, without Metals. The uncached selections
+`server/testOnly *MediaContributionSuite`,
+`media-infra/testOnly *GeometryHexSuite` and `media-model/testOnly *` pass
+**77 cases in 17 suites**, with zero failures or ignores. The last run is
+`target/m7-s10-contract6.log`. Early runs caught the canonical-stamping fixture
+mistake, ambiguous link UID ordering, the later figures' real licence gaps and
+the monotonic memory cutoff regression; their fixes are in the same step.
+Root and complete requested-part validation will be recorded with the S9
+latency follow-up on the final head. CI is not run and nothing is pushed.

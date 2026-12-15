@@ -23,6 +23,10 @@ import domain.library.findings.Finding
 import domain.library.findings.exchange.{FindingExchange, PostgresFindingExchange}
 import domain.library.sources.{Body, SourceService}
 import domain.library.sources.exchange.{PostgresSourceExchange, SourceExchange}
+import domain.media.{MediaExchange, PostgresMediaExchange}
+import domain.media.assets.Asset
+import domain.media.data.{MediaCarried, MediaReferences}
+import domain.media.links.AssetLink
 import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
 import domain.research.data.ResearchExchange
 import server.data.IdentityContribution
@@ -67,6 +71,41 @@ final class BundleWiring(
 
 object BundleWiring:
   final class Planning(val service: MergePlans, val settings: Live[MergeSettings]) extends SharedCapability
+
+  def media(
+      transactor: Transactor,
+      shared: SharedTransactor,
+      sources: SourceService,
+      articles: ArticleService,
+      settings: Bundle.Settings
+  ): Carried =
+    val events = EventExchange(PostgresEventExchange())
+    val references = new MediaReferences:
+      def source(key: Asset.Source): Either[Problems, Option[Id[Record]]] =
+        Citekey.lift.parsed(key).toOption match
+          case None      => Right(None)
+          case Some(key) => sources.known(Set(key), Set.empty).map(_.sources.headOption.map(_.uid))
+
+      def target(target: AssetLink.Target): Either[Problems, Option[Id[Record]]] = target.kind match
+        case AssetLink.Kind.Place   => Right(None)
+        case AssetLink.Kind.Source  => source(Asset.Source.lift.carried(target.key))
+        case AssetLink.Kind.Event   => transactor.read(events.uid(Event.Id.lift.carried(target.key)))
+        case AssetLink.Kind.Article =>
+          Slug.lift.parsed(target.key).toOption match
+            case None       => Right(None)
+            case Some(slug) => articles.known(Set(slug), Set.empty).map(_.articles.headOption.map(_.uid))
+        case AssetLink.Kind.Finding =>
+          val id = Finding.Id.lift.carried(target.key)
+          Finding.Id.source(id) match
+            case None      => Right(None)
+            case Some(key) => sources.findings(key).map(_.find(_.id == id).map(_.uid))
+    MediaCarried(
+      MediaCarried.Database(transactor, shared),
+      MediaExchange(PostgresMediaExchange()),
+      references,
+      settings.page,
+      settings.chunk
+    )
 
   def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): ResearchExchange =
     ResearchExchange(

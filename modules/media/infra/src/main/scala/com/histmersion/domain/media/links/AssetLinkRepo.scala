@@ -4,17 +4,35 @@ package domain.media.links
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
+import domain.media.MediaExchange
 import domain.media.assets.{Asset, Name}
 import domain.media.links.stored.AssetLinkRow
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Bundle
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
+import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
 
 final private[histmersion] class AssetLinkRepo extends AssetLink.Repository:
+  def carried(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[MediaExchange.Link]] =
+    sql"""SELECT ${AssetLinkRow.columns},
+      (SELECT a.uid FROM assets a WHERE a.citekey = l.citekey AND a.name = l.asset_name)
+      FROM asset_links l WHERE (${scope.since}::timestamptz IS NULL OR updated_at > ${scope.since})
+      AND ($after::uuid IS NULL OR l.uid > $after::uuid) ORDER BY l.uid LIMIT $size"""
+      .query[(AssetLinkRow.Columns, Id[Record])]
+      .rows
+      .flatMap { rows =>
+        AssetLinkRow
+          .decoded(rows.map(row => AssetLinkRow.fromTuple(row._1)))
+          .map(_.zip(rows.map(_._2)).map((link, uid) => MediaExchange.Link(uid, link.prepared)))
+      }
+
   def list(query: AssetLink.Query)(using ReadTx): Either[Problems, Vector[AssetLink]] =
     sql"""SELECT ${AssetLinkRow.columns} FROM asset_links
         WHERE (${query.source}::text IS NULL OR citekey = ${query.source}::text)
