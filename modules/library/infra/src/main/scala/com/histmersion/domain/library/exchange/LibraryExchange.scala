@@ -68,6 +68,9 @@ final class LibraryExchange private (
   def owner: Contribution.Owner = LibraryProtocol.contribution.owner
   def entries: Vector[Entry] = LibraryProtocol.contribution.carried
 
+  override def texts(request: MergePlanner.Request): Either[Problems, Set[Bundle.Digest]] =
+    LibraryExchange.read[SourceLine](request, Kind.Source.entry, codec).map(_.flatMap(_.bodySha256).toSet)
+
   def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = reader.snapshot {
     val scope = Bundle.Scope(None)
     var at = Option.empty[Id[Record]]

@@ -24,7 +24,8 @@ final class StoredBundles(
     server: Schema.Version,
     codec: Bundle.Codec,
     clock: Clock
-) extends Bundle.Archives:
+) extends Bundle.Archives,
+      MergePlans.Reader:
   import StoredBundles.*
 
   private val chunk = Bundle.Chunk.bounded(settings.chunk)
@@ -170,6 +171,53 @@ final class StoredBundles(
     status.map(_ => result.result())
 
   def verify(input: Bundle.Input^): Either[Problems, Bundle.Verified] =
+    inspected(input, (_, _) => Right(()), (_, body) => hashed(body))
+
+  def read[A](input: Bundle.Input^)(work: (MergePlans.Opened^ -> Either[Problems, A])^): Either[Problems, A] =
+    temporary {
+      val staged = summon[Files]
+      val rows = Vector.newBuilder[PlanMerge.Entry]
+      inspected(
+        input,
+        (entry, payload) =>
+          rows += PlanMerge.Entry(entry.name, payload)
+          Right(())
+        ,
+        (header, body) =>
+          val key = Text.key(header.path)
+          staged
+            .writeChunks(key, receiving(body, header.bytes))
+            .flatMap(_ => staged.sha256(key, fileChunk))
+            .map(Hex.fromFile)
+      ).flatMap { verified =>
+        verified.manifest match
+          case None        => refused(Bundle.Refused.InvalidManifest)
+          case Some(value) =>
+            val captured = rows.result()
+            val opened = new MergePlans.Opened:
+              def manifest: Bundle.Manifest = value
+              def entries: Vector[PlanMerge.Entry] = captured
+              def problems: Vector[Problems] = verified.problems
+              def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
+                digests.toVector.sorted.foldLeft[Either[Problems, Map[Bundle.Digest, Diff3.Text]]](Right(Map.empty)) {
+                  (done, digest) =>
+                    val key = Text.key(codec.blobPath(digest))
+                    for
+                      found <- done
+                      text <-
+                        if staged.exists(key) then staged.read(key).map(value => Some(Text.body(value)))
+                        else Right(None)
+                    yield text.fold(found)(value => found.updated(digest, value))
+                }
+            work(opened)
+      }
+    }
+
+  private def inspected(
+      input: Bundle.Input^,
+      row: (Entry, Bundle.Payload) => Either[Problems, Unit],
+      blob: (StoredTar.Header, Bundle.Input^) => Either[Problems, Bundle.Digest]
+  ): Either[Problems, Bundle.Verified] =
     val manifest = AtomicReference(Option.empty[Bundle.Manifest])
     val seen = AtomicReference(Set.empty[Entry.Name])
     val found = AtomicReference(Vector.empty[Bundle.File])
@@ -190,7 +238,7 @@ final class StoredBundles(
         else
           codec.blobDigest(header.path) match
             case Some(expected) =>
-              hashed(body).flatMap { actual =>
+              blob(header, body).flatMap { actual =>
                 if actual != expected then refused(Bundle.Refused.Checksum(header.path))
                 else
                   val _ = blobs.updateAndGet(_ :+ Bundle.Blob(actual, header.bytes))
@@ -200,18 +248,18 @@ final class StoredBundles(
               source.entries.find(_._2.name == header.path) match
                 case None             => refused(Bundle.Refused.UnexpectedEntry(header.path))
                 case Some((_, entry)) =>
-                  records(entry, body) { row =>
-                    if row.uid.exists(identities.get().contains) then
+                  records(entry, body) { (payload, links) =>
+                    if links.uid.exists(identities.get().contains) then
                       refused(Bundle.Refused.DuplicateRecord(entry.name))
                     else
-                      row.uid.foreach { uid =>
+                      links.uid.foreach { uid =>
                         val _ = identities.updateAndGet(_ + uid)
                       }
-                      row.targets.foreach { uid =>
+                      links.targets.foreach { uid =>
                         val _ = references.updateAndGet(_.updated(uid, entry.name))
                       }
-                      val _ = needed.updateAndGet(_ ++ row.blobs)
-                      Right(())
+                      val _ = needed.updateAndGet(_ ++ links.blobs)
+                      row(entry, payload)
                   }.map { measured =>
                     val file = header
                       .into[Bundle.File]
@@ -285,7 +333,7 @@ final class StoredBundles(
     )
 
   private def records(entry: Entry, input: Bundle.Input^)(
-      inspect: Bundle.References => Either[Problems, Unit]
+      inspect: (Bundle.Payload, Bundle.References) => Either[Problems, Unit]
   ): Either[Problems, (Bundle.File.Lines, Bundle.Digest)] =
     val hash = MessageDigest.getInstance("SHA-256")
     val pending = Vector.newBuilder[Byte]
@@ -300,7 +348,7 @@ final class StoredBundles(
         codec
           .checked(entry, payload, Bundle.File.Lines.of(at))
           .flatMap(_ => source.checked(entry, payload, Bundle.File.Lines.of(at)))
-          .flatMap(inspect)
+          .flatMap(references => inspect(payload, references))
     consume(input) { bytes =>
       bytes.foreach(hash.update)
       var result: Either[Problems, Unit] = Right(())
@@ -507,6 +555,7 @@ object StoredBundles:
       Bundle.Digest.lift.parsed(digest).fold(refusal => throw IllegalStateException(refusal.toString), identity)
 
   private object Text extends Newtype[String, Pure]:
+    def body(value: Content): Diff3.Text = Diff3.Text.lift.carried(carry(value.text))
     private def raw(key: Key): String = unwrap(lift.carried(key))
     private def parsed(value: String): Key =
       Key.lift.parsed(carry(value)).fold(refusal => throw IllegalStateException(refusal.toString), identity)

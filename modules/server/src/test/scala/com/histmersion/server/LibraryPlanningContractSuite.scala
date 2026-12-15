@@ -23,6 +23,7 @@ import util.data.exchange.{
   Bundle,
   BundleEncoding,
   BundlePlan,
+  ContributedBundles,
   Diff3,
   Entry,
   Fingerprint,
@@ -30,19 +31,21 @@ import util.data.exchange.{
   ManifestEncoding,
   MatchWeights,
   MergePlanner,
+  MergePlans,
   MergeRule,
   MergeSettings,
   MinHash,
   PlanMerge,
   PlanQuestions,
   PlanRelabels,
-  SourceFate
+  SourceFate,
+  StoredBundles
 }
 import util.data.registry.Registry
 import util.database.{DatabaseProblem, Instance, Schema, SharedMemory, SharedTransactor, TestDatabase}
-import util.identity.{Ids, Origin, Record}
+import util.identity.{Ids, Origin, OriginService, Record}
 import util.nonempty.NonEmptyVector
-import util.storage.{Files, Location}
+import util.storage.{Files, Location, Root}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.optics.syntax.*
@@ -50,9 +53,9 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.time.{Clock, ZoneOffset}
+import java.time.{Clock, Duration, ZoneOffset}
 import java.util.{SplittableRandom, UUID}
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 import scala.caps.SharedCapability
 
@@ -235,11 +238,11 @@ final class LibraryPlanningContractSuite extends FunSuite:
         .toMap
     )
 
-  private def planner(
+  private def snapshots(
       world: World,
       removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty,
       redirects: Map[Id[Record], Id[Record]] = Map.empty
-  ): MergePlanner =
+  ): MergePlanner.Snapshots =
     val registry = Registry.from(Vector(LibraryProtocol.contribution)).fold(problem => fail(problem.toString), identity)
     val foundation = new MergeRule.Set.Foundation:
       def detached: Either[Problems, MergeRule.Set.Base] = Right(
@@ -254,7 +257,20 @@ final class LibraryPlanningContractSuite extends FunSuite:
           removedAliases = removedAliases
         )
       )
-    world.planner(result(MergeRule.Set.of(registry, Vector(world.exchange), foundation)))
+    result(MergeRule.Set.of(registry, Vector(world.exchange), foundation))
+
+  private def planner(
+      world: World,
+      removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty,
+      redirects: Map[Id[Record], Id[Record]] = Map.empty
+  ): MergePlanner = world.planner(snapshots(world, removedAliases, redirects))
+
+  final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
+    private val at = AtomicInteger(0)
+    def next(): Either[Problems, Option[Vector[Byte]]] =
+      val offset = at.getAndAdd(4096)
+      val part = bytes.slice(offset, offset + 4096)
+      Right(Option.when(part.nonEmpty)(part))
 
   private def insert(world: World, key: Citekey, value: Put): Source =
     result(world.sources.put(key, value, Samples.bare.creator)(using writeGrant))
@@ -263,6 +279,78 @@ final class LibraryPlanningContractSuite extends FunSuite:
     val label = twin match
       case Twin.Memory   => "memory"
       case Twin.Database => "database"
+
+    test(s"$label: file planning streams native exports through temporary storage without publishing or writes") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val right = insert(work, Citekey("zzwork1995_walls"), put)
+        result(
+          Files
+            .temporary(Location.Scratch) {
+              val files = summon[Files]
+              val registry =
+                Registry.from(Vector(LibraryProtocol.contribution)).fold(problem => fail(problem.toString), identity)
+              val origins =
+                OriginService.InMemory(Some(Origin(right.origin, None, Record.Time.lift.carried(right.updated))))
+              val source = ContributedBundles(
+                registry,
+                Vector(work.exchange),
+                origins,
+                Schema.Version("116"),
+                codec,
+                Bundle.PageSize(1)
+              )
+              val archives = StoredBundles(
+                files,
+                source,
+                Bundle.Settings(
+                  Root("bundles"),
+                  Duration.ofDays(1),
+                  Bundle.PageSize(1),
+                  Bundle.Chunk(4096),
+                  upload = Bundle.Bytes(10485760L),
+                  record = Bundle.Bytes(1048576L),
+                  manifest = Bundle.Bytes(1048576L)
+                ),
+                Schema.Version("116"),
+                codec,
+                Samples.site.clock
+              )
+              val bytes = Vector.newBuilder[Byte]
+              val output = new Bundle.Output:
+                def write(part: Vector[Byte]): Either[Problems, Unit] =
+                  bytes ++= part
+                  Right(())
+              val _ = result(archives.write(Bundle.Scope(None), output))
+              val archive = bytes.result()
+              val captured = snapshots(home)
+              val service = twin match
+                case Twin.Memory   => MergePlans.InMemory(home.planner(captured), captured, archives)
+                case Twin.Database => MergePlans(home.planner(captured), captured, archives)
+              val before = entries(home) -> entries(work)
+              val first = result(
+                service.planFile(Input(archive), MergePlans.Resolutions(Vector.empty, None), settings)(using readGrant)
+              )
+              val second = result(
+                service.planFile(Input(archive), MergePlans.Resolutions(Vector.empty, None), settings)(using readGrant)
+              )
+              assertEquals(first.hash, second.hash)
+              assertEquals(first.problems, Vector.empty)
+              assert(first.merge.folds.exists(fold => fold.from == right.uid && fold.to == left.uid))
+              assertEquals(entries(home) -> entries(work), before)
+              assert(
+                service
+                  .planFile(Input(Vector.empty), MergePlans.Resolutions(Vector.empty, None), settings)(using readGrant)
+                  .isLeft
+              )
+              assertEquals(entries(home) -> entries(work), before)
+              Right(())
+            }
+            .flatten
+        )
+      }
+    }
 
     test(s"$label: an alias-only input localizes its target through remembered identity") {
       fixture(twin) { home =>
