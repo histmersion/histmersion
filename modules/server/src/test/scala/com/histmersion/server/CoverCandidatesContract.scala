@@ -246,7 +246,7 @@ abstract class CoverCandidatesContract extends FunSuite:
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       val source = names.last
       val renamed =
-        loaded(world.sources.rename(Citekey.lift.parsed(source).toOption.get, Citekey("zq_renamed"), creator))
+        loaded(world.sources.rename(citekey = Citekey.lift.parsed(source).toOption.get, Citekey("zq_renamed"), creator))
       val selected = loaded(
         world.candidates.covers(query.modify(_.only).setTo(Some(Asset.Source.lift.carried(renamed.source.citekey))))
       )

@@ -11,6 +11,7 @@ import fixtures.mediatrace.MediaTrace
 import kernel.boundary.text.Show.shown
 import plugin.api.Plugin
 import util.http.{Header, Http, Response, Status}
+import util.identity.Ids
 import util.plugins.{PluginHost, PluginSet, ProviderCalled}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.Processes
@@ -20,6 +21,7 @@ import munit.Assertions.*
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -67,7 +69,8 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
     guarded,
     PluginLog(_, PluginBoot.Logged),
     wire,
-    Processes.scripted((_, _) => fail("the trace fixture does not run processes"))
+    Processes.scripted((_, _) => fail("the trace fixture does not run processes")),
+    Ids(TestComposition.clock, Random(227))
   ).generation(
     Guarded.Discovered(
       getClass.getClassLoader,

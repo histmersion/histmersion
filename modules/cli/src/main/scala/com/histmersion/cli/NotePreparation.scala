@@ -50,32 +50,35 @@ package cli {
       if !files.exists(directory) then Right(Vector.empty)
       else
         files.list(directory).left.map(_ => "cannot list the note's figures").map { entries =>
-          entries.filter(files.plain).sortWith((a, b) => Text.before(a.name.spelled, b.name.spelled)).flatMap { key =>
-            val extension = key.name.spelled.toLowerCase(Locale.ROOT).reverse.takeWhile(_ != '.').reverse
-            if !Set("png", "jpg", "jpeg", "gif", "webp", "svg").contains(extension) then None
-            else
-              files
-                .stat(key)
-                .toOption
-                .flatten
-                .filter { stat =>
-                  stat.size.number > 0L && stat.size.number <= settings.maxBytes.number
-                }
-                .flatMap { stat =>
-                  files
-                    .readRange(key, Files.Offset(0L), stat.size)
-                    .toOption
-                    .filter(_ => files.stat(key).toOption.contains(Some(stat)))
-                    .map { content =>
-                      Fields.objectOf(
-                        Vector(
-                          "name" -> Json.fromString(key.name.spelled),
-                          "base64" -> Json.fromString(Base64.encoded(content.toBytes.toVector).spelled)
+          entries
+            .filter(files.plain)
+            .sortWith((a, b) => Text.before(left = a.name.spelled, right = b.name.spelled))
+            .flatMap { key =>
+              val extension = key.name.spelled.toLowerCase(Locale.ROOT).reverse.takeWhile(_ != '.').reverse
+              if !Set("png", "jpg", "jpeg", "gif", "webp", "svg").contains(extension) then None
+              else
+                files
+                  .stat(key)
+                  .toOption
+                  .flatten
+                  .filter { stat =>
+                    stat.size.number > 0L && stat.size.number <= settings.maxBytes.number
+                  }
+                  .flatMap { stat =>
+                    files
+                      .readRange(key, Files.Offset(0L), stat.size)
+                      .toOption
+                      .filter(_ => files.stat(key).toOption.contains(Some(stat)))
+                      .map { content =>
+                        Fields.objectOf(
+                          Vector(
+                            "name" -> Json.fromString(key.name.spelled),
+                            "base64" -> Json.fromString(Base64.encoded(content.toBytes.toVector).spelled)
+                          )
                         )
-                      )
-                    }
-                }
-          }
+                      }
+                  }
+            }
         }
 
   object NotePreparation:

@@ -79,8 +79,8 @@ object ImportSnapshot:
         val candidate = ImportTarget(
           target,
           qid,
-          ImportTarget.Count.of(facts.map(_.source)),
-          ImportTarget.Count.of(facts.map(_.finding)),
+          sources = ImportTarget.Count.of(facts.map(_.source)),
+          findings = ImportTarget.Count.of(facts.map(_.finding)),
           if Set(Place.Kind("site"), Place.Kind("feature"))(site.kind) then ImportTarget.Preference.Site
           else ImportTarget.Preference.Other,
           if facts.nonEmpty then ImportTarget.Mapped.Yes else ImportTarget.Mapped.No,

@@ -135,7 +135,7 @@ object CalibreOracle extends Assertions:
       loaded(run.run(request, control)) match
         case CoverRun.Outcome.Finished(report) =>
           assertEquals(CoverReports(ServerAnswers()).report(request, report), expected)
-        case _ => fail("the original Calibre action stopped")
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the original Calibre action stopped")
       val pictures = sources.flatMap { (key, _) =>
         loaded(world.displays.sourcePicture(Asset.Source.lift.carried(key), MediaRole.Cover))
       }
@@ -162,7 +162,7 @@ object CalibreOracle extends Assertions:
           assertEquals(page.map(_.shown), Some(s"calibre:book/${key.shown}"))
           assertEquals(image, None)
           key
-        case _ => fail("not a provider picture")
+        case Asset.Origin.Source(_, _, _) => fail("not a provider picture")
       val row = rows.find(row => string(row, "provider_key") == key.shown).getOrElse(fail("no original row"))
       assertEquals(Bytes.sha256(asset.figure.bytes).shown, string(row, "sha256"))
       assertEquals(asset.figure.name.shown, string(row, "name"))

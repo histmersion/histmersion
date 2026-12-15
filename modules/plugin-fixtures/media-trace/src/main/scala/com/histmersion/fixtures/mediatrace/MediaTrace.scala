@@ -65,12 +65,17 @@ object MediaTrace:
           ),
           MediaUse(
             target,
-            item(place.id.plain + "-nc", "CC BY-NC 4.0", Some(MediaRights.Author("Zq")), Some(MediaItem.Role("plan"))),
+            item(
+              place.id.plain + "-nc",
+              licence = "CC BY-NC 4.0",
+              Some(MediaRights.Author("Zq")),
+              Some(MediaItem.Role("plan"))
+            ),
             MediaUse.Rank(1)
           ),
           MediaUse(
             target,
-            item(place.id.plain + "-anon", "cc-by-sa-4.0", None, Some(MediaItem.Role("locator-map"))),
+            item(place.id.plain + "-anon", licence = "cc-by-sa-4.0", None, Some(MediaItem.Role("locator-map"))),
             MediaUse.Rank(2)
           )
         )
@@ -112,9 +117,9 @@ object MediaTrace:
     def search(place: MediaPlace, http: Http^): Either[Plugin.Failure, Vector[Either[Plugin.Failure, MediaItem]]] =
       http.get(Http.Url.of(s"${base.plain}/q?label=${place.label.plain}"), Vector.empty).map { _ =>
         Vector(
-          Right(item("s1", "CC0-1.0", place.label.plain)),
-          Right(item("s2", "All rights reserved", place.label.plain)),
-          Right(item("s3", "CC BY 4.0", "Nowhere at all")),
+          Right(item(key = "s1", licence = "CC0-1.0", geography = place.label.plain)),
+          Right(item(key = "s2", licence = "All rights reserved", geography = place.label.plain)),
+          Right(item(key = "s3", licence = "CC BY 4.0", geography = "Nowhere at all")),
           Left(Plugin.Failure.Unreadable(Plugin.Failure.Reason("an unreadable record")))
         )
       }

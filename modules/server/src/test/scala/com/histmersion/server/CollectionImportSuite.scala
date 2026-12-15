@@ -80,7 +80,7 @@ final class CollectionImportSuite extends FunSuite:
     admitted { world =>
       val feed = Feed(found, Map(record.key -> record))
       val report = loaded(
-        CollectionImport(importer, feed, world.store, provider, provider)
+        CollectionImport(importer, feed, world.store, provider = provider, checkProvider = provider)
           .run(Vector.empty, context, DryRun.Preview, ImportTarget.Refresh.Reuse, Creator.unrecorded)
       )
       assertEquals(report.plan.kept.map(_.use.role), Vector(MediaRole.Image, MediaRole.Map))
@@ -93,7 +93,7 @@ final class CollectionImportSuite extends FunSuite:
   test("an Own picture with multiple roles downloads once and preserves each statement once"):
     admitted { world =>
       val feed = Feed(found, Map(record.key -> record))
-      val work = CollectionImport(importer, feed, world.store, provider, provider)
+      val work = CollectionImport(importer, feed, world.store, provider = provider, checkProvider = provider)
       val report = loaded(work.run(Vector.empty, context, DryRun.Apply, ImportTarget.Refresh.Reuse, Creator.unrecorded))
       assertEquals(report.written.map(_.saved.size), Some(1))
       assertEquals(report.written.map(_.linked.size), Some(2))
@@ -119,7 +119,7 @@ final class CollectionImportSuite extends FunSuite:
       val completed = record.modify(_.withheld).setTo(Some(MediaRecord.Withheld("human remains")))
       val feed = Feed(found, Map(record.key -> completed))
       val report = loaded(
-        CollectionImport(importer, feed, world.store, provider, provider)
+        CollectionImport(importer, feed, world.store, provider = provider, checkProvider = provider)
           .run(Vector.empty, context, DryRun.Apply, ImportTarget.Refresh.Reuse, Creator.unrecorded)
       )
       assertEquals(feed.downloads, Vector.empty)
@@ -136,7 +136,7 @@ final class CollectionImportSuite extends FunSuite:
         .using(_.map(_.modify(_.use.record.withheld).setTo(Some(MediaRecord.Withheld("withdrawn")))))
       val feed = Feed(withheld, Map.empty)
       val report = loaded(
-        CollectionImport(importer, feed, world.store, provider, provider)
+        CollectionImport(importer, feed, world.store, provider = provider, checkProvider = provider)
           .run(Vector.empty, context, DryRun.Apply, ImportTarget.Refresh.Refresh, Creator.unrecorded)
       )
       assertEquals(report.revoked.size, 1)
@@ -151,7 +151,7 @@ final class CollectionImportSuite extends FunSuite:
       val unanswered = found.modify(_.answered).setTo(Vector.empty)
       val feed = Feed(unanswered, Map(record.key -> changed))
       val report = loaded(
-        CollectionImport(importer, feed, world.store, provider, provider)
+        CollectionImport(importer, feed, world.store, provider = provider, checkProvider = provider)
           .run(Vector.empty, context, DryRun.Apply, ImportTarget.Refresh.Reuse, Creator.unrecorded)
       )
       assert(report.failed.forall {

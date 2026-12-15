@@ -12,6 +12,7 @@ import kernel.boundary.http.SecretHeader
 import kernel.boundary.text.Show.shown
 import plugin.api.Plugin
 import util.http.{Header, Http, Response, Status, Url}
+import util.identity.Ids
 import util.plugins.{Grants, PluginHost, PluginSet, ProviderCalled}
 import util.plugins.guard.{Guarded, PluginLog}
 import util.process.Processes
@@ -26,6 +27,7 @@ import munit.Assertions.*
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
+import java.util.Random
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
@@ -76,7 +78,8 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
     guarded,
     PluginLog(_, PluginBoot.Logged),
     wire,
-    Processes.scripted((_, _) => fail("media imports must not run a process"))
+    Processes.scripted((_, _) => fail("media imports must not run a process")),
+    Ids(TestComposition.clock, Random(223))
   ).generation(
     Guarded.Discovered(loader, discovered.found.filter(_.info.id.plain.startsWith("media-")), discovered.problems),
     configuration,

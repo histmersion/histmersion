@@ -7,6 +7,8 @@ import kernel.Newtype
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.math.abs
+
 final case class FigurePick(
     name: Name,
     width: Option[FigurePick.Pixels],
@@ -119,8 +121,8 @@ object FigurePick:
     val sizes = figures.flatMap(_.portrait)
     sizes.distinct.filter { (width, height) =>
       sizes.count { (otherWidth, otherHeight) =>
-        math.abs(Pixels.number(width) - Pixels.number(otherWidth)) <= Pixels.number(width) * 0.02 &&
-        math.abs(Pixels.number(height) - Pixels.number(otherHeight)) <= Pixels.number(height) * 0.02
+        abs(Pixels.number(width) - Pixels.number(otherWidth)) <= Pixels.number(width) * 0.02 &&
+        abs(Pixels.number(height) - Pixels.number(otherHeight)) <= Pixels.number(height) * 0.02
       } >= Count.number(rules.pageScanMin).max(2)
     }.toSet
 

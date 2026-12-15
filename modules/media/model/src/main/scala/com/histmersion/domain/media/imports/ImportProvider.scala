@@ -73,7 +73,7 @@ object ImportProvider:
     val own = builtins.filter(entry => registered.exists(_.name == entry.name))
     own ++ registered
       .filterNot(entry => builtins.exists(_.name == entry.name))
-      .sortWith((a, b) => Name.precedes(a.name, b.name))
+      .sortWith((a, b) => Name.precedes(left = a.name, right = b.name))
 
   def known(names: Vector[Name]): Vector[ImportProvider] = ordered(builtins.map(_.name) ++ names)
 

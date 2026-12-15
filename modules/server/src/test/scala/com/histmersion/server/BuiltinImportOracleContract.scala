@@ -101,12 +101,12 @@ abstract class BuiltinImportOracleContract extends FunSuite:
           )
         )
         val report = new ImportReports(ServerAnswers(), ImportReports.Samples(20)).report(
-          MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator, creator),
+          MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           described.rule,
           LicencePolicy.of(described.info.licences),
           snapshot.context,
-          MediaImport.Count.of(pending),
+          pending = MediaImport.Count.of(pending),
           MediaImport.Count(0)
         )
         assertEquals(

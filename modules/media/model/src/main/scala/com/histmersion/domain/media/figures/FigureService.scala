@@ -73,7 +73,7 @@ object FigureService:
     val order = Name.ordered(tallies.map(tally => Name.lift.carried(tally.source))).zipWithIndex.toMap
     val bySource = tallies.sortWith { (left, right) =>
       if left.count == right.count then order(Name.lift.carried(left.source)) < order(Name.lift.carried(right.source))
-      else Count.precedes(left.count, right.count)
+      else Count.precedes(left = left.count, right = right.count)
     }
     Report(
       candidates = Count.of(changes.size),
@@ -115,7 +115,7 @@ object FigureService:
           case Asset.Origin.Source(source, _, _)
               if asset.rights.statement.flatMap(Licence.Statement.inherited).isEmpty =>
             Vector(Candidate(asset.uid, source, asset.revision))
-          case _ => Vector.empty
+          case Asset.Origin.Source(_, _, _) | Asset.Origin.Provider(_, _, _, _) => Vector.empty
       }
       val sources =
         Name.ordered(candidates.map(candidate => Name.lift.carried(candidate.source)).distinct).zipWithIndex.toMap

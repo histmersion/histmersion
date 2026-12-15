@@ -110,12 +110,12 @@ abstract class OwnImportOracleContract extends FunSuite:
           )
         )
         val report = new ImportReports(ServerAnswers(), ImportReports.Samples(5)).report(
-          MediaJobs.Request(query, MediaJobs.Batch(20), scenario._2, creator, creator),
+          MediaJobs.Request(query, MediaJobs.Batch(20), scenario._2, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           MediaImporter.Rule.Own,
           policy,
           context,
-          MediaImport.Count.of(pending),
+          pending = MediaImport.Count.of(pending),
           MediaImport.Count(0)
         )
         assertEquals(report, expected)
@@ -208,12 +208,12 @@ abstract class OwnImportOracleContract extends FunSuite:
           )
         )
         val report = new ImportReports(ServerAnswers(), ImportReports.Samples(5)).report(
-          MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator, creator),
+          MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           MediaImporter.Rule.Museum,
           policy,
           snapshot.context,
-          MediaImport.Count.of(pending),
+          pending = MediaImport.Count.of(pending),
           MediaImport.Count(0)
         )
         val original = MediaTraceFixture.section(heading)

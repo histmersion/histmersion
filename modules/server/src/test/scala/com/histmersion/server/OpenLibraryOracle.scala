@@ -150,7 +150,7 @@ object OpenLibraryOracle extends Assertions:
       loaded(run.run(request, control)) match
         case CoverRun.Outcome.Finished(report) =>
           assertEquals(CoverReports(ServerAnswers()).report(request, report), reports(index))
-        case _ => fail("the original cover action stopped")
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the original cover action stopped")
       if index == 0 then
         assertEquals(requests.get(), Vector.empty)
         assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)

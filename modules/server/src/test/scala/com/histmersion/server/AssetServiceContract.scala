@@ -157,8 +157,13 @@ abstract class AssetServiceContract extends FunSuite:
           assertEquals(report.entries.size, 2)
           report.entries.head match
             case CoverRun.Entry.Cover(_, SourcePictures.Result.Preview(_)) => ()
-            case _ => fail("the explicit ISBN was not previewed")
-        case _ => fail("preview stopped")
+            case CoverRun.Entry.Cover(
+                  _,
+                  SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+                  SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)
+                ) | CoverRun.Entry.Illustration(_, _) | CoverRun.Entry.Refused(_, _, _) =>
+              fail("the explicit ISBN was not previewed")
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("preview stopped")
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
@@ -186,9 +191,9 @@ abstract class AssetServiceContract extends FunSuite:
           assert(loaded(world.displays.sourcePicture(source, MediaRole.Cover)).nonEmpty)
           assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)), None)
           loaded(run.resume(cursor, coverControl)) match
-            case CoverRun.Outcome.Finished(report) => assertEquals(report.entries.size, 2)
-            case _                                 => fail("resume stopped")
-        case _ => fail("the cover batch did not pause")
+            case CoverRun.Outcome.Finished(report)                          => assertEquals(report.entries.size, 2)
+            case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("resume stopped")
+        case CoverRun.Outcome.Finished(_) | CoverRun.Outcome.Cancelled(_) => fail("the cover batch did not pause")
       assertEquals(asked.get().size, 1)
       assert(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).nonEmpty)
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))).size, 1)
@@ -205,8 +210,13 @@ abstract class AssetServiceContract extends FunSuite:
           assertEquals(report.entries.size, 2)
           report.entries.head match
             case CoverRun.Entry.Cover(_, SourcePictures.Result.Failed(_)) => ()
-            case _                                                        => fail("the failed cover was not reported")
-        case _ => fail("the failed cover stopped the run")
+            case CoverRun.Entry.Cover(
+                  _,
+                  SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) |
+                  SourcePictures.Result.Skipped(_) | SourcePictures.Result.LocalSkipped(_)
+                ) | CoverRun.Entry.Illustration(_, _) | CoverRun.Entry.Refused(_, _, _) =>
+              fail("the failed cover was not reported")
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the failed cover stopped the run")
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
       assert(loaded(world.displays.sourcePicture(source, MediaRole.Illustration)).nonEmpty)
       assertEquals(
@@ -223,8 +233,8 @@ abstract class AssetServiceContract extends FunSuite:
         def stop: Option[CoverRun.Stop] = Some(CoverRun.Stop.Cancel)
         def progress(report: CoverRun.Report): Either[Problems, Unit] = fail("cancelled run made progress")
       loaded(coverRun(world, fetch).run(coverRequest(OpenLibraryService.Mode.Apply), control)) match
-        case CoverRun.Outcome.Cancelled(report) => assertEquals(report.entries.size, 0)
-        case _                                  => fail("the run ignored cancellation")
+        case CoverRun.Outcome.Cancelled(report)                        => assertEquals(report.entries.size, 0)
+        case CoverRun.Outcome.Finished(_) | CoverRun.Outcome.Paused(_) => fail("the run ignored cancellation")
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
     }
@@ -244,8 +254,13 @@ abstract class AssetServiceContract extends FunSuite:
           report.entries.head match
             case CoverRun.Entry.Cover(_, SourcePictures.Result.Skipped(reason)) =>
               assertEquals(reason, OpenLibrary.Reason.NoKey)
-            case _ => fail("the missing local cover was not reported")
-        case _ => fail("the local-only run stopped")
+            case CoverRun.Entry.Cover(
+                  _,
+                  SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) |
+                  SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)
+                ) | CoverRun.Entry.Illustration(_, _) | CoverRun.Entry.Refused(_, _, _) =>
+              fail("the missing local cover was not reported")
+        case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the local-only run stopped")
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
     }
@@ -877,7 +892,9 @@ abstract class AssetServiceContract extends FunSuite:
     admitted() { world =>
       val prior = acquired(world, RemoteCover(Right(OpenLibrary.Download.Picture(remotePicture)))) match
         case OpenLibraryService.Result.Stored(asset) => asset
-        case other                                   => fail(other.toString)
+        case other @ (OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Skipped(_) |
+            OpenLibraryService.Result.Failed(_)) =>
+          fail(other.toString)
       val calls = AtomicReference(Vector.empty[String])
       val http = Http.scripted { request =>
         val _ = calls.updateAndGet(_ :+ request.url.shown)
@@ -908,7 +925,9 @@ abstract class AssetServiceContract extends FunSuite:
       )
       acquired(world, remote) match
         case OpenLibraryService.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.DownloadLimit)
-        case other                                     => fail(other.toString)
+        case other @ (OpenLibraryService.Result.Preview(_) | OpenLibraryService.Result.Stored(_) |
+            OpenLibraryService.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(calls.get(), Vector("https://covers.example.test/b/isbn/9781234567890-L.jpg?default=false"))
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(prior))
       assertEquals(
@@ -1076,7 +1095,9 @@ abstract class AssetServiceContract extends FunSuite:
       ) match
         case SourcePictures.Result.Preview(pick) =>
           assertEquals(pick, CoverChoice.Pick.Calibre(CoverChoice.Local("42")))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
       assertEquals(remote.keys, Vector.empty)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
@@ -1104,7 +1125,9 @@ abstract class AssetServiceContract extends FunSuite:
         case SourcePictures.Result.Stored(asset) =>
           assertEquals(asset.figure.name, Name("cover-calibre-42.png"))
           assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(asset))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
       assertEquals(remote.keys, Vector.empty)
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
@@ -1131,7 +1154,9 @@ abstract class AssetServiceContract extends FunSuite:
         case SourcePictures.Result.Stored(asset) =>
           assertEquals(asset.figure, remotePicture.figure)
           assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(asset))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.ids, Vector(SourceCollection.Id("42")))
       assertEquals(remote.keys, Vector(remoteKey))
       assertEquals(
@@ -1158,7 +1183,9 @@ abstract class AssetServiceContract extends FunSuite:
       ) match
         case SourcePictures.Result.Preview(pick) =>
           assertEquals(pick, CoverChoice.Pick.OpenLibrary(CoverChoice.Key.Oclc(CoverChoice.Oclc("42"))))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.ids, Vector.empty)
       assertEquals(remote.keys, Vector.empty)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
@@ -1185,7 +1212,9 @@ abstract class AssetServiceContract extends FunSuite:
           )
         ) match
           case SourcePictures.Result.Preview(pick) => assertEquals(pick, CoverChoice.Pick.OpenLibrary(remoteKey))
-          case other                               => fail(other.toString)
+          case other @ (SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+              SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+            fail(other.toString)
         assertEquals(feed.ids, Vector.empty)
         assertEquals(feed.metadataIds, Vector.empty)
         assertEquals(remote.keys, Vector.empty)
@@ -1260,7 +1289,9 @@ abstract class AssetServiceContract extends FunSuite:
         )
       ) match
         case SourcePictures.Result.Stored(asset) => assertEquals(asset.figure, remotePicture.figure)
-        case other                               => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.metadataIds, Vector(SourceCollection.Id("42")))
       assertEquals(remote.keys, Vector(remoteKey))
       assertEquals(
@@ -1295,7 +1326,9 @@ abstract class AssetServiceContract extends FunSuite:
             )
           ) match
             case SourcePictures.Result.LocalSkipped(reason) => assertEquals(reason, expected)
-            case other                                      => fail(other.toString)
+            case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) |
+                SourcePictures.Result.Skipped(_) | SourcePictures.Result.Failed(_)) =>
+              fail(other.toString)
         }
         assertEquals(remote.keys, Vector.empty)
         assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), None)
@@ -1323,7 +1356,9 @@ abstract class AssetServiceContract extends FunSuite:
         )
       ) match
         case SourcePictures.Result.Preview(pick) => assertEquals(pick, CoverChoice.Pick.OpenLibrary(remoteKey))
-        case other                               => fail(other.toString)
+        case other @ (SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       loaded(
         world.sourcePictures.cover(
           source,
@@ -1337,7 +1372,9 @@ abstract class AssetServiceContract extends FunSuite:
         )
       ) match
         case SourcePictures.Result.Stored(asset) => assertEquals(asset.figure, remotePicture.figure)
-        case other                               => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       val missing = RemoteCover(Right(OpenLibrary.Download.Skipped(OpenLibrary.Reason.Missing)))
       loaded(
         world.sourcePictures.cover(
@@ -1352,7 +1389,9 @@ abstract class AssetServiceContract extends FunSuite:
         )
       ) match
         case SourcePictures.Result.Skipped(reason) => assertEquals(reason, OpenLibrary.Reason.Missing)
-        case other                                 => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       val failed = RemoteCover(Left(NonEmptyVector.one(CoverService.Problem.NotImage)))
       loaded(
         world.sourcePictures.cover(
@@ -1368,7 +1407,9 @@ abstract class AssetServiceContract extends FunSuite:
       ) match
         case SourcePictures.Result.Failed(problems) =>
           assertEquals(problems.toVector, Vector(CoverService.Problem.NotImage))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) |
+            SourcePictures.Result.Skipped(_) | SourcePictures.Result.LocalSkipped(_)) =>
+          fail(other.toString)
       assertEquals(remote.keys, Vector(remoteKey))
       assertEquals(missing.keys, Vector(remoteKey))
       assertEquals(failed.keys, Vector(remoteKey))
@@ -1398,7 +1439,9 @@ abstract class AssetServiceContract extends FunSuite:
       ) match
         case SourcePictures.Result.Preview(pick) =>
           assertEquals(pick, CoverChoice.Pick.OpenLibrary(CoverChoice.Key.Oclc(CoverChoice.Oclc("42"))))
-        case other => fail(other.toString)
+        case other @ (SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(feed.metadataIds, Vector(SourceCollection.Id("42")))
       assertEquals(remote.keys, Vector.empty)
       assertEquals(loaded(world.imports.checks(Asset.Provider("open-library"))), Vector.empty)
@@ -1441,7 +1484,9 @@ abstract class AssetServiceContract extends FunSuite:
         )
       ) match
         case SourcePictures.Result.Stored(_) => ()
-        case other                           => fail(other.toString)
+        case other @ (SourcePictures.Result.Preview(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_) | SourcePictures.Result.Failed(_)) =>
+          fail(other.toString)
       assertEquals(present.metadataIds, Vector.empty)
       assertEquals(remote.keys, Vector.empty)
     }
@@ -1520,7 +1565,13 @@ abstract class AssetServiceContract extends FunSuite:
         }
         val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
         val generation =
-          PluginHost(guarded, PluginLog(_, PluginBoot.Logged), TestComposition.offline, processes).generation(
+          PluginHost(
+            guarded,
+            PluginLog(_, PluginBoot.Logged),
+            TestComposition.offline,
+            processes,
+            Ids(TestComposition.clock, Random(211))
+          ).generation(
             guarded.discover(getClass.getClassLoader),
             PluginsConfig.of(layers.resolved, Map.empty),
             PluginSet.empty,
@@ -1537,7 +1588,12 @@ abstract class AssetServiceContract extends FunSuite:
       assertEquals(stored.figure.name, Name("cover-calibre-42.png"))
       assertEquals(
         stored.origin,
-        Asset.Origin.Provider(Asset.Provider("calibre"), Asset.Key("42"), Some(Asset.Url("calibre:book/42")), None)
+        Asset.Origin.Provider(
+          Asset.Provider("calibre"),
+          Asset.Key("42"),
+          page = Some(Asset.Url("calibre:book/42")),
+          original = None
+        )
       )
       assertEquals(calls.get().size, 1)
       assertEquals(loaded(world.displays.sourcePicture(source, MediaRole.Cover)), Some(stored))
@@ -1788,7 +1844,12 @@ abstract class AssetServiceContract extends FunSuite:
       )
       assertEquals(
         stored.origin,
-        Asset.Origin.Provider(Asset.Provider("calibre"), Asset.Key("42"), Some(Asset.Url("calibre:book/42")), None)
+        Asset.Origin.Provider(
+          Asset.Provider("calibre"),
+          Asset.Key("42"),
+          page = Some(Asset.Url("calibre:book/42")),
+          original = None
+        )
       )
       assertEquals(stored.figure.name, Name("cover-calibre-42.png"))
       assertEquals(stored.figure.bytes, bytes)

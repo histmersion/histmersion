@@ -6,6 +6,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import domain.kernel.rights.Attribution
 import domain.media.assets.{
   Asset,
   Bytes,
@@ -115,7 +116,7 @@ abstract class MediaStoreContract extends FunSuite:
   test("refresh uses the expected revision and never changes original bytes or identity"):
     admitted { world =>
       val stored = loaded(world.store.commit(part, Creator.unrecorded)).saved.head.asset
-      val rights = Rights.empty.modify(_.credit).setTo(Some(domain.kernel.rights.Attribution.Credit("renewed credit")))
+      val rights = Rights.empty.modify(_.credit).setTo(Some(Attribution.Credit("renewed credit")))
       val refresh = part
         .modify(_.pictures)
         .setTo(Vector(MediaStore.Picture.Refresh(picture.key, stored.uid, stored.revision, rights)))

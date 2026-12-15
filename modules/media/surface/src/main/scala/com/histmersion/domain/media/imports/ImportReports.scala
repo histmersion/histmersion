@@ -81,7 +81,7 @@ final class ImportReports(answers: Answers, samples: ImportReports.Samples):
       revoked = parts.parts
         .flatMap(_.revoked.map(_.use.record.key))
         .distinct
-        .sortWith((a, b) => precedes(a.shown, b.shown))
+        .sortWith((a, b) => precedes(a = a.shown, b = b.shown))
         .map(MediaImport.Text.lift.carried(_)),
       failed = parts.parts.flatMap(_.failed).flatMap(failure).map(text),
       pending = pending,
@@ -165,7 +165,7 @@ object ImportReports:
       .toVector
       .sortWith { (a, b) =>
         if a.n != b.n then summon[Ordering[MediaImport.Count]].gt(a.n, b.n)
-        else precedes(a.key.shown, b.key.shown)
+        else precedes(a = a.key.shown, b = b.key.shown)
       }
 
   private def precedes(a: String, b: String): Boolean =

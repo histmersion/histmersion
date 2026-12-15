@@ -27,7 +27,10 @@ final class GrantedHttp(
       judged <- GrantedHttp.judged(answer).left.map {
         case Plugin.Failure.NotFound if diagnostics == GrantedHttp.Diagnostics.Missing =>
           Plugin.Failure.Unreadable(Plugin.Failure.Reason.lift.carried(answer.diagnostic(Url.lift.rewrapped(url))))
-        case failure => failure
+        case failure @ (Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.Refused(_) |
+            Plugin.Failure.NotFound | Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) |
+            Plugin.Failure.Unreadable(_)) =>
+          failure
       }
     yield judged
 

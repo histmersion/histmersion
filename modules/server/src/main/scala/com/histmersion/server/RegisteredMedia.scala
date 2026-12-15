@@ -209,7 +209,13 @@ final class RegisteredMedia(
         MediaImporter.Limit.lift.carried(described.metadata.perPlace),
         latest
       )
-      report <- CollectionImport(importer, collection, store, described.provider.stored, described.provider.check)
+      report <- CollectionImport(
+        importer,
+        collection,
+        store,
+        provider = described.provider.stored,
+        checkProvider = described.provider.check
+      )
         .run(targets, context, dryRun, refresh, creator)
     yield report
 
@@ -254,7 +260,7 @@ object RegisteredMedia:
       if !span.start.signed.isValidInt || !span.end.signed.isValidInt then Left(invalidYear(plugin))
       else
         SpiPeriod
-          .from(SpiYear.of(span.start.rawValue.toInt), SpiYear.of(span.end.rawValue.toInt))
+          .from(start = SpiYear.of(span.start.rawValue.toInt), end = SpiYear.of(span.end.rawValue.toInt))
           .left
           .map(failure => NonEmptyVector.one(PluginCall.Problem.Failed(plugin, failure)))
           .map(Some(_))

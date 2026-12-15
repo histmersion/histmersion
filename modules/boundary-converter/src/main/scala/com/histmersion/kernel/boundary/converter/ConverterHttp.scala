@@ -120,7 +120,7 @@ final class ConverterHttp(http: Http, settings: Conversion.Settings, ids: IdSour
       s"--$marker\r\nContent-Disposition: form-data; name=\"file\"; filename=\"${upload.filename.safe}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
     def field(name: String, value: String): String =
       s"--$marker\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n"
-    val tail = "\r\n" + fields.map((name, value) => field(name, value)).mkString + s"--$marker--\r\n"
+    val tail = "\r\n" + fields.map((name, value) => field(name = name, value = value)).mkString + s"--$marker--\r\n"
     Content.joined(Vector(Content.utf8(head), upload.content, Content.utf8(tail)))
 
 object ConverterHttp:

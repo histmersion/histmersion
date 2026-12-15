@@ -89,7 +89,8 @@ final class CoverReports(answers: Answers):
             MediaCovers.Text.lift.carried(asset.figure.name)
           )
         )
-      case _ => None
+      case CoverRun.Entry.Illustration(_, IllustrationService.Selection.Skipped(_)) | CoverRun.Entry.Refused(_, _, _) =>
+        None
     }
     val sources = report.entries.map {
       case CoverRun.Entry.Cover(source, _)        => source
@@ -113,7 +114,12 @@ final class CoverReports(answers: Answers):
         Some(
           text(s"${source.shown}: ${problems.toVector.map(answers.wire(_).text.shown).mkString("; ")}")
         )
-      case _ => None
+      case CoverRun.Entry.Cover(
+            _,
+            SourcePictures.Result.Preview(_) | SourcePictures.Result.Stored(_) | SourcePictures.Result.Skipped(_) |
+            SourcePictures.Result.LocalSkipped(_)
+          ) | CoverRun.Entry.Illustration(_, _) =>
+        None
     }
     MediaCovers.Report(
       if request.mode == OpenLibraryService.Mode.Preview then MediaCovers.Flag(literal = true)

@@ -34,7 +34,10 @@ final class MetCollection(conf: MediaSettings) extends MuseumCollection(conf):
               .map {
                 case Plugin.Failure.Unreadable(reason) =>
                   Plugin.Failure.Unreadable(Plugin.Failure.Reason.of(s"object $id: ${reason.plain}"))
-                case failure => failure
+                case failure @ (Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) |
+                    Plugin.Failure.Refused(_) | Plugin.Failure.NotFound | Plugin.Failure.Invalid(_) |
+                    Plugin.Failure.Broken(_)) =>
+                  failure
               }
               .flatMap(MetCollection.record(_, conf))
           )

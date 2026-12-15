@@ -112,7 +112,7 @@ object IllustrationService:
               _ <- checked match
                 case Selection.Selected(current) if current.uid == before.uid && current.revision == before.revision =>
                   Right(())
-                case _ => Left(NonEmptyVector.one(Problem.Changed(source)))
+                case Selection.Selected(_) | Selection.Skipped(_) => Left(NonEmptyVector.one(Problem.Changed(source)))
               stored <- thumbnail.fold[Either[Problems, Asset]](assets.show(before.uid))(figure =>
                 pictures.setThumbnail(before.uid, before.revision, figure, creator)
               )

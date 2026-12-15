@@ -38,7 +38,7 @@ final class LocCollection(conf: MediaSettings) extends MuseumCollection(conf):
           if answers.lastOption.exists(_.left.toOption.exists {
               case Plugin.Failure.Refused(_) => true
               case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.NotFound |
-                  Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) =>
+                  Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) | Plugin.Failure.Unreadable(_) =>
                 false
             })
           then answers

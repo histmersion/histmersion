@@ -161,7 +161,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val (collection, downloads) = rig(feed)
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
-      val work = CollectionImport(importer, collection, world.store, provider, provider)
+      val work = CollectionImport(importer, collection, world.store, provider = provider, checkProvider = provider)
       val report = loaded(
         work.run(
           Vector(target(first), target(second)),
@@ -228,7 +228,7 @@ abstract class PluginMediaImportContract extends FunSuite:
         None
       )
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider, provider).run(
+        CollectionImport(importer, collection, world.store, provider = provider, checkProvider = provider).run(
           Vector(target(first)),
           context,
           CollectionImport.DryRun.Apply,
@@ -263,7 +263,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider, provider).run(
+        CollectionImport(importer, collection, world.store, provider = provider, checkProvider = provider).run(
           Vector(target(first), target(second)),
           context,
           CollectionImport.DryRun.Preview,
@@ -288,7 +288,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       val importer =
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider, provider).run(
+        CollectionImport(importer, collection, world.store, provider = provider, checkProvider = provider).run(
           Vector(target(first), target(second)),
           context,
           CollectionImport.DryRun.Apply,
@@ -310,7 +310,7 @@ abstract class PluginMediaImportContract extends FunSuite:
         MediaImporter(MediaImporter.Rule.Own, LicencePolicy.of(Licence.AllowList("cc0")), MediaImporter.Limit(3), None)
       val check = Asset.Provider("commons-depicts")
       val report = loaded(
-        CollectionImport(importer, collection, world.store, provider, check).run(
+        CollectionImport(importer, collection, world.store, provider = provider, checkProvider = check).run(
           Vector(target(first), target(second)),
           context,
           CollectionImport.DryRun.Apply,

@@ -109,7 +109,9 @@ final class GrantedHttpSuite extends FunSuite:
             reason.plain,
             s"api.zq.example answered HTTP $status at https://api.zq.example/object — missing object"
           )
-        case _ => fail("the metadata diagnostic was lost")
+        case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.Refused(_) |
+            Plugin.Failure.NotFound | Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) =>
+          fail("the metadata diagnostic was lost")
     }
     Vector(Status(401), Status(403), Status(429), Status(503)).foreach { status =>
       val outbound = Outbound.scripted(_ => Right(Response(status, Vector.empty, Content.utf8("refused"))))

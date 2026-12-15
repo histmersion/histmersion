@@ -59,7 +59,7 @@ final class CoversRoutesSuite extends FunSuite:
 
   test("the production covers route previews without writes, refuses bulk applies, and starts a queued 202 job"):
     served(TestComposition.owner) { (composition, client, port) =>
-      val preview = send(client, port, "/api/media/covers", """{"covers":false}""")
+      val preview = send(client, port, path = "/api/media/covers", body = """{"covers":false}""")
       assertEquals(preview._1, 200)
       val report = readFromString[MediaCovers.Report](preview._2)
       assertEquals(report.dryRun, MediaCovers.Flag(literal = true))
@@ -69,10 +69,10 @@ final class CoversRoutesSuite extends FunSuite:
         composition.sourceDisplays.sourcePicture(AssetServiceContract.source, MediaRole.Illustration),
         Right(None)
       )
-      assertEquals(send(client, port, "/api/media/covers", """{"dryRun":false}""")._1, 400)
-      assertEquals(send(client, port, "/api/media/covers/job", """{"dryRun":true}""")._1, 400)
-      assertEquals(send(client, port, "/api/media/covers", """{"unknown":1}""")._1, 400)
-      val started = send(client, port, "/api/media/covers/job", """{"dryRun":false,"covers":false}""")
+      assertEquals(send(client, port, path = "/api/media/covers", body = """{"dryRun":false}""")._1, 400)
+      assertEquals(send(client, port, path = "/api/media/covers/job", body = """{"dryRun":true}""")._1, 400)
+      assertEquals(send(client, port, path = "/api/media/covers", body = """{"unknown":1}""")._1, 400)
+      val started = send(client, port, path = "/api/media/covers/job", body = """{"dryRun":false,"covers":false}""")
       assertEquals(started._1, 202)
       val info = readFromString[JobInfo](started._2)
       assertEquals(info.status.shown, "queued")
@@ -80,7 +80,7 @@ final class CoversRoutesSuite extends FunSuite:
         composition.sourceDisplays.sourcePicture(AssetServiceContract.source, MediaRole.Illustration),
         Right(None)
       )
-      assert(send(client, port, "/api/media/covers/job", """{"dryRun":false,"covers":false}""")._1 != 202)
+      assert(send(client, port, path = "/api/media/covers/job", body = """{"dryRun":false,"covers":false}""")._1 != 202)
       val queued = composition.jobs.pending(MediaJobRunner.covers.kind).getOrElse(fail("no job")).head
       assertEquals(queued.creator, Creator.Unattributed(Creator.Surface.Rest))
       val _ = composition.mediaRunner.drain().getOrElse(fail("worker failed"))
@@ -101,8 +101,9 @@ final class CoversRoutesSuite extends FunSuite:
       val response = send(
         client,
         port,
-        "/mcp",
-        """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"media_covers_job","arguments":{"body":{"dryRun":false,"covers":false}}}}"""
+        path = "/mcp",
+        body =
+          """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"media_covers_job","arguments":{"body":{"dryRun":false,"covers":false}}}}"""
       )
       assertEquals(response._1, 200)
       assert(!response._2.contains("\"isError\":true"), response._2)
@@ -115,13 +116,14 @@ final class CoversRoutesSuite extends FunSuite:
 
   test("read-only callers cannot preview or enqueue source picture writes on HTTP or MCP"):
     served(TestComposition.reader) { (composition, client, port) =>
-      assertEquals(send(client, port, "/api/media/covers", "{}")._1, 403)
-      assertEquals(send(client, port, "/api/media/covers/job", """{"dryRun":false}""")._1, 403)
+      assertEquals(send(client, port, path = "/api/media/covers", body = "{}")._1, 403)
+      assertEquals(send(client, port, path = "/api/media/covers/job", body = """{"dryRun":false}""")._1, 403)
       val response = send(
         client,
         port,
-        "/mcp",
-        """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"media_covers_job","arguments":{"body":{"dryRun":false}}}}"""
+        path = "/mcp",
+        body =
+          """{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"media_covers_job","arguments":{"body":{"dryRun":false}}}}"""
       )
       assertEquals(response._1, 200)
       assert(response._2.contains("Unknown tool: media_covers_job"), response._2)

@@ -219,7 +219,7 @@ object PluginCollection:
           .fromLong(period.end.plain.toLong)
           .left
           .map(_ => NonEmptyVector.one(Problem.InvalidPeriod(Asset.Key.lift.carried(item.key))))
-        span <- Period.from(start, end)
+        span <- Period.from(start = start, end = end)
       yield Some(span)
     }
     dates.map { period =>
