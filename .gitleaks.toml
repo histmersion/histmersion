@@ -23,7 +23,7 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "A synthetic test citekey (z, letters, a four-digit year, _ and a word) or a UUID in a test, an oracle, a dev script or the plan is a name or an id, not a key"
+description = "A citekey (lowercase letters, a four-digit year, _ and lowercase words or digits; synthetic ones start with z) or a UUID in a test, an oracle, a dev script or the plan is a name or an id, not a key"
 targetRules = ["generic-api-key"]
 condition = "AND"
 paths = [
@@ -33,7 +33,7 @@ paths = [
 ]
 regexTarget = "match"
 regexes = [
-  '''(?i)^[a-z]*key"?\s*(?::|==|=)\s*["']?(?:z[a-z]+[0-9]{4}_[a-z]+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:["'`]|\\n)?\s*$''',
+  '''(?i)^[a-z]*key"?\s*(?::|==|=)\s*["']?(?:(?-i:[a-z]+[0-9]{4}_[a-z0-9_]+)|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:["'`]|\\n)?\s*$''',
   '''(?i)^[a-z.]*key[a-z.]*,?\s*"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"\s*$''',
 ]
 
