@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library
 
+import api.kernel.Markdown
 import api.kernel.creator.Creation
 import api.kernel.operation.Requires
 import api.kernel.time.Year as WireYear
@@ -522,7 +523,9 @@ final class LibraryHandlersSuite extends FunSuite:
           deepest = Cited.Graph.Depth(4)
         )
       ),
-      notes = Listing
+      notes = Listing,
+      images = new LibraryControllers.Images:
+        def absolute(citekey: WireCitekey, markdown: Markdown): Markdown = markdown
     )
     val publication = new NotePublication:
       def publish(source: Import, figures: Vector[WireSource.Import.Figure], creator: Creator)(using

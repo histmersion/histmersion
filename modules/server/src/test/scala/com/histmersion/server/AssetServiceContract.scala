@@ -434,6 +434,14 @@ abstract class AssetServiceContract extends FunSuite:
           val report = readFromString[WireImported](response.body.getOrElse(Assertions.fail("no report")))
           Assertions.assertEquals(report.imported, WireImported.Count(1))
           Assertions.assertEquals(read(world.sources.scan(key)), Some(Body.Text("![Map](assets/a-b.png)")))
+          val body = basicRequest
+            .get(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/api/sources/zqfig2001_tell/view?section=body"))
+            .send(client)
+          Assertions.assertEquals(body.code.code, 200)
+          Assertions.assertEquals(
+            body.body,
+            Right("![Map](http://localhost:8000/source/zqfig2001_tell/assets/a-b.png)")
+          )
           val file = basicRequest
             .get(Uri.unsafeParse(s"http://127.0.0.1:${binding.port}/source/zqfig2001_tell/assets/a-b.png"))
             .response(asByteArrayAlways)
