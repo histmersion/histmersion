@@ -3,6 +3,7 @@ package util.data.exchange
 
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import domain.kernel.time.Year
 import kernel.Newtype
 import util.data.exchange.Kind as RecordKind
 import util.identity.Record
@@ -244,7 +245,16 @@ object PlanQuestions:
   final case class Field(name: Text, left: Option[Text], right: Option[Text]) derives CanEqual
   final case class Comparison(base: Option[Diff3.Text], left: Diff3.Text, right: Diff3.Text, result: Diff3.Result)
       derives CanEqual
-  final case class Detail(fields: Vector[Field], text: Option[Comparison]) derives CanEqual
+  type Geometry = Geometry.T
+  object Geometry extends Newtype[String, Pure]
+  final case class Range(start: Option[Year], end: Option[Year]) derives CanEqual
+  final case class Place(
+      leftGeometry: Option[Geometry],
+      rightGeometry: Option[Geometry],
+      leftSpan: Option[Range],
+      rightSpan: Option[Range]
+  ) derives CanEqual
+  final case class Detail(fields: Vector[Field], text: Option[Comparison], place: Option[Place] = None) derives CanEqual
   final case class Issue(
       id: Id,
       kind: Kind,

@@ -62,7 +62,8 @@ object MergePlanner:
       fates: Map[Id[Record], SourceFate],
       merge: PlanMerge,
       problems: Vector[Problems],
-      omitted: Vector[BundlePlan.Dependency]
+      omitted: Vector[BundlePlan.Dependency],
+      lines: Vector[BundlePlan.Line]
   ):
     def changes: Changes = Changes.of(
       rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
@@ -115,11 +116,7 @@ object MergePlanner:
       _ <- duplicate(raw.map(_.foreign)).map(uid => NonEmptyVector.one(Refused.DuplicateForeign(uid))).toLeft(())
       _ <- duplicate(input.runs.local.map(_.uid)).map(uid => NonEmptyVector.one(Refused.DuplicateLocal(uid))).toLeft(())
       runs <- input.runs.localized(mapped, labels)
-      pairs = runs
-        .matches(input)
-        .sortWith((one, other) =>
-          if one.right == other.right then one.left.precedes(other.left) else one.right.precedes(other.right)
-        )
+      pairs = runs.matches(input)
       fates = raw
         .filter(line => line.kind == Kind.Source && line.presence == BundlePlan.Presence.Live)
         .map { source =>
@@ -315,7 +312,8 @@ object MergePlanner:
         fates,
         emitted,
         problems,
-        missing.filter(_.requirement == BundlePlan.Requirement.Optional)
+        missing.filter(_.requirement == BundlePlan.Requirement.Optional),
+        folded.foreign.filter(_.presence == BundlePlan.Presence.Live)
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =

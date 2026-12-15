@@ -35,6 +35,38 @@ final class MergePlannerSuite extends FunSuite:
       result.rows.map(_.line.foreign),
       Vector(source.foreign, article.foreign, first.foreign, second.foreign)
     )
+    assertEquals(result.lines.map(_.foreign), Vector(article.foreign, source.foreign))
+
+  test("owner pair rankings survive generic orchestration"):
+    val first = line(uid(1), PlanRelabels.Label("first"), BundlePlan.Rev("first"))
+    val second = line(uid(2), PlanRelabels.Label("second"), BundlePlan.Rev("second"))
+    val local = line(uid(8), PlanRelabels.Label("local"), BundlePlan.Rev("local"))
+    val matched = Vector(second, first).map(row =>
+      SourcePair(
+        right = row.uid,
+        left = local.uid,
+        None,
+        PlanQuestions.Text("ranked evidence"),
+        SourcePair.Method.Score
+      )
+    )
+    val result = accepted(
+      MergePlanner.decide(
+        in(
+          Vector(
+            new Run(
+              foreign = Vector(first, second),
+              local = Vector(local),
+              matched = matched,
+              sourceInfo = Run.Info.PairUids
+            )
+          )
+        ),
+        Vector.empty,
+        None
+      )
+    )
+    assertEquals(result.merge.information, Vector(second, first).map(row => PlanQuestions.Text.read(row.uid.toString)))
 
   test("owner effects survive both phases and informational projections do not change the plan hash"):
     val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
@@ -399,6 +431,7 @@ object MergePlannerSuite:
       val info = sourceInfo match
         case Run.Info.Quiet      => Vector.empty
         case Run.Info.SourceUids => foreign.flatMap(_.source).map(uid => PlanQuestions.Text.read(uid.toString))
+        case Run.Info.PairUids   => context.pairs.map(pair => PlanQuestions.Text.read(pair.right.toString))
       replaced(merge.replacements).map(next => PlanRun.Changed(next, merge.modify(_.information).using(_ ++ info)))
     def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
     def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
@@ -444,4 +477,4 @@ object MergePlannerSuite:
 
   object Run:
     enum Info:
-      case Quiet, SourceUids
+      case Quiet, SourceUids, PairUids
