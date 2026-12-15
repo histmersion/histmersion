@@ -373,7 +373,7 @@ object AutomationPlan:
       carry(s"goal ${unwrap(lift.carried(slug))}: the same goal on both sides — the status further along, notes joined")
     )
     def queueFolded(text: QueueItem.Text): PlanQuestions.Text =
-      val all = unwrap(lift.carried(text)).trim.replaceAll("\\s+", " ")
+      val all = unwrap(lift.carried(text)).take(60).replaceAll("\\s+", " ").trim
       val clipped = if all.length <= 50 then all else all.take(49) + "…"
       PlanQuestions.Text.lift.carried(
         carry(s"queue item «$clipped»: the same item on both sides — one item, done if done anywhere")

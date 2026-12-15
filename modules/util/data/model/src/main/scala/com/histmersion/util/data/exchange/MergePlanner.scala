@@ -136,8 +136,8 @@ object MergePlanner:
           source.foreign -> fate
         }
         .toMap
-      initial = runs.foreign
-        .map { line =>
+      initial = runs.foreign.zipWithIndex
+        .map { (line, rank) =>
           val local = BundlePlan.Local(
             locals.get(line.uid).map(_.rev),
             if input.tombstoned(line.uid) then BundlePlan.Presence.Deleted else BundlePlan.Presence.Live,
@@ -153,9 +153,14 @@ object MergePlanner:
             if line.presence == BundlePlan.Presence.Deleted then local.tombstone(membership)
             else if held && !locals.contains(line.uid) then BundlePlan.Decision.Held
             else BundlePlan(foreign = line.foreignRev, localized = line.rev, local).entity(membership)
-          BundlePlan.Row(line, local.rev, decision)
+          rank -> BundlePlan.Row(line, local.rev, decision)
         }
-        .sortWith((one, other) => ordered(one = one.line, other = other.line))
+        .sortWith((one, other) =>
+          if one._2.line.presence == BundlePlan.Presence.Deleted && other._2.line.presence == BundlePlan.Presence.Deleted
+          then one._1 < other._1
+          else ordered(one = one._2.line, other = other._2.line)
+        )
+        .map(_._2)
       context = PairQuestions(input, initial, fates, pairs, Vector.empty)
       sources = runs.sourceQuestions(context)
       sourced = PairQuestions(input, initial, fates, pairs, sources)
@@ -290,7 +295,9 @@ object MergePlanner:
         .filter(dependency => written(dependency.owner) && (!live(dependency.target) || gone(dependency.target)))
         .distinct
         .sortWith((one, other) =>
-          if one.owner == other.owner then one.target.precedes(other.target) else one.owner.precedes(other.owner)
+          if one.owner != other.owner then one.owner.precedes(other.owner)
+          else if one.target != other.target then one.target.precedes(other.target)
+          else one.requirement.ordinal < other.requirement.ordinal
         )
       val problems = input.problems ++ missing
         .filter(_.requirement == BundlePlan.Requirement.Required)
@@ -310,7 +317,6 @@ object MergePlanner:
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =
     if one.presence != other.presence then one.presence.ordinal < other.presence.ordinal
-    else if one.presence == BundlePlan.Presence.Deleted then false
     else if one.kind != other.kind then one.kind.ordinal < other.kind.ordinal
     else if one.foreign != other.foreign then one.foreign.precedes(other.foreign)
     else one.presence.ordinal < other.presence.ordinal

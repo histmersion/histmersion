@@ -28,6 +28,7 @@ import util.data.exchange.{
   MergeRule,
   PlanMerge,
   PlanQuestions,
+  PlanRelabels,
   Span
 }
 import util.data.registry.Registry
@@ -223,6 +224,27 @@ final class AutomationContributionSuite extends FunSuite:
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: planning worklist labels retain the master's sixty-character prefix") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val _ = add(
+            work,
+            QueueItem.List.Tasks,
+            QueueItem.Text("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-more")
+          )
+          val result = value(planner(home).plan(request(work))(using readGrant))
+          assertEquals(
+            result.rows.map(_.line.label),
+            Vector(PlanRelabels.Label("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ01234567"))
+          )
+          assertEquals(
+            readFromString[QueueLine](Text.raw(result.rows.head.line.payload)).text,
+            QueueItem.Text("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-more")
+          )
+        }
+      }
+    }
+
     test(s"${twin.label}: worklist assignment uses total UID ties independently of incoming entry order") {
       withWorld(twin) { home =>
         withWorld(Twin.Memory, 1000L) { work =>
