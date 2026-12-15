@@ -28,7 +28,8 @@ object MergePlanner:
       answers: Vector[PlanQuestions.Answer],
       editions: Option[PlanQuestions.Editions],
       settings: MergeSettings,
-      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
+      bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty,
+      problems: Vector[Problems] = Vector.empty
   ) derives CanEqual
 
   final case class LedgerEntry(local: Id[Record], revision: BundlePlan.Ledger) derives CanEqual
@@ -84,6 +85,9 @@ object MergePlanner:
     private[MergePlanner] def of(value: Int): Changes = carry(value)
 
   trait Snapshots extends SharedCapability:
+    def texts(request: Request): Either[Problems, Set[Bundle.Digest]] =
+      val _ = request
+      Right(Set.empty)
     def detached(request: Request): Either[Problems, Detached]
     def materialized(request: Request, detached: Detached): Either[Problems, Input]
 

@@ -49,6 +49,14 @@ object MergeRule:
   ) extends MergePlanner.Snapshots:
     import Set.*
 
+    override def texts(request: MergePlanner.Request): Either[Problems, Values[Bundle.Digest]] =
+      order.foldLeft[Either[Problems, Values[Bundle.Digest]]](Right(Values.empty)) { (done, index) =>
+        for
+          found <- done
+          needed <- bindings(index).texts(request)
+        yield found ++ needed
+      }
+
     def detached(request: MergePlanner.Request): Either[Problems, MergePlanner.Detached] =
       val present = request.entries.map(_.name).distinct.sorted(using Entry.Name.codepoint)
       val unknown = present.find(name => !registry.carried.exists(_._2.name == name))
@@ -104,7 +112,7 @@ object MergeRule:
                   live = base.live ++ runs.local.map(_.uid),
                   labels = labels,
                   remembered = base.remembered,
-                  problems = base.problems,
+                  problems = base.problems ++ request.problems,
                   bodies = request.bodies ++ runs.runs.flatMap(_.bodies.toVector).toMap,
                   removedAliases = base.removedAliases,
                   fragments = runs.runs.flatMap(_.fragments.toVector).toMap

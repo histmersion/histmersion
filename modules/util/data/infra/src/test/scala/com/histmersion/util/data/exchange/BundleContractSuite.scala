@@ -169,6 +169,12 @@ final class BundleContractSuite extends FunSuite:
     StoredTar.write(parts.map(_._1), source, output, settings.chunk).fold(problems => fail(problems.toString), identity)
     bytes.result()
 
+  private def corrupted(part: (StoredTar.Header, Vector[Byte])): (StoredTar.Header, Vector[Byte]) =
+    val header = part._1
+    val content = part._2
+    if BundleEncoding.blobDigest(header.path).nonEmpty then header -> content.updated(0, (content.head ^ 1).toByte)
+    else part
+
   test("live verification takes the current compressed-byte budget on each call"):
     stored(Twin.Memory) {
       val files = summon[Files]
@@ -210,6 +216,46 @@ final class BundleContractSuite extends FunSuite:
     }
 
   Twin.values.foreach { twin =>
+    test(s"${twin.toString}: planning reads detached records and requested text without retaining archive files"):
+      stored(twin) {
+        val files = summon[Files]
+        val bundles = service(twin, files)
+        val created =
+          bundles.create(Bundle.Scope(None))(using writeGrant).fold(problems => fail(problems.toString), identity)
+        val bytes =
+          bundles.download(created.sha256)(collect)(using readGrant).fold(problems => fail(problems.toString), identity)
+        val archives = StoredBundles(
+          files,
+          source,
+          settings,
+          Schema.Version("116"),
+          BundleEncoding,
+          Clock.fixed(Instant.parse("2026-12-13T00:00:00Z"), ZoneOffset.UTC)
+        )
+        val before = files.list(Key.Root)
+        val planned = archives.read(Input(bytes)) { opened =>
+          assertEquals(opened.manifest, created.manifest)
+          assertEquals(opened.problems, Vector.empty)
+          assertEquals(opened.entries.map(_.name), Vector(entry.name))
+          assertEquals(opened.texts(Set.empty), Right(Map.empty))
+          opened.texts(Set(blob.sha256)).map { texts =>
+            assertEquals(texts.keySet, Set(blob.sha256))
+            assertEquals(texts(blob.sha256), Diff3.Text.lift.carried(BodyText.of(blobBytes)))
+          }
+        }
+        assertEquals(planned, Right(()))
+        assertEquals(files.list(Key.Root), before)
+        val damaged = pack(unpack(bytes).map(corrupted))
+        val problems = archives.read(Input(damaged))(opened => Right(opened.problems))
+        assert(problems.toOption.exists(_.flatMap(_.toVector).exists {
+          case Bundle.Refused.Checksum(_) => true
+          case _                          => false
+        }))
+        assertEquals(files.list(Key.Root), before)
+        assert(archives.read(Input(Vector.empty))(_ => Right(())).isLeft)
+        assertEquals(files.list(Key.Root), before)
+      }
+
     test(s"${twin.toString}: download metadata does not accumulate or decode record bodies"):
       stored(twin) {
         val files = summon[Files]
@@ -399,6 +445,9 @@ final class BundleContractSuite extends FunSuite:
 
   private object KeyText extends Newtype[String, Pure]:
     def of(key: Key): String = unwrap(lift.carried(key))
+
+  private object BodyText extends Newtype[String, Pure]:
+    def of(bytes: Vector[Byte]): BodyText.T = carry(Content.ofVector(bytes).text)
 
   private object Size extends Newtype[Long, Pure]:
     def of(bytes: Long): Bundle.Bytes =

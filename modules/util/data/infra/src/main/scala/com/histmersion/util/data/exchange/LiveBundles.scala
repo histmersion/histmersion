@@ -14,8 +14,16 @@ final class LiveBundles(
     server: Schema.Version,
     manifests: Bundle.Manifests,
     clock: Clock
-) extends Bundle.Archives:
+) extends Bundle.Archives,
+      MergePlans.Reader:
   private val codec = BundleEncoding.withManifests(manifests)
+  def read[A](input: Bundle.Input^)(work: (MergePlans.Opened^ -> Either[Problems, A])^): Either[Problems, A] =
+    val current = settings.current
+    Files
+      .temporary(Location.Scratch)(
+        StoredBundles(summon[Files], source, current, server, codec, clock).read(input)(work)
+      )
+      .flatten
   def create(scope: Bundle.Scope): Either[Problems, Bundle.Export] =
     val current = settings.current
     source.metadata(scope).flatMap { _ =>
