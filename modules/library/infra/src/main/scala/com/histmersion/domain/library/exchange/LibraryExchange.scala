@@ -4,27 +4,43 @@ package domain.library.exchange
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import domain.library.{Citekey, LibraryState}
+import domain.library.{Citekey, LibraryPlan, LibraryState}
 import domain.library.acquisition.{Assessment, AssessmentService}
 import domain.library.citations.Edge
 import domain.library.citations.exchange.CitationExchange
 import domain.library.citations.stored.KindWord
 import domain.library.data.LibraryProtocol
+import domain.library.findings.Finding
 import domain.library.findings.exchange.FindingExchange
 import domain.library.sources.{Body, Source}
 import domain.library.sources.exchange.SourceExchange
 import domain.library.stored.StoredNotices
 import domain.library.stored.exchange.{FindingLine, LibraryLine, SourceLine}
 import kernel.Newtype
-import util.data.exchange.{Bundle, Carried, Entry, Kind}
+import util.data.exchange.{
+  Bundle,
+  BundlePlan,
+  Carried,
+  Diff3,
+  Entry,
+  Kind,
+  MergePlanner,
+  MinHash,
+  PlanMerge,
+  PlanRelabels,
+  PlanRules,
+  PlanRun
+}
 import util.data.registry.Contribution
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files, Key}
 
-import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException, JsonValueCodec}
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import java.util.{Locale, UUID}
 import java.util.concurrent.atomic.AtomicBoolean
@@ -41,11 +57,156 @@ final class LibraryExchange private (
     codec: Bundle.Codec,
     pageSize: Bundle.PageSize,
     chunk: Bundle.Chunk
-) extends Carried:
+) extends Carried,
+      PlanRules:
   import LibraryExchange.{Limit, Number, Text}
 
   def owner: Contribution.Owner = LibraryProtocol.contribution.owner
   def entries: Vector[Entry] = LibraryProtocol.contribution.carried
+
+  def detached(request: MergePlanner.Request): Either[Problems, PlanRules.Detached] = reader.snapshot {
+    val scope = Bundle.Scope(None)
+    var at = Option.empty[Id[Record]]
+    var captured = Vector.empty[LibraryExchange.Captured.Scanned]
+    var ended = false
+    var status: Either[Problems, Unit] = Right(())
+    while !ended && status.isRight do
+      status = sources.sources(scope, at, pageSize).flatMap { selected =>
+        selected
+          .foldLeft[Either[Problems, Unit]](Right(())) { (done, source) =>
+            for
+              _ <- done
+              body <- sources.scan(source.citekey)
+              isbns <- sources.isbns(source.uid)
+            yield captured :+= LibraryExchange.Captured.Scanned(source, body, isbns)
+          }
+          .map { _ =>
+            at = selected.lastOption.map(_.uid)
+            ended = selected.size < Limit.count(pageSize)
+          }
+      }
+    var found = Vector.empty[Finding]
+    at = None
+    ended = false
+    while !ended && status.isRight do
+      status = findings.findings(scope, at, pageSize).map { selected =>
+        found ++= selected
+        at = selected.lastOption.map(_.uid)
+        ended = selected.size < Limit.count(pageSize)
+      }
+    var old = Vector.empty[SourceExchange.Alias]
+    var after = Option.empty[Citekey]
+    ended = false
+    while !ended && status.isRight do
+      status = sources.aliases(scope, after, pageSize).map { selected =>
+        old ++= selected
+        after = selected.lastOption.map(_.value.former)
+        ended = selected.size < Limit.count(pageSize)
+      }
+    status.map(_ => LibraryExchange.Captured(captured, found, old))
+  }
+
+  def materialized(request: MergePlanner.Request, detached: PlanRules.Detached): Either[Problems, PlanRun] =
+    detached match
+      case captured: LibraryExchange.Captured =>
+        val existing =
+          captured.sources.foldLeft[Either[Problems, Vector[SourceLine]]](Right(Vector.empty)) { (done, row) =>
+            for
+              found <- done
+              original <- Text.original(row.value.sha256)
+              file <- original.fold[Either[Problems, Option[(Key, Files.Stat)]]](Right(None))(originalFile)
+            yield found :+ SourceLine.of(
+              row.value,
+              row.body.map(body => codec.sha256(Text.body(body))),
+              original,
+              file.flatMap(value => Text.extension(value._1)),
+              row.isbns
+            )
+          }
+        for
+          localSources <- existing
+          incomingSources <- LibraryExchange.read[SourceLine](request, Kind.Source.entry, codec)
+          incomingFindings <- LibraryExchange.read[FindingLine](request, Kind.Finding.entry, codec)
+          incomingAliases <- LibraryExchange
+            .read[LibraryLine.Alias](request, Entry.Name("entities/aliases.ndjson"), codec)
+          encoding = LibraryExchange.Encoding(codec, localSources ++ incomingSources)
+          related <- request.entries
+            .filter(entry =>
+              Set(
+                Entry.Name("entities/edges.ndjson"),
+                Entry.Name("entities/unresolved-edges.ndjson"),
+                Entry.Name("entities/assessments.ndjson")
+              )(entry.name)
+            )
+            .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
+              for
+                found <- done
+                next <- encoding.related(entry, Map.empty, Map.empty)
+              yield found :+ next
+            }
+          locals <- localSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
+            (done, row) =>
+              for
+                found <- done
+                next <- encoding.candidate(row, captured.aliases.filter(_.uid == row.uid).map(_.value.former).toSet)
+              yield found :+ next
+          }
+          foreign <- incomingSources.foldLeft[Either[Problems, Vector[Source.Matcher.Candidate]]](Right(Vector.empty)) {
+            (done, row) =>
+              for
+                found <- done
+                next <- encoding.candidate(row, incomingAliases.filter(_.sourceUid == row.uid).map(_.alias).toSet)
+              yield found :+ next
+          }
+          keys = (locals ++ foreign).map(value => value.value.uid -> value.value.citekey).toMap
+          localFindings <- captured.findings.foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) {
+            (done, row) =>
+              for
+                found <- done
+                source <- locals
+                  .find(_.value.citekey == row.citekey)
+                  .map(_.value.uid)
+                  .toRight(NonEmptyVector.one(Source.Problem.Missing(row.citekey)))
+                next <- encoding.found(FindingLine.of(row, source), keys)
+              yield found :+ next
+          }
+          foreignFindings <- incomingFindings
+            .foldLeft[Either[Problems, Vector[LibraryPlan.Found]]](Right(Vector.empty)) { (done, row) =>
+              for
+                found <- done
+                next <- encoding.found(row, keys)
+              yield found :+ next
+            }
+        yield
+          val bodies = request.bodies ++ captured.sources
+            .flatMap(_.body)
+            .map(body => codec.sha256(Text.body(body)) -> Diff3.Text.lift.carried(body))
+            .toMap
+          LibraryPlan(
+            LibraryPlan.Sides(right = foreign, left = locals),
+            LibraryPlan.Sides(right = foreignFindings, left = localFindings),
+            request.settings,
+            request.editions,
+            bodies.view
+              .mapValues(body =>
+                MinHash.Text.sketch(MinHash.Text.lift.carried(body), request.settings.minhashSize, MinHash.Shingle(5))
+              )
+              .toMap,
+            bodies,
+            encoding,
+            aliases = incomingAliases.map(value =>
+              value
+                .into[LibraryPlan.Alias]
+                .withFieldRenamed(_.alias, _.former)
+                .withFieldRenamed(_.sourceUid, _.uid)
+                .withFieldComputed(_.foreign, _.sourceUid)
+                .withFieldRenamed(_.createdAt, _.created)
+                .transform
+            ),
+            rawSources = foreign,
+            related = related
+          )
+      case _ => refused(Bundle.Refused.ConcurrentSnapshot)
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
     entries
@@ -366,6 +527,231 @@ final class LibraryExchange private (
   private def refused[A](problem: Bundle.Refused): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
 object LibraryExchange:
+  final private case class Captured(
+      sources: Vector[Captured.Scanned],
+      findings: Vector[Finding],
+      aliases: Vector[SourceExchange.Alias]
+  ) extends PlanRules.Detached
+
+  private object Captured:
+    final case class Scanned(value: Source, body: Option[Body.Text], isbns: Vector[Source.Isbn])
+
+  private def read[A: JsonValueCodec](
+      request: MergePlanner.Request,
+      name: Entry.Name,
+      codec: Bundle.Codec
+  ): Either[Problems, Vector[A]] =
+    request.entries
+      .filter(_.name == name)
+      .zipWithIndex
+      .foldLeft[Either[Problems, Vector[A]]](Right(Vector.empty)) { (done, row) =>
+        val (entry, index) = row
+        for
+          found <- done
+          line <- Limit.line(index + 1)
+          _ <- codec.checked(LibraryProtocol.contribution.carried.find(_.name == entry.name).get, entry.payload, line)
+          value <-
+            try Right(readFromString[A](Text.raw(entry.payload)))
+            catch
+              case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(entry.name, line)))
+        yield found :+ value
+      }
+
+  final private case class Encoding(codec: Bundle.Codec, templates: Vector[SourceLine]) extends LibraryPlan.Encoding:
+    private def entry(kind: Kind): Entry = LibraryProtocol.contribution.carried.find(_.record.contains(kind)).get
+    def related(
+        value: PlanMerge.Entry,
+        mapped: Map[Id[Record], Id[Record]],
+        names: Map[Citekey, Citekey]
+    ): Either[Problems, PlanMerge.Entry] =
+      def uid(value: Id[Record]): Id[Record] = mapped.getOrElse(value, value)
+      val definition = LibraryProtocol.contribution.carried.find(_.name == value.name)
+      for
+        format <- definition.toRight(NonEmptyVector.one(Bundle.Refused.UnexpectedEntry(value.name)))
+        _ <- codec.checked(format, value.payload, Bundle.File.Lines(1))
+        changed <-
+          try
+            if value.name == Entry.Name("entities/edges.ndjson") then
+              val row = readFromString[LibraryLine.Resolved](Text.raw(value.payload))
+              if row.kind.kind.isEmpty then
+                Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(value.name, Bundle.File.Lines(1))))
+              else Right(Text.payload(writeToString(row.modify(_.srcUid).using(uid).modify(_.dstUid).using(uid))))
+            else if value.name == Entry.Name("entities/unresolved-edges.ndjson") then
+              val row = readFromString[LibraryLine.Unresolved](Text.raw(value.payload))
+              val target = Citekey.lift.parsed(row.dst).toOption.flatMap(names.get)
+              if row.kind.kind.isEmpty then
+                Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(value.name, Bundle.File.Lines(1))))
+              else
+                Right(
+                  Text.payload(
+                    writeToString(
+                      row
+                        .modify(_.srcUid)
+                        .using(uid)
+                        .modify(_.dst)
+                        .setTo(target.fold(row.dst)(Edge.Name.lift.carried(_)))
+                    )
+                  )
+                )
+            else if value.name == Entry.Name("entities/assessments.ndjson") then
+              val row = readFromString[LibraryLine.Checked](Text.raw(value.payload))
+              Right(Text.payload(writeToString(row.modify(_.sourceUid).using(uid))))
+            else Left(NonEmptyVector.one(Bundle.Refused.UnexpectedEntry(value.name)))
+          catch
+            case _: JsonReaderException =>
+              Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(value.name, Bundle.File.Lines(1))))
+        stamped <- codec.stamped(format, changed, Bundle.File.Lines(1))
+      yield PlanMerge.Entry(value.name, stamped)
+    def alias(value: LibraryPlan.Alias): Either[Problems, PlanMerge.Entry] =
+      val row = value
+        .into[LibraryLine.Alias]
+        .withFieldRenamed(_.former, _.alias)
+        .withFieldRenamed(_.uid, _.sourceUid)
+        .withFieldRenamed(_.created, _.createdAt)
+        .transform
+      val name = Entry.Name("entities/aliases.ndjson")
+      codec
+        .stamped(
+          LibraryProtocol.contribution.carried.find(_.name == name).get,
+          Text.payload(writeToString(row)),
+          Bundle.File.Lines(1)
+        )
+        .map(payload => PlanMerge.Entry(name, payload))
+    def folded(
+        value: Source,
+        left: Source.Matcher.Candidate,
+        right: Source.Matcher.Candidate,
+        body: LibraryPlan.Encoding.Body
+    ): Either[Problems, Source.Matcher.Candidate] =
+      try
+        val l = readFromString[SourceLine](Text.raw(left.line.payload))
+        val r = readFromString[SourceLine](Text.raw(right.line.payload))
+        val digest = if body == LibraryPlan.Encoding.Body.Right then right.body else left.body.orElse(right.body)
+        val extension = if body == LibraryPlan.Encoding.Body.Right then r.originalExt.orElse(l.originalExt)
+        else l.originalExt.orElse(r.originalExt)
+        for
+          original <- Text.original(value.sha256)
+          next <- candidate(
+            SourceLine.of(value, digest, original, extension, right.isbns),
+            left.aliases ++ right.aliases
+          )
+        yield next
+          .modify(_.line)
+          .using(line =>
+            line
+              .modify(_.foreign)
+              .setTo(right.line.foreign)
+              .modify(_.foreignRev)
+              .setTo(right.line.foreignRev)
+          )
+      catch
+        case _: JsonReaderException =>
+          Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Source.entry, Bundle.File.Lines(1))))
+    def candidate(value: SourceLine, aliases: Set[Citekey]): Either[Problems, Source.Matcher.Candidate] =
+      for
+        payload <- codec.stamped(entry(Kind.Source), Text.payload(writeToString(value)), Bundle.File.Lines(1))
+        stamped = readFromString[SourceLine](Text.raw(payload))
+        model <- stamped.model(Bundle.File.Lines(1))
+        revision <- stamped.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Source.entry, Bundle.File.Lines(1)))
+        )
+      yield Source.Matcher.Candidate(
+        model,
+        BundlePlan.Line(
+          Kind.Source,
+          foreign = value.uid,
+          uid = value.uid,
+          PlanRelabels.Label.lift.carried(value.citekey),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Presence.Live,
+          Some(value.uid),
+          Vector.empty,
+          payload
+        ),
+        aliases,
+        value.isbns.getOrElse(Vector.empty),
+        value.bodySha256
+      )
+
+    def found(value: FindingLine, keys: Map[Id[Record], Citekey]): Either[Problems, LibraryPlan.Found] =
+      for
+        payload <- codec.stamped(entry(Kind.Finding), Text.payload(writeToString(value)), Bundle.File.Lines(1))
+        stamped = readFromString[FindingLine](Text.raw(payload))
+        key <- keys
+          .get(value.sourceUid)
+          .orElse(Finding.Id.source(value.id))
+          .toRight(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1))))
+        model <- stamped.model(key, Bundle.File.Lines(1))
+        revision <- stamped.rev.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1)))
+        )
+      yield LibraryPlan.Found(
+        model,
+        BundlePlan.Line(
+          Kind.Finding,
+          foreign = value.uid,
+          uid = value.uid,
+          PlanRelabels.Label.lift.carried(value.id),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Rev.lift.carried(revision),
+          BundlePlan.Presence.Live,
+          Some(value.sourceUid),
+          Vector(BundlePlan.Dependency(value.uid, value.sourceUid, BundlePlan.Requirement.Required)),
+          payload
+        )
+      )
+
+    def source(line: BundlePlan.Line, template: Source.Matcher.Candidate): Either[Problems, Source.Matcher.Candidate] =
+      try
+        candidate(readFromString[SourceLine](Text.raw(line.payload)), template.aliases)
+          .map(_.modify(_.line).setTo(line))
+      catch
+        case _: JsonReaderException =>
+          Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Source.entry, Bundle.File.Lines(1))))
+
+    def finding(line: BundlePlan.Line, template: LibraryPlan.Found): Either[Problems, LibraryPlan.Found] =
+      val _ = template
+      try found(readFromString[FindingLine](Text.raw(line.payload)), Map.empty).map(_.modify(_.line).setTo(line))
+      catch
+        case _: JsonReaderException =>
+          Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1))))
+
+    def source(value: Source, template: Source.Matcher.Candidate): Either[Problems, Source.Matcher.Candidate] =
+      for
+        original <- Text.original(value.sha256)
+        extension = original.flatMap(digest => templates.find(_.originalSha256.contains(digest)).flatMap(_.originalExt))
+        next <- candidate(SourceLine.of(value, template.body, original, extension, template.isbns), template.aliases)
+      yield next
+        .modify(_.line)
+        .using(line =>
+          line
+            .modify(_.foreign)
+            .setTo(template.line.foreign)
+            .modify(_.foreignRev)
+            .setTo(template.line.foreignRev)
+        )
+
+    def finding(
+        value: Finding,
+        template: LibraryPlan.Found,
+        source: Option[Id[Record]]
+    ): Either[Problems, LibraryPlan.Found] =
+      for
+        uid <- source.toRight(
+          NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Finding.entry, Bundle.File.Lines(1)))
+        )
+        next <- found(FindingLine.of(value, uid), Map(uid -> value.citekey))
+      yield next
+        .modify(_.line)
+        .using(line =>
+          line
+            .modify(_.foreign)
+            .setTo(template.line.foreign)
+            .modify(_.foreignRev)
+            .setTo(template.line.foreignRev)
+        )
+
   private trait Reader:
     def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A]
 
@@ -467,5 +853,7 @@ object LibraryExchange:
     def count(value: Files.Count): Long = unwrap(lift.carried(value))
 
   private object Limit extends Newtype[Int, Pure]:
+    def line(value: Int): Either[Problems, Bundle.File.Lines] =
+      Bundle.File.Lines.lift.parsed(carry(value)).left.map(_ => NonEmptyVector.one(Bundle.Refused.SizeExceeded))
     def count(value: Bundle.PageSize): Int = unwrap(lift.carried(value))
     def chunk(value: Bundle.Chunk): Int = unwrap(lift.carried(value))
