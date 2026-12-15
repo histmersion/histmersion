@@ -15,6 +15,7 @@ import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
 import server.data.{IdentityContribution, IdentityProtocol}
+import util.identity.stored.TombstoneLine
 import util.data.backup.Backup
 import util.data.exchange.{
   Bundle,
@@ -265,6 +266,11 @@ final class AutomationContributionSuite extends FunSuite:
           val open = value(service.plan(asked)(using readGrant))
           assertEquals(open.rows.map(_.line.presence), Vector(BundlePlan.Presence.Deleted))
           assertEquals(open.rows.map(_.line.label), Vector(PlanRelabels.Label.lift.carried(original.goal.slug)))
+          assertEquals(open.merge.entries.map(_.name), Vector(IdentityProtocol.tombstones.name))
+          assertEquals(
+            open.merge.entries.map(entry => readFromString[TombstoneLine](Text.raw(entry.payload)).uid),
+            Vector(original.mark.uid)
+          )
           val issue = open.issues.issues.head.issue
           assertEquals(issue.kind, PlanQuestions.Kind.DeletedThereChangedHere)
           Vector(PlanQuestions.Alternative.KeepLeft, PlanQuestions.Alternative.KeepRight).foreach { alternative =>

@@ -133,6 +133,9 @@ object IdentityContribution:
     def local: Vector[BundlePlan.Line] = Vector.empty
     def labels: Map[Kind, Set[PlanRelabels.Label]] = Map.empty
     def bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
+    override def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(
+      rows.map(row => PlanMerge.Entry(IdentityProtocol.tombstones.name, row.line.payload))
+    )
     def matches(input: MergePlanner.Input): Vector[SourcePair] = Vector.empty
     def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
     def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
