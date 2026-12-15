@@ -23,6 +23,7 @@ import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.time.Clock
 import java.util.Random
 
 object LibraryOracleServer:
@@ -105,14 +106,15 @@ object LibraryOracleServer:
   def stored(
       database: Database,
       origin: Id[Origin] = TestComposition.origin,
-      random: Random = Random(7)
+      random: Random = Random(7),
+      clock: Clock = TestComposition.clock
   ): SourceService =
     val library = settings
     val core = SourceService(
       transactor = database.transactor,
       repository = PostgresSourceRepository(),
       site = SourceService.Site(
-        clock = TestComposition.clock,
+        clock = clock,
         passages = library.limits,
         fullText = library.fullTextChars,
         chunk = library.chunkChars,
@@ -126,13 +128,13 @@ object LibraryOracleServer:
             )
           )
         ),
-        ids = Ids(TestComposition.clock, random),
+        ids = Ids(clock, random),
         origin = origin
       ),
       referrers = Source.Referrer.Registry(
         Vector(
-          MediaReferrer(PostgresMediaReferences(), TestComposition.clock),
-          ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)
+          MediaReferrer(PostgresMediaReferences(), clock),
+          ResearchReferrer(PostgresArticleRepository(), clock)
         )
       )
     )
