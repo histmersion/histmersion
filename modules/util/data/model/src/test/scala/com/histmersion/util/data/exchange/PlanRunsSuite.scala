@@ -53,11 +53,13 @@ final class PlanRunsSuite extends FunSuite:
       .setTo(Vector(two))
       .modify(_.information)
       .setTo(Vector(PlanQuestions.Text("second")))
-    val result = PlanRuns(Vector(new Run(merge = first), new Run(merge = second)))
-      .merged(context, PlanQuestions(Vector.empty).resolved(Vector.empty, Map.empty, None))
-      .fold(problems => fail(problems.toString), identity)
-    assertEquals(result.replacements, Vector(two))
-    assertEquals(result.information, Vector(PlanQuestions.Text("first"), PlanQuestions.Text("second")))
+    val result =
+      PlanRuns(Vector(new Run(foreign = Vector(one), merge = first), new Run(foreign = Vector(one), merge = second)))
+        .merged(context, PlanQuestions(Vector.empty).resolved(Vector.empty, Map.empty, None))
+        .fold(problems => fail(problems.toString), identity)
+    assertEquals(result.merge.replacements, Vector(two))
+    assertEquals(result.merge.information, Vector(PlanQuestions.Text("first"), PlanQuestions.Text("second")))
+    assertEquals(result.next.foreign, Vector(one, two))
 
   test("localization reaches every owner without changing contribution order"):
     val one = line(uid(1), PlanRelabels.Label("one"), BundlePlan.Rev("one"))

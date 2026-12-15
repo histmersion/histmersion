@@ -10,20 +10,21 @@ import scala.annotation.tailrec
 final case class PlanRuns(runs: Vector[PlanRun]):
   def foreign: Vector[BundlePlan.Line] = runs.flatMap(_.foreign)
   def local: Vector[BundlePlan.Line] = runs.flatMap(_.local)
-  def matches: Vector[SourcePair] = runs.flatMap(_.matches)
+  def matches(input: MergePlanner.Input): Vector[SourcePair] = runs.flatMap(_.matches(input))
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = runs.flatMap(_.sourceQuestions(context))
   def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = runs.flatMap(_.ownedQuestions(context))
   def rowQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = runs.flatMap(_.rowQuestions(context))
   def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
     runs.iterator.flatMap(_.checked(issue, choice)).nextOption()
 
-  def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRuns] =
-    @tailrec def loop(rest: List[PlanRun], found: Vector[PlanRun]): Either[Problems, PlanRuns] = rest match
-      case Nil         => Right(PlanRuns(found))
-      case run :: tail =>
-        run.replaced(lines) match
-          case Left(problems) => Left(problems)
-          case Right(next)    => loop(tail, found :+ next)
+  def projected: Either[Problems, Vector[PlanMerge.Entry]] =
+    @tailrec def loop(rest: List[PlanRun], found: Vector[PlanMerge.Entry]): Either[Problems, Vector[PlanMerge.Entry]] =
+      rest match
+        case Nil         => Right(found)
+        case run :: tail =>
+          run.projected match
+            case Left(problems) => Left(problems)
+            case Right(next)    => loop(tail, found ++ next)
     loop(runs.toList, Vector.empty)
 
   def localized(
@@ -38,11 +39,18 @@ final case class PlanRuns(runs: Vector[PlanRun]):
           case Right(next)    => loop(tail, found :+ next)
     loop(runs.toList, Vector.empty)
 
-  def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanMerge] =
-    @tailrec def loop(rest: List[PlanRun], found: PlanMerge): Either[Problems, PlanMerge] = rest match
-      case Nil         => Right(found)
+  def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRuns.Changed] =
+    @tailrec def loop(
+        rest: List[PlanRun],
+        runs: Vector[PlanRun],
+        found: PlanMerge
+    ): Either[Problems, PlanRuns.Changed] = rest match
+      case Nil         => Right(PlanRuns.Changed(PlanRuns(runs), found))
       case run :: tail =>
         run.merged(context, answers) match
           case Left(problems) => Left(problems)
-          case Right(next)    => loop(tail, found.followedBy(next))
-    loop(runs.toList, PlanMerge.empty)
+          case Right(next)    => loop(tail, runs :+ next.next, found.followedBy(next.merge))
+    loop(runs.toList, Vector.empty, PlanMerge.empty)
+
+object PlanRuns:
+  final case class Changed(next: PlanRuns, merge: PlanMerge)
