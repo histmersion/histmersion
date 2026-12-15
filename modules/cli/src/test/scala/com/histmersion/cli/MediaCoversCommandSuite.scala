@@ -25,6 +25,8 @@ final class MediaCoversCommandSuite extends FunSuite:
   )
   private def report: String =
     """{"dryRun":true,"sources":1,"covers":0,"illustrations":0,"lines":[],"skipped":[],"failed":[]}"""
+  private def applied: String =
+    """{"dryRun":false,"sources":1,"covers":1,"illustrations":0,"lines":[{"citekey":"book","role":"cover","provider":"calibre","detail":"Calibre id 42"}],"skipped":[],"failed":[]}"""
   private def job(status: String): String =
     s"""{"id":"j1","kind":"media-covers","status":"$status","citekey":null,"progress":null,"problems":null,"sha256":null,"createdAt":"2026-12-05T10:15:30Z","updatedAt":"2026-12-05T10:15:30Z","acquireItem":null,"detail":null}"""
 
@@ -37,8 +39,12 @@ final class MediaCoversCommandSuite extends FunSuite:
     private val transport = Transport.scripted { request =>
       requests += request
       request.url.path.mkString("/") match
-        case "api/commands"         => Right(Transport.Answer(200, listing))
-        case "api/media/covers"     => Right(Transport.Answer(200, report))
+        case "api/commands"     => Right(Transport.Answer(200, listing))
+        case "api/media/covers" =>
+          val asked = readFromString[MediaCovers.Request](request.body.getOrElse(fail("no request")))
+          Right(
+            Transport.Answer(200, if asked.dryRun.contains(MediaCovers.Flag(literal = false)) then applied else report)
+          )
         case "api/media/covers/job" => Right(Transport.Answer(202, job("queued")))
         case "api/jobs/j1"          => Right(Transport.Answer(200, job("done")))
         case other                  => fail(s"unexpected request $other")
@@ -111,3 +117,24 @@ final class MediaCoversCommandSuite extends FunSuite:
     val preview = Rig()
     assertEquals(preview.run("media", "covers", "--dry-run", "--json"), Exit.Done)
     assertEquals(preview.lines.toVector, Vector(report))
+
+  test("a named source applies synchronously and renders its detailed report without polling"):
+    val rig = Rig()
+    assertEquals(rig.run("media", "covers", "--citekey", "book"), Exit.Done)
+    assertEquals(rig.asked.dryRun, Some(MediaCovers.Flag(literal = false)))
+    assertEquals(rig.requests.last.url.path.mkString("/"), "api/media/covers")
+    assertEquals(rig.requests.size, 2)
+    assert(rig.lines.head.contains("Calibre id 42"), rig.lines.toString)
+    assert(!rig.lines.head.contains("dry run"), rig.lines.toString)
+    val json = Rig()
+    assertEquals(json.run("media", "covers", "--citekey", "book", "--json"), Exit.Done)
+    assertEquals(json.lines.toVector, Vector(applied))
+
+  test("an explicit follow opts a named source into the job while blank source keys remain bulk jobs"):
+    val rig = Rig()
+    assertEquals(rig.run("media", "covers", "--citekey", "book", "--follow"), Exit.Done)
+    assertEquals(rig.requests(1).url.path.mkString("/"), "api/media/covers/job")
+    assertEquals(rig.requests.size, 3)
+    val blank = Rig()
+    assertEquals(blank.run("media", "covers", "--citekey", "  ", "--no-wait"), Exit.Done)
+    assertEquals(blank.requests.last.url.path.mkString("/"), "api/media/covers/job")
