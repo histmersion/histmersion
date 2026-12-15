@@ -1,10 +1,11 @@
-package com.histmersion.domain.personal.stored
+package com.histmersion
+package domain.personal.stored
 
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.geo.{Latitude, LatLon, Longitude}
-import com.histmersion.domain.kernel.time.{Period, Year}
-import com.histmersion.domain.personal.Target
-import com.histmersion.util.identity.Record
+import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
+import domain.kernel.time.{Period, Year}
+import domain.personal.Target
+import util.identity.Record
 
 final case class TargetColumns(
     kind: String,
@@ -21,7 +22,7 @@ final case class TargetColumns(
     for
       stored <- StoredTarget.of(kind).toRight(Malformed.UnknownKind)
       at <- TargetColumns.place(latitude, longitude)
-      period <- TargetColumns.span(start, end)
+      period <- TargetColumns.span(start = start, end = end)
       target <- shaped(stored, at, period)
     yield target
 
