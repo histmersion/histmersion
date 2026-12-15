@@ -4251,3 +4251,148 @@ documentation commit. Paths below omit `src/main/scala/com/histmersion/` or
 | `83fe83ca3f` — `Classify bounded oversized covers as skipped acquisitions` | media-model `domain/media/covers/OpenLibrary.scala`; media-infra `domain/media/covers/CoverFiles.scala` and test `RemoteCoverSuite.scala`; media-surface `domain/media/covers/CoverReports.scala`; server tests `server/{AssetServiceContract,CoverReportsSuite}.scala`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` §6 |
 | `b5d9bb4877` — `Restore Own import names, samples and refresh reports` | media-model `domain/media/assets/{Asset,Name}.scala`, `domain/media/imports/{CollectionImport,MediaImporter}.scala` and test `domain/media/assets/AssetSuite.scala`; media-infra `domain/media/imports/{PluginCollection,PluginRenditions}.scala` and test `PluginRenditionsSuite.scala`; media-surface `domain/media/imports/ImportReports.scala`; server `server/RegisteredMedia.scala`; server tests `server/{ImportReportsSuite,ImportsSurfaceContract,InMemoryMediaStoreSuite,PostgresMediaStoreSuite,OwnImportOracleContract,InMemoryOwnImportOracleSuite,PostgresOwnImportOracleSuite}.scala`; `docs/user-guide/reference/rest-api.md` |
 | `Record Own replay and bounded cover verification` | this acceptance record |
+
+## 72. Guarded metadata replay and fixture-edge formatting stop (2026-12-15)
+
+The incoming clean head was `9e7cd7e6b8` on `m7-s7`; there was no WIP commit. The supplied
+`dd316ca97e` prerequisite was cherry-picked with signing as `4bf07e13dd`. Two further signed steps
+implement the real fixture and read the independent import settings. **S7 and S8 remain incomplete.**
+No original answer, captured HTTP artifact or executable-ledger status was changed.
+
+### Own and searched collections through the guard
+
+`plugin-fixtures-media-trace` now contains an API-only `MediaTrace` plugin. Its guarded registration
+contributes Own and searched collections. URLs come from its fixture settings; its manifest grants only
+the two fixture hosts and the media registry. The server contract supplies this plugin explicitly to
+`PluginHost`, rather than adding a fixture to normal ServiceLoader discovery. Production plugin discovery
+and production grants are unchanged.
+
+The Own collection makes the original batch metadata GET through the SPI. The searched collection makes
+the original per-place metadata GETs. Both then use the real `RegisteredMedia` adapter, guarded calls,
+grant checks and bounded rendition path. The shared `OwnImportOracleContract` runs Own preview, named-place
+apply, named-event apply and refresh, plus searched preview and named-place apply, on PostgreSQL and the
+memory twin. All six reports match the unchanged `imports.txt`. The contract compares the complete
+effective trace text: request order, configured User-Agent, response status and body length, including
+metadata requests on preview and refresh. Provider transport is scripted; this is not live HTTP traffic.
+
+The existing Own stored projections remain checked. The searched proof adds original-byte digest,
+converter thumbnail bytes and dimensions, filename, rights, target geometry/period, display role/rank/basis
+and the positive checkpoint. Preview leaves assets and checks empty. Catalogue facts remain scripted
+inputs; this is not production catalogue assembly, a full builtin sequence or complete SQL fingerprints.
+
+The replay exposed and corrected two production differences. Searched licence refusals omit the provider
+suffix that Own refusals retain. Converter thumbnail filenames use the safe statement key with `.jpg`,
+independently of the stored provider/title filename. Both changes carry checks against original answers.
+
+SPI generation 20 adds `Plugin.Failure.Unreadable(reason)`: an individual record's diagnostic survives
+the guard without turning it into an access refusal that stops the collection. The host classifies it
+as a fault and continues other records. Fetching adapters retain their existing broken-record outcome.
+`ServerAnswers` renders the retained diagnostic, including master's searched fixture sentence. The new
+surface record adds only the 27 signatures for this case; every older record is unchanged. The SPI and
+guard suites passed, including `SpiSurfaceSuite` and `PluginCallSuite`.
+
+### Independent import settings
+
+`ImportConfig` uses Kindlings derivation for request pacing, timeout, retries, Retry-After, redirects,
+default/max target limits, batch size, report samples and byte budget. The host reference adds the
+500 ms interval, batch 50 and samples 20, with environment overrides. Tests check defaults, override
+resolution and each malformed scalar path. The record does not replace the held provider-keyed policy
+reader and does not make production import operations registered.
+
+### Stop and owner action
+
+The prerequisite's `modules/architecture/.../FixtureEdgesSuite.scala` fails the clone's formatter.
+The required format check reports this exact change at its first `collect`:
+
+```diff
+-        .collect { case Vector(part, _, "test", fixture) if fixture.startsWith("plugin-fixtures-") =>
+-          part -> fixture
++        .collect {
++          case Vector(part, _, "test", fixture) if fixture.startsWith("plugin-fixtures-") =>
++            part -> fixture
+```
+
+The final diagnostic is:
+
+```text
+[E-FORMAT] a tracked source is not formatted, or scalafmt cannot parse it (rewrite/enforcement.md §5.7)
+```
+
+The task says “Do not change its enforcement files” and “no further enforcement edits (stop and report if
+one is needed).” The supplied suite is unchanged from `dd316ca97e`, and no enforcement path was changed
+after the cherry-pick. The owner needs to supply the formatted prerequisite, or authorize this exact
+formatting correction. No rule relaxation is proposed. Evidence: `target/m7-s7-trace-format.log`.
+
+The two previously held Kindlings lines remain held, without rerunning their reproducers:
+`UnsupportedOperationException: init of empty list` in `GrammarExtractor`, and
+`Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String`. No handwritten
+replacement, raw-key substitution, dependency pin or compiler setting changed.
+
+The remaining S7 work includes the builtin import sequence and final rows, production policy/retry
+assembly and operation registration/snapshots, and restored-copy write/latency proofs. The independent
+settings reader above is not a claim that those are complete. S8's note-file/CLI/HTTP assembly,
+original-body asset flow, post-ingest selection and replay/restored-copy work remain uncompleted.
+They are not attributed to the two library holds; this continuation stopped in S7 at the supplied
+enforcement prerequisite. No S8 source change is retained.
+
+### Commit ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+
+| commit / subject | complete ownership |
+|---|---|
+| `4bf07e13dd` — `Let the server's tests see a media trace plugin fixture` | supplied prerequisite only: architecture `FixtureEdgesSuite.scala`; fixture placeholder; `project/enforcement/{Architecture,PartExtras}.scala`; `rewrite/design/modules.md` |
+| `e06541f513` — `Replay Own and searched imports through a guarded trace fixture` | plugin-api `plugin/api/Plugin.scala`, `spi/20/plugin-api-api.txt`, `spi/README.md`; fixture `fixtures/mediatrace/MediaTrace.scala` and `META-INF/histmersion/{plugins,grants}/zq-own.conf`; util plugin host `util/plugins/FetchChain.scala`, `guard/{HostDownload,PluginCall}.scala` and test `guard/PluginCallSuite.scala`; fetchers `plugins/fetchers/{Downloads,LandingPlugin}.scala`; library-infra `domain/library/acquisition/ChainFetching.scala`; media-model `domain/media/assets/Name.scala` and test `AssetSuite.scala`; media-infra `domain/media/imports/{PluginCollection,PluginRenditions}.scala` and test `PluginRenditionsSuite.scala`; media-surface `domain/media/imports/ImportReports.scala`; server `server/ServerAnswers.scala` and tests `server/{MediaTraceFixture,OwnImportOracleContract}.scala` |
+| `6e52fe691f` — `Derive import pacing, batch and report settings` | media-config `config/media/ImportConfig.scala`, test `ImportConfigSuite.scala`, `src/main/resources/reference.conf` |
+| `Record guarded import replay and prerequisite format stop` | this acceptance record; plugin-api `spi/README.md` current-generation pointer |
+
+### Verification
+
+The root and independent architecture commands both exited 1 with:
+
+```text
+[E-FORMAT] architecture (test): a source is not formatted, or scalafmt cannot parse it; format it with scalafmt and write only syntax scalafmt reads (rewrite/enforcement.md §5.7)
+(architecture / Test / compile) [E-FORMAT] architecture (test)
+```
+
+Root evidence is `target/m7-s7-trace-final-gates.log`. Since the root failure prevents later tasks in
+that sbt command from starting, the required target tasks were then invoked separately from the root
+aggregate, with architecture last (`target/m7-s7-trace-target-gates.log`).
+
+| check | observed result |
+|---|---|
+| root `Test/compile` | all aggregate sources reached compilation; failed at the supplied architecture suite's format guard |
+| six media `testOnly *` tasks, including JavaScript | 147 cases in 41 suite executions passed; zero failures and ignores |
+| six catalogue `testOnly *` tasks, including JavaScript | 470 cases in 64 suite executions passed; zero failures and ignores |
+| `plugin-fixtures-media-trace/testOnly *` | passed; no standalone suite in the API-only fixture part; behavioral coverage is in the two server contracts |
+| corrected full `server/testOnly *` | 1,329 cases in 138 suite executions passed, including the real converter; zero failures and ignores; `target/m7-s7-trace-server-enabled.log` |
+| `architecture/testOnly *` | failed at the same format guard before any architecture test ran |
+| `scripts/enforcement/format-check.sh` | negative syntax canary rejected; failed on the supplied suite's layout; `target/m7-s7-trace-format.log` |
+| package/import declarations | all twenty changed Scala files inspected; zero require changes; `target/m7-s7-trace-imports.log` |
+| original media fixtures | five original answer hashes and all 627 artifacts across 209 HTTP exchanges verified unchanged; `target/m7-s7-trace-fixtures.log` |
+| SPI and guard checks | 82 cases in twelve plugin-host suites passed, including the new surface record and failure outcome; `target/m7-s7-spi-import-config.log` |
+| plugin API checks | seventeen cases in seven suites passed; `target/m7-s7-trace-focused.log` |
+| final focused replay | four cases in the two store suites passed, executing the six report/trace scenarios on each store; `target/m7-s7-trace-focused2.log` |
+| independent settings checks | thirteen cases in five suites passed after correcting the test's HOCON resolution setup; `target/m7-s7-import-config2.log` |
+
+The first full server invocation passed 1,328 cases but ignored `RealConverterDbSuite`: its optional
+fixture had not been enabled. That invocation is not a clean database gate. The corrected invocation
+enables it with the literal Boolean `true`, uses a fresh temporary copy of this clone's `converter/app.py`
+and the existing installed Python environment, and disables bytecode writes and model downloads.
+It exited 0 with the real converter case passing. Together, the required media, catalogue and corrected
+server runs executed **1,946 cases in 243 suite executions, zero failures and zero ignores**. The fixture
+part's target succeeded without standalone tests. Architecture remains blocked before test execution;
+this is not an all-green final gate.
+
+Reported gates use GraalVM Community Java 25.0.5.1 and headless AWT. An early unqualified client launch
+selected the shell's older JDK and was interrupted; it is not counted as verification. Early fixture
+diagnostics for capture-checking, constant URLs and captured assertions were corrected through the
+language import, fixture settings and static test assertions. The successful sbt loads retain the
+tagless clone's `fatal: No names found, cannot describe anything.` diagnostic. No timeout, dependency,
+compiler option or test enablement source changed.
+
+All database fixtures used `_test` names on loopback port 55473. Provider traffic was scripted; HTTP
+servers used port 0. No restored-copy rehearsal or latency claim is added by this continuation. No
+Metals, update-oracle variable, live provider, paid provider, schema change, push, merge, reset, stash
+or other-branch change was used. Source commits contain signature headers. Whitespace checks are clean,
+and the post-prerequisite diff contains no enforcement path.

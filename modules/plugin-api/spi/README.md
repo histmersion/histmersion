@@ -1,6 +1,6 @@
 # SPI generations
 
-`18/plugin-api-api.txt` pins generation 18's public and protected JVM signatures. The host's `SpiSurfaceSuite`
+`20/plugin-api-api.txt` pins generation 20's public and protected JVM signatures. The host's `SpiSurfaceSuite`
 reads the compiled API through `util.storage`, parses class files without loading classes, and compares them with
 the record for `Plugin.Spi.current`. It includes class flags, parents, interfaces, member flags, descriptors,
 generic signatures and declared exceptions. It conservatively includes generated public members. Method bodies,
