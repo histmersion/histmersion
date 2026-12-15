@@ -18,6 +18,7 @@ object MergeOracleView:
     val effects = value.merge.effects
     val kinds = value.rows.map(row => row.line.foreign -> row.line.kind).toMap
     Map(
+      "needs apply" -> value.needsApply.map(Text.raw(_)),
       "notes" -> value.merge.notes.map(Text.raw(_)),
       "old citekeys left out" -> value.skippedAliases.toVector.map(Text.raw(_)).sorted,
       "apply: folds" -> value.merge.folds
@@ -48,6 +49,11 @@ object MergeOracleView:
     val name = count.toString
     (name.take(1).toLowerCase(Locale.ROOT) + name.drop(1)) -> Json.fromInt(value.merge.effects.tally.count(_ == count))
   }*)
+
+  def wanted(value: MergePlanner.Result): Vector[String] = Vector(
+    "sketches wanted: " + value.wanted.sketches.toVector.map(Text.raw(_)).sorted.mkString(", "),
+    "bodies wanted: " + value.wanted.bodies.toVector.map(Text.raw(_)).sorted.mkString(", ")
+  )
 
   def lines(value: MergePlanner.Result): Vector[(String, Json)] =
     val records = value.preview

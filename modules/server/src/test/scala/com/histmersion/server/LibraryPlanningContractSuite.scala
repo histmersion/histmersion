@@ -327,6 +327,7 @@ final class LibraryPlanningContractSuite extends FunSuite:
         val asked = request(work)
         val plan = result(service.plan(asked)(using readGrant))
         val run = result(home.exchange.materialized(asked, result(home.exchange.detached(asked))))
+        assertEquals(plan.wanted.sketches, Set.empty)
         assertEquals(run.fragments.values.toVector.flatten, Vector(Diff3.Text("Walls stood beside the river.")))
         val paired = plan.fates(right.uid) match
           case SourceFate.Auto(pair)                                                               => pair

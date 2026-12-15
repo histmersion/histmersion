@@ -385,7 +385,20 @@ final case class ResearchPlan(
             val folding = auto || choice.contains(Alt.File) || choice.contains(Alt.KeepRight) && !sameUid
             val folds =
               Option.when(folding && !sameUid)(PlanFolds.Fold(pair.right.line.foreign, pair.left.line.uid)).toVector
-            val extra = effect.modify(_.folds).using(_ ++ folds).modify(_.replacements).setTo(Vector(row.line))
+            val extra = effect
+              .modify(_.folds)
+              .using(_ ++ folds)
+              .modify(_.replacements)
+              .setTo(Vector(row.line))
+              .modify(_.requirements)
+              .setTo(
+                Option
+                  .when(
+                    folding && (!sameUid || choice.contains(Alt.File) ||
+                      auto && compared != TextOutcome.Same && compared != TextOutcome.Keep && compared != TextOutcome.Forward)
+                  )(PlanMerge.Requirement.Merge(pair.right.line.foreign))
+                  .toVector
+              )
             previous._1.map(value =>
               if value.line.foreign == pair.right.line.foreign then row else value
             ) -> previous._2.followedBy(extra)

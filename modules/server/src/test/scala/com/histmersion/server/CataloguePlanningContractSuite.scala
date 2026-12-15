@@ -323,6 +323,8 @@ final class CataloguePlanningContractSuite extends FunSuite:
           assertEquals(open.problems, Vector.empty)
           val body = open.issues.issues.find(_.issue.kind == PlanQuestions.Kind.BodyDiffers).get.issue
           val anchors = open.issues.issues.filter(_.issue.kind == PlanQuestions.Kind.AttestationUnanchored)
+          assertEquals(open.wanted.sketches.size, 2)
+          assertEquals(open.wanted.bodies, open.wanted.sketches)
           assertEquals(anchors.size, 2)
           assertEquals(anchors.flatMap(_.issue.condition.map(_.issue)).toSet, Set(body.id))
           assertEquals(

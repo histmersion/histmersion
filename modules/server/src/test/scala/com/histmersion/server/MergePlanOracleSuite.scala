@@ -107,6 +107,7 @@ final class MergePlanOracleSuite extends FunSuite:
       val result = fixture.accepted(MergePlanner.decide(input, request.answers, request.editions))
       val block = DataOracle.resource("merge/plans.txt").split("(?m)^=== ").find(_.startsWith(scenario.name + "\n")).get
       val expectedRows = block.split("-- rows\n")(1).split("-- needs apply\n")(0).trim
+      assertEquals(MergeOracleView.wanted(result), block.linesIterator.drop(1).take(2).toVector)
       val actualRows = result.rows
         .map { row =>
           val line = row.line
@@ -130,6 +131,10 @@ final class MergePlanOracleSuite extends FunSuite:
           lines.head -> lines.tail.reverse.dropWhile(_.isEmpty).reverse
         }
         .toMap
+      assertEquals(
+        sections.keySet,
+        MergeOracleView.effects(result).keySet ++ Set("plan", "rows", "apply: tally", "final lines")
+      )
       MergeOracleView.effects(result).toVector.sortBy(_._1).foreach { (section, actual) =>
         assertEquals(actual, sections(section), section)
       }

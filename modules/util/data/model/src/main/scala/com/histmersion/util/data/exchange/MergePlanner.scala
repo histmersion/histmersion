@@ -68,7 +68,9 @@ object MergePlanner:
       here: Bundle.Instance,
       matches: PlanMatches,
       preview: Vector[PlanMerge.Entry],
-      skippedAliases: Set[PlanRelabels.Label]
+      skippedAliases: Set[PlanRelabels.Label],
+      needsApply: Vector[PlanQuestions.Text],
+      wanted: Wanted
   ):
     def changes: Changes = Changes.of(
       rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
@@ -77,6 +79,7 @@ object MergePlanner:
     )
 
   type Changes = Changes.T
+  final case class Wanted(sketches: Set[Bundle.Digest], bodies: Set[Bundle.Digest]) derives CanEqual
   object Changes extends Newtype[Int, Pure]:
     private[MergePlanner] def of(value: Int): Changes = carry(value)
 
@@ -326,7 +329,9 @@ object MergePlanner:
         folded.foreign
           .filter(_.presence == BundlePlan.Presence.Live)
           .map(line => PlanMerge.Entry(line.kind.entry, line.payload)) ++ preview,
-        folded.runs.flatMap(_.skippedAliases).toSet
+        folded.runs.flatMap(_.skippedAliases).toSet,
+        PlanRequirements(input, rows, emitted, resolved, fates).lines,
+        Wanted(runs.runs.flatMap(_.sketchesWanted(input)).toSet, runs.runs.flatMap(_.bodiesWanted(pairs)).toSet)
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =
