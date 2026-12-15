@@ -46,6 +46,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
+import java.time.{Clock, ZoneOffset}
 import java.util.{SplittableRandom, UUID}
 
 import scala.caps.SharedCapability
@@ -222,7 +223,7 @@ final class LibraryPlanningContractSuite extends FunSuite:
         .toMap
     )
 
-  private def planner(world: World): MergePlanner =
+  private def planner(world: World, removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty): MergePlanner =
     val registry = Registry.from(Vector(LibraryProtocol.contribution)).fold(problem => fail(problem.toString), identity)
     val foundation = new MergeRule.Set.Foundation:
       def detached: Either[Problems, MergeRule.Set.Base] = Right(
@@ -233,7 +234,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
           Set.empty,
           Set.empty,
           Map.empty,
-          Vector.empty
+          Vector.empty,
+          removedAliases = removedAliases
         )
       )
     world.planner(result(MergeRule.Set.of(registry, Vector(world.exchange), foundation)))
@@ -415,6 +417,28 @@ final class LibraryPlanningContractSuite extends FunSuite:
         }
         assertEquals(aborted, Left(refused))
         assertEquals(entries(home), before)
+      }
+    }
+
+    test(s"$label: a dropped old citekey stays out until a newer alias is offered") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val former = Citekey("zzformer1995_walls")
+        val _ = insert(home, Citekey("zzhome1995_walls"), put)
+        val _ = insert(work, former, put)
+        val _ = result(work.sources.rename(former, Citekey("zzwork1995_walls"), Samples.bare.creator)(using writeGrant))
+        val at = Bundle.Time.now(Samples.site.clock)
+        val service = planner(home, Map(PlanRelabels.Label.lift.carried(former) -> at))
+        val plan = result(service.plan(request(work))(using readGrant))
+        assert(!plan.merge.entries.exists(_.name == Entry.Name("entities/aliases.ndjson")))
+        assertEquals(plan.merge.notes.size, 1)
+        assert(plan.issues.issues.forall(_.issue.kind != PlanQuestions.Kind.AliasConflict))
+        val earlier = Bundle.Time.now(Clock.fixed(Samples.site.clock.instant().minusSeconds(1L), ZoneOffset.UTC))
+        val newer = planner(home, Map(PlanRelabels.Label.lift.carried(former) -> earlier))
+        assert(
+          result(newer.plan(request(work))(using readGrant)).merge.entries
+            .exists(_.name == Entry.Name("entities/aliases.ndjson"))
+        )
       }
     }
 

@@ -312,7 +312,7 @@ final case class LibraryPlan(
     )
 
   private def aliasQuestions(context: PairQuestions): Vector[(Alias, PlanQuestions.Issue)] =
-    aliases.flatMap { alias =>
+    aliases.filterNot(alias => removed(alias, context)).flatMap { alias =>
       sources.left
         .find(left =>
           !context.input.tombstoned(left.line.uid) &&
@@ -366,6 +366,10 @@ final case class LibraryPlan(
             case Some(SourceFate.Deleted)    => Vector.empty
         }
     }
+
+  private def removed(alias: Alias, context: PairQuestions): Boolean = context.input.removedAliases
+    .get(PlanRelabels.Label.lift.carried(alias.former))
+    .exists(time => summon[Ordering[Bundle.Time]].gteq(time, alias.created))
 
   private def near(
       pair: Source.Matcher.Pair,
@@ -569,9 +573,18 @@ final case class LibraryPlan(
     }
     val omitted = aliasQuestions(context).collect {
       case (alias, issue) if answers.decision(issue.id).exists(_.kind == Alt.KeepLeft) => alias.former
-    }.toSet
+    }.toSet ++ aliases.filter(removed(_, context)).map(_.former)
+    val notes = aliases
+      .filter(removed(_, context))
+      .sortBy(_.former)
+      .flatMap(alias =>
+        context.input.removedAliases
+          .get(PlanRelabels.Label.lift.carried(alias.former))
+          .map(time => encoding.removed(alias, time))
+      )
     sourceMerges
       .flatMap(renamedMerged(answers, _))
+      .map(_.modify(_.notes).using(_ ++ notes))
       .flatMap(merge =>
         replaced(merge.replacements).map(next =>
           PlanRun.Changed(
@@ -699,6 +712,7 @@ object LibraryPlan:
     def finding(value: Finding, template: Found, source: Option[Id[Record]]): Either[Problems, Found]
     def finding(line: BundlePlan.Line, template: Found): Either[Problems, Found]
     def alias(value: Alias): Either[Problems, PlanMerge.Entry]
+    def removed(alias: Alias, at: Bundle.Time): PlanQuestions.Text
     def related(
         entry: PlanMerge.Entry,
         mapped: Map[Id[Record], Id[Record]],

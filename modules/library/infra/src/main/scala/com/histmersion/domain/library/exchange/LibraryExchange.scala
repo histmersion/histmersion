@@ -27,6 +27,7 @@ import util.data.exchange.{
   MergePlanner,
   MinHash,
   PlanMerge,
+  PlanQuestions,
   PlanRelabels,
   PlanRules,
   PlanRun
@@ -42,6 +43,8 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
+import java.time.{Instant, ZoneOffset}
+import java.time.format.DateTimeFormatter
 import java.util.{Locale, UUID}
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -559,6 +562,7 @@ object LibraryExchange:
 
   final private case class Encoding(codec: Bundle.Codec, templates: Vector[SourceLine]) extends LibraryPlan.Encoding:
     private def entry(kind: Kind): Entry = LibraryProtocol.contribution.carried.find(_.record.contains(kind)).get
+    def removed(alias: LibraryPlan.Alias, at: Bundle.Time): PlanQuestions.Text = Text.removed(alias, at)
     def related(
         value: PlanMerge.Entry,
         mapped: Map[Id[Record], Id[Record]],
@@ -804,7 +808,16 @@ object LibraryExchange:
     final class Memory extends Reader:
       def snapshot[A](work: ReadTx ?=> Either[Problems, A]): Either[Problems, A] = work(using new ReadTx {})
 
+  private object Moment extends Newtype[Instant, Pure]:
+    def of(value: Bundle.Time): Instant = unwrap(lift.carried(value))
+
   private object Text extends Newtype[String, Pure]:
+    def removed(alias: LibraryPlan.Alias, at: Bundle.Time): PlanQuestions.Text =
+      val clock =
+        DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSSSS'Z'").withZone(ZoneOffset.UTC).format(Moment.of(at))
+      PlanQuestions.Text.lift.carried(
+        carry(s"old citekey ${alias.former}: dropped here (renamed back) on $clock — not brought back")
+      )
     def raw(payload: Bundle.Payload): String = unwrap(lift.carried(payload))
     def payload(text: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(text))
     def body(text: Body.Text): Vector[Byte] = Content.utf8(unwrap(lift.carried(text))).toBytes.toVector
