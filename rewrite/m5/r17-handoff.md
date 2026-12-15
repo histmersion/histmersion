@@ -127,16 +127,17 @@ The option-level audit, in addition to the complete two help snapshots:
 | list's year and box options | `--year-from`, `--year-to`, one CSV `--bbox` | `--yearFrom`, `--yearTo`, `--minLon`, `--minLat`, `--maxLon`, `--maxLat`; generated REST parameter spellings |
 | list's repeatable filters, paging and article kind/title | repeated tag/author/place/topic/status plus limit/offset/kind/title | same inputs; generated help lists repeatable parameters once, and the invocation contracts retain repeated values |
 | list's `--sort` | accepted by the shared filter parser, but `ArticleRepo.list` chooses article order from presence of text and otherwise kind/title/slug, independently of filter sort | no sort flag; next retains its tested article order with the accepted code-point/unique-key policy |
-| **list's `--goal`** | `ArticleArgs` passes `Filter.goal`; `FilterSql.articleWhere` uses its source set, whose query restricts sources through `goal_links` | **missing** from next's declared article query and CLI; the shared search filter has no goal field. This functional omission is not expressly covered by the R2 migration row. Implement it through an automation-owned goal-link read service, or obtain an owner decision before accepting its removal; no new decision is made here |
+| **list's `--goal`** | `ArticleArgs` passes `Filter.goal`; `FilterSql.articleWhere` uses its source set, whose query restricts sources through `goal_links` | restored by owner decision 2026-12-15 through automation's public `SubjectService.links` and library's source membership port. REST, MCP and CLI declare the optional goal parameter; all source criteria must match the same cited source |
 | get | slug, parts, JSON | same positional slug/parts plus the existing brief option; JSON is a global shell option even where the generated usage line omits it |
 | lint repair | `article lint <slug> --fix` | `article lint fix <slug>`; separate write descriptor and grant, selected by the CLI contract; new spelling is a December 15 proposal |
 | rename | `<old> <new>` | `<slug> --body '{"to":"…"}'`; the R9 migration row was accepted December 14 |
 | version | `<slug> <id>` | `<slug> <versionId>`; the second positional value still identifies the saved version |
 | put/export/import/patch/check | file/directory positions, strict/force, patch baseline and file flags, exactly one draft file | R15b's file contracts preserve these semantics; raw body input remains available, and patch's prefix `--json` selects JSON output while its valued `--json` is the input baseline |
 
-The `--goal` gap is absent from the crafted research oracle, so the one remaining R-owned oracle heading below
-does not account for it. It remains a separate functional acceptance blocker. No goal behavior is silently
-declared `same` or `intended` by snapshotting the generated help.
+The crafted research oracle has no `--goal` answer. The shared listing contract on both twins pins master's
+source-link semantics, including empty/unknown/trimmed goals, source-only links, same-source conjunction,
+dangling-source exclusion, counts, deduplication and pagination. REST/MCP execution and CLI invocation are
+tested separately. The help snapshot changes only by adding `--goal <value>`; original master answers stay frozen.
 
 ## Aggregate M5 audit and owner decisions
 
@@ -169,7 +170,7 @@ to the owner as new questions.
 | conditional patch status (R7; accepted December 14) | both stale and malformed `ifUpdatedAt` answer 412 `precondition_failed`, comparing master's rendered text | stale answers 409 `article/Stale`, malformed answers 400; instants compare by value. `articles:4327` and `4344` are `intended` with real refusal/no-write replay |
 | missing article MCP refusal (R2; accepted December 14) | italic refusal followed by `Find a slug with list_articles.` | error tool result without that hint; `articles:1700` is `intended` under the exact R2 migration row |
 | JSON-RPC envelope (`articles:835`; accepted December 15) | refused `put_article` is a JSON-RPC `error` with code -32602 | next keeps its tool result marked as an error with problem sentences. Migration §6 records the owner decision 2026-12-15; the unchanged recorded call replays as `intended` |
-| goal-filter omission, not exercised by the oracle | `article list --goal` restricts cited sources through the goal's source links | no goal parameter/filter is declared. This needs the missing service-backed implementation or an explicit owner decision; the CLI snapshot alone does not accept its removal |
+| goal filter, restored December 15; not exercised by the oracle | `article list --goal` restricts cited sources through the goal's source links | implemented through automation's public service and library's membership port; one listing contract runs on both twins, plus REST/MCP/CLI projection tests |
 | article page shell and review refusal (R16; accepted December 14) | original favicon/theme/page scripts and class hooks; unknown review words tolerated in the synthetic page fixture | shared CSP/build-versioned shell and generated classes; unreadable review/unknown goal stage refuses. Six page entries are `intended` under the exact shell/class projection; immutable raw answers remain unchanged |
 
 Settings and corpus-resolution/repair rows already marked proposed on December 14 are covered by that decision;

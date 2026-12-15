@@ -4,6 +4,7 @@ package domain.research.articles
 import api.kernel.time.Year as WireYear
 import api.library.search.Search as WireSearch
 import api.research.articles.{Article as WireArticle, Listing as Wire, Slug as WireSlug}
+import domain.automation.subjects.Goal
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.search.{Filter, Search}
@@ -28,6 +29,7 @@ final class ListControllers(
           text = asked.text.map(Listing.Text.lift.carried(_)).flatMap(Listing.Text.stated),
           title = filter.title.map(Listing.TitlePart.lift.carried(_)).flatMap(Listing.TitlePart.stated),
           sources = filter.untitled,
+          goal = asked.goal.map(Goal.Slug.lift.carried(_)),
           page = page
         )
       )

@@ -1,10 +1,12 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.automation.subjects.{Goal, Subject, SubjectService, SubjectState}
 import domain.kernel.entity.Id
 import domain.kernel.paging.Paging
 import domain.library.search.{Filter, Search}
 import domain.library.sources.Source
+import util.database.SharedState
 import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
@@ -15,7 +17,25 @@ abstract class ListingServiceContract extends FunSuite:
 
   protected def site(articles: ArticleService): ListingService.Site =
     val library = CoverageWorld.coverageSite(articles, Search.Selection.Most(1000), renamed = Map.empty)
-    ListingService.Site(articles = articles, search = library.search)
+    val subjects = SubjectState.empty
+      .modify(_.links)
+      .setTo(
+        Vector(
+          Goal.Link(Goal.Slug("zr-focus"), Goal.Link.Kind.Source, Subject("zralpha1990_walls")),
+          Goal.Link(Goal.Slug("zr-focus"), Goal.Link.Kind.Source, Subject("zrgamma1975_kings")),
+          Goal.Link(Goal.Slug("zr-alpha"), Goal.Link.Kind.Source, Subject("zralpha1990_walls")),
+          Goal.Link(Goal.Slug("zr-other"), Goal.Link.Kind.Source, Subject("zrbeta2001_harbour")),
+          Goal.Link(Goal.Slug("zr-direct"), Goal.Link.Kind.Article, Subject("zr_harbour")),
+          Goal.Link(Goal.Slug("zr-direct"), Goal.Link.Kind.Query, Subject("zrbeta2001_harbour")),
+          Goal.Link(Goal.Slug("zr-direct"), Goal.Link.Kind.QueueItem, Subject("zrbeta2001_harbour")),
+          Goal.Link(Goal.Slug("zr-dangling"), Goal.Link.Kind.Source, Subject("zrghost1990_absent"))
+        )
+      )
+    ListingService.Site(
+      articles = articles,
+      search = library.search,
+      subjects = SubjectService.InMemory(SharedState(subjects))
+    )
 
   private def written(
       slug: Slug,
@@ -117,8 +137,9 @@ abstract class ListingServiceContract extends FunSuite:
       text: Option[Listing.Text] = None,
       title: Option[Listing.TitlePart] = None,
       sources: Filter = Filter.everything,
+      goal: Option[Goal.Slug] = None,
       page: Paging = everything
-  ): Listing.Asked = Listing.Asked(kind = kind, text = text, title = title, sources = sources, page = page)
+  ): Listing.Asked = Listing.Asked(kind = kind, text = text, title = title, sources = sources, goal = goal, page = page)
 
   private def selecting(tags: Vector[Filter.Tag], statuses: Vector[Source.Status]): Filter =
     Filter(
@@ -233,4 +254,70 @@ abstract class ListingServiceContract extends FunSuite:
       )
       val nobody = selecting(Vector(Filter.Tag("zr-nobody")), Vector.empty)
       assertEquals(slugs(listings.listed(asked(sources = nobody))), Vector.empty)
+    }
+
+  test("master's goal filter selects source links only, with exact trimmed goals and empty unknown goals"):
+    withService(corpus) { listings =>
+      val focus = listings.listed(asked(goal = Some(Goal.Slug("  zr-focus  "))))
+      assertEquals(slugs(focus), Vector(walls.slug, kings.slug))
+      assertEquals(focus.map(_.total), Right(Paging.Total(2)))
+      assertEquals(
+        focus.map(_.kinds),
+        Right(
+          Vector(
+            Listing.Tally(Article.Kind.Concept, Listing.Count(1)),
+            Listing.Tally(Article.Kind.Timeline, Listing.Count(1))
+          )
+        )
+      )
+      assertEquals(slugs(listings.listed(asked(goal = Some(Goal.Slug("zr-other"))))), Vector(harbour.slug))
+      Vector(Goal.Slug("zr-absent"), Goal.Slug("ZR-FOCUS"), Goal.Slug("zr-direct")).foreach { goal =>
+        val empty = listings.listed(asked(goal = Some(goal)))
+        assertEquals(slugs(empty), Vector.empty)
+        assertEquals(empty.map(_.total), Right(Paging.Total(0)))
+        assertEquals(empty.map(_.kinds), Right(Vector.empty))
+      }
+      assertEquals(listings.listed(asked(goal = Some(Goal.Slug("  ")))), listings.listed(asked()))
+    }
+
+  test("goal and source criteria match the same existing source, never separate citations or a dangling target"):
+    val linked = corpus
+      .modify(_.links)
+      .setTo(
+        corpus.links ++ Set(
+          Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("zrgamma1975_kings")),
+          Article.Link(lost.slug, Article.Link.Kind.Source, Article.Target("zrghost1990_absent"))
+        )
+      )
+    withService(linked) { listings =>
+      val superseded = selecting(Vector.empty, Vector(Source.Status.Superseded))
+      assertEquals(
+        slugs(listings.listed(asked(goal = Some(Goal.Slug("zr-alpha")), sources = superseded))),
+        Vector.empty
+      )
+      val focus = listings.listed(asked(goal = Some(Goal.Slug("zr-focus")), sources = superseded))
+      assertEquals(slugs(focus), Vector(walls.slug, kings.slug))
+      assertEquals(focus.map(_.total), Right(Paging.Total(2)))
+      assertEquals(slugs(listings.listed(asked(goal = Some(Goal.Slug("zr-dangling"))))), Vector.empty)
+    }
+
+  test("goal matches retain article kind, title, text, total ordering and pagination without duplicates"):
+    val linked = corpus
+      .modify(_.links)
+      .setTo(
+        corpus.links +
+          Article.Link(walls.slug, Article.Link.Kind.Source, Article.Target("zrgamma1975_kings"))
+      )
+    withService(linked) { listings =>
+      val goal = Some(Goal.Slug("zr-focus"))
+      assertEquals(slugs(listings.listed(asked(goal = goal, kind = Some(Article.Kind.Timeline)))), Vector(kings.slug))
+      assertEquals(
+        slugs(listings.listed(asked(goal = goal, title = Some(Listing.TitlePart("WALLS"))))),
+        Vector(walls.slug)
+      )
+      assertEquals(slugs(listings.listed(asked(goal = goal, text = Some(Listing.Text("walls"))))), Vector(walls.slug))
+      val page = listings.listed(asked(goal = goal, page = Paging(size = Paging.Size(1), from = Paging.Offset(1))))
+      assertEquals(slugs(page), Vector(kings.slug))
+      assertEquals(page.map(_.total), Right(Paging.Total(2)))
+      assertEquals(page.map(_.kinds.map(_.count)), Right(Vector(Listing.Count(1), Listing.Count(1))))
     }

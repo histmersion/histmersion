@@ -416,7 +416,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
 
   private def listing: Input[Listing.Asked] =
     Input
-      .pair(
+      .triple(
         Input.triple(
           Input.sextuple(
             Input.query(
@@ -447,6 +447,9 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
         ),
         Input.query(
           query[Option[Listing.Text]]("text").description("Full text over the article's title, summary and body")
+        ),
+        Input.query(
+          query[Option[Listing.Goal]]("goal").description("A cited source is linked to this goal")
         )
       )
       .map(tuple =>
@@ -472,7 +475,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             title = tuple._1._3._5
           ),
           kind = tuple._1._3._6,
-          text = tuple._2
+          text = tuple._2,
+          goal = tuple._3
         )
       )(asked =>
         val sources = asked.sources
@@ -482,7 +486,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             (sources.yearFrom, sources.yearTo, sources.from, sources.to, sources.minLon, sources.minLat),
             (sources.maxLon, sources.maxLat, sources.limit, sources.offset, sources.title, asked.kind)
           ),
-          asked.text
+          asked.text,
+          asked.goal
         )
       )
 

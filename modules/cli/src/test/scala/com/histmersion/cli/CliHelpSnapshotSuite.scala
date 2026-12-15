@@ -89,6 +89,17 @@ package cli {
       assertEquals(console.lines.toVector, listing.commands.map(Shell.usage))
       assertEquals(console.problems.toVector, Vector.empty)
 
+    test("article list sends the declared goal filter alongside the other list filters"):
+      val invocation = Invocation
+        .of(listing, Vector("article", "list", "--goal", "zr-focus", "--kind", "concept", "--limit", "1"))
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(invocation.command.method, Command.Method.Get)
+      assertEquals(invocation.command.permission.spelled, "research.read")
+      val url = invocation.url(Uri.unsafeParse("http://127.0.0.1:1"))
+      assertEquals(url.params.get("goal"), Some("zr-focus"))
+      assertEquals(url.params.get("kind"), Some("concept"))
+      assertEquals(url.params.get("limit"), Some("1"))
+
     test("article JSON output and failure exits use the same shell as the file commands"):
       val body = """{"article":{"slug":"walls"}}"""
       val (success, output) = run(Vector("article", "get", "walls", "--json"), Transport.Answer(200, body))

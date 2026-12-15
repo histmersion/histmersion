@@ -23,7 +23,7 @@ article lint <slug>
 article lint fix <slug>
     apply wording-safe formatting repairs to an article's body and summary, written only if it is unchanged
 
-article list [--q <value>] [--tag <value>] [--author <value>] [--place <value>] [--topic <value>] [--status <value>] [--yearFrom <value>] [--yearTo <value>] [--from <value>] [--to <value>] [--minLon <value>] [--minLat <value>] [--maxLon <value>] [--maxLat <value>] [--limit <value>] [--offset <value>] [--title <value>] [--kind <value>] [--text <value>]
+article list [--q <value>] [--tag <value>] [--author <value>] [--place <value>] [--topic <value>] [--status <value>] [--yearFrom <value>] [--yearTo <value>] [--from <value>] [--to <value>] [--minLon <value>] [--minLat <value>] [--maxLon <value>] [--maxLat <value>] [--limit <value>] [--offset <value>] [--title <value>] [--kind <value>] [--text <value>] [--goal <value>]
     the compiled articles by kind, title and full text, or citing the sources a filter selects, with the total
 
 article note placement [--body <json>]

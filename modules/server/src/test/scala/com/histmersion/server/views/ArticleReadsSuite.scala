@@ -1,19 +1,25 @@
 package com.histmersion
 package server.views
 
+import domain.automation.subjects.{Goal, Subject, SubjectService, SubjectState}
 import domain.research.articles.{ArticleService, ResearchState}
 import server.{OracleAnswer, TestComposition}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class ArticleReadsSuite extends FunSuite:
-  private def served[A](role: Roles.Name, state: SharedState[ResearchState])(
+  private def served[A](
+      role: Roles.Name,
+      state: SharedState[ResearchState],
+      subjects: SubjectState = SubjectState.empty
+  )(
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
@@ -21,7 +27,8 @@ final class ArticleReadsSuite extends FunSuite:
       "histmersion { server { port = 8000 } }",
       Vector(loopback),
       role,
-      articles = ArticleService.InMemory(state)
+      articles = ArticleService.InMemory(state),
+      subjects = SubjectService.InMemory(SharedState(subjects))
     ).composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
@@ -78,6 +85,32 @@ final class ArticleReadsSuite extends FunSuite:
       val paged = send(Method.GET, "/api/articles?limit=1&offset=1", "")
       assert(paged.contains("\"next\" : 2") && paged.contains("\"offset\" : 1"), paged)
       assert(paged.contains("zr_index") && !paged.contains("zr_harbour"), paged)
+    }
+
+  test("REST and MCP share the declared goal parameter and filter through automation's source links"):
+    val state = written
+    val subjects = SubjectState.empty
+      .modify(_.links)
+      .setTo(
+        Vector(
+          Goal.Link(Goal.Slug("zr-focus"), Goal.Link.Kind.Source, Subject("zralpha1990_walls")),
+          Goal.Link(Goal.Slug("zr-focus"), Goal.Link.Kind.Article, Subject("zr_harbour"))
+        )
+      )
+    served(TestComposition.owner, state, subjects) { send =>
+      val source = """{"title":"The walls source","edges":[]}"""
+      assert(send(Method.PUT, "/api/sources/zralpha1990_walls", source).startsWith("200 "))
+      val cited = """{"body":"The walls rose [[zralpha1990_walls]]."}"""
+      assert(send(Method.PATCH, "/api/articles/zr_walls", cited).startsWith("200 "))
+      val listed = send(Method.GET, "/api/articles?goal=zr-focus", "")
+      assert(listed.startsWith("200 ") && listed.contains("\"total\" : 1"), listed)
+      assert(listed.contains("zr_walls") && !listed.contains("zr_harbour") && !listed.contains("zr_index"), listed)
+      val unknown = send(Method.GET, "/api/articles?goal=zr-absent", "")
+      assert(unknown.startsWith("200 ") && unknown.contains("\"total\" : 0"), unknown)
+      val tool = send(Method.POST, "/mcp", call("list_articles", """{"goal":"zr-focus"}"""))
+      assert(tool.startsWith("200 ") && tool.contains("**zr_walls**") && !tool.contains("zr_harbour"), tool)
+      val none = send(Method.POST, "/mcp", call("list_articles", """{"goal":"zr-absent"}"""))
+      assert(none.startsWith("200 ") && none.contains("No matching articles"), none)
     }
 
   test("one article reads by any case, brief leaves out the formatting and coverage, and an unknown is not found"):
