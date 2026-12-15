@@ -4683,3 +4683,183 @@ prerequisites are a Kindlings release for the two held lines and sufficient isol
 The new source-import request/conditional media permission proposal remains for owner review in migration
 §6. Separate seed assembly, complete SQL fingerprints, production import registration/snapshots and
 restored-copy/latency work remain unfinished; passing small contract fixtures does not close those tasks.
+
+## 75. Seed assembly, complete import rows and restored S7/S8 proofs (2026-12-15)
+
+This continuation starts at clean `005162d8ef` on `m7-s7`, without a WIP commit. The owner's 2026-12-15
+local-note/figure decision is accepted in migration §6 in its own signed commit, `1e3e83c00a`.
+**S7 and S8 remain incomplete:** production provider-policy loading and import registration still need
+Kindlings; full source-note SQL write equivalence still needs the M9 attribution decision below.
+
+### Completed implementation and SQL proofs
+
+`Composition.noteSeed(files)` now assembles a mounted-files batch through `NoteFiles` and the existing
+atomic `NoteImportService`. It preserves per-note refusals, continues with later notes, lists direct
+Markdown children in code-point order and resolves edges through the source owner after the batch.
+The contract exercises malformed notes, supplementary Unicode, refused-figure rollback and the body/figure
+round trip on both implementations and both database collations. Its four executions pass 344 cases.
+
+The Own, searched and supported builtin replay contracts now also compare actual SQL rows with every
+column in the unchanged master's asset, display-link and checkpoint answers. They check the empty semantic
+link table and recompute original-byte hashes. Generated identities, instance labels and timestamps retain
+the existing oracle projections; creator fields and nested agent fields are compared. HTTP response arrays
+are not reordered. The same service contracts still run on the in-memory twin. This covers the six
+Own/searched sequences and eighteen builtin preview/apply sequences; LoC and Smithsonian remain held.
+
+These comparisons exposed recursive null removal inside stored automated agents. The shared creator-column
+boundary now omits absent outer fields while retaining the complete nested `agent` shape, as master stores it.
+New source insertion now uses that same boundary. A direct SQL source-insertion regression passes under both
+collations. The creator-column and replay gate passes eleven cases in six suite executions
+(`target/m7-s7-sql-rows4.log`); the source-insertion regression passes two cases
+(`target/m7-s8-restored-ingest.log`). No stored data, schema, answer or codec derivation was rewritten.
+
+### Restored source, isolation and disk reserve
+
+The headroom stop in §74 is cleared. The guarded restore starts with 60,505,792,512 bytes free against the
+unchanged 10,737,418,240-byte reserve. The December 13 archive recorded earlier is no longer available.
+This run uses the available `histmersion-20261215T025420Z.dump`, 8,573,094,197 bytes, SHA-256
+`906a4631a4965f17c480032deaf1cfe1c3dff257a337bba38229b06dec5a895e`.
+
+The restore to `histmersion_m7_s7_master_test` takes 932.173 seconds, with zero diagnostic bytes and a
+19,055,564,479-byte logical database. Free space afterward is 40,579,006,464 bytes. Its independent native
+`CLONE FILE_COPY` to `histmersion_m7_s7_next_test` takes 0.429 seconds. The complete four-table media
+fingerprints agree before either application writes (`target/m7-s7-resumed-baselines.json`). The live
+fingerprint canary also passes primary-key ordering, same-length byte changes and NULL/empty distinction.
+
+The restored density is 26,349 assets: 23,023 source figures and 3,326 provider pictures; 4,841 display links,
+zero semantic links, 60,800 checks and 1,406 sources. Original bytes total 6,078,153,574; thumbnail bytes total
+172,588,613. The library has 139,847 chunks and 2,436 identifiers. Only aggregates, hashes and synthetic probe
+diagnostics are retained.
+
+After the early probes, space approached the reserve. The owned master copy was dropped and recreated from
+the quiescent next scratch copy, retaining the reserve and restoring more than 27 GB of headroom. The media
+rows still match the initial restored fingerprint. Cleanup's deletion triggers created synthetic tombstones;
+those owned cleanup rows were removed before the next proof. The actual publication proof continues to
+compare all pre-existing tombstones. Its compact materialized row hashes run with a 64 MiB SQL temporary-file
+limit; an earlier unmaterialized query hit that limit before publication. No reserve or rule was lowered.
+Both owned scratch databases were removed after the completed proofs; more than 55 GB was then free.
+
+### Actual local CLI, body/file reads and post-ingest
+
+`scripts/dev/media-restored-notes.py` runs the compiled generated CLI against the isolated next server,
+using sbt's compiled classpath and an empty temporary configuration directory. Both
+`import <file> --force` and `import <directory> --force` exit 0. They read a temporary note, its relative
+`md_path` body and sibling PNG; the temporary files are removed before the HTTP round-trip assertions.
+The original master protocol publishes the corresponding source and figure on the other copy.
+
+The body URLs return the original PNG bytes on both copies. Source, chunk, asset and display-link rows are
+compared in full apart from the stated generated identity/instance/time projections. A refused next import
+preserves the complete probe source, figures and map effects. Hashes of all pre-existing assets, semantic
+links, display links, checks, sources, chunks, identifiers and tombstones remain unchanged. Illustration
+selection also runs on both copies. Evidence: `target/m7-s8-restored-cli-notes2.json`.
+
+The comparison deliberately exits **1** because these four differences remain:
+
+```text
+$.assets[0].creator.kind
+$.assets[0].creator.surface
+$.source.creator.kind
+$.source.creator.surface
+```
+
+Next records `manual` with an unrecorded surface; master REST records `unattributed` with surface `rest`.
+Migration §6 records this separate open M9 decision. The owner-accepted note/figure protocol does not close
+attribution. No creator field is removed by the comparison. An earlier `added_date` difference was a harness
+clock mismatch: the library fixture now receives the same fixed clock as media and master. The new source
+column boundary also closes the earlier absent-versus-null outer creator differences.
+
+`mediaRestoredIngest` reuses the same direct case functions as `AssetServiceContract` on the two restored
+stores. Both cases pass: successful ingest selects the illustration before its cover, re-OCR reselects an
+illustration and reuses the cover, and denied media authority keeps conversion successful with its optional
+failure note. Converter and cover answers are the existing controlled contract fixtures; this is a restored
+persistence/worker proof, not a live-provider run. Evidence: `target/m7-s8-restored-ingest.log`.
+
+### Interactive read measurements
+
+Three completed fresh next JVMs pass all read comparisons and the 100 ms budget, with twenty warm samples
+per case. The first run covers the original 105 cases; the later runs add the imported body's Markdown and
+original-file route. The synthetic figure is sampled through its source/name routes, while the existing-row
+UID samples retain their shared restored identities. Arrays are compared in their returned order.
+
+| evidence under `target/` | cases | cold maximum | largest per-case warm p50 | largest per-case warm p95 | warm maximum |
+|---|---:|---:|---:|---:|---:|
+| `m7-s7-resumed-reads1.json` | 105 | 74.104 ms | 15.555 ms | 15.853 ms | 15.877 ms |
+| `m7-s7-resumed-reads3.json` | 107 | 53.251 ms | 15.602 ms | 16.259 ms | 16.315 ms |
+| `m7-s8-final-reads.json` | 107 | 90.492 ms | 15.968 ms | 17.034 ms | 18.345 ms |
+
+The distinct next JVM pids are 22141, 37172 and 86263. Cold means the first request per case after HTTP and
+database-session readiness; operating-system caches were not evicted. The artifacts include SQL/service
+counts, response sizes, phase timings and machine load. This proves these reads at restored density;
+production import acknowledgement/progress endpoints still await the held production assembly.
+
+An intermediate measurement that sampled the independently generated probe UIDs was replaced with explicit
+source/name probes. Another run was interrupted by an early owned-server shutdown and is discarded. Master's
+fifteen-minute and the multi-run launcher's twenty-minute lifetime guards also stopped owned processes;
+master was restarted for the final successful comparison. The final comparison process exited 0 before its
+launcher timeout. These lifecycle stops are not counted as successful measurements or test cases.
+
+### Signed steps and file ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+All six implementation/decision steps are signed commits on `m7-s7`.
+
+| commit and subject | files owned by that step |
+|---|---|
+| `1e3e83c00a` Accept local note imports with atomic figure publication | `rewrite/migration.md`: owner decision only |
+| `17ba3b21df` Assemble source-note seeds through the atomic publisher | server `server/{Composition,NoteSeed}.scala`; test `AssetServiceContract.scala` |
+| `50e6626aca` Preserve nested agent fields in stored creator documents | util-database-infra `util/database/stored/StoredCreator.scala`; test `StoredCreatorColumnSuite.scala` |
+| `1538aaf9c7` Compare every stored column in supported media import replays | server tests `server/{ImportRows,PostgresBuiltinImportOracleSuite,PostgresOwnImportOracleSuite,PostgresMediaStoreSuite}.scala` |
+| `efb6b79589` Store compact creator documents when inserting sources | library-infra `domain/library/sources/PostgresSourceRepository.scala`; server test `PostgresAssetServiceSuite.scala` |
+| `591ffd5b13` Replay local note imports and ingest on restored copies | server tests `server/{AssetServiceContract,IngestProof,LibraryOracleServer,MediaOracleServer,MediaRestoredIngest}.scala`; `scripts/dev/media-restored-{notes,read}.py`, `scripts/dev/tests/test_media_restored_notes.py`; open attribution row in `rewrite/migration.md` |
+
+The two Kindlings holds are unchanged and were not rerun:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Production policy loading, import registration and production registry/CLI snapshots remain held by the
+map-key reader; LoC/Smithsonian's grammar-dependent replay rows remain held by `GrammarExtractor`.
+Complete production import write/latency equivalence still requires those lines. S8's complete source-note
+row equivalence requires the explicit M9 creator decision. Restored storage is no longer a blocker.
+No enforcement file, dependency pin, original answer or supporting capture changed.
+
+### Final verification
+
+All **24 sbt tasks pass** on signed source commit `591ffd5b13`: **2,843 cases in 386 suite executions**,
+zero failures and ignores (`target/m7-s7-s8-resumed-final-gates.log`). This includes the 23 requested tasks
+(2,754 cases in 369 suite executions) and the additional full database-infra sweep. Every test task uses
+`testOnly *`; no Scala source changes after this successful sweep.
+
+| check | result |
+|---|---|
+| root `Test/compile` | passed |
+| media-model/infra/wire/wire-js/surface/config | 157 cases in 44 suite executions passed |
+| catalogue-model/infra/wire/wire-js/surface/config | 470 cases in 64 suite executions passed |
+| library-model/infra/wire/wire-js/surface/config | 662 cases in 97 suite executions passed |
+| cli | 90 cases in thirteen suite executions passed |
+| plugin-fixtures-media-trace | task passed; API-only fixture has no standalone suite |
+| architecture | 21 cases in ten suite executions passed |
+| server | 1,354 cases in 141 suite executions passed; real converter passed |
+| util-database-infra | 89 cases in seventeen suite executions passed |
+| format check | negative syntax canary rejected; all tracked sources formatted and parseable |
+| package/import audit | fifteen Scala files inspected; zero require changes |
+| restore-tool tests | 32 passed |
+| original answers and supporting capture integrity | all five byte-identical answers and all 209 exchanges/artifact digests verified |
+
+Final evidence is under `target/m7-s7-s8-resumed-final-{gates,format,imports,tools,answers,fixtures}.log`.
+New Scala files were staged for the format check. Builds use pinned GraalVM Community Java 25.0.5.1,
+headless AWT and a fresh converter project with bytecode writes and model downloads disabled. The converter
+scratch files remain in `target/m7-s7-s8-final-converter.MvBcmS/`: `app.py`, the `.venv` symlink and
+`:memory:.ses`. Automatic approval rejected the combined command, explicit-path cleanup and an escalated
+cleanup request with `approval request failed`. Setup and the complete gate ran successfully as separate
+commands; no alternate deletion tool was used to bypass that refusal.
+
+The restored runner's initial `Await` draft was rejected by E-THREAD. The finished runner calls shared direct
+case functions and needs no concurrency adapter or enforcement exception. Successful build loads retain the
+tagless clone's `fatal: No names found, cannot describe anything.` diagnostic. No test or snapshot was
+re-recorded, no Metals session was used, and no push, merge, other-branch edit, reset or stash was performed.
+This acceptance record is a separate documentation commit.
