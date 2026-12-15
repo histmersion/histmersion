@@ -5,6 +5,7 @@ import domain.kernel.problem.Outcome
 import plugin.api.{Files, SourceCollection, SourceFetcher}
 import util.process.{Argument, Tool}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 final class CalibreCollectionSuite extends FunSuite:
@@ -15,7 +16,7 @@ final class CalibreCollectionSuite extends FunSuite:
         library.run(write = true) { (_, collection) =>
           val first = collection.item(SourceCollection.Id("1")).toOption.flatten.getOrElse(fail("missing first book"))
           val second = collection.item(SourceCollection.Id("2")).toOption.flatten.getOrElse(fail("missing second book"))
-          val changed = first.metadata.copy(title = Some(SourceFetcher.Work.Title("A revised atlas")))
+          val changed = first.metadata.modify(_.title).setTo(Some(SourceFetcher.Work.Title("A revised atlas")))
           val before = library.called.count(_._2.headOption.contains(Argument("list")))
           val results = collection
             .updateAll(
@@ -80,7 +81,7 @@ final class CalibreCollectionSuite extends FunSuite:
       library.run(write = true) { (_, collection) =>
         val id = SourceCollection.Id("1")
         val before = collection.item(id).toOption.flatten.getOrElse(fail("missing fixture"))
-        val changed = before.metadata.copy(title = Some(SourceFetcher.Work.Title("A revised atlas")))
+        val changed = before.metadata.modify(_.title).setTo(Some(SourceFetcher.Work.Title("A revised atlas")))
         val planned = collection.preview(id, changed).fold(problems => fail(problems.toString), identity)
         assertEquals(planned.map(_.name), Vector(SourceCollection.Name("title")))
         assertEquals(collection.item(id), Right(Some(before)))
@@ -99,7 +100,7 @@ final class CalibreCollectionSuite extends FunSuite:
       library.run() { (_, collection) =>
         val id = SourceCollection.Id("1")
         val current = collection.item(id).toOption.flatten.getOrElse(fail("missing fixture"))
-        val changed = current.metadata.copy(title = Some(SourceFetcher.Work.Title("Preview only")))
+        val changed = current.metadata.modify(_.title).setTo(Some(SourceFetcher.Work.Title("Preview only")))
         assert(collection.preview(id, changed).exists(_.nonEmpty))
         assertEquals(collection.item(id), Right(Some(current)))
       },

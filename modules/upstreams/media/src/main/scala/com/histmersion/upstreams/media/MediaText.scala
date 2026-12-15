@@ -18,10 +18,10 @@ object MediaText:
   type Html = Html.T
   object Html extends Plugin.Value[String]:
     def plain(html: Html, limit: Limit): Plain =
-      def decoded(text: String, hexadecimal: Boolean): String =
-        val number = if hexadecimal then Some(Integer.parseInt(text, 16)) else text.toIntOption
+      def decoded(text: Option[String], hexadecimal: Boolean): String =
+        val number = text.flatMap(value => if hexadecimal then Some(Integer.parseInt(value, 16)) else value.toIntOption)
         number
-          .filter(code => code >= 0 && code <= 0x10ffff)
+          .filter(Character.isValidCodePoint)
           .fold("")(code => String(Character.toChars(code)))
       val tags = "<[^>]*>".r.replaceAllIn(html.plain, " ")
       val named = Vector(
@@ -36,11 +36,11 @@ object MediaText:
         .foldLeft(tags)((text, entity) => text.replace(entity._1, entity._2))
       val decimal = "&#([0-9]{1,7});".r.replaceAllIn(
         named,
-        found => Matcher.quoteReplacement(decoded(Option(found.group(1)).getOrElse(""), hexadecimal = false))
+        found => Matcher.quoteReplacement(decoded(Option(found.group(1)), hexadecimal = false))
       )
       val hexadecimal = "&#[xX]([0-9a-fA-F]{1,6});".r.replaceAllIn(
         decimal,
-        found => Matcher.quoteReplacement(decoded(Option(found.group(1)).getOrElse(""), hexadecimal = true))
+        found => Matcher.quoteReplacement(decoded(Option(found.group(1)), hexadecimal = true))
       )
       val text = hexadecimal.replaceAll("\\s+", " ").trim
       val max = limit.plain

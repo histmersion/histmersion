@@ -1,7 +1,7 @@
 package com.histmersion
 package fixtures.testkitprobe
 
-import plugin.api.{Http, Log, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
+import plugin.api.{Http, Log, MediaItem, Plugin, Registry, SecretVault, Settings, SourceFetcher, UpstreamBudget}
 
 final class TestkitProbePlugin extends Plugin:
   def info: Plugin.Info =
@@ -18,9 +18,14 @@ final class TestkitProbePlugin extends Plugin:
       catalogueUrl <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-url"))
       catalogueOther <- TestkitProbePlugin.url(settings, Settings.Key("catalogue-ungranted-url"))
       gazetteerUrl <- TestkitProbePlugin.url(settings, Settings.Key("gazetteer-url"))
+      mediaPage <- TestkitProbePlugin.url(settings, Settings.Key("media-page-url"))
+      mediaImage <- TestkitProbePlugin.url(settings, Settings.Key("media-image-url"))
       credential <- settings.credential(Settings.Key("api-key"))
       _ = context.log.info(if loud.contains(Settings.Flag(literal = true)) then Log.Line("LOUD") else Log.Line("quiet"))
-      _ <- context.secretVaults.add(Registry.Id("probe"), TestkitProbePlugin.Fetching(entry, other, context.http))
+      _ <- context.secretVaults.add(
+        Registry.Id("probe"),
+        TestkitProbePlugin.Fetching(entry = entry, other = other, context.http)
+      )
       _ <- context.sourceFetchers.add(Registry.Id("probe-fetcher"), TestkitProbePlugin.Copies(pdf, context.http))
       _ <- context.sourceFetchers.add(Registry.Id("probe-budget"), TestkitProbePlugin.Metered(entry, context.http))
       _ <- context.sourceFetchers.add(
@@ -42,11 +47,25 @@ final class TestkitProbePlugin extends Plugin:
       _ <- context.gazetteerSources.add(Registry.Id("probe-gazetteer"), GazetteerProbe(gazetteerUrl, credential))
       _ <- context.mediaCollections.add(
         Registry.Id("probe-media"),
-        MediaProbe(gazetteerUrl, credential, own = false, licences = context.licences)
+        MediaProbe(
+          gazetteerUrl,
+          MediaItem.PageUrl.of(mediaPage.plain),
+          MediaItem.ImageUrl.of(mediaImage.plain),
+          credential,
+          own = false,
+          licences = context.licences
+        )
       )
       _ <- context.mediaCollections.add(
         Registry.Id("probe-own-media"),
-        MediaProbe(gazetteerUrl, credential, own = true, licences = context.licences)
+        MediaProbe(
+          gazetteerUrl,
+          MediaItem.PageUrl.of(mediaPage.plain),
+          MediaItem.ImageUrl.of(mediaImage.plain),
+          credential,
+          own = true,
+          licences = context.licences
+        )
       )
     yield ()
 

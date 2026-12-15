@@ -46,7 +46,8 @@ final class ChronOntology(val url: Http.Url) extends DownloadedGazetteer:
       val begin = year(side = "begin", outer = "notBefore")
       val end = year(side = "end", outer = "notAfter")
       val period = for
-        first <- begin.orElse(end); last <- end.orElse(begin); span <- DownloadedGazetteer.period(first, last)
+        first <- begin.orElse(end); last <- end.orElse(begin);
+        span <- DownloadedGazetteer.period(first = first, last = last)
       yield span
       val region = wrapper("regions")
         .flatMap(_.asArray)

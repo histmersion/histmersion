@@ -17,6 +17,7 @@ import plugin.api.{
 import upstreams.dating.CatalogDating
 
 import scala.language.experimental.captureChecking
+import scala.math.round
 
 final class MediaRecord(json: Json):
   def field(name: String): Option[Json] = json.asObject.flatMap(_(name))
@@ -24,7 +25,7 @@ final class MediaRecord(json: Json):
   def text(name: String): Option[String] =
     field(name).flatMap(j => j.asString.orElse(j.asLong.map(_.toString))).map(_.trim).filter(_.nonEmpty)
   def long(name: String): Option[Long] = field(name).flatMap(_.asLong)
-  def number(name: String): Option[Long] = field(name).flatMap(_.asDecimal).map(n => math.round(n.toDouble))
+  def number(name: String): Option[Long] = field(name).flatMap(_.asDecimal).map(n => round(n.toDouble))
   def flag(name: String): Option[Boolean] = field(name).flatMap(_.asBoolean)
   def array(name: String): Option[Vector[Json]] = field(name).flatMap(_.asArray)
   def rows(name: String): Vector[MediaRecord] = array(name).getOrElse(Vector.empty).map(MediaRecord(_))
@@ -65,7 +66,7 @@ object MediaRecord:
       a <- first.orElse(last)
       b <- last.orElse(first)
       if a != 0 && b != 0 && a.isValidInt && b.isValidInt
-      p <- Period.from(Year.of(a.min(b).toInt), Year.of(a.max(b).toInt)).toOption
+      p <- Period.from(start = Year.of(a.min(b).toInt), end = Year.of(a.max(b).toInt)).toOption
     yield p
 
   def astronomical(year: Long): Long =

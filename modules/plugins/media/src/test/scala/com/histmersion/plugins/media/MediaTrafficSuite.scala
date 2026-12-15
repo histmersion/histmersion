@@ -81,7 +81,7 @@ final class MediaTrafficSuite extends FunSuite:
         val mode = HttpMode.Stub(expected.map(url => Url.lift.carried(Settings.Text.of(url)) -> answer(url)).toMap)
         val block = if Set("smithsonian", "europeana")(id) then "api-key = \"env:MEDIA_FIXTURE_KEY\"" else ""
         assertEquals(
-          kit.run(id, mode, block) { harness =>
+          kit.run(id = id, mode, block = block) { harness =>
             val providers = Json
               .parse(kit.text("traffic.txt").linesIterator.next().stripPrefix("providers: "))
               .toOption

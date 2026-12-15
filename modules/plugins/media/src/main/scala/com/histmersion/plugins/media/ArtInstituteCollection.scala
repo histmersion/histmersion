@@ -47,6 +47,6 @@ object ArtInstituteCollection:
         thumbUrl = image.map(i => MediaItem.ThumbUrl.of(s"$i${conf.thumb.plain.max(1)},/0/default.jpg")),
         originalUrl = image.map(i => MediaItem.OriginalUrl.of(s"${i}full/0/default.jpg")),
         geography = MediaRecord.geography(row.text("place_of_origin").toVector.map("place_of_origin" -> _)),
-        period = MediaRecord.period(row.long("date_start"), row.long("date_end"))
+        period = MediaRecord.period(first = row.long("date_start"), last = row.long("date_end"))
       )
     }

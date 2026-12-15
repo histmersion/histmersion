@@ -53,19 +53,19 @@ object WikidataSettings:
       searchLimit <- number("depicts.search-limit")
       depictedBy <- settings.flag(Settings.Key("media.depicts.depicted-by"))
     yield WikidataSettings(
-      api,
-      commons,
-      batch,
-      commonsBatch,
-      maxlag,
-      commonsMaxlag,
-      display,
-      thumb,
-      per,
-      interval,
-      places,
-      events,
-      perEvent,
-      searchLimit,
-      depictedBy.getOrElse(Settings.Flag(true))
+      api = api,
+      commons = commons,
+      batch = batch,
+      commonsBatch = commonsBatch,
+      maxlag = maxlag,
+      commonsMaxlag = commonsMaxlag,
+      display = display,
+      thumb = thumb,
+      perProperty = per,
+      interval = interval,
+      placeRoles = places,
+      eventRoles = events,
+      perEvent = perEvent,
+      searchLimit = searchLimit,
+      depictedBy.getOrElse(Settings.Flag(literal = true))
     )

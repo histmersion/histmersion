@@ -1,6 +1,8 @@
-package com.histmersion.fixtures.testkitprobe
+package com.histmersion
+package fixtures.testkitprobe
 
-import com.histmersion.plugin.api.{Plugin, SourceCollection, SourceFetcher}
+import plugin.api.{Plugin, SourceCollection, SourceFetcher}
+
 import java.util.concurrent.atomic.AtomicReference
 
 final class CollectionProbe(writable: Boolean) extends SourceCollection:
@@ -62,8 +64,8 @@ final class CollectionProbe(writable: Boolean) extends SourceCollection:
       Vector(
         SourceCollection.Change(
           SourceCollection.Name("title"),
-          SourceCollection.Value.of(current.metadata.title.fold("")(_.plain)),
-          SourceCollection.Value.of(metadata.title.fold("")(_.plain))
+          before = SourceCollection.Value.of(current.metadata.title.fold("")(_.plain)),
+          after = SourceCollection.Value.of(metadata.title.fold("")(_.plain))
         )
       )
     }

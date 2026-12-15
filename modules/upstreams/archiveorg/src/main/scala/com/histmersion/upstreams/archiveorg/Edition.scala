@@ -61,8 +61,8 @@ object Edition:
         SourceCollection.Metadata(
           text("title").map(SourceFetcher.Work.Title.of),
           authors.distinct.filterNot(_.startsWith("http")).map(SourceFetcher.Work.Author.of),
-          text("year").orElse(text("date")).map(SourceCollection.Value.of),
-          text("publisher").map(SourceCollection.Value.of),
+          published = text("year").orElse(text("date")).map(SourceCollection.Value.of),
+          publisher = text("publisher").map(SourceCollection.Value.of),
           text("description")
             .map(_.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim.take(500))
             .map(SourceCollection.Description.of),

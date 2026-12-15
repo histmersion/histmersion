@@ -30,7 +30,10 @@ final class CalibreSuite extends FunSuite:
       "King, Martin Luther, Jr." -> "Martin Luther King Jr.",
       "Smith, Ed" -> "Ed Smith"
     ).foreach { (raw, expected) =>
-      assertEquals(CalibreMetadata.add(metadata("Atlas", raw)).slice(2, 4), Vector("--authors", expected))
+      assertEquals(
+        CalibreMetadata.add(metadata(title = "Atlas", author = raw)).slice(2, 4),
+        Vector("--authors", expected)
+      )
     }
 
   test("equal trimmed titles and case-insensitive DOIs produce no metadata write"):
@@ -56,8 +59,8 @@ final class CalibreSuite extends FunSuite:
 
   test("the metadata guard treats placeholder title and author spellings as blank"):
     Vector("", " ", " Unknown ", "UNKNOWN AUTHOR", "Untitled", "N/A", "?", "none").foreach { blank =>
-      assert(CalibreMetadata.valid(metadata(blank, "Ada Writer")).isLeft)
-      assert(CalibreMetadata.valid(metadata("Atlas", blank)).isLeft)
+      assert(CalibreMetadata.valid(metadata(title = blank, author = "Ada Writer")).isLeft)
+      assert(CalibreMetadata.valid(metadata(title = "Atlas", author = blank)).isLeft)
     }
 
   test("numeric ids canonicalize whitespace and zeroes and reject SQL and overflowing text"):

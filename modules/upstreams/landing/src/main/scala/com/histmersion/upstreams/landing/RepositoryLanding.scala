@@ -48,7 +48,8 @@ final class RepositoryLanding(rules: RepositoryLanding.Rules, maxHead: Repositor
       else
         val anchors = attributes(page = page, tag = "a")
           .filter(tag =>
-            val classes = tag.getOrElse("class", "").toLowerCase(Locale.ROOT).split("\\s+").toSet
+            val classes =
+              tag.get("class").fold(Set.empty[String])(_.toLowerCase(Locale.ROOT).split("\\s+").toSet)
             classes.contains("obj_galley_link") && classes.contains("pdf")
           )
           .flatMap(_.get("href"))
@@ -109,16 +110,16 @@ object RepositoryLanding:
       denyWords: Vector[Word],
       publisherHosts: Vector[Host]
   ):
-    def allowed(host: Host): Boolean = allowHosts.exists(matches(host, _))
-    def publisher(host: Host): Boolean = publisherHosts.exists(matches(host, _))
+    def allowed(host: Host): Boolean = allowHosts.exists(entry => matches(host = host, entry = entry))
+    def publisher(host: Host): Boolean = publisherHosts.exists(entry => matches(host = host, entry = entry))
     def denied(host: Host): Boolean =
-      denyHosts.exists(matches(host, _)) || (!allowed(host) && labels(host)
+      denyHosts.exists(entry => matches(host = host, entry = entry)) || (!allowed(host) && labels(host)
         .dropRight(1)
-        .exists(label => denyWords.exists(word => wordMatches(label, word.plain))))
+        .exists(label => denyWords.exists(word => wordMatches(label = label, word = word.plain))))
     def academic(host: Host): Boolean =
       val parts = labels(host)
       parts.contains("edu") || parts.dropRight(1).lastOption.contains("ac") ||
-      parts.dropRight(1).exists(label => academicWords.exists(word => wordMatches(label, word.plain)))
+      parts.dropRight(1).exists(label => academicWords.exists(word => wordMatches(label = label, word = word.plain)))
 
   def words(listed: Word): Vector[Word] =
     listed.plain.split(",").toVector.map(_.trim.toLowerCase(Locale.ROOT)).filter(_.nonEmpty).distinct.map(Word.of)
@@ -140,7 +141,7 @@ object RepositoryLanding:
           case Some("journal" | "conference" | "ebook platform" | "book series") => Kind.Publisher
           case _                                                                 => Kind.Unknown
         val open = if field(entry, "is_oa").flatMap(_.asBoolean).contains(true) then Openness.Open else Openness.Unknown
-        candidates(entry, "pdf_url", "landing_page_url", kind, open)
+        candidates(entry, pdf = "pdf_url", landing = "landing_page_url", kind, open)
       })
     }
 
@@ -151,7 +152,7 @@ object RepositoryLanding:
           case Some("repository") => Kind.Repository
           case Some("publisher")  => Kind.Publisher
           case _                  => Kind.Unknown
-        candidates(entry, "url_for_pdf", "url_for_landing_page", kind, Openness.Open)
+        candidates(entry, pdf = "url_for_pdf", landing = "url_for_landing_page", kind, Openness.Open)
       })
     )
 

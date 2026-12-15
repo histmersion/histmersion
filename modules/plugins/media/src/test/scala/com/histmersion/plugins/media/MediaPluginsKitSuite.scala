@@ -1,7 +1,7 @@
 package com.histmersion
 package plugins.media
 
-import plugin.api.{GazetteerRef, MediaEvent, MediaPlace, Plugin, Registry, WikidataId}
+import plugin.api.{GazetteerRef, Json, MediaEvent, MediaPlace, Plugin, Registry, WikidataId}
 import util.plugins.PluginSet
 
 import munit.FunSuite
@@ -37,7 +37,7 @@ final class MediaPluginsKitSuite extends FunSuite:
   ids.foreach { id =>
     test(s"$id loads its approved ServiceLoader entry and registers without HTTP"):
       assertEquals(
-        kit.run(id) { harness =>
+        kit.run(id = id) { harness =>
           assertEquals(harness.status, PluginSet.Status.Registered, harness.notes.toString)
           assert(harness.media(Registry.Id.of(id)).isRight)
           assertEquals(harness.requests, Vector.empty)
@@ -51,7 +51,7 @@ final class MediaPluginsKitSuite extends FunSuite:
       val block = if Set("smithsonian", "europeana")(id) then "api-key = \"env:MEDIA_FIXTURE_KEY\"" else ""
       assertEquals(
         kit.run(
-          id,
+          id = id,
           block = block,
           host =
             s"histmersion.media.$path.api-url = \"https://ungranted.example/api\"\nhistmersion.media.commons.api-url = \"https://ungranted.example/commons\""
@@ -78,9 +78,16 @@ final class MediaPluginsKitSuite extends FunSuite:
       Source.fromResource("META-INF/native-image/com.histmersion/plugins-media/reachability-metadata.json")
     val metadata = try source.mkString
     finally source.close()
+    val reflection =
+      MediaRecord(Json.parse(metadata).fold(failure => fail(failure.toString), identity)).rows("reflection")
     found.foreach(plugin =>
-      assert(metadata.contains(plugin.getClass.getName))
-      assertEquals(plugin.getClass.getConstructor().newInstance().info, plugin.info)
+      val entry =
+        reflection.find(_.text("type").contains(plugin.getClass.getName)).getOrElse(fail("missing native metadata"))
+      assert(
+        entry
+          .rows("methods")
+          .exists(method => method.text("name").contains("<init>") && method.array("parameterTypes").exists(_.isEmpty))
+      )
     )
 
   test("defaults enable eight keyless plugins and disable the two optional free-key plugins"):
@@ -106,7 +113,7 @@ final class MediaPluginsKitSuite extends FunSuite:
 
     test(s"$id missing key explains refusal without HTTP"):
       assertEquals(
-        kit.run(id) { harness =>
+        kit.run(id = id) { harness =>
           assert(harness.searchMedia(Registry.Id.of(id), place).isLeft)
           assertEquals(harness.requests, Vector.empty)
         },
@@ -115,7 +122,7 @@ final class MediaPluginsKitSuite extends FunSuite:
 
     test(s"$id failed secret resolution withdraws its collection"):
       assertEquals(
-        kit.run(id, block = "api-key = \"env:ABSENT_MEDIA_FIXTURE_KEY\"") { harness =>
+        kit.run(id = id, block = "api-key = \"env:ABSENT_MEDIA_FIXTURE_KEY\"") { harness =>
           assert(harness.status != PluginSet.Status.Registered)
           assert(harness.media(Registry.Id.of(id)).isLeft)
           assertEquals(harness.requests, Vector.empty)
@@ -128,7 +135,7 @@ final class MediaPluginsKitSuite extends FunSuite:
     Vector("met", "cleveland", "aic", "loc", "pleiades", "opencontext", "smithsonian", "europeana").foreach { id =>
       val path = if id == "opencontext" then "open-context" else id
       assertEquals(
-        kit.run(id, host = s"histmersion.media.$path.enabled = false") { harness =>
+        kit.run(id = id, host = s"histmersion.media.$path.enabled = false") { harness =>
           assert(harness.searchMedia(Registry.Id.of(id), place).isLeft)
           assertEquals(harness.requests, Vector.empty)
         },

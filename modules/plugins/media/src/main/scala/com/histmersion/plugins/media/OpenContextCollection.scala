@@ -62,17 +62,16 @@ object OpenContextCollection:
       .map(s => Text.lower(s.stripSuffix("/")))
     uuid.toRight(MediaRecord.missing("media")).map { key =>
       val title = row.text("label").getOrElse(key)
-      val context = row.text("context label").getOrElse("")
+      val context = row.text("context label")
       val creators = row.texts("Creator")
       val licence = row.texts("License [URI]").headOption
-      val label = row.texts("License").headOption.getOrElse("")
-      val short = "\\(([^()]+)\\)\\s*$".r
-        .findFirstMatchIn(label)
+      val label = row.texts("License").headOption.filter(_.nonEmpty)
+      val short = label
+        .flatMap("\\(([^()]+)\\)\\s*$".r.findFirstMatchIn)
         .flatMap(m => Option(m.group(1)))
-        .getOrElse(
-          if label.nonEmpty then label
-          else licence.flatMap(u => licences.readUrl(Licence.of(u)).id).map(_.plain).mkString
-        )
+        .orElse(label)
+        .orElse(licence.flatMap(u => licences.readUrl(Licence.of(u)).id).map(_.plain))
+        .mkString
       val who = if creators.isEmpty then ""
       else
         creators.mkString(", ") + row
@@ -80,10 +79,10 @@ object OpenContextCollection:
           .map(_.take(4))
           .filter(_.matches("[0-9]{4}"))
           .fold("")(y => s" ($y)") + ". "
-      val credit = (Vector(who + s"\"$title${if context.nonEmpty then s" from $context" else ""}\".") ++ row
+      val credit = (Vector(who + s"\"$title${context.fold("")(text => s" from $text")}\".") ++ row
         .text("project label")
         .map(p => s"In $p.") ++ Vector("Open Context.") ++ row.text("citation uri").map(_ + ".") :+ short).mkString(" ")
-      val segments = context.split("/").toVector.map(_.trim).filter(_.nonEmpty)
+      val segments = context.toVector.flatMap(_.split("/")).map(_.trim).filter(_.nonEmpty)
       val geography = segments.drop(2).filterNot(unit).reverse.map("context" -> _) ++ segments
         .take(2)
         .reverse

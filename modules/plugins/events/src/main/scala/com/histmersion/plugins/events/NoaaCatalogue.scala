@@ -92,7 +92,8 @@ object NoaaCatalogue:
       val label = if dataset == Dataset.Volcanoes then s"Eruption of ${fields.text("name").getOrElse(where)}"
       else s"${dataset.singular.capitalize}, $where"
       val deaths = fields.long("deathsTotal").orElse(fields.long("deaths"))
-      val dated = CatalogDating.span(Some(CatalogDating.year(CatalogDating.HistoricalYear.of(year))), None)
+      val dated =
+        CatalogDating.span(start = Some(CatalogDating.year(CatalogDating.HistoricalYear.of(year))), end = None)
       val description = (Vector(where) ++ fields
         .decimal("eqMagnitude")
         .map(m =>

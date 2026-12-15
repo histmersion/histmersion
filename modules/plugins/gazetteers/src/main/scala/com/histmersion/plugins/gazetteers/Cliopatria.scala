@@ -44,7 +44,7 @@ final class Cliopatria(val url: Http.Url, licenceUrl: GazetteerRights.LicenceUrl
       val id = (first, last) match
         case (Some(a), Some(b)) => s"cliopatria_${slug}_${a}_$b"
         case _                  => s"cliopatria_${slug}_$ordinal"
-      val period = for a <- first; b <- last; p <- DownloadedGazetteer.period(a, b) yield p
+      val period = for a <- first; b <- last; p <- DownloadedGazetteer.period(first = a, last = b) yield p
       val member = DownloadedGazetteer.text(props, "MemberOf")
       val metadata =
         Vector("Wikidata" -> "wikidata", "Wikipedia" -> "wikipedia", "SeshatID" -> "seshatId", "MemberOf" -> "memberOf")
@@ -75,7 +75,7 @@ final class Cliopatria(val url: Http.Url, licenceUrl: GazetteerRights.LicenceUrl
         val period = for
           begin <- dated.map(_.start.plain.toLong).minOption
           end <- dated.map(_.end.plain.toLong).maxOption
-          span <- DownloadedGazetteer.period(begin, end)
+          span <- DownloadedGazetteer.period(first = begin, last = end)
         yield span
         GazetteerPlace(
           GazetteerPlace.Id.of(id.plain),

@@ -89,10 +89,12 @@ object WikidataCatalogue:
       .toRight(CatalogueRecord.garbled)
       .map { rows =>
         rows.toList
-          .map(CatalogueRecord(_))
-          .groupBy(_.binding("item").getOrElse(""))
+          .flatMap(row =>
+            val record = CatalogueRecord(row)
+            record.binding("item").filter(_.nonEmpty).map(_ -> record)
+          )
+          .groupMap(_._1)(_._2)
           .toList
-          .filter(_._1.nonEmpty)
           .sortBy(_._1)
           .flatMap { (uri, records) =>
             def first(key: String): Option[String] = records.iterator.flatMap(_.binding(key)).nextOption()
@@ -112,10 +114,9 @@ object WikidataCatalogue:
             val start = bound(time = "start", precision = "startPrec").orElse(at)
             val end = bound(time = "end", precision = "endPrec").orElse(at)
             val position = first("coord").flatMap(point).orElse(first("locCoord").flatMap(point))
-            val legends = records.flatMap(_.binding("legend")).map(_.split('/').lastOption.getOrElse("")).toSet
-            val id = uri.split('/').lastOption.getOrElse("")
-            val dates = CatalogDating.span(start, end)
-            Option.when(start.isDefined || end.isDefined)(
+            val legends = records.flatMap(_.binding("legend")).flatMap(_.split('/').lastOption).toSet
+            val dates = CatalogDating.span(start = start, end = end)
+            uri.split('/').lastOption.filter(_ => start.isDefined || end.isDefined).map { id =>
               CatalogueEvent(
                 id = CatalogueEvent.Id.of(id),
                 url = CatalogueEvent.Url.of(links.record.plain.replace("{id}", id)),
@@ -141,7 +142,7 @@ object WikidataCatalogue:
                 description = first("itemDescription").map(CatalogueEvent.Description.of),
                 raw = Some(CatalogueEvent.Raw.of(Json.array(records.map(_.json).toVector).render))
               )
-            )
+            }
           }
           .toVector
       }

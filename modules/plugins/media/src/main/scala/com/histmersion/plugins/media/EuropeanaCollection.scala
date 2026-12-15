@@ -121,8 +121,8 @@ object EuropeanaCollection:
         MediaItem.PageUrl.of(conf.page.plain.replace("{id}", id.stripPrefix("/"))),
         source.map(s => MediaItem.ImageUrl.of(thumbnail(s, 400, conf))),
         MediaRecord.stated(
-          url,
-          author,
+          url = url,
+          author = author,
           (Vector(Some(title), author, dataProviders.headOption).flatten ++ Vector("via Europeana", short))
             .mkString(", "),
           licences

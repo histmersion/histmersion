@@ -52,30 +52,32 @@ object SmithsonianCollection:
     val content = root.at("content")
     val fixed = content.at("descriptiveNonRepeating")
     val free = content.at("freetext")
-    def labelled(field: String): Vector[(String, String)] =
-      free.rows(field).flatMap(r => r.text("content").map(Text.lower(r.text("label").getOrElse("")) -> _))
+    def labelled(field: String): Vector[(Option[String], String)] =
+      free.rows(field).flatMap(r => r.text("content").map(r.text("label").map(Text.lower) -> _))
     fixed
       .text("record_ID")
-      .orElse(root.text("url").map(_.split(":", 2).lastOption.getOrElse("")))
+      .orElse(root.text("url").flatMap(_.split(":", 2).lastOption))
       .orElse(root.text("id"))
       .toRight(MediaRecord.missing("id"))
       .map { key =>
         val title = root.text("title").orElse(fixed.at("title").text("content")).getOrElse(key)
         val author = labelled("name")
           .find((label, _) =>
-            Set(
-              "artist",
-              "maker",
-              "creator",
-              "author",
-              "manufacturer",
-              "photographer",
-              "designer",
-              "sculptor",
-              "potter",
-              "illustrator",
-              "engraver"
-            )(label)
+            label.exists(
+              Set(
+                "artist",
+                "maker",
+                "creator",
+                "author",
+                "manufacturer",
+                "photographer",
+                "designer",
+                "sculptor",
+                "potter",
+                "illustrator",
+                "engraver"
+              )
+            )
           )
           .map(_._2)
         val media = fixed.at("online_media").rows("media").filter(_.text("type").forall(_.equalsIgnoreCase("Images")))
@@ -87,7 +89,7 @@ object SmithsonianCollection:
             .orElse(m.text(fallback))
         )
         val places = labelled("place").flatMap((label, value) =>
-          value.split(",").toVector.map(_.trim).filter(_.nonEmpty).map((if label.isEmpty then "place" else label) -> _)
+          value.split(",").toVector.map(_.trim).filter(_.nonEmpty).map(label.getOrElse("place") -> _)
         )
         val levels = content
           .at("indexedStructured")

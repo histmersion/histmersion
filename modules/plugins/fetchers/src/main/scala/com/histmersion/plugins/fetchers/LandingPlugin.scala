@@ -63,7 +63,7 @@ object LandingPlugin:
         publishers <- listed(settings, Settings.Key("acquire.landing.oa-publisher-hosts"))
         repositories <- settings.text(Settings.Key("acquire.landing.invenio-repositories"))
       yield Configuration(
-        enabled.getOrElse(Settings.Flag(true)),
+        enabled.getOrElse(Settings.Flag(literal = true)),
         maxPages.getOrElse(Settings.Number(4L)),
         RepositoryLanding.Limit.of(maxHead.plain.toInt),
         openAlex = openAlex,

@@ -16,8 +16,14 @@ import plugin.api.{
 
 import scala.language.experimental.captureChecking
 
-final class MediaProbe(entry: Http.Url, credential: Option[Credential], own: Boolean, licences: LicenceReader)
-    extends MediaCollection:
+final class MediaProbe(
+    entry: Http.Url,
+    page: MediaItem.PageUrl,
+    image: MediaItem.ImageUrl,
+    credential: Option[Credential],
+    own: Boolean,
+    licences: LicenceReader
+) extends MediaCollection:
   def title: MediaCollection.Title = MediaCollection.Title("Crafted media")
   def role: MediaItem.Role = MediaItem.Role("image")
   override def matchRule: MediaMatchRule = if own then MediaMatchRule.Own else MediaMatchRule.Museum
@@ -34,8 +40,8 @@ final class MediaProbe(entry: Http.Url, credential: Option[Credential], own: Boo
             MediaItem(
               MediaItem.Key.of(place.id.plain),
               MediaItem.Title.of(place.label.plain),
-              MediaItem.PageUrl("https://zq.example/record"),
-              Some(MediaItem.ImageUrl("https://zq.example/image.png")),
+              page,
+              Some(image),
               licences
                 .readName(Licence("CC0"))
                 .id

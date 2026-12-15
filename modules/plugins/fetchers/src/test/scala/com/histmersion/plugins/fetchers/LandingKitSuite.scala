@@ -1,14 +1,18 @@
-package com.histmersion.plugins.fetchers
+package com.histmersion
+package plugins.fetchers
 
-import com.histmersion.plugin.api.{Http, Plugin, Registry, SourceFetcher}
-import com.histmersion.plugin.testkit.{HttpMode, PluginHarness}
-import com.histmersion.util.http.{Header, Response, Status, Url}
-import com.histmersion.util.plugins.{FetchOutcome, PluginSet}
-import com.histmersion.util.storage.Content
-import java.security.MessageDigest
-import java.nio.charset.StandardCharsets
-import java.util.HexFormat
+import plugin.api.{Http, Plugin, Registry, SourceFetcher}
+import plugin.testkit.{HttpMode, PluginHarness}
+import util.http.{Header, Response, Status, Url}
+import util.plugins.{FetchOutcome, PluginSet}
+import util.storage.Content
+
 import munit.FunSuite
+
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.HexFormat
+
 import scala.io.Source
 
 final class LandingKitSuite extends FunSuite:
@@ -41,7 +45,7 @@ final class LandingKitSuite extends FunSuite:
       deny-generators = "open journal systems"
       deny-host-words = "press,journals"
       oa-publisher-hosts = "publisher.zq.example"
-      invenio-repositories = "invenio.zq.example=10.7777"
+      invenio-repositories = "https://invenio.zq.example=10.7777"
     }
   }
   histmersion.plugins.oa-unpaywall.enabled = false
@@ -259,8 +263,8 @@ histmersion.plugins.oa-openalex.enabled = false
     assertEquals(seen.map(_._3), Right(2))
     seen.foreach { (first, second, _) =>
       Vector(first, second).foreach {
-        case FetchOutcome.Found(by, _, _) => assertEquals(by, Registry.Id("landing"))
-        case other                        => fail(other.toString)
+        case FetchOutcome.Found(by, _, _)    => assertEquals(by, Registry.Id("landing"))
+        case other @ FetchOutcome.Missing(_) => fail(other.toString)
       }
     }
 
@@ -285,7 +289,7 @@ histmersion.plugins.oa-openalex.enabled = false
       !run(Map(api -> record(right = "open", md5 = "wrong"), file -> ok(pdf)), extra, requested).toOption
         .exists(_._2.toOption.exists {
           case FetcherKit.Seen.Found(_, _, _, _) => true
-          case _                                 => false
+          case FetcherKit.Seen.Missed(_)         => false
         })
     )
 
@@ -334,7 +338,7 @@ histmersion.plugins.oa-openalex.enabled = false
     )
     assert(refused.toOption.exists(_._2.toOption.exists {
       case FetcherKit.Seen.Missed(SourceFetcher.Fetched.Refused(SourceFetcher.Refusal.BotChallenge, _)) => true
-      case _                                                                                            => false
+      case FetcherKit.Seen.Missed(_) | FetcherKit.Seen.Found(_, _, _, _)                                => false
     }))
     val limited =
       Response(Status(429), Vector(Header(Header.Name("Retry-After"), Header.Value("60"))), Content.utf8("slow down"))
@@ -345,7 +349,7 @@ histmersion.plugins.oa-openalex.enabled = false
             SourceFetcher.Fetched.Miss(SourceFetcher.Absence.RateLimited, Plugin.Failure.RateLimited(Some(seconds), _))
           ) =>
         seconds == Plugin.Failure.Seconds(60L)
-      case _ => false
+      case FetcherKit.Seen.Missed(_) | FetcherKit.Seen.Found(_, _, _, _) => false
     }))
 
   test("changing an upstream URL cannot widen the plugin's fixed grants"):

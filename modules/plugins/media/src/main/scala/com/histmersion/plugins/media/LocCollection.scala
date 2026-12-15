@@ -37,7 +37,9 @@ final class LocCollection(conf: MediaSettings) extends MuseumCollection(conf):
         ids.foldLeft(Vector.empty[Either[Plugin.Failure, MediaItem]]) { (answers, id) =>
           if answers.lastOption.exists(_.left.toOption.exists {
               case Plugin.Failure.Refused(_) => true
-              case _                         => false
+              case Plugin.Failure.Unreachable | Plugin.Failure.RateLimited(_, _) | Plugin.Failure.NotFound |
+                  Plugin.Failure.Invalid(_) | Plugin.Failure.Broken(_) =>
+                false
             })
           then answers
           else

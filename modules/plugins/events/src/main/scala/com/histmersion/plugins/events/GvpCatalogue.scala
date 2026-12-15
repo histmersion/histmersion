@@ -84,8 +84,8 @@ object GvpCatalogue:
       fields = CatalogueRecord(properties)
       id <- fields.long("Eruption_Number")
       central <- fields.long("StartDateYear")
-      activity = fields.text("Activity_Type").getOrElse("")
-      if !Text.lower(activity).contains("discredited")
+      activity = fields.text("Activity_Type")
+      if !activity.exists(text => Text.lower(text).contains("discredited"))
     yield
       val volcano = fields.text("Volcano_Name").getOrElse("unnamed volcano")
       val group = fields.long("Volcano_Number")
@@ -99,11 +99,11 @@ object GvpCatalogue:
             fields.long("EndDateYearUncertainty").map(CatalogDating.YearMargin.of)
           )
         )
-      val dated = CatalogDating.span(Some(first), last)
+      val dated = CatalogDating.span(start = Some(first), end = last)
       val point =
         feature.field("geometry").flatMap(g => CatalogueRecord(g).array("coordinates")).getOrElse(Vector.empty)
       val vei = fields.long("ExplosivityIndexMax").filter(_.isValidInt).map(_.toInt)
-      val description = (Vector(s"$activity at $volcano") ++ vei
+      val description = (Vector(activity.fold(s" at $volcano")(text => s"$text at $volcano")) ++ vei
         .map(v => s"VEI $v") ++ fields.text("ActivityArea").map(a => s"area: $a")).mkString("; ")
       CatalogueEvent(
         id = CatalogueEvent.Id.of(id.toString),
@@ -117,8 +117,10 @@ object GvpCatalogue:
         lat = CatalogueRecord.latitude(point.lift(1).flatMap(_.asDecimal).map(_.toDouble)),
         lon = CatalogueRecord.longitude(point.headOption.flatMap(_.asDecimal).map(_.toDouble)),
         historicity = CatalogueEvent.Historicity.of(
-          if Text.lower(activity).contains("uncertain") || fields.text("StartDateYearModifier").contains("?") then
-            "contested"
+          if activity.exists(text => Text.lower(text).contains("uncertain")) || fields
+              .text("StartDateYearModifier")
+              .contains("?")
+          then "contested"
           else "attested"
         ),
         vei = vei.map(CatalogueEvent.Vei.of),

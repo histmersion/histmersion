@@ -61,8 +61,8 @@ final class AwmcSuite extends FunSuite:
       Right(PluginSet.Status.Disabled)
     )
     assert(kit.run(id, block = PluginHarness.Block("url = \"https://elsewhere.example\""))(_.status).exists {
-      case PluginSet.Status.Failed(_) => true
-      case _                          => false
+      case PluginSet.Status.Failed(_)                              => true
+      case PluginSet.Status.Registered | PluginSet.Status.Disabled => false
     })
     assert(kit.run(id, HttpMode.offline)(_.fetchGazetteer(Registry.Id("awmc"))).exists(_.isLeft))
     assertEquals(

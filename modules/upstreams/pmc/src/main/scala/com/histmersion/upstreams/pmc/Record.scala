@@ -62,8 +62,8 @@ object Record:
           Record(
             pmcid,
             text("license_code").map(Licence.of),
-            text("pdf_url").flatMap(Copy.of),
-            text("xml_url").flatMap(Copy.of)
+            pdf = text("pdf_url").flatMap(Copy.of),
+            xml = text("xml_url").flatMap(Copy.of)
           )
         )
     }
