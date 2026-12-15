@@ -4863,3 +4863,76 @@ case functions and needs no concurrency adapter or enforcement exception. Succes
 tagless clone's `fatal: No names found, cannot describe anything.` diagnostic. No test or snapshot was
 re-recorded, no Metals session was used, and no push, merge, other-branch edit, reset or stash was performed.
 This acceptance record is a separate documentation commit.
+
+## S7/S8 rebase onto the landed M8 base (2026-12-15)
+
+Rebased `m7-s7` from `451b25a4db` onto `next-base` at `8bc9a95d03`. The nine
+patch-equivalent S6 commits, the two shared-transaction cherry-picks from #543,
+the two fixture-edge commits from #554, the boundary-YAML commit from #556 and
+the now-empty transaction import-formatting commit are absent from the replayed
+range. The 89 retained commits contain GPG signatures. The enforcement directories,
+compiler plugin, canaries and `.github` have no difference from `next-base`.
+
+Conflict resolutions retain M8's admitted REST handlers, backup and maintenance
+workers, exchange settings, alias clocks and maintenance admission. M7's figure
+publication, picture jobs and source import behavior compose with them. M8's
+`Projection.Job` and `JobProjection` still poll submitted jobs; M7's preview/apply
+descriptor and interpreter are named `Projection.Action` and `ActionProjection`.
+Renamed fields and action controls are excluded from generic switch insertion so
+the wire request contains `dryRun` and `openLibrary` rather than duplicated CLI
+spellings. The three media settings form one nested tuple in the server's live
+settings assembly.
+
+Signed follow-up `770e59ab36`, **Adapt M7 composition to the landed M8 APIs**, owns
+these exact-site corrections:
+
+| part | files |
+|---|---|
+| cli-kernel | `Fields.scala` |
+| library-infra | `ingest/Worker.scala` |
+| library-wire | `SourceFiles.scala` |
+| server main | `Composition.scala`, `histmersionServer.scala` |
+| server tests | `MediaOracleServer.scala`, `MediaRegistriesSuite.scala`, `TestComposition.scala` |
+
+All final checks pass on these sources with pinned GraalVM Community Java
+25.0.5.1, headless AWT and scratch databases on loopback port 55473:
+
+| check | result |
+|---|---|
+| root `Test/compile` | passed, including a final run after the CLI correction |
+| `testOnly *` for all media, catalogue and library parts, including JS wire parts | passed |
+| `testOnly *` for cli-kernel and cli | passed |
+| `testOnly *` for plugin-fixtures-media-trace | passed; no standalone suite |
+| `testOnly *` for every util-data part, including verified and JS wire | passed |
+| architecture | 22 cases in eleven suites passed |
+| server | 1,438 cases in 161 suites passed, zero ignores; real converter included |
+| format check with corrections staged | negative syntax canary rejected; all tracked sources formatted |
+| package/import audit | twelve files inspected; zero require changes |
+| whitespace and enforcement diffs | clean |
+
+Logs are `target/m7-rebase-{compile,tests,tests-continuation,tests-final,format,imports}.log`.
+The initial CLI run rejected duplicated `dry-run` and `apply` JSON fields; the
+shared projection correction above fixes those cases, and both CLI suites pass.
+The initial util-data-infra run could not launch `pg_dump`; the successful rerun
+uses the installed Postgres tools on `PATH`. Initial compile diagnostics about
+explicit projection fields, the worker argument, fixture clock, descriptor name,
+settings tuple and formatting were resolved before the successful final checks.
+
+The converter used a fresh scratch project with an existing virtual environment,
+offline model access and bytecode writes disabled. Its copied application,
+virtual-environment symlink and generated session file were deleted after the
+successful run, and its empty directory was removed. No answers, captures, pins
+or enforcement files changed. No Metals session, push, stash or other branch
+mutation was used.
+
+Cryptographic verification of the signatures could not read the GPG trust database:
+`gpg: Fatal: can't open` the trust database, `Operation not permitted`. The
+escalation failed with `approval request failed`; signature headers were checked
+for the complete rebased range instead. An initial formatter launched under the
+shell's older JDK stalled with `UnsupportedClassVersionError` (class version 67,
+runtime supports up to 66). Stopping only that owned formatter and its shell was
+refused with `operation not permitted`, and escalation failed with `approval request failed`.
+The pinned-JDK formatter completed successfully; the stalled processes were not
+stopped through another mechanism. These are tooling limitations, not accepted
+design exceptions. The existing Kindlings and M9 attribution holds above remain
+unchanged. S9 and S10 are not claimed by this rebase evidence.
