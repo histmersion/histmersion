@@ -8,7 +8,7 @@ import domain.library.notes.NoteImportService
 import domain.library.sources.{ArticleMentions, Body, Source, SourceService}
 import domain.media.MediaState
 import domain.media.assets.{Asset, AssetService, DisplayService, PictureService, ReadService, TargetFacts}
-import domain.media.covers.{CoverService, OpenLibraryService}
+import domain.media.covers.{CoverService, OpenLibraryService, SourcePictures}
 import domain.media.figures.{FigureService, IllustrationService}
 import domain.media.imports.ImportService
 import kernel.Like
@@ -74,6 +74,8 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
         transactions = transactions,
         imports = imports,
         openLibrary = OpenLibraryService.InMemory(transactions, assets, pictures, displays, imports),
+        sourcePictures = SourcePictures
+          .InMemory(assets, OpenLibraryService.InMemory(transactions, assets, pictures, displays, imports)),
         cover = CoverService.InMemory(
           transactions,
           AssetService.InMemory(state, memory, site),

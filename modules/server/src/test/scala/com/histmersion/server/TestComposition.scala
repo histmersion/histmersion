@@ -492,6 +492,7 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
+      mediaTransactions = transactions,
       coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
       openLibrary = OpenLibraryService.InMemory(
         transactions,

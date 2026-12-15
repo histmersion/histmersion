@@ -147,7 +147,8 @@ import domain.media.covers.{
   CoverHandlers,
   CoverService,
   OpenLibrary,
-  OpenLibraryService
+  OpenLibraryService,
+  SourcePictures
 }
 import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
 import domain.media.imports.{ImportJobPresentation, MediaHttp, MediaJobRunner, MediaRequests}
@@ -218,7 +219,7 @@ import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.registry.Registry as DataRegistry
 import util.data.storage.{StorageControllers, StorageReports}
 import util.data.storage.handlers.StorageHandlers
-import util.database.{Schema, Writes}
+import util.database.{Schema, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Origin, OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository}
@@ -306,6 +307,7 @@ final class Composition(
     val timeline: Histogram.Limits,
     val query: QueryService,
     val mediaReads: ReadService,
+    val mediaTransactions: SharedTransactor,
     val assets: AssetService,
     val figureLicences: FigureService,
     val illustrations: IllustrationService,
@@ -380,6 +382,16 @@ final class Composition(
       creator: Creator
   )(using Granted.MediaWrite): Either[Problems, OpenLibraryService.Result] =
     openLibrary.acquire(source, isbns, oclc, mode, creator, remoteCovers)
+
+  def acquireSourceCover(
+      source: Asset.Source,
+      isbns: Vector[CoverChoice.Isbn],
+      oclc: Option[CoverChoice.Oclc],
+      mode: OpenLibraryService.Mode,
+      creator: Creator
+  )(using Granted.MediaWrite): Either[Problems, SourcePictures.Result] =
+    val local = CalibreCover(plugins.current, pluginGuard, sources, covers, mediaTransactions)
+    SourcePictures(assets, openLibrary).cover(source, isbns, oclc, mode, creator, local, coverFiles, remoteCovers)
 
   def illustrate(source: Asset.Source, mode: IllustrationService.Mode, creator: Creator)(using
       Granted.MediaWrite

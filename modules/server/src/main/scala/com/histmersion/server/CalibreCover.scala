@@ -7,14 +7,12 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.SourceService
 import domain.media.assets.{Asset, Bytes, NewFigure, ProviderAsset}
-import domain.media.covers.CoverService
+import domain.media.covers.{CoverService, OpenLibraryService, SourcePictures}
 import plugin.api.{Registry, SourceCollection}
 import util.database.SharedTransactor
 import util.nonempty.NonEmptyVector
 import util.plugins.PluginSet
 import util.plugins.guard.Guarded
-
-import scala.caps.SharedCapability
 
 final class CalibreCover(
     generation: PluginSet,
@@ -22,10 +20,21 @@ final class CalibreCover(
     sources: SourceService,
     covers: CoverService,
     transactions: SharedTransactor
-) extends SharedCapability:
+) extends SourcePictures.Local:
   def store(source: Asset.Source, creator: Creator, files: CoverService.Files^)(using
       Granted.MediaWrite
   ): Either[Problems, Option[Asset]] =
+    acquire(source, OpenLibraryService.Mode.Apply, creator, files).map {
+      case SourcePictures.Local.Result.Stored(asset)                                    => Some(asset)
+      case SourcePictures.Local.Result.Missing | SourcePictures.Local.Result.Preview(_) => None
+    }
+
+  def acquire(
+      source: Asset.Source,
+      mode: OpenLibraryService.Mode,
+      creator: Creator,
+      files: CoverService.Files^
+  )(using Granted.MediaWrite): Either[Problems, SourcePictures.Local.Result] =
     for
       key <- Citekey.lift.parsed(source).left.map(_ => NonEmptyVector.one(Asset.Problem.InvalidSource(source)))
       before <- sources.get(key)
@@ -36,7 +45,9 @@ final class CalibreCover(
             _ <- call.reach
             copy <- call.cover(SourceCollection.Id.lift.carried(id))
             stored <- copy match
-              case None       => Right(None)
+              case None                                               => Right(SourcePictures.Local.Result.Missing)
+              case Some(_) if mode == OpenLibraryService.Mode.Preview =>
+                Right(SourcePictures.Local.Result.Preview(Asset.Key.lift.carried(id)))
               case Some(copy) =>
                 val calibre = Asset.Key.lift.carried(id)
                 val bytes = Bytes.from(copy.bytes.plain.toVector)
@@ -60,11 +71,11 @@ final class CalibreCover(
                         (),
                         NonEmptyVector.one(Asset.Problem.Conflict(stored.uid))
                       )
-                    yield Some(stored)
+                    yield SourcePictures.Local.Result.Stored(stored)
                   }
                 yield stored
           yield stored
-        case (None, _) | (_, None) => Right(None)
+        case (None, _) | (_, None) => Right(SourcePictures.Local.Result.Missing)
     yield stored
 
 object CalibreCover:
