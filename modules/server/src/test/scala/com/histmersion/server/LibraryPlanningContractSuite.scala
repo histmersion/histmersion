@@ -22,6 +22,7 @@ import kernel.Newtype
 import util.data.exchange.{
   Bundle,
   BundleEncoding,
+  BundlePlan,
   Diff3,
   Entry,
   Fingerprint,
@@ -366,6 +367,93 @@ final class LibraryPlanningContractSuite extends FunSuite:
           .map(entry => readFromString[LibraryLine.Alias](Text.raw(entry.payload)))
         assertEquals(aliases.map(_.sourceUid), Vector(left.uid, left.uid))
         assertEquals(aliases.map(_.alias), Vector(right.citekey, Citekey("zzwork1995_history")))
+        assertEquals(result(service.plan(asked)(using readGrant)).hash, plan.hash)
+        assertEquals(entries(home) -> entries(work), before)
+      }
+    }
+
+    test(s"$label: new findings become inserts when their source folds") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val added = Finding.Input(
+          Finding.Claim("Merchants carried copper across the sea"),
+          None,
+          None,
+          None,
+          None,
+          Vector.empty,
+          None,
+          None
+        )
+        val _ = insert(work, Citekey("zzwork1995_walls"), put.modify(_.findings).using(_ :+ added))
+        val before = entries(home) -> entries(work)
+        val asked = request(work)
+        val plan = result(planner(home).plan(asked)(using readGrant))
+        val child = plan.rows
+          .filter(_.line.kind == Kind.Finding)
+          .find(row => readFromString[FindingLine](Text.raw(row.line.payload)).claim == added.claim)
+          .get
+        assertEquals(child.decision, BundlePlan.Decision.Insert)
+        assertEquals(readFromString[FindingLine](Text.raw(child.line.payload)).sourceUid, left.uid)
+        assertEquals(plan.problems, Vector.empty)
+        assertEquals(entries(home) -> entries(work), before)
+      }
+    }
+
+    test(s"$label: an unrelated source's finding keeps its identity and gets a free local label") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val local = result(home.sources.findings(left.citekey)).head.id
+        assertEquals(local, Finding.Id("zzhome1995_walls#0"))
+        val _ = insert(
+          work,
+          Citekey("zzunknown2000_trade"),
+          put
+            .modify(_.doi)
+            .setTo(None)
+            .modify(_.title)
+            .setTo(Source.Title("Trade in the late republic"))
+            .modify(_.authors)
+            .setTo(Vector(Source.Author("Other, Writer")))
+            .modify(_.year)
+            .setTo(Some(Year(30L)))
+            .modify(_.body)
+            .setTo(None)
+        )
+        val definition = LibraryProtocol.contribution.carried.find(_.record.contains(Kind.Finding)).get
+        val asked = request(work)
+          .modify(_.entries)
+          .using(_.map { entry =>
+            if entry.name != Kind.Finding.entry then entry
+            else
+              val row = readFromString[FindingLine](Text.raw(entry.payload)).modify(_.id).setTo(local)
+              entry
+                .modify(_.payload)
+                .setTo(result(codec.stamped(definition, Text.payload(writeToString(row)), Bundle.File.Lines(1))))
+          })
+        val before = entries(home) -> entries(work)
+        val service = planner(home)
+        val plan = result(service.plan(asked)(using readGrant))
+        val child = plan.rows.find(_.line.kind == Kind.Finding).get
+        val incoming =
+          readFromString[FindingLine](Text.raw(asked.entries.find(_.name == Kind.Finding.entry).get.payload))
+        assertEquals(child.line.foreign, incoming.uid)
+        assertEquals(child.line.uid, incoming.uid)
+        assertEquals(child.decision, BundlePlan.Decision.Insert)
+        assertEquals(readFromString[FindingLine](Text.raw(child.line.payload)).id, Finding.Id("zzhome1995_walls#1"))
+        assertEquals(
+          plan.merge.requirements,
+          Vector(
+            PlanMerge.Requirement.Renumber(
+              Kind.Finding,
+              from = PlanRelabels.Label("zzhome1995_walls#0"),
+              to = PlanRelabels.Label("zzhome1995_walls#1")
+            )
+          )
+        )
+        assertEquals(plan.problems, Vector.empty)
         assertEquals(result(service.plan(asked)(using readGrant)).hash, plan.hash)
         assertEquals(entries(home) -> entries(work), before)
       }

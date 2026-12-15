@@ -17,7 +17,8 @@ final case class PlanMerge(
     effects: PlanMerge.Effects,
     information: Vector[PlanQuestions.Text],
     notes: Vector[PlanQuestions.Text],
-    requirements: Vector[PlanMerge.Requirement] = Vector.empty
+    requirements: Vector[PlanMerge.Requirement] = Vector.empty,
+    notices: Vector[PlanQuestions.Text] = Vector.empty
 ):
   def followedBy(other: PlanMerge): PlanMerge = PlanMerge(
     folds = folds ++ other.folds,
@@ -29,7 +30,8 @@ final case class PlanMerge(
     effects = effects.followedBy(other.effects),
     information = information ++ other.information,
     notes = notes ++ other.notes,
-    requirements = requirements ++ other.requirements
+    requirements = requirements ++ other.requirements,
+    notices = notices ++ other.notices
   )
 
 object PlanMerge:

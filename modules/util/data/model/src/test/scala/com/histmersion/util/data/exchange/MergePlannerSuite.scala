@@ -73,6 +73,36 @@ final class MergePlannerSuite extends FunSuite:
     assertEquals(result.manifest, manifest)
     assertEquals(result.here, in(Vector.empty).here)
 
+  test("new owned findings become inserts after their source identity folds") {
+    val source = line(uid(1), PlanRelabels.Label("incoming"), BundlePlan.Rev("incoming"))
+    val local = line(uid(2), PlanRelabels.Label("local"), BundlePlan.Rev("local"))
+    val finding = line(uid(3), PlanRelabels.Label("incoming#1"), BundlePlan.Rev("finding"))
+      .modify(_.kind)
+      .setTo(Kind.Finding)
+      .modify(_.source)
+      .setTo(Some(source.uid))
+      .modify(_.dependencies)
+      .setTo(Vector(BundlePlan.Dependency(owner = uid(3), target = source.uid, BundlePlan.Requirement.Required)))
+    val pair =
+      SourcePair(right = source.uid, left = local.uid, None, PlanQuestions.Text("score"), SourcePair.Method.Score)
+    val fold = PlanMerge.empty.modify(_.folds).setTo(Vector(PlanFolds.Fold(from = source.uid, to = local.uid)))
+    val result = accepted(
+      MergePlanner.decide(
+        in(
+          Vector(
+            new Run(foreign = Vector(source, finding), local = Vector(local), matched = Vector(pair), early = fold)
+          )
+        ),
+        Vector.empty,
+        None
+      )
+    )
+    val child = result.rows.find(_.line.kind == Kind.Finding).get
+    assertEquals(child.decision, BundlePlan.Decision.Insert)
+    assertEquals(child.line.source, Some(local.uid))
+    assertEquals(result.problems, Vector.empty)
+  }
+
   test("owner effects survive both phases and informational projections do not change the plan hash"):
     val row = line(uid(1), PlanRelabels.Label("source"), BundlePlan.Rev("source"))
     val snapshots = PlanMerge.empty

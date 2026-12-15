@@ -15,11 +15,31 @@ final case class PlanRequirements(
     fates: Map[Id[Record], SourceFate]
 ):
   def lines: Vector[PlanQuestions.Text] = PlanRequirements.Text.lines(this)
+  def information: Vector[PlanQuestions.Text] = PlanRequirements.Text.held(rows)
 
 object PlanRequirements:
   private object Text extends Newtype[String, Pure]:
     private def raw[A, C](value: A)(using Newtype.Lift[A, String, C]): String = unwrap(lift.carried(value))
     private def line(value: String): PlanQuestions.Text = PlanQuestions.Text.lift.carried(carry(value))
+    def held(rows: Vector[BundlePlan.Row]): Vector[PlanQuestions.Text] =
+      val counts = rows
+        .filter(row => row.decision == BundlePlan.Decision.Held && row.line.kind != Kind.Source)
+        .groupMapReduce(_.line.kind)(_ => 1)(_ + _)
+        .toVector
+        .sortBy(_._1.ordinal)
+      Option
+        .when(counts.nonEmpty)(
+          line(
+            counts
+              .map { (kind, count) =>
+                s"$count ${raw(kind.record)}${if count == 1 then "" else "s"}"
+              }
+              .mkString(
+                ", "
+              ) + " belong to sources still to be decided: they are matched inside the pair once it is merged"
+          )
+        )
+        .toVector
     def lines(value: PlanRequirements): Vector[PlanQuestions.Text] =
       val local = value.input.runs.local.map(row => row.uid -> row).toMap
       val finalRows = value.rows.map(row => row.line.foreign -> row.line).toMap

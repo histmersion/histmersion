@@ -4,16 +4,91 @@ package server
 import domain.kernel.problem.Problem
 import domain.library.LibraryPlan
 import kernel.Newtype
-import util.data.exchange.{Bundle, Diff3, Entry, MatchWeights, MergePlanner, PlanMatches, PlanMerge, PlanQuestions}
+import util.data.exchange.{
+  Bundle,
+  BundlePlan,
+  Diff3,
+  Entry,
+  MatchWeights,
+  MergePlanner,
+  PlanMatches,
+  PlanMerge,
+  PlanQuestions
+}
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Instant, ZoneOffset}
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+import scala.util.Try
+
 object MergeOracleView:
+  def rows(value: MergePlanner.Result): Vector[String] = value.rows.map { row =>
+    val line = row.line
+    s"Row(${line.kind.toString},${line.foreign.toString},${line.uid.toString},${Text.raw(line.label)},${Text.raw(line.foreignRev)},${Text.raw(line.rev)},${row.localRev.map(Text.raw(_)).toString},${row.decision.toString},${line.presence == BundlePlan.Presence.Deleted})"
+  }
+
+  def render(name: String, value: MergePlanner.Result, answers: Vector[PlanQuestions.Answer]): String =
+    val sections = effects(value) ++ Map(
+      "plan" -> Vector(pretty(plan(value, answers), 0)),
+      "rows" -> rows(value),
+      "apply: tally" -> Vector(writeToString(tally(value))),
+      "final lines" -> lines(value).map((name, json) => s"$name ${writeToString(payload(json))}")
+    )
+    val order = Vector(
+      "plan",
+      "rows",
+      "needs apply",
+      "old citekeys left out",
+      "notes",
+      "apply: folds",
+      "apply: renames",
+      "apply: snapshots",
+      "apply: versions",
+      "apply: copies",
+      "apply: attestations",
+      "apply: tombstones",
+      "apply: body renames",
+      "apply: reviews",
+      "apply: remember",
+      "apply: touch",
+      "apply: tally",
+      "final lines"
+    )
+    s"=== $name\n${wanted(value).mkString("\n")}\n" + order
+      .map(name => s"-- $name\n" + sections(name).map(_ + "\n").mkString)
+      .mkString + "\n"
+
+  private def pretty(value: Json, depth: Int): String =
+    def pad(level: Int): String = " " * (level * 2)
+    value.asObject match
+      case Some(fields) =>
+        val entries = fields.fields.map((name, child) =>
+          pad(depth + 1) + writeToString(Json.fromString(name)) + " : " + pretty(child, depth + 1)
+        )
+        "{\n" + (if entries.isEmpty then pad(depth + 1) else entries.mkString(",\n")) + "\n" + pad(depth) + "}"
+      case None =>
+        value.asArray match
+          case Some(values) =>
+            "[\n" + values.map(child => pad(depth + 1) + pretty(child, depth + 1)).mkString(",\n") + (if values.isEmpty
+                                                                                                      then ""
+                                                                                                      else "\n") + pad(
+              depth
+            ) + "]"
+          case None => writeToString(value)
+
+  private def payload(value: Json): Json = value.asObject match
+    case Some(fields) =>
+      Json.obj(fields.fields.map { (name, child) =>
+        name -> (if Set("updatedAt", "createdAt", "deletedAt")(name) then Moment.legacy(child) else payload(child))
+      }*)
+    case None => value.asArray.fold(value)(children => Json.fromValues(children.map(payload)))
+
   def effects(value: MergePlanner.Result): Map[String, Vector[String]] =
     val effects = value.merge.effects
     val kinds = value.rows.map(row => row.line.foreign -> row.line.kind).toMap
@@ -248,6 +323,10 @@ object MergeOracleView:
   private object Weight extends Newtype[Double, Pure]:
     def json(value: MatchWeights.Weight): Json = Json.fromDouble(unwrap(lift.carried(value))).get
   private object Moment extends Newtype[Instant, Pure]:
+    def legacy(value: Json): Json = value.asString
+      .flatMap(text => Try(Instant.parse(text)).toOption)
+      .map(instant => json(Bundle.Time.lift.carried(carry(instant))))
+      .getOrElse(value)
     def json(value: Bundle.Time): Json = Json.fromString(written(value))
     def written(value: Bundle.Time): String =
       DateTimeFormatter

@@ -611,6 +611,8 @@ final case class LibraryPlan(
       )
     sourceMerges
       .flatMap(renamedMerged(answers, _))
+      .map(_.modify(_.notices).using(confidenceNotices(context) ++ _))
+      .flatMap(relabelFindings(context, _))
       .map(_.modify(_.notes).using(_ ++ notes))
       .flatMap(merge =>
         replaced(merge.replacements).map(next =>
@@ -650,6 +652,66 @@ final case class LibraryPlan(
           oldNames(held.modify(_.relabels).setTo(relabels), merge)
         )
       )
+
+  private def confidenceNotices(context: PairQuestions): Vector[PlanQuestions.Text] =
+    val pairs = matching(context.input).pairs.map(pair => pair.right.line.foreign -> pair).toMap
+    sources.right.flatMap(right =>
+      pairs.get(right.line.foreign).toVector.flatMap(owned).collect {
+        case Finding.Match.Same(right, left)
+            if right.confidence.nonEmpty && left.confidence.nonEmpty && right.confidence != left.confidence =>
+          Text.cautious(left = left.id, right = right.id)
+      }
+    )
+
+  private def relabelFindings(context: PairQuestions, previous: PlanMerge): Either[Problems, PlanMerge] =
+    val colliding = sources.right
+      .filter(right =>
+        context.fates.get(right.line.foreign).exists {
+          case SourceFate.New | SourceFate.Gate(_, _)                          => true
+          case SourceFate.Same(_, _) | SourceFate.Deleted | SourceFate.Auto(_) => false
+        } && sources.left.exists(left => left.value.citekey == right.value.citekey || left.aliases(right.value.citekey))
+      )
+      .map(_.line.uid)
+      .toSet
+    var taken = findings.left.map(_.value.id).toSet ++ previous.replacements
+      .filter(_.kind == Kind.Finding)
+      .flatMap(line => Finding.Id.lift.parsed(line.label).toOption)
+    context.rows
+      .filter(row =>
+        row.line.kind == Kind.Finding && row.decision == BundlePlan.Decision.Insert &&
+          !previous.replacements.exists(_.foreign == row.line.foreign) && !row.line.source.exists(colliding)
+      )
+      .foldLeft[Either[Problems, PlanMerge]](Right(previous)) { (done, row) =>
+        val offered = findings.right.find(_.line.foreign == row.line.foreign)
+        val collision = offered.filter(right =>
+          findings.left.exists(left => left.value.id == right.value.id && left.value.uid != right.value.uid)
+        )
+        collision.fold(done) { right =>
+          for
+            accumulated <- done
+            key <- Finding.Id.source(right.value.id).toRight(NonEmptyVector.one(Refused.Finding(right.line.foreign)))
+            id <- Finding.Id
+              .following(key, taken, Finding.Count(1))
+              .headOption
+              .toRight(NonEmptyVector.one(Refused.Finding(right.line.foreign)))
+            next <- encoding.finding(right.value.modify(_.id).setTo(id), right, right.line.source)
+          yield
+            taken += id
+            accumulated
+              .modify(_.replacements)
+              .using(_ :+ next.line)
+              .modify(_.notices)
+              .using(_ :+ Text.renumbered(from = right.value.id, to = id))
+              .modify(_.requirements)
+              .using(
+                _ :+ PlanMerge.Requirement.Renumber(
+                  Kind.Finding,
+                  from = PlanRelabels.Label.lift.carried(right.value.id),
+                  to = PlanRelabels.Label.lift.carried(id)
+                )
+              )
+        }
+      }
 
   private def oldNames(next: LibraryPlan, merge: PlanMerge): PlanRun.Changed =
     val offered = if rawSources.nonEmpty then rawSources else sources.right
@@ -843,6 +905,16 @@ object LibraryPlan:
     def outcome: Outcome = Outcome.Conflict
 
   private object Text extends Newtype[String, Pure]:
+    def cautious(left: Finding.Id, right: Finding.Id): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
+      carry(
+        s"finding ${unwrap(lift.carried(left))}: the same claim as the bundle's ${unwrap(lift.carried(right))} at another confidence — the more cautious is kept"
+      )
+    )
+    def renumbered(from: Finding.Id, to: Finding.Id): PlanQuestions.Text = PlanQuestions.Text.lift.carried(
+      carry(
+        s"finding ${unwrap(lift.carried(from))}: that id is another finding's here — the bundle's arrives as ${unwrap(lift.carried(to))}"
+      )
+    )
     def keptName(
         raw: Source.Matcher.Candidate,
         current: Source.Matcher.Candidate,
