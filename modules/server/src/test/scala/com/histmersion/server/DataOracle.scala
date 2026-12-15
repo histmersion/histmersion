@@ -97,3 +97,20 @@ object DataOracle:
       if digest(result) == step.sha256 then Right(result) else Left(s"${step.id}: the replay differs from master")
     case "notYet" => Left(s"${step.id}: ${step.owner} requires ${step.dependencies.mkString(",")}")
     case other    => Left(s"${step.id}: unsupported or unproved M8 status $other")
+
+  def replaySection(answer: String, heading: String, actual: String): Either[String, String] =
+    val entries = steps.filter(_.answer == answer)
+    val start = entries.indexWhere(_.heading == heading)
+    if start < 0 then Left(s"$answer: missing section $heading")
+    else
+      val selected = if heading.startsWith("=== ") then
+        entries.drop(start + 1).takeWhile(!_.heading.startsWith("=== ")).prepended(entries(start))
+      else Vector(entries(start))
+      val lines = actual.linesIterator.toVector
+      val offset = entries(start).line
+      val failures = selected.zipWithIndex.flatMap { (step, index) =>
+        val end = selected.lift(index + 1).fold(lines.size)(_.line - offset)
+        val block = lines.slice(step.line - offset, end).mkString("", "\n", "\n")
+        replay(step)(block).left.toOption
+      }
+      failures.headOption.toLeft(actual)
