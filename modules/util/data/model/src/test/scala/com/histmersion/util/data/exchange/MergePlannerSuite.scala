@@ -298,7 +298,7 @@ object MergePlannerSuite:
   ) extends PlanRun:
     def labels: Map[Kind, Set[PlanRelabels.Label]] = local.groupMap(_.kind)(_.label).view.mapValues(_.toSet).toMap
     def bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
-    def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRun] =
+    private def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRun] =
       Right(
         new Run(
           owner = owner,
@@ -312,13 +312,14 @@ object MergePlannerSuite:
           validation = validation
         )
       )
-    def matches: Vector[SourcePair] = matched
+    def matches(input: MergePlanner.Input): Vector[SourcePair] = matched
     def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = sources
     def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = owned
     override def rowQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = super.rowQuestions(context) ++ rows
     override def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
       validation.map(Left(_))
-    def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanMerge] = Right(merge)
+    def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
+      replaced(merge.replacements).map(next => PlanRun.Changed(next, merge))
     def localized(
         mapped: Map[Id[Record], Id[Record]],
         labels: Map[Id[Record], PlanRelabels.Label]

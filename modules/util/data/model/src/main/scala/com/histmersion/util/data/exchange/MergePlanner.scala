@@ -9,6 +9,7 @@ import util.database.{SharedState, SharedTransactor}
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.nio.charset.StandardCharsets.UTF_8
@@ -103,9 +104,11 @@ object MergePlanner:
       _ <- duplicate(raw.map(_.foreign)).map(uid => NonEmptyVector.one(Refused.DuplicateForeign(uid))).toLeft(())
       _ <- duplicate(input.runs.local.map(_.uid)).map(uid => NonEmptyVector.one(Refused.DuplicateLocal(uid))).toLeft(())
       runs <- input.runs.localized(mapped, labels)
-      pairs = runs.matches.sortWith((one, other) =>
-        if one.right == other.right then one.left.precedes(other.left) else one.right.precedes(other.right)
-      )
+      pairs = runs
+        .matches(input)
+        .sortWith((one, other) =>
+          if one.right == other.right then one.left.precedes(other.left) else one.right.precedes(other.right)
+        )
       fates = raw
         .filter(line => line.kind == Kind.Source && line.presence == BundlePlan.Presence.Live)
         .map { source =>
@@ -157,14 +160,16 @@ object MergePlanner:
         )
         .toMap
       resolved = questions.resolved(answers, input.remembered, editions, invalid)
-      contributions <- runs.merged(owning, resolved)
+      changed <- runs.merged(owning, resolved)
+      contributions = changed.merge
       folds <- PlanFolds.of(contributions.folds)
       _ <- validRenames(input, raw, contributions.renames)
       renamed = (contributions.replacements.map(line => line.uid -> line.label) ++
         contributions.renames.map(rename => rename.uid -> rename.to)).toMap
-      rewritten <- runs.replaced(contributions.replacements)
-      folded <- rewritten.localized(folds.folds.map(fold => fold.from -> fold.to).toMap, renamed)
+      folded <- changed.next.localized(folds.folds.map(fold => fold.from -> fold.to).toMap, renamed)
+      projected <- folded.projected
     yield
+      val emitted = contributions.modify(_.entries).using(_ ++ projected)
       val finalLines = folded.foreign.map(line => line.foreign -> line).toMap
       val issueOf = resolved.issues.filter(_.condition.isEmpty)
       val resolvedRows = initial.map { row =>
@@ -253,13 +258,13 @@ object MergePlanner:
         .map(dependency =>
           NonEmptyVector.one(Refused.MissingReference(owner = dependency.owner, target = dependency.target))
         )
-      val hash = Hash.of(input.manifest, rows, resolved, contributions, problems, fates)
+      val hash = Hash.of(input.manifest, rows, resolved, emitted, problems, fates)
       Result(
         hash,
         rows,
         resolved,
         fates,
-        contributions,
+        emitted,
         problems,
         missing.filter(_.requirement == BundlePlan.Requirement.Optional)
       )

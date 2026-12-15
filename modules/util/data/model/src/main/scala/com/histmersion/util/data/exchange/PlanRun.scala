@@ -12,12 +12,12 @@ trait PlanRun:
   def local: Vector[BundlePlan.Line]
   def labels: Map[Kind, Set[PlanRelabels.Label]]
   def bodies: Map[Bundle.Digest, Diff3.Text]
-  def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRun]
+  def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
   def localized(
       mapped: Map[Id[Record], Id[Record]],
       labels: Map[Id[Record], PlanRelabels.Label]
   ): Either[Problems, PlanRun]
-  def matches: Vector[SourcePair]
+  def matches(input: MergePlanner.Input): Vector[SourcePair]
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue]
   def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue]
   def rowQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] =
@@ -45,7 +45,7 @@ trait PlanRun:
         Option.when(!deleted)(
           PlanQuestions.Side(
             row.line.foreign,
-            foreign.find(_.foreign == row.line.foreign).fold(row.line.label)(_.label),
+            context.input.runs.foreign.find(_.foreign == row.line.foreign).fold(row.line.label)(_.label),
             Vector.empty
           )
         ),
@@ -58,4 +58,7 @@ trait PlanRun:
       )
     }
   def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] = None
-  def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanMerge]
+  def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed]
+
+object PlanRun:
+  final case class Changed(next: PlanRun, merge: PlanMerge)

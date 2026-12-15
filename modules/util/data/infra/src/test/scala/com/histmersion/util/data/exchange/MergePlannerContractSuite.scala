@@ -14,7 +14,6 @@ import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
-import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
@@ -185,18 +184,15 @@ final class MergePlannerContractSuite extends FunSuite:
     def owner: Contribution.Owner = Contribution.Owner("probe")
     def labels: Map[Kind, Set[PlanRelabels.Label]] = Map(Kind.Source -> local.map(_.label).toSet)
     def bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
-    def replaced(lines: Vector[BundlePlan.Line]): Either[Problems, PlanRun] =
-      Right(this.modify(_.foreign).using(_.map(line => lines.find(_.foreign == line.foreign).getOrElse(line))))
-    def matches: Vector[SourcePair] = Vector.empty
+    def matches(input: MergePlanner.Input): Vector[SourcePair] = Vector.empty
     def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
     def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
     def localized(
         mapped: Map[Id[Record], Id[Record]],
         labels: Map[Id[Record], PlanRelabels.Label]
     ): Either[Problems, PlanRun] = Right(this)
-    def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanMerge] = Right(
-      PlanMerge.empty
-    )
+    def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
+      Right(PlanRun.Changed(this, PlanMerge.empty))
 
   Twin.values.foreach { twin =>
     val name = twin match
