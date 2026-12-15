@@ -22,13 +22,13 @@ final class TextMergeSuite extends FunSuite:
     assertEquals(
       result.hunks,
       Vector(
-        TextMerge.Hunk.Agreed(Article.Body("Intro.\n")),
+        TextMerge.Hunk.Agreed(Vector(TextMerge.Line("Intro."), TextMerge.Line(""))),
         TextMerge.Hunk.Conflict(
-          base = Article.Body("Middle."),
-          left = Article.Body("Middle at home."),
-          right = Article.Body("Middle at work.")
+          base = Vector(TextMerge.Line("Middle.")),
+          left = Vector(TextMerge.Line("Middle at home.")),
+          right = Vector(TextMerge.Line("Middle at work."))
         ),
-        TextMerge.Hunk.Agreed(Article.Body("\nEnd."))
+        TextMerge.Hunk.Agreed(Vector(TextMerge.Line(""), TextMerge.Line("End.")))
       )
     )
 
@@ -55,4 +55,19 @@ final class TextMergeSuite extends FunSuite:
         right = Article.Body("a\nrepeat\nrepeat\nz\nnew")
       ).result.body,
       Some(Article.Body("a\nrepeat\nz\nnew"))
+    )
+
+  test("an insertion has no base lines while replacement of a blank line retains that line"):
+    val left = Article.Body("a\nx\nb")
+    val right = Article.Body("a\ny\nb")
+    val insertion = TextMerge(base = Article.Body("a\nb"), left = left, right = right).result
+    val replacement = TextMerge(base = Article.Body("a\n\nb"), left = left, right = right).result
+    val changes = Vector(TextMerge.Line("x")) -> Vector(TextMerge.Line("y"))
+    assertEquals(
+      insertion.hunks.collect { case value @ TextMerge.Hunk.Conflict(_, _, _) => value },
+      Vector(TextMerge.Hunk.Conflict(base = Vector.empty, left = changes._1, right = changes._2))
+    )
+    assertEquals(
+      replacement.hunks.collect { case value @ TextMerge.Hunk.Conflict(_, _, _) => value },
+      Vector(TextMerge.Hunk.Conflict(base = Vector(TextMerge.Line("")), left = changes._1, right = changes._2))
     )

@@ -9,6 +9,7 @@ import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import kernel.Words
+import util.data.exchange.Carried
 import util.database.SharedState
 import util.identity.Record
 import util.nonempty.NonEmptyVector
@@ -108,7 +109,9 @@ object ArticleService:
     def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
       transactor.write(repository.delete(slug))
 
-  final class InMemory(state: SharedState[ResearchState]) extends ArticleService:
+  final class InMemory(state: SharedState[ResearchState], site: Option[Carried.Site] = None) extends ArticleService:
+    private def recorded(before: ResearchState, after: ResearchState): ResearchState =
+      site.fold(after)(after.recorded(before, _))
     def inventory: Either[Problems, ResearchInventory] = Right(ResearchInventory.of(state.get()))
     def load(slug: Slug): Either[Problems, Option[Article]] =
       Right(state.get().articles.get(slug))
@@ -200,7 +203,9 @@ object ArticleService:
           kept.rewritten(rewrite, creator) match
             case Left(problems)            => Left(problems)
             case Right((written, article)) =>
-              if state.compareAndSet(before = kept, after = written) then Right(article) else attempt()
+              if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then
+                Right(article)
+              else attempt()
         attempt()
       }
     def written(write: Article.Written, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Article] =
@@ -209,7 +214,8 @@ object ArticleService:
         def attempt(): Article =
           val kept = state.get()
           val (written, article) = kept.written(write, creator)
-          if state.compareAndSet(before = kept, after = written) then article else attempt()
+          if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then article
+          else attempt()
         Right(attempt())
       }
     def patched(patched: Article.Patched, creator: Creator)(using
@@ -222,7 +228,9 @@ object ArticleService:
           kept.patched(patched, creator) match
             case Left(problems)            => Left(problems)
             case Right((written, article)) =>
-              if state.compareAndSet(before = kept, after = written) then Right(article) else attempt()
+              if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then
+                Right(article)
+              else attempt()
         attempt()
       }
     def mentioning(slug: Slug): Either[Problems, Vector[Article]] =
@@ -237,7 +245,8 @@ object ArticleService:
           kept.renamed(planned, creator) match
             case Left(problems)         => Left(problems)
             case Right((written, done)) =>
-              if state.compareAndSet(before = kept, after = written) then Right(done) else attempt()
+              if state.compareAndSet(before = kept, after = recorded(before = kept, after = written)) then Right(done)
+              else attempt()
         attempt()
       }
     def deleted(slug: Slug)(using Granted.ResearchWrite): Either[Problems, Article] =
