@@ -1,7 +1,12 @@
 package com.histmersion
 package domain.media.assets
 
+import domain.kernel.entity.Id
+import util.identity.Record
+
 import munit.FunSuite
+
+import java.util.UUID
 
 final class AssetPlanSuite extends FunSuite:
   private def bytes(text: String): Bytes = Bytes.from(text.getBytes("UTF-8").toVector)
@@ -65,3 +70,63 @@ final class AssetPlanSuite extends FunSuite:
   test("names use code-point order for case, punctuation, accents and supplementary Unicode"):
     val names = Vector("z", "é", "A", "_", "\uE000", "𐀀", "a")
     assertEquals(Name.ordered(names.flatMap(Name.from)).map(Name.text), Vector("A", "_", "a", "z", "é", "\uE000", "𐀀"))
+
+  private def uid(number: Long): Id[Record] = Id.of[Record](UUID(0L, number))
+  private def planned(number: Long, source: Long, name: String, content: String): AssetPlan.Figure =
+    AssetPlan.Figure(uid = uid(number), source = uid(source), Name.safe(name), Bytes.sha256(bytes(content)))
+
+  test("source folds match equal figure hashes once and retain the local record identity"):
+    val local = Vector(
+      planned(number = 1L, source = 10L, name = "a.png", content = "same"),
+      planned(number = 2L, source = 10L, name = "b.png", content = "same")
+    )
+    val incoming = Vector(
+      planned(number = 3L, source = 20L, name = "c.png", content = "same"),
+      planned(number = 4L, source = 20L, name = "d.png", content = "same"),
+      planned(number = 5L, source = 20L, name = "e.png", content = "same")
+    )
+    val result = AssetPlan.reconcile(
+      local = local,
+      incoming = incoming,
+      Vector(AssetPlan.Pair(local = uid(10L), incoming = uid(20L), AssetPlan.Body.Incoming)),
+      Name.safe("work")
+    )
+    assertEquals(result.folded, Map(uid(3L) -> uid(1L), uid(4L) -> uid(2L)))
+    assertEquals(result.renamed, Vector.empty)
+    assertEquals(result.bodies, Vector.empty)
+
+  test("name collisions reserve prior renamed figures and rewrite only an incoming source body"):
+    val local = Vector(planned(number = 1L, source = 10L, name = "a.png", content = "local"))
+    val incoming = Vector(
+      planned(number = 3L, source = 20L, name = "a-work.png", content = "third"),
+      planned(number = 2L, source = 20L, name = "a.png", content = "second")
+    )
+    val pair = AssetPlan.Pair(local = uid(10L), incoming = uid(20L), AssetPlan.Body.Incoming)
+    val result = AssetPlan.reconcile(local = local, incoming = incoming, Vector(pair), Name.safe("work"))
+    assertEquals(result.folded, Map.empty)
+    assertEquals(
+      result.renamed,
+      Vector(AssetPlan.Renamed(uid(2L), Name.safe("a-work-2.png")))
+    )
+    assertEquals(
+      result.bodies,
+      Vector(AssetPlan.BodyRename(uid(10L), from = Name.safe("a.png"), to = Name.safe("a-work-2.png")))
+    )
+    val keeping = AssetPlan.reconcile(
+      local = local,
+      incoming = incoming,
+      Vector(AssetPlan.Pair(local = uid(10L), incoming = uid(20L), AssetPlan.Body.Local)),
+      Name.safe("work")
+    )
+    assertEquals(keeping.renamed, result.renamed)
+    assertEquals(keeping.bodies, Vector.empty)
+
+  test("known asset identities stay unchanged"):
+    val local = Vector(planned(number = 1L, source = 10L, name = "taken.png", content = "local"))
+    val incoming = Vector(
+      planned(number = 1L, source = 10L, name = "taken.png", content = "updated"),
+      planned(number = 2L, source = 20L, name = "taken.png", content = "same")
+    )
+    val result =
+      AssetPlan.reconcile(local = local, incoming = incoming, Vector.empty, Name.safe("work"), Map(uid(2L) -> uid(1L)))
+    assertEquals(result, AssetPlan(Map(uid(2L) -> uid(1L)), Vector.empty, Vector.empty))

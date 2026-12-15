@@ -5028,8 +5028,9 @@ including their JS/verified parts, operations and util-settings-config. Architec
 passes 22 cases in 11 suites. The final server sweep passes 1,518 cases in 166
 suites, zero failures or ignores, including the real converter. The full format
 check passes its negative canary and every tracked source; the final package/import
-audit inspects 69 Scala sources and reports zero changes. Evidence is under
-`target/m7-s9-{gates,gates-final,server-final,format-check,imports-final}.log`.
+audit inspects 69 Scala sources and reports zero changes. The touched-part sweep
+is in `target/m7-s9-gates.log`; final follow-up validation is in
+`m7-s9-{final-gates,final-formatted,imports-complete}.log` under `target/`.
 
 Source replay now compares the original illustration field rather than dropping
 it: the main library replay has 145 exact rows. The remaining M9 identity and
@@ -5164,3 +5165,51 @@ S9 remains held on cold and concurrent latency and the remaining production
 mutation coverage. S10's exchange contribution and M8 handoff remain undone.
 The two Kindlings release holds and M9 attribution hold recorded earlier remain
 unchanged.
+
+## S10 pure preparation and enforcement prerequisite (2026-12-15)
+
+The signed preparation subject is **Plan source figure and semantic link folds**.
+It owns exactly these files, plus this evidence section:
+
+| part | files |
+|---|---|
+| media-model assets | `assets/AssetPlan.scala`; test `assets/AssetPlanSuite.scala` |
+| media-model links | `links/AssetLinkPlan.scala`; test `links/AssetLinkPlanSuite.scala` |
+
+The pure asset plan matches equal hashes one to one when sources fold, preserves
+known/local identities, reserves names in code-point order and emits safe rename
+decisions. Source-body rename decisions are emitted only when the incoming body
+is retained. Semantic links deduplicate after asset and referable-target identity
+folds, with deterministic local UID preference. These are preparation for the
+owner adapter, not an implemented exchange contribution or apply engine.
+The focused plan run passes 12 cases in two suites; the complete media-model run
+passes 70 cases in 15 suites. Root compilation, architecture and the final full
+server run also pass with these sources, as recorded above.
+
+S10 stops at its required EWKB dependency under this task's explicit instruction:
+**"no enforcement edits (stop and report if one is needed)"**. The media bundle
+must preserve EWKB geometry on both twins, including points created in memory.
+Passing through stored database bytes alone cannot supply that memory behavior.
+The shared codec already lives in `boundary-geometry`, but
+`project/enforcement/Architecture.scala` declares
+`geometryWriters = Seq("catalogue")`; only those infra parts receive the edge.
+`rewrite/enforcement.md` §5.1 explicitly says the geometry boundary
+**"is used by `catalogue-infra` only"**. The contribution implementation stopped
+at dependency review before adding an import outside that graph.
+
+The concrete owner proposal is a separate enforcement prerequisite,
+**Grant media the shared EWKB boundary**: review adding `media` alongside
+`catalogue` in the geometry-writer edge, retaining the shared codec and all other
+rules and canaries. It must follow the integrity process; no exception or change
+to that enforcement was made here. After that prerequisite, the implementation
+subject is **Contribute media figures and semantic links to exchange**.
+
+Remaining S10 work is the owned metadata/read-write and streaming-blob ports,
+the asset/link carried codecs and contribution binding through util-data, scope
+and since selection, source/target identities through owning services,
+metadata-only updates and tombstones, the media-licence check and its test-side
+runner, generated-checkpoint projections and database/memory contracts, mirror
+byte/name access, registry/data-tree/storage/job-kind evidence and the M8 handoff
+ledger. Full exchange execution remains M8's. M8 S5d still waits on this handoff.
+Neither Kindlings hold was worked around or repinned. No enforcement, compiler
+plugin, canary, workflow, original answer or snapshot changed.
