@@ -16,6 +16,7 @@ final class InMemorySharedTransactionSuite extends SharedTransactionContract:
       Right(())
 
     def values: Vector[Int] = state.get()
+    def snapshotValues: Vector[Int] = state.get()
 
     def refuse(problems: Problems): Either[Problems, Unit] = state.joined(Left(problems))
     def missing(problems: Problems): Either[Problems, Unit] = Left(problems)

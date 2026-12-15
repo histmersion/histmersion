@@ -42,6 +42,11 @@ final class PostgresSharedTransactionSuite extends SharedTransactionContract:
         .read(sql"SELECT n FROM shared_probe WHERE feature = $feature ORDER BY n".query[Int].rows)
         .fold(problems => fail(problems.toString), identity)
 
+    def snapshotValues: Vector[Int] =
+      transactor
+        .snapshot(sql"SELECT n FROM shared_probe WHERE feature = $feature ORDER BY n".query[Int].rows)
+        .fold(problems => fail(problems.toString), identity)
+
     def refuse(problems: Problems): Either[Problems, Unit] = transactor.write(Left(problems))
     def missing(problems: Problems): Either[Problems, Unit] = transactor.read(Left(problems))
     def composedRefusal(problems: Problems): Either[Problems, Unit] = transactor.atomically {
@@ -53,4 +58,15 @@ final class PostgresSharedTransactionSuite extends SharedTransactionContract:
     def ordinaryRefusal(problems: Problems): Either[Problems, Unit] = transactor.write {
       val _ = committedChild
       Left(problems)
+    }
+
+  test("a shared read-only scope uses one repeatable-read database snapshot"):
+    TestDatabase.scratch("shared-snapshot-isolation") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("shared-snapshot-isolation")) { database =>
+        val transactor = database.transactor
+        val result = transactor.readOnly {
+          transactor.read(sql"SELECT current_setting('transaction_isolation')".query[String].rows)
+        }
+        assertEquals(result, Right(Vector("repeatable read")))
+      }
     }

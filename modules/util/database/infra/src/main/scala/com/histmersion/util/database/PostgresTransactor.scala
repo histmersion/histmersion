@@ -71,7 +71,7 @@ final class PostgresTransactor private[database] (
     else
       def opened: Either[Problems, A] =
         try
-          val driver = if mode == PostgresTransactor.Mode.ReadOnly then reads else writes
+          val driver = if mode == PostgresTransactor.Mode.ReadOnly then snapshots else writes
           driver.transact {
             val scope = PostgresTransactor.Scope(summon[DbTx], mode, pool)
             scope.owner.lock()
@@ -91,7 +91,11 @@ final class PostgresTransactor private[database] (
       admitted(opened)
 
   def snapshot[A](work: ReadTx ?=> A)(using NotGiven[ReadTx]): A =
-    fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
+    if current.isBound then
+      val scope = current.get()
+      scope.check(pool)
+      work(using Connected.Read(scope.connection, observer))
+    else fenced(snapshots.transact(work(using Connected.Read(summon[DbTx], observer))))
 
   private def fenced[A](work: => A): A = quiet match
     case Some(guard) => guard(work).fold(problems => throw Problem.Raised(problems), identity)
