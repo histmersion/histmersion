@@ -1113,8 +1113,9 @@ Remaining acceptance and owner questions:
   contract on both listing twins pins trimmed/blank/unknown/case-sensitive goals, source-only links, dangling
   sources, combined criteria, deduplication, kind counts and pagination. The crafted oracle has no goal-filter
   answer, so no master answer was re-recorded. The help snapshot changes only by adding `--goal <value>`.
-- The new repair spelling `article lint fix <slug>` versus master's `article lint <slug> --fix` is a new
-  December 15 proposal, recorded in migration §6. The typed separate write remains fully guarded and tested.
+- The repair spelling `article lint fix <slug>` versus master's `article lint <slug> --fix` is an accepted
+  intended difference, owner decision 2026-12-15, recorded in migration §6. The typed separate write remains
+  fully guarded and tested.
 - M8 still owns S5c and every named import/merge/apply/ledger/mirror/global-lint join, including final rows in
   the two exchange scenarios. The exact 176 headings are in `r17-m8-handoff.tsv`; payload tests close none of them.
 - M5 plan §5 restored-copy counts, density/query/latency measurements, full read/write/cross-read and real-note
@@ -1129,3 +1130,65 @@ Signed commit boundaries (the final audit commit also carries this validation re
 | Gather research data contributions and atomic inventory (`3b52fee762`) | research-model `ResearchInventory.scala`, `Article.scala`, `ArticleService.scala`; research-infra `PostgresArticleRepository.scala`, `ArticleServiceContract.scala`, `InMemoryArticleServiceSuite.scala`, `PostgresArticleServiceSuite.scala`, `WritingServiceContract.scala`; research-surface `ResearchData.scala`; server `Composition.scala`, `data/Contributions.scala` |
 | Pin research exchange payload and handoff contracts (`dbbbf18407`) | research-wire `exchange/Payload.scala`; server `ResearchExchangeContractSuite.scala`, `ResearchHandoffSuite.scala`; `contract/research/{article,alias,version}.json`, `version-body.txt`; `oracle/research/r17-audit.tsv`, `r17-m8-handoff.tsv` |
 | Audit research surfaces and apply recorded M5 decisions | research-wire `ArticleOperations.scala`; CLI `CliHelpSnapshotSuite.scala`, `contract/article-help.txt`, immutable `contract/master-4bbd94b98/cli-help.txt`; server `ResearchOracleReplaySuite.scala`, `ResearchHandoffSuite.scala`, `oracle/research/ledger.tsv`, updated `r17-audit.tsv`; `rewrite/migration.md`, `rewrite/m5/r17-handoff.md`, this acceptance file |
+
+## R17 owner decisions applied, 2026-12-15
+
+All three decisions are implemented. The invalid MCP article call keeps next's marked tool error with problem
+sentences; `articles:835` is `intended` with the dated migration §6 decision cited in its ledger prerequisites.
+The recorded master request is replayed with the already accepted `article` to `body` argument projection.
+`ArticlePutSuite` requires `isError: true`, the unknown key in the problem sentence, no `-32602`, and no write.
+The complete 454-case oracle replay passes without changing a master answer or checkpoint.
+
+The goal filter follows master `ArticleArgs`, `FilterSql.where` and `FilterSql.articleWhere`: trim a goal,
+ignore a blank one, match its exact source links, and require the same existing cited source to satisfy all
+source criteria. `ListingService` reads only automation's public `SubjectService.links` and library's public
+source membership port. Both listing twins run the same nine-case contract; its three added cases pin goal
+semantics, combined filters, dangling links, counts, deduplication and paging. REST/MCP execution and the
+generated CLI invocation are tested too. No goal-filter answer exists in the original research oracle, so
+the added contracts pin the inspected master behavior. Only `--goal <value>` is added to next's help snapshot.
+
+Next's `article lint fix <slug>` spelling is accepted in migration §6 with the owner decision 2026-12-15.
+Its separate write operation, grant and guarded repair retain their existing contract evidence.
+
+Signed commit boundaries for this follow-up:
+
+| subject | files |
+|---|---|
+| Accept the article MCP refusal envelope decision (`664d172960`) | server `oracle/research/ledger.tsv`, `r17-audit.tsv`, `ResearchHandoffSuite.scala`, `ResearchOracleReplaySuite.scala`, `views/ArticlePutSuite.scala`; `rewrite/migration.md`, `rewrite/m5/r17-handoff.md`, this acceptance file |
+| Restore the goal filter on article listings (`5994015ca4`) | automation-model `Goal.scala`, `GoalSuite.scala`; research-model `Listing.scala`, `ListingService.scala`; research-infra `ListingServiceContract.scala`; research-wire `Listing.scala`, `ArticleOperations.scala`; research-surface `ListControllers.scala`; server `Composition.scala`, `views/ArticleReadsSuite.scala`; CLI `CliHelpSnapshotSuite.scala`, `contract/article-help.txt`; `rewrite/m5/r17-handoff.md`, this acceptance file |
+| Accept the article lint repair command spelling | `rewrite/migration.md`, `rewrite/m5/r17-handoff.md`, this acceptance file, including the follow-up validation record |
+
+Validation uses the repository-pinned GraalVM CE 25.6.5.1 (Java 25.0.5.1), sbt 2.1.2 and product compiler
+3.10.2-RC2. `sbt --server -batch` retains the scratch-database and converter environment; each test selection
+uses `testOnly *`. Research infra is sequential; server retains R13's transient headless, one-suite-per-fork,
+one-fork-at-a-time settings. No repository build or enforcement setting changes.
+
+| check | suites | executed tests | result |
+|---|---:|---:|---|
+| root `Test/compile` | — | — | passed |
+| all seven `research-*` parts, `testOnly *` | 55 | 375 | passed |
+| all seven `automation-*` parts, `testOnly *` | 2 | 2 | passed; only model currently defines suites |
+| `architecture/testOnly *` | 10 | 20 | passed |
+| `cli/testOnly *` | 11 | 80 | passed |
+| `server/testOnly *` | 112 | 986 | passed, including the enabled real converter database test |
+| total | **190** | **1,463** | **zero failures, zero ignored tests** |
+
+Every selection executed without cached test results. The converter used a temporary copy of this checkout's
+`converter/app.py` and an existing prepared interpreter; no packages were installed. Its scope-stop assertion
+passed. All database work used scratch `*_test` databases on `127.0.0.1:55473`; fixtures cleaned up their own
+databases, and unrelated concurrently running scratch fixtures were left alone.
+
+`scripts/enforcement/format-check.sh` passes, including the unparseable-source canary. The import audit
+inspects all 14 changed Scala files with zero required changes. The four original research answer hashes and
+the master CLI help hash remain unchanged; no enforcement file changes. The final validation log is
+`target/r17-owner-final-validation-2.log`; formatting and import logs are `target/r17-owner-final-format.log`
+and `target/r17-owner-imports.log`.
+
+Preliminary attempts were corrected before this complete run: an in-progress compile saw
+`value stated is not a member of object com.histmersion.domain.automation.subjects.Goal.Slug` and `E-FORMAT`
+before the edits and formatting were complete. A formatter invocation using the shell's older JDK reported
+`UnsupportedClassVersionError` (class version 67, runtime up to 66); setting both `JAVA_HOME` and `PATH` to the
+pinned JDK resolved it. A transient sbt setting reported `Not found: research` until the project was referenced
+as `LocalProject("research-infra")`. The final command executed all 18 requested compile/test selections and
+exited successfully. No enforcement change, remaining blocker or further owner decision is needed for these
+three decisions; the broader corpus/native M5 acceptance gaps above remain open.
