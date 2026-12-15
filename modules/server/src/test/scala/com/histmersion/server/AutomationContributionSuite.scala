@@ -14,7 +14,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
-import server.data.IdentityContribution
+import server.data.{IdentityContribution, IdentityProtocol}
 import util.data.backup.Backup
 import util.data.exchange.{
   Bundle,
@@ -167,12 +167,13 @@ final class AutomationContributionSuite extends FunSuite:
     OracleAnswer(names).of(200, document).replaceAll("[0-9a-f]{64}", "DIGEST")
 
   private def carried(world: World): Vector[PlanMerge.Entry] =
-    val exchange = world.exchange
-    exchange.entries.flatMap(entry =>
-      rows(exchange, entry.name, Bundle.Scope(None)).map(row =>
-        PlanMerge.Entry(entry.name, value(codec.stamped(entry, row.payload, Bundle.File.Lines(1))))
-      )
+    carried(world.exchange) ++ carried(IdentityContribution(world.identity, codec))
+
+  private def carried(exchange: Carried): Vector[PlanMerge.Entry] = exchange.entries.flatMap(entry =>
+    rows(exchange, entry.name, Bundle.Scope(None)).map(row =>
+      PlanMerge.Entry(entry.name, value(codec.stamped(entry, row.payload, Bundle.File.Lines(1))))
     )
+  )
 
   private def request(work: World): MergePlanner.Request = MergePlanner.Request(
     Bundle.Manifest(
@@ -206,8 +207,10 @@ final class AutomationContributionSuite extends FunSuite:
       .fold(error => fail(error.toString), identity)
   )
 
-  private def planner(home: World): MergePlanner =
-    val registry = Registry.from(Vector(AutomationProtocol.contribution)).fold(error => fail(error.toString), identity)
+  private def planner(home: World, ledger: Map[Id[Record], MergePlanner.LedgerEntry] = Map.empty): MergePlanner =
+    val registry = Registry
+      .from(Vector(AutomationProtocol.contribution, IdentityProtocol.contribution))
+      .fold(error => fail(error.toString), identity)
     val foundation = new MergeRule.Set.Foundation:
       def detached: Either[Problems, MergeRule.Set.Base] = home.identity
         .snapshot(None)
@@ -215,14 +218,16 @@ final class AutomationContributionSuite extends FunSuite:
           MergeRule.Set.Base(
             Bundle.Instance(home.site.origin, Some(Origin.Label("home"))),
             state.redirects.map(row => row.retired -> row.current).toMap,
-            Map.empty,
+            ledger,
             state.tombstones.map(_.record).toSet,
             Set.empty,
             Map.empty,
             Vector.empty
           )
         )
-    val snapshots = value(MergeRule.Set.of(registry, Vector(home.exchange), foundation))
+    val snapshots = value(
+      MergeRule.Set.of(registry, Vector(home.exchange, IdentityContribution(home.identity, codec)), foundation)
+    )
     home.planning match
       case Some(state) => MergePlanner.InMemory(state, snapshots)
       case None        => MergePlanner(home.shared, snapshots)
@@ -230,6 +235,64 @@ final class AutomationContributionSuite extends FunSuite:
   private def readGrant: Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
 
   Twin.values.foreach { twin =>
+    test(s"${twin.label}: carried deletion ancestry asks before removing a goal changed here") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val original = goal(home, Goal.Slug("shared"), Goal.Title("Shared goal"))
+          value(home.goals.put(original, None)(using internal))
+          val incoming = original.modify(_.mark.origin).setTo(work.site.origin)
+          value(work.goals.put(incoming, None)(using internal))
+          val raw = carried(home).find(_.name == Kind.Goal.entry).get
+          val revision = readFromString[GoalLine](Text.raw(raw.payload)).rev.get
+          val ledger = Map(
+            original.mark.uid -> MergePlanner.LedgerEntry(
+              original.mark.uid,
+              BundlePlan.Ledger(BundlePlan.Rev.lift.carried(revision), Some(BundlePlan.Rev.lift.carried(revision)))
+            )
+          )
+          val _ = home.moment.updateAndGet(_.plusSeconds(1L))
+          val _ = work.moment.updateAndGet(_.plusSeconds(1L))
+          value(
+            home.goals.put(
+              original.modify(_.notes).setTo(Some(StoredGoal.Notes("Changed here"))),
+              Some(original.mark.updated)
+            )(using internal)
+          )
+          value(work.shared.atomically(work.goals.delete(incoming.mark.uid, incoming.mark.updated)(using internal)))
+          val before = carried(home) -> carried(work)
+          val service = planner(home, ledger)
+          val asked = request(work)
+          val open = value(service.plan(asked)(using readGrant))
+          assertEquals(open.rows.map(_.line.presence), Vector(BundlePlan.Presence.Deleted))
+          assertEquals(open.rows.map(_.line.label), Vector(PlanRelabels.Label.lift.carried(original.goal.slug)))
+          val issue = open.issues.issues.head.issue
+          assertEquals(issue.kind, PlanQuestions.Kind.DeletedThereChangedHere)
+          Vector(PlanQuestions.Alternative.KeepLeft, PlanQuestions.Alternative.KeepRight).foreach { alternative =>
+            val result = value(
+              service.plan(
+                asked
+                  .modify(_.answers)
+                  .setTo(
+                    Vector(
+                      PlanQuestions.Answer(issue.id, PlanQuestions.Choice(alternative, None), None)
+                    )
+                  )
+              )(using readGrant)
+            )
+            assertEquals(
+              result.rows.map(_.decision),
+              Vector(
+                if alternative == PlanQuestions.Alternative.KeepRight then BundlePlan.Decision.Delete
+                else BundlePlan.Decision.Kept
+              )
+            )
+          }
+          assertEquals(value(service.plan(asked)(using readGrant)).hash, open.hash)
+          assertEquals(carried(home) -> carried(work), before)
+        }
+      }
+    }
+
     test(s"${twin.label}: planning worklist labels retain the master's sixty-character prefix") {
       withWorld(twin) { home =>
         withWorld(Twin.Memory, 1000L) { work =>
@@ -456,7 +519,8 @@ final class AutomationContributionSuite extends FunSuite:
             )
             assertEquals(actual, expected(entry.name, since).map(normalized(_, Map.empty)), entry.name.toString)
           }
-          val tombstones = rows(IdentityContribution(world.identity), Entry.Name("entities/tombstones.ndjson"), scope)
+          val tombstones =
+            rows(IdentityContribution(world.identity, codec), Entry.Name("entities/tombstones.ndjson"), scope)
           val wanted = expected(Entry.Name("entities/tombstones.ndjson"), since).filter(_.contains("\"goal\""))
           assertEquals(
             tombstones.map(row => normalized(Text.raw(row.payload), names)),

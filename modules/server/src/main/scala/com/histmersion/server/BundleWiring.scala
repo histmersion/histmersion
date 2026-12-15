@@ -67,8 +67,9 @@ object BundleWiring:
       chunk
     )
 
-  def identity(transactor: Transactor): Carried = IdentityContribution(
-    IdentityExchange(transactor, PostgresIdentityExchange())
+  def identity(transactor: Transactor): IdentityContribution = IdentityContribution(
+    IdentityExchange(transactor, PostgresIdentityExchange()),
+    BundleEncoding.withManifests(ManifestEncoding())
   )
 
   def automation(

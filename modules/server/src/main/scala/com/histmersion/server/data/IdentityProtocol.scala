@@ -6,6 +6,13 @@ import util.data.registry.{Contribution, OwnedTable}
 import util.database.Schema
 
 object IdentityProtocol:
+  def tombstones: Entry = Entry(
+    Entry.Name("entities/tombstones.ndjson"),
+    None,
+    None,
+    Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(0))),
+    Vector.empty
+  )
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("util.identity"),
     stores = Vector.empty,
@@ -15,13 +22,5 @@ object IdentityProtocol:
       OwnedTable(Schema.Table("tombstones")),
       OwnedTable(Schema.Table("alias_tombstones"))
     ),
-    carried = Vector(
-      Entry(
-        Entry.Name("entities/tombstones.ndjson"),
-        None,
-        None,
-        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(0))),
-        Vector.empty
-      )
-    )
+    carried = Vector(tombstones)
   )
