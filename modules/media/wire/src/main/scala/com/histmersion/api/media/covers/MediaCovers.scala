@@ -13,6 +13,8 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
+
 object MediaCovers:
   final case class Request(
       dryRun: Option[Flag],
@@ -57,10 +59,23 @@ object MediaCovers:
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     def ordered(values: Vector[Text]): Vector[Text] = values.sortWith { (left, right) =>
-      val a = unwrap(left).codePoints().toArray
-      val b = unwrap(right).codePoints().toArray
-      a.iterator.zip(b.iterator).find((x, y) => x != y).fold(a.length < b.length)((x, y) => x < y)
+      precedes(left = unwrap(left), right = unwrap(right), leftAt = 0, rightAt = 0)
     }
+
+    @tailrec private def precedes(left: String, right: String, leftAt: Int, rightAt: Int): Boolean =
+      if leftAt >= left.length then rightAt < right.length
+      else if rightAt >= right.length then false
+      else
+        val one = left.codePointAt(leftAt)
+        val two = right.codePointAt(rightAt)
+        if one != two then one < two
+        else
+          precedes(
+            left = left,
+            right = right,
+            leftAt = leftAt + Character.charCount(one),
+            rightAt = rightAt + Character.charCount(two)
+          )
 
   def markdown(report: Report): Markdown =
     val mode = if report.dryRun == Flag(literal = true) then "dry run — nothing stored" else "stored"

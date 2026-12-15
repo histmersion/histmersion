@@ -43,6 +43,21 @@ final class MediaCoversSuite extends FunSuite:
       )
     )
     assertEquals(MediaCovers.Count.ranked(tallies).map(_.key.shown), Vector("á", "A", "a", "\uE000", "𐎀"))
+    assertEquals(
+      MediaCovers.Text
+        .ordered(
+          Vector(
+            MediaCovers.Text("A𐎀A"),
+            MediaCovers.Text("A𐎀"),
+            MediaCovers.Text("A"),
+            MediaCovers.Text("AA"),
+            MediaCovers.Text("A\uE000"),
+            MediaCovers.Text("")
+          )
+        )
+        .map(_.shown),
+      Vector("", "A", "AA", "A\uE000", "A𐎀", "A𐎀A")
+    )
 
   test("the shared report renders its preview, selection, skipped totals and failures"):
     val report = MediaCovers.Report(
