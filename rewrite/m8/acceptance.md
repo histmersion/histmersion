@@ -25,7 +25,7 @@ the named proof on the landed head; local evidence retains revision/limitations.
 | **S5c** research contribution | registered article/version/alias owner adapter, retained history, pure decisions and shared twin replay; §36 | S6/S8/S9 retain import/plan/apply/ledger/final-state execution; no complete exchange-scenario acceptance |
 | **S5d** media contribution | M7 S10 handoff planned | source-figure Asset/AssetLink/blob/rule adapters and exclusions; caption/name/hash/link conflicts, both plan rounds and incremental copy rows |
 | **S5e** goals/worklists/identity | registered owner services, carried projections, folds and merge follow-ups; shared contracts and unchanged data-answer comparisons; §35 | S6/S8/S9 retain global planning/import/apply/job orchestration; M9's engine is no prerequisite for these owner data paths |
-| **S6** planner/proofs | not started | complete 24,602-line planner answer, production decision adapters, generated laws and valid cache-off Stainless rename/fold/determinism verdicts |
+| **S6** planner/proofs | implemented and locally verified; §37 and [cache-off report](s6-verification.md); CI not run | all 24,602 planner lines and seven nonmedia domain rounds pass; media's two rounds remain pending on S5d |
 | **S7** sessions/resolutions/history | not started | session/plan/template/readback/list/show/ledger REST/MCP/CLI, stale/ambiguous/refused cases, deterministic queries and two-twin contracts |
 | **S8** import/dry run | not started | every empty/incremental import result and final row, whole/since scopes, repeated import/dry-run/refusal/fault rollback on both twins and file stores |
 | **S9** apply/jobs/lifecycle | not started | all apply/ledger/home rows and follow-ups, backup-first/hash check/replan zero, concurrency/restart tests, valid lifecycle proof, write equivalence |
@@ -1841,3 +1841,125 @@ Commit boundaries, with paths relative to each named part's Scala source/test ro
 | Record S5c research owner acceptance | `rewrite/m8/acceptance.md` |
 
 Code commits are `d3798ac73b` (pure decisions) and `50bbcaca13` (owner integration and shared evidence).
+
+## 37. S6 — detached merge planning and verified decisions
+
+S6 implements the generic planner in util-data-model, its database-backed composition and in-memory twin,
+streamed file planning and detached contributions from library, catalogue, research, goals/worklists and
+identity. The implementation was read from master and re-expressed through the rewrite's owner services.
+No master Scala was copied. Planning gathers one consistent owner snapshot, materializes pure plan inputs
+outside the transaction and returns decisions and detached effects without writing database rows.
+
+The pipeline handles UID/redirect/ledger ancestry, tombstones, DOI/fingerprint/scored matching, deterministic
+ties, citekeys and aliases, field and body questions, conditional owned-record questions, findings, article
+history and three-way text, place/period/event folds, attestation anchors, goals/worklists, renames, editions,
+remembered choices, invalid/stale answers, dependencies and import/apply requirements. Diff3 and matching
+remain unverified inputs to the verified selection and ancestry decisions. Product adapters invoke the shipped
+verified functions; no new verified part or architectural edge was required.
+
+`MergePlannerContractSuite` runs the same eight cases across PostgreSQL and SharedState-backed memory. It
+checks repeatability and no writes, ambient `Transactor.atomically` visibility and rollback, refusal of a
+snapshot's attempted write upgrade, and materialization failure without row effects. Owner contracts retain
+the same transaction and total-order rules. Bundle reads stage bounded blob chunks in temporary leases and
+read requested texts outside database transactions. The archive reader and export volume checks also pass.
+
+### Original answers and owner rounds
+
+`MergePlanOracleSuite` passes 17 cases: all 16 scenarios plus coverage of their exact headings. It reproduces
+all **24,602 lines** of `oracle/merge/plans.txt`, including issue IDs, plan hashes, row and array order,
+resolution refusals, requested inputs, final projections and planned effects. The answer's SHA-256 remains
+`ace23cc188353ed5931cfc8bc2ed465d96e521fa993873832f2021e4c5d57ba4`.
+
+Both native stores reproduce the library's two, research's two and catalogue's three recorded domain rounds.
+The tests execute compact source and owner mutations through services, retain shared identities/history
+through owner ports, and plan native bundles or detached native snapshots. They check repeated hashes and
+unchanged stores. Catalogue round two activates the conditional anchor question when the incoming body is
+selected; round three answers it. Library and research also check the original raw issue IDs and ordering.
+Catalogue uses the original semantic issue normalization for volatile home record IDs.
+
+The catalogue replay exposed and fixed shared place renames being reversed in incoming event references,
+the order of automatic merge notices, and missing reference metadata. Catalogue now contributes seed counts
+and ID digests to both exports and planning. Incoming queue and retained article-version clocks preserve their
+wire spelling so decoding does not replace a foreign ancestry revision. Both native contracts cover the
+original six-digit timestamp representation.
+
+The execution ledger credits **311 sections**: all 304 planner subsections and the seven nonmedia domain
+plan blocks. Each credited block executes the implementation and checks the original section digest.
+The ledger removes S5d only from these media-free inputs. Every answer, recorded request/response and artifact
+digest remains unchanged; only execution metadata changes. No import, persisted session or actual merge-apply
+section receives S6 credit. Those operations remain S7–S9 work.
+
+Media remains an explicit dependency on M7 S10/S5d. Its rules can implement the same `Carried.Planned` owner
+contribution as the other domains; the generic planner contains no fake media rules. None of the 16 pure
+planner scenarios requires media rules. These exact domain sections remain `notYet`, with S5d retained:
+
+- `media/exchange.txt` — `# the plan, round 1`
+- `media/exchange.txt` — `# the plan, round 2`
+
+### Final local gates
+
+The final fresh sbt process passed all six verification tasks, root `Test/compile`, then `testOnly *` for all
+34 generated parts of util-data, library, catalogue, research and automation, architecture and the complete
+server. Every generated JVM and Scala.js wire part was included. Library-infra suites ran serially through
+a transient sbt setting; server forks ran headless. No test, assertion, timeout or enforcement setting was
+disabled. The pinned JDK was used, without Metals.
+
+| Area | Suites in final reports | Cases | Failures/errors/skips |
+|---|---:|---:|---:|
+| util-data | 37 | 187 | 0 |
+| library | 103 | 689 | 0 |
+| catalogue | 68 | 483 | 0 |
+| research | 57 | 386 | 0 |
+| automation | 3 | 4 | 0 |
+| architecture | 10 | 20 | 0 |
+| server | 132 | 1,128 | 0 |
+| Total | **410** | **2,897** | **0** |
+
+The full server invocation initially omitted `HISTMERSION_TEST_CONVERTER=true`, so its optional real converter
+suite was ignored. The subsequent enabled `server/testOnly *RealConverterDbSuite` passed its one case and
+replaced that ignored report. The table describes the final reports, not a claim that the first invocation
+had no ignored suite. The real converter used the prepared temporary project with bytecode writes disabled
+and offline dependencies. No Python package was installed or upgraded.
+
+Focused required suites also pass: `MergePlannerSuite` 14 cases, `PlanRunsSuite` four, `Diff3Suite` five,
+`SelectionLawSuite` four, native library planning 28, native automation 22 and native research 23. Generated
+laws run 1,000 successful selections per selection/ancestry property and 100 per issue/input-ordering property,
+covering invalid rename/fold refusal, fold idempotence, ancestry relabeling, Unicode ordering and repeated
+decisions/hashes.
+
+All databases were scratch names ending `_test` on `127.0.0.1:55473`; file staging used temporary directories.
+The full logs are `target/m8-s6-final-gates.log` and `target/m8-s6-final-converter.log`. The complete focused
+ledger execution is in `target/m8-s6-ledger-checks.log`.
+
+The [verification report](s6-verification.md) records the source commit/tree, toolchain and native solver
+versions, cache-off command/configuration, every part's VC counts and SHA-256 digests of the preserved JSON
+reports. Util-data has 296 valid conditions (282 `Valid`, 14 `Trivial`), with no cached, invalid, unknown or
+timed-out verdict. Kernel, jobs, library and research also pass fresh; transitive conditions are not summed.
+
+`bash scripts/enforcement/format-check.sh` passes the parse-error canary and tracked-source check.
+`ImportConventions.scala --check` inspected all 111 changed Scala files with zero mismatches.
+`git diff --check` passes. Logs are `target/m8-s6-final-format.log` and `target/m8-s6-final-imports.log`.
+No enforcement file, canary, compiler-plugin rule or suppression changed. No additional owner decision or
+implementation blocker remains for the nonmedia S6 scope. CI was not run and nothing was pushed.
+
+### Commit boundaries and file ownership
+
+The 52 implementation/evidence commits through `5c3e3bf818` are separately signed. Their exact subjects and
+per-commit file lists are recorded in `target/m8-s6-commit-manifest.txt`, reproducible from this branch with:
+
+```sh
+git log --reverse --format='commit %h%nSubject: %s%n' --name-only 4748534f4d..HEAD
+```
+
+The principal file groups are:
+
+| Scope | Files relative to the named part's Scala source/test root |
+|---|---|
+| Generic orchestration and decisions | util-data-model `exchange/{MergePlanner,MergePlans,MergeRule,PlanRun,PlanRuns,PlanRules,PlanQuestions,PairQuestions,BundlePlan,PlanRelabels,PlanFolds,PlanMerge,SourcePair,SourceFate,MatchWeights,Diff3,MergeSettings,MergeHistory,PlanMatches,PlanRequirements}.scala` and their suites |
+| Verified decisions and adapters | util-data-verified `exchange/{Ancestry,Mapping,Selection}.scala`; util-data-model `exchange/{BundlePlan,PlanRelabels,PlanFolds}.scala` and generated law suites |
+| Snapshot/file/configuration ports | util-data-infra `exchange/{StoredBundles,StoredPlans}.scala`, `stored/exchange/PlanningRows.scala`; util-database-infra `PostgresTransactor.scala` and shared transaction contracts; util-identity `OriginService.scala` and its shared contract; util-data-config `MergeConfig.scala` and its suite |
+| Library contribution | library-model `data/LibraryPlan.scala` and matching/text decisions; library-infra `data/LibraryExchange.scala` and carried DTO adapters; native planning contract and domain replay suites in server tests |
+| Catalogue contribution | catalogue-model `data/CataloguePlan.scala`, owner place/period/event/attestation plans; catalogue-infra `exchange/{CatalogueExchange,CataloguePlanning,CatalogueEncoding,CatalogueRelations,GeometryMatch}.scala`, carried/geometry adapters; native server contribution and replay suites |
+| Research and automation | research-model `data/ResearchPlan.scala`, `articles/TextMerge.scala`; research-infra `data/ResearchExchange.scala`, `stored/ResearchLine.scala`; automation-model `data/AutomationPlan.scala`; automation-infra `data/AutomationExchange.scala`, `stored/{GoalLine,QueueLine}.scala`; shared native server suites |
+| Live composition and unchanged replay | server `BundleWiring.scala`, `histmersionServer.scala`, identity contribution/protocol; test `MergeOracleFixture.scala`, `MergeOracleView.scala`, `MergePlanOracleSuite.scala`, `DomainPlanOracle.scala`, `DataOracle.scala`, `DataOracleSuite.scala`, native domain suites; only resource metadata `oracle/m8/ledger.jsonl` |
+| Final report commit | `rewrite/m8/acceptance.md`, `rewrite/m8/s6-verification.md` — subject: `Record S6 planner and cache-off verification evidence` |
