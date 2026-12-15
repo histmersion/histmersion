@@ -85,3 +85,24 @@ final class ImportProviderSuite extends FunSuite:
       ImportTarget.Limit(3)
     )
     assert(summon[Ordering[ImportTarget.Limit]].gt(ImportTarget.Limit.unbounded, maximum))
+
+  test("known providers retain every builtin and totally order additional canonical names"):
+    val providers = ImportProvider.known(
+      Vector(
+        ImportProvider.Name("zq-search"),
+        ImportProvider.Name(" CoMMons "),
+        ImportProvider.Name("zq-own"),
+        ImportProvider.Name("\uD800\uDC00"),
+        ImportProvider.Name("\uE000")
+      )
+    )
+    assertEquals(providers.take(10), ImportProvider.known(Vector.empty))
+    assertEquals(
+      providers.drop(10).map(_.name),
+      Vector(
+        ImportProvider.Name("zq-own"),
+        ImportProvider.Name("zq-search"),
+        ImportProvider.Name("\uE000"),
+        ImportProvider.Name("\uD800\uDC00")
+      )
+    )

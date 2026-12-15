@@ -24,6 +24,13 @@ object ImportWording:
       )
 
   def provider(problem: ImportProvider.Problem): WireProblem = problem match
+    case ImportProvider.Problem.Unknown(provider, available) =>
+      entry(
+        WireProblem.Case("UnknownProvider"),
+        Line.of(
+          s"unknown media provider '${provider.shown}' (one of: ${available.map(_.shown).mkString(", ")}; `histmersion media providers` lists them)"
+        )
+      )
     case ImportProvider.Problem.Unavailable(provider) =>
       entry(
         WireProblem.Case("UnavailableProvider"),

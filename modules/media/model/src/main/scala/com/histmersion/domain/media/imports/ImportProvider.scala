@@ -32,6 +32,7 @@ object ImportProvider:
 
   enum Problem extends KernelProblem derives CanEqual:
     case Unavailable(provider: Name)
+    case Unknown(provider: Name, available: Vector[Name])
     def outcome: Outcome = Outcome.Usage
 
   type Text = Text.T
@@ -73,6 +74,8 @@ object ImportProvider:
     own ++ registered
       .filterNot(entry => builtins.exists(_.name == entry.name))
       .sortWith((a, b) => Name.precedes(a.name, b.name))
+
+  def known(names: Vector[Name]): Vector[ImportProvider] = ordered(builtins.map(_.name) ++ names)
 
   private def builtins: Vector[ImportProvider] = Vector(
     ImportProvider(Name("wikidata"), Asset.Provider("wikimedia-commons"), Asset.Provider("wikimedia-commons")),

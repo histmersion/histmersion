@@ -111,10 +111,14 @@ final class RegisteredMedia(
 
   def describe(name: ImportProvider.Name): Either[Problems, Description] =
     val provider = ImportProvider.of(name)
+    val known = ImportProvider.known(generation.media.map(entry => ImportProvider.Name.lift.carried(entry.id)))
+    val missing =
+      if known.exists(_.name == provider.name) then ImportProvider.Problem.Unavailable(provider.name)
+      else ImportProvider.Problem.Unknown(provider.name, known.map(_.name))
     for
       contribution <- generation.media
         .find(_.id == Registry.Id.lift.carried(provider.name))
-        .toRight(NonEmptyVector.one(ImportProvider.Problem.Unavailable(provider.name)))
+        .toRight(NonEmptyVector.one(missing))
       description <- guarded.media(contribution).describe
     yield Description(provider, contribution.plugin, description, selection(description))
 

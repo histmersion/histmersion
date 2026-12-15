@@ -36,6 +36,7 @@ import plugin.api.{
   Registry
 }
 import util.http.{Header, Http, Response, Status}
+import util.nonempty.NonEmptyVector
 import util.plugins.{PluginSet, ProviderCalled, Staged}
 import util.plugins.guard.Guarded
 import util.storage.Content
@@ -46,6 +47,8 @@ import org.ekrich.config.ConfigFactory
 
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
+
+import scala.io.Source
 
 abstract class RegisteredMediaContract extends FunSuite:
   protected def fixture[A](use: MediaStoreContract.Fixture => A): A
@@ -99,13 +102,14 @@ abstract class RegisteredMediaContract extends FunSuite:
       world: MediaStoreContract.Fixture,
       feed: Feed,
       outbound: Http,
-      policy: Licence.AllowList
+      policy: Licence.AllowList,
+      names: Vector[Registry.Id] = Vector(Registry.Id("depicts"))
   ): RegisteredMedia^ =
     val generation = PluginSet.empty
       .modify(_.plugins)
       .setTo(Vector(PluginSet.Entry(plugin, PluginSet.Status.Registered)))
       .modify(_.media)
-      .setTo(Vector(Staged.Contribution(plugin.id, Registry.Id("depicts"), feed)))
+      .setTo(names.map(name => Staged.Contribution(plugin.id, name, feed)))
     val thumbnails = new NewFigure.Thumbnails:
       def thumbnail(figure: NewFigure): Either[Problems, NewFigure] = Right(figure)
     RegisteredMedia(
@@ -187,4 +191,27 @@ abstract class RegisteredMediaContract extends FunSuite:
         Vector(ImportCheck.Count(0))
       )
       assert(service.describe(ImportProvider.Name("missing")).isLeft)
+    }
+
+  test("the original unknown-provider refusal retains the complete ordered catalogue without traffic or writes"):
+    fixture { world =>
+      val service = adapter(
+        world,
+        Feed(),
+        Http.scripted(_ => throw AssertionError("an unknown provider must not send a request")),
+        Licence.AllowList("cc0"),
+        Vector(Registry.Id("zq-search"), Registry.Id("zq-own"))
+      )
+      val refused = service.resolve(ImportProvider.Name("zq-nothing")).left.toOption.getOrElse(fail("not refused"))
+      val source = Source.fromResource("oracle/media/imports.txt")
+      val original = try
+        source.getLines().find(_.startsWith("refused: unknown media provider")).getOrElse(fail("no refusal"))
+      finally source.close()
+      assertEquals(ServerAnswers().wire(refused.toVector.head).text.shown, original.stripPrefix("refused: "))
+      assertEquals(
+        service.describe(ImportProvider.Name("commons")),
+        Left(NonEmptyVector.one(ImportProvider.Problem.Unavailable(ImportProvider.Name("wikidata"))))
+      )
+      assertEquals(world.imports.checks(Asset.Provider("zq-own")), Right(Vector.empty))
+      assertEquals(world.imports.checks(Asset.Provider("zq-search")), Right(Vector.empty))
     }
