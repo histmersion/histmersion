@@ -63,7 +63,10 @@ object MergePlanner:
       merge: PlanMerge,
       problems: Vector[Problems],
       omitted: Vector[BundlePlan.Dependency],
-      lines: Vector[BundlePlan.Line]
+      lines: Vector[BundlePlan.Line],
+      manifest: Bundle.Manifest,
+      here: Bundle.Instance,
+      matches: PlanMatches
   ):
     def changes: Changes = Changes.of(
       rows.count(_.decision.effect == BundlePlan.Effect.WriteRow) + merge.folds.size +
@@ -313,7 +316,10 @@ object MergePlanner:
         emitted,
         problems,
         missing.filter(_.requirement == BundlePlan.Requirement.Optional),
-        folded.foreign.filter(_.presence == BundlePlan.Presence.Live)
+        folded.foreign.filter(_.presence == BundlePlan.Presence.Live),
+        input.manifest,
+        input.here,
+        PlanMatches.of(input, fates)
       )
 
   private def ordered(one: BundlePlan.Line, other: BundlePlan.Line): Boolean =
