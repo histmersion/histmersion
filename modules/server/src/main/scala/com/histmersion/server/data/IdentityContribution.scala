@@ -29,7 +29,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-final class IdentityContribution(service: IdentityExchange, codec: Bundle.Codec) extends Carried, PlanRules:
+final class IdentityContribution(service: IdentityExchange, codec: Bundle.Codec) extends Carried.Planned:
   def owner: Contribution.Owner = IdentityProtocol.contribution.owner
   def entries: Vector[Entry] = IdentityProtocol.contribution.carried
   private def entry: Entry.Name = IdentityProtocol.tombstones.name

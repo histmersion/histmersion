@@ -34,8 +34,7 @@ final class CatalogueExchange(
     references: CatalogueReferences,
     pageSize: Bundle.PageSize,
     codec: Bundle.Codec
-) extends Carried,
-      PlanRules:
+) extends Carried.Planned:
   import CatalogueExchange.Text
 
   def owner: Contribution.Owner = CatalogueProtocol.contribution.owner

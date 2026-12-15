@@ -39,8 +39,7 @@ final class AutomationExchange(
     references: AutomationReferences,
     shared: SharedTransactor,
     codec: Bundle.Codec
-) extends Carried,
-      PlanRules:
+) extends Carried.Planned:
   import AutomationExchange.Text
   def owner: Contribution.Owner = AutomationProtocol.contribution.owner
   def entries: Vector[Entry] = AutomationProtocol.contribution.carried

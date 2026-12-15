@@ -38,8 +38,7 @@ final class ResearchExchange(
     shared: SharedTransactor,
     codec: Bundle.Codec,
     chunk: Bundle.Chunk
-) extends Carried,
-      PlanRules:
+) extends Carried.Planned:
   import ResearchExchange.Text
   def owner: Contribution.Owner = ResearchProtocol.contribution.owner
   def entries: Vector[Entry] = ResearchProtocol.contribution.carried

@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import config.data.BundlesConfig
+import config.data.{BundlesConfig, MergeConfig}
 import config.settings.Layers
 import domain.automation.data.{AutomationExchange, AutomationReferences}
 import domain.automation.goals.{GoalService, PostgresGoalRepository}
@@ -34,7 +34,13 @@ import util.data.exchange.{
   ContributedBundles,
   Entry,
   LiveBundles,
-  ManifestEncoding
+  ManifestEncoding,
+  MergeHistory,
+  MergePlanner,
+  MergePlans,
+  MergeRule,
+  MergeSettings,
+  StoredPlans
 }
 import util.data.maintenance.Permit
 import util.data.registry.{Contribution, Registry}
@@ -55,10 +61,13 @@ final class BundleWiring(
     val service: BundleService,
     val origins: OriginService,
     val settings: Live[Bundle.Settings],
-    val permit: Permit
+    val permit: Permit,
+    val planning: BundleWiring.Planning
 ) extends SharedCapability
 
 object BundleWiring:
+  final class Planning(val service: MergePlans, val settings: Live[MergeSettings]) extends SharedCapability
+
   def research(transactor: Transactor, shared: SharedTransactor, chunk: Bundle.Chunk): ResearchExchange =
     ResearchExchange(
       ArticleExchange(transactor, PostgresArticleExchange()),
@@ -78,7 +87,7 @@ object BundleWiring:
       sources: SourceService,
       articles: ArticleService,
       site: Carried.Site
-  ): Carried =
+  ): AutomationExchange =
     val goals = GoalService(transactor, PostgresGoalRepository())
     val queue = QueueService(transactor, PostgresQueueRepository(), site)
     AutomationExchange(
@@ -146,7 +155,7 @@ object BundleWiring:
       originals: Files,
       settings: Bundle.Settings,
       bodyLength: Body.Length
-  ): Carried^ =
+  ): LibraryExchange^ =
     LibraryExchange(
       transactor,
       SourceExchange(PostgresSourceExchange()),
@@ -187,19 +196,45 @@ object BundleWiring:
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
-  def live(
+  def mergeNodes(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[MergeSettings]] =
+    graph
+      .node[MergeSettings](Plan.Name("merge.settings"), Vector.empty, Vector(Plan.Key("histmersion.merge")))(building =>
+        MergeConfig
+          .read(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.merge"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def live[C^](
       settings: Live[Bundle.Settings],
-      source: Bundle.Source,
+      mergeSettings: Live[MergeSettings],
+      registry: Registry,
+      bindings: Vector[Carried.Planned^{C}],
       origins: OriginService,
+      transactor: Transactor,
+      shared: SharedTransactor,
       server: Schema.Version,
       permit: Permit,
       clock: Clock
   ): BundleWiring^ =
+    val carried = source[C](registry, bindings, origins, server, settings.current.page)
+    val archives = LiveBundles(settings, carried, server, ManifestEncoding(), clock)
+    val foundation = MergeRule.Set.Foundation(
+      origins,
+      IdentityExchange(transactor, PostgresIdentityExchange()),
+      MergeHistory(transactor, StoredPlans()),
+      shared
+    )
+    val snapshots = MergeRule.Set
+      .of[C](registry, bindings, foundation)
+      .fold(problems => throw IllegalStateException(problems.toString), value => value)
     BundleWiring(
-      BundleService(LiveBundles(settings, source, server, ManifestEncoding(), clock), permit),
+      BundleService(archives, permit),
       origins,
       settings,
-      permit
+      permit,
+      Planning(MergePlans(MergePlanner(shared, snapshots), snapshots, archives), mergeSettings)
     )
 
   def unbound(registry: Registry): Bundle.Source = new Bundle.Source:

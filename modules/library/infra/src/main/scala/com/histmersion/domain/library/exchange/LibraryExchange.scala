@@ -61,8 +61,7 @@ final class LibraryExchange private (
     pageSize: Bundle.PageSize,
     chunk: Bundle.Chunk,
     bodyLength: Body.Length
-) extends Carried,
-      PlanRules:
+) extends Carried.Planned:
   import LibraryExchange.{Limit, Number, Text}
 
   def owner: Contribution.Owner = LibraryProtocol.contribution.owner

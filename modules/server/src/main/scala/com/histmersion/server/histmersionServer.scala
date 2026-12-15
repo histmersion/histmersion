@@ -447,6 +447,7 @@ import scala.jdk.CollectionConverters.*
                     coverSettings <- Composition.coverSettings(graph)
                     illustrationRules <- Composition.illustrationSettings(graph)
                     openLibrarySettings <- Composition.openLibrarySettings(graph)
+                    mergeSettings <- BundleWiring.mergeNodes(graph)
                   yield (
                     listLimit,
                     noteLength,
@@ -468,7 +469,8 @@ import scala.jdk.CollectionConverters.*
                     backupSettings,
                     maintenanceSettings,
                     bundleSettings,
-                    (coverSettings, illustrationRules, openLibrarySettings)
+                    (coverSettings, illustrationRules, openLibrarySettings),
+                    mergeSettings
                   )
                 hot match
                   case Left(problems) =>
@@ -496,7 +498,8 @@ import scala.jdk.CollectionConverters.*
                           backupSettings,
                           maintenanceSettings,
                           bundleSettings,
-                          (coverSettings, illustrationRules, openLibrarySettings)
+                          (coverSettings, illustrationRules, openLibrarySettings),
+                          mergeSettings
                         )
                       ) =>
                     GazetteerMounts.of(
@@ -936,34 +939,32 @@ import scala.jdk.CollectionConverters.*
                               backups = backups,
                               bundles = BundleWiring.live(
                                 bundleSettings,
-                                BundleWiring.source(
-                                  Composition.dataRegistry,
-                                  Vector(
-                                    BundleWiring.automation(
-                                      transactor,
-                                      opened.transactor,
-                                      sources,
-                                      articles,
-                                      Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                                    ),
-                                    BundleWiring
-                                      .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
-                                    BundleWiring
-                                      .library(
-                                        transactor,
-                                        assessments,
-                                        originalFiles,
-                                        bundleSettings.current,
-                                        library.chunkChars
-                                      ),
-                                    BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
-                                    BundleWiring.identity(transactor)
+                                mergeSettings,
+                                Composition.dataRegistry,
+                                Vector(
+                                  BundleWiring.automation(
+                                    transactor,
+                                    opened.transactor,
+                                    sources,
+                                    articles,
+                                    Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                                   ),
-                                  OriginService(opened.transactor, PostgresOriginRepository()),
-                                  schema,
-                                  bundleSettings.current.page
+                                  BundleWiring
+                                    .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
+                                  BundleWiring
+                                    .library(
+                                      transactor,
+                                      assessments,
+                                      originalFiles,
+                                      bundleSettings.current,
+                                      library.chunkChars
+                                    ),
+                                  BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
+                                  BundleWiring.identity(transactor)
                                 ),
                                 OriginService(opened.transactor, PostgresOriginRepository()),
+                                transactor,
+                                opened.transactor,
                                 schema,
                                 backups.permit,
                                 clock
