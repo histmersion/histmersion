@@ -1,6 +1,7 @@
 package com.histmersion
 package kernel.boundary.yaml
 
+import kernel.boundary.yaml.Document.Scalar
 import kernel.boundary.yaml.Yaml.{Field, Key, Mapping}
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -72,3 +73,25 @@ final class DocumentSuite extends FunSuite:
     )
     assertEquals(note.front.mapping(Key("missing")), None)
     assertEquals(note.front.mapping(Key("reasons")).flatMap(_.mapping(Key("a"))), None)
+
+  test("plain documents distinguish empty state, malformed syntax and non-mapping roots"):
+    Vector(Text(""), Text("# undecided\n"), Text("null"), Text("{}")).foreach { text =>
+      assertEquals(Document.read(text).map(_.keys), Right(Vector.empty))
+    }
+    assertEquals(Document.read(Text("x: [")), Left(Document.Refused.Syntax))
+    assertEquals(Document.read(Text("!!java.io.File ['/']")), Left(Document.Refused.Syntax))
+    assertEquals(Document.read(Text("[]")), Left(Document.Refused.Mapping))
+    assertEquals(Document.read(Text("scalar")), Left(Document.Refused.Mapping))
+
+  test("plain document keys retain null fields and scalars retain empty text"):
+    val document = Document
+      .read(Text("z: null\na: ''\nn: 7\nb: true\nmap: {}\n"))
+      .fold(problem => fail(problem.toString), identity)
+    assertEquals(document.keys, Vector(Key("a"), Key("b"), Key("map"), Key("n"), Key("z")))
+    assert(!document.present(Key("z")))
+    assert(document.present(Key("a")))
+    assertEquals(document.get[Scalar](Key("a")), Some(Scalar("")))
+    assertEquals(document.get[Scalar](Key("n")), Some(Scalar("7")))
+    assertEquals(document.get[Scalar](Key("b")), Some(Scalar("true")))
+    assertEquals(document.get[Scalar](Key("map")), None)
+    assertEquals(document.get[Text](Key("a")), None)

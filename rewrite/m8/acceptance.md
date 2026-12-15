@@ -2249,3 +2249,35 @@ The strict-row change owns only util-data-infra `stored/exchange/ResolutionRow.s
 parsing, production plan/session/history surfaces, CLI projections and S7 replay credit are not claimed.
 The original master answers and execution ledger are unchanged. Media's `# the plan, round 1` and
 `# the plan, round 2` headings remain pending on S5d. Nothing was pushed.
+
+## 41. S7 — refreshed prerequisites and YAML resolution files
+
+The shared JSON prerequisite was rebased onto `next-base` `3ef1e9017d` as one signed commit,
+`2b59b7ac3f`. The library import conflict retains next's current request shape. Four media wire sources
+added after the original branch now import the configuration from boundary-json too. Root `Test/compile`,
+all 26 importing JVM/Scala.js part selections, eleven architecture suites (23 cases), all 237 compiler-rule
+cases, all 160 cases across the four canary suites, all eight build canaries, the relocation fixture and
+idempotence check, the 127-file application import audit and staged-file format check passed. An initial
+disconnected server and an older-JDK restart were discarded. A Hearth termination during an unchanged
+plugin expansion passed after a focused clean rebuild; the first retry had reused sbt's cached failure.
+
+S7's 57 commits were replayed with signatures over this prerequisite. Range comparison retains 55 patches
+unchanged; one differs only in import context and the composition conflict keeps both next's media settings
+and S6's merge settings. The owner's unchanged YAML-edge patch `7410244f3b` is cherry-picked as
+`e74299816e`. It remains a separate prerequisite commit, with its original message and patch.
+
+`YamlResolution` now implements `Resolution.File` through boundary-yaml. Plain-document reading distinguishes
+invalid YAML and non-mapping roots from empty files, preserves null-valued keys for unknown-field checking,
+and retains empty scalar text. Existing note parsing keeps its behavior. Resolution parsing preserves bundle
+identity, edition policy, sorted decisions and replacement-text bytes; it accumulates malformed/unknown
+fields and missing decisions. Flags still override whole file answers. Templates round-trip empty text,
+Unicode, indented content and zero, one or multiple trailing newlines.
+
+The parser step owns boundary-yaml `Document.scala` and `DocumentSuite.scala`, util-data-infra
+`exchange/YamlResolution.scala` and `exchange/YamlResolutionSuite.scala`, and this evidence section.
+Its proposed subject is `Parse YAML merge resolutions through the shared boundary`.
+With pinned GraalVM Java 25.0.5.1, boundary-yaml passed ten cases, util-data-model passed all sixteen suites,
+util-data-infra passed eighteen suites / 97 cases, root `Test/compile` passed, and all eleven architecture
+suites passed. Database tests used only scratch names ending `_test` on `127.0.0.1:55473`; real backup,
+restore and volume cases ran. Initial fixture argument-name errors were corrected before this successful
+run. No original answer or execution-ledger row changed, and no additional enforcement source changed.
