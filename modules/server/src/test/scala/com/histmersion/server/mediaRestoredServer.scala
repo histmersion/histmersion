@@ -18,12 +18,15 @@ import sttp.tapir.server.metrics.{EndpointMetric, Metric}
 
 import java.security.SecureRandom
 import java.time.{Clock, Instant, ZoneOffset}
-import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.{ConcurrentHashMap, CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
 
+import scala.jdk.CollectionConverters.*
+
 @main def mediaRestoredServer(arguments: String*): Unit =
-  val name = arguments.toVector match
-    case Vector(name) if name.length <= 63 && name.matches("[a-z][a-z0-9_]*_test") => name
+  val (name, profiling) = arguments.toVector match
+    case Vector(name) if name.length <= 63 && name.matches("[a-z][a-z0-9_]*_test")            => (name, false)
+    case Vector(name, "profile") if name.length <= 63 && name.matches("[a-z][a-z0-9_]*_test") => (name, true)
     case _ => throw IllegalArgumentException("supply one lowercase test database name")
   val settings = Layers
     .of(
@@ -71,12 +74,31 @@ import java.util.concurrent.atomic.AtomicLong
           }
   )
   val starts = ThreadLocal.withInitial[Long](() => 0L)
+  val sites = ThreadLocal.withInitial[String](() => "unknown")
+  final class Sample:
+    val count = AtomicLong(0L)
+    val total = AtomicLong(0L)
+    val maximum = AtomicLong(0L)
+  val samples = ConcurrentHashMap[String, Sample]()
   val observer = new Sql.Observer:
     def enter(): Unit =
       val _ = queries.incrementAndGet()
       starts.set(System.nanoTime())
+      if profiling then
+        val frame =
+          Thread.currentThread().getStackTrace.iterator.find(_.getClassName.startsWith("com.histmersion.domain."))
+        sites.set(
+          frame.fold("unknown")(frame => s"${frame.getClassName}.${frame.getMethodName}:${frame.getLineNumber}")
+        )
     def leave(): Unit =
-      val _ = queryNanos.addAndGet(System.nanoTime() - starts.get())
+      val elapsed = System.nanoTime() - starts.get()
+      val _ = queryNanos.addAndGet(elapsed)
+      if profiling then
+        val sample = samples.computeIfAbsent(sites.get(), _ => Sample())
+        val _ = sample.count.incrementAndGet()
+        val _ = sample.total.addAndGet(elapsed)
+        val _ = sample.maximum.accumulateAndGet(elapsed, (a, b) => a.max(b))
+        sites.remove()
       starts.remove()
   def timed[A](work: => A): A =
     val started = System.nanoTime()
@@ -104,6 +126,22 @@ import java.util.concurrent.atomic.AtomicLong
       s"${queries.get()},${queryNanos.get()},${services.get()},${serviceNanos.get()},${decodeNanos.get()},${handledNanos.get()},${responseNanos.get()}"
     )
   val clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC)
+  val queriesBySite = endpoint.get
+    .in("_m7_media_queries")
+    .out(stringBody)
+    .serverLogicSuccess[Identity](_ =>
+      samples
+        .entrySet()
+        .asScala
+        .toVector
+        .sortBy(_.getKey)
+        .map { entry =>
+          val sample = entry.getValue
+          s"${entry.getKey}\t${sample.count.get()}\t${sample.total.get()}\t${sample.maximum.get()}"
+        }
+        .mkString("\n")
+    )
+  val databaseIdentity = endpoint.get.in("_m7_media_database").out(stringBody).serverLogicSuccess[Identity](_ => name)
   Database
     .open(settings, Instance.Holder("media-restored-comparison"), observer) { database =>
       val _ = database.migrate().fold(problems => throw IllegalStateException(problems.toString), identity)
@@ -111,7 +149,7 @@ import java.util.concurrent.atomic.AtomicLong
         database,
         clock = clock,
         ids = Some(Ids(clock, SecureRandom())),
-        extra = Vector(done, metrics),
+        extra = Vector(done, metrics, queriesBySite, databaseIdentity),
         observe = Some(observe),
         interceptors = Vector(MetricsRequestInterceptor[Identity](List(phases), Vector.empty))
       ) { (_, port) =>

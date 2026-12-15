@@ -12,11 +12,13 @@ import tempfile
 import time
 
 
-def serve(side, database, runs=1):
+def serve(side, database, runs=1, profile=False):
     if side not in ("master", "next"):
         raise ValueError("a media comparison serves only master or next")
     if runs not in range(1, 4) or side == "master" and runs != 1:
         raise ValueError("use one to three fresh next processes or one master process")
+    if profile and side != "next":
+        raise ValueError("SQL-site profiling is available only on next")
     root = Path(__file__).resolve().parents[2]
     checked = runpy.run_path(str(Path(__file__).with_name("media-restored-copy.py")))["checked_name"]
     database = checked(database)
@@ -71,6 +73,8 @@ def serve(side, database, runs=1):
                 "JAVA_TOOL_OPTIONS": environment.get("JAVA_TOOL_OPTIONS", "") + f" -Djava.awt.headless=true -Djava.io.tmpdir={temporary}",
             })
             command = f"server/Test/runMain com.histmersion.server.mediaRestoredServer {database}" if side == "next" else "server/Test/runMain com.histmersion.server.MediaRestoredMain"
+            if profile:
+                command += " profile"
             process = subprocess.Popen(["sbt", "--server", "-batch", "; ".join([command] * runs)], cwd=tree, env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             started = time.monotonic()
             with selectors.DefaultSelector() as selector:
@@ -133,5 +137,6 @@ if __name__ == "__main__":
     parser.add_argument("--side", choices=("master", "next"), required=True)
     parser.add_argument("--database", required=True)
     parser.add_argument("--runs", type=int, default=1)
+    parser.add_argument("--profile", action="store_true")
     args = parser.parse_args()
-    serve(args.side, args.database, args.runs)
+    serve(args.side, args.database, args.runs, args.profile)
