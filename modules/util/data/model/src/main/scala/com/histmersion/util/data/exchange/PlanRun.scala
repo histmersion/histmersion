@@ -18,6 +18,12 @@ trait PlanRun:
   def projected: Either[Problems, Vector[PlanMerge.Entry]] = Right(Vector.empty)
   def preview: Either[Problems, Vector[PlanMerge.Entry]] = projected
   def skippedAliases: Set[PlanRelabels.Label] = Set.empty
+  def sketchesWanted(input: MergePlanner.Input): Set[Bundle.Digest] =
+    val _ = input
+    Set.empty
+  def bodiesWanted(pairs: Vector[SourcePair]): Set[Bundle.Digest] =
+    val _ = pairs
+    Set.empty
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed]
   def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun]
   def localized(

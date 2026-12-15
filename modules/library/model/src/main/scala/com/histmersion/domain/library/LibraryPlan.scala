@@ -59,6 +59,9 @@ final case class LibraryPlan(
   def foreign: Vector[BundlePlan.Line] = sources.right.map(_.line) ++ findings.right.map(_.line)
   def local: Vector[BundlePlan.Line] = sources.left.map(_.line) ++ findings.left.map(_.line)
   override def identities: Set[Id[Record]] = aliases.map(_.uid).toSet
+  override def sketchesWanted(input: MergePlanner.Input): Set[Bundle.Digest] =
+    val available = matchSides(input)
+    Source.Matcher.sketchesWanted(right = available.right, left = available.left)
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] = aliased(aliases)
   override def preview: Either[Problems, Vector[PlanMerge.Entry]] = aliased(
     (rawAliases ++ aliases).distinctBy(_.former)
@@ -103,14 +106,16 @@ final case class LibraryPlan(
 
   private def matcher: Source.Matcher = Source.Matcher(settings, sketches)
   private def matching(input: MergePlanner.Input): Source.Matcher.Matching =
+    val available = matchSides(input)
+    matcher.assigned(right = available.right, left = available.left, editions)
+  private def matchSides(input: MergePlanner.Input): Sides[Source.Matcher.Candidate] =
     val occupied = sources.right.map(_.value.uid).toSet.intersect(sources.left.map(_.value.uid).toSet)
-    matcher.assigned(
+    Sides(
       right = sources.right.filter(value =>
         value.line.uid == value.line.foreign &&
           !occupied(value.value.uid) && !input.tombstoned(value.value.uid)
       ),
-      left = sources.left.filterNot(value => occupied(value.value.uid) || input.tombstoned(value.value.uid)),
-      editions
+      left = sources.left.filterNot(value => occupied(value.value.uid) || input.tombstoned(value.value.uid))
     )
   private def issueId(kind: IssueKind, right: BundlePlan.Line, left: BundlePlan.Line): PlanQuestions.Id =
     PlanQuestions.Id.of(

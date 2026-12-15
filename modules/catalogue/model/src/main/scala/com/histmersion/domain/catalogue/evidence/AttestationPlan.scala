@@ -41,6 +41,15 @@ final case class AttestationPlan(
   def labels: Map[Kind, Set[PlanRelabels.Label]] = Map.empty
   def bodies: Map[Bundle.Digest, Diff3.Text] = Map.empty
   override def identities: Set[Id[Record]] = attestations.right.flatMap(_.target.uid).toSet
+  override def bodiesWanted(pairs: Vector[SourcePair]): Set[Bundle.Digest] =
+    val positioned = (raw ++ attestations.left)
+      .filter(_.position.presence != Attestation.Anchor.Unpositioned)
+      .flatMap(_.line.source)
+      .toSet
+    pairs
+      .filter(pair => pair.rightBody != pair.leftBody && (positioned(pair.right) || positioned(pair.left)))
+      .flatMap(pair => pair.rightBody.toVector ++ pair.leftBody)
+      .toSet
   def matches(input: MergePlanner.Input): Vector[SourcePair] = Vector.empty
   def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = Vector.empty
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] = Right(

@@ -178,6 +178,8 @@ final case class EventPlan(
           previous <- done
           next <- encoding.event(value, if incoming then pair.right.shape else pair.left.shape, pair.right.line)
           effect = PlanMerge.empty
+            .modify(_.requirements)
+            .setTo(Vector(PlanMerge.Requirement.Merge(pair.right.line.foreign)))
             .modify(_.folds)
             .setTo(
               Option

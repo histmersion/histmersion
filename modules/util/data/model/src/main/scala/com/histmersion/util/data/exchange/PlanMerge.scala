@@ -16,7 +16,8 @@ final case class PlanMerge(
     entries: Vector[PlanMerge.Entry],
     effects: PlanMerge.Effects,
     information: Vector[PlanQuestions.Text],
-    notes: Vector[PlanQuestions.Text]
+    notes: Vector[PlanQuestions.Text],
+    requirements: Vector[PlanMerge.Requirement] = Vector.empty
 ):
   def followedBy(other: PlanMerge): PlanMerge = PlanMerge(
     folds = folds ++ other.folds,
@@ -27,10 +28,14 @@ final case class PlanMerge(
     entries = entries ++ other.entries,
     effects = effects.followedBy(other.effects),
     information = information ++ other.information,
-    notes = notes ++ other.notes
+    notes = notes ++ other.notes,
+    requirements = requirements ++ other.requirements
   )
 
 object PlanMerge:
+  enum Requirement derives CanEqual:
+    case Merge(foreign: Id[Record])
+    case Renumber(kind: Kind, from: PlanRelabels.Label, to: PlanRelabels.Label)
   enum Side derives CanEqual:
     case Local, Incoming
   final case class Rename(

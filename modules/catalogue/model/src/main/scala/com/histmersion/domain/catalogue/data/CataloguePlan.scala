@@ -30,6 +30,10 @@ final case class CataloguePlan(parts: PlanRuns) extends PlanRun:
   def labels: Map[Kind, Set[PlanRelabels.Label]] =
     parts.runs.flatMap(_.labels.toVector).groupMapReduce(_._1)(_._2)(_ ++ _)
   def bodies: Map[Bundle.Digest, Diff3.Text] = parts.runs.flatMap(_.bodies.toVector).toMap
+  override def sketchesWanted(input: MergePlanner.Input): Set[Bundle.Digest] =
+    parts.runs.flatMap(_.sketchesWanted(input)).toSet
+  override def bodiesWanted(pairs: Vector[SourcePair]): Set[Bundle.Digest] =
+    parts.runs.flatMap(_.bodiesWanted(pairs)).toSet
   override def fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = parts.runs.flatMap(_.fragments.toVector).toMap
   override def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = parts.relabels
   def matches(input: MergePlanner.Input): Vector[SourcePair] = parts.matches(input)
@@ -39,6 +43,7 @@ final case class CataloguePlan(parts: PlanRuns) extends PlanRun:
   override def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
     parts.checked(issue, choice)
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] = parts.projected
+  override def preview: Either[Problems, Vector[PlanMerge.Entry]] = parts.preview
   def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =
     parts.first(context, answers).map(value => PlanRun.Changed(CataloguePlan(value.next), value.merge))
   def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] =

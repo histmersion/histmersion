@@ -159,6 +159,8 @@ final case class PeriodPlan(
               if keep then Right(right)
               else encoding.period(value, if incoming then right.range else left.range, right.line)
             effect = PlanMerge.empty
+              .modify(_.requirements)
+              .setTo(Vector(PlanMerge.Requirement.Merge(right.line.foreign)))
               .modify(_.folds)
               .setTo(Vector(PlanFolds.Fold(right.line.foreign, left.line.uid)))
               .modify(_.replacements)

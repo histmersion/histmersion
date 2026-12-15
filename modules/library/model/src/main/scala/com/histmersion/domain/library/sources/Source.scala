@@ -922,6 +922,23 @@ object Source:
       Matching(pairs, right.filterNot(candidate => matched(candidate.value.uid)))
 
   object Matcher:
+    def sketchesWanted(right: Vector[Candidate], left: Vector[Candidate]): Set[Bundle.Digest] =
+      val indexed = left.flatMap(candidate => Blocking.of(candidate).map(_ -> candidate)).groupMap(_._1)(_._2)
+      right.flatMap { offered =>
+        Blocking
+          .of(offered)
+          .toVector
+          .flatMap(key => indexed.getOrElse(key, Vector.empty))
+          .distinctBy(_.value.uid)
+          .flatMap(local =>
+            offered.body
+              .zip(local.body)
+              .filter((one, other) => one != other)
+              .toVector
+              .flatMap((one, other) => Vector(one, other))
+          )
+      }.toSet
+
     final case class Candidate(
         value: Source,
         line: BundlePlan.Line,
