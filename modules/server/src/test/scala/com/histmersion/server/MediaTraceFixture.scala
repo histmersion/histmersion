@@ -92,6 +92,8 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
     world.store,
     _ => Right(Licence.AllowList("cc0,public-domain,cc-by,cc-by-sa")),
     PluginRenditions.Limit(1024L),
+    MediaTrafficFixture.settings,
+    MediaTrafficFixture.waiting,
     thumbnails
   )
   def take(): String = requests.getAndSet(Vector.empty).mkString
