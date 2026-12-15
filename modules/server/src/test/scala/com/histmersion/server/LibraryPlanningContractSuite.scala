@@ -234,13 +234,17 @@ final class LibraryPlanningContractSuite extends FunSuite:
         .toMap
     )
 
-  private def planner(world: World, removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty): MergePlanner =
+  private def planner(
+      world: World,
+      removedAliases: Map[PlanRelabels.Label, Bundle.Time] = Map.empty,
+      redirects: Map[Id[Record], Id[Record]] = Map.empty
+  ): MergePlanner =
     val registry = Registry.from(Vector(LibraryProtocol.contribution)).fold(problem => fail(problem.toString), identity)
     val foundation = new MergeRule.Set.Foundation:
       def detached: Either[Problems, MergeRule.Set.Base] = Right(
         MergeRule.Set.Base(
           Bundle.Instance(Id.of[Origin](new UUID(0L, 99L)), None),
-          Map.empty,
+          redirects,
           Map.empty,
           Set.empty,
           Set.empty,
@@ -258,6 +262,26 @@ final class LibraryPlanningContractSuite extends FunSuite:
     val label = twin match
       case Twin.Memory   => "memory"
       case Twin.Database => "database"
+
+    test(s"$label: an alias-only input localizes its target through remembered identity") {
+      fixture(twin) { home =>
+        val work = MemoryWorld(SharedMemory(), 77L)
+        val left = insert(home, Citekey("zzhome1995_walls"), put)
+        val right = insert(work, Citekey("zzformer1995_walls"), put)
+        val _ = result(
+          work.sources.rename(right.citekey, Citekey("zzwork1995_walls"), Samples.bare.creator)(using writeGrant)
+        )
+        val asked = request(work).modify(_.entries).using(_.filter(_.name == Entry.Name("entities/aliases.ndjson")))
+        val before = entries(home) -> entries(work)
+        val plan = result(planner(home, redirects = Map(right.uid -> left.uid)).plan(asked)(using readGrant))
+        assertEquals(plan.rows, Vector.empty)
+        assertEquals(plan.problems, Vector.empty)
+        val aliases = plan.merge.entries.map(row => readFromString[LibraryLine.Alias](Text.raw(row.payload)))
+        assertEquals(aliases.map(_.sourceUid), Vector(left.uid))
+        assertEquals(aliases.map(_.alias), Vector(right.citekey))
+        assertEquals(entries(home) -> entries(work), before)
+      }
+    }
 
     test(s"$label: a known source keeps an incoming rename and its finding prefix when that side is taken") {
       fixture(twin) { home =>

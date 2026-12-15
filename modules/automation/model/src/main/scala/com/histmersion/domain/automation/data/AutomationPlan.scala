@@ -42,6 +42,8 @@ final case class AutomationPlan(
   def owner: Contribution.Owner = AutomationProtocol.contribution.owner
   def foreign: Vector[BundlePlan.Line] = goals.right.map(_.line) ++ queue.right.map(_.line)
   def local: Vector[BundlePlan.Line] = goals.left.map(_.line) ++ queue.left.map(_.line)
+  override def identities: Set[Id[Record]] =
+    goals.right.flatMap(_.links.flatMap(_.uid)).toSet ++ aliases.right.map(_.goalUid)
   def labels: Map[Kind, Set[PlanRelabels.Label]] = Map(
     Kind.Goal -> ((goals.left ++ goals.right).map(_.line.label) ++ aliases.left.map(value =>
       PlanRelabels.Label.lift.carried(value.alias)

@@ -108,7 +108,7 @@ object MergePlanner:
         Vector(line.uid) ++ line.source ++ line.dependencies
           .flatMap(dependency => Vector(dependency.owner, dependency.target))
       )
-      .distinct
+      .toSet ++ input.runs.identities
     val mapped = asked.map(uid => uid -> input.localUid(uid)).filter((foreign, local) => foreign != local).toMap
     val labels = locals.view.mapValues(_.label).toMap
     for

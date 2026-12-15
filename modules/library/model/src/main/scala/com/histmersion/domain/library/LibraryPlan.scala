@@ -56,6 +56,7 @@ final case class LibraryPlan(
   def owner: Contribution.Owner = LibraryProtocol.contribution.owner
   def foreign: Vector[BundlePlan.Line] = sources.right.map(_.line) ++ findings.right.map(_.line)
   def local: Vector[BundlePlan.Line] = sources.left.map(_.line) ++ findings.left.map(_.line)
+  override def identities: Set[Id[Record]] = aliases.map(_.uid).toSet
   override def projected: Either[Problems, Vector[PlanMerge.Entry]] =
     aliases
       .foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, alias) =>

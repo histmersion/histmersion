@@ -50,6 +50,7 @@ final case class ResearchPlan(
   def owner: Contribution.Owner = ResearchProtocol.contribution.owner
   def foreign: Vector[BundlePlan.Line] = articles.right.map(_.line) ++ versions.right.map(_.line)
   def local: Vector[BundlePlan.Line] = articles.left.map(_.line) ++ versions.left.map(_.line)
+  override def identities: Set[Id[Record]] = aliases.right.map(_.articleUid).toSet
   def labels: Map[Kind, Set[PlanRelabels.Label]] = Map(
     Kind.Article ->
       ((articles.left ++ raw).map(_.line.label) ++ aliases.left.map(value =>
