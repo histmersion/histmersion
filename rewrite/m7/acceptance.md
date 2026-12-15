@@ -22,8 +22,8 @@ revision and limitations. CI means the required `next` workflow checks.
 | **S4** IIIF/image boundary | implementation, original fixture replay and native codec smoke pass locally (§§47–48); live-size timing misses the interactive target | optimize large-image latency and complete restored-copy/native application coverage; no ≤100 ms acceptance claim |
 | **S5** media SPI and host | implemented and validated locally (§49); no push or CI claim | generation 17 signatures, guarded calls, rollback/grants/credentials, retained and targeted generations, call budgets and API-only consumer all pass |
 | **S6** ten first-party plugins | all ten implementations and offline proofs committed (§53–54); the entrypoint naming conflict is resolved and the scoped regression passes; free-text dating waits for Kindlings | grammar-dependent oracle lines remain open |
-| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; provider settings, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
-| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; seed integration and post-ingest selection remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
+| **S7** imports and jobs | atomic core, catalogue snapshots, report rendering and standalone HTTP/MCP declarations validated locally (§§56–61); production worker, job-kind registration and populated lifecycle contracts on both twins supplied in §66; original unknown-provider refusal restored in §70; Own/searched replay passes in §§71–72 and eighteen builtin report/trace/store projections pass on both twins in §73; live pacing/timeouts/retries supplied in §74; provider policy, operation registration and complete original/restored import execution remain unfinished | complete imports reports/traces/final rows; populated import contract on both twins; Own/searched fixtures; progress, partial failure, checkpoint, cancellation/restart and maintenance tests; copy write comparison |
+| **S8** covers, figures and ingest hooks | licence filling and local uploads replayed (§§61–62); illustration choice, Calibre/Open Library acquisition, batched candidates and conversion publication supplied (§§63–65); note-file discovery/publication in §66; production batches/jobs in §69; named-source CLI and further original replay in §70; bounded oversized-cover classification in §71; local CLI note publication, absolute original-body image URLs and production post-ingest selection supplied in §74; complete replay fingerprints and restored-copy checks remain unfinished | complete covers/Open Library/illustration/fill entries; populated cover/figure contracts on both twins; Calibre/converter fixtures; real source ingest/re-OCR/note-assets integration and copy comparison |
 | **S9** cards and pictures' map | not started; needs real M6 tiles and target services | full tile section, catalogue media lines and source/place/event cards; equivalent-place twin cases; raw restored-copy tiles, invalidation and ≤100 ms live-density report |
 | **S10** data contribution/M8 handoff | not started | media-licence contribution; carried entity/blob projections and merge decisions on both twins; registries/cache/job-kind proof; each remaining exchange section assigned to M8 |
 
@@ -4548,3 +4548,138 @@ oracle update, live provider, paid provider, Metals session, push, merge, reset,
 was used. Database fixtures use scoped `_test` names on 127.0.0.1:55473. The required full sweep uses the
 pinned GraalVM Community Java 25.0.5.1, headless AWT and the enabled real converter in a fresh temporary
 project with bytecode writes and model downloads disabled. No restored-copy measurement is claimed.
+
+## 74. Local note publication, post-ingest selection and import budgets (2026-12-15)
+
+This continuation starts at clean `79ff902c7a` on `m7-s7`, without a WIP commit. The first signed commit,
+`19b8633a23`, cherry-picks the owner's supplied `4b1f8ff56f` from PR #556 unchanged. It permits the CLI's
+local YAML preparation through `boundary-yaml`; no other enforcement file changes in this continuation.
+**S7 and S8 remain incomplete.** No original answer, supporting capture or executable-ledger status changes.
+
+### S8 behavior
+
+The generated source-import CLI now prepares a local file or directory on the caller's machine. Its generic
+file projection carries a descriptor for local YAML preparation rather than a source-specific CLI command.
+It reads front matter through `Document.note`, resolves `md_path` within the collection root, reads the body,
+discovers sibling figures (or the citekey fallback directory), filters image extensions and sizes, and emits
+figures in code-point order. Relative paths use the existing confined `Key`/`Files` boundary. The request sends
+body text and base64 figure bytes, never a path for the server to open. Raw `--body` input remains available.
+
+The HTTP source importer admits image bytes before publication, then calls the existing `NoteImportService`
+and the owning source/asset services within the shared ambient transaction. A refused figure leaves the source
+and assets unchanged. Figure imports require the caller's library-write and media-write grants; metadata-only
+imports retain library-write admission. This proposed request/permission difference is recorded in migration
+§6, not treated as an owner-accepted oracle difference. The existing local `NoteFiles` preparation has contract
+coverage; no separate production seed entry point calls it yet. That assembly remains unfinished. The new
+CLI import prepares local files and uses HTTP publication, without a second seed publisher.
+
+Original-body Markdown views now emit absolute figure image URLs under the configured public prefix,
+including encoded citekeys. Stored Markdown and JSON bodies retain their original text. The HTTP contract
+follows the emitted URL to the figure bytes on both implementations and both database collations.
+
+After successful conversion publication, the production ingest worker asks the owning illustration and cover
+services to select pictures, in that order. Re-OCR reselects an illustration from the replacement figure set.
+Existing covers are reused; absent covers use the source's ISBN/OCLC keys with Open Library. This is master's
+server-side hook, without adding the CLI's Calibre-first behavior to it. Media authority is re-lent from the
+original caller, not elevated. Optional picture failure is reported while conversion remains successful;
+failed conversion never runs the hook. Shared asset contracts exercise reselection, cover reuse and denied
+media authority against the in-memory twin and Postgres.
+
+### S7 behavior and held assembly
+
+Registered collections now receive live request settings for metadata and bounded renditions. Each logical
+request reads current settings, each attempt observes the greater host/collection interval, and retries reuse
+`MediaHttp.retry` for 429/502/503/504 with the configured attempt and Retry-After limits. Transport failures
+are retained without replay. Both paths share the collection's pacing gate. The adapter exposes only a timeout
+override to retries; URLs, plain/hidden headers, byte bounds and redirect host checks stay in `GrantedHttp`.
+The focused transport/guard/registered-store gate passes **31 cases in five suite executions**, zero failures
+or ignores (`target/m7-s7-import-transport3.log`).
+
+Production provider-policy loading and import registration remain held by the previously recorded Kindlings
+map-key reader gap. Explicit fixture settings/policy functions remain test data. No production default reader,
+raw-key map, handwritten replacement or pin change was introduced. The two held errors remain:
+
+```text
+java.lang.UnsupportedOperationException: init of empty list
+at hearth.kindlings.parser.internal.compiletime.GrammarExtractor$Extractor.action(GrammarExtractor.scala:194)
+
+Map key type com.histmersion.domain.media.assets.Asset.Provider.T is not String
+```
+
+Neither reproducer was rerun. LoC/Smithsonian's grammar-dependent lines remain held. Import operation
+registration and its production registry/CLI snapshots still need the real policy reader. Complete SQL
+fingerprints for original S7/S8 sequences are also unfinished; current report/trace/store projections are
+not promoted to complete SQL or restored-copy equivalence.
+
+### Restored-copy stop
+
+The existing restore helper's read-only headroom preflight fails before a restore:
+
+```text
+ValueError: insufficient disk headroom for an isolated media restore
+```
+
+Evidence: `target/m7-s8-restored-preflight.log`. The filesystem has approximately 9 GiB available, below
+the helper's existing 10 GiB reserve. No reserve was lowered, other lane's data removed, or database restored.
+The prior M7 master/next scratch copies are absent. Restored source-note/ingest and import write comparison,
+cross-reading, cold/warm latency and density checks remain unmeasured. They require sufficient storage and
+the identified backup; the small scratch contract databases do not establish this evidence.
+
+### Signed source steps and file ownership
+
+Paths below omit `src/main/scala/com/histmersion/` or `src/test/scala/com/histmersion/` where the part is given.
+Every behavior change carries tests. The source steps are already signed commits, not proposed uncommitted
+groups; the subjects below are the proposed review units.
+
+| commit and subject | files owned by that step |
+|---|---|
+| `19b8633a23` Let the CLI read a local note's YAML through boundary-yaml | supplied prerequisite only: `project/enforcement/Architecture.scala`, architecture `YamlEdgesSuite.scala`, `rewrite/design/modules.md` |
+| `5a5fe69c7e` Import local source notes with their bodies and figures | boundary-json `Base64.scala` and suite; cli-kernel `FileAccess.scala`, `FileProjection.scala`, `Invocation.scala`; cli `NotePreparation.scala`, `ProjectionFiles.scala`, `files/NotePreparationSuite.scala`; library-surface `LibraryHandlers.scala`, `WritingControllers.scala`, `notes/NotePublication.scala`, `LibraryHandlersSuite.scala`; library-wire `api/library/SourceFiles.scala`, `api/library/sources/Import.scala`; server `Composition.scala`, `ServerAnswers.scala`, tests `AssetServiceContract.scala`, `TestComposition.scala`; util-api `api/kernel/operation/Projection.scala`; CLI/REST reference docs and `rewrite/migration.md` |
+| `1c9b9c104b` Make source-body image URLs absolute in Markdown views | library-surface `LibraryControllers.scala`, `LibraryHandlersSuite.scala`; media-wire `api/media/assets/FigureText.scala` and suite; server `Composition.scala`, `AssetServiceContract.scala`; REST reference |
+| `be34159032` Select source pictures after successful conversion | library-infra `ingest/Worker.scala`, library-model `ingest/Ingest.scala`; server `Composition.scala`, `IngestPictures.scala`, `AssetServiceContract.scala`; REST reference |
+| `398fccdfea` Apply live request budgets to registered media imports | media-infra `imports/ImportTransport.scala` and suite; server `RegisteredMedia.scala`, tests `BuiltinMediaFixture.scala`, `MediaTraceFixture.scala`, `MediaTrafficFixture.scala`, `RegisteredMediaContract.scala`; util-plugins-host `guard/GrantedHttp.scala` and suite; REST reference |
+
+This record is a separate documentation commit. No push, merge, other-branch edit, stash, suppression,
+Metals session or source comment was used. Tests use only scoped `_test` databases on 127.0.0.1:55473.
+
+### Final verification
+
+All **23 requested sbt tasks pass** on source commit `398fccdfea`: **2,744 cases in 369 suite executions**,
+zero failures or ignores (`target/m7-s7-s8-final-gates.log`). Every test target uses `testOnly *`, including
+JavaScript and the real converter; no Scala source changes after this successful sweep.
+
+| check | result |
+|---|---|
+| root `Test/compile` | passed |
+| media-model/infra/wire/wire-js/surface/config | 157 cases in 44 suite executions passed |
+| catalogue-model/infra/wire/wire-js/surface/config | 470 cases in 64 suite executions passed |
+| library-model/infra/wire/wire-js/surface/config | 662 cases in 97 suite executions passed |
+| cli | 90 cases in thirteen suite executions passed |
+| plugin-fixtures-media-trace | task passed; API-only fixture has no standalone suite |
+| architecture | 21 cases in ten suite executions passed |
+| server | 1,344 cases in 141 suite executions passed; real converter passed |
+| `scripts/enforcement/format-check.sh` | negative syntax canary rejected; all tracked sources formatted and parseable, with new files staged |
+| package/import audit | 36 Scala files inspected; zero require changes |
+| original answers | all five byte-identical to pinned master |
+| supporting fixture integrity | all 209 exchanges and every artifact digest verified |
+
+The focused local-note/projection/asset gate passed 357 cases in eight suite executions
+(`target/m7-s8-notes-focused.log`); the body-URL gate passed 354 in six
+(`target/m7-s8-body-urls.log`); the post-ingest gate passed eight in four
+(`target/m7-s8-post-ingest.log`). All have zero failures and ignores. The final sweep includes the later
+single-file/raw-body CLI assertions and both post-ingest cases on all four asset-contract executions.
+Boundary-json's Base64 round-trip and library-surface's conditional permissions also passed focused checks.
+
+Formatter/import evidence: `target/m7-s7-s8-final-format.log`, `target/m7-s7-s8-final-imports.log`.
+Fixture/answer evidence: `target/m7-s7-s8-final-fixtures.log`, `target/m7-s7-s8-final-answers.log`.
+No snapshot or contract was re-recorded. Earlier interactive sbt attempts were canceled after terminal
+prompt spinning; they are not counted as verification. The foreground server's successful loads retain the
+tagless clone diagnostic `fatal: No names found, cannot describe anything.` The final run uses the pinned
+GraalVM Community Java 25.0.5.1, headless AWT and a fresh temporary converter project, with Python bytecode
+writes and model downloads disabled. No restored-copy measurement is claimed.
+
+The owner's supplied YAML decision is applied. No further enforcement change is requested. Remaining
+prerequisites are a Kindlings release for the two held lines and sufficient isolated-restore storage.
+The new source-import request/conditional media permission proposal remains for owner review in migration
+§6. Separate seed assembly, complete SQL fingerprints, production import registration/snapshots and
+restored-copy/latency work remain unfinished; passing small contract fixtures does not close those tasks.
