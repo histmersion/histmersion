@@ -40,7 +40,8 @@ final class CollectionsReplayFixture(library: Root):
           """{"metadata":{"title":"Lent Zq","access-restricted-item":"true"},"files":[{"name":"zqlent.pdf","format":"Text PDF","size":"12324"}]}"""
         )
       case Some("/download/zqbook/zqbook.pdf") => CollectionsReplayFixture.pdf
-      case other                               => fail(s"unexpected fixture HTTP request: $other")
+      case Some(other)                         => fail(s"unexpected fixture HTTP request: $other")
+      case None                                => fail("fixture HTTP request has no path")
     Right(Response(Status(200), Vector.empty, body))
   }
 
