@@ -15,7 +15,9 @@ import scala.compiletime.asMatchable
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
-final class Document private (fields: Map[String, Matchable]):
+final class Document private (fields: Map[String, Matchable], val keys: Vector[Yaml.Key]):
+  def present(key: Yaml.Key): Boolean = fields.contains(Yaml.Key.lift.raw(key))
+
   def get[A](key: Yaml.Key)(using from: Document.From[A]): Option[A] =
     fields.get(Yaml.Key.lift.raw(key)).flatMap(from.read)
 
@@ -31,10 +33,31 @@ final class Document private (fields: Map[String, Matchable]):
       case _                       => Vector.empty
 
 object Document:
+  enum Refused derives CanEqual:
+    case Syntax, Mapping
+
+  type Scalar = Scalar.T
+  object Scalar extends Newtype[String, Pure]:
+    private[yaml] def read(value: Matchable): Option[Scalar] = value match
+      case written: String     => Some(carry(written))
+      case number: JavaNumber => Some(carry(number.toString))
+      case truth: JavaBoolean => Some(carry(truth.toString))
+      case binary: Array[Byte] => Some(carry(String(binary, StandardCharsets.UTF_8)))
+      case _                   => None
+
   trait From[A]:
     def read(value: Matchable): Option[A]
 
   final case class Note[B](front: Document, body: Option[B])
+
+  def read[N](text: N)(using lift: Newtype.Lift[N, String, ?]): Either[Refused, Document] =
+    Try(Snake(SafeConstructor(LoaderOptions())).load[AnyRef | Null](lift.raw(text))).toEither.left
+      .map(_ => Refused.Syntax)
+      .flatMap(loaded =>
+        Option(loaded).fold[Either[Refused, Document]](Right(Document(Map.empty, Vector.empty)))(value =>
+          of(value).toRight(Refused.Mapping)
+        )
+      )
 
   def note[N, B](
       text: N
@@ -59,7 +82,7 @@ object Document:
 
   private def parsed(front: String): Option[Document] =
     Try(Snake(SafeConstructor(LoaderOptions())).load[AnyRef | Null](front)).toOption.flatMap(loaded =>
-      Option(loaded).flatMap(found => of(found.asMatchable)).orElse(Some(Document(Map.empty)))
+      Option(loaded).flatMap(found => of(found.asMatchable)).orElse(Some(Document(Map.empty, Vector.empty)))
     )
 
   private def of(value: Any): Option[Document] =
@@ -69,18 +92,15 @@ object Document:
           Document(
             map.asScala.toMap.flatMap((key, value) =>
               Option(value).map(present => String.valueOf(key) -> present.asMatchable)
-            )
+            ),
+            map.asScala.keysIterator.map(key => Yaml.Key.read(String.valueOf(key))).toVector.sorted
           )
         )
       case _ => None
 
-  given text: From[String] = value =>
-    value match
-      case written: String     => Some(written).filter(_.nonEmpty)
-      case number: JavaNumber  => Some(number.toString)
-      case truth: JavaBoolean  => Some(truth.toString)
-      case binary: Array[Byte] => Some(String(binary, StandardCharsets.UTF_8)).filter(_.nonEmpty)
-      case _                   => None
+  given scalar: From[Scalar] = value => Scalar.read(value)
+
+  given text: From[String] = value => Scalar.read(value).map(Scalar.lift.raw(_)).filter(_.nonEmpty)
 
   given long: From[Long] = value =>
     value match
