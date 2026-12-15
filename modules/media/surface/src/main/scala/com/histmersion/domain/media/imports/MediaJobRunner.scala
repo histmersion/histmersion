@@ -4,6 +4,7 @@ package domain.media.imports
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.boundary.faults.Faults
 import operations.registry.Answers
 import util.jobs.{Job, JobService}
 import util.jobs.verified.Stage
@@ -11,7 +12,7 @@ import util.nonempty.NonEmptyVector
 
 import io.scalaland.chimney.dsl.*
 
-import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
+import java.util.concurrent.{ConcurrentHashMap, LinkedBlockingQueue}
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
 
@@ -20,12 +21,11 @@ import scala.caps.SharedCapability
 
 final class MediaJobRunner(
     jobs: JobService,
-    work: MediaJobs^,
     presentation: MediaJobRunner.Presentation,
     answers: Answers
 ) extends SharedCapability:
-  private val queue = ConcurrentLinkedQueue[Id[Job]]()
-  final private class Pending(val request: MediaJobs.Request, val worker: MediaJobs)
+  private val queue = LinkedBlockingQueue[Id[Job]]()
+  final private class Pending(val request: MediaJobs.Request, val worker: MediaJobs, val grant: Granted.MediaWrite)
   private val requests = ConcurrentHashMap[Id[Job], Pending]()
   private val cursors = ConcurrentHashMap[Id[Job], MediaJobs.Cursor]()
   private val stops = ConcurrentHashMap[Id[Job], Job.Stop]()
@@ -68,22 +68,21 @@ final class MediaJobRunner(
       covers <- jobs.pending(MediaJobRunner.covers)
     yield imports ++ covers
 
-  def start(request: MediaJobs.Request): Either[Problems, Job] = start(request, work)
+  def start(request: MediaJobs.Request, worker: MediaJobs)(using grant: Granted.MediaWrite): Either[Problems, Job] =
+    locked {
+      for
+        _ <- available
+        started <- jobs
+          .create(MediaJobRunner.imports.kind, request.requester, Some(presentation.detail(request, None)))
+          .map { job =>
+            val _ = requests.put(job.id, Pending(request, worker, grant))
+            val _ = queue.add(job.id)
+            job
+          }
+      yield started
+    }
 
-  def start(request: MediaJobs.Request, worker: MediaJobs): Either[Problems, Job] = locked {
-    for
-      _ <- available
-      started <- jobs
-        .create(MediaJobRunner.imports.kind, request.requester, Some(presentation.detail(request, None)))
-        .map { job =>
-          val _ = requests.put(job.id, Pending(request, worker))
-          val _ = queue.add(job.id)
-          job
-        }
-    yield started
-  }
-
-  def drain()(using Granted.MediaWrite): Either[Problems, Unit] =
+  def drain(): Either[Problems, Unit] =
     @tailrec def next(failed: Vector[KernelProblem]): Vector[KernelProblem] =
       Option(queue.poll()) match
         case None     => failed
@@ -92,6 +91,11 @@ final class MediaJobRunner(
             case Right(())      => next(failed)
             case Left(problems) => next(failed ++ problems.toVector)
     NonEmptyVector.from(next(Vector.empty)).toLeft(())
+
+  def next(): Either[Problems, Unit] = run(queue.take())
+
+  def run(failed: Problems => Unit): Unit =
+    while true do next().left.foreach(failed)
 
   final private class Controlled extends Job.Control:
     def definition: Job.Kinds.Entry = MediaJobRunner.imports
@@ -143,7 +147,7 @@ final class MediaJobRunner(
     def progress(report: MediaJobs.Report): Either[Problems, Unit] =
       jobs.progress(id, presentation.progress(report)).map(_ => ())
 
-  private def run(id: Id[Job])(using Granted.MediaWrite): Either[Problems, Unit] =
+  private def run(id: Id[Job]): Either[Problems, Unit] =
     val claimed = locked {
       Option(requests.get(id)) match
         case None          => Right(None)
@@ -158,11 +162,14 @@ final class MediaJobRunner(
     claimed.flatMap {
       case None                 => Right(())
       case Some((job, pending)) =>
+        given Granted.MediaWrite = pending.grant
         val request = pending.request
         val steering = Steered(id)
-        val result = Option(cursors.get(id)) match
-          case None         => pending.worker.run(request, steering)
-          case Some(cursor) => pending.worker.resume(cursor, steering)
+        val result = try
+          Option(cursors.get(id)) match
+            case None         => pending.worker.run(request, steering)
+            case Some(cursor) => pending.worker.resume(cursor, steering)
+        catch case Faults.Caught(fault) => Left(NonEmptyVector.one(fault))
         locked {
           val saved = result match
             case Left(problems) =>
