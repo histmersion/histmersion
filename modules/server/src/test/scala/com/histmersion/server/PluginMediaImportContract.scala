@@ -239,6 +239,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       assertEquals(report.plan.decisions.size, 2)
       assertEquals(report.plan.kept.map(_.use.record.key), Vector(picture.key))
       assertEquals(loaded(world.displays.displayed(first, None)).map(_.rank), Vector(DisplayedPicture.Rank(0)))
+      assertEquals(loaded(world.imports.checks(provider)).map(_.qid), Vector(None))
       downloads(Vector(picture.key))
     }
 

@@ -28,7 +28,15 @@ final class MetCollection(conf: MediaSettings) extends MuseumCollection(conf):
         )
         .map(
           _.take(conf.candidates.plain.toInt).map(id =>
-            MediaRecord.get(http, Http.Url.of(s"$base/v1/objects/$id")).flatMap(MetCollection.record(_, conf))
+            MediaRecord
+              .get(http, Http.Url.of(s"$base/v1/objects/$id"))
+              .left
+              .map {
+                case Plugin.Failure.Unreadable(reason) =>
+                  Plugin.Failure.Unreadable(Plugin.Failure.Reason.of(s"object $id: ${reason.plain}"))
+                case failure => failure
+              }
+              .flatMap(MetCollection.record(_, conf))
           )
         )
     }
@@ -46,7 +54,7 @@ object MetCollection:
           (Vector(Some(title), author).flatten ++ Vector("The Metropolitan Museum of Art", "CC0")).mkString(", "),
           conf.licenceUrl
         ),
-        MediaRecord.refused("isPublicDomain is not true")
+        MediaRecord.notOpen("isPublicDomain", row.flag("isPublicDomain").map(_.toString))
       )
       MediaItem(
         MediaItem.Key.of(id.toString),

@@ -34,8 +34,11 @@ final class PluginRenditions(
       for
         url <- item.imageUrl.toRight(NonEmptyVector.one(Problem.NoImage(key)))
         original <- read(Http.Url.lift.carried(url), name, key, item.rendition.map(r => Mime.lift.carried(r.mime)))
+          .map(described(_, item, Rendition.Original))
       yield
-        val own = item.thumbUrl.flatMap(url => read(Http.Url.lift.carried(url), name, key, None).toOption)
+        val own = item.thumbUrl
+          .flatMap(url => read(Http.Url.lift.carried(url), name, key, None).toOption)
+          .map(described(_, item, Rendition.Thumbnail))
         val thumbnail = own.orElse {
           fallback match
             case Fallback.None      => None
@@ -45,6 +48,27 @@ final class PluginRenditions(
                 .toOption
         }
         CollectionImport.Downloaded(original, thumbnail)
+
+  private def described(figure: NewFigure, item: MediaItem, rendition: Rendition): NewFigure = rule match
+    case MediaMatchRule.Own =>
+      item.rendition.fold(figure) { metadata =>
+        figure
+          .into[NewFigure]
+          .withFieldConst(
+            _.width,
+            rendition match
+              case Rendition.Original  => metadata.width.map(NewFigure.Width.lift.carried(_))
+              case Rendition.Thumbnail => metadata.thumbWidth.map(NewFigure.Width.lift.carried(_))
+          )
+          .withFieldConst(
+            _.height,
+            rendition match
+              case Rendition.Original  => metadata.height.map(NewFigure.Height.lift.carried(_))
+              case Rendition.Thumbnail => metadata.thumbHeight.map(NewFigure.Height.lift.carried(_))
+          )
+          .transform
+      }
+    case MediaMatchRule.Museum | MediaMatchRule.Map(_) | MediaMatchRule.PlaceIds(_) => figure
 
   private def read(url: Http.Url, name: Name, key: Asset.Key, defaultMime: Option[Mime]): Either[Problems, NewFigure] =
     called
@@ -66,6 +90,9 @@ final class PluginRenditions(
       }
 
 object PluginRenditions:
+  private enum Rendition derives CanEqual:
+    case Original, Thumbnail
+
   type Limit = Limit.T
   object Limit extends Newtype[Long, Pure]:
     private[imports] def admits(limit: Limit, bytes: Long): Boolean = bytes > 0 && bytes <= unwrap(limit)

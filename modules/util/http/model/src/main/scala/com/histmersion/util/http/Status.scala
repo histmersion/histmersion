@@ -1,11 +1,15 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 type Status = Status.T
 
 object Status extends Newtype[Int, Pure]:
+  private[http] def description(status: Status): String = unwrap(status).toString
+
   extension (status: Status)
     def family: Family = unwrap(status) / 100 match
       case 1 => Family.Informational

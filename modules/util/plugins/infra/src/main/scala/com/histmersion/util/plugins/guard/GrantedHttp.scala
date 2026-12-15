@@ -11,13 +11,18 @@ final class GrantedHttp(
     grants: Grants,
     keyring: Keyring,
     outbound: Outbound,
-    largest: Option[Response.Largest] = None
+    largest: Option[Response.Largest] = None,
+    diagnostics: GrantedHttp.Diagnostics = GrantedHttp.Diagnostics.General
 ) extends Http:
   def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] =
     for
       hidden <- GrantedHttp.signed(headers, keyring)
       answer <- followed(Request(Method.Get, Url.lift.rewrapped(url), GrantedHttp.plain(headers), hidden, None), 0)
-      judged <- GrantedHttp.judged(answer)
+      judged <- GrantedHttp.judged(answer).left.map {
+        case Plugin.Failure.NotFound if diagnostics == GrantedHttp.Diagnostics.Missing =>
+          Plugin.Failure.Unreadable(Plugin.Failure.Reason.lift.carried(answer.diagnostic(Url.lift.rewrapped(url))))
+        case failure => failure
+      }
     yield judged
 
   @tailrec private def followed(request: Request, hops: Int): Either[Plugin.Failure, Response] =
@@ -43,6 +48,9 @@ final class GrantedHttp(
               case Some(next)                              => followed(GrantedHttp.hop(request, next), hops + 1)
 
 object GrantedHttp:
+  enum Diagnostics derives CanEqual:
+    case General, Missing
+
   private def ungranted: Plugin.Failure = Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted)
 
   private[guard] def hopLimit: Int = 5

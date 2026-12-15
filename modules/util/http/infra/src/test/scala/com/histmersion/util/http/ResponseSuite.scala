@@ -1,9 +1,22 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.util.storage.Content
+import util.storage.Content
+
 import munit.FunSuite
 
 final class ResponseSuite extends FunSuite:
+  test("response diagnostics retain the actual status, URL and response body"):
+    val answer = Response(Status(404), Vector.empty, Content.utf8("missing object"))
+    assertEquals(
+      answer.diagnostic(Url("https://api.zq.example/object")),
+      Response.Diagnostic("api.zq.example answered HTTP 404 at https://api.zq.example/object — missing object")
+    )
+    assertEquals(
+      answer.diagnostic(Url("malformed")),
+      Response.Diagnostic("malformed answered HTTP 404 at malformed — missing object")
+    )
+
   private def answered(headers: Header*): Response = Response(Status(429), headers.toVector, Content.utf8(""))
 
   test("Retry-After in seconds is read whatever the header's case; a date or a negative number is not"):

@@ -1,0 +1,25 @@
+{
+  "master": "411ba5c21f77bb722d9e4423279904fb4d9ef256",
+  "purpose": "Unchanged master oracle inputs; not live recordings",
+  "sha256": {
+    "aic-search": "b4d93444fc6a81a7bca8e88b4557f9596cc39f189aa6a8e1c60bed4b85fdb2fb",
+    "cma-search": "f23eec41bd335a41911bcf94b7144c4070c124e2fcf6e8f22fdb38071e327598",
+    "commons-depicts": "8e5444e546b9831beaa2d4152db665b46ca0afe8e6cea133b719bf07051c002e",
+    "eu-record": "7ef2c4ad801c8492eb8ceb18854dc3b9502af3f47d3601b046422dd113156188",
+    "eu-search-orkney": "a90ee240a9278be1404fc7936ba8a5b0ac36a009e30ad0fc41dcaa5704f5ac41",
+    "eu-search": "982564429f4b42cbbcc29b2e7425ca1d4abc89cf73532c6b766f3f48e555daad",
+    "imageinfo": "9f8aa883cd1c44065ad0b6e6e670ac39501d5c29062893ea3ad5766c9e691fdc",
+    "loc-item": "3ed09de6739a38ec37bcc43d559baed7dfb33f3ea725d7f449cfabe22e78ed95",
+    "loc-search": "82c9b054adbfa56e78cc2885ff5c5b3a78149840d4e7948fbcee56328cd92df9",
+    "met-object": "3102e0893deba28108a5dda9813a177eaeefeb54d881e1e2d90757f6c2ccbf2a",
+    "met-search": "948a86f5ba2aed5232c98b37413e8d5c3d9a9f90daf743786ffb48555f359a74",
+    "oc-media": "47fa63b2d37c5f9e585314c66756a046cc9df933677cff47087b78d753789560",
+    "oc-search-domuztepe": "243ebcadc80f9046c98abe7235664fc2ea292984e89b9f759af28f5a33137247",
+    "oc-search": "b2357e212ef794af3a02e7138e9764df439a00f0b3a01f319f0bbc895228a50c",
+    "pleiades-place": "c91554e15aca6e99afb204378199fc1d16ff753fe84367f82947d16f3e9b3814",
+    "si-search": "76bbbec60dbe239cf09ce0122b4bddc4b3458b33e71bb47ed5a8c2ddf202e534",
+    "wbgetentities": "c22461caeaffbbd89cad4937a367029b91307f193b593e9f4559eb07a6d06e7f",
+    "wd-depicted-by": "2b01b201237a0de6349858f8857a8906e6425ebc901e390af01ca4a407cebf1d",
+    "traffic": "bcd833f47254c7d3efe710a20c1fb693ebabc3813436883048fbd2cee16f4f85"
+  }
+}

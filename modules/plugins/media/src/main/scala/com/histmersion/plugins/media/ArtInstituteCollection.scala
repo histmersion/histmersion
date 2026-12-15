@@ -42,7 +42,7 @@ object ArtInstituteCollection:
             (Vector(Some(title), author).flatten ++ Vector("The Art Institute of Chicago", "CC0")).mkString(", "),
             conf.licenceUrl
           ),
-          MediaRecord.refused("is_public_domain is not true")
+          MediaRecord.notOpen("is_public_domain", row.flag("is_public_domain").map(_.toString))
         ),
         thumbUrl = image.map(i => MediaItem.ThumbUrl.of(s"$i${conf.thumb.plain.max(1)},/0/default.jpg")),
         originalUrl = image.map(i => MediaItem.OriginalUrl.of(s"${i}full/0/default.jpg")),

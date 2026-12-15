@@ -11,6 +11,8 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.caps.SharedCapability
 
 final case class Response(status: Status, headers: Vector[Header], body: Content):
+  def diagnostic(from: Url): Response.Diagnostic = Response.Diagnostic.of(from, status, body)
+
   def header(name: Header.Name): Option[Header.Value] =
     headers.collectFirst { case Header(found, value) if found.sameAs(name) == Header.Match.Same => value }
 
@@ -21,6 +23,12 @@ final case class Response(status: Status, headers: Vector[Header], body: Content
     header(Header.Name("Retry-After")).flatMap(_.text.trim.toLongOption).filter(_ >= 0L).map(Response.Wait.of)
 
 object Response:
+  type Diagnostic = Diagnostic.T
+  object Diagnostic extends Newtype[String, Pure]:
+    private[Response] def of(from: Url, status: Status, body: Content): Diagnostic = carry(
+      s"${from.host.map(_.name).getOrElse(from.text)} answered HTTP ${Status.description(status)} at ${from.text} — ${body.text}"
+    )
+
   trait Consumer extends SharedCapability:
     def consume(head: Response, chunks: Files.Chunks^): Either[Problems, Unit]
 

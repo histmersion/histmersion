@@ -74,6 +74,29 @@ final class GrantedHttpSuite extends FunSuite:
     )
     settled
 
+  test("media metadata can retain missing-response diagnostics without changing access failures"):
+    val url = Http.Url("https://api.zq.example/object")
+    Vector(Status(404), Status(410)).foreach { status =>
+      val outbound = Outbound.scripted(_ => Right(Response(status, Vector.empty, Content.utf8("missing object"))))
+      assertEquals(GrantedHttp(grants, keyring, outbound).get(url, Vector.empty), Left(Plugin.Failure.NotFound))
+      val detailed = GrantedHttp(grants, keyring, outbound, diagnostics = GrantedHttp.Diagnostics.Missing)
+      val found = detailed.get(url, Vector.empty).left.toOption.getOrElse(fail("expected a missing response"))
+      found match
+        case Plugin.Failure.Unreadable(reason) =>
+          assertEquals(
+            reason.plain,
+            s"api.zq.example answered HTTP $status at https://api.zq.example/object — missing object"
+          )
+        case _ => fail("the metadata diagnostic was lost")
+    }
+    Vector(Status(401), Status(403), Status(429), Status(503)).foreach { status =>
+      val outbound = Outbound.scripted(_ => Right(Response(status, Vector.empty, Content.utf8("refused"))))
+      assertEquals(
+        GrantedHttp(grants, keyring, outbound, diagnostics = GrantedHttp.Diagnostics.Missing).get(url, Vector.empty),
+        GrantedHttp(grants, keyring, outbound).get(url, Vector.empty)
+      )
+    }
+
   private def answering(status: Status, headers: Header*): (GrantedHttp, AtomicReference[Vector[Request]]) =
     val sent = AtomicReference(Vector.empty[Request])
     val outbound = Outbound.scripted { request =>
